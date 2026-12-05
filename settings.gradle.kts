@@ -1,0 +1,30 @@
+pluginManagement {
+    // Los convention plugins de Kore: kore.kmp-library, kore.jvm-library y kore.publish.
+    includeBuild("build-logic")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    // Baja el JDK 17 de las toolchains si la máquina no lo tiene.
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "kore"
+
+include(
+    ":kore",
+    ":kore-compose",
+    ":kore-ktorfit",
+    ":kore-compiler",
+)
