@@ -1,0 +1,19 @@
+package com.gucodero.kore
+
+/**
+ * Lo que un [KoreModule] necesita de los demás módulos Gradle. **No se escribe a mano:** Kore la genera sobre
+ * `<Entrada>Manifest`, en el paquete del [KoreModule], y la lee el [Kore] de la app para validar todo junto.
+ *
+ * Hoy describe las instancias de Ktorfit (kore-ktorfit): las que el módulo declara ([ktorfitProvided]) y las que
+ * piden sus APIs sin declararlas ([ktorfitRequiredBy] y [ktorfitRequired], en paralelo: la API y la instancia que
+ * pide). La instancia por defecto se escribe `""`.
+ *
+ * Tiene retención binaria para que la app la lea del classpath, ya compilada.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+public annotation class KoreManifest(
+    val ktorfitProvided: Array<String> = [],
+    val ktorfitRequiredBy: Array<String> = [],
+    val ktorfitRequired: Array<String> = [],
+)

@@ -24,6 +24,8 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 
         extensions.configure<KotlinMultiplatformExtension> {
             jvmToolchain(KORE_JVM_TOOLCHAIN)
+            // Una librería: todo lo público se declara `public` a propósito.
+            explicitApi()
 
             (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryExtension>("android") {
                 namespace = koreNamespace()
