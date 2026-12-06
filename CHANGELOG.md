@@ -6,7 +6,17 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.1.1] - 2026-12-06
+
+### Corregido
+
+- La publicación de `kore-compose` para `wasmJs`, que faltó en la `0.1.0`. El código es el mismo de la `0.1.0`.
+- El release sube con plazos de red de 5 minutos y sin paralelismo: GitHub Packages tardó más de 30 s en responder
+  una subida, Gradle la reintentó cuando el servidor ya la había guardado, recibió un 409 y cortó la publicación.
+
 ## [0.1.0] - 2026-12-06
+
+**Incompleta:** no se publicó `kore-compose` para `wasmJs`. Usar la `0.1.1`, que tiene el mismo código.
 
 La primera versión. Cinco artefactos con la misma versión, en el GitHub Packages de este repo, para Android, iOS
 (`iosArm64` e `iosSimulatorArm64`), Desktop (JVM) y Web (`js` y `wasmJs`).
@@ -30,5 +40,6 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.1.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/gucodero/kore/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gucodero/kore/releases/tag/v0.1.0

@@ -16,7 +16,7 @@ los ViewModels y de las APIs de Ktorfit.
 
 ## Estado
 
-La primera versión es la `0.1.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y el plan con
+La versión actual es la `0.1.1`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y el plan con
 el que se construyó, en [`doc/plan.md`](doc/plan.md). Mientras la versión sea `0.x`, una versión menor puede romper
 la API.
 
@@ -93,7 +93,7 @@ con un token que tenga `read:packages`. Las credenciales salen de una sola fuent
 de otra cuenta exportado en la terminal no se usa en local.
 
 Los artefactos de Kore se publican juntos y con la misma versión: el código que genera `kore-compiler` llama al
-runtime de esa misma versión. Conviene declararlos con una sola versión en el catálogo (`kore = "0.1.0"` y cada
+runtime de esa misma versión. Conviene declararlos con una sola versión en el catálogo (`kore = "0.1.1"` y cada
 librería con `version.ref = "kore"`), así Dependabot o Renovate los suben juntos. Un error de compilación dentro de
 un archivo generado suele querer decir que las versiones no coinciden.
 

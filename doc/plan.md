@@ -10,14 +10,14 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 
 | Fase | Estado |
 |---|---|
-| 0. Esqueleto | Hecha (`21758b8`). Falta comprobar que GitHub Packages resuelve desde otro proyecto: se hará con la `0.1.0`. |
+| 0. Esqueleto | Hecha (`21758b8`). Falta comprobar que GitHub Packages resuelve desde otro proyecto, con la `0.1.1`. |
 | 1. `kore` | Hecha (`7a82f6f`), seguida de una ronda de correcciones antes de la primera versión, que agregó `kore-test` y [la guía de tests](testear.md). |
 | 2. `kore-compiler` | Hecha: el procesador del despacho y del registro en Koin, con tests JVM y los módulos de prueba de `fixtures/`. La parte de Ktorfit llegó con la fase 4. |
 | 3. `kore-compose` | Hecha: `Stateful` con sus interactores, `OnInit`, los componentes de cada substate, los substates globales y `ScreenPreview`, con tests de Compose en escritorio. |
 | 4. `kore-ktorfit` | Hecha: `@Api` (con alias), `@KtorfitInstance` y `@KtorfitManifest`; el procesador las registra en Koin y las valida entre módulos, con tests de compilación y los módulos de prueba usando Ktorfit de verdad. |
 | 5. Ejemplo, documentación y `v0.1.0` | Hecha: la app de ejemplo de `samples/desktop`, [la guía de uso](guia.md), [la referencia del procesador](procesador.md) y el `CHANGELOG.md`. |
 
-La `0.1.0` es la primera versión, y con ella termina este plan. Lo que viene después (Clean Architecture y una CLI)
+La `0.1.0` es la primera versión, y con ella termina este plan (su publicación quedó incompleta y la completa la `0.1.1`). Lo que viene después (Clean Architecture y una CLI)
 está en la [hoja de ruta](hoja-de-ruta.md), y cada cambio se anota en el [CHANGELOG](../CHANGELOG.md), en «Sin
 publicar».
 
@@ -112,7 +112,7 @@ La configuración real está en la app de ejemplo: los `build.gradle.kts` de
 ```toml
 # gradle/libs.versions.toml
 [versions]
-kore = "0.1.0"
+kore = "0.1.1"
 
 [libraries]
 kore = { module = "com.gucodero.kore:kore", version.ref = "kore" }

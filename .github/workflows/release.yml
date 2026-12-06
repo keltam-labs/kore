@@ -22,7 +22,7 @@ concurrency:
 jobs:
   publish:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       # Historia completa: el checkout por defecto baja solo el commit del tag y sin origin/main no hay con qué
       # comparar. Sin credenciales guardadas: git merge-base trabaja sobre las referencias locales y ningún paso
@@ -77,11 +77,17 @@ jobs:
         run: ./gradlew build publishToMavenLocal -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
       # Reutiliza lo que compiló el paso anterior. Un fallo de red a mitad de la subida igual deja la versión
       # publicada a medias: el README dice cómo recuperarse.
+      #
+      # GitHub Packages puede tardar más de 30 s en responder una subida. Con los plazos por defecto de Gradle (30 s),
+      # Gradle reintenta un PUT que el servidor ya guardó, recibe un 409 y corta el release: le pasó a la v0.1.0. Por
+      # eso los plazos de red son de 5 minutos, y la subida va sin paralelismo, de a una publicación.
       - name: Publicar
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew publish -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
+        run: >-
+          ./gradlew publish -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain --no-parallel
+          -Dorg.gradle.internal.http.connectionTimeout=300000 -Dorg.gradle.internal.http.socketTimeout=300000
       # Los reportes de tests quedan como artefacto si algo falla, como en los jobs de ci.yml.
       - name: Subir los reportes de tests
         if: failure()
