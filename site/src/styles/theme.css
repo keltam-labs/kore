@@ -1,0 +1,426 @@
+/* Paleta del isotipo de Kore, con tonos de texto y controles para ambos temas. */
+:root {
+	--sl-font: 'Inter Variable', 'Inter', system-ui, sans-serif;
+	--sl-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+	--kore-coral: #ff5a36;
+
+	/* Tema oscuro */
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #e8ecf5;
+	--sl-color-gray-2: #c5c9e0;
+	--sl-color-gray-3: #9aa1c4;
+	--sl-color-gray-4: #4b5277;
+	--sl-color-gray-5: #262b45;
+	--sl-color-gray-6: #131729;
+	--sl-color-black: #111827;
+
+	--sl-color-accent-low: #442820;
+	--sl-color-accent: #ff936f;
+	--sl-color-accent-high: #ffc0aa;
+
+	--sl-hue-blue: 205;
+	--sl-color-bg-nav: rgb(17 24 39 / 0.9);
+	--sl-color-bg-sidebar: #141d30;
+	--sl-color-hairline: #1d2238;
+	--sl-color-hairline-light: #262b45;
+
+	--kore-gradient: linear-gradient(90deg, #ffad93 0%, #ffb69e 50%, #e8ecf5 100%);
+	--kore-gradient-strong: linear-gradient(115deg, #ff5a36 0%, #ff6b47 55%, #e8ecf5 100%);
+	--kore-gradient-button: linear-gradient(110deg, #993617 0%, #87351f 100%);
+	--kore-gradient-border: linear-gradient(135deg, rgb(255 90 54 / 0.85), rgb(255 107 71 / 0.6), rgb(31 42 68 / 0.85));
+	--kore-surface: #182239;
+	--kore-surface-2: #202c45;
+	--kore-border: #394963;
+	--kore-glow: rgb(255 90 54 / 0.35);
+	--kore-code-chrome: #161b22;
+	--kore-text-muted: #9aa1c4;
+
+	--kore-ok: #4ade80;
+	--kore-ok-bg: rgb(74 222 128 / 0.12);
+	--kore-bad: #fca5a5;
+	--kore-bad-bg: rgb(248 113 113 / 0.12);
+	--kore-warn: #fcd34d;
+	--kore-warn-bg: rgb(251 191 36 / 0.12);
+
+	--kore-radius: 1rem;
+	--kore-radius-sm: 0.625rem;
+	--sl-content-width: 48rem;
+}
+
+:root[data-theme='light'] {
+	--sl-color-white: #111827;
+	--sl-color-gray-1: #171b2e;
+	--sl-color-gray-2: #2c3150;
+	--sl-color-gray-3: #4a5072;
+	--sl-color-gray-4: #8a90ad;
+	--sl-color-gray-5: #d5d8ea;
+	--sl-color-gray-6: #eef0f9;
+	--sl-color-gray-7: #f6f7fc;
+	--sl-color-black: #ffffff;
+
+	--sl-color-accent-low: #fce5dc;
+	--sl-color-accent: #a03a1e;
+	--sl-color-accent-high: #802a15;
+
+	--sl-color-bg-nav: rgb(255 255 255 / 0.8);
+	--sl-color-bg-sidebar: #fbfbfe;
+	--sl-color-hairline: #e6e8f3;
+	--sl-color-hairline-light: #e6e8f3;
+	--sl-color-hairline-shade: #e6e8f3;
+
+	--kore-gradient: linear-gradient(90deg, #a03a1e 0%, #934020 50%, #1f2a44 100%);
+	--kore-gradient-strong: linear-gradient(115deg, #a03a1e 0%, #934020 55%, #1f2a44 100%);
+	--kore-gradient-border: linear-gradient(135deg, rgb(160 58 30 / 0.55), rgb(192 50 154 / 0.4), rgb(19 122 150 / 0.55));
+	--kore-surface: #ffffff;
+	--kore-surface-2: #f9f3ef;
+	--kore-border: #dcdff0;
+	--kore-glow: rgb(255 90 54 / 0.18);
+	--kore-code-chrome: #f6f8fa;
+	--kore-text-muted: #4a5072;
+
+	--kore-ok: #15803d;
+	--kore-ok-bg: #e7f7ec;
+	--kore-bad: #b91c1c;
+	--kore-bad-bg: #fdecec;
+	--kore-warn: #92400e;
+	--kore-warn-bg: #fdf4e3;
+
+}
+
+/* ---------- Base ---------- */
+
+html {
+	font-feature-settings: 'cv11', 'ss01';
+	-webkit-font-smoothing: antialiased;
+}
+
+body {
+	background:
+		radial-gradient(60rem 30rem at 85% -10%, rgb(255 90 54 / 0.16), transparent 60%),
+		radial-gradient(50rem 26rem at -10% 10%, rgb(31 42 68 / 0.07), transparent 60%),
+		var(--sl-color-bg);
+	background-attachment: fixed;
+}
+
+:root[data-theme='light'] body {
+	background:
+		radial-gradient(60rem 30rem at 85% -10%, rgb(255 90 54 / 0.08), transparent 60%),
+		radial-gradient(50rem 26rem at -10% 10%, rgb(31 42 68 / 0.07), transparent 60%),
+		var(--sl-color-bg);
+}
+
+::selection {
+	background: rgb(255 90 54 / 0.35);
+}
+
+:focus-visible {
+	outline: 2px solid var(--sl-color-accent);
+	outline-offset: 2px;
+}
+
+/* ---------- Cabecera ---------- */
+
+.header {
+	backdrop-filter: saturate(160%) blur(14px);
+	-webkit-backdrop-filter: saturate(160%) blur(14px);
+	border-bottom-color: var(--sl-color-hairline) !important;
+}
+
+starlight-theme-select label {
+	--sl-select-width: 7.25em !important;
+}
+
+.site-title {
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	gap: 0.5rem;
+}
+
+.site-title img {
+	height: 2.1rem;
+	width: auto;
+	filter: drop-shadow(0 4px 12px rgb(255 90 54 / 0.35));
+}
+
+/* ---------- Sidebar ---------- */
+
+nav.sidebar .top-level > li > details > summary .large {
+	font-size: var(--sl-text-xs);
+	font-weight: 650;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--sl-color-gray-3);
+}
+
+nav.sidebar a {
+	border-radius: 0.5rem;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+nav.sidebar a:hover {
+	background: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
+}
+
+nav.sidebar a[aria-current='page'],
+nav.sidebar a[aria-current='page']:hover,
+nav.sidebar a[aria-current='page']:focus {
+	background: linear-gradient(90deg, color-mix(in srgb, var(--sl-color-accent) 22%, transparent), transparent);
+	color: var(--sl-color-white);
+	font-weight: 600;
+	box-shadow: inset 2px 0 0 var(--sl-color-accent);
+}
+
+/* Pasos completados del tutorial (los marca overrides/Sidebar.astro) */
+nav.sidebar a[data-kore-done] > span:first-child::after {
+	content: '';
+	display: inline-block;
+	inline-size: 0.95em;
+	block-size: 0.95em;
+	margin-inline-start: 0.4em;
+	vertical-align: -0.12em;
+	background: var(--kore-ok);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- Contenido ---------- */
+
+.sl-markdown-content h2 {
+	letter-spacing: -0.02em;
+	font-weight: 700;
+}
+
+.sl-markdown-content h3,
+.sl-markdown-content h4 {
+	letter-spacing: -0.01em;
+	font-weight: 650;
+}
+
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+	border-radius: 0.375rem;
+	padding: 0.1em 0.35em;
+	font-size: 0.875em;
+	border: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content a:not(.sl-link-button, .kore-plain-link) {
+	text-decoration-color: color-mix(in srgb, var(--sl-color-text-accent) 45%, transparent);
+	text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:not(.sl-link-button, .kore-plain-link):hover {
+	text-decoration-color: currentColor;
+}
+
+.kore-source {
+	display: inline-block;
+	margin-top: 0.4rem;
+	font-family: var(--__sl-font-mono);
+	font-size: var(--sl-text-2xs);
+	color: var(--kore-text-muted);
+	text-decoration: none;
+}
+.kore-source:hover {
+	color: var(--sl-color-text-accent);
+	text-decoration: underline;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+	border-collapse: separate;
+	border-spacing: 0;
+	border: 1px solid var(--kore-border);
+	border-radius: var(--kore-radius-sm);
+	overflow: hidden;
+	display: table;
+	width: 100%;
+}
+
+.sl-markdown-content :is(th, td) {
+	border: 0;
+	border-bottom: 1px solid var(--kore-border);
+	padding: 0.55rem 0.85rem;
+}
+
+.sl-markdown-content tr:last-child td {
+	border-bottom: 0;
+}
+
+.sl-markdown-content th {
+	background: var(--kore-surface-2);
+	color: var(--sl-color-white);
+	font-weight: 600;
+	font-size: var(--sl-text-sm);
+}
+
+/* Asides */
+.starlight-aside {
+	border-radius: var(--kore-radius-sm);
+	border-inline-start-width: 3px;
+}
+
+/* Tarjetas de Starlight */
+.card {
+	border-radius: var(--kore-radius) !important;
+	border: 1px solid transparent !important;
+	background:
+		linear-gradient(var(--kore-surface), var(--kore-surface)) padding-box,
+		var(--kore-gradient-border) border-box !important;
+}
+
+/* Botones */
+.sl-link-button.primary {
+	background: var(--kore-gradient-button);
+	border: 0;
+	color: #ffffff;
+	box-shadow: 0 8px 24px -8px rgb(255 90 54 / 0.7);
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sl-link-button.primary:hover {
+	color: #ffffff;
+	transform: translateY(-1px);
+	box-shadow: 0 12px 30px -8px rgb(255 90 54 / 0.85);
+}
+
+.sl-link-button.secondary {
+	border-color: var(--kore-border);
+	background: color-mix(in srgb, var(--kore-surface) 70%, transparent);
+}
+
+.sl-link-button.secondary:hover {
+	border-color: var(--sl-color-accent);
+}
+
+/* Paginación del pie */
+.pagination-links a {
+	border-radius: var(--kore-radius-sm) !important;
+	border-color: var(--kore-border) !important;
+	background: color-mix(in srgb, var(--kore-surface) 60%, transparent);
+	transition: border-color 0.15s ease;
+}
+
+.pagination-links a:hover {
+	border-color: var(--sl-color-accent) !important;
+}
+
+/* ---------- Utilidades del sitio ---------- */
+
+.kore-gradient-text {
+	background: var(--kore-gradient);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	-webkit-text-fill-color: transparent;
+}
+
+@media (forced-colors: active) {
+	.kore-gradient-text {
+		color: CanvasText;
+		-webkit-text-fill-color: CanvasText;
+		background: none;
+	}
+}
+
+.kore-card {
+	position: relative;
+	border-radius: var(--kore-radius);
+	border: 1px solid transparent;
+	background:
+		linear-gradient(var(--kore-surface), var(--kore-surface)) padding-box,
+		var(--kore-gradient-border) border-box;
+}
+
+.kore-visually-hidden {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.kore-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	font: inherit;
+	font-size: var(--sl-text-sm);
+	font-weight: 600;
+	line-height: 1;
+	padding: 0.6rem 1rem;
+	border-radius: 999px;
+	border: 1px solid var(--kore-border);
+	background: var(--kore-surface-2);
+	color: var(--sl-color-white);
+	cursor: pointer;
+	transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.kore-btn:hover {
+	border-color: var(--sl-color-accent);
+}
+
+.kore-btn:active {
+	transform: translateY(1px);
+}
+
+.kore-btn[disabled] {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.kore-btn-primary {
+	background: var(--kore-gradient-button);
+	border-color: transparent;
+	color: #ffffff;
+	box-shadow: 0 6px 20px -8px rgb(255 90 54 / 0.8);
+}
+
+.kore-btn-primary:hover {
+	border-color: transparent;
+	filter: brightness(1.08);
+}
+
+.kore-btn-small {
+	padding: 0.4rem 0.7rem;
+	font-size: var(--sl-text-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Componentes interactivos: llevan "not-content kore-ui" para no heredar los
+   márgenes del contenido de Starlight, y aquí recuperan el código en línea. */
+.kore-ui {
+	color: var(--sl-color-text);
+	line-height: 1.6;
+}
+
+.kore-ui :not(pre) > code {
+	font-family: var(--__sl-font-mono);
+	font-size: 0.85em;
+	padding: 0.08em 0.35em;
+	border-radius: 0.3rem;
+	background: var(--sl-color-bg-inline-code);
+	color: var(--sl-color-gray-1);
+}
+
+.kore-ui a:not(.kore-btn) {
+	color: var(--sl-color-text-accent);
+}
+
+.kore-ui [hidden],
+.kore-ui[hidden] {
+	display: none !important;
+}

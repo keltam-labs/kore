@@ -1,0 +1,236 @@
+---
+import { tutorialPages } from '../lib/tutorial-pages';
+
+interface Props {
+	step?: string;
+	variant?: 'full' | 'compact';
+	demo?: boolean;
+}
+
+const { step, demo = false } = Astro.props;
+const pages = demo
+	? [{ slug: '00-muestra', title: 'Paso de muestra', summary: 'Prueba el botón de progreso.', href: undefined }]
+	: await tutorialPages();
+const fromUrl = Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
+const current = pages.find((page) => page.slug === (step ?? fromUrl) && (demo || page.href));
+const variant = Astro.props.variant ?? (current ? 'compact' : 'full');
+const total = pages.length;
+---
+
+<section
+	class="kore-progress kore-card not-content kore-ui"
+	data-kore-progress
+	data-demo={demo ? '' : undefined}
+	data-current={current?.slug}
+	aria-label="Progreso del tutorial"
+>
+	<div class="kore-pr-head">
+		<p class="kore-pr-title">{current?.title ?? 'Tu progreso'}</p>
+		<p class="kore-pr-count"><span data-count>0</span> de {total} completados</p>
+	</div>
+	<div class="kore-pr-bar" role="progressbar" aria-label="Pasos completados"
+		aria-valuemin="0" aria-valuemax={total} aria-valuenow="0">
+		<span data-bar></span>
+	</div>
+	{variant === 'full' && (
+		<ol class="kore-pr-list">
+			{pages.map((page, index) => (
+				<li
+					class="kore-pr-row"
+					data-step={page.slug}
+					data-current={page.slug === current?.slug ? '' : undefined}
+					data-available={page.href || demo ? '' : undefined}
+				>
+					<span class="kore-pr-num" aria-hidden="true">
+						<span class="kore-pr-n">{index + 1}</span>
+						<svg class="kore-pr-check" viewBox="0 0 24 24" width="14" height="14">
+							<path fill="currentColor" d="m9.5 16.6-4.2-4.2 1.4-1.4 2.8 2.8 7.8-7.8 1.4 1.4z" />
+						</svg>
+					</span>
+					<span class="kore-pr-text">
+						{page.href ? <a href={page.href}>{page.title}</a> : <span class="kore-pr-step-title">{page.title}</span>}
+						<span class="kore-pr-summary">{page.summary}</span>
+					</span>
+					<span class="kore-pr-state" data-state>{page.href || demo ? 'Pendiente' : 'Próximamente'}</span>
+				</li>
+			))}
+		</ol>
+	)}
+	{current && (
+		<div class="kore-pr-actions">
+			<button type="button" class="kore-btn" data-toggle aria-pressed="false" hidden>
+				Marcar como completado
+			</button>
+		</div>
+	)}
+	<p class="kore-visually-hidden" aria-live="polite" data-live></p>
+</section>
+
+<script>
+	import { onProgressChange, readProgress, setCompleted } from '../scripts/progress';
+
+	document.querySelectorAll<HTMLElement>('[data-kore-progress]').forEach((root) => {
+		const current = root.dataset.current;
+		const demo = root.hasAttribute('data-demo');
+		const toggle = root.querySelector<HTMLButtonElement>('[data-toggle]');
+		const bar = root.querySelector<HTMLElement>('[role=progressbar]')!;
+		const total = Number(bar.getAttribute('aria-valuemax'));
+		let demoCompleted = false;
+
+		function update() {
+			const completed = new Set(demo ? (demoCompleted && current ? [current] : []) : readProgress().completed);
+			root.querySelector('[data-count]')!.textContent = String(completed.size);
+			bar.setAttribute('aria-valuenow', String(completed.size));
+			root.querySelector<HTMLElement>('[data-bar]')!.style.width = `${completed.size / total * 100}%`;
+			root.querySelectorAll<HTMLElement>('[data-step][data-available]').forEach((row) => {
+				const done = completed.has(row.dataset.step!);
+				row.toggleAttribute('data-done', done);
+				row.querySelector('[data-state]')!.textContent = done ? 'Completado' : 'Pendiente';
+			});
+			if (toggle && current) {
+				const done = completed.has(current);
+				toggle.setAttribute('aria-pressed', String(done));
+				toggle.textContent = done ? 'Completado' : 'Marcar como completado';
+			}
+		}
+
+		if (toggle && current) {
+			toggle.hidden = false;
+			toggle.addEventListener('click', () => {
+				const done = toggle.getAttribute('aria-pressed') !== 'true';
+				if (demo) {
+					demoCompleted = done;
+					update();
+				} else setCompleted(current, done);
+				root.querySelector('[data-live]')!.textContent =
+					done ? 'Paso marcado como completado' : 'Paso marcado como pendiente';
+			});
+		}
+		update();
+		if (!demo) onProgressChange(update);
+	});
+</script>
+
+<style>
+	.kore-progress {
+		margin: 2rem 0;
+		padding: 1.1rem 1.25rem 1.25rem;
+	}
+	.kore-pr-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
+		margin-bottom: 0.6rem;
+	}
+	.kore-pr-title {
+		margin: 0;
+		font-weight: 700;
+		color: var(--sl-color-white);
+	}
+	.kore-pr-count {
+		margin: 0;
+		font-size: var(--sl-text-xs);
+		color: var(--kore-text-muted);
+	}
+	.kore-pr-bar {
+		height: 0.5rem;
+		border-radius: 999px;
+		background: var(--kore-surface-2);
+		border: 1px solid var(--kore-border);
+		overflow: hidden;
+	}
+	.kore-pr-bar span {
+		display: block;
+		height: 100%;
+		width: 0;
+		border-radius: inherit;
+		background: var(--kore-gradient-strong);
+		transition: width 0.4s ease;
+	}
+	.kore-pr-list {
+		list-style: none;
+		margin: 1rem 0 0;
+		padding: 0;
+		display: grid;
+		gap: 0.4rem;
+	}
+	.kore-pr-row {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+		padding: 0.45rem 0;
+	}
+	.kore-pr-num {
+		position: relative;
+		flex: none;
+		display: grid;
+		place-items: center;
+		inline-size: 2rem;
+		block-size: 2rem;
+		border-radius: 50%;
+		border: 1.5px solid var(--kore-border);
+		font-weight: 700;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-2);
+		background: var(--kore-surface);
+	}
+	.kore-pr-check {
+		display: none;
+	}
+	[data-done] .kore-pr-num {
+		border-color: transparent;
+		background: var(--kore-gradient-button);
+		color: #fff;
+	}
+	[data-done] .kore-pr-n {
+		display: none;
+	}
+	[data-done] .kore-pr-check {
+		display: block;
+	}
+	.kore-pr-row[data-current] .kore-pr-num {
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+	}
+	.kore-pr-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1 1 9rem;
+	}
+	.kore-pr-step-title {
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+	.kore-pr-summary {
+		color: var(--kore-text-muted);
+		font-size: var(--sl-text-xs);
+	}
+	.kore-pr-state {
+		flex: none;
+		font-size: 0.7rem;
+		font-weight: 650;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--kore-text-muted);
+	}
+	[data-done] .kore-pr-state {
+		color: var(--kore-ok);
+	}
+	.kore-pr-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		align-items: center;
+		margin-top: 1rem;
+	}
+	.kore-pr-actions a {
+		text-decoration: none;
+	}
+	[data-toggle][aria-pressed='true'] {
+		color: var(--kore-ok);
+		border-color: color-mix(in srgb, var(--kore-ok) 45%, transparent);
+		background: var(--kore-ok-bg);
+	}
+</style>

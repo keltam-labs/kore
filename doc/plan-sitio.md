@@ -8,10 +8,17 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 
 | Fase | Estado |
 |---|---|
-| 1. Esqueleto y Pages | Pendiente |
+| 1. Esqueleto y Pages | Hecha (PR pendiente) |
 | 2. Guías y referencia | Pendiente |
 | 3. Tutorial verificable y línea de tiempo | Pendiente |
 | 4. Pipeline, diagnósticos y publicación | Pendiente |
+
+La fase 1 deja la portada, el índice con los 13 pasos marcados como próximos y una muestra local en borrador.
+El tema toma el azul marino y el coral del isotipo y usa sus variantes clara y oscura. El workflow de Pages
+construye en cada PR sin filtro de rutas y despliega desde `main`, por push o ejecución manual, cuando
+`KORE_PAGES` vale `true`. El lockfile `site/package-lock.json` está versionado y `npm run build` pasa con
+el validador de enlaces y anclas. Quedan pendientes la revisión local de la página de muestra y la
+verificación del proyecto `00-muestra` con Gradle.
 
 ## Decisiones y por qué
 
