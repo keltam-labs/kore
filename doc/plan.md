@@ -17,8 +17,9 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 | 4. `kore-ktorfit` | Hecha: `@Api` (con alias), `@KtorfitInstance` y `@KtorfitManifest`; el procesador las registra en Koin y las valida entre módulos, con tests de compilación y los módulos de prueba usando Ktorfit de verdad. |
 | 5. Ejemplo, documentación y `v0.1.0` | Hecha: la app de ejemplo de `samples/desktop`, [la guía de uso](guia.md), [la referencia del procesador](procesador.md) y el `CHANGELOG.md`. |
 
-La `0.1.0` es la primera versión, y con ella termina este plan. Lo que siga se anota en el
-[CHANGELOG](../CHANGELOG.md), en «Sin publicar».
+La `0.1.0` es la primera versión, y con ella termina este plan. Lo que viene después (Clean Architecture y una CLI)
+está en la [hoja de ruta](hoja-de-ruta.md), y cada cambio se anota en el [CHANGELOG](../CHANGELOG.md), en «Sin
+publicar».
 
 ---
 
@@ -85,7 +86,7 @@ gucodero/kore
 ├── fixtures/        módulos de prueba del procesador (feature y app); no se publican
 ├── samples/desktop/ la app de ejemplo, de escritorio (feature y app); no se publica
 ├── build-logic/     convention plugins (librería KMP, librería JVM, publicación)
-└── doc/             documentación en español
+└── doc/             documentación en español; el isotipo, en doc/assets/
 ```
 
 | Artefacto | Contenido | Depende de |
