@@ -102,6 +102,10 @@ class PublishConventionPlugin : Plugin<Project> {
     }
 }
 
+/**
+ * El grupo Maven de todos los artefactos. Se repite en [koreNamespace] (el namespace de Android), en el paso
+ * «Comprobar los POM» de `.github/workflows/ci.yml` (la ruta en `~/.m2`) y en el README: si cambia, cambia en todos.
+ */
 internal const val KORE_GROUP = "com.gucodero.kore"
 
 /** La forma que exige el release a la versión que sale del tag `vX.Y.Z`. */
