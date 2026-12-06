@@ -1,16 +1,19 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.provider.Provider
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * Una librería KMP de Kore: Android, iOS (si `kore.ios` no es `false`), Desktop (`jvm("desktop")`), `js` y
- * `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
+ * Una librería KMP de Kore: Android, iOS (salvo con `kore.ios=false`, ver [koreIosEnabled]), Desktop
+ * (`jvm("desktop")`), `js` y `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
  */
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -19,8 +22,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("kore.publish")
 
         val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
-        fun version(alias: String) = libs.findVersion(alias).get().requiredVersion
-        val iosEnabled = (findProperty("kore.ios") as String?)?.toBoolean() ?: true
+        val iosEnabled = koreIosEnabled()
 
         extensions.configure<KotlinMultiplatformExtension> {
             jvmToolchain(KORE_JVM_TOOLCHAIN)
@@ -29,8 +31,13 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 
             (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryExtension>("android") {
                 namespace = koreNamespace()
-                compileSdk = version("android-compileSdk").toInt()
-                minSdk = version("android-minSdk").toInt()
+                compileSdk = libs.versionOf("android-compileSdk").toInt()
+                minSdk = libs.versionOf("android-minSdk").toInt()
+                // commonTest también corre en la JVM contra la variante Android de Kore y de lifecycle, la que usan
+                // los tests de host de quien usa la librería. Sin Robolectric, android.jar solo trae stubs que lanzan
+                // al llamarlos: se deja así (sin isReturnDefaultValues) para que un test que toque uno falle en vez
+                // de pasar con un 0 o un null inventado.
+                withHostTest {}
             }
             if (iosEnabled) {
                 iosArm64()
@@ -51,21 +58,39 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                 browser()
             }
 
-            compilerOptions {
-                freeCompilerArgs.add("-Xexpect-actual-classes")
-            }
-
             sourceSets.getByName("commonTest").dependencies {
-                implementation(libs.findLibrary("kotlin-test").get())
-                implementation(libs.findLibrary("kotlinx-coroutines-test").get())
+                implementation(libs.libraryOf("kotlin-test"))
+                implementation(libs.libraryOf("kotlinx-coroutines-test"))
             }
         }
     }
 }
 
-/** La versión de Java de todo Kore: la que pide la librería a quien la usa. */
+/**
+ * La versión de Java de todo Kore: la que pide la librería a quien la usa.
+ *
+ * Si cambia, hay que cambiar también `java-version` en `.github/workflows/ci.yml` (jobs `build` y `build-macos`) y
+ * en `release.yml`, el comentario de foojay en `settings.gradle.kts` y el README. Si no, nada falla: foojay baja el
+ * otro JDK en cada corrida del CI, que solo se vuelve más lento.
+ */
 internal const val KORE_JVM_TOOLCHAIN = 17
 
-/** El namespace de Android: `com.gucodero.kore` para `:kore` y `com.gucodero.kore.compose` para `:kore-compose`. */
+/**
+ * El namespace de Android: `com.gucodero.kore` para `:kore` y `com.gucodero.kore.compose` para `:kore-compose`.
+ *
+ * Repite el prefijo de [KORE_GROUP]: si cambia el grupo, cambia también aquí.
+ */
 internal fun Project.koreNamespace(): String =
     "com.gucodero." + name.replace('-', '.')
+
+/**
+ * La versión [alias] del catálogo, o un error que dice cuál falta: un `findVersion(alias).get()` solo diría
+ * «No value present».
+ */
+private fun VersionCatalog.versionOf(alias: String): String =
+    findVersion(alias).orElseThrow { IllegalStateException("Falta la versión '$alias' en gradle/libs.versions.toml") }
+        .requiredVersion
+
+/** La librería [alias] del catálogo, o un error que dice cuál falta. */
+private fun VersionCatalog.libraryOf(alias: String): Provider<MinimalExternalModuleDependency> =
+    findLibrary(alias).orElseThrow { IllegalStateException("Falta la librería '$alias' en gradle/libs.versions.toml") }

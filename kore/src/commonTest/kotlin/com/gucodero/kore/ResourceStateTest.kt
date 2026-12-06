@@ -1,7 +1,6 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.uiStateHandler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -10,7 +9,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -181,6 +179,17 @@ class ResourceStateTest {
         assertEquals(successResource(listOf(1, 2, 3)), next)
     }
 
+    @Test
+    fun givenSuccessOrLoadMoreWithNullData_whenToSuccessWithCombine_thenCombinesWithNull() {
+        // Con un T que admite null, null es un dato previo: se combina con él en vez de descartarlo.
+        val withNullData = listOf<ResourceState<List<Int>?>>(successResource(null), loadMoreResource(null))
+
+        withNullData.forEach { state ->
+            val next = state.toSuccess(listOf(3)) { old, new -> listOf(old?.size ?: -1) + new.orEmpty() }
+            assertEquals(successResource(listOf(-1, 3)), next, "desde $state")
+        }
+    }
+
     // toLoadMoreOrLoading
 
     @Test
@@ -197,74 +206,55 @@ class ResourceStateTest {
         transitions.forEach { (from, expected) -> assertEquals(expected, from.toLoadMoreOrLoading(), "desde $from") }
     }
 
-    // toLoadingWhenNotSuccess
-
-    @Test
-    fun givenSuccess_whenToLoadingWhenNotSuccess_thenStaysTheSame() {
-        val success: ResourceState<Int> = successResource(1)
-
-        assertSame(success, success.toLoadingWhenNotSuccess())
-    }
-
-    @Test
-    fun givenAnyOtherVariant_whenToLoadingWhenNotSuccess_thenLoadingEvenIfItHadData() {
-        // LoadMore y un Error con datos también pasan a Loading y pierden los datos que tenían.
-        val others = listOf<ResourceState<Int>>(
-            loadMoreResource(1),
-            errorResource(data = 1, error = "x"),
-            errorResource(error = "x"),
-            loadingResource(),
-            noneResource(),
-        )
-
-        others.forEach { assertEquals(loadingResource(), it.toLoadingWhenNotSuccess(), "desde $it") }
-    }
-
-    // ifNotNone
-
-    @Test
-    fun givenNone_whenIfNotNone_thenDoesNotRunTheBlock() {
-        val none: ResourceState<Int> = noneResource()
-        var ran = false
-
-        val result = none.ifNotNone { ran = true; successResource(1) }
-
-        assertSame(ResourceState.None, result)
-        assertFalse(ran)
-    }
-
-    @Test
-    fun givenAnyOtherVariant_whenIfNotNone_thenReturnsTheBlockResult() {
-        val loading: ResourceState<Int> = loadingResource()
-
-        val result = loading.ifNotNone { successResource(1) }
-
-        assertEquals(successResource(1), result)
-    }
-
     // unwrap y containsData
 
     @Test
-    fun givenStateWithData_whenUnwrap_thenReturnsTheData() {
+    fun givenSuccessOrLoadMore_whenUnwrap_thenReturnsTheData() {
         assertEquals(1, successResource(1).unwrap())
         assertEquals(1, loadMoreResource(1).unwrap())
-        assertEquals(1, errorResource(data = 1).unwrap())
     }
 
     @Test
-    fun givenStateWithoutData_whenUnwrap_thenThrows() {
-        val withoutData = listOf<ResourceState<Int>>(loadingResource(), noneResource(), errorResource(error = "x"))
+    fun givenSuccessOrLoadMoreWithNullData_whenUnwrap_thenReturnsNull() {
+        // Con un T que admite null, null es un dato: containsData y unwrap coinciden en que lo hay.
+        val withNullData = listOf<ResourceState<Int?>>(successResource(null), loadMoreResource(null))
 
-        withoutData.forEach { assertFailsWith<IllegalStateException>("desde $it") { it.unwrap() } }
+        withNullData.forEach { state ->
+            assertTrue(state.containsData(), "desde $state")
+            assertNull(state.unwrap(), "desde $state")
+        }
     }
 
     @Test
-    fun givenSuccessWithNullData_whenUnwrap_thenThrowsAlthoughItContainsData() {
-        // Con un T que admite null, Success(null) cuenta como que tiene datos, pero unwrap lo trata como vacío.
-        val success: ResourceState<Int?> = successResource(null)
+    fun givenErrorWithPreviousData_whenUnwrap_thenReturnsThePreviousData() {
+        assertEquals(1, errorResource(data = 1, error = "x").unwrap())
+    }
 
-        assertTrue(success.containsData())
-        assertFailsWith<IllegalStateException> { success.unwrap() }
+    @Test
+    fun givenErrorWithoutData_whenUnwrap_thenThrowsSayingItHasNoData() {
+        val failed: ResourceState<Int> = errorResource(error = "x")
+
+        val error = assertFailsWith<IllegalStateException> { failed.unwrap() }
+
+        assertEquals("Error(data=null, error=x, cause=null) no tiene datos", error.message)
+    }
+
+    @Test
+    fun givenLoading_whenUnwrap_thenThrowsSayingItHasNoData() {
+        val loading: ResourceState<Int> = loadingResource()
+
+        val error = assertFailsWith<IllegalStateException> { loading.unwrap() }
+
+        assertEquals("Loading no tiene datos", error.message)
+    }
+
+    @Test
+    fun givenNone_whenUnwrap_thenThrowsSayingItHasNoData() {
+        val none: ResourceState<Int> = noneResource()
+
+        val error = assertFailsWith<IllegalStateException> { none.unwrap() }
+
+        assertEquals("None no tiene datos", error.message)
     }
 
     @Test

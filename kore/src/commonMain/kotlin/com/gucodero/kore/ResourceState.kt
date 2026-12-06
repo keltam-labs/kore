@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
@@ -105,14 +105,24 @@ public fun <T> ResourceState<T>.isNone(): Boolean {
 /** Si no es [ResourceState.Success]. */
 public fun <T> ResourceState<T>.isNotSuccess(): Boolean = !isSuccess()
 
-/** Pasa a [ResourceState.Success] con [data]; con [combine], suma [data] a los datos que ya había (paginación). */
+/**
+ * Pasa a [ResourceState.Success] con [data]; con [combine], suma [data] a los datos que ya había (paginación).
+ *
+ * Combina si el estado trae datos ([containsData]), aunque sean `null` en un `T` que lo admite; si no, se queda solo
+ * con [data].
+ */
 public fun <T> ResourceState<T>.toSuccess(
     data: T,
     combine: ((old: T, new: T) -> T)? = null,
 ): ResourceState<T> {
     if (combine == null) return ResourceState.Success(data)
-    val oldData = unwrapOrNull()
-    return ResourceState.Success(if (oldData != null) combine(oldData, data) else data)
+    val newData = when (this) {
+        is ResourceState.Success -> combine(this.data, data)
+        is ResourceState.LoadMore -> combine(this.data, data)
+        is ResourceState.Error -> this.data?.let { combine(it, data) } ?: data
+        is ResourceState.Loading, is ResourceState.None -> data
+    }
+    return ResourceState.Success(newData)
 }
 
 /** Si está cargando: [ResourceState.Loading] o [ResourceState.LoadMore]. */
@@ -123,26 +133,27 @@ public fun <T> ResourceState<T>.toLoadMoreOrLoading(): ResourceState<T> = when (
     is ResourceState.Success -> ResourceState.LoadMore(data)
     is ResourceState.Error -> data?.let { ResourceState.LoadMore(it) } ?: ResourceState.Loading()
     is ResourceState.LoadMore -> ResourceState.LoadMore(data)
-    else -> ResourceState.Loading()
+    is ResourceState.Loading, is ResourceState.None -> ResourceState.Loading()
 }
 
-/** Lo deja igual si es [ResourceState.Success]; si no, pasa a [ResourceState.Loading]. */
-public fun <T> ResourceState<T>.toLoadingWhenNotSuccess(): ResourceState<T> =
-    if (isSuccess()) this else ResourceState.Loading()
-
-/** Aplica [block] salvo que sea [ResourceState.None], que se queda igual. */
-public fun <T> ResourceState<T>.ifNotNone(block: ResourceState<T>.() -> ResourceState<T>): ResourceState<T> =
-    if (isNone()) this else block()
-
-/** Los datos ([unwrapOrNull]); si no hay, lanza [IllegalStateException]. */
-public fun <T> ResourceState<T>.unwrap(): T = unwrapOrNull() ?: throw IllegalStateException("Data is null")
+/**
+ * Los datos de [ResourceState.Success] o [ResourceState.LoadMore], aunque sean `null` en un `T` que lo admite, o los
+ * previos de un [ResourceState.Error]. Lanza [IllegalStateException] si no hay datos: [ResourceState.Loading],
+ * [ResourceState.None] o un [ResourceState.Error] sin datos previos.
+ */
+public fun <T> ResourceState<T>.unwrap(): T = when (this) {
+    is ResourceState.Success -> data
+    is ResourceState.LoadMore -> data
+    is ResourceState.Error -> data ?: throw IllegalStateException("$this no tiene datos")
+    is ResourceState.Loading, is ResourceState.None -> throw IllegalStateException("$this no tiene datos")
+}
 
 /** Los datos de [ResourceState.Success], [ResourceState.LoadMore] o [ResourceState.Error]; si no hay, `null`. */
 public fun <T> ResourceState<T>.unwrapOrNull(): T? = when (this) {
     is ResourceState.Success -> data
     is ResourceState.Error -> data
     is ResourceState.LoadMore -> data
-    else -> null
+    is ResourceState.Loading, is ResourceState.None -> null
 }
 
 /** Si trae datos: [ResourceState.Success], [ResourceState.LoadMore] o un [ResourceState.Error] con datos previos. */
@@ -150,7 +161,7 @@ public fun <T> ResourceState<T>.containsData(): Boolean = when (this) {
     is ResourceState.Success -> true
     is ResourceState.Error -> data != null
     is ResourceState.LoadMore -> true
-    else -> false
+    is ResourceState.Loading, is ResourceState.None -> false
 }
 
 /** Transforma los datos con [transformer], conservando el estado de la carga. */

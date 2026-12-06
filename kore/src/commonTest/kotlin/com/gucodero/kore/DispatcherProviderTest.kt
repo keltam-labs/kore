@@ -2,13 +2,9 @@ package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
-import com.gucodero.kore.handler.UiSubstate
 import com.gucodero.kore.handler.enableUiSubstate
 import com.gucodero.kore.handler.isUiSubstateEnabled
-import com.gucodero.kore.util.singleJobHandler
+import com.gucodero.kore.handler.singleJobHandler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -27,6 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * El [DispatcherProvider] es la única fuente del dispatcher del ViewModel: con solo instalarlo en
@@ -62,7 +59,7 @@ class DispatcherProviderTest {
         installProvider()
         val viewModel = newViewModel()
 
-        viewModel.enableUiSubstate(Toast, timeMillis = 1_000)
+        viewModel.enableUiSubstate(Toast, duration = 1.seconds)
         runCurrent()
         assertTrue(viewModel.isUiSubstateEnabled<Toast>())
 
@@ -77,7 +74,7 @@ class DispatcherProviderTest {
         val viewModel = newViewModel()
         val ran = mutableListOf<String>()
 
-        viewModel.singleJobHandler().invoke(duration = 500.milliseconds) { ran += "corrió" }
+        viewModel.singleJobHandler().invoke(debounce = 500.milliseconds) { ran += "corrió" }
         advanceTimeBy(501)
 
         assertEquals(listOf("corrió"), ran)
@@ -102,7 +99,6 @@ class DispatcherProviderTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         KoreDispatchers.provider = object : DispatcherProvider {
             override val main: CoroutineDispatcher = dispatcher
-            override val default: CoroutineDispatcher = dispatcher
         }
         return dispatcher
     }

@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore.handler
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,22 +29,24 @@ public class SingleJobHandler(
     /**
      * Cancela el trabajo anterior y agenda [block]. Lo llama el ViewModel de la app, desde `main`.
      *
-     * @param condition si devuelve `false`, el trabajo termina sin correr [onStart] ni [block].
+     * @param condition si devuelve `false`, el trabajo termina sin correr [onStart] ni [block]. Se evalúa después de
+     *   cancelar el trabajo anterior, así que con `false` no queda ningún trabajo activo: también se descarta la
+     *   búsqueda pendiente.
      * @param onStart corre enseguida, antes del debounce: por ejemplo, encender la carga.
-     * @param duration el debounce: cuánto espera antes de correr [block].
+     * @param debounce cuánto espera, después de [onStart], antes de correr [block].
      * @param block el trabajo; una invocación posterior lo cancela si todavía no terminó.
      */
     public operator fun invoke(
         condition: suspend () -> Boolean = { true },
         onStart: suspend () -> Unit = {},
-        duration: Duration = 350.milliseconds,
+        debounce: Duration = 350.milliseconds,
         block: suspend () -> Unit,
     ) {
         job?.cancel()
         job = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
             if (!condition()) return@launch
             onStart()
-            delay(duration)
+            delay(debounce)
             block()
         }
     }

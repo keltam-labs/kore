@@ -1,13 +1,14 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.UncaughtIntentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -38,7 +39,8 @@ public interface AppSignal {
 
     /**
      * Escucha [key] hasta que se cancele quien llama. Un error del [listener], también el de un tipo [T] que no
-     * corresponde a lo enviado, va a [UncaughtIntentErrors] y la escucha sigue.
+     * corresponde a lo enviado o una `CancellationException` que no viene de cancelar a quien llama (la de un
+     * `withTimeout` que vence), va a [UncaughtIntentErrors] y la escucha sigue.
      */
     public suspend fun <T> receive(key: String, listener: suspend (T) -> Unit)
 
@@ -66,7 +68,10 @@ public interface AppSignal {
                 try {
                     listener(data as T)
                 } catch (cancellation: CancellationException) {
-                    throw cancellation
+                    // Solo se relanza la cancelación de quien escucha. Si sigue activo, la excepción vino de otra
+                    // parte (un withTimeout que venció dentro del listener): es un error del listener.
+                    if (!currentCoroutineContext().isActive) throw cancellation
+                    UncaughtIntentErrors.report(cancellation)
                 } catch (error: Throwable) {
                     UncaughtIntentErrors.report(error)
                 }
@@ -96,6 +101,10 @@ public interface AppSignal {
 /**
  * Escucha la señal [key] mientras viva el ViewModel: deja de escuchar cuando se limpia. Un error del [listener] va a
  * [UncaughtIntentErrors] y la escucha sigue.
+ *
+ * La escucha empieza cuando arranca la corrutina en el `viewModelScope`. Llamado desde `main`, con el despacho
+ * inmediato de la plataforma, es enseguida: ya escucha cuando `onSignal` vuelve. Desde otro hilo, o con un `main` sin
+ * despacho inmediato, una señal enviada antes de que arranque se pierde, como cualquier señal sin oyentes.
  */
 public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
     viewModelScope.launch {
@@ -103,7 +112,7 @@ public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
     }
 }
 
-/** Escucha la señal [key], sin datos, mientras viva el ViewModel. */
+/** Escucha la señal [key], sin datos, mientras viva el ViewModel. Empieza a escuchar como el otro `onSignal`. */
 public fun ViewModel.onSignal(key: String, listener: suspend () -> Unit) {
     onSignal<Unit>(key = key) { listener() }
 }

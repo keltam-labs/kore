@@ -21,5 +21,7 @@ kotlin {
 }
 
 // Compose exige un ejecutable JS y wasmJs para correr tests de UI de Compose en el navegador. Los tests de Kore no son de
-// UI de Compose, así que el chequeo sobra.
+// UI de Compose, así que el chequeo sobra. Quitar esta línea al agregar el primer test que renderice Compose (fase 3):
+// con el chequeo apagado, ese test fallaría en jsBrowserTest y wasmJsBrowserTest sin el mensaje que explica la causa.
+// Entonces, o se declara `binaries.executable()` en `js` y `wasmJs`, o se decide que esos tests no corren en navegador.
 tasks.named { it.startsWith("checkComposeUiTestConfigurationFor") }.configureEach { enabled = false }

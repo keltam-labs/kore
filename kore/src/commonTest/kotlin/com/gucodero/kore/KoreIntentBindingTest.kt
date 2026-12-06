@@ -1,21 +1,27 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.awaitUiState
 import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * El enganche de Kore en [KoreViewModel]: el módulo de Koin generado llama a `bindKoreIntents` con el `when` de las
  * `@Action`, y desde ahí cada intent llega a su función. Aquí el `when` se escribe a mano, como el que genera Kore.
+ * Si nadie lo conecta, Kore avisa una vez en [UncaughtIntentErrors] a los 5 segundos del primer intent.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KoreIntentBindingTest {
+
+    @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
 
     @Test
     fun givenIntentsBound_whenExecuted_thenEachReachesItsAction() = runKoreTest {
@@ -24,7 +30,7 @@ class KoreIntentBindingTest {
         viewModel.execUiIntent(EchoIntent.Ping)
         viewModel.execUiIntent(EchoIntent.Echo("hola"))
 
-        awaitUiState { viewModel.uiState.log.size == 2 }
+        awaitCondition { viewModel.uiState.log.size == 2 }
         assertEquals(setOf("ping", "hola"), viewModel.uiState.log.toSet())
     }
 
@@ -45,7 +51,7 @@ class KoreIntentBindingTest {
 
         viewModel.bindKoreIntents { intent -> dispatch(viewModel, intent) }
 
-        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        awaitCondition { viewModel.uiState.log.isNotEmpty() }
         assertEquals(listOf("temprano"), viewModel.uiState.log)
     }
 
@@ -64,9 +70,41 @@ class KoreIntentBindingTest {
         assertFailsWith<IllegalStateException> { viewModel.initialize(backgroundScope) { stolen += it } }
         viewModel.execUiIntent(EchoIntent.Echo("sigue"))
 
-        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        awaitCondition { viewModel.uiState.log.isNotEmpty() }
         assertEquals(listOf("sigue"), viewModel.uiState.log)
         assertEquals(emptyList(), stolen)
+    }
+
+    @Test
+    fun givenIntentsNeverBound_whenWarningDelayPasses_thenWarnsOnceInUncaughtIntentErrors() = runKoreTest {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val viewModel = EchoViewModel()
+        viewModel.execUiIntent(EchoIntent.Ping)
+        viewModel.execUiIntent(EchoIntent.Echo("perdido"))
+
+        advanceTimeBy(5_001)
+        viewModel.execUiIntent(EchoIntent.Ping)
+        advanceTimeBy(10_000)
+
+        val warning = assertIs<IllegalStateException>(recorded.single())
+        assertTrue("bindKoreIntents" in warning.message.orEmpty())
+        assertEquals(emptyList(), viewModel.uiState.log)
+    }
+
+    @Test
+    fun givenIntentSentBeforeBinding_whenBoundBeforeWarningDelay_thenDoesNotWarn() = runKoreTest {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val viewModel = EchoViewModel()
+        viewModel.execUiIntent(EchoIntent.Echo("a tiempo"))
+
+        advanceTimeBy(4_000)
+        viewModel.bindKoreIntents { intent -> dispatch(viewModel, intent) }
+        advanceTimeBy(10_000)
+
+        assertEquals(emptyList(), recorded)
+        assertEquals(listOf("a tiempo"), viewModel.uiState.log)
     }
 
     private suspend fun dispatch(viewModel: EchoViewModel, intent: EchoIntent) {

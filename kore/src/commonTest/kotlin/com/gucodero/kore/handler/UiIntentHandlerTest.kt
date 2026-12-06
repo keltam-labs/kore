@@ -2,6 +2,7 @@ package com.gucodero.kore.handler
 
 import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.PendingWork
+import com.gucodero.kore.UiIntent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,11 +25,12 @@ import kotlin.test.assertTrue
 
 /**
  * El manejador de intents por defecto ([uiIntentHandler]): cada intent corre en su propia corrutina en `main`, sin
- * cancelar a los anteriores; al cancelarse el scope, [PendingWork] vuelve a quedar ocioso aunque haya intents en curso
- * o en la cola; y [UiIntentHandler.initialize] se hace una sola vez por handler.
+ * cancelar a los anteriores; la cola no descarta intents por llena; al cancelarse el scope, [PendingWork] vuelve a
+ * quedar ocioso aunque haya intents en curso o en la cola; y [UiIntentHandler.initialize] se hace una sola vez por
+ * handler.
  *
- * `main` y `default` son dos dispatchers de test distintos sobre el mismo reloj: cada test ve en cuál corrió el intent,
- * y nada avanza hasta `runCurrent()`.
+ * `main` es un dispatcher de test propio, distinto del de `runTest`, sobre el mismo reloj: cada test ve si el intent
+ * corrió en él, y nada avanza hasta `runCurrent()`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UiIntentHandlerTest {
@@ -38,7 +40,7 @@ class UiIntentHandlerTest {
     }
 
     @Test
-    fun givenSeparateMainAndDefault_whenIntentSent_thenRunsOnMain() = runTest {
+    fun givenOwnMainDispatcher_whenIntentSent_thenRunsOnMain() = runTest {
         val dispatchers = TestDispatchers(testScheduler)
         val handler = uiIntentHandler<Intent>(dispatchers = dispatchers)
         var interceptor: ContinuationInterceptor? = null
@@ -48,6 +50,23 @@ class UiIntentHandlerTest {
         runCurrent()
 
         assertSame(dispatchers.main, interceptor)
+    }
+
+    @Test
+    fun givenReaderNotStarted_whenBurstLargerThanChannelBufferSent_thenAllRunInOrderAndPendingWorkIdle() = runTest {
+        val pendingWork = PendingWork()
+        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
+        val ran = mutableListOf<Intent>()
+        handler.initialize(backgroundScope) { ran += it }
+        // Más que los 64 del búfer por defecto de un Channel, todos antes de que el lector arranque.
+        val burst = List(BURST_SIZE) { Intent.Say("intent $it") }
+
+        burst.forEach(handler::execUiIntent)
+        assertFalse(pendingWork.isIdle, "Los intents siguen en la cola")
+        runCurrent()
+
+        assertEquals<List<Intent>>(burst, ran)
+        assertTrue(pendingWork.isIdle)
     }
 
     @Test
@@ -157,9 +176,12 @@ class UiIntentHandlerTest {
         assertEquals(emptyList(), second)
     }
 
-    /** `main` y `default` distintos y con nombre, sobre el reloj del test: nada corre hasta `runCurrent()`. */
+    /** Un `main` propio y con nombre, sobre el reloj del test: nada corre hasta `runCurrent()`. */
     private class TestDispatchers(scheduler: TestCoroutineScheduler) : DispatcherProvider {
         override val main: CoroutineDispatcher = StandardTestDispatcher(scheduler, name = "main")
-        override val default: CoroutineDispatcher = StandardTestDispatcher(scheduler, name = "default")
+    }
+
+    private companion object {
+        const val BURST_SIZE = 200
     }
 }

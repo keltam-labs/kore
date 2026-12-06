@@ -1,12 +1,11 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * El `setUiState { }` del ViewModel: reduce sobre el estado actual y, si el estado cambia mientras el reductor
@@ -32,6 +31,16 @@ class SetUiStateTest {
 
         assertEquals(listOf("otro", "a"), viewModel.uiState.log)
         assertEquals(listOf(emptyList(), listOf("otro")), viewModel.reducedFrom)
+    }
+
+    @Test
+    fun givenStateChanged_whenUiStateFlowRead_thenHoldsCurrentStateAndIsReadOnly() = runKoreTest {
+        val viewModel = LogViewModel()
+
+        viewModel.append(entry = "a")
+
+        assertEquals(listOf("a"), viewModel.uiStateFlow.value.log)
+        assertFalse(viewModel.uiStateFlow is MutableStateFlow<*>)
     }
 
     private data class LogState(val log: List<String> = emptyList()) : UiState

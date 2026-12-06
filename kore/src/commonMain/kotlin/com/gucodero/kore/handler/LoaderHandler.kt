@@ -13,7 +13,11 @@ public interface LoaderHandler {
     /** Emite si el componente está cargando. Es de solo lectura: se cambia con [isLoading]. */
     public val isLoadingFlow: StateFlow<Boolean>
 
-    /** Si el componente está cargando. */
+    /**
+     * Si el componente está cargando. Es un único indicador, no un contador: si dos acciones cargan a la vez, la
+     * primera que lo apaga lo apaga para las dos. Con cargas que se solapan conviene llevar cada carga en el estado
+     * (por ejemplo, un `ResourceState` por sección).
+     */
     public var isLoading: Boolean
 }
 

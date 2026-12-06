@@ -1,5 +1,10 @@
 [versions]
-# Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez.
+# Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
+# dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
+# foojay de settings.gradle.kts.
+# Al subir Kotlin, Compose o una dependencia con parte npm: `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
+# y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
+# lifecycle, Koin) cambia los requisitos del README.
 kotlin = "2.4.21"
 ksp = "2.3.12"
 agp = "9.4.1"
@@ -11,7 +16,6 @@ kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktorfit = "2.7.5"
 kotlinpoet = "2.4.0"
-junit = "4.13.2"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
@@ -29,7 +33,6 @@ kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version.ref = "kotlinpoet" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

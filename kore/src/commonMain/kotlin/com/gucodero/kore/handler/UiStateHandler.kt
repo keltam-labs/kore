@@ -2,11 +2,10 @@ package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.KoreInternalApi
-import kotlinx.coroutines.flow.Flow
+import com.gucodero.kore.UiState
 import kotlinx.coroutines.flow.MutableStateFlow
-
-/** Interfaz marcadora para los estados de UI: lo que se renderiza. */
-public interface UiState
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Cómo se maneja el estado de la UI.
@@ -16,12 +15,19 @@ public interface UiState
  * con cada cambio pone al día los substates derivados, que no son atómicos. [markInitialized] también se llama en
  * `main`.
  *
+ * El estado lo cambian las acciones del ViewModel. [setUiState], [compareAndSetUiState] y [updateUiState] son públicos
+ * para que un test o una preview puedan preparar el estado que necesitan; la pantalla no los llama: lee el estado y
+ * manda intents.
+ *
  * @param S el estado de la UI.
  */
 public interface UiStateHandler<S : UiState> {
 
-    /** Emite el estado actual de la UI. */
-    public val uiStateFlow: Flow<S>
+    /**
+     * Emite el estado actual de la UI. Es de solo lectura y siempre tiene valor ([uiState]): se cambia con
+     * [setUiState], [compareAndSetUiState] o [updateUiState].
+     */
+    public val uiStateFlow: StateFlow<S>
 
     /**
      * Si ya se llamó a [markInitialized] en este handler: sirve para que la inicialización de la pantalla (la carga
@@ -46,19 +52,17 @@ public interface UiStateHandler<S : UiState> {
     public fun setUiState(uiState: S)
 
     /**
-     * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`), de forma atómica. Si [update] es
-     * igual al estado actual, no emite. Es la base de [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
+     * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`) y devuelve si lo era. La implementación
+     * debe hacerlo de forma atómica, comparando y cambiando en un solo paso: [updateUiState] depende de eso para no
+     * perder un cambio hecho desde otro hilo. Si [update] es igual al estado actual, no emite. Es la base de
+     * [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
-    public fun compareAndSetUiState(expect: S, update: S): Boolean {
-        if (uiState != expect) return false
-        setUiState(update)
-        return true
-    }
+    public fun compareAndSetUiState(expect: S, update: S): Boolean
 
     /**
-     * Actualiza el estado a partir del actual de forma atómica: si otro hilo lo cambió mientras [reducer] corría,
-     * vuelve a aplicarlo sobre el nuevo (puede correr más de una vez, así que no debe tener efectos). Si el resultado
-     * es igual al estado actual, no emite.
+     * Actualiza el estado a partir del actual de forma atómica, con [compareAndSetUiState]: si otro hilo lo cambió
+     * mientras [reducer] corría, vuelve a aplicarlo sobre el nuevo (puede correr más de una vez, así que no debe tener
+     * efectos). Si el resultado es igual al estado actual, no emite.
      */
     public fun updateUiState(reducer: S.() -> S) {
         while (true) {
@@ -94,7 +98,7 @@ private class DefaultUiStateHandler<S : UiState>(
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
     private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
-    override val uiStateFlow get() = _state
+    override val uiStateFlow: StateFlow<S> = _state.asStateFlow()
     override val uiState get() = _state.value
 
     override fun setUiState(uiState: S) {

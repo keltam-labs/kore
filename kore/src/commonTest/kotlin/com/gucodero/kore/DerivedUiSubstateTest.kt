@@ -1,10 +1,6 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
-import com.gucodero.kore.handler.UiSubstate
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -19,8 +15,8 @@ import kotlin.test.assertTrue
 /**
  * Los substates derivados del estado (`deriveUiSubstate`): siguen al estado por cada entrada que lo cambia
  * (`setUiState(valor)`, `compareAndSetUiState`, `updateUiState { }` y `setUiState { }`), solo se vuelven a evaluar
- * si el estado cambió, toman el valor nuevo estando habilitados y se vuelven a evaluar a pedido si leen algo fuera del
- * estado.
+ * si el estado cambió, toman el valor nuevo estando habilitados, se vuelven a evaluar a pedido si leen algo fuera del
+ * estado y siguen como los pide el estado después de cerrar todos los substates.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DerivedUiSubstateTest {
@@ -171,7 +167,41 @@ class DerivedUiSubstateTest {
         assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
     }
 
+    @Test
+    fun givenDerivedSheetOpen_whenDisableAllUiSubstates_thenSheetStaysWithSameValue() = runKoreTest {
+        val viewModel = SheetViewModel()
+        viewModel.select(key = "a")
+
+        viewModel.disableAllUiSubstates()
+
+        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+    }
+
+    @Test
+    fun givenDerivedAndManualSubstatesOpen_whenDisableAllUiSubstates_thenOnlyManualCloses() = runKoreTest {
+        val viewModel = SheetViewModel()
+        viewModel.select(key = "a")
+        viewModel.enableUiSubstate(Dialog::class, Dialog)
+
+        viewModel.disableAllUiSubstates()
+
+        assertNull(viewModel.getUiSubstate(Dialog::class))
+        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+    }
+
+    @Test
+    fun givenNoSelection_whenDisableAllUiSubstates_thenDerivedSheetStaysClosed() = runKoreTest {
+        val viewModel = SheetViewModel()
+
+        viewModel.disableAllUiSubstates()
+
+        assertNull(viewModel.getUiSubstate(Sheet::class))
+    }
+
     private data class Sheet(val key: String) : UiSubstate
+
+    /** Un substate que se habilita a mano, no derivado del estado. */
+    private data object Dialog : UiSubstate
 
     private data class SheetState(val selected: String? = null) : UiState
 

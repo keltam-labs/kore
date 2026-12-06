@@ -21,5 +21,5 @@ import kotlin.reflect.KClass
 @Retention(AnnotationRetention.SOURCE)
 public annotation class Action(
     /** Los intents que atiende la función. Los lee el procesador de Kore (kore-compiler). */
-    vararg val intents: KClass<*>,
+    vararg val intents: KClass<out UiIntent>,
 )

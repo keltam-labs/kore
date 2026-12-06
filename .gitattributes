@@ -1,0 +1,5 @@
+# Fin de línea normalizado a LF en el repo; los scripts conservan el que exige su sistema.
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

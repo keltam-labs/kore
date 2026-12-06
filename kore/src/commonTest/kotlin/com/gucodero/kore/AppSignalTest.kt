@@ -1,20 +1,23 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.gucodero.kore.KoreDispatchers
-import com.gucodero.kore.handler.UncaughtIntentErrors
-import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * [AppSignal] es una difusión: cada señal llega a todos los oyentes suscritos al enviarla, una señal sin oyentes se
@@ -38,7 +41,7 @@ class AppSignalTest {
 
         AppSignal.send("dos-oyentes", "guardado")
 
-        awaitUiState { first.received.isNotEmpty() && second.received.isNotEmpty() }
+        awaitCondition { first.received.isNotEmpty() && second.received.isNotEmpty() }
         assertEquals(listOf("guardado"), first.received)
         assertEquals(listOf("guardado"), second.received)
     }
@@ -50,7 +53,7 @@ class AppSignalTest {
 
         AppSignal.send("sin-oyentes", "nuevo")
 
-        awaitUiState { late.received.isNotEmpty() }
+        awaitCondition { late.received.isNotEmpty() }
         assertEquals(listOf("nuevo"), late.received)
     }
 
@@ -64,10 +67,47 @@ class AppSignalTest {
             AppSignal.send("error", "falla")
             AppSignal.send("error", "sigue")
 
-            awaitUiState { "sigue" in listener.received }
+            awaitCondition { "sigue" in listener.received }
             assertIs<IllegalStateException>(recorded.single())
             assertEquals(listOf("falla", "sigue"), listener.received)
         }
+
+    @Test
+    fun givenWithTimeoutExpiringInListener_whenNextSignalSent_thenErrorReachesUncaughtIntentErrorsAndKeepsListening() =
+        runKoreTest {
+            val recorded = mutableListOf<Throwable>()
+            UncaughtIntentErrors.install { recorded += it }
+            val listener = listener("timeout") { if (it == "vence") withTimeout(10) { awaitCancellation() } }
+
+            AppSignal.send("timeout", "vence")
+            AppSignal.send("timeout", "sigue")
+
+            awaitCondition { "sigue" in listener.received }
+            assertIs<TimeoutCancellationException>(recorded.single())
+            assertEquals(listOf("vence", "sigue"), listener.received)
+        }
+
+    @Test
+    fun givenListenerInProgress_whenViewModelCleared_thenNothingReachesUncaughtIntentErrors() = runKoreTest {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val finished = CompletableDeferred<Unit>()
+        val store = ViewModelStore()
+        val listener = listener("limpiar-en-curso", store) {
+            try {
+                awaitCancellation()
+            } finally {
+                finished.complete(Unit)
+            }
+        }
+        AppSignal.send("limpiar-en-curso", "espera")
+        awaitCondition { listener.received.isNotEmpty() }
+
+        store.clear()
+
+        finished.await()
+        assertTrue(recorded.isEmpty(), "Registrado: $recorded")
+    }
 
     @Test
     fun givenListeningViewModel_whenCleared_thenStopsListening() = runKoreTest {
@@ -78,7 +118,7 @@ class AppSignalTest {
         store.clear()
         AppSignal.send("limpiar", "después")
 
-        awaitUiState { control.received.isNotEmpty() }
+        awaitCondition { control.received.isNotEmpty() }
         assertEquals(listOf("después"), control.received)
         assertEquals(emptyList(), cleared.received)
     }
@@ -87,7 +127,7 @@ class AppSignalTest {
     private fun listener(
         key: String,
         store: ViewModelStore = ViewModelStore().also { stores += it },
-        onReceive: (String) -> Unit = {},
+        onReceive: suspend (String) -> Unit = {},
     ): ListenerViewModel {
         val factory = viewModelFactory { initializer { ListenerViewModel(key, onReceive) } }
         return ViewModelProvider.create(store, factory)[ListenerViewModel::class]
@@ -97,7 +137,7 @@ class AppSignalTest {
      * Su `viewModelScope` corre en el `main` de [KoreDispatchers.provider], como el de un `KoreViewModel`: `runKoreTest`
      * no instala `Dispatchers.Main`, y así cada oyente queda suscrito apenas se crea.
      */
-    private class ListenerViewModel(key: String, onReceive: (String) -> Unit) :
+    private class ListenerViewModel(key: String, onReceive: suspend (String) -> Unit) :
         ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {
         val received = mutableListOf<String>()
 
