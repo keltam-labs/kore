@@ -84,7 +84,7 @@ class AppSignalTest {
             AppSignal.send("timeout", "vence")
             AppSignal.send("timeout", "sigue")
 
-            awaitUiState { "sigue" in listener.received }
+            awaitCondition { "sigue" in listener.received }
             assertIs<TimeoutCancellationException>(recorded.single())
             assertEquals(listOf("vence", "sigue"), listener.received)
         }
@@ -103,7 +103,7 @@ class AppSignalTest {
             }
         }
         AppSignal.send("limpiar-en-curso", "espera")
-        awaitUiState { listener.received.isNotEmpty() }
+        awaitCondition { listener.received.isNotEmpty() }
 
         store.clear()
 

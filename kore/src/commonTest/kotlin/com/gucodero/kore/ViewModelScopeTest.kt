@@ -18,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -50,13 +51,13 @@ class ViewModelScopeTest {
         // androidx envuelve el scope que recibe en el suyo, con el mismo contexto: el mismo Job y el mismo dispatcher.
         assertSame(viewModel.koreScope.coroutineContext, viewModel.viewModelScope.coroutineContext)
         val job = viewModel.viewModelScope.launch { awaitCancellation() }
-        val debounce = viewModel.singleJobHandler()
+        val singleJob = viewModel.singleJobHandler()
         val debounced = mutableListOf<String>()
 
         // El debounce corre con el reloj del test: el scope de androidx es el de Kore, en el dispatcher de runKoreTest.
-        debounce(duration = 500.milliseconds) { debounced += "antes" }
+        singleJob(debounce = 500.milliseconds) { debounced += "antes" }
         advanceTimeBy(501)
-        debounce(duration = 500.milliseconds) { debounced += "después" }
+        singleJob(debounce = 500.milliseconds) { debounced += "después" }
         store.clear()
         advanceTimeBy(501)
 

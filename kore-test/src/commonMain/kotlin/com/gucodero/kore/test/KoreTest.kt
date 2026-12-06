@@ -127,14 +127,14 @@ public suspend fun awaitCondition(timeout: Duration = DEFAULT_AWAIT_TIMEOUT, con
  *
  * Recibe en el `backgroundScope` del test con un `UnconfinedTestDispatcher` del reloj del test, así que cada efecto
  * queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se enviaron antes de llamarla llegan enseguida
- * porque esperaban a que alguien los recibiera. Cada efecto se entrega una sola vez: otro `setOnUiEffect` del test
- * sobre el mismo ViewModel se los repartiría con esta lista.
+ * porque esperaban a que alguien los recibiera. Cada efecto se entrega una sola vez: si el test colecta además con
+ * `viewModel.collectUiEffects { }`, se los repartiría con esta lista.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun <E : UiEffect> TestScope.collectUiEffects(handler: UiEffectHandler<E>): List<E> {
     val effects = mutableListOf<E>()
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-        handler.setOnUiEffect { effect -> effects += effect }
+        handler.collectUiEffects { effect -> effects += effect }
     }
     return effects
 }

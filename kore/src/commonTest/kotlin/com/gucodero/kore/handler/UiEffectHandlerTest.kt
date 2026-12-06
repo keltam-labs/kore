@@ -44,7 +44,9 @@ class UiEffectHandlerTest {
         val handler = uiEffectHandler<Effect>()
         handler.sendUiEffect(Effect.Close)
         val first = mutableListOf<Effect>()
-        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { first += it } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            handler.collectUiEffects { first += it }
+        }
         job.cancel()
 
         val second = collectUiEffects(handler)
