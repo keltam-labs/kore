@@ -26,7 +26,7 @@ startKoin { modules(koreModules) }   // generado: la app y todas sus features
 | 1. El descubrimiento en el procesador | Hecha (#25) |
 | 2. El plugin de Gradle | Hecha (#27) |
 | 3. La demo multimódulo | Hecha (#28) |
-| 4. La documentación y la `v0.3.0` | Hecha (PR pendiente) |
+| 4. La documentación y la `v0.3.0` | Hecha (#29); publicada el 2026-12-06 |
 
 ---
 
@@ -174,7 +174,7 @@ Cada fase es una rama y un PR a `main`.
    `implementation`. La app conecta el efecto de reinicio de «Acerca de» con la señal de recarga de notas.
    El plugin incorpora `testing()` para agregar `kore-test` a las pruebas de notas. La prueba de integración carga
    los registros generados y resuelve los ViewModels, el caso de uso, el repositorio y el cliente HTTP.
-4. **La documentación y la `v0.3.0`. Hecha (PR pendiente).** El README («Usarlo» pasa a ser el plugin, con la
+4. **La documentación y la `v0.3.0`. Hecha (#29).** El README («Usarlo» pasa a ser el plugin, con la
    configuración a mano como alternativa), la guía, `procesador.md`, la hoja de ruta y el CHANGELOG. El tag
    se pone tras integrar el PR y preparar la sección de la versión en el CHANGELOG.
 

@@ -17,10 +17,9 @@ sin capa.
 
 ## Estado
 
-La versión actual es la `0.2.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y los planes con
-los que se construyó, en [`doc/plan.md`](doc/plan.md) y [`doc/plan-0.2.0.md`](doc/plan-0.2.0.md). Mientras la versión
-sea `0.x`, una versión menor puede romper la API. La configuración de abajo corresponde a la próxima
-[`0.3.0`](doc/plan-0.3.0.md).
+La versión actual es la `0.3.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y los planes con
+los que se construyó, en [`doc/plan.md`](doc/plan.md), [`doc/plan-0.2.0.md`](doc/plan-0.2.0.md) y
+[`doc/plan-0.3.0.md`](doc/plan-0.3.0.md). Mientras la versión sea `0.x`, una versión menor puede romper la API.
 
 La documentación:
 
