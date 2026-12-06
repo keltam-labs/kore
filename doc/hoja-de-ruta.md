@@ -17,14 +17,14 @@ Anotaciones nuevas para las clases de dominio y de datos, que el procesador regi
 | Anotación | Qué marca | Ciclo de vida en Koin | Por qué |
 |---|---|---|---|
 | `@KoreModel` (ya existe) | Un ViewModel | `viewModel { }` | Vive con su pantalla |
-| `@UseCase` | Una operación del dominio: una clase con una sola función pública (`operator fun invoke`, `suspend` o que devuelve un `Flow`) | `factory { }` | No guarda estado: una instancia por quien la pide, así nada se filtra entre pantallas |
-| `@Repository` | La implementación, en datos, de un repositorio declarado como interfaz en el dominio | `single<Interfaz> { Implementación(…) }` | Guarda caché y comparte datos entre pantallas: uno por app. Kore registra la interfaz, no la implementación |
-| `@DataSource` | Una fuente de datos local o remota que usa un repositorio | `single { }` | Envuelve un recurso (una base de datos, un cliente) que se abre una vez |
-| `@Api` (ya existe) | Una interfaz de Ktorfit | `single { }` | Ídem |
+| `@UseCase` | Una operación del dominio, `<Nombre>UC`: una sola función pública (`operator fun invoke`), con sus clases propias `<Nombre>Params` y `<Nombre>Result` | `factory { }` | No guarda estado: una instancia por quien la pide, así nada se filtra entre pantallas |
+| `@Repository` | La implementación, en datos, `<Nombre>RepositoryImpl`, de la interfaz `<Nombre>Repository` del dominio | `factory<Interfaz> { Implementación(…) }` | No guarda estado: lo compartido (una caché, los cerrojos) va en una clase propia `single`. Kore registra la interfaz, no la implementación |
+| `@RemoteDS`, `@LocalDS` y las propias (con `@DataSource`) | Una fuente de datos, `…RemoteDS`, `…LocalDS` o como termine su anotación | `factory { }` | Tampoco guarda estado: el recurso que envuelve (una base de datos, un cliente) es lo `single` |
+| `@Api` (ya existe) | Una interfaz de Ktorfit | `single { }` | Envuelve el cliente HTTP, que se crea una vez |
 
 Los constructores se llenan con las mismas reglas que los de un `@KoreModel`: `get()`, `@Named`, `getOrNull()` para
-los tipos que admiten null y los parámetros con valor por defecto sin pedir. Un `@Repository` registra la única
-interfaz del dominio que implementa; si implementa más de una, la compilación falla y pide nombrarla.
+los tipos que admiten null y los parámetros con valor por defecto sin pedir. Las reglas de cada anotación, con sus
+nombres, están en el [plan de la 0.2.0](plan-0.2.0.md).
 
 ## 2. La estructura, comprobada al compilar (`0.3.0`)
 
@@ -32,12 +32,15 @@ Con las capas marcadas, el procesador comprueba que las dependencias apunten hac
 
 | Capa | Qué la marca | Puede depender de | No puede depender de |
 |---|---|---|---|
-| Presentación | `@KoreModel` | Casos de uso | Repositorios, fuentes de datos ni `@Api` |
+| Presentación | `@KoreModel` | Casos de uso y, para una llamada simple, las interfaces de los repositorios | Implementaciones de repositorios, fuentes de datos ni `@Api` |
 | Dominio | `@UseCase`, las interfaces de los repositorios y los modelos | Otros casos de uso y las interfaces de los repositorios | Implementaciones, fuentes de datos, `@Api`, ni tipos de Ktor, Ktorfit, Koin, Compose o lifecycle |
-| Datos | `@Repository`, `@DataSource` y `@Api` | Fuentes de datos, `@Api` y los modelos del dominio | ViewModels ni casos de uso |
+| Datos: repositorios | `@Repository` | Fuentes de datos y las interfaces de otros repositorios | `@Api` (la usa su fuente remota), ViewModels ni casos de uso |
+| Datos: fuentes | `@RemoteDS`, `@LocalDS` y las propias | `@Api` y lo que envuelven (una base, un almacenamiento) | Otras fuentes, repositorios, ViewModels ni casos de uso |
 
-Y además, la forma de cada pieza: un `@UseCase` con una sola función pública, un `@Repository` que implementa una
-interfaz del dominio, y cada clase en el paquete (o el módulo) de su capa.
+La forma de cada pieza (los nombres, la función única de un caso de uso, la interfaz de un repositorio) ya la
+comprueba la `0.2.0`; la `0.3.0` suma las dependencias y que cada clase esté en el paquete (o el módulo) de su capa.
+Un caso de uso que solo reenvía la llamada a un repositorio no aporta nada: el ViewModel puede pedir la interfaz del
+repositorio directamente.
 
 - **Lo que ve.** KSP ve las declaraciones, no el cuerpo de las funciones: la comprobación cubre los constructores,
   los supertipos y las firmas públicas. Una dependencia que se crea a mano dentro de una función queda fuera.
@@ -66,11 +69,8 @@ primer momento:
 
 ## Pendiente de decidir
 
-- **Dónde van las anotaciones nuevas:** en `kore`, como las de hoy, o en un artefacto aparte para quien solo quiera
-  el MVI.
 - **Cómo se reconoce la capa de lo que no lleva anotación** (los modelos, las interfaces de los repositorios): por el
   paquete (`…domain`, `…data`, `…presentation`, configurable) o por el módulo Gradle.
 - **El nivel por defecto** de la comprobación de estructura: `warn` facilita adoptarla, `strict` la hace cumplir.
-- **Si `@Api` cuenta como fuente de datos** o se envuelve siempre en un `@DataSource`.
 - **Cómo se distribuye la CLI:** un binario JVM (por GitHub Releases y Homebrew), uno nativo, o tareas de un plugin de
   Gradle (`./gradlew koreNewFeature`), que no piden instalar nada.
