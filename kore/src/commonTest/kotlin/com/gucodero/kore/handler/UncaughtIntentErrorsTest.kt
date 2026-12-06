@@ -1,11 +1,17 @@
 package com.gucodero.kore.handler
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class UncaughtIntentErrorsTest {
 
     /** Lo que llega al registro por defecto. Se reemplaza para no imprimir trazas en la salida de los tests. */
@@ -73,5 +79,45 @@ class UncaughtIntentErrorsTest {
 
         assertEquals(listOf<Throwable>(error), recordedByDefault)
         assertTrue(recorded.isEmpty())
+    }
+
+    @Test
+    fun givenCollector_whenErrorReported_thenReceivesIt() = runTest {
+        val received = collectErrors()
+        val error = IllegalStateException("falló")
+
+        UncaughtIntentErrors.report(error)
+
+        assertEquals(listOf<Throwable>(error), received)
+    }
+
+    @Test
+    fun givenNoCollector_whenTwoErrorsReported_thenLateCollectorReceivesOnlyTheLast() = runTest {
+        val last = IllegalArgumentException("dos")
+        UncaughtIntentErrors.report(IllegalStateException("uno"))
+        UncaughtIntentErrors.report(last)
+
+        val received = collectErrors()
+
+        assertEquals(listOf<Throwable>(last), received)
+    }
+
+    @Test
+    fun givenErrorPending_whenUninstalled_thenLateCollectorReceivesNothing() = runTest {
+        UncaughtIntentErrors.report(IllegalStateException("falló"))
+        UncaughtIntentErrors.uninstall()
+
+        val received = collectErrors()
+
+        assertTrue(received.isEmpty())
+    }
+
+    /** Empieza a recibir los errores hasta que el test termine; cada uno llega en cuanto se informa. */
+    private fun TestScope.collectErrors(): List<Throwable> {
+        val received = mutableListOf<Throwable>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            UncaughtIntentErrors.collect { error -> received += error }
+        }
+        return received
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
+import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.awaitUiState
 import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
@@ -25,6 +26,16 @@ class KoreIntentBindingTest {
 
         awaitUiState { viewModel.uiState.log.size == 2 }
         assertEquals(setOf("ping", "hola"), viewModel.uiState.log.toSet())
+    }
+
+    @Test
+    fun givenIntentsBound_whenSentWithExec_thenReachesItsAction() = runKoreTest {
+        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+
+        with(viewModel) { EchoIntent.Echo("exec").exec() }
+
+        awaitIdle(viewModel)
+        assertEquals(listOf("exec"), viewModel.uiState.log)
     }
 
     @Test
