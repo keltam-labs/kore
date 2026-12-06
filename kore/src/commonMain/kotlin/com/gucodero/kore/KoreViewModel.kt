@@ -194,15 +194,22 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         derivedUiSubstates.forEach { apply -> apply(state) }
     }
 
+    /**
+     * Cambia el estado a [uiState] pasando por [compareAndSetUiState], así que, como ahí, los substates derivados se
+     * ponen al día solo si el estado cambió. El del handler lo cambiaría sin los substates derivados.
+     */
     override fun setUiState(uiState: S) {
-        stateHandler.setUiState(uiState)
-        deriveUiSubstates()
+        updateUiState { uiState }
     }
 
-    /** Como el del handler; si el estado cambió, los substates derivados se ponen al día ([deriveUiSubstate]). */
+    /**
+     * Como el del handler; si el estado cambió (si [update] no es igual a [expect]), los substates derivados se ponen
+     * al día ([deriveUiSubstate]). Los demás cambios de estado ([setUiState], [updateUiState] y `setUiState { }`)
+     * pasan por aquí, así que todos derivan con la misma regla.
+     */
     override fun compareAndSetUiState(expect: S, update: S): Boolean {
         if (!stateHandler.compareAndSetUiState(expect, update)) return false
-        if (update !== expect) deriveUiSubstates()
+        if (update != expect) deriveUiSubstates()
         return true
     }
 
