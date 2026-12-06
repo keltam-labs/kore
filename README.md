@@ -53,12 +53,16 @@ toolchains lo baja Gradle si falta.
 
 ### Publicar una versión
 
-Un tag `vX.Y.Z` en `main` publica todos los artefactos con la versión `X.Y.Z`
-([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS):
+Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
+([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Se pone anotado, desde `main` al día:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && git push origin vX.Y.Z
 ```
+
+El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.Y.Z` (sin sufijos como `-rc1`) o
+si su commit no está en `main`; en ese caso no se publica nada y basta con borrar el tag
+(`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
 
 El release compila y prueba todo antes de subir el primer artefacto, pero la subida no es atómica: si falla a
 mitad (por ejemplo, por la red), quedan unos artefactos con la versión `X.Y.Z` y otros sin ella. GitHub Packages
