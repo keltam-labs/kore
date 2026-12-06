@@ -19,7 +19,10 @@ Android de Kore, así que prepara el SDK indicado en [Versiones](/kore/referenci
 ## Configura el proyecto
 
 `settings.gradle.kts` incluye el plugin y apunta las dependencias al Kore del checkout. En `:app`,
-`app()` hace que KSP genere `koreModules` y `startKore`. El punto de entrada llama a `startKore()`
+`app()` indica al plugin que genere `startKore()` desde la sincronización de Gradle cuando el IDE ejecuta
+`prepareKotlinIdeaImport`. En este paso JVM puedes ejecutar `./gradlew :app:generateKoreStart` si el IDE
+omite la tarea de importación. KSP genera `koreModules` al compilar. Hasta entonces, el IDE puede marcar
+esa referencia dentro de `KoreStart.kt` y aun así resolver tu llamada. El punto de entrada llama a `startKore()`
 para cargar esos módulos antes de abrir la primera ventana.
 
 <TutorialCode step={step} file="app/build.gradle.kts" mark={['app()', 'compose()', 'testing()']} />

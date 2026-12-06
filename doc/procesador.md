@@ -7,9 +7,10 @@ genera, con qué nombres, y qué hace fallar la compilación. La configuración 
 
 ## Cómo corre
 
-- **Una vez por módulo Gradle.** En un módulo multiplataforma corre sobre `commonMain` (`kspCommonMainMetadata`) y lo
+- **Fuentes principales.** En un módulo multiplataforma corre sobre `commonMain` (`kspCommonMainMetadata`) y lo
   que genera lo ven todos los targets; en uno JVM, como los de [`samples/desktop`](../samples/desktop/README.md),
-  sobre su única compilación (`ksp`).
+  sobre las fuentes principales (`ksp`). En apps Android con Kotlin integrado, KSP corre por variante de AGP
+  y genera las fuentes en `build/generated/ksp/<variante>/kotlin`.
 - **En la primera ronda de KSP.** Lee lo que escribió el usuario, no lo que generan otros procesadores en esa misma
   tarea. El registro de una `@Api` llama a `create<Interfaz>()`, que genera Ktorfit en la misma tarea: el código
   generado lo nombra, y el compilador de Kotlin lo encuentra después.
@@ -24,7 +25,8 @@ El plugin `com.gucodero.kore` pasa estas opciones. Si configuras KSP a mano, usa
 |---|---|---|
 | `kore.moduleId` | Id único del módulo. Si se omite, usa el nombre calificado de la entrada anotada o, en una app sin `@Kore`, el valor de `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
 | `kore.app` | Acepta `true` o `false`. Con `true` activa la generación y validación de app. Si se omite, `@Kore` identifica la app. | Pasa `true` con `app()`, `application` o `com.android.application`. En los demás casos se omite. |
-| `kore.package` | Paquete obligatorio para generar `koreModules` y `startKore` en una app sin `@Kore`. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
+| `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app sin `@Kore`. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
+| `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps sin `@Kore`. KSP requiere el paquete en esas apps. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. Una lista explícita en `@Kore(modules = …)` carga sus entradas en el orden declarado. | Los ids de `exclude(…)`. |
 
 ## Lo que genera
@@ -35,10 +37,15 @@ Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
 | `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
-| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. También declara `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication` | Público, en `kore.package`. |
+| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 | `AppKoreKoin.kt`, en la app con `@Kore` | `val AppKore.koinModules: List<Module>`: el módulo de la app seguido de las entradas explícitas o, si la lista está vacía, de los módulos descubiertos | En el paquete y con la visibilidad de la clase `@Kore`. |
 | `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
 | `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
+
+El plugin genera `KoreStart.kt` por separado. Desde Java y desde un framework Kotlin/Native importado en
+Swift mediante Objective-C, el arranque está en `KoreStartKt.startKore()`. Configurando KSP a mano con
+`kore.start` omitido, las funciones siguen en `KoreModulesKt`. Una app con `@Kore` y arranque del
+plugin conserva la extensión de la entrada anotada y obtiene un `koreModules` interno en `kore.package`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
@@ -123,6 +130,7 @@ anotada. En las tablas, `<X>` y los demás valores entre ángulos representan da
 | Mensaje | Qué hacer |
 |---|---|
 | kore.app solo acepta true o false | Usar uno de esos valores. |
+| kore.start solo acepta true o false | Usar uno de esos valores. |
 | kore.app=false no admite un punto de entrada @Kore | Quitar la opción o la anotación, según el papel del módulo. |
 | kore.app=true no admite un punto de entrada @KoreModule | Quitar la entrada de feature o corregir la configuración de app. |
 | Una app sin @Kore necesita kore.package para generar koreModules | Pasar un paquete. |

@@ -79,16 +79,23 @@ internal object KoinModuleGenerator {
             .build()
     }
 
-    fun export(entryPoint: EntryPointSpec?, appPackage: String?, hint: ModuleHint, included: List<ModuleHint>): FileSpec {
+    fun export(
+        entryPoint: EntryPointSpec?,
+        appPackage: String?,
+        hint: ModuleHint,
+        included: List<ModuleHint>,
+        generateStart: Boolean = true,
+        legacyApp: EntryPointSpec.App? = null,
+    ): FileSpec {
         val entry = entryPoint?.entry
-        val visibility = if (entryPoint?.isPublic == false) KModifier.INTERNAL else KModifier.PUBLIC
+        val visibility = if (entryPoint?.isPublic == false || legacyApp != null) KModifier.INTERNAL else KModifier.PUBLIC
         val property = if (entryPoint is EntryPointSpec.Feature) {
             PropertySpec.builder("koinModule", KoreNames.KOIN_MODULE, visibility)
                 .getter(FunSpec.getterBuilder().addStatement("return %L", moduleReference(hint)).build())
         } else {
             val name = if (entry == null) "koreModules" else "koinModules"
             PropertySpec.builder(name, LIST.parameterizedBy(KoreNames.KOIN_MODULE), visibility)
-                .getter(FunSpec.getterBuilder().addCode(appModules(hint, entryPoint as? EntryPointSpec.App, included)).build())
+                .getter(FunSpec.getterBuilder().addCode(appModules(hint, legacyApp ?: entryPoint as? EntryPointSpec.App, included)).build())
         }
         if (entry != null) property.receiver(entry)
         val packageName = entry?.packageName ?: requireNotNull(appPackage)
@@ -97,7 +104,7 @@ internal object KoinModuleGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .addProperty(property.build())
             .apply {
-                if (entry == null) {
+                if (entry == null && generateStart) {
                     addFunction(
                         FunSpec.builder("startKore")
                             .addKdoc(

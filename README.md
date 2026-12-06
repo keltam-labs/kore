@@ -132,9 +132,14 @@ kore {
 ```
 
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
-El plugin admite JVM y Kotlin Multiplatform. En Android requiere Kotlin Multiplatform.
+El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
 Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
 `packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
+
+El plugin genera `KoreStart.kt` al sincronizar en multiplataforma y Android. En JVM, la importación genera
+el archivo si el IDE ejecuta `prepareKotlinIdeaImport`. También puedes ejecutar `generateKoreStart` directamente.
+KSP genera `koreModules` al compilar. Hasta entonces, el IDE puede marcar esa referencia dentro de
+`KoreStart.kt` y aun así resolver tu llamada a `startKore()`.
 
 ```kotlin
 // Disponible desde Kore 0.4.0 (sin publicar).
@@ -173,7 +178,7 @@ En multiplataforma agrega `build/generated/ksp/metadata/commonMain/kotlin` a las
 que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainKotlinMetadata`. Los
 [módulos de prueba](fixtures/README.md) muestran esa configuración.
 
-Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para generar `koreModules` y `startKore`.
+Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para que KSP genere `koreModules` y `startKore` al compilar.
 Las [opciones de KSP](doc/procesador.md#opciones-de-ksp) también describen la compatibilidad con las entradas
 anotadas.
 

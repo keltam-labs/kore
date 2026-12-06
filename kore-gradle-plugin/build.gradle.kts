@@ -83,6 +83,7 @@ tasks.test {
     dependsOn(stageTestPlugin)
     inputs.dir(testPluginRepository)
     useJUnit()
+    systemProperty("koreBuild", rootDir.parentFile.absolutePath)
     systemProperty("testPluginRepository", testPluginRepository.get().asFile.toURI().toASCIIString())
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
     systemProperty("kspVersion", libs.versions.ksp.get())

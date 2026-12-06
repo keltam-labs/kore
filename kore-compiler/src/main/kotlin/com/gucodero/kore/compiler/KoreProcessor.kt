@@ -117,6 +117,10 @@ internal class KoreProcessor(
             RegistrationKey(KoreNames.KTORFIT.canonicalName, it.spec.name) to it.declaration
         }
         reportRegistrationDuplicates(registrations, ktorfitRegistrations, logger)
+        val startOption = options["kore.start"]
+        if (startOption != null && startOption != "true" && startOption != "false") {
+            logger.error("kore.start solo acepta true o false", entryPoint?.declaration)
+        }
         val appOption = options["kore.app"]
         if (appOption != null && appOption != "true" && appOption != "false") {
             logger.error("kore.app solo acepta true o false", entryPoint?.declaration)
@@ -233,7 +237,13 @@ internal class KoreProcessor(
             useCases = useCases.map { it.spec },
         ).writeTo(codeGenerator, dependencies)
         if (entry != null || isApp) {
-            KoinModuleGenerator.export(entry, appPackage, hint, included).writeTo(codeGenerator, dependencies)
+            KoinModuleGenerator.export(entry, appPackage, hint, included, generateStart = startOption != "false")
+                .writeTo(codeGenerator, dependencies)
+        }
+        if (entry is EntryPointSpec.App && appOption == "true" && startOption == "false" && appPackage != null) {
+            // La entrada anotada conserva su extensión y comparte la lista con el arranque del plugin.
+            KoinModuleGenerator.export(null, appPackage, hint, included, generateStart = false, legacyApp = entry)
+                .writeTo(codeGenerator, dependencies)
         }
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +

@@ -329,10 +329,33 @@ class DiscoveryProcessorTest {
     }
 
     @Test
+    fun givenStartDisabled_whenAppIsCompiled_thenOnlyModulesAreExported() {
+        val result = compile(empty, options = appOptions + ("kore.start" to "false"))
+
+        assertOk(result)
+        val generated = result.generatedFiles().getValue("KoreModules.kt")
+        assertContains(generated, "val koreModules")
+        assertFalse(result.generatedFiles().values.any { "fun startKore" in it })
+    }
+
+    @Test
+    fun givenAnnotatedAppWithPluginStart_whenCompiled_thenKeepsLegacyExtensionAndExportsModules() {
+        val source = SourceFile.kotlin("App.kt", "package legacy\n@com.gucodero.kore.Kore class AppKore")
+        val result = compile(source, options = appOptions + ("kore.start" to "false"))
+
+        assertOk(result)
+        val generated = result.generatedFiles()
+        assertContains(generated.getValue("AppKoreKoin.kt"), "val AppKore.koinModules")
+        assertContains(generated.getValue("KoreModules.kt"), "internal val koreModules")
+        assertFalse(generated.values.any { "fun startKore" in it })
+    }
+
+    @Test
     fun givenInvalidOptions_whenCompiled_thenReportsEachError() {
-        val result = compile(empty, options = mapOf("kore.app" to "yes", "kore.moduleId" to " "))
+        val result = compile(empty, options = mapOf("kore.app" to "yes", "kore.start" to "yes", "kore.moduleId" to " "))
 
         assertFailure(result, "kore.app solo acepta true o false")
+        assertContains(result.messages, "[Kore] kore.start solo acepta true o false")
         assertContains(result.messages, "[Kore] kore.moduleId no puede estar vacío")
     }
 

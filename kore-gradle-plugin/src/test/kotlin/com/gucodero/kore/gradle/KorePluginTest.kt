@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class KorePluginTest {
     @get:Rule
@@ -45,6 +46,7 @@ class KorePluginTest {
         assertContains(result.output, "tests=${coordinate("kore-test")}")
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
+        assertContains(result.output, "kore.start=false")
         assertContains(result.output, "kore.package=com.ejemplo.demo")
         assertContains(result.output, "kore.exclude=:feature:notes,:feature:about")
     }
@@ -64,7 +66,9 @@ class KorePluginTest {
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
         assertContains(result.output, "kore.moduleId=:consumer")
-        assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") })
+        assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") || it.startsWith("kore.start=") })
+        val tasks = runner(fixture, ":consumer:tasks", "--all").build()
+        assertFalse("generateKoreStart" in tasks.output)
     }
 
     @Test
@@ -113,6 +117,94 @@ class KorePluginTest {
     }
 
     @Test
+    fun `la importacion KMP genera el arranque en el paquete configurado sin compilar`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin { jvm() }
+            kore {
+                app()
+                packageName.set("com.ejemplo.sync")
+            }
+            """,
+        )
+
+        val result = runner(fixture, ":consumer:prepareKotlinIdeaImport").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
+        assertTrue(result.tasks.none { it.path.substringAfterLast(':').startsWith("compile") })
+        val generated = fixture.resolve("consumer/build/generated/kore/start/kotlin/com/ejemplo/sync/KoreStart.kt").readText()
+        assertContains(generated, "package `com`.`ejemplo`.`sync`")
+        assertContains(generated, "fun startKore(config: KoinAppDeclaration): KoinApplication")
+        assertContains(generated, "fun startKore(): KoinApplication")
+        assertTrue(generated.indexOf("config()") < generated.indexOf("modules(koreModules)"))
+    }
+
+    @Test
+    fun `la generacion JVM reutiliza el configuration cache`() {
+        val fixture = jvmAppFixture()
+        val first = runner(fixture, ":consumer:prepareKotlinIdeaImport", "--configuration-cache").build()
+        assertEquals(TaskOutcome.SUCCESS, first.task(":consumer:generateKoreStart")?.outcome)
+
+        val second = runner(fixture, ":consumer:prepareKotlinIdeaImport", "--configuration-cache").build()
+        assertEquals(TaskOutcome.UP_TO_DATE, second.task(":consumer:generateKoreStart")?.outcome)
+        assertContains(second.output, "Reusing configuration cache.")
+    }
+
+    @Test
+    fun `JVM compila y arranca con el plugin y el procesador del checkout`() {
+        val fixture = jvmAppFixture(withKoreBuild = true)
+        fixture.resolve("consumer/src/main/kotlin/Main.kt").apply {
+            parentFile.mkdirs()
+            writeText(
+                """
+                package com.ejemplo.start
+
+                import org.koin.core.context.stopKoin
+
+                fun main() {
+                    startKore()
+                    stopKoin()
+                    val app = startKore { properties(mapOf("mode" to "configured")) }
+                    check(app.koin.getProperty<String>("mode") == "configured")
+                    stopKoin()
+                    println("Kore arrancó")
+                }
+                """.trimIndent(),
+            )
+        }
+
+        val result = runner(fixture, ":consumer:run").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:run")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
+        assertContains(result.output, "Kore arrancó")
+        val modules = fixture.resolve("consumer/build/generated/ksp/main/kotlin/com/ejemplo/start/KoreModules.kt")
+        assertContains(modules.readText(), "val koreModules")
+        assertFalse("fun startKore" in modules.readText())
+    }
+
+    private fun jvmAppFixture(withKoreBuild: Boolean = false): File = fixture(
+        """
+        plugins {
+            id("org.jetbrains.kotlin.jvm") version "$kotlinVersion"
+            id("com.google.devtools.ksp") version "$kspVersion"
+            id("com.gucodero.kore") version "$koreVersion"
+            id("application")
+        }
+        group = "com.ejemplo.start"
+        application { mainClass.set("com.ejemplo.start.MainKt") }
+        repositories {
+            google()
+            mavenCentral()
+        }
+        """,
+        withKoreBuild = withKoreBuild,
+    )
+
+    @Test
     fun `falla con instrucciones si KSP no esta en el classpath`() {
         val fixture = fixture(
             """
@@ -125,6 +217,19 @@ class KorePluginTest {
         val result = runner(fixture, ":consumer:help").buildAndFail()
         assertContains(result.output, "Kore (:consumer) requiere KSP")
         assertContains(result.output, "Declara id(\"com.google.devtools.ksp\")")
+    }
+
+    @Test
+    fun `carga sin AGP ni plugins de Kotlin o KSP`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            """,
+        )
+        val result = runner(fixture, ":consumer:help").buildAndFail()
+        assertContains(result.output, "Kore (:consumer) requiere KSP")
     }
 
     @Test
@@ -179,6 +284,7 @@ class KorePluginTest {
         script: String,
         withKoreProject: Boolean = false,
         scriptName: String = "build.gradle.kts",
+        withKoreBuild: Boolean = false,
     ): File =
         temporaryFolder.newFolder().apply {
             val modules = if (withKoreProject) """include(":kore")""" else ""
@@ -205,6 +311,20 @@ class KorePluginTest {
                 $modules
                 """.trimIndent(),
             )
+            if (withKoreBuild) {
+                val koreBuild = File(System.getProperty("koreBuild")).toURI().toASCIIString()
+                resolve("settings.gradle.kts").appendText(
+                    """
+
+                    includeBuild(uri("$koreBuild")) {
+                        dependencySubstitution {
+                            substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
+                            substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
+                        }
+                    }
+                    """.trimIndent().let { "\n$it\n" },
+                )
+            }
             val consumer = resolve("consumer").apply { mkdirs() }
             consumer.resolve(scriptName).writeText(script.trimIndent())
             if (withKoreProject) {
@@ -220,9 +340,9 @@ class KorePluginTest {
             }
         }
 
-    private fun runner(fixture: File, task: String): GradleRunner = GradleRunner.create()
+    private fun runner(fixture: File, task: String, vararg arguments: String): GradleRunner = GradleRunner.create()
         .withProjectDir(fixture)
-        .withArguments(task, "--stacktrace", "--no-configuration-cache")
+        .withArguments(listOf(task, "--stacktrace") + arguments.ifEmpty { arrayOf("--no-configuration-cache") })
 
     private fun diagnostics(runtime: String, processors: String, tests: String): String = """
         fun coordinates(configuration: String): String =

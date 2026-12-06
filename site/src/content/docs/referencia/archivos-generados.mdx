@@ -3,16 +3,22 @@ title: Archivos generados
 description: 'Identifica el dispatcher, el módulo de Koin y los archivos de entrada por nombre y paquete.'
 ---
 
-Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
+El comentario inicial identifica si el archivo lo generó el procesador KSP o el plugin de Gradle.
 
 | Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
 | `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
-| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. También declara `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication` | Público, en `kore.package`. |
+| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
+| `KoreStart.kt`, en la app con el plugin | `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication`. | Público, en el paquete configurado en Gradle. |
 | `AppKoreKoin.kt`, en la app con `@Kore` | `val AppKore.koinModules: List<Module>`: el módulo de la app seguido de las entradas explícitas o, si la lista está vacía, de los módulos descubiertos | En el paquete y con la visibilidad de la clase `@Kore`. |
 | `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
 | `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
+
+La tarea `generateKoreStart` del plugin escribe `build/generated/kore/start/kotlin/<paquete>/KoreStart.kt`.
+Las muestras de `KoreModules.kt` del tutorial vienen de KSP. En Java y en Swift con un framework Kotlin/Native
+importado mediante Objective-C, llama a `KoreStartKt.startKore()`. Con KSP configurado a mano, las funciones
+generadas siguen en `KoreModulesKt`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
