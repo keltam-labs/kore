@@ -10,6 +10,7 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.handler.disableUiSubstate
+import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.onSignal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -81,9 +82,9 @@ class TasksViewModel(
 
     @Action(TasksIntent.Add::class)
     suspend fun add() {
-        val submitted = uiState.draft
-        if (submitted.isBlank()) return
         requests.withLock {
+            val submitted = uiState.draft
+            if (submitted.isBlank()) return
             request {
                 saveTask(submitted)?.let { (tasks) ->
                     setUiState { copy(tasks = tasks, draft = if (draft == submitted) "" else draft) }
@@ -101,10 +102,16 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        if (intent.title.isBlank()) return
         requests.withLock {
+            val title = intent.title.trim()
+            if (title.isEmpty()) return
+            val task = uiState.tasks.firstOrNull { it.id == intent.id } ?: return
+            if (task.title == title) {
+                if (getUiSubstate<EditTask>()?.task == task) disableUiSubstate<EditTask>()
+                return
+            }
             request {
-                saveTask(intent.title, intent.id)?.let { (tasks) ->
+                saveTask(title, intent.id)?.let { (tasks) ->
                     setUiState { copy(tasks = tasks) }
                     disableUiSubstate<EditTask>()
                     Notice("Tarea editada").enable(3.seconds)
@@ -121,6 +128,7 @@ class TasksViewModel(
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
         requests.withLock {
+            if (uiState.tasks.none { it.id == intent.id }) return
             request {
                 val tasks = repository.delete(intent.id)
                 setUiState { copy(tasks = tasks) }

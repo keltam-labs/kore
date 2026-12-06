@@ -38,6 +38,33 @@ class TasksTest {
     }
 
     @Test
+    fun twoQueuedAddsCreateOneTask() = runKoreTest {
+        val response = CompletableDeferred<Unit>()
+        val vm = TasksViewModel(SavedStateHandle(), loadTasks = { tasks ->
+            response.await()
+            tasks
+        })
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            runCurrent()
+            assertTrue(vm.isLoading)
+
+            vm.execUiIntent(TasksIntent.Draft("Doblar la ropa"))
+            repeat(2) { vm.execUiIntent(TasksIntent.Add) }
+            runCurrent()
+            assertEquals(emptyList(), vm.uiState.tasks)
+
+            response.complete(Unit)
+            awaitIdle(vm)
+            assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
+            assertEquals("", vm.uiState.draft)
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun reloadBurstKeepsOnePendingAndDoesNotDropSave() = runKoreTest {
         val response = CompletableDeferred<Unit>()
         var loads = 0

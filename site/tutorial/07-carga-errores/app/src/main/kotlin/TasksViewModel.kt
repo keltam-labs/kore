@@ -9,6 +9,7 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.handler.disableUiSubstate
+import com.gucodero.kore.handler.getUiSubstate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -82,10 +83,10 @@ class TasksViewModel(
 
     @Action(TasksIntent.Add::class)
     suspend fun add() {
-        val submitted = uiState.draft
-        val title = submitted.trim()
-        if (title.isEmpty()) return
         requests.withLock {
+            val submitted = uiState.draft
+            val title = submitted.trim()
+            if (title.isEmpty()) return
             request {
                 val task = Task(nextId++, title)
                 tasks = tasks + task
@@ -103,9 +104,14 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        val title = intent.title.trim()
-        if (title.isEmpty()) return
         requests.withLock {
+            val title = intent.title.trim()
+            if (title.isEmpty()) return
+            val task = tasks.firstOrNull { it.id == intent.id } ?: return
+            if (task.title == title) {
+                if (getUiSubstate<EditTask>()?.task == task) disableUiSubstate<EditTask>()
+                return
+            }
             request {
                 tasks = tasks.map { if (it.id == intent.id) it.copy(title = title) else it }
                 setUiState { copy(tasks = this@TasksViewModel.tasks) }
@@ -123,6 +129,7 @@ class TasksViewModel(
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
         requests.withLock {
+            if (tasks.none { it.id == intent.id }) return
             request {
                 tasks = tasks.filterNot { it.id == intent.id }
                 setUiState { copy(tasks = this@TasksViewModel.tasks) }
