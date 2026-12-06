@@ -17,6 +17,18 @@ internal object KoreNames {
     const val ACTION = "$KORE_PACKAGE.Action"
     const val KORE_MANIFEST = "$KORE_PACKAGE.KoreManifest"
     const val KORE_VIEW_MODEL = "$KORE_PACKAGE.KoreViewModel"
+    const val USE_CASE = "$KORE_PACKAGE.UseCase"
+    const val REPOSITORY = "$KORE_PACKAGE.Repository"
+    const val DATA_SOURCE = "$KORE_PACKAGE.DataSource"
+    const val REMOTE_DS = "$KORE_PACKAGE.RemoteDS"
+    const val LOCAL_DS = "$KORE_PACKAGE.LocalDS"
+    const val SINGLE = "$KORE_PACKAGE.Single"
+    const val FACTORY = "$KORE_PACKAGE.Factory"
+    const val NAMED = "$KORE_PACKAGE.Named"
+
+    const val KOIN_SINGLE = "org.koin.core.annotation.Single"
+    const val KOIN_FACTORY = "org.koin.core.annotation.Factory"
+    const val KOIN_VIEW_MODEL = "org.koin.android.annotation.KoinViewModel"
 
     private const val KTORFIT_PACKAGE = "$KORE_PACKAGE.ktorfit"
 
