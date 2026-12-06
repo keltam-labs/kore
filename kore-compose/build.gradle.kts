@@ -1,27 +1,37 @@
 plugins {
     id("kore.kmp-library")
-    id("org.jetbrains.compose")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
 }
 
 description = "Kore: la capa de Compose (Stateful, substates, ScreenPreview)"
 
 kotlin {
     sourceSets {
+        // OnInit y las previews usan la API interna de kore (isInitialized, markInitialized, initialize).
+        all {
+            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+        }
         commonMain.dependencies {
             api(project(":kore"))
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(libs.androidx.lifecycle.runtime.compose)
-            implementation(libs.koin.compose.viewmodel)
+            // La API pública usa tipos de runtime (State, @Composable) y de ui (Dp).
+            api(libs.compose.runtime)
+            api(libs.compose.ui)
+            // Stateful<VM> es inline y llama a koinViewModel(): quien lo usa compila contra koin-compose-viewmodel.
+            api(libs.koin.compose.viewmodel)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+        }
+        // Los tests que dibujan Compose corren solo en escritorio: ver «Tests de Compose» en el plan.
+        val desktopTest by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.ui.test)
+            }
         }
     }
 }
 
-// Compose exige un ejecutable JS y wasmJs para correr tests de UI de Compose en el navegador. Los tests de Kore no son de
-// UI de Compose, así que el chequeo sobra. Quitar esta línea al agregar el primer test que renderice Compose (fase 3):
-// con el chequeo apagado, ese test fallaría en jsBrowserTest y wasmJsBrowserTest sin el mensaje que explica la causa.
-// Entonces, o se declara `binaries.executable()` en `js` y `wasmJs`, o se decide que esos tests no corren en navegador.
-tasks.named { it.startsWith("checkComposeUiTestConfigurationFor") }.configureEach { enabled = false }
+// El plugin de Compose exige un binario ejecutable en js y wasmJs para correr ahí tests de UI. Este módulo no los
+// tiene (los tests que dibujan Compose corren solo en escritorio), así que el chequeo no aplica.
+tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }

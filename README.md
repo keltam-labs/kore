@@ -9,8 +9,8 @@ los ViewModels y de las APIs de Ktorfit.
 ## Estado
 
 **En desarrollo y sin ninguna versión publicada.** Están terminadas las fases 0 (Gradle, CI y publicación), 1 (el
-runtime `kore` y su soporte de tests) y 2 (el procesador). La capa de Compose y el soporte de Ktorfit todavía no
-existen. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
+runtime `kore` y su soporte de tests), 2 (el procesador) y 3 (la capa de Compose). El soporte de Ktorfit todavía no
+existe. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
 [`doc/plan.md`](doc/plan.md).
 
 | Artefacto | Estado | Qué trae |
@@ -18,10 +18,10 @@ existen. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con
 | `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los `@KoreModel`, y al compilar valida que cada intent tenga su `@Action` |
-| `com.gucodero.kore:kore-compose` | Vacío: fase 3 | Será la capa de Compose: `Stateful`, los substates (diálogo, bottom sheet, snackbar), `ScreenPreview` |
+| `com.gucodero.kore:kore-compose` | Hecho, con tests (fase 3) | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Vacío: fase 4 | Tendrá `@Api` y `@KtorfitInstance`, para registrar APIs de Ktorfit en Koin |
 
-Los dos artefactos vacíos se publican igual, con la misma versión que los demás, pero no traen nada que usar.
+`kore-ktorfit`, vacío, se publica igual, con la misma versión que los demás, pero no traen nada que usar.
 
 ## Requisitos
 
@@ -31,7 +31,8 @@ Los dos artefactos vacíos se publican igual, con la misma versión que los dem�
 - **JDK 17** o más nuevo en JVM y Android: es el nivel de bytecode de los artefactos.
 - **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
   1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
-  (`koin-core` y `koin-core-viewmodel`).
+  (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.12.2 (`runtime` y `ui`) y
+  `koin-compose-viewmodel` 4.2.2.
 
 ## Usarlo
 
@@ -152,6 +153,38 @@ cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan si
 segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa. La guía está en
 [Testear un ViewModel](doc/testear.md).
 
+### La capa de Compose
+
+`kore-compose` une cada pantalla con su ViewModel. `Stateful<VM> { }` lo pide a Koin con `koinViewModel()` y, dentro,
+están los interactores: `uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
+(`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,
+`disableUiSubstate<T>()`, `disableAllUiSubstates()`) y `OnInit { }`, que corre una sola vez por ViewModel:
+
+```kotlin
+@Composable
+fun SessionScreen() = Stateful<SessionViewModel> {
+    val state by uiState()
+    OnInit { execUiIntent(SessionUiIntent.Initialization) }
+    OnUiEffect { effect -> if (effect is SessionUiEffect.Closed) navigator.back() }
+    DialogUiSubstate<SessionUiSubstate.ConfirmClose> { ConfirmCloseDialog(onClose = ::dismiss) }
+    SessionContent(state, onClose = { execUiIntent(SessionUiIntent.Close) })
+}
+```
+
+- **Substates.** `DialogUiSubstate`, `BottomSheetUiSubstate` y `FlexModalUiSubstate` (diálogo en una ventana ancha,
+  bottom sheet en una angosta) abren su contenido mientras el substate está habilitado y lo cierran con `dismiss()`;
+  `ModalUiSubstate` es la base, y dibuja donde se declara. `SnackbarHostUiSubstate` va en el `snackbarHost` de un
+  `Scaffold`: encola los snackbars y los muestra de a uno. Kore no trae tema ni componentes visuales: el contenido de
+  cada uno, el snackbar incluido, lo pone la app.
+- **Substates globales.** `GlobalUiSubstate(substates = { … }) { … }` en la raíz de la UI declara una vez cómo se
+  dibujan los substates que puede mostrar cualquier pantalla (un error, una sesión vencida). Cada `Stateful` los
+  dibuja con su ViewModel, que los habilita sobre sí mismo como cualquier otro: `ErrorDialog(message).enable()`.
+- **Previews.** `ScreenPreview(uiState, substates = { … }, intents = { … }) { SessionScreen() }` dibuja la pantalla
+  sin ViewModel ni Koin: el estado y los substates salen de la preview, y cada intent hace lo que la preview declara
+  para su clase. No aplica tema, `OnInit` no corre y `OnUiEffect` no recibe nada.
+- **`OnInit` tras recrear el proceso.** La marca de «inicializado» vive en memoria, igual que el estado: si el sistema
+  recrea el proceso, la inicialización vuelve a correr con el ViewModel nuevo.
+
 ## Desarrollo
 
 ```bash
@@ -176,7 +209,8 @@ Lo que hace falta en la máquina:
 
 Los tests de `commonTest` corren en Desktop (JVM), en los tests de host de Android (`testAndroidHostTest`: en la
 JVM, sin Robolectric, contra la variante Android de Kore), en `js` y `wasmJs` y, en macOS, en iOS. Los de host de
-Android no ejercitan el `Looper` ni el `Dispatchers.Main` de Android.
+Android no ejercitan el `Looper` ni el `Dispatchers.Main` de Android. Los tests de `kore-compose` que dibujan Compose
+(`runComposeUiTest`) están en `desktopTest` y corren solo en Desktop.
 
 Al subir Kotlin, Compose o cualquier dependencia con parte npm, los `yarn.lock` de `kotlin-js-store/` dejan de
 coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
