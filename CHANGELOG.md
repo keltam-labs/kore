@@ -6,6 +6,25 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore-gradle-plugin`: el plugin `com.gucodero.kore` configura KSP y agrega las dependencias de Kore en JVM y
+  Kotlin Multiplatform. Incluye opciones para Compose, Ktorfit y tests, y se publica con su marcador.
+- `kore-compiler`: genera una pista por módulo y descubre las dependencias al compilar. La app puede cargar los
+  módulos generados con `koreModules` y omitir módulos por id con `exclude(…)`.
+
+### Cambiado
+
+- La app valida Ktorfit sobre todo lo que carga, incluidas las dependencias indirectas, y reúne los registros
+  que llegan por varios caminos.
+- La [demo de escritorio](samples/desktop/README.md) usa el plugin y carga las features de notas y «Acerca de»,
+  con la red como dependencia indirecta compartida.
+
+### Obsoleto
+
+- `@KoreModule` y la lista de `@Kore(modules = …)` generan avisos. Siguen funcionando en la 0.3.0 y se quitarán
+  en una versión posterior. La [guía](doc/guia.md#migrar-desde-las-entradas-anotadas) explica cómo migrar.
+
 ## [0.2.0] - 2026-12-06
 
 ### Añadido

@@ -1,9 +1,9 @@
 # El procesador
 
 `kore-compiler` es un procesador KSP2. Lee las anotaciones de Kore de un módulo Gradle, comprueba sus reglas y
-genera el despacho de los intents, el registro en Koin y, en cada feature, su manifiesto. Esta página dice qué
+genera el despacho de los intents, el registro en Koin y las pistas de cada módulo. Esta página dice qué
 genera, con qué nombres, y qué hace fallar la compilación. La configuración de Gradle está en
-[«El procesador» del README](../README.md#el-procesador) y el uso de cada anotación, en la [guía](guia.md).
+[«Usarlo» del README](../README.md#usarlo) y el uso de cada anotación, en la [guía](guia.md).
 
 ## Cómo corre
 
@@ -13,21 +13,37 @@ genera, con qué nombres, y qué hace fallar la compilación. La configuración 
 - **En la primera ronda de KSP.** Lee lo que escribió el usuario, no lo que generan otros procesadores en esa misma
   tarea. El registro de una `@Api` llama a `create<Interfaz>()`, que genera Ktorfit en la misma tarea: el código
   generado lo nombra, y el compilador de Kotlin lo encuentra después.
-- **No tiene opciones.** No lee argumentos de KSP (`ksp { arg(…) }`).
 - **Si hay errores, no genera nada.** Los reporta todos juntos, cada uno sobre el símbolo que lo causa, y la tarea de
   KSP falla.
 
+## Opciones de KSP
+
+El plugin `com.gucodero.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
+
+| Opción | Qué hace | Valor con el plugin |
+|---|---|---|
+| `kore.moduleId` | Id único del módulo. Si se omite, usa el nombre calificado de la entrada anotada o, en una app sin `@Kore`, el valor de `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
+| `kore.app` | Acepta `true` o `false`. Con `true` activa la generación y validación de app. Si se omite, `@Kore` identifica la app. | Pasa `true` con `app()`, `application` o `com.android.application`. En los demás casos se omite. |
+| `kore.package` | Paquete obligatorio para generar `koreModules` en una app sin `@Kore`. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
+| `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. Una lista explícita en `@Kore(modules = …)` carga sus entradas en el orden declarado. | Los ids de `exclude(…)`. |
+
 ## Lo que genera
 
-Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.` y va en el paquete de la clase que lo
-origina. Con los nombres de la app de ejemplo:
+Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 
-| Archivo | Qué declara | Visibilidad |
+| Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
-| `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | `internal`: la usa el registro y, en los tests, `bindKoreIntents` |
-| `NotesKoreKoin.kt`, en una feature (`@KoreModule`) | `val NotesKore.koinModule: Module` | `public` |
-| `AppKoreKoin.kt`, en la app (`@Kore`) | `val AppKore.koinModules: List<Module>`: el módulo de la app y el `koinModule` de cada feature de `@Kore(modules = …)`, en ese orden | La de la clase `@Kore`: `public` o `internal` |
-| `NotesKoreManifest.kt`, solo en una feature | `class NotesKoreManifest`, con `@KoreManifest` y, si la feature usa `kore-ktorfit`, `@KtorfitManifest` | `public`: la lee la app al compilar |
+| `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
+| `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
+| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id | Público, en `kore.package`. |
+| `AppKoreKoin.kt`, en la app con `@Kore` | `val AppKore.koinModules: List<Module>`: el módulo de la app seguido de las entradas explícitas o, si la lista está vacía, de los módulos descubiertos | En el paquete y con la visibilidad de la clase `@Kore`. |
+| `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
+| `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
+
+El nombre de la pista conserva los alfanuméricos ASCII del id, escribe `_` como `__`, `:` como `_c` y cada
+otra unidad UTF-16 como `_x` seguido de cuatro dígitos hexadecimales. Por ejemplo, `:feature:notes` genera
+`KoreModule__cfeature_cnotes`. Si el módulo carece de declaraciones de Kore, entrada anotada, id y marca de app,
+el procesador termina sin generar archivos.
 
 El módulo de Koin tiene, en este orden:
 
@@ -65,27 +81,65 @@ El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 defini
 hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
 de un método de la JVM.
 
-### El manifiesto
+### Las pistas y la validación de Ktorfit
 
-La app no ve el código de sus features: solo sus clases compiladas. Por eso cada feature deja una clase con su
-nombre más `Manifest`, que la app busca al compilar:
+KSP lee los `object` compilados con `@KoreModuleHint` en el paquete fijo de las dependencias visibles en el
+classpath de compilación. El módulo generado usa `includes(…)` con sus módulos de Koin, ordenados por id. El
+`object` conserva la misma instancia de `Module` aunque Koin llegue a ella por dos rutas.
 
-- **`@KoreManifest`** (sin argumentos) dice que la feature corrió el procesador de Kore. Si la app lista en `@Kore` un
-  `@KoreModule` sin manifiesto, falla al compilar en vez de fallar al abrir una pantalla.
-- **`@KtorfitManifest`** lista las instancias de Ktorfit que la feature declara (`provided`) y las que piden sus APIs
-  (`requiredBy` y `required`, en pares; `""` es la instancia por defecto). La app junta los de todas sus features con
-  los suyos y comprueba que cada API tenga su instancia y que ningún nombre se repita.
+- `id` identifica el módulo e `includes` enumera los ids incluidos directa e indirectamente.
+- `provided` enumera las instancias de Ktorfit declaradas; `providedBy` conserva sus ids de origen.
+- `requiredBy` y `required` enumeran las APIs que necesitan una instancia que su módulo no declara y el nombre de
+  esa instancia. `requiredFrom` conserva el id del módulo que declara cada API. `""` indica la instancia por defecto.
+- `featureEntry` guarda el nombre calificado de la clase `@KoreModule` si existe.
+
+La app valida sus registros de Ktorfit junto con los de todo lo que carga, incluidas las dependencias indirectas.
+Cada API debe encontrar su instancia y solo puede haber una por nombre y una por defecto. Los registros de Ktorfit
+que llegan en varias pistas se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
+validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
+
+Con `@Kore(modules = …)`, la app valida las pistas de esas entradas y sus inclusiones. Para una feature compilada
+sin pista con una versión anterior, busca su clase `<Entrada>Manifest` con `@KoreManifest` y lee, si existe, el
+`@KtorfitManifest` con `provided`, `requiredBy` y `required`. En este modo la pista de la app describe solo su
+módulo de Koin, sin las entradas de su lista.
 
 ## Errores
 
-Todos empiezan con `[Kore]` y apuntan al símbolo que los causa (la clase, la función o el parámetro); un problema que
-viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbolo.
+El procesador antepone `[Kore]`. Cuando hay un símbolo asociado, el mensaje apunta a ese símbolo o a la entrada
+anotada. En las tablas, `<X>` y los demás valores entre ángulos representan datos que agrega el procesador.
+
+### Opciones y descubrimiento
+
+| Mensaje | Qué hacer |
+|---|---|
+| kore.app solo acepta true o false | Usar uno de esos valores. |
+| kore.app=false no admite un punto de entrada @Kore | Quitar la opción o la anotación, según el papel del módulo. |
+| kore.app=true no admite un punto de entrada @KoreModule | Quitar la entrada de feature o corregir la configuración de app. |
+| Una app sin @Kore necesita kore.package para generar koreModules | Pasar un paquete. |
+| Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.gucodero.kore) o declara @KoreModule | Aplicar el plugin o pasar el id a KSP. |
+| kore.moduleId no puede estar vacío | Pasar un id único con algún carácter distinto de un espacio en blanco. |
+| Varias pistas tienen el mismo id '`<id>`': `<clases>` | Corregir ids repetidos entre dependencias. |
+| Varias pistas tienen el mismo nombre de clase `<clase>`: `<ids>` | Resolver la colisión entre clases generadas de las dependencias. |
+| kore.moduleId '`<id>`' entra en conflicto con la pista de '`<otro id>`' (`<clase>`) | Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id. |
+| kore.exclude lista `<id>`, pero no se encontró su pista | Corregir el id o revisar qué dependencias son visibles. |
+| kore.exclude no puede quitar `<id>` mientras se incluya `<ids>`: cada una de esas pistas incluye `<id>` | Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión. |
+| @Kore lista `<X>`, pero varias pistas lo declaran: `<ids>` | Resolver la ambigüedad de esa entrada explícita. |
+
+### Avisos de obsolescencia
+
+| Mensaje | Cuándo sale |
+|---|---|
+| [Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features | La app tiene una lista explícita en `@Kore(modules = …)`. |
+| [Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo | Una feature declara `@KoreModule`. |
+
+Estos avisos mantienen el modo explícito disponible en la 0.3.0. La retirada queda para una versión posterior.
+`@Kore` sin lista sigue activando el descubrimiento. La [guía](guia.md#migrar-desde-las-entradas-anotadas)
+explica cómo migrar.
 
 ### Punto de entrada
 
 | Mensaje | Qué hacer |
 |---|---|
-| Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature) | Agregar un punto de entrada al módulo que declara cualquier registro de Kore, incluidas las capas |
 | Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay N | Dejar uno solo |
 | @Kore / @KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()` | El punto de entrada es una marca: `class AppKore` |
 | @KoreModule `<X>` debe ser pública: la app la lista en @Kore y usa su koinModule | Quitar `internal` o `private` |
@@ -96,7 +150,7 @@ viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbol
 | `<X>` usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para validar sus instancias de Ktorfit | Agregar `kore-ktorfit` a la app |
 
 Una definición de alias de `@Api` o de una anotación propia con `@DataSource` puede vivir en un módulo sin
-punto de entrada. Usarla para registrar una interfaz de API o una clase de fuente activa el requisito.
+id ni punto de entrada. Usarla para registrar una interfaz de API o una clase de fuente activa el requisito.
 
 ### ViewModels
 
@@ -147,10 +201,12 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | @Api `<X>` debe ser pública o internal: la usa el módulo de Koin generado | Quitar `private` |
 | La instancia de Ktorfit "`<n>`" se declara más de una vez: … | Cambiar el nombre de una; el mensaje lista dónde está cada una, también en las features |
 | Hay N instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: … | Darle `name` a las demás |
-| @Api `<X>` (de `<feature>`) pide la instancia de Ktorfit "`<n>`" (o la por defecto), pero ni la app ni sus features la declaran con @KtorfitInstance | Declararla en la app o en una feature que la app liste |
+| @Api `<X>` (de `<id>`) pide la instancia de Ktorfit "`<n>`", pero ni la app ni sus features la declaran con @KtorfitInstance | Declarar la instancia nombrada en un módulo que se cargue. |
+| @Api `<X>` (de `<id>`) pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance | Declarar una instancia por defecto en un módulo que se cargue. |
 
 En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede
 pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app.
+En modo explícito, los mensajes de las APIs propias de la app omiten `(de <id>)`.
 
 
 ### Casos de uso

@@ -19,7 +19,8 @@ sin capa.
 
 La versión actual es la `0.2.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y los planes con
 los que se construyó, en [`doc/plan.md`](doc/plan.md) y [`doc/plan-0.2.0.md`](doc/plan-0.2.0.md). Mientras la versión
-sea `0.x`, una versión menor puede romper la API.
+sea `0.x`, una versión menor puede romper la API. La configuración de abajo corresponde a la próxima
+[`0.3.0`](doc/plan-0.3.0.md).
 
 La documentación:
 
@@ -36,6 +37,7 @@ La documentación:
 | `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Hecho, con tests (fase 3) | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Hecho, con tests (fase 4) | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
+| `com.gucodero.kore:kore-gradle-plugin` | Hecho, con tests (0.3.0) | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
 ## Requisitos
 
@@ -64,23 +66,39 @@ gucodero.gpr.token=<token con read:packages>
 
 ```kotlin
 // settings.gradle.kts
-// En GitHub Actions las credenciales salen del entorno del job; fuera de él, de ~/.gradle/gradle.properties.
-val enGitHubActions = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+pluginManagement {
+    repositories {
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            val enCI = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+            credentials {
+                username = if (enCI) providers.environmentVariable("GITHUB_ACTOR").orNull
+                    else providers.gradleProperty("gucodero.gpr.user").orNull
+                password = if (enCI) providers.environmentVariable("GITHUB_TOKEN").orNull
+                    else providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+            content { includeGroup("com.gucodero.kore") } // el marcador y el plugin
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    plugins {
+        id("com.gucodero.kore") version "0.3.0"
+        id("com.google.devtools.ksp") version "2.3.15"
+    }
+}
 
 dependencyResolutionManagement {
     repositories {
+        google()
+        mavenCentral()
         maven("https://maven.pkg.github.com/gucodero/kore") {
+            val enCI = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
             credentials {
-                username = if (enGitHubActions) {
-                    providers.environmentVariable("GITHUB_ACTOR").orNull
-                } else {
-                    providers.gradleProperty("gucodero.gpr.user").orNull
-                }
-                password = if (enGitHubActions) {
-                    providers.environmentVariable("GITHUB_TOKEN").orNull
-                } else {
-                    providers.gradleProperty("gucodero.gpr.token").orNull
-                }
+                username = if (enCI) providers.environmentVariable("GITHUB_ACTOR").orNull
+                    else providers.gradleProperty("gucodero.gpr.user").orNull
+                password = if (enCI) providers.environmentVariable("GITHUB_TOKEN").orNull
+                    else providers.gradleProperty("gucodero.gpr.token").orNull
             }
             content { includeGroup("com.gucodero.kore") }
         }
@@ -88,58 +106,58 @@ dependencyResolutionManagement {
 }
 ```
 
-En GitHub Actions, `GITHUB_ACTOR` ya está definida, y basta con pasar `GITHUB_TOKEN` en el `env` del paso de Gradle
-con un token que tenga `read:packages`. Las credenciales salen de una sola fuente, sin mezclar: así un `GITHUB_TOKEN`
-de otra cuenta exportado en la terminal no se usa en local.
+En GitHub Actions, basta con pasar `GITHUB_TOKEN` con permiso `read:packages` en el entorno del paso de Gradle.
+El job ya define `GITHUB_ACTOR`. Para probar la publicación local, agrega `mavenLocal()` en ambos bloques de
+repositorios y usa la versión `0.0.0-local` del plugin.
 
-Los artefactos de Kore se publican juntos y con la misma versión: el código que genera `kore-compiler` llama al
-runtime de esa misma versión. Conviene declararlos con una sola versión en el catálogo (`kore = "0.2.0"` y cada
-librería con `version.ref = "kore"`), así Dependabot o Renovate los suben juntos. Un error de compilación dentro de
-un archivo generado suele querer decir que las versiones no coinciden.
-
-### El procesador
-
-`kore-compiler` corre una sola vez por módulo Gradle, sobre `commonMain` (`kspCommonMainMetadata`), y lo que genera
-lo ven todos los targets. Hacen falta el directorio del código generado en `commonMain` y que lo que lee esas fuentes
-espere a KSP:
+Aplica Kore en cada módulo que declare registros. Este ejemplo configura una app JVM. Para un módulo
+multiplataforma, aplica `org.jetbrains.kotlin.multiplatform` y configura sus targets.
 
 ```kotlin
-// build.gradle.kts de un módulo con ViewModels
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
-
+// build.gradle.kts de la app
 plugins {
-    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("com.google.devtools.ksp") apply false
+    id("com.gucodero.kore")
 }
 
-kotlin {
-    sourceSets.commonMain {
-        kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
-        dependencies {
-            implementation(libs.kore)
-        }
-    }
-}
-
-dependencies {
-    add("kspCommonMainMetadata", libs.kore.compiler)
-}
-
-// Cada compilación de Kotlin, y las tareas de KSP de cada target, esperan al código generado.
-tasks.configureEach {
-    if (name != "kspCommonMainKotlinMetadata" && (this is KotlinCompilationTask<*> || name.startsWith("ksp"))) {
-        dependsOn("kspCommonMainKotlinMetadata")
-    }
+kore {
+    app()
+    packageName.set("com.ejemplo.app")
+    // compose()   // agrega kore-compose
+    // ktorfit()   // agrega kore-ktorfit y el procesador de Ktorfit
+    // testing()   // agrega kore-test a las dependencias de test
 }
 ```
 
-Cada módulo Gradle con definiciones que registra Kore tiene un punto de entrada: una clase con `@KoreModule` en
-una feature, o con `@Kore` en la app, que lista los `@KoreModule` de sus features. Kore genera
-`<Entrada>.koinModule` en cada feature y `<Entrada>.koinModules` en la app, con el suyo y el de cada feature:
-`startKoin { modules(AppKore().koinModules) }`.
-Las reglas de cada anotación están en su KDoc, y lo que no las cumple hace fallar la compilación con un error
-`[Kore]` sobre el símbolo que lo causa: la lista completa, con lo que genera el procesador, está en
-[El procesador](doc/procesador.md). Los módulos de [`fixtures/`](fixtures/README.md) usan esta misma configuración;
-los de la [app de ejemplo](samples/desktop/README.md), que son JVM, ponen el procesador en `ksp(...)`.
+Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
+El plugin admite JVM y Kotlin Multiplatform. En Android requiere Kotlin Multiplatform.
+Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
+`packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
+
+```kotlin
+import com.ejemplo.app.koreModules
+import org.koin.core.context.startKoin
+
+fun main() {
+    startKoin { modules(koreModules) }
+}
+```
+
+La [guía de proyectos multimódulo](doc/guia.md#proyectos-multimódulo) muestra las dependencias indirectas, cómo
+excluir módulos y cómo migrar desde las anotaciones de entrada.
+
+### Configuración manual
+
+Aplica KSP y declara `com.gucodero.kore:kore` en `implementation` (JVM) o `commonMain` (multiplataforma).
+Agrega `com.gucodero.kore:kore-compiler` de la misma versión a `ksp` o `kspCommonMainMetadata`, respectivamente.
+En multiplataforma agrega `build/generated/ksp/metadata/commonMain/kotlin` a las fuentes de `commonMain` y haz
+que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainKotlinMetadata`. Los
+[módulos de prueba](fixtures/README.md) muestran esa configuración.
+
+Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para generar `koreModules`.
+Las [opciones de KSP](doc/procesador.md#opciones-de-ksp) también describen la compatibilidad con las entradas
+anotadas.
 
 Lo que conviene saber del runtime:
 
@@ -203,21 +221,10 @@ fun SessionScreen() = Stateful<SessionViewModel> {
 
 ### Ktorfit
 
-Con `kore-ktorfit`, el procesador registra en Koin las interfaces de Ktorfit y los `Ktorfit` que las crean. El
-módulo que declara una `@Api` corre también el procesador de Ktorfit, en la misma tarea de KSP, porque el registro
-llama a la función `create<Interfaz>()` que Ktorfit genera:
-
-```kotlin
-// build.gradle.kts, además de lo de «El procesador»
-kotlin.sourceSets.commonMain.dependencies {
-    implementation(libs.kore.ktorfit)
-}
-
-dependencies {
-    add("kspCommonMainMetadata", libs.kore.compiler)
-    add("kspCommonMainMetadata", libs.ktorfit.ksp)
-}
-```
+Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias de Ktorfit. Agrega `kore-ktorfit` y
+`ktorfit-ksp` en el módulo, con ambos procesadores en la misma tarea de KSP. El registro de una `@Api` llama a
+`create<Interfaz>()`, que genera Ktorfit. Si configuras KSP a mano, agrega `kore-ktorfit` a las dependencias del
+módulo y `de.jensklingenberg.ktorfit:ktorfit-ksp` a la misma configuración que `kore-compiler`.
 
 ```kotlin
 @KtorfitInstance                                   // la instancia por defecto, en la app o en una feature
@@ -237,10 +244,10 @@ annotation class AuthApi                           // un alias: lleva la instanc
 interface SessionApi { … }
 ```
 
-Una `@Api` puede usar una instancia declarada en otra feature o en la app. Cada feature anota en su manifiesto las
-instancias que declara y las que piden sus APIs (`@KtorfitManifest`, que genera Kore), y la app valida todo junto al
-compilar: que cada API encuentre su instancia y que ningún nombre se declare dos veces. Si una feature usa
-`kore-ktorfit`, la app también lo necesita para leer esos manifiestos.
+Una `@Api` puede usar una instancia declarada en cualquier módulo que la app cargue. Kore reúne los datos de
+Ktorfit de las pistas de los módulos, incluidos los indirectos, y comprueba al compilar la app que cada API
+encuentre su instancia y que ningún nombre se repita. La app necesita `kore-ktorfit` para leer el manifiesto
+de una feature antigua de Ktorfit que se liste en `@Kore(modules = …)` y que se haya compilado sin pista.
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
 que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
@@ -280,10 +287,11 @@ coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
 El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
 jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
 targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
-`publishToMavenLocal` y comprueba que quedaron el POM y el `.module` de los cinco artefactos en el `~/.m2` del
-runner, para que un error al generar la publicación tampoco espere al tag. Ese paso también falla si un POM trae la
-descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su `build.gradle.kts`. Si
-un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
+`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los seis artefactos y el
+POM del marcador del plugin. Así detecta errores de publicación antes del tag. Ese paso también falla si un POM
+trae la descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su
+`build.gradle.kts`.
+Si un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
 *Summary* del run; el release hace lo mismo.
 
 [Dependabot](.github/dependabot.yml) propone las subidas una vez al mes: las acciones de los workflows en un PR, y

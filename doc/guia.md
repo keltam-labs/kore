@@ -3,7 +3,7 @@
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
 registro en Koin, las capas y las APIs de Ktorfit. Cada paso tiene su ejemplo en la app de
 [`samples/desktop`](../samples/desktop/README.md), que compila y corre en el CI. La configuración de Gradle está en
-[«El procesador» del README](../README.md#el-procesador), los tests en [Testear un ViewModel](testear.md) y las reglas
+[«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
 ## 1. El contrato
@@ -152,28 +152,50 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
 
 ## 4. El registro en Koin
 
-Cada módulo Gradle con definiciones que registra Kore tiene un punto de entrada, aunque solo tenga casos de uso,
-repositorios, fuentes de datos o definiciones sin capa. Una feature declara una clase con `@KoreModule` y Kore
-genera `NotesKore.koinModule`. La app declara una con `@Kore`, que lista sus features, y Kore genera
-`AppKore.koinModules`, con el módulo de la app y el de cada feature:
+El plugin de Kore configura el procesador. Aplica `com.gucodero.kore` en los módulos que aporten ViewModels,
+casos de uso, repositorios, fuentes de datos o definiciones sin capa. En la app, usa `kore { app() }` para generar
+`koreModules`.
 
 ```kotlin
-@KoreModule
-class NotesKore                                   // en la feature
-
-@Kore(modules = [NotesKore::class])
-internal class AppKore                            // en la app
-
 fun main() {
-    startKoin { modules(AppKore().koinModules + serverModule(FakeServer())) }
+    startKoin { modules(koreModules + serverModule(FakeServer())) }
     application { Window(onCloseRequest = ::exitApplication) { App() } }
 }
 ```
 
 En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
 latencia. Kore genera el registro del repositorio y del `HttpClient`.
-Al compilar la app, Kore comprueba que cada feature listada haya corrido el procesador: si no, la app no compila, en
-vez de fallar al abrir la pantalla.
+
+### Proyectos multimódulo
+
+1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
+   Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
+2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
+   En la demo de Compose Desktop se declara explícitamente.
+3. Importa `koreModules` desde el paquete generado y carga la lista con `startKoin { modules(koreModules) }`.
+   El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
+   de Gradle, en ese orden.
+
+Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. En la
+[demo de escritorio](../samples/desktop/README.md), la app depende de notas y de «Acerca de», y las dos features
+dependen de la red con `implementation`. Las features incluyen el módulo de red y la app lo carga con ellas.
+Koin carga una sola vez el mismo módulo aunque llegue por los dos caminos.
+
+Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
+el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
+módulo, excluye también esa pista o recompila el módulo que la publica sin esa inclusión. La exclusión se aplica
+al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de Gradle siguen en el classpath.
+
+#### Migrar desde las entradas anotadas
+
+- Aplica el plugin en todos los módulos que aportan registros y quita la configuración de KSP y las dependencias
+  de Kore que ahora agrega el plugin. Conserva las dependencias Gradle entre los módulos.
+- Quita las clases con `@KoreModule` y la lista de `@Kore(modules = …)`. Con `@Kore` sin lista, Kore descubre los
+  módulos y conserva `AppKore().koinModules`. Para usar `koreModules` de primer nivel, quita también `@Kore`,
+  marca la app con `app()` e importa la propiedad generada.
+- Migra las features junto con la app. Mientras la app tenga una lista explícita, las entradas de esa lista
+  siguen siendo necesarias. Al pasar al descubrimiento, recompila con Kore 0.3.0 los módulos que quieras cargar
+  para que publiquen sus pistas.
 
 ## 5. Las capas
 
@@ -303,9 +325,10 @@ internal annotation class StatusServerApi                              // un ali
 internal interface StatusApi { @GET("status") suspend fun status(): String }
 ```
 
-La API y su instancia pueden estar en módulos distintos: la feature anota en su manifiesto lo que pide, y la app
-comprueba al compilar que cada API tenga su instancia. El módulo que declara una `@Api` corre también el procesador
-de Ktorfit (ver [«Ktorfit» en el README](../README.md#ktorfit)).
+La API y su instancia pueden estar en módulos distintos: la pista de cada módulo registra lo que pide y lo que
+declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Activa
+`kore { ktorfit() }` en los módulos que declaren APIs o instancias (ver
+[«Ktorfit» en el README](../README.md#ktorfit)).
 
 ## 7. Los tests
 
