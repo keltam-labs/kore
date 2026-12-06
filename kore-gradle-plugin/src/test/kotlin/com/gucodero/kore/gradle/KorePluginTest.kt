@@ -1,10 +1,13 @@
 package com.gucodero.kore.gradle
 
+import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
+import org.junit.Assume.assumeNotNull
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -19,6 +22,7 @@ class KorePluginTest {
     private val kspVersion = System.getProperty("kspVersion")
     private val koreVersion = System.getProperty("koreVersion")
     private val ktorfitVersion = System.getProperty("ktorfitVersion")
+    private val agpVersion = System.getProperty("agpVersion")
 
     @Test
     fun `JVM infiere application y aplica KSP desde el classpath`() {
@@ -141,6 +145,96 @@ class KorePluginTest {
         assertContains(generated, "fun startKore(config: KoinAppDeclaration): KoinApplication")
         assertContains(generated, "fun startKore(): KoinApplication")
         assertTrue(generated.indexOf("config()") < generated.indexOf("modules(koreModules)"))
+    }
+
+    @Test
+    fun `la sincronizacion de una app Android genera el arranque sin compilar`() {
+        val fixture = androidFixture(
+            """
+            plugins {
+                id("com.android.application") version "$agpVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            android {
+                ${androidSdkConfig("com.ejemplo.android", app = true)}
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            """,
+            withKoreBuild = true,
+        )
+        val result = runner(fixture, ":consumer:generateDebugSources", "--configuration-cache").build()
+        assertSyncStart(fixture, result, "com.ejemplo.android")
+    }
+
+    @Test
+    fun `la importacion KMP con Android genera el arranque sin compilar`() {
+        val fixture = androidFixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.android.kotlin.multiplatform.library") version "$agpVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin {
+                android {
+                    ${androidSdkConfig("com.ejemplo.kmp.android")}
+                }
+            }
+            kore { app() }
+            """,
+        )
+        val result = runner(fixture, ":consumer:prepareKotlinIdeaImport").build()
+        assertSyncStart(fixture, result, "com.ejemplo.kmp.android")
+    }
+
+    private fun assertSyncStart(fixture: File, result: BuildResult, packageName: String) {
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
+        // Solo cuentan las tareas de la app: las del build de Kore incluido se compilan para poder usarlo. KSP sí
+        // puede correr en el sync de Android, porque AGP prepara sus fuentes generadas; startKore no depende de él.
+        val unexpectedTasks = result.tasks.map { it.path }.filter { path ->
+            val name = path.substringAfterLast(':')
+            path.startsWith(":consumer:") && name.startsWith("compile") && "Kotlin" in name
+        }
+        assertTrue(unexpectedTasks.isEmpty(), "Tareas de compilación durante el sync: $unexpectedTasks")
+        val segments = packageName.split('.')
+        val generated = fixture.resolve("consumer/build/generated/kore/start/kotlin")
+            .resolve(segments.joinToString("/")).resolve("KoreStart.kt")
+        assertTrue(generated.isFile, "No se generó $generated")
+        assertContains(generated.readText(), "package ${segments.joinToString(".") { "`$it`" }}")
+    }
+
+    private fun androidSdkConfig(namespace: String, app: Boolean = false): String = """
+        namespace = "$namespace"
+        compileSdk {
+            version = release(${System.getProperty("androidCompileSdk")}) {
+                minorApiLevel = ${System.getProperty("androidCompileSdkMinor")}
+            }
+        }
+        ${if (app) "defaultConfig { minSdk = " else "minSdk = ("}${System.getProperty("androidMinSdk")}${if (app) " }" else ")"}
+    """.trimIndent()
+
+    private fun androidFixture(script: String, withKoreBuild: Boolean = false): File {
+        val koreBuild = File(System.getProperty("koreBuild"))
+        val localProperties = Properties()
+        val localFile = koreBuild.resolve("local.properties")
+        if (localFile.isFile) localFile.inputStream().use { localProperties.load(it) }
+        val sdk = sequenceOf(
+            System.getenv("ANDROID_HOME"),
+            System.getenv("ANDROID_SDK_ROOT"),
+            localProperties.getProperty("sdk.dir"),
+        ).filterNotNull().filter { it.isNotBlank() }
+            .map { koreBuild.resolve(it) }.firstOrNull { it.isDirectory }
+        assumeNotNull(sdk)
+
+        return fixture(script, withKoreBuild = withKoreBuild).apply {
+            val properties = Properties().apply { setProperty("sdk.dir", checkNotNull(sdk).absolutePath) }
+            resolve("local.properties").outputStream().use { properties.store(it, null) }
+        }
     }
 
     @Test

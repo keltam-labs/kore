@@ -18,6 +18,10 @@ internal object AndroidKoreStart {
                 "Kore (${project.path}): la app Android requiere el Kotlin integrado de AGP.",
             )
             kotlin.addGeneratedSourceDirectory(start, GenerateKoreStart::outputDirectory)
+
+            // El IDE pide esta tarea al sincronizar las fuentes de la variante.
+            val generateSources = "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}Sources"
+            project.tasks.matching { it.name == generateSources }.configureEach { it.dependsOn(start) }
         }
     }
 }
