@@ -48,10 +48,10 @@ import kotlin.time.Duration.Companion.seconds
  * }
  * ```
  *
- * El constructor primario es privado para recibir ya creados el handler del estado, el [viewModelScope] y el
- * [pendingWork]: los handlers delegados se construyen antes que las propiedades, y el de substates necesita el scope
- * para sus temporizadores, el de intents el contador y los substates derivados ([deriveUiSubstate]) el handler del
- * estado. Los ViewModels usan el constructor público.
+ * El constructor primario es privado para recibir ya creados los handlers del estado y de los substates, el
+ * [viewModelScope] y el [pendingWork]: los handlers delegados se construyen antes que las propiedades, y el de
+ * substates necesita el scope para sus temporizadores, el de intents el contador y los substates derivados
+ * ([deriveUiSubstate]) los handlers del estado y de los substates. Los ViewModels usan el constructor público.
  *
  * ## Hilos
  *
@@ -82,13 +82,14 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private val scope: CoroutineScope,
     pendingWork: PendingWork,
     dispatchers: DispatcherProvider,
+    private val substateHandler: UiSubstateHandler = uiSubstateHandler(scope),
 ) : ViewModel(scope),
     PendingWorkOwner,
     UiStateHandler<S> by stateHandler,
     UiIntentHandler<I> by uiIntentHandler(pendingWork, dispatchers),
     UiEffectHandler<E> by uiEffectHandler(),
     LoaderHandler by loaderHandler(),
-    UiSubstateHandler by uiSubstateHandler(scope) {
+    UiSubstateHandler by substateHandler {
 
     /**
      * El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él, así que un ViewModel nuevo
@@ -234,7 +235,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * Deriva el substate [kClass] del estado: [derive] dice con qué valor queda habilitado en cada estado, o `null`
      * si queda deshabilitado. Se evalúa al declararlo y con cada cambio del estado, y habilita o reemplaza el valor
      * sin cerrarlo, así que una hoja abierta sigue abierta y se dibuja con lo nuevo. Es para un substate que solo
-     * refleja el estado: nadie lo habilita a mano, y quien lo cierra cambia el estado que lo deriva.
+     * refleja el estado: nadie lo habilita a mano, y quien lo cierra cambia el estado que lo deriva. Por eso
+     * [deactivateAllUiSubstates] no lo deja cerrado: cierra todos y vuelve a derivarlo, así que queda como lo pide el
+     * estado.
      *
      * Se declara en el `init` del ViewModel. Si [derive] lee algo fuera del estado (otro substate), quien lo cambia
      * llama a [deriveUiSubstates].
@@ -253,6 +256,15 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         if (derivedUiSubstates.isEmpty()) return
         val state = uiState
         derivedUiSubstates.forEach { apply -> apply(state) }
+    }
+
+    /**
+     * Como el del handler, y después vuelve a derivar los substates derivados ([deriveUiSubstate]): cerrar todo cierra
+     * los que se habilitan a mano, pero un substate derivado queda como lo pide el estado, que no cambió.
+     */
+    override fun deactivateAllUiSubstates() {
+        substateHandler.deactivateAllUiSubstates()
+        deriveUiSubstates()
     }
 
     /**
