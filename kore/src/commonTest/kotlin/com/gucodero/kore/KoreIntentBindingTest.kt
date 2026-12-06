@@ -4,9 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
-import kotlinx.coroutines.test.runTest
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,14 +17,8 @@ import kotlin.test.assertFailsWith
  */
 class KoreIntentBindingTest {
 
-    private val main = MainDispatcherEnvironment()
-
-    @BeforeTest fun setUp() = main.install()
-
-    @AfterTest fun tearDown() = main.uninstall()
-
     @Test
-    fun givenIntentsBound_whenExecuted_thenEachReachesItsAction() = runTest {
+    fun givenIntentsBound_whenExecuted_thenEachReachesItsAction() = runKoreTest {
         val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
 
         viewModel.execUiIntent(EchoIntent.Ping)
@@ -35,7 +29,17 @@ class KoreIntentBindingTest {
     }
 
     @Test
-    fun givenIntentSentBeforeBinding_whenBound_thenReachesItsAction() = runTest {
+    fun givenIntentsBound_whenSentWithExec_thenReachesItsAction() = runKoreTest {
+        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+
+        with(viewModel) { EchoIntent.Echo("exec").exec() }
+
+        awaitIdle(viewModel)
+        assertEquals(listOf("exec"), viewModel.uiState.log)
+    }
+
+    @Test
+    fun givenIntentSentBeforeBinding_whenBound_thenReachesItsAction() = runKoreTest {
         val viewModel = EchoViewModel()
         viewModel.execUiIntent(EchoIntent.Echo("temprano"))
 
@@ -46,10 +50,23 @@ class KoreIntentBindingTest {
     }
 
     @Test
-    fun givenIntentsBound_whenBoundAgain_thenFails() {
+    fun givenIntentsBound_whenBoundAgain_thenFails() = runKoreTest {
         val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
 
         assertFailsWith<IllegalStateException> { viewModel.bindKoreIntents { } }
+    }
+
+    @Test
+    fun givenViewModel_whenIntentReaderInitializedAgain_thenFailsAndIntentsKeepReachingTheirAction() = runKoreTest {
+        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val stolen = mutableListOf<EchoIntent>()
+
+        assertFailsWith<IllegalStateException> { viewModel.initialize(backgroundScope) { stolen += it } }
+        viewModel.execUiIntent(EchoIntent.Echo("sigue"))
+
+        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        assertEquals(listOf("sigue"), viewModel.uiState.log)
+        assertEquals(emptyList(), stolen)
     }
 
     private suspend fun dispatch(viewModel: EchoViewModel, intent: EchoIntent) {

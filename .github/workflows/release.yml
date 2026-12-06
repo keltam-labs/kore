@@ -1,7 +1,9 @@
 name: Release
 
-# Un tag vX.Y.Z en main publica todos los artefactos con la versión X.Y.Z en GitHub Packages.
-# Corre en macOS para incluir los targets de iOS.
+# Un tag vX.Y.Z sobre un commit de main publica todos los artefactos con la versión X.Y.Z en GitHub Packages.
+# El disparador acepta cualquier tag v*.*.*; los dos primeros pasos rechazan, antes de compilar, los que no tienen
+# exactamente esa forma y los que apuntan a un commit que no está en main.
+# Corre en macOS para incluir los targets de iOS, que el job build-macos de ci.yml ya probó en cada PR y en main.
 on:
   push:
     tags: ['v*.*.*']
@@ -15,14 +17,41 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
+      # Historia completa: el checkout por defecto baja solo el commit del tag y sin origin/main no hay con qué
+      # comparar.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # El glob v*.*.* también deja pasar v1.2.3.4, vx.y.z o v1.0.0-rc1, y la versión sale del nombre del tag.
+      - name: Validar el tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::El tag $GITHUB_REF_NAME no tiene la forma vX.Y.Z"
+            exit 1
+          fi
+      # GitHub Packages no deja volver a subir una versión: un tag puesto en una rama de trabajo ocuparía el número
+      # con código que no pasó por main.
+      - name: Comprobar que el tag está en main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::El tag $GITHUB_REF_NAME apunta a un commit que no está en main"
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Compilar, probar y armar las publicaciones (POM y metadatos) va en una invocación aparte de la subida: con
+      # org.gradle.parallel, en una sola invocación un módulo puede subir su versión mientras los tests de otro
+      # todavía corren y después fallan. GitHub Packages no deja volver a subir una versión, así que nada sube
+      # hasta que todo pasó. publishToMavenLocal solo escribe en el ~/.m2 del runner.
+      - name: Compilar y probar
+        run: ./gradlew build publishToMavenLocal -Pkore.version=${GITHUB_REF_NAME#v} --console=plain
+      # Reutiliza lo que compiló el paso anterior. Un fallo de red a mitad de la subida igual deja la versión
+      # publicada a medias: el README dice cómo recuperarse.
       - name: Publicar
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew build publish -Pkore.version=${GITHUB_REF_NAME#v} --console=plain
+        run: ./gradlew publish -Pkore.version=${GITHUB_REF_NAME#v} --console=plain

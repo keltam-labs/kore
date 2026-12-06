@@ -3,63 +3,84 @@ package com.gucodero.kore.handler
 import kotlin.concurrent.Volatile
 import kotlin.reflect.KClass
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * Los errores de un intent (o de algo lanzado en el `viewModelScope` de un `KoreViewModel`) que nadie atrapó.
  *
- * Sin esto, una excepción dentro de un `viewModelScope.launch` escaparía de la corrutina y acabaría en el manejador
- * por defecto de la plataforma (en la web, la consola) sin que el usuario viera nada. La app los recibe por dos
- * caminos:
+ * El runtime atrapa estos errores para que un fallo no tumbe la app ni deje de procesar los intents siguientes, y
+ * los entrega aquí. La app los recibe por dos caminos:
  *
- * - [install]: una función que registra cada error (en un reporte de fallos, en un log). Se llama una vez, al
- *   arrancar. Un error que llega dos veces seguidas por dos caminos se registra una sola vez.
+ * - El registro: cada error se registra una vez. Mientras la app no llame a [install], el registro por defecto
+ *   imprime la traza (`printStackTrace()`), así que un error nunca desaparece sin dejar rastro. [install] lo
+ *   reemplaza por una función propia (un reporte de fallos, un log) y se llama una vez, al arrancar; [uninstall]
+ *   vuelve al registro por defecto. Un error que llega dos veces seguidas por dos caminos se registra una sola vez.
  * - [collect]: para mostrarlos en la UI. El canal es *conflated* a propósito: sin red fallan varias pantallas a la
- *   vez y solo interesa el último error.
+ *   vez y solo interesa el último error. Un `collect` tardío recibe solo el último error pendiente.
+ *
+ * Se usa desde cualquier hilo (es una de las excepciones a la regla de hilos de `KoreViewModel`): los errores llegan
+ * de los intents, del `viewModelScope` y de las señales, cada uno desde su hilo. Por eso el registro instalado puede
+ * llamarse desde cualquier hilo, y desde dos a la vez con dos errores distintos.
  */
 public object UncaughtIntentErrors {
 
     private val errors = Channel<Throwable>(Channel.CONFLATED)
 
+    /**
+     * El registro que se usa mientras la app no instale uno: imprime la traza. Es interno y variable solo para que los
+     * tests comprueben que un error llega a él sin llenar la salida de trazas.
+     */
     @Volatile
-    private var recorder: ((Throwable) -> Unit)? = null
+    internal var defaultRecorder: (Throwable) -> Unit = { it.printStackTrace() }
+
+    /** El registro que instaló la app, o `null` si se usa [defaultRecorder]. */
+    @Volatile
+    private var installedRecorder: ((Throwable) -> Unit)? = null
 
     /**
      * La huella del último registrado. Es una huella y no el error para no retener su objeto (con su traza y lo que
-     * esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`.
+     * esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`. Es un `MutableStateFlow` por su
+     * `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
      */
-    @Volatile
-    private var lastRecorded: ErrorFingerprint? = null
+    private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(null)
 
-    /** Registra desde ahora cada error con [recorder]. */
+    /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. Lo llama la app al arrancar. */
     public fun install(recorder: (Throwable) -> Unit) {
-        this.recorder = recorder
+        installedRecorder = recorder
     }
 
     /**
-     * Deja el objeto como al arrancar: sin registro instalado, sin huella y sin un error pendiente en el canal. Es un
-     * singleton, así que los tests que lo instalan lo llaman al terminar para no pasarle su estado al siguiente.
+     * Deja el objeto como al arrancar: con el registro por defecto, que imprime la traza, sin huella y sin un error
+     * pendiente en el canal. Es un singleton, así que los tests que lo instalan lo llaman al terminar para no pasarle
+     * su estado al siguiente.
      */
     public fun uninstall() {
-        recorder = null
-        lastRecorded = null
+        installedRecorder = null
+        lastRecorded.value = null
         errors.tryReceive()
     }
 
-    public fun report(error: Throwable) {
+    /** Registra [error] y lo deja pendiente para [collect]. Lo llama el runtime, no la app. */
+    internal fun report(error: Throwable) {
         record(error)
         errors.trySend(error)
     }
 
+    /**
+     * Entrega a [onError] cada error pendiente hasta que se cancele quien llama. Lo llama la app (o su capa de UI)
+     * para mostrar los errores; el registro ([install]) los recibe igual, se llame o no.
+     */
     public suspend fun collect(onError: suspend (Throwable) -> Unit) {
         errors.receiveAsFlow().collect { onError(it) }
     }
 
+    /** Leer la huella anterior y guardar la nueva es un solo paso: dos hilos no pueden ver los dos la anterior. */
     private fun record(error: Throwable) {
-        val recorder = recorder ?: return
+        val recorder = installedRecorder ?: defaultRecorder
         val fingerprint = error.fingerprint()
-        if (fingerprint == lastRecorded) return
-        lastRecorded = fingerprint
+        if (lastRecorded.getAndUpdate { fingerprint } == fingerprint) return
         recorder(error)
     }
 

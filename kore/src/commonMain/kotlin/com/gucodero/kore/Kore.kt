@@ -19,5 +19,6 @@ import kotlin.reflect.KClass
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)
 public annotation class Kore(
+    /** Los [KoreModule] de los módulos Gradle de feature que la app suma a su lista de módulos de Koin. */
     val modules: Array<KClass<*>> = [],
 )

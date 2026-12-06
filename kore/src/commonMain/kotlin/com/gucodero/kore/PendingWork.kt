@@ -10,40 +10,30 @@ import kotlinx.coroutines.flow.update
  * (`coroutineScope { launch { } }`, `awaitAll`). No cuenta lo lanzado aparte en el `viewModelScope`, como una
  * suscripción de larga vida, que no termina nunca.
  *
- * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar.
+ * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar
+ * (`awaitIdle` de kore-test).
  */
 public class PendingWork {
 
     private val count = MutableStateFlow(0)
 
-    /** Si no queda trabajo en curso. */
+    /** Si no queda trabajo en curso. Lo lee `awaitIdle` de kore-test. */
     public val isIdle: Boolean get() = count.value == 0
 
     /** Empieza un trabajo. Cada [begin] se cierra con un [end]. */
-    public fun begin(): Unit = count.update { it + 1 }
+    internal fun begin(): Unit = count.update { it + 1 }
 
     /** Termina un trabajo empezado con [begin]. */
-    public fun end(): Unit = count.update { it - 1 }
+    internal fun end(): Unit = count.update { it - 1 }
 
-    /** Suspende hasta que no quede trabajo en curso. */
+    /** Suspende hasta que no quede trabajo en curso. Lo llama `awaitIdle` de kore-test. */
     public suspend fun awaitIdle() {
         count.first { it == 0 }
-    }
-
-    init {
-        observer?.invoke(this)
-    }
-
-    public companion object {
-        /**
-         * Se entera de cada [PendingWork] que se crea. Lo instala un entorno de test para esperar a los ViewModels
-         * que el test construyó; en producción es `null`.
-         */
-        public var observer: ((PendingWork) -> Unit)? = null
     }
 }
 
 /** Lo que tiene trabajo en curso que se puede esperar, como [KoreViewModel]. */
 public interface PendingWorkOwner {
+    /** El contador de su trabajo en curso. Lo lee `awaitIdle` de kore-test; la app no lo necesita. */
     public val pendingWork: PendingWork
 }

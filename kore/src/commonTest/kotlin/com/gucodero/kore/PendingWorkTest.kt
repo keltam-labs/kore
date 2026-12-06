@@ -4,15 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,27 +25,22 @@ import kotlin.test.assertTrue
  */
 class PendingWorkTest {
 
-    private val main = MainDispatcherEnvironment()
-
     /** La respuesta que espera el intent `Wait`. */
     private val answer = CompletableDeferred<Unit>()
 
-    @BeforeTest fun setUp() = main.install()
-
     @AfterTest fun tearDown() {
         answer.complete(Unit)
-        main.uninstall()
     }
 
     @Test
-    fun givenNewViewModel_whenNoIntentSent_thenIsIdle() {
+    fun givenNewViewModel_whenNoIntentSent_thenIsIdle() = runKoreTest {
         val viewModel = WorkViewModel()
 
         assertTrue(viewModel.pendingWork.isIdle)
     }
 
     @Test
-    fun givenIntentWaitingForAnswer_whenSent_thenIsNotIdle() = runTest {
+    fun givenIntentWaitingForAnswer_whenSent_thenIsNotIdle() = runKoreTest {
         val viewModel = WorkViewModel()
 
         viewModel.execUiIntent(WorkIntent.Wait)
@@ -54,7 +50,7 @@ class PendingWorkTest {
     }
 
     @Test
-    fun givenIntentWaiting_whenAnswerArrives_thenAwaitIdleReturnsWithIntentDone() = runTest {
+    fun givenIntentWaiting_whenAnswerArrives_thenAwaitIdleReturnsWithIntentDone() = runKoreTest {
         val viewModel = WorkViewModel()
         viewModel.execUiIntent(WorkIntent.Wait)
         awaitUiState { viewModel.uiState.log == listOf("esperando") }
@@ -67,7 +63,7 @@ class PendingWorkTest {
     }
 
     @Test
-    fun givenParallelLoadWithCoroutineScope_whenAwaitIdle_thenAllPartsFinished() = runTest {
+    fun givenParallelLoadWithCoroutineScope_whenAwaitIdle_thenAllPartsFinished() = runKoreTest {
         val viewModel = WorkViewModel()
 
         viewModel.execUiIntent(WorkIntent.LoadInParallel)
@@ -77,7 +73,7 @@ class PendingWorkTest {
     }
 
     @Test
-    fun givenIntentThatSendsAnother_whenAwaitIdle_thenChainedOneFinishedToo() = runTest {
+    fun givenIntentThatSendsAnother_whenAwaitIdle_thenChainedOneFinishedToo() = runKoreTest {
         val viewModel = WorkViewModel()
 
         viewModel.execUiIntent(WorkIntent.Chain)

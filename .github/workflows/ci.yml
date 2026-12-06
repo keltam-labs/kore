@@ -1,11 +1,16 @@
 name: CI
 
-# Compila y prueba en Linux, sin los targets de iOS (solo compilan en macOS). Un runner de macOS tarda bastante
-# más (Kotlin/Native), así que macOS queda para el release (release.yml), que compila y prueba todo.
+# Dos jobs en cada PR, en cada push a main y a mano (workflow_dispatch):
+# - build: Linux, sin los targets de iOS (solo compilan en macOS). Es la verificación rápida, y además publica en el
+#   ~/.m2 del runner para ejercitar la publicación antes del release.
+# - build-macos: compila y prueba todo, iOS incluido, como el release (release.yml). Así un fallo que solo
+#   aparece en Kotlin/Native se ve en el PR y no al empujar el tag. El repo es público: los runners de macOS no
+#   gastan minutos.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,4 +27,56 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build -Pkore.ios=false --console=plain
+      # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
+      # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
+      # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
+      - run: ./gradlew build publishToMavenLocal -Pkore.ios=false --console=plain
+      # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for.
+      - name: Comprobar los POM en ~/.m2
+        run: |
+          version=$(sed -n 's/^kore\.version=//p' gradle.properties)
+          if [[ -z "$version" ]]; then
+            echo "::error::No encontré kore.version en gradle.properties"
+            exit 1
+          fi
+          fallo=0
+          for artefacto in kore kore-compose kore-ktorfit kore-compiler kore-test; do
+            for extension in pom module; do
+              archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
+              if [[ ! -s "$archivo" ]]; then
+                echo "::error::Falta $archivo"
+                fallo=1
+              fi
+            done
+          done
+          exit "$fallo"
+
+  build-macos:
+    runs-on: macos-latest
+    # La primera corrida, sin caché, baja el compilador de Kotlin/Native y su toolchain; con caché tarda bastante
+    # menos.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      # Kotlin/Native guarda el compilador y su toolchain (LLVM, sysroots) en ~/.konan, fuera de lo que cachea
+      # setup-gradle. Dependen de la versión de Kotlin y no del resto del catálogo, así que la clave lleva solo esa
+      # versión. Sin restore-keys: restaurar la de otra versión y guardarla con la nueva arrastraría las dos.
+      - name: Leer la versión de Kotlin
+        id: kotlin
+        run: |
+          version=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [[ -z "$version" ]]; then
+            echo "::error::No encontré la versión de Kotlin en gradle/libs.versions.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+      - run: ./gradlew build --console=plain

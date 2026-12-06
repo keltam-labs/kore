@@ -1,6 +1,7 @@
 package com.gucodero.kore.handler
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +17,13 @@ import kotlin.reflect.KClass
  */
 public interface UiSubstate
 
-/** Cómo se habilitan y deshabilitan los substates de UI. */
+/**
+ * Cómo se habilitan y deshabilitan los substates de UI.
+ *
+ * Sigue la regla de hilos de `KoreViewModel`: leer y observar ([getUiSubstate], [isUiSubstateEnabled],
+ * [registerUiSubstate]) se puede desde cualquier hilo; habilitar, reemplazar, deshabilitar y temporizar, solo desde
+ * `main`, el hilo del scope del dueño, donde corren también los temporizadores.
+ */
 public interface UiSubstateHandler {
 
     /** El slot del substate [kClass]: emite su valor, o `null` mientras está deshabilitado. */
@@ -28,27 +35,36 @@ public interface UiSubstateHandler {
     /** Si el substate [kClass] está habilitado. */
     public fun <E : UiSubstate> isUiSubstateEnabled(kClass: KClass<E>): Boolean
 
-    /** Habilita el substate [kClass] con [value]. Si ya está habilitado, conserva su valor. */
+    /**
+     * Habilita el substate [kClass] con [value]. Si ya está habilitado, conserva su valor. Cancela el temporizador
+     * pendiente del tipo, si lo hay: queda a la vista hasta que se deshabilite.
+     */
     public fun <E : UiSubstate> enableUiSubstate(kClass: KClass<E>, value: E)
 
     /**
      * Habilita el substate [kClass] o, si ya está habilitado, lo reemplaza por [value] sin pasar por deshabilitado:
      * lo que lo muestra (una hoja, un diálogo) sigue abierto y se dibuja con el valor nuevo. Es para los substates
-     * que llevan un estado que cambia mientras están a la vista; [enableUiSubstate] conserva el primer valor.
+     * que llevan un estado que cambia mientras están a la vista; [enableUiSubstate] conserva el primer valor. Cancela
+     * el temporizador pendiente del tipo, si lo hay.
      */
     public fun <E : UiSubstate> replaceUiSubstate(kClass: KClass<E>, value: E)
 
-    /** Deshabilita el substate [kClass]. */
+    /** Deshabilita el substate [kClass] y cancela su temporizador pendiente, si lo hay. */
     public fun <E : UiSubstate> disableUiSubstate(kClass: KClass<E>)
 
     /**
      * Habilita el substate [kClass] con [value] durante [timeMillis] y después lo deshabilita. El temporizador corre
-     * en el scope del dueño del handler: si el dueño se destruye, se cancela con él. Uno nuevo del mismo tipo cancela
-     * el temporizador anterior.
+     * en el scope del dueño del handler: si el dueño se destruye, se cancela con él.
+     *
+     * Si ya está habilitado, a diferencia de [enableUiSubstate], toma [value] y el reloj vuelve a empezar: un snackbar
+     * con un mensaje nuevo tiene que mostrar ese mensaje durante su tiempo completo, no dejar el viejo a la vista con
+     * el reloj del nuevo. Cada llamada cancela el temporizador anterior del tipo, y también lo cancelan
+     * [enableUiSubstate] sin tiempo, [replaceUiSubstate], [disableUiSubstate] y [deactivateAllUiSubstates]: un
+     * temporizador viejo nunca cierra un substate que se abrió después.
      */
     public fun <E : UiSubstate> enableUiSubstate(kClass: KClass<E>, value: E, timeMillis: Long)
 
-    /** Deshabilita todos los substates. */
+    /** Deshabilita todos los substates y cancela sus temporizadores pendientes. */
     public fun deactivateAllUiSubstates()
 }
 
@@ -93,11 +109,16 @@ private class DefaultUiSubstateHandler(
     private val coroutineScope: CoroutineScope,
 ) : UiSubstateHandler {
 
-    private val lastJobs = mutableMapOf<KClass<*>, Job>()
+    /**
+     * El temporizador pendiente de cada tipo de substate; se quita al vencer o al cancelarse. No se sincroniza: solo
+     * lo tocan las funciones que se llaman desde `main` y los temporizadores, que corren en [coroutineScope], también
+     * en `main`.
+     */
+    private val timers = mutableMapOf<KClass<*>, Job>()
 
     /**
      * Un slot por tipo de substate. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico:
-     * la pantalla y los tests lo leen desde otros hilos mientras el ViewModel registra substates nuevos.
+     * leer y registrar un slot ([registerUiSubstate]) se puede desde cualquier hilo, mientras `main` registra otros.
      */
     private val substates = MutableStateFlow<Map<KClass<*>, MutableStateFlow<Any?>>>(emptyMap())
 
@@ -119,30 +140,47 @@ private class DefaultUiSubstateHandler(
     override fun <E : UiSubstate> isUiSubstateEnabled(kClass: KClass<E>): Boolean = getUiSubstate(kClass) != null
 
     override fun <E : UiSubstate> enableUiSubstate(kClass: KClass<E>, value: E) {
+        cancelTimer(kClass)
         if (isUiSubstateEnabled(kClass)) return
         slot(kClass).value = value
     }
 
     override fun <E : UiSubstate> replaceUiSubstate(kClass: KClass<E>, value: E) {
+        cancelTimer(kClass)
         slot(kClass).value = value
     }
 
     override fun <E : UiSubstate> disableUiSubstate(kClass: KClass<E>) {
+        cancelTimer(kClass)
         if (!isUiSubstateEnabled(kClass)) return
         slot(kClass).value = null
     }
 
+    /**
+     * El temporizador escribe el slot directamente, sin pasar por las funciones públicas, que lo cancelarían. Arranca
+     * después de quedar en [timers] para que, si termina sin suspenderse (un dispatcher inmediato con tiempo cero), su
+     * entrada no se quede en el mapa.
+     */
     override fun <E : UiSubstate> enableUiSubstate(kClass: KClass<E>, value: E, timeMillis: Long) {
-        lastJobs[kClass]?.cancel()
-        lastJobs[kClass] = coroutineScope.launch {
-            enableUiSubstate(kClass, value)
+        cancelTimer(kClass)
+        val timer = coroutineScope.launch(start = CoroutineStart.LAZY) {
+            slot(kClass).value = value
             delay(timeMillis)
-            disableUiSubstate(kClass)
+            timers.remove(kClass)
+            slot(kClass).value = null
         }
+        timers[kClass] = timer
+        timer.start()
     }
 
     override fun deactivateAllUiSubstates() {
+        timers.values.forEach { timer -> timer.cancel() }
+        timers.clear()
         substates.value.values.forEach { slot -> slot.value = null }
+    }
+
+    private fun cancelTimer(kClass: KClass<*>) {
+        timers.remove(kClass)?.cancel()
     }
 }
 

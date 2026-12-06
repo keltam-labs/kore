@@ -19,8 +19,6 @@ public interface UiEffect
  */
 public interface UiEffectHandler<E : UiEffect> {
 
-    public val uiEffectChannel: Channel<E>
-
     /** Envía este efecto. */
     public fun E.send()
 
@@ -31,10 +29,13 @@ public interface UiEffectHandler<E : UiEffect> {
     public suspend fun setOnUiEffect(handle: suspend (E) -> Unit)
 }
 
-/** La implementación por defecto de [UiEffectHandler]: cada efecto se entrega una sola vez. */
+/**
+ * La implementación por defecto de [UiEffectHandler]: cada efecto se entrega una sola vez. El canal es privado: solo
+ * se escribe con [sendUiEffect] y solo se lee con [setOnUiEffect], así que nadie de fuera puede cerrarlo.
+ */
 private class DefaultEffectHandler<E : UiEffect> : UiEffectHandler<E> {
 
-    override val uiEffectChannel = Channel<E>(BUFFERED)
+    private val uiEffectChannel = Channel<E>(BUFFERED)
 
     override fun sendUiEffect(effect: E) {
         uiEffectChannel.trySend(effect)

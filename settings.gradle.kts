@@ -27,4 +27,5 @@ include(
     ":kore-compose",
     ":kore-ktorfit",
     ":kore-compiler",
+    ":kore-test",
 )

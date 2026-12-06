@@ -1,17 +1,20 @@
 package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.KoreInternalApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-
-private const val UI_STATE_KEY = "ui_state"
-private const val INITIALIZED_KEY = "initialized_view_model"
 
 /** Interfaz marcadora para los estados de UI: lo que se renderiza. */
 public interface UiState
 
 /**
  * Cómo se maneja el estado de la UI.
+ *
+ * Leer el estado ([uiState], [uiStateFlow]) se puede desde cualquier hilo. El cambio del estado en sí es atómico
+ * ([compareAndSetUiState]), pero en un `KoreViewModel` el estado se cambia en `main`: es su regla de hilos, porque
+ * con cada cambio pone al día los substates derivados, que no son atómicos. [markInitialized] también se llama en
+ * `main`.
  *
  * @param S el estado de la UI.
  */
@@ -20,16 +23,31 @@ public interface UiStateHandler<S : UiState> {
     /** Emite el estado actual de la UI. */
     public val uiStateFlow: Flow<S>
 
+    /**
+     * Si ya se llamó a [markInitialized] en este handler: sirve para que la inicialización de la pantalla (la carga
+     * inicial) corra una sola vez por ViewModel, aunque la pantalla se componga más de una vez.
+     *
+     * Vive en memoria, con el estado: un ViewModel nuevo empieza sin inicializar y con el estado inicial, aunque
+     * reciba el mismo `SavedStateHandle` (por ejemplo, tras la muerte del proceso en Android), así que la carga
+     * inicial vuelve a correr.
+     *
+     * Lo leen kore-compose (al componer la pantalla) y los tests.
+     */
+    @KoreInternalApi
     public val isInitialized: Boolean
 
     /** El estado actual de la UI. */
     public val uiState: S
 
+    /**
+     * Cambia el estado a [uiState]; si es igual al actual, no emite. Lo llama la app desde sus acciones (en un
+     * `KoreViewModel`, también con `setUiState { }`).
+     */
     public fun setUiState(uiState: S)
 
     /**
      * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`), de forma atómica. Si [update] es
-     * igual al estado actual, no emite. Es la base de [updateUiState] y del `setUiState { }` de `KoreViewModel`.
+     * igual al estado actual, no emite. Es la base de [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
     public fun compareAndSetUiState(expect: S, update: S): Boolean {
         if (uiState != expect) return false
@@ -49,27 +67,33 @@ public interface UiStateHandler<S : UiState> {
         }
     }
 
-    public fun init()
+    /**
+     * Marca el handler como inicializado: desde aquí [isInitialized] es `true` para siempre. No toca el estado ni
+     * lanza nada; solo deja la marca. La llama kore-compose desde `main`, cuando corre la inicialización de la
+     * pantalla por primera vez, para no repetirla al volver a componer; la llaman también los tests. No tiene
+     * relación con `initialize` de [UiIntentHandler], que arranca el lector de intents.
+     */
+    @KoreInternalApi
+    public fun markInitialized()
 }
 
 /**
- * La implementación por defecto de [UiStateHandler]: restaura el estado de [savedStateHandle] si lo tiene, o lo
- * crea con [defaultUiState].
+ * La implementación por defecto de [UiStateHandler]: crea el estado con [defaultUiState] y lo guarda en memoria. No
+ * escribe nada en [savedStateHandle]: solo lo pasa a [defaultUiState] para que lea los argumentos de la navegación.
  */
 private class DefaultUiStateHandler<S : UiState>(
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
 
-    private var initialized = savedStateHandle.get<Boolean>(INITIALIZED_KEY) ?: false
+    /**
+     * No se sincroniza: [markInitialized] e [isInitialized] se llaman desde `main` (kore-compose, al componer la
+     * pantalla).
+     */
+    private var initialized = false
+    @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
-    private val _state = MutableStateFlow(
-        if (savedStateHandle.contains(UI_STATE_KEY)) {
-            savedStateHandle[UI_STATE_KEY]!!
-        } else {
-            savedStateHandle.defaultUiState()
-        },
-    )
+    private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
     override val uiStateFlow get() = _state
     override val uiState get() = _state.value
 
@@ -80,18 +104,17 @@ private class DefaultUiStateHandler<S : UiState>(
 
     override fun compareAndSetUiState(expect: S, update: S): Boolean = _state.compareAndSet(expect, update)
 
-    override fun init() {
-        savedStateHandle[INITIALIZED_KEY] = true
+    @KoreInternalApi
+    override fun markInitialized() {
         initialized = true
     }
 }
 
 /**
- * Crea un [UiStateHandler].
+ * Crea un [UiStateHandler]. El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él.
  *
- * @param savedStateHandle donde se guarda el estado.
- * @param defaultUiState el estado inicial, si [savedStateHandle] no tiene uno (puede leer los argumentos de la
- *   navegación).
+ * @param savedStateHandle el que recibe el ViewModel; se lo pasa a [defaultUiState].
+ * @param defaultUiState el estado inicial; puede leer de [savedStateHandle] los argumentos de la navegación.
  */
 public fun <S : UiState> uiStateHandler(
     savedStateHandle: SavedStateHandle,
