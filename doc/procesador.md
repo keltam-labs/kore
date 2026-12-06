@@ -64,7 +64,7 @@ El módulo de Koin tiene, en este orden:
 - **Cada `@Api`** como `single<Interfaz> { get<Ktorfit>().createInterfaz() }`, con el `named("…")` de su instancia si
   no es la por defecto.
 - **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
-  indica el tipo de retorno, como en `single<HttpClient> { httpClient() }`. Si hay nombre, añade el
+  indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
 - **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
 - **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.

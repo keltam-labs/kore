@@ -32,6 +32,6 @@ Un comando `kore` que genera la estructura, con código que compila y pasa las c
 
 - **Cómo se reconoce la capa de lo que no lleva anotación** (los modelos, las interfaces de los repositorios): por el
   paquete (`…domain`, `…data`, `…presentation`, configurable) o por el módulo Gradle.
-- **El nivel por defecto** de la comprobación de estructura: `warn` facilita adoptarla, `strict` la hace cumplir.
+- **El nivel por defecto** de la comprobación de estructura. `warn` emite avisos y `strict` hace fallar la compilación si se incumple una regla.
 - **Cómo se distribuye la CLI:** un binario JVM (por GitHub Releases y Homebrew), uno nativo, o tareas del plugin de
   Gradle (`./gradlew koreNewFeature`), que no piden instalar nada.

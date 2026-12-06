@@ -70,6 +70,6 @@ interface StatusApi {
 Kore comprueba al compilar la app que cada API encuentre una instancia y que cada nombre se declare una sola
 vez. La instancia por defecto también es única. La comprobación incluye las dependencias indirectas.
 
-La demo usa un servidor de desarrollo en lugar del motor real. Consulta [NotesApi.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesApi.kt) y [Network.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/core/network/src/main/kotlin/com/gucodero/kore/sample/network/Network.kt).
+La demo usa un motor HTTP simulado en memoria que registra con `serverModule`. Consulta [NotesApi.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesApi.kt) y [Network.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/core/network/src/main/kotlin/com/gucodero/kore/sample/network/Network.kt).
 
 Consulta [Multimódulo y plugin](/kore/guias/multimodulo/) para seguir la dependencia de red.

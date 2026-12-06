@@ -94,8 +94,8 @@ class NotesViewModel(
   reemplazan sin cerrarse con `enableOrReplace()` y se cierran con `disableUiSubstate<T>()`. Un substate que solo
   refleja el estado se declara una vez en el `init` con `deriveUiSubstate(T::class) { state -> … }`: está abierto
   mientras la función devuelve un valor.
-- **Los intents se atienden de a uno**, en orden. Un error que se escapa de una `@Action` no tumba la app: va a
-  `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.md#usarlo)).
+- **Los intents empiezan en orden y pueden ejecutarse a la vez.** Kore lanza una corrutina por intent. Un error
+  que se escapa de una `@Action` va a `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.md#usarlo)).
 
 Para dos casos especiales, `kore` trae dos ayudas más:
 
@@ -146,7 +146,7 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
   componentes visuales: el contenido lo pone la app.
 - **Los substates globales** se dibujan una sola vez, en la raíz: `GlobalUiSubstate(substates = { … }) { … }`. Cada
   ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
-  dibuja con el suyo. En el ejemplo, el aviso de nota repetida.
+  dibuja con el suyo.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
   `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen(…) }`. El estado sale
   de la preview y cada intent hace lo que la preview declara para su clase.
@@ -194,8 +194,6 @@ class App : Application() {
 }
 ```
 
-<a name="migrar-desde-las-entradas-anotadas"></a>
-
 ### Proyectos multimódulo
 
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
@@ -211,7 +209,7 @@ Cada módulo de Koin incluye los registros que el procesador descubre en su clas
 features dependen de la red con `implementation`, las dos incluyen el módulo de red y la app lo carga con ellas.
 Koin carga una sola vez el mismo módulo aunque llegue por los dos caminos.
 
-La [demo de escritorio](../samples/desktop/README.md) usa un servidor de desarrollo en lugar del motor real.
+La [demo de escritorio](../samples/desktop/README.md) usa un motor HTTP simulado en memoria que registra con `serverModule`.
 
 Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
 el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
@@ -221,7 +219,7 @@ al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de
 ## 5. Las capas
 
 El ViewModel pide un caso de uso cuando una operación tiene reglas o coordina varios pasos. Para una lectura o una
-escritura directa, puede pedir la interfaz del repositorio. En el ejemplo, `NotesViewModel` agrega con `AddNoteUC` y
+escritura directa, puede pedir la interfaz del repositorio. En este ejemplo simplificado, `NotesViewModel` agrega con `AddNoteUC` y
 lee y borra con `NotesRepository`. Kore comprueba las declaraciones y sus nombres. La dirección de las dependencias
 entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
 
@@ -343,7 +341,7 @@ declara. La app comprueba al compilar que cada API tenga su instancia entre los 
 
 ## 7. Los tests
 
-Crea el ViewModel dentro de `runKoreTest { }`, conecta el despacho que genera Kore y envía un intent.
+En este ejemplo de prueba, crea el ViewModel dentro de `runKoreTest { }`, conecta el despacho que genera Kore y envía un intent.
 `awaitIdle(viewModel)` espera a que el despacho termine. Agrega `@file:OptIn(KoreInternalApi::class)`
 al archivo de prueba para usar `bindKoreIntents`.
 
@@ -363,5 +361,5 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 ```
 
 Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Testear un ViewModel](testear.md).
-La app de ejemplo también tiene un test de Compose de la app entera, con Koin y el servidor de mentira:
+La demo prueba la app entera con Compose, Koin y el motor simulado en
 [`AppTest`](../samples/desktop/app/src/test/kotlin/com/gucodero/kore/sample/app/AppTest.kt).

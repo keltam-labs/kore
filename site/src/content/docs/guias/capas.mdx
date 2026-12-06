@@ -64,6 +64,6 @@ class ProductRemoteDS(@Named("products") private val request: Request)
 El generador pide los parámetros por nombre. Un parámetro nullable usa `getOrNull()` y `@Named` agrega
 el qualifier al pedido. Los parámetros con valor por defecto se omiten.
 
-Ejemplos del repositorio en [AddNoteUC.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/domain/AddNoteUC.kt), [NotesRepositoryImpl.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesRepositoryImpl.kt) y [LayersProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/LayersProcessorTest.kt).
+La demo tiene versiones completas en [AddNoteUC.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/domain/AddNoteUC.kt), [NotesRepositoryImpl.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesRepositoryImpl.kt). Las reglas del procesador se prueban en [LayersProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/LayersProcessorTest.kt).
 
 Sigue con [Ktorfit](/kore/guias/ktorfit/) para ver cómo se registra `NotesApi`.

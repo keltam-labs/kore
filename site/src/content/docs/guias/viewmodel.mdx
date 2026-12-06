@@ -47,8 +47,9 @@ y la lista se vuelve a calcular.
 `setUiState { }` lee el estado actual como receptor y devuelve el siguiente. El reductor puede evaluarse más de
 una vez. Déjalo puro y calcula antes las llamadas que suspenden. Los intents se pueden enviar desde cualquier
 hilo con `execUiIntent`. Las mutaciones de estado y las llamadas al handler se hacen desde el `main` del
-ViewModel. Una acción suspendida puede intercalarse con otra: por eso, tras guardar una nota, la demo limpia el
-campo solo si aún tiene el texto enviado.
+ViewModel. Los intents empiezan en orden y cada uno corre en su propia corrutina. Si una acción se
+suspende, otra puede avanzar. Por eso, tras guardar una nota, la demo limpia el campo solo si aún tiene
+el texto enviado.
 
 Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt).
 

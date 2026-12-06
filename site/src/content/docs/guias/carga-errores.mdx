@@ -5,15 +5,13 @@ description: 'Muestra el progreso, conserva datos al recargar y distingue fallos
 
 ## La carga de la pantalla
 
-`Initialization` y `Reload` llaman a la misma acción. `isLoading` activa el indicador de Compose
-y la acción admite una petición a la vez. `finally` apaga el indicador cuando termina la petición. La carga queda dentro del intent, así que
-`awaitIdle()` espera a que termine.
+`Initialization` y `Reload` llaman a la misma acción. `isLoading` activa el indicador de Compose y
+`finally` lo apaga cuando termina la petición. La carga queda dentro del intent, así que `awaitIdle()`
+espera a que termine.
 
 ```kotlin
 @Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
 suspend fun load() {
-    if (isLoading) return
-
     isLoading = true
     setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
     try {
@@ -60,6 +58,6 @@ Kore reporta esos errores a `UncaughtIntentErrors` y sigue atendiendo intents. P
 `UncaughtIntentErrors.install { … }` instala un receptor global, y `uninstall()` lo retira.
 Una cancelación del intent se propaga sin reporte.
 
-Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt).
+La demo muestra una implementación completa en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt).
 
 Lee [Pruebas de ViewModel](/kore/guias/pruebas/) para verificar el fallo y la recuperación.

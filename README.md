@@ -320,7 +320,8 @@ Mantén `gradle/actions/setup-gradle` fijado en la v5. Decide cualquier cambio d
 
 Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
 ([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Antes de cada tag se añade al
-[CHANGELOG](CHANGELOG.md) la sección `## [X.Y.Z] - AAAA-MM-DD` en un PR a `main` y se actualizan los enlaces del final.
+[CHANGELOG](CHANGELOG.md) la sección `## [X.Y.Z] - AAAA-MM-DD` en un PR a `main`. Mueve los cambios de «Sin publicar» a esa sección,
+deja «Sin publicar» vacía y actualiza los enlaces del final.
 Crea el tag anotado sobre `main` al día.
 
 ```bash
