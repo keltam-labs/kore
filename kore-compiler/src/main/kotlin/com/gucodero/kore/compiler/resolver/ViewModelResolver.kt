@@ -3,7 +3,6 @@ package com.gucodero.kore.compiler.resolver
 import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getVisibility
-import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
@@ -18,7 +17,11 @@ import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 
 /** Un `@KoreModel` validado y los archivos de los que sale su código: el del ViewModel y los de su intent. */
-internal data class ResolvedViewModel(val spec: ViewModelSpec, val files: List<KSFile>)
+internal data class ResolvedViewModel(
+    val spec: ViewModelSpec,
+    val declaration: KSClassDeclaration,
+    val files: List<KSFile>,
+)
 
 /**
  * Valida un `@KoreModel` y lo lleva a [ViewModelSpec]. Reporta cada problema contra su símbolo y devuelve null si hubo
@@ -26,13 +29,20 @@ internal data class ResolvedViewModel(val spec: ViewModelSpec, val files: List<K
  */
 internal object ViewModelResolver {
 
+    fun reportKoinViewModel(declaration: KSClassDeclaration, logger: TrackingLogger) {
+        logger.error(
+            "${declaration.displayName()} tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel",
+            declaration,
+        )
+    }
+
     fun resolve(declaration: KSClassDeclaration, logger: TrackingLogger): ResolvedViewModel? {
         val name = declaration.qualifiedName?.asString() ?: declaration.simpleName.asString()
-        if (declaration.classKind != ClassKind.CLASS || Modifier.ABSTRACT in declaration.modifiers || Modifier.SEALED in declaration.modifiers) {
+        if (!declaration.isConcreteClass()) {
             logger.error("@KoreModel $name debe ser una clase concreta", declaration)
             return null
         }
-        if (declaration.typeParameters.isNotEmpty() || Modifier.INNER in declaration.modifiers) {
+        if (declaration.isGenericOrInner()) {
             logger.error("@KoreModel $name no puede ser genérica ni inner: Koin la crea con su constructor", declaration)
             return null
         }
@@ -40,11 +50,6 @@ internal object ViewModelResolver {
             logger.error("@KoreModel $name debe ser pública o internal: la crea el módulo de Koin generado", declaration)
             return null
         }
-        if (declaration.hasAnnotationNamed(KoreNames.KOIN_VIEW_MODEL_SHORT_NAME)) {
-            logger.error("$name tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel", declaration)
-            return null
-        }
-
         val koreViewModel = declaration.getAllSuperTypes()
             .firstOrNull { it.declaration.qualifiedName?.asString() == KoreNames.KORE_VIEW_MODEL }
         if (koreViewModel == null) {
@@ -115,6 +120,7 @@ internal object ViewModelResolver {
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
+            declaration = declaration,
             files = (listOfNotNull(declaration.containingFile) + intentFiles).distinct(),
         )
     }
@@ -183,9 +189,6 @@ internal object ViewModelResolver {
     private fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
         this.qualifiedName?.asString() == qualifiedName ||
             getAllSuperTypes().any { it.declaration.qualifiedName?.asString() == qualifiedName }
-
-    private fun com.google.devtools.ksp.symbol.KSDeclaration.isVisibleInModule(): Boolean =
-        getVisibility().let { it == Visibility.PUBLIC || it == Visibility.INTERNAL }
 
     /** La jerarquía sealed del intent; anota los archivos donde vive cada subtipo. */
     private fun intentNode(declaration: KSClassDeclaration, files: MutableList<KSFile>): IntentNode {

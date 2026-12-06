@@ -25,7 +25,7 @@ internal object EntryPointResolver {
     fun resolve(resolver: Resolver, logger: TrackingLogger): ResolvedEntryPoint? {
         val apps = resolver.getSymbolsWithAnnotation(KoreNames.KORE).toList()
         val features = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODULE).toList()
-        val all = apps + features
+        val all = (apps + features).preferActualDeclarations()
         if (all.size > 1) {
             all.forEach {
                 logger.error("Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay ${all.size}", it)
@@ -33,7 +33,8 @@ internal object EntryPointResolver {
             return null
         }
         val declaration = all.singleOrNull() ?: return null
-        val annotation = if (apps.isNotEmpty()) "@Kore" else "@KoreModule"
+        val isApp = declaration in apps
+        val annotation = if (isApp) "@Kore" else "@KoreModule"
         if (declaration !is KSClassDeclaration || !isInstantiable(declaration)) {
             logger.error("$annotation va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()`", declaration)
             return null
@@ -41,7 +42,7 @@ internal object EntryPointResolver {
         val name = declaration.simpleName.asString()
         val visibility = declaration.getVisibility()
 
-        if (apps.isEmpty()) {
+        if (!isApp) {
             if (visibility != Visibility.PUBLIC) {
                 logger.error("@KoreModule $name debe ser pública: la app la lista en @Kore y usa su koinModule", declaration)
                 return null

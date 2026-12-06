@@ -21,8 +21,8 @@ internal data class ActionSpec(
 )
 
 /**
- * Un parámetro del constructor de un `@KoreModel` que se pide a Koin. [qualifier] sale de `@Named`; si es [nullable]
- * se pide con `getOrNull()`.
+ * Un parámetro que se pide a Koin para un ViewModel, caso de uso, repositorio, fuente de datos o definición con
+ * `@Single`, `@Factory` o `@KtorfitInstance`. [qualifier] sale de `@Named` y, si es [nullable], se pide con `getOrNull()`.
  */
 internal data class InjectedParamSpec(
     val name: String,

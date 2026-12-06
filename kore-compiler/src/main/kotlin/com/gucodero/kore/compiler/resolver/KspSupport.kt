@@ -1,22 +1,67 @@
 package com.gucodero.kore.compiler.resolver
 
+import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.KSPLogger
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
+import com.google.devtools.ksp.symbol.KSTypeAlias
+import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Visibility
 
 /** La anotación [fqn] de este símbolo, o null. Compara por nombre calificado, no solo por nombre corto. */
-internal fun KSAnnotated.findAnnotation(fqn: String): KSAnnotation? {
-    val shortName = fqn.substringAfterLast('.')
-    return annotations.firstOrNull { annotation ->
-        annotation.shortName.asString() == shortName &&
-            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == fqn
+internal fun KSAnnotated.findAnnotation(fqn: String): KSAnnotation? =
+    annotations.firstOrNull { it.annotationType.resolve().declaration.expandedDeclaration().qualifiedName?.asString() == fqn }
+
+internal fun KSDeclaration.displayName(): String = qualifiedName?.asString() ?: simpleName.asString()
+
+/** Si ambos símbolos están presentes, conserva el actual para cada par expect/actual de KSP. */
+internal fun <T : KSAnnotated> List<T>.preferActualDeclarations(): List<T> =
+    withoutPairedExpects { symbol ->
+        (symbol as? KSDeclaration)?.takeIf { it.isActual }?.findExpects().orEmpty()
     }
+
+internal fun <T : Any> List<T>.withoutPairedExpects(expectsOf: (T) -> Sequence<Any>): List<T> {
+    val pairedExpects = flatMap { expectsOf(it).asIterable() }.toSet()
+    return distinct().filterNot { it in pairedExpects }
 }
 
-/** Si tiene alguna anotación con ese nombre corto (para las de otras librerías, como Koin). */
-internal fun KSAnnotated.hasAnnotationNamed(shortName: String): Boolean =
-    annotations.any { it.shortName.asString() == shortName }
+/** La llamada generada omite los argumentos con valor por defecto y usa el nombre de la función. */
+internal fun KSFunctionDeclaration.reportOverloads(label: String, resolver: Resolver, logger: TrackingLogger): Boolean {
+    val name = qualifiedName ?: return false
+    val declarations = resolver.getFunctionDeclarationsByName(name, includeTopLevel = true)
+        .filter { it.parentDeclaration == null }.toList()
+    val hasOverloads = (declarations + this).preferActualDeclarations().size > 1
+    if (hasOverloads) {
+        logger.error("$label tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre", this)
+    }
+    return hasOverloads
+}
+
+internal fun KSDeclaration.isVisibleInModule(): Boolean =
+    getVisibility().let { it == Visibility.PUBLIC || it == Visibility.INTERNAL }
+
+internal fun KSClassDeclaration.isConcreteClass(): Boolean =
+    classKind == ClassKind.CLASS && Modifier.ABSTRACT !in modifiers && Modifier.SEALED !in modifiers
+
+internal fun KSClassDeclaration.isGenericOrInner(): Boolean =
+    typeParameters.isNotEmpty() || Modifier.INNER in modifiers
+
+/** Las clases del módulo, incluidas las anidadas. Sus anotaciones pueden venir del classpath. */
+internal fun Resolver.sourceClasses(): Sequence<KSClassDeclaration> =
+    getAllFiles().flatMap { it.declarations.filterIsInstance<KSClassDeclaration>() }.flatMap { it.withNested() }
+
+private fun KSClassDeclaration.withNested(): Sequence<KSClassDeclaration> =
+    sequenceOf(this) + declarations.filterIsInstance<KSClassDeclaration>().flatMap { it.withNested() }
+
+/** El clasificador de un tipo, siguiendo los alias hasta su declaración. */
+internal tailrec fun KSDeclaration.expandedDeclaration(): KSDeclaration =
+    if (this is KSTypeAlias) type.resolve().declaration.expandedDeclaration() else this
 
 internal fun KSAnnotation.argument(name: String): Any? =
     arguments.firstOrNull { it.name?.asString() == name }?.value

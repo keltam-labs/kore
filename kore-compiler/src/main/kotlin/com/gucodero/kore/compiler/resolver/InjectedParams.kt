@@ -5,8 +5,9 @@ import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 
 /**
- * Un parámetro que se pide a Koin (del constructor de un `@KoreModel` o de una función `@KtorfitInstance`), con el
- * qualifier de su `@Named` si lo tiene. Los que tienen valor por defecto no llegan aquí: suelen ser costuras para tests
+ * Un parámetro de un constructor o función registrados por Kore. Incluye ViewModels, casos de uso, repositorios,
+ * fuentes, `@Single`, `@Factory` y `@KtorfitInstance`. Lee el qualifier de `@Named` si lo tiene.
+ * Los que tienen valor por defecto no llegan aquí: suelen ser costuras para tests
  * que Koin no conoce, y el código generado pasa los argumentos por nombre, así que omitirlos deja su valor por defecto.
  */
 internal fun injectedParamOf(parameter: KSValueParameter): InjectedParamSpec {

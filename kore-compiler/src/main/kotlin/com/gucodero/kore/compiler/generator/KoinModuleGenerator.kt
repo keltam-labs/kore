@@ -2,6 +2,7 @@ package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ApiSpec
+import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
@@ -26,6 +27,10 @@ import com.squareup.kotlinpoet.PropertySpec
  *     single<Ktorfit> { apiKtorfit(httpClient = get()) }                                   // @KtorfitInstance
  *     single<Ktorfit>(named("auth")) { authKtorfit(httpClient = get()) }                   // @KtorfitInstance(name = "auth")
  *     single<SessionApi> { get<Ktorfit>(named("auth")).createSessionApi() }                // @Api(ktorfit = "auth")
+ *     single { SystemClock() } bind Clock::class                                        // @Single
+ *     factory { SessionRemoteDS(api = get()) }                                          // @RemoteDS
+ *     factory<SessionRepository> { SessionRepositoryImpl(remote = get()) }              // @Repository
+ *     factory { LoadSessionUC(sessions = get()) }                                       // @UseCase
  *     viewModel {
  *         SessionViewModel(
  *             savedStateHandle = get(),
@@ -50,12 +55,20 @@ internal object KoinModuleGenerator {
         viewModels: List<ViewModelSpec>,
         ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
         apis: List<ApiSpec> = emptyList(),
+        generalDefinitions: List<DefinitionSpec> = emptyList(),
+        dataSources: List<DefinitionSpec> = emptyList(),
+        repositories: List<DefinitionSpec> = emptyList(),
+        useCases: List<DefinitionSpec> = emptyList(),
     ): FileSpec {
         val entry = entryPoint.entry
         val localName = entry.simpleNames.joinToString("").replaceFirstChar { it.lowercaseChar() } + "Module"
 
         val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map(::ktorfitDefinition) +
             apis.sortedBy { it.api.canonicalName }.map(::apiDefinition) +
+            definitionsOf(generalDefinitions) +
+            definitionsOf(dataSources) +
+            definitionsOf(repositories) +
+            definitionsOf(useCases) +
             viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
         val chunks = definitions.chunked(DEFINITIONS_PER_MODULE)
 
@@ -78,7 +91,7 @@ internal object KoinModuleGenerator {
         val exported = when (entryPoint) {
             is EntryPointSpec.Feature -> PropertySpec.builder("koinModule", KoreNames.KOIN_MODULE, visibility)
                 .receiver(entry)
-                .addKdoc("Generado por Kore: el módulo de Koin con los `@KoreModel` de este módulo Gradle.")
+                .addKdoc("Generado por Kore: el módulo de Koin con los registros de este módulo Gradle.")
                 .getter(FunSpec.getterBuilder().addStatement("return %N", localModule).build())
                 .build()
 
@@ -138,6 +151,31 @@ internal object KoinModuleGenerator {
                 api.api, KoreNames.KTORFIT, KoreNames.KOIN_NAMED, api.ktorfit, api.createFunction,
             )
         }
+
+    private fun definitionsOf(specs: List<DefinitionSpec>): List<CodeBlock> =
+        specs.sortedBy { it.creation.qualifiedName }.map(::definition)
+
+    private fun definition(spec: DefinitionSpec): CodeBlock {
+        val builder = CodeBlock.builder().add("%L", spec.kind.dsl)
+        val creation = spec.creation
+        if (creation !is DefinitionSpec.Creation.Constructor || spec.type != creation.type) {
+            builder.add("<%T>", spec.type)
+        }
+        if (spec.name != null) builder.add("(%M(%S))", KoreNames.KOIN_NAMED, spec.name)
+        builder.add(" { ")
+        when (creation) {
+            is DefinitionSpec.Creation.Constructor -> builder.add("%T(", creation.type)
+            is DefinitionSpec.Creation.Function -> builder.add("%M(", creation.member)
+        }
+        if (spec.params.isNotEmpty()) {
+            builder.add("\n").indent().indent().add(arguments(spec.params)).unindent().unindent()
+        }
+        builder.add(") }")
+        // Cada bind devuelve la definición tipada por el supertipo. Conserva el tipo original para el siguiente.
+        spec.binds.dropLast(1).forEach { builder.add(".also { it %M %T::class }", KoreNames.KOIN_BIND, it) }
+        spec.binds.lastOrNull()?.let { builder.add(" %M %T::class", KoreNames.KOIN_BIND, it) }
+        return builder.add("\n").build()
+    }
 
     /** Los argumentos pedidos a Koin, por nombre y uno por línea: `get()`, `get(named("x"))` o `getOrNull()`. */
     private fun arguments(params: List<InjectedParamSpec>): CodeBlock {

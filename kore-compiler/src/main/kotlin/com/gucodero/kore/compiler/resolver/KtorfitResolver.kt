@@ -1,13 +1,11 @@
 package com.gucodero.kore.compiler.resolver
 
-import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
-import com.google.devtools.ksp.symbol.Visibility
 import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
@@ -28,19 +26,17 @@ internal object KtorfitResolver {
      * otro módulo Gradle, así que se reconoce leyendo, en cada anotación de cada clase, si su declaración lleva `@Api`
      * (que tiene retención binaria). Las clases de anotación con `@Api` son la definición de un alias, no una `@Api`.
      */
-    fun apis(resolver: Resolver, logger: TrackingLogger): List<ResolvedApi> =
-        resolver.getAllFiles()
-            .flatMap { file -> file.declarations.filterIsInstance<KSClassDeclaration>() }
-            .flatMap { it.withNested() }
+    fun apis(symbols: List<KSAnnotated>, logger: TrackingLogger): List<ResolvedApi> =
+        symbols.filterIsInstance<KSClassDeclaration>()
             .filter { it.classKind != ClassKind.ANNOTATION_CLASS }
             .mapNotNull { declaration -> api(declaration, logger) }
             .toList()
 
-    fun instances(resolver: Resolver, logger: TrackingLogger): List<ResolvedKtorfitInstance> =
-        resolver.getSymbolsWithAnnotation(KoreNames.KTORFIT_INSTANCE)
+    fun instances(symbols: List<KSAnnotated>, resolver: Resolver, logger: TrackingLogger): List<ResolvedKtorfitInstance> =
+        symbols.filter { it.findAnnotation(KoreNames.KTORFIT_INSTANCE) != null }
             .mapNotNull { symbol ->
                 if (symbol is KSFunctionDeclaration) {
-                    instance(symbol, logger)
+                    instance(symbol, resolver, logger)
                 } else {
                     logger.error("@KtorfitInstance va sobre una función que devuelve Ktorfit", symbol)
                     null
@@ -50,9 +46,7 @@ internal object KtorfitResolver {
 
     /** Las `@Api` y `@KtorfitInstance` del módulo, sin validar: para reportar que falta el punto de entrada. */
     fun annotatedSymbols(resolver: Resolver): List<KSAnnotated> =
-        resolver.getAllFiles()
-            .flatMap { file -> file.declarations.filterIsInstance<KSClassDeclaration>() }
-            .flatMap { it.withNested() }
+        resolver.sourceClasses()
             .filter { declaration -> declaration.classKind != ClassKind.ANNOTATION_CLASS && declaration.apiAnnotations().any() }
             .toList() + resolver.getSymbolsWithAnnotation(KoreNames.KTORFIT_INSTANCE).toList()
 
@@ -83,7 +77,11 @@ internal object KtorfitResolver {
         return ResolvedApi(ApiSpec(api = declaration.toClassName(), ktorfit = ktorfit?.takeIf { it.isNotBlank() }), declaration)
     }
 
-    private fun instance(function: KSFunctionDeclaration, logger: TrackingLogger): ResolvedKtorfitInstance? {
+    private fun instance(
+        function: KSFunctionDeclaration,
+        resolver: Resolver,
+        logger: TrackingLogger,
+    ): ResolvedKtorfitInstance? {
         val name = function.qualifiedName?.asString() ?: function.simpleName.asString()
         var valid = true
         if (function.parentDeclaration != null) {
@@ -105,7 +103,7 @@ internal object KtorfitResolver {
             logger.error("@KtorfitInstance $name debe devolver Ktorfit", function)
             valid = false
         }
-        if (!valid) return null
+        if (!valid || function.reportOverloads("@KtorfitInstance $name", resolver, logger)) return null
 
         val instanceName = function.findAnnotation(KoreNames.KTORFIT_INSTANCE)?.argument("name") as? String
         val spec = KtorfitInstanceSpec(
@@ -119,13 +117,7 @@ internal object KtorfitResolver {
     /** Las anotaciones de esta clase que aportan una `@Api`: la misma `@Api`, o la que lleva un alias. */
     private fun KSClassDeclaration.apiAnnotations(): Sequence<KSAnnotation> =
         annotations.mapNotNull { annotation ->
-            val type = annotation.annotationType.resolve().declaration as? KSClassDeclaration ?: return@mapNotNull null
+            val type = annotation.annotationType.resolve().declaration.expandedDeclaration() as? KSClassDeclaration ?: return@mapNotNull null
             if (type.qualifiedName?.asString() == KoreNames.API) annotation else type.findAnnotation(KoreNames.API)
         }
-
-    private fun KSClassDeclaration.withNested(): Sequence<KSClassDeclaration> =
-        sequenceOf(this) + declarations.filterIsInstance<KSClassDeclaration>().flatMap { it.withNested() }
-
-    private fun com.google.devtools.ksp.symbol.KSDeclaration.isVisibleInModule(): Boolean =
-        getVisibility().let { it == Visibility.PUBLIC || it == Visibility.INTERNAL }
 }

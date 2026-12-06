@@ -10,8 +10,8 @@ de la `0.4.0`, y la CLI, de la `0.5.0`.
 
 | Fase | Estado |
 |---|---|
-| 1. Las anotaciones | Hecha (PR pendiente) |
-| 2. El procesador | Pendiente |
+| 1. Las anotaciones | Hecha (#18) |
+| 2. El procesador | Hecha (PR pendiente) |
 | 3. Los módulos de prueba y la app de ejemplo | Pendiente |
 | 4. La documentación y la `v0.2.0` | Pendiente |
 
@@ -69,14 +69,22 @@ fun isoFormatter(): DateFormatter = …                          // factory<Date
 - **Sobre una función de primer nivel**, se registra por el tipo que devuelve, que se declara explícito y no puede ser
   `Unit` ni admitir null. La función es pública o `internal`, no es de extensión ni genérica, y sus parámetros se
   piden como los de un constructor. Es lo que hace hoy `@KtorfitInstance` para `Ktorfit`, para cualquier tipo.
-  `binds` no aplica: el tipo es el que devuelve.
+  `binds` no aplica: el tipo es el que devuelve. Koin llama a la función desde un bloque sin suspensión y necesita
+  una clase para registrar, así que tampoco se aceptan funciones `suspend` ni retornos `Nothing`.
+  KSP ofrece el tipo resuelto tanto si se escribió como si se infirió. En esta fase se valida ese tipo y la
+  declaración explícita queda como convención. Para `@Single`, `@Factory` y `@KtorfitInstance`, el nombre de la
+  función debe ser único entre las funciones de primer nivel de su paquete, incluidas las de las dependencias.
+  Kore llama a la función por su nombre y omite los argumentos con valor por defecto.
 - **`name`** registra con `named("…")`; quien lo pide usa `@Named("…")`. Vacío (por defecto), sin nombre.
 - **Una sola anotación de registro por declaración.** `@Single` y `@Factory` no van con otra de Kore (`@KoreModel`,
   `@UseCase`, `@Repository`, una de fuente de datos, `@Api`, `@KtorfitInstance`) ni entre sí: esas ya dicen su ciclo
   de vida. Un repositorio no se hace `single` con `@Single`: su estado va en una clase aparte.
-- **Un tipo con el mismo nombre se registra una vez por módulo Gradle.** Dos `@Single`/`@Factory` que dan el mismo tipo
-  (por su clase, por `binds` o por lo que devuelve una función) con el mismo `name` hacen fallar la compilación. Entre
-  módulos Gradle no se comprueba en la `0.2.0`: Koin falla al arrancar.
+- **Un tipo con el mismo qualifier se registra una vez por módulo Gradle.** La comprobación abarca todo lo que
+  Kore registra en el módulo: las instancias de Ktorfit con su nombre, las interfaces de `@Api`, las clases,
+  `binds` y retornos de `@Single` y `@Factory` con su `name`, las fuentes de datos, las interfaces de repositorio,
+  los casos de uso y los ViewModels. La clave usa la clase que identifica Koin, sin argumentos genéricos, y el
+  qualifier, si lo hay. Entre módulos Gradle se comprueban los nombres de las instancias de Ktorfit al compilar
+  la app. Para el resto, Koin detecta el conflicto al arrancar.
 - **Sin `createdAtStart`:** se crean la primera vez que alguien los pide, como el resto.
 
 ### `@Named`
@@ -114,7 +122,8 @@ Reglas, cada una con su error `[Kore]`:
   paquete (un modelo del dominio) no se valida.
 - **Una clase propia de resultado se llama `<Base>Result`.** Si el tipo que devuelve `invoke`, o uno de los tipos que
   lo envuelven (`Result<SaveAddressResult>`, `Flow<List<SaveAddressResult>>`), es una clase del mismo paquete, esa
-  clase es `SaveAddressResult`. De otro paquete, no se valida.
+  clase es `SaveAddressResult`. La validación de parámetros y resultados se limita a las clases usadas por `invoke`
+  y deja fuera las clases anidadas en el propio caso de uso y las de otros paquetes.
 - **Una clase concreta**, pública o `internal`, no genérica, con un constructor primario: Koin la crea con él.
 
 ### `@Repository`
@@ -133,7 +142,8 @@ class ProductRepositoryImpl(                                               // da
 ```
 
 - **El nombre termina en `RepositoryImpl`**, y la clase implementa una interfaz con el mismo nombre sin `Impl`:
-  `ProductRepositoryImpl` implementa `ProductRepository`. Si no la implementa, la compilación falla.
+  `ProductRepositoryImpl` implementa `ProductRepository`. Kore busca una única interfaz directa con ese nombre
+  simple e ignora las demás, como `Closeable`. Si no encuentra una coincidencia única, la compilación falla.
 - **Kore registra la interfaz, no la implementación:** quien pide `ProductRepository` recibe `ProductRepositoryImpl`.
   La implementación no se registra por su clase.
 - La interfaz puede estar en otro módulo Gradle (el del dominio): es una referencia de tipo.
@@ -174,7 +184,8 @@ capa de una clase que viene de otro módulo Gradle ya compilado.
 Si una declaración con una anotación de registro de Kore lleva también `@Single`, `@Factory` o `@KoinViewModel` de Koin
 Annotations, la compilación falla: quedaría registrada dos veces, como pasa hoy con `@KoreModel` y `@KoinViewModel`.
 Las de Koin se distinguen de las de Kore por su nombre completo (`org.koin.core.annotation.Single`), no por el corto,
-que es el mismo; el procesador de hoy busca `@KoinViewModel` por el nombre corto, y pasa a buscar el completo.
+que es el mismo. Para `@KoinViewModel`, el procesador reconoce los paquetes `org.koin.android.annotation` y
+`org.koin.core.annotation`.
 
 ---
 
@@ -210,10 +221,5 @@ Cada fase es una rama y un PR a `main`.
 
 ## Pendiente de decidir
 
-- **`<Base>Params` o `<Base>Result` anidados en el caso de uso** (`SaveAddressUC.Params`): la propuesta es no
-  validarlos, como cualquier tipo anidado.
-- **Una clase `…Params` o `…Result` en el paquete que no usa ningún caso de uso:** la propuesta es no avisar.
 - **La capa de `@Single` y `@Factory` en la `0.4.0`:** quién puede pedirlos. La propuesta es que cualquiera, y que la
   `0.4.0` decida si un ViewModel puede pedir algo que no sea un caso de uso o un repositorio.
-- **El nombre de la interfaz si el repositorio implementa varias** (`ProductRepository` y `Closeable`): la propuesta
-  es buscar solo la que se llama como la implementación sin `Impl`, e ignorar las demás.
