@@ -14,5 +14,14 @@ kotlin {
             api(libs.koin.core)
             api(libs.koin.core.viewmodel)
         }
+        // En JVM no hay `Dispatchers.Main` sin un módulo que lo dé: este lo pone en el hilo de eventos de Swing, que
+        // es el de Compose Desktop. Sin él, el ViewModel no puede construirse en escritorio.
+        named("desktopMain").dependencies {
+            runtimeOnly(libs.kotlinx.coroutines.swing)
+        }
+        // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, init), como el código generado.
+        matching { it.name.endsWith("Test") }.configureEach {
+            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+        }
     }
 }

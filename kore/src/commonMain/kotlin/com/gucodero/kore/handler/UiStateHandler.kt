@@ -1,11 +1,9 @@
 package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.KoreInternalApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-
-private const val UI_STATE_KEY = "ui_state"
-private const val INITIALIZED_KEY = "initialized_view_model"
 
 /** Interfaz marcadora para los estados de UI: lo que se renderiza. */
 public interface UiState
@@ -20,6 +18,17 @@ public interface UiStateHandler<S : UiState> {
     /** Emite el estado actual de la UI. */
     public val uiStateFlow: Flow<S>
 
+    /**
+     * Si ya se llamó a [init] en este handler: sirve para que la inicialización de la pantalla (la carga inicial)
+     * corra una sola vez por ViewModel, aunque la pantalla se componga más de una vez.
+     *
+     * Vive en memoria, con el estado: un ViewModel nuevo empieza sin inicializar y con el estado inicial, aunque
+     * reciba el mismo `SavedStateHandle` (por ejemplo, tras la muerte del proceso en Android), así que la carga
+     * inicial vuelve a correr.
+     *
+     * Lo leen kore-compose (al componer la pantalla) y los tests.
+     */
+    @KoreInternalApi
     public val isInitialized: Boolean
 
     /** El estado actual de la UI. */
@@ -29,7 +38,7 @@ public interface UiStateHandler<S : UiState> {
 
     /**
      * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`), de forma atómica. Si [update] es
-     * igual al estado actual, no emite. Es la base de [updateUiState] y del `setUiState { }` de `KoreViewModel`.
+     * igual al estado actual, no emite. Es la base de [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
     public fun compareAndSetUiState(expect: S, update: S): Boolean {
         if (uiState != expect) return false
@@ -49,27 +58,24 @@ public interface UiStateHandler<S : UiState> {
         }
     }
 
+    /** Marca el handler como inicializado ([isInitialized]). Lo llaman kore-compose y los tests. */
+    @KoreInternalApi
     public fun init()
 }
 
 /**
- * La implementación por defecto de [UiStateHandler]: restaura el estado de [savedStateHandle] si lo tiene, o lo
- * crea con [defaultUiState].
+ * La implementación por defecto de [UiStateHandler]: crea el estado con [defaultUiState] y lo guarda en memoria. No
+ * escribe nada en [savedStateHandle]: solo lo pasa a [defaultUiState] para que lea los argumentos de la navegación.
  */
 private class DefaultUiStateHandler<S : UiState>(
-    private val savedStateHandle: SavedStateHandle,
+    savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
 
-    private var initialized = savedStateHandle.get<Boolean>(INITIALIZED_KEY) ?: false
+    private var initialized = false
+    @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
-    private val _state = MutableStateFlow(
-        if (savedStateHandle.contains(UI_STATE_KEY)) {
-            savedStateHandle[UI_STATE_KEY]!!
-        } else {
-            savedStateHandle.defaultUiState()
-        },
-    )
+    private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
     override val uiStateFlow get() = _state
     override val uiState get() = _state.value
 
@@ -80,18 +86,17 @@ private class DefaultUiStateHandler<S : UiState>(
 
     override fun compareAndSetUiState(expect: S, update: S): Boolean = _state.compareAndSet(expect, update)
 
+    @KoreInternalApi
     override fun init() {
-        savedStateHandle[INITIALIZED_KEY] = true
         initialized = true
     }
 }
 
 /**
- * Crea un [UiStateHandler].
+ * Crea un [UiStateHandler]. El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él.
  *
- * @param savedStateHandle donde se guarda el estado.
- * @param defaultUiState el estado inicial, si [savedStateHandle] no tiene uno (puede leer los argumentos de la
- *   navegación).
+ * @param savedStateHandle el que recibe el ViewModel; se lo pasa a [defaultUiState].
+ * @param defaultUiState el estado inicial; puede leer de [savedStateHandle] los argumentos de la navegación.
  */
 public fun <S : UiState> uiStateHandler(
     savedStateHandle: SavedStateHandle,
