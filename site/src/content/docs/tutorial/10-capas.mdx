@@ -24,9 +24,9 @@ misma instancia del repositorio, que el ViewModel recibe por el constructor.
 comprueba el sufijo `Impl` y la interfaz correspondiente. `@RemoteDS` simula el servidor en
 memoria y `@LocalDS` conserva la última lista. Los sufijos `RemoteDS` y `LocalDS` corresponden
 a sus anotaciones. La caché empieza en `null`. Una lista vacía indica que la carga terminó y
-el servidor no tenía tareas. Agregar carga la lista primero si falta la caché. Editar y Borrar
-aplican el cambio en el remoto y luego consultan la caché. Si sigue en `null`, recargan la lista
-ya actualizada.
+el servidor no tenía tareas. Agregar, Editar y Borrar cargan la lista primero si falta la caché.
+Si esa carga falla, la mutación se interrumpe antes de tocar el servidor. Después de la llamada
+remota, el repositorio lee la caché y aplica el cambio.
 
 `@UseCase` exige el sufijo `UC` y un único `operator fun invoke` público. Este caso recibe un
 `String` y un `Int?`, y devuelve el tipo del dominio `SaveTaskResult` con el nombre que espera

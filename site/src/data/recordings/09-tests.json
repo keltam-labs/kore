@@ -995,7 +995,7 @@
           "viewModel": "RefreshViewModel"
         },
         {
-          "action": "reload",
+          "action": "reloadFromSignal",
           "after": {
             "draft": "",
             "loading": false,
@@ -1064,7 +1064,7 @@
           "id": "receive-refresh",
           "intent": {
             "parameters": {},
-            "type": "Reload"
+            "type": "ReloadFromSignal"
           },
           "origin": "signal",
           "related": "send-refresh",

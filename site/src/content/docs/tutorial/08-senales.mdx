@@ -19,8 +19,8 @@ Al abrir Sincronización, la pantalla de tareas conserva su ViewModel. El botón
 ## Conecta las dos pantallas
 
 `RefreshViewModel` llama a `AppSignal.send(REFRESH)`. `TasksViewModel` escucha esa clave con
-`onSignal` mientras vive su `viewModelScope` y despacha `Reload`. Las señales y los clics comparten
-la misma acción y su único turno de recarga pendiente.
+`onSignal` mientras vive su `viewModelScope` y despacha `ReloadFromSignal`. Las señales y los clics comparten
+un único turno de recarga pendiente. La señal conserva el aviso de una mutación fallida.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
@@ -29,7 +29,7 @@ La [guía de señales entre pantallas](/kore/guias/senales/) describe el alcance
 
 ## Pruébalo
 
-Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refresh`, donde `TasksViewModel` despacha `Reload` y aparece «Doblar la ropa» en la lista.
+Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refresh`, donde `TasksViewModel` despacha `ReloadFromSignal` y aparece «Doblar la ropa» en la lista.
 
 <MviTimeline step={step} />
 
@@ -40,11 +40,11 @@ Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refres
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/08-senales -Pkore.ios=false :app:test">
-  La prueba construye ambos ViewModels, envía Request y observa el despacho de Reload en el receptor.
+  La prueba construye ambos ViewModels, envía Request y observa el despacho de ReloadFromSignal en el receptor.
 </Checkpoint>
 
 <Quiz
-  question="¿Quién convierte la señal en el intent Reload?"
+  question="¿Quién convierte la señal en el intent ReloadFromSignal?"
   options={["TasksViewModel en onSignal", "RefreshViewModel en el botón", "El procesador KSP al compilar"]}
   answer={0}
   explanation="El emisor conoce la clave y el ViewModel receptor decide qué intent ejecutar."

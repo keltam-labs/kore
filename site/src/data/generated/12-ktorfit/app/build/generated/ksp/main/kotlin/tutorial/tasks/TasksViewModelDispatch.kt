@@ -13,6 +13,7 @@ internal suspend fun dispatchTasksViewModelIntent(viewModel: TasksViewModel, int
     is TasksIntent.Edit -> viewModel.edit(intent)
     is TasksIntent.Init -> viewModel.reload()
     is TasksIntent.Reload -> viewModel.reload()
+    is TasksIntent.ReloadFromSignal -> viewModel.reloadFromSignal()
     is TasksIntent.Save -> viewModel.save(intent)
   }
 }

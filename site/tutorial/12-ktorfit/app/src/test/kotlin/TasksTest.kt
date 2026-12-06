@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -96,6 +97,30 @@ class TasksTest {
     }
 
     @Test
+    fun failedCacheLoadLeavesRemoteTasksUntouched() = runTest {
+        val fail = AtomicBoolean(true)
+        val engine = TaskServer().engine {
+            if (fail.get()) throw IOException("Sin conexión")
+            HttpStatusCode.OK
+        }
+        val client = taskClient(engine)
+        val cache = TasksLocalDS(TaskStore())
+        val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client).createTasksApi()), cache)
+        try {
+            assertFailsWith<IOException> { repository.add("Doblar la ropa") }
+            assertFailsWith<IOException> { repository.edit(1, "Comprar leche") }
+            assertFailsWith<IOException> { repository.delete(2) }
+            assertNull(cache.tasks)
+
+            fail.set(false)
+            assertEquals(initial, repository.reload())
+        } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
     fun addingAfterNetworkErrorLoadsTheMissingCache() = runKoreTest {
         val fail = AtomicBoolean(true)
         val engine = TaskServer().engine {
@@ -144,7 +169,7 @@ class TasksTest {
 
             repeat(20) { sync.execUiIntent(RefreshIntent.Request) }
             awaitIdle(sync)
-            awaitCondition { observer.lastIntent == "Reload" }
+            awaitCondition { observer.lastIntent == "ReloadFromSignal" }
             assertEquals(20, sync.uiState.requests)
             runCurrent()
             assertEquals(1, requests)
@@ -193,14 +218,25 @@ class TasksTest {
             assertEquals(initial, vm.uiState.tasks)
             assertEquals(Notice("Espera a que termine la operación en curso"), vm.getUiSubstate<Notice>())
 
-            if (failResponse) response.completeExceptionally(IllegalStateException("Se perdió la respuesta"))
-            else response.complete(Unit)
+            if (failResponse) {
+                vm.execUiIntent(TasksIntent.Reload)
+                runCurrent()
+                assertEquals(initial, vm.uiState.tasks)
+                response.completeExceptionally(IllegalStateException("Se perdió la respuesta"))
+            } else {
+                response.complete(Unit)
+            }
             awaitIdle(vm)
             if (failResponse) {
-                assertNotNull(vm.getUiSubstate<Failure>())
+                assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
+                assertTrue(assertNotNull(vm.getUiSubstate<Failure>()).fromMutation)
                 assertEquals("Doblar la ropa", vm.uiState.draft)
+                vm.execUiIntent(TasksIntent.ReloadFromSignal)
+                awaitIdle(vm)
+                assertTrue(assertNotNull(vm.getUiSubstate<Failure>()).fromMutation)
                 vm.execUiIntent(TasksIntent.Reload)
                 awaitIdle(vm)
+                assertNull(vm.getUiSubstate<Failure>())
             } else {
                 assertEquals("", vm.uiState.draft)
             }
@@ -408,7 +444,7 @@ class TasksTest {
             awaitIdle(sync)
             assertEquals(1, sync.uiState.requests)
             sender.capture("send-refresh", "ui", related = "receive-refresh")
-            awaitCondition { observer.lastIntent == "Reload" }
+            awaitCondition { observer.lastIntent == "ReloadFromSignal" }
             awaitIdle(vm)
             observer.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
             assertEquals(initial, vm.uiState.tasks)
@@ -505,13 +541,14 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "reload", "Reload" to "reload", "Draft" to "draft", "Add" to "add",
+                "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
                 "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {
                     TasksIntent.Init -> "Init"
                     TasksIntent.Reload -> "Reload"
+                    TasksIntent.ReloadFromSignal -> "ReloadFromSignal"
                     is TasksIntent.Draft -> "Draft"
                     TasksIntent.Add -> "Add"
                     is TasksIntent.Edit -> "Edit"
@@ -527,7 +564,7 @@ class TasksTest {
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
                     is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
                     is TasksIntent.Delete -> mapOf("id" to intent.id)
-                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.Add -> emptyMap()
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add -> emptyMap()
                 }
             },
         )

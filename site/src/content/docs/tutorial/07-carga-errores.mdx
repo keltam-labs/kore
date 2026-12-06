@@ -24,13 +24,14 @@ Las recargas comparten una sola petición pendiente, que arranca al terminar la 
 `isLoading` todavía activo. Guardar y Borrar cierran su hoja o diálogo solo si el id coincide
 con el del intent. Si la tarea desapareció, también muestran un aviso.
 
-`request` limpia `Failure` antes de cada petición. Una respuesta cancelada abre `Failure`
-si la corrutina sigue activa. Si la corrutina ya se canceló, `request` propaga la cancelación.
+Si una mutación falla, su `Failure` sigue visible después de una recarga en espera. Una respuesta
+cancelada abre `Failure` si la corrutina sigue activa. Si la corrutina ya se canceló,
+`request` propaga la cancelación.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
 `isLoading` reemplaza el campo `ready` de `TasksState`. Compose lee la carga con `isLoading()`
-para dibujar la barra de progreso. Si hay un `Failure`, Reintentar vuelve a enviar `Reload`.
+para dibujar la barra de progreso. Reintentar limpia el aviso y envía `Reload`. Cerrar descarta el aviso.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
 

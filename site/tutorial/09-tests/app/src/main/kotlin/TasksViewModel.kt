@@ -27,6 +27,7 @@ data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "
 sealed interface TasksIntent : UiIntent {
     data object Init : TasksIntent
     data object Reload : TasksIntent
+    data object ReloadFromSignal : TasksIntent
     data class Draft(val title: String) : TasksIntent
     data object Add : TasksIntent
     data class Edit(val task: Task) : TasksIntent
@@ -42,7 +43,7 @@ sealed interface TasksEffect : UiEffect {
 data class ConfirmDelete(val task: Task) : UiSubstate
 data class EditTask(val task: Task) : UiSubstate
 data class Notice(val message: String) : UiSubstate
-data class Failure(val message: String) : UiSubstate
+data class Failure(val message: String, val fromMutation: Boolean = false) : UiSubstate
 
 private const val REFRESH = "tutorial.tasks.refresh"
 
@@ -60,16 +61,22 @@ class TasksViewModel(
     private var reloadPending = false
 
     init {
-        onSignal(REFRESH) { TasksIntent.Reload.exec() }
+        onSignal(REFRESH) { TasksIntent.ReloadFromSignal.exec() }
     }
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
-    suspend fun reload() {
+    suspend fun reload() = enqueueReload(explicit = true)
+
+    @Action(TasksIntent.ReloadFromSignal::class)
+    suspend fun reloadFromSignal() = enqueueReload(explicit = false)
+
+    private suspend fun enqueueReload(explicit: Boolean) {
         if (isLoading) {
             reloadPending = true
             return
         }
-        runRequests(::load)
+        if (explicit) disableUiSubstate<Failure>()
+        runRequests(first = ::load)
     }
 
     private suspend fun load() {
@@ -88,7 +95,7 @@ class TasksViewModel(
         val submitted = uiState.draft
         val title = submitted.trim()
         if (title.isEmpty()) return
-        runRequests {
+        runRequests(fromMutation = true) {
             val task = Task(nextId++, title)
             updateTasks(tasks + task)
             setUiState { copy(tasks = this@TasksViewModel.tasks, draft = if (draft == submitted) "" else draft) }
@@ -117,7 +124,7 @@ class TasksViewModel(
             closeEdit(intent.id)
             return
         }
-        runRequests {
+        runRequests(fromMutation = true) {
             updateTasks(tasks.map { if (it.id == intent.id) it.copy(title = title) else it })
             setUiState { copy(tasks = this@TasksViewModel.tasks) }
             closeEdit(intent.id)
@@ -138,7 +145,7 @@ class TasksViewModel(
             Notice("La tarea ya no existe").enable(3.seconds)
             return
         }
-        runRequests {
+        runRequests(fromMutation = true) {
             updateTasks(tasks.filterNot { it.id == intent.id })
             setUiState { copy(tasks = this@TasksViewModel.tasks) }
             closeConfirmDelete(intent.id)
@@ -165,13 +172,13 @@ class TasksViewModel(
         return true
     }
 
-    private suspend fun runRequests(first: suspend () -> Unit) {
+    private suspend fun runRequests(fromMutation: Boolean = false, first: suspend () -> Unit) {
         isLoading = true
         try {
-            request(first)
+            request(fromMutation, first)
             while (reloadPending) {
                 reloadPending = false
-                request(::load)
+                request(block = ::load)
             }
         } finally {
             reloadPending = false
@@ -179,13 +186,14 @@ class TasksViewModel(
         }
     }
 
-    private suspend fun request(block: suspend () -> Unit) {
-        disableUiSubstate<Failure>()
+    private suspend fun request(fromMutation: Boolean = false, block: suspend () -> Unit) {
+        if (getUiSubstate<Failure>()?.fromMutation != true) disableUiSubstate<Failure>()
         try {
             block()
         } catch (error: Exception) {
             if (error is CancellationException && !currentCoroutineContext().isActive) throw error
-            Failure("No se pudo completar la petición").enable()
+            val failure = Failure("No se pudo completar la petición", fromMutation)
+            if (fromMutation) failure.enableOrReplace() else failure.enable()
         }
     }
 }

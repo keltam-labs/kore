@@ -29,6 +29,7 @@ import com.gucodero.kore.compose.OnInit
 import com.gucodero.kore.compose.OnUiEffect
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.UiSubstateIsEnabled
+import com.gucodero.kore.compose.disableUiSubstate
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.isLoading
 import com.gucodero.kore.compose.uiState
@@ -57,7 +58,8 @@ fun TasksApp() = Stateful<TasksViewModel> {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             UiSubstateIsEnabled<Failure> { failure ->
                 Text(failure.message)
-                Button(onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
+                Button(enabled = !loading, onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
+                Button(onClick = { disableUiSubstate<Failure>() }) { Text("Cerrar") }
             }
             UiSubstateIsEnabled<Notice> { notice -> Snackbar { Text(notice.message) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

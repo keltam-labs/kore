@@ -37,7 +37,7 @@ En el proyecto independiente, Gradle usa `:app`, `:tasks` y `:network`.
 ## Pruébalo
 
 Selecciona el envío y la recepción de la señal. `RefreshViewModel` publica el aviso y `TasksViewModel`
-lo escucha y despacha `Reload`. Las señales que llegan durante una petición comparten un turno
+lo escucha y despacha `ReloadFromSignal`. Las señales que llegan durante una petición comparten un turno
 de recarga pendiente. El test de `:app` verifica además que `koreModules` registra ambos ViewModels
 y resuelve las capas hasta la API.
 

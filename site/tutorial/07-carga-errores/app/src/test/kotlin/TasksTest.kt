@@ -68,14 +68,22 @@ class TasksTest {
             assertEquals(initial, vm.uiState.tasks)
             assertEquals(Notice("Espera a que termine la operación en curso"), vm.getUiSubstate<Notice>())
 
-            if (failResponse) response.completeExceptionally(IllegalStateException("Se perdió la respuesta"))
-            else response.complete(Unit)
+            if (failResponse) {
+                vm.execUiIntent(TasksIntent.Reload)
+                runCurrent()
+                assertEquals(initial, vm.uiState.tasks)
+                response.completeExceptionally(IllegalStateException("Se perdió la respuesta"))
+            } else {
+                response.complete(Unit)
+            }
             awaitIdle(vm)
             if (failResponse) {
-                assertNotNull(vm.getUiSubstate<Failure>())
+                assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
+                assertTrue(assertNotNull(vm.getUiSubstate<Failure>()).fromMutation)
                 assertEquals("Doblar la ropa", vm.uiState.draft)
                 vm.execUiIntent(TasksIntent.Reload)
                 awaitIdle(vm)
+                assertNull(vm.getUiSubstate<Failure>())
             } else {
                 assertEquals("", vm.uiState.draft)
             }

@@ -350,7 +350,7 @@ class TasksTest {
             awaitIdle(sync)
             assertEquals(1, sync.uiState.requests)
             sender.capture("send-refresh", "ui", "AppSignal.send", related = "receive-refresh")
-            awaitCondition { receiver.lastIntent == "Reload" }
+            awaitCondition { receiver.lastIntent == "ReloadFromSignal" }
             awaitIdle(vm)
             assertEquals(refreshed, vm.uiState.tasks)
             receiver.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
@@ -376,13 +376,14 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "reload", "Reload" to "reload", "Draft" to "draft", "Add" to "add",
+                "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
                 "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {
                     TasksIntent.Init -> "Init"
                     TasksIntent.Reload -> "Reload"
+                    TasksIntent.ReloadFromSignal -> "ReloadFromSignal"
                     is TasksIntent.Draft -> "Draft"
                     TasksIntent.Add -> "Add"
                     is TasksIntent.Edit -> "Edit"
@@ -398,7 +399,7 @@ class TasksTest {
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
                     is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
                     is TasksIntent.Delete -> mapOf("id" to intent.id)
-                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.Add -> emptyMap()
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add -> emptyMap()
                 }
             },
         )

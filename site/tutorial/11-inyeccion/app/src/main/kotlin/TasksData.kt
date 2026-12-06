@@ -67,19 +67,22 @@ interface TasksRepository {
 class TasksRepositoryImpl(private val remote: TasksRemoteDS, private val cache: TasksLocalDS) : TasksRepository {
     override suspend fun reload(): List<Task> = remote.list().also(cache::replace)
     override suspend fun add(title: String): List<Task> {
-        val tasks = cache.tasks ?: reload()
-        return (tasks + remote.add(title)).also(cache::replace)
+        if (cache.tasks == null) reload()
+        val added = remote.add(title)
+        return (checkNotNull(cache.tasks) + added).also(cache::replace)
     }
 
     override suspend fun edit(id: Int, title: String): List<Task> {
+        if (cache.tasks == null) reload()
         val updated = remote.edit(id, title)
-        val tasks = cache.tasks ?: return reload()
+        val tasks = checkNotNull(cache.tasks)
         return tasks.map { if (it.id == id) updated else it }.also(cache::replace)
     }
 
     override suspend fun delete(id: Int): List<Task> {
+        if (cache.tasks == null) reload()
         remote.delete(id)
-        val tasks = cache.tasks ?: return reload()
+        val tasks = checkNotNull(cache.tasks)
         return tasks.filterNot { it.id == id }.also(cache::replace)
     }
 }
