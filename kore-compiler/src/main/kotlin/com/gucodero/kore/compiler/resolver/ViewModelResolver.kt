@@ -8,12 +8,10 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
-import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ActionSpec
-import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.IntentCoverage
 import com.gucodero.kore.compiler.model.IntentNode
 import com.gucodero.kore.compiler.model.ViewModelSpec
@@ -115,7 +113,7 @@ internal object ViewModelResolver {
                 viewModel = declaration.toClassName(),
                 intent = intentDeclaration.toClassName(),
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
-                constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParam),
+                constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             files = (listOfNotNull(declaration.containingFile) + intentFiles).distinct(),
         )
@@ -188,21 +186,6 @@ internal object ViewModelResolver {
 
     private fun com.google.devtools.ksp.symbol.KSDeclaration.isVisibleInModule(): Boolean =
         getVisibility().let { it == Visibility.PUBLIC || it == Visibility.INTERNAL }
-
-    /**
-     * Un parámetro del constructor que se pide a Koin, con el qualifier de su `@Named` si lo tiene. Los que tienen
-     * valor por defecto no llegan aquí: suelen ser costuras para tests que Koin no conoce, y el código generado pasa
-     * los argumentos por nombre, así que omitirlos deja su valor por defecto.
-     */
-    private fun injectedParam(parameter: KSValueParameter): InjectedParamSpec {
-        val named = parameter.annotations.firstOrNull { it.shortName.asString() == KoreNames.NAMED_SHORT_NAME }
-        val qualifier = (named?.argument("value") ?: named?.arguments?.firstOrNull()?.value) as? String
-        return InjectedParamSpec(
-            name = parameter.name!!.asString(),
-            qualifier = qualifier?.takeIf { it.isNotBlank() },
-            nullable = parameter.type.resolve().isMarkedNullable,
-        )
-    }
 
     /** La jerarquía sealed del intent; anota los archivos donde vive cada subtipo. */
     private fun intentNode(declaration: KSClassDeclaration, files: MutableList<KSFile>): IntentNode {

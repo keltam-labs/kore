@@ -4,11 +4,16 @@ import com.gucodero.kore.compiler.generator.DispatchGenerator
 import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
 import com.gucodero.kore.compiler.model.ActionSpec
+import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
+import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
+import com.gucodero.kore.compiler.model.KtorfitManifestSpec
+import com.gucodero.kore.compiler.model.KtorfitRequirement
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.MemberName
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -106,5 +111,48 @@ class GeneratorsTest {
         assertContains(code, "package app.sessions")
         assertContains(code, "@KoreManifest")
         assertTrue("public class SessionsKoreManifest" in code, code)
+    }
+
+    @Test
+    fun givenKtorfitInstancesAndApis_whenKoinModuleGenerated_thenRegistersThemBeforeViewModels() {
+        val code = KoinModuleGenerator.generate(
+            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            viewModels = listOf(viewModel),
+            ktorfitInstances = listOf(
+                KtorfitInstanceSpec(MemberName("app.net", "authKtorfit"), "auth", emptyList()),
+                KtorfitInstanceSpec(MemberName("app.net", "apiKtorfit"), null, listOf(InjectedParamSpec("httpClient", null, false))),
+            ),
+            apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), "auth"), ApiSpec(ClassName("app.notes", "NotesApi"), null)),
+        ).toString()
+
+        assertContains(code, "single<Ktorfit> { apiKtorfit(\n")
+        assertContains(code, "httpClient = get(),")
+        assertContains(code, "single<Ktorfit>(named(\"auth\")) { authKtorfit() }")
+        assertContains(code, "single<NotesApi> { get<Ktorfit>().createNotesApi() }")
+        assertContains(code, "single<SessionApi> { get<Ktorfit>(named(\"auth\")).createSessionApi() }")
+        assertContains(code, "import app.notes.createNotesApi")
+        assertTrue(code.indexOf("single<NotesApi>") < code.indexOf("viewModel {"), code)
+    }
+
+    @Test
+    fun givenFeatureUsingKtorfit_whenManifestGenerated_thenAddsKtorfitManifest() {
+        val manifest = KoreManifestSpec(
+            ClassName("app.sessions", "SessionsKore"),
+            KtorfitManifestSpec(provided = listOf(null, "auth"), required = listOf(KtorfitRequirement("app.sessions.NotesApi", "maps"))),
+        )
+
+        val code = ManifestGenerator.generate(manifest).toString()
+
+        assertContains(code, "@KoreManifest")
+        assertContains(code, "provided = [\"\", \"auth\"]")
+        assertContains(code, "requiredBy = [\"app.sessions.NotesApi\"]")
+        assertContains(code, "required = [\"maps\"]")
+    }
+
+    @Test
+    fun givenFeatureWithoutKtorfit_whenManifestGenerated_thenHasNoKtorfitManifest() {
+        val code = ManifestGenerator.generate(KoreManifestSpec(ClassName("app.sessions", "SessionsKore"))).toString()
+
+        assertFalse("KtorfitManifest" in code, code)
     }
 }

@@ -9,8 +9,7 @@ los ViewModels y de las APIs de Ktorfit.
 ## Estado
 
 **En desarrollo y sin ninguna versión publicada.** Están terminadas las fases 0 (Gradle, CI y publicación), 1 (el
-runtime `kore` y su soporte de tests), 2 (el procesador) y 3 (la capa de Compose). El soporte de Ktorfit todavía no
-existe. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
+runtime `kore` y su soporte de tests), 2 (el procesador), 3 (la capa de Compose) y 4 (el soporte de Ktorfit). La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
 [`doc/plan.md`](doc/plan.md).
 
 | Artefacto | Estado | Qué trae |
@@ -19,9 +18,7 @@ existe. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con 
 | `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los `@KoreModel`, y al compilar valida que cada intent tenga su `@Action` |
 | `com.gucodero.kore:kore-compose` | Hecho, con tests (fase 3) | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
-| `com.gucodero.kore:kore-ktorfit` | Vacío: fase 4 | Tendrá `@Api` y `@KtorfitInstance`, para registrar APIs de Ktorfit en Koin |
-
-`kore-ktorfit`, vacío, se publica igual, con la misma versión que los demás, pero no traen nada que usar.
+| `com.gucodero.kore:kore-ktorfit` | Hecho, con tests (fase 4) | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 
 ## Requisitos
 
@@ -32,7 +29,7 @@ existe. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con 
 - **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
   1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
   (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.12.2 (`runtime` y `ui`) y
-  `koin-compose-viewmodel` 4.2.2.
+  `koin-compose-viewmodel` 4.2.2, y `kore-ktorfit`, `ktorfit-lib` 2.7.5.
 
 ## Usarlo
 
@@ -184,6 +181,51 @@ fun SessionScreen() = Stateful<SessionViewModel> {
   para su clase. No aplica tema, `OnInit` no corre y `OnUiEffect` no recibe nada.
 - **`OnInit` tras recrear el proceso.** La marca de «inicializado» vive en memoria, igual que el estado: si el sistema
   recrea el proceso, la inicialización vuelve a correr con el ViewModel nuevo.
+
+### Ktorfit
+
+Con `kore-ktorfit`, el procesador registra en Koin las interfaces de Ktorfit y los `Ktorfit` que las crean. El
+módulo que declara una `@Api` corre también el procesador de Ktorfit, en la misma tarea de KSP, porque el registro
+llama a la función `create<Interfaz>()` que Ktorfit genera:
+
+```kotlin
+// build.gradle.kts, además de lo de «El procesador»
+kotlin.sourceSets.commonMain.dependencies {
+    implementation(libs.kore.ktorfit)
+}
+
+dependencies {
+    add("kspCommonMainMetadata", libs.kore.compiler)
+    add("kspCommonMainMetadata", libs.ktorfit.ksp)
+}
+```
+
+```kotlin
+@KtorfitInstance                                   // la instancia por defecto, en la app o en una feature
+fun apiKtorfit(httpClient: HttpClient): Ktorfit =  // sus parámetros se piden a Koin
+    ktorfit { baseUrl(API_URL); httpClient(httpClient) }
+
+@KtorfitInstance(name = AUTH_KTORFIT)
+fun authKtorfit(httpClient: HttpClient): Ktorfit = ktorfit { baseUrl(AUTH_URL); httpClient(httpClient) }
+
+@Api                                               // single<NotesApi> { get<Ktorfit>().createNotesApi() }
+interface NotesApi { @GET("notes") suspend fun notes(): List<Note> }
+
+@Api(ktorfit = AUTH_KTORFIT)
+annotation class AuthApi                           // un alias: lleva la instancia, y puede vivir en otro módulo
+
+@AuthApi
+interface SessionApi { … }
+```
+
+Una `@Api` puede usar una instancia declarada en otra feature o en la app. Cada feature anota en su manifiesto las
+instancias que declara y las que piden sus APIs (`@KtorfitManifest`, que genera Kore), y la app valida todo junto al
+compilar: que cada API encuentre su instancia y que ningún nombre se declare dos veces. Si una feature usa
+`kore-ktorfit`, la app también lo necesita para leer esos manifiestos.
+
+Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
+que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
+módulos de prueba está en [`fixtures/app/karma.config.d`](fixtures/app/karma.config.d/import-meta.js).
 
 ## Desarrollo
 

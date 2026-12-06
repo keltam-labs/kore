@@ -1,13 +1,7 @@
 package com.gucodero.kore.compiler
 
-import com.tschuchort.compiletesting.JvmCompilationResult
-import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
-import com.tschuchort.compiletesting.configureKsp
-import com.tschuchort.compiletesting.sourcesGeneratedBySymbolProcessor
-import java.io.File
-import java.io.OutputStream
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -211,35 +205,6 @@ class KoreProcessorTest {
             "@Kore lista app.f.NotAFeature, pero no se encuentra su manifiesto (app.f.NotAFeatureManifest)",
             feature(entry = "@Kore(modules = [NotAFeature::class]) class AppKore", extra = "class NotAFeature"),
         )
-
-    private fun assertError(expected: String, vararg sources: SourceFile) {
-        val result = compile(*sources)
-
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] $expected")
-    }
-
-    private fun compile(vararg sources: SourceFile, classpath: List<File> = emptyList()): JvmCompilationResult =
-        KotlinCompilation().apply {
-            this.sources = sources.toList()
-            inheritClassPath = true
-            classpaths = classpath
-            // kore está compilado para JVM 17: con el destino por defecto no se podrían insertar sus funciones inline.
-            jvmTarget = "17"
-            messageOutputStream = OutputStream.nullOutputStream()
-            configureKsp { symbolProcessorProviders += KoreProcessorProvider() }
-        }.compile()
-
-    private fun JvmCompilationResult.generatedFiles(): Map<String, String> =
-        sourcesGeneratedBySymbolProcessor.associate { it.name to it.readText() }
-
-    /** Corre `run()` del `object` [className] compilado y devuelve lo que retorna. */
-    private fun JvmCompilationResult.run(className: String): String {
-        val type = classLoader.loadClass(className)
-        val instance = type.getField("INSTANCE").get(null)
-        return type.getMethod("run").invoke(instance) as String
-    }
-
 
     private companion object {
         /** Las `@Action` que cubren todo el intent `I` de [feature]. */

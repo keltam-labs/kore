@@ -43,12 +43,14 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":kore"))
             implementation(project(":fixtures:feature"))
+            implementation(project(":kore-ktorfit"))
             implementation(project(":kore-compose"))
             implementation(libs.compose.material3)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(project(":kore-test"))
+            implementation(libs.ktor.client.mock)
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.KoreNames
+import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
+import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.AnnotationSpec
@@ -21,6 +23,9 @@ import com.squareup.kotlinpoet.PropertySpec
  * @file:OptIn(KoreInternalApi::class)
  *
  * private val sessionsKoreModule: Module = module {
+ *     single<Ktorfit> { apiKtorfit(httpClient = get()) }                                   // @KtorfitInstance
+ *     single<Ktorfit>(named("auth")) { authKtorfit(httpClient = get()) }                   // @KtorfitInstance(name = "auth")
+ *     single<SessionApi> { get<Ktorfit>(named("auth")).createSessionApi() }                // @Api(ktorfit = "auth")
  *     viewModel {
  *         SessionViewModel(
  *             savedStateHandle = get(),
@@ -40,11 +45,18 @@ internal object KoinModuleGenerator {
     /** Cuántas definiciones van en cada `module { }` generado. */
     const val DEFINITIONS_PER_MODULE = 50
 
-    fun generate(entryPoint: EntryPointSpec, viewModels: List<ViewModelSpec>): FileSpec {
+    fun generate(
+        entryPoint: EntryPointSpec,
+        viewModels: List<ViewModelSpec>,
+        ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
+        apis: List<ApiSpec> = emptyList(),
+    ): FileSpec {
         val entry = entryPoint.entry
         val localName = entry.simpleNames.joinToString("").replaceFirstChar { it.lowercaseChar() } + "Module"
 
-        val definitions = viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
+        val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map(::ktorfitDefinition) +
+            apis.sortedBy { it.api.canonicalName }.map(::apiDefinition) +
+            viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
         val chunks = definitions.chunked(DEFINITIONS_PER_MODULE)
 
         // Un solo `module { }` con muchas definiciones puede pasar el límite de 64 KB por método de la JVM: con más de
@@ -104,6 +116,28 @@ internal object KoinModuleGenerator {
             .addStatement("includes(${parts.joinToString { "%N" }})", *parts.toTypedArray())
             .endControlFlow()
             .build()
+
+    private fun ktorfitDefinition(instance: KtorfitInstanceSpec): CodeBlock {
+        val builder = CodeBlock.builder()
+        if (instance.name == null) {
+            builder.add("single<%T> { ", KoreNames.KTORFIT)
+        } else {
+            builder.add("single<%T>(%M(%S)) { ", KoreNames.KTORFIT, KoreNames.KOIN_NAMED, instance.name)
+        }
+        builder.add("%M(", instance.function)
+        if (instance.params.isNotEmpty()) builder.add("\n").indent().indent().add(arguments(instance.params)).unindent().unindent()
+        return builder.add(") }\n").build()
+    }
+
+    private fun apiDefinition(api: ApiSpec): CodeBlock =
+        if (api.ktorfit == null) {
+            CodeBlock.of("single<%T> { get<%T>().%M() }\n", api.api, KoreNames.KTORFIT, api.createFunction)
+        } else {
+            CodeBlock.of(
+                "single<%T> { get<%T>(%M(%S)).%M() }\n",
+                api.api, KoreNames.KTORFIT, KoreNames.KOIN_NAMED, api.ktorfit, api.createFunction,
+            )
+        }
 
     /** Los argumentos pedidos a Koin, por nombre y uno por línea: `get()`, `get(named("x"))` o `getOrNull()`. */
     private fun arguments(params: List<InjectedParamSpec>): CodeBlock {
