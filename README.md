@@ -8,9 +8,16 @@ los ViewModels y de las APIs de Ktorfit.
 
 ## Estado
 
-**En desarrollo y sin ninguna versión publicada.** Están terminadas las fases 0 (Gradle, CI y publicación), 1 (el
-runtime `kore` y su soporte de tests), 2 (el procesador), 3 (la capa de Compose) y 4 (el soporte de Ktorfit). La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
-[`doc/plan.md`](doc/plan.md).
+La primera versión es la `0.1.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y el plan con
+el que se construyó, en [`doc/plan.md`](doc/plan.md). Mientras la versión sea `0.x`, una versión menor puede romper
+la API.
+
+La documentación:
+
+- [Usar Kore](doc/guia.md): una pantalla de punta a punta, del contrato MVI al registro en Koin.
+- [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
+- [Testear un ViewModel](doc/testear.md), con `kore-test`.
+- [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
@@ -33,12 +40,12 @@ runtime `kore` y su soporte de tests), 2 (el procesador), 3 (la capa de Compose)
 
 ## Usarlo
 
-Todavía no hay versión publicada. Para probar Kore en otro proyecto antes de la `0.1.0`, se publica en el `~/.m2`
-local con `./gradlew publishToMavenLocal` y el proyecto lo pide con `mavenLocal()` y la versión `0.0.0-local`.
+Los artefactos están en el GitHub Packages de este repo. Para probar un cambio de Kore en otro proyecto sin
+publicarlo, se publica en el `~/.m2` local con `./gradlew publishToMavenLocal` y el proyecto lo pide con
+`mavenLocal()` y la versión `0.0.0-local`.
 
-Desde la `0.1.0`, los artefactos estarán en el GitHub Packages de este repo. Aunque el repo es público, GitHub
-Packages pide un token de GitHub con `read:packages` para descargar paquetes de Maven. En local va en
-`~/.gradle/gradle.properties`, nunca en el repo:
+Aunque el repo es público, GitHub Packages pide un token de GitHub con `read:packages` para descargar paquetes
+de Maven. En local va en `~/.gradle/gradle.properties`, nunca en el repo:
 
 ```properties
 gucodero.gpr.user=<tu usuario de GitHub>
@@ -119,8 +126,9 @@ Cada módulo Gradle con `@KoreModel` tiene un punto de entrada: una clase con `@
 `@Kore` en la app, que lista los `@KoreModule` de sus features. Kore genera `<Entrada>.koinModule` en cada feature y
 `<Entrada>.koinModules` en la app, con el suyo y el de cada feature: `startKoin { modules(AppKore().koinModules) }`.
 Las reglas de cada anotación están en su KDoc, y lo que no las cumple hace fallar la compilación con un error
-`[Kore]` sobre el símbolo que lo causa. Los módulos de [`fixtures/`](fixtures/README.md) usan esta misma
-configuración.
+`[Kore]` sobre el símbolo que lo causa: la lista completa, con lo que genera el procesador, está en
+[El procesador](doc/procesador.md). Los módulos de [`fixtures/`](fixtures/README.md) usan esta misma configuración;
+los de la [app de ejemplo](samples/desktop/README.md), que son JVM, ponen el procesador en `ksp(...)`.
 
 Lo que conviene saber del runtime:
 
@@ -276,8 +284,9 @@ propios términos de uso, así que pasar a la v6 es aceptarlos y se decide a man
 ### Publicar una versión
 
 Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
-([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). El primero será `v0.1.0`, al cerrar la
-fase 5 del plan. Se pone anotado, desde `main` al día:
+([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Antes de cada tag se añade al
+[CHANGELOG](CHANGELOG.md) la sección de la versión, con la fecha, en un PR a `main`: lo que estaba en «Sin publicar»
+pasa a `## [X.Y.Z] - AAAA-MM-DD`, y se actualizan los enlaces del final. El tag se pone anotado, desde `main` al día:
 
 ```bash
 git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && git push origin vX.Y.Z
@@ -286,6 +295,10 @@ git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && gi
 El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.Y.Z` (sin sufijos como `-rc1`) o
 si su commit no está en `main`; en ese caso no se publica nada y basta con borrar el tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
+
+Cuando el release termina, se crea a mano el GitHub Release del tag, con la sección del CHANGELOG como descripción
+(`release.yml` solo tiene permiso de lectura sobre el repo, así que no lo crea):
+`gh release create vX.Y.Z --title "Kore X.Y.Z" --notes-file <la sección>`.
 
 Corre un release a la vez, y el que está subiendo no se cancela. GitHub deja uno solo en espera: si se empujan dos
 tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.

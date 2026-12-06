@@ -1,6 +1,6 @@
 # Plan de Kore
 
-Kore es un framework MVI para Kotlin Multiplatform y Compose Multiplatform, que se publicará en GitHub Packages. El
+Kore es un framework MVI para Kotlin Multiplatform y Compose Multiplatform, que se publica en GitHub Packages. El
 objetivo: que el ViewModel declare qué función atiende cada intent con `@Action` y que un procesador KSP genere el
 despacho y el registro en Koin.
 
@@ -15,11 +15,10 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 | 2. `kore-compiler` | Hecha: el procesador del despacho y del registro en Koin, con tests JVM y los módulos de prueba de `fixtures/`. La parte de Ktorfit llegó con la fase 4. |
 | 3. `kore-compose` | Hecha: `Stateful` con sus interactores, `OnInit`, los componentes de cada substate, los substates globales y `ScreenPreview`, con tests de Compose en escritorio. |
 | 4. `kore-ktorfit` | Hecha: `@Api` (con alias), `@KtorfitInstance` y `@KtorfitManifest`; el procesador las registra en Koin y las valida entre módulos, con tests de compilación y los módulos de prueba usando Ktorfit de verdad. |
-| 5. Ejemplo, documentación y `v0.1.0` | Pendiente. |
+| 5. Ejemplo, documentación y `v0.1.0` | Hecha: la app de ejemplo de `samples/desktop`, [la guía de uso](guia.md), [la referencia del procesador](procesador.md) y el `CHANGELOG.md`. |
 
-No hay ninguna versión publicada: la `0.1.0` será la primera. Los módulos vacíos tienen un archivo de relleno para
-que se publiquen con la misma versión que los demás. Actualizar esta tabla y la del README es parte de cerrar cada
-fase.
+La `0.1.0` es la primera versión, y con ella termina este plan. Lo que siga se anota en el
+[CHANGELOG](../CHANGELOG.md), en «Sin publicar».
 
 ---
 
@@ -84,11 +83,10 @@ gucodero/kore
 ├── kore-compose/    KMP + Compose Multiplatform: la capa de UI
 ├── kore-ktorfit/    KMP: @Api y @KtorfitInstance
 ├── fixtures/        módulos de prueba del procesador (feature y app); no se publican
+├── samples/desktop/ la app de ejemplo, de escritorio (feature y app); no se publica
 ├── build-logic/     convention plugins (librería KMP, librería JVM, publicación)
 └── doc/             documentación en español
 ```
-
-En la fase 5 se sumará `samples/desktop/`, una app de ejemplo que compilará con Kore en el CI y no se publicará.
 
 | Artefacto | Contenido | Depende de |
 |---|---|---|
@@ -103,13 +101,15 @@ y así son tres dependencias en vez de cuatro (`kore`, `kore-compose`, y el proc
 `kore-ktorfit` es opcional: el procesador solo genera el registro de APIs si encuentra sus anotaciones. `kore-test`
 también es opcional y va solo en `commonTest`.
 
-### Cómo se usará (objetivo)
+### Cómo se usa
 
-Nada de esto funciona todavía: es lo que tiene que funcionar al publicar la `0.1.0`. Cuando `samples/desktop`
-compile, este ejemplo se reemplaza por su build real.
+La configuración real está en la app de ejemplo: los `build.gradle.kts` de
+[`samples/desktop/notes`](../samples/desktop/notes/build.gradle.kts) (una feature) y
+[`samples/desktop/app`](../samples/desktop/app/build.gradle.kts) (la app), que piden los artefactos con
+`project(":kore")` en vez de coordenadas. En un proyecto que usa Kore publicado, el catálogo declara una sola versión:
 
 ```toml
-# gradle/libs.versions.toml: una sola versión para los tres artefactos
+# gradle/libs.versions.toml
 [versions]
 kore = "0.1.0"
 
@@ -117,50 +117,14 @@ kore = "0.1.0"
 kore = { module = "com.gucodero.kore:kore", version.ref = "kore" }
 kore-compose = { module = "com.gucodero.kore:kore-compose", version.ref = "kore" }
 kore-compiler = { module = "com.gucodero.kore:kore-compiler", version.ref = "kore" }
+kore-test = { module = "com.gucodero.kore:kore-test", version.ref = "kore" }
 # Opcionales, para las APIs de Ktorfit (ver «Ktorfit» en el README)
 kore-ktorfit = { module = "com.gucodero.kore:kore-ktorfit", version.ref = "kore" }
 ktorfit-ksp = { module = "de.jensklingenberg.ktorfit:ktorfit-ksp", version = "2.7.5" }
 ```
 
-```kotlin
-// build.gradle.kts de un módulo con pantallas
-plugins { id("com.google.devtools.ksp") }
-
-kotlin {
-    sourceSets.commonMain.dependencies {
-        implementation(libs.kore)
-        implementation(libs.kore.compose)
-    }
-}
-dependencies {
-    add("kspCommonMainMetadata", libs.kore.compiler)
-}
-// Más el directorio del código generado y las dependencias de tareas: ver «El procesador» en el README.
-```
-
-```kotlin
-@KoreModel
-class SessionViewModel(
-    savedStateHandle: SavedStateHandle,
-    private val sessions: SessionRepository,
-) : KoreViewModel<SessionUiState, SessionUiIntent, SessionUiEffect>(
-    savedStateHandle = savedStateHandle,
-    defaultUiState = { SessionUiState() },
-) {
-    @Action(SessionUiIntent.Initialization::class)
-    suspend fun load() { … }
-
-    @Action(SessionUiIntent.Close::class)
-    fun close(intent: SessionUiIntent.Close) { SessionUiEffect.Closed.send() }
-}
-
-@Composable
-fun SessionScreen() = Stateful<SessionViewModel> {
-    val state by uiState()
-    OnUiEffect { effect -> … }
-    DialogUiSubstate<SessionUiSubstate.ConfirmClose> { … }
-}
-```
+La configuración de un módulo multiplataforma está en «El procesador» del README, y el recorrido de una pantalla, en
+[Usar Kore](guia.md).
 
 Las credenciales para leer el paquete se explican en la sección [«Usarlo» del README](../README.md#usarlo).
 
@@ -196,6 +160,7 @@ Están en el código y en su KDoc.
 | Substates globales | `GlobalUiSubstateStore` vive en `kore-compose` y es una clase, no un `object`: `kore` no cambia y no se suma otro objeto global a `AppSignal` y `UncaughtIntentErrors`. Declara cómo se dibujan los substates globales, y `GlobalUiSubstate` lo da a la UI con un `CompositionLocal` (el store puede salir de un `single` de Koin). Cada `Stateful` los dibuja con su propio ViewModel, que los habilita sobre sí mismo como cualquier substate (`ErrorDialog(message).enable()`), sin un `UiEffect` de por medio ni una interfaz del store en `kore`. |
 | Previews | `ScreenPreview` da a cada `Stateful` de su contenido un handler de preview hecho con los handlers de `kore` (el de intents arranca con `initialize`): `Stateful<VM>` no llama a Koin, `OnInit` no corre y cada intent hace lo que la preview declara para su clase exacta. |
 | Tests de Compose | Los tests que dibujan Compose (`runComposeUiTest`) corren solo en escritorio (`desktopTest`): en `js` y `wasmJs` pedirían un binario ejecutable con Skiko, y la lógica que prueban es común. Por eso el chequeo `checkComposeUiTestConfiguration*` del plugin está apagado en `kore-compose` y en `fixtures/app`. |
+| Tests en el navegador | Los tests de `js` y `wasmJs` de todos los módulos corren en el navegador (`browser()`, ChromeHeadless), también los de `kore` y `kore-test`, que no tocan el DOM. Es donde corren las apps que usan Kore en la web; con `nodejs()` se probaría otro entorno y la configuración de los módulos se separaría, a cambio solo de no pedir Chrome, que el CI ya tiene. El klib publicado es el mismo con cualquiera de los dos. Decidido antes de la `0.1.0`. |
 
 ---
 
@@ -240,7 +205,7 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    Ktorfit, y la app declara la instancia; `WiringTest` llama a la API con un `MockEngine` de Ktor en los cinco
    targets. Para los tests en el navegador, `fixtures/app` reemplaza en el bundle de karma un `import.meta` que trae
    kotlinx-io.
-5. **Ejemplo y documentación.** `samples/desktop` con dos módulos (app + feature) que ejercita todo lo anterior y
+5. **Ejemplo y documentación.** *Hecha.* `samples/desktop` con dos módulos (app + feature) que ejercita todo lo anterior y
    compila en el CI; vive en este repo y no se publica. Documentación en `doc/`: la guía de uso de MVI con Kore, que
    enlaza [Testear un ViewModel](testear.md), y la referencia del procesador. Antes del tag, probar Kore en una app
    de escritorio. `CHANGELOG.md` (formato Keep a Changelog) con la sección `0.1.0` antes del tag, y una línea en
@@ -248,10 +213,15 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    Release de la `v0.1.0`, con esa sección, se crea a mano: `release.yml` sigue con `contents: read`. Release
    `v0.1.0`, con la que termina este plan.
 
+   Quedó así: la feature de notas (`NotesViewModel`, `NotesApi`, `NotesScreen` con su preview) y la app (las dos
+   instancias de Ktorfit, un alias de `@Api`, la pantalla «Acerca de», un servidor de mentira con `MockEngine` y la
+   raíz con un substate global). Sus tests son `NotesViewModelTest` (con `kore-test`) y `AppTest`, un test de Compose
+   de la app entera con Koin. Los dos módulos son Kotlin JVM, con el procesador en `ksp(...)`: los módulos
+   multiplataforma ya los cubre `fixtures/`. La app se abrió en macOS con `./gradlew :samples:desktop:app:run`. Los
+   tests de `js` y `wasmJs` siguen en el navegador (ver «Tests en el navegador» en las decisiones de diseño).
+
 ---
 
 ## Pendiente de decidir
 
-- **Antes de la `0.1.0`:** si los tests de `js` y `wasmJs` siguen en el navegador (`browser()`, que pide Chrome) o, para los
-  módulos que no tocan el DOM (`kore`, `kore-test`), pasan a `nodejs()` sin cambiar el klib publicado. Los tests de
-  `kore-compose` no lo necesitan: corren en escritorio.
+Nada: lo que estaba pendiente se decidió antes de la `0.1.0` y está en las decisiones de diseño.
