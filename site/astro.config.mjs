@@ -1,14 +1,20 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const repo = 'https://github.com/gucodero/kore';
+const base = '/kore';
+const errorsPath = `${base}/referencia/errores`;
+/** @type {{ diagnostics: { anchor: string }[] }} */
+const catalog = JSON.parse(readFileSync(new URL('./src/data/diagnostics.json', import.meta.url), 'utf8'));
+const diagnosticAnchors = new Set(catalog.diagnostics.map(({ anchor }) => anchor));
 
 export default defineConfig({
 	site: 'https://gucodero.github.io',
-	base: '/kore',
+	base,
 	trailingSlash: 'always',
 	integrations: [
 		starlight({
@@ -67,7 +73,61 @@ export default defineConfig({
 					],
 				},
 			],
-			plugins: [starlightLinksValidator()],
+			plugins: [
+				{
+					name: 'kore-scrollable-tables',
+					hooks: {
+						'config:setup'({ astroConfig }) {
+							const processor = astroConfig.markdown.processor;
+							if (processor?.name !== 'satteri' || !Array.isArray(processor.options?.hastPlugins)) {
+								throw new Error('[kore-scrollable-tables] Se requiere el procesador Markdown satteri con hastPlugins.');
+							}
+							processor.options.hastPlugins.push(() => {
+								let tableNumber = 0;
+								return {
+									name: 'kore-scrollable-tables',
+									element: {
+										filter: ['table'],
+										visit(node, context) {
+											const caption = node.children.find((child) => child.type === 'element' && child.tagName === 'caption');
+											const siblings = context.parent(node)?.children ?? [];
+											const heading = siblings.slice(0, context.indexOf(node) ?? 0).findLast((child) =>
+												child.type === 'element' && (/^h[1-6]$/.test(child.tagName)
+													|| (Array.isArray(child.properties.className) && child.properties.className.includes('sl-heading-wrapper'))),
+											);
+											const headingText = heading?.type === 'element' && heading.tagName === 'div'
+												? heading.children.find((child) => child.type === 'element' && /^h[1-6]$/.test(child.tagName))
+												: heading;
+											const label = caption ?? headingText;
+											const name = label ? context.textContent(label).trim() : '';
+											const number = ++tableNumber;
+											context.wrapNode(node, {
+												type: 'element',
+												tagName: 'div',
+												properties: {
+													className: ['kore-table-scroll'],
+													tabIndex: 0,
+													role: 'region',
+													ariaLabel: name ? `Tabla ${number} · ${name}` : `Tabla ${number}`,
+												},
+												children: [],
+											});
+										},
+									},
+								};
+							});
+						},
+					},
+				},
+				starlightLinksValidator({
+					// Los ids los genera el explorador, fuera del MDX que ve el validador.
+					exclude: ({ link, slug }) => {
+						const [path, anchor, extra] = link.split('#');
+						return (path.replace(/\/$/, '') === errorsPath || (!path && `/${slug}` === errorsPath))
+							&& extra === undefined && diagnosticAnchors.has(anchor);
+					},
+				}),
+			],
 		}),
 	],
 });

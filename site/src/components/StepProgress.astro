@@ -50,7 +50,7 @@ const total = pages.length;
 						{page.href ? <a href={page.href}>{page.title}</a> : <span class="kore-pr-step-title">{page.title}</span>}
 						<span class="kore-pr-summary">{page.summary}</span>
 					</span>
-					<span class="kore-pr-state" data-state>{page.href || demo ? 'Pendiente' : 'Próximamente'}</span>
+					<span class="kore-pr-state" data-state>{page.href || demo ? 'Pendiente' : 'Sin página'}</span>
 				</li>
 			))}
 		</ol>

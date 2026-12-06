@@ -11,7 +11,7 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 | 1. Esqueleto y Pages | Hecha (PR pendiente) |
 | 2. Guías y referencia | Hecha (PR pendiente) |
 | 3. Tutorial verificable y línea de tiempo | Hecha (PR pendiente) |
-| 4. Pipeline, diagnósticos y publicación | Pendiente |
+| 4. Pipeline, diagnósticos y publicación | Hecha (PR pendiente) |
 
 La fase 1 deja la portada, el índice con los 13 pasos marcados como próximos y una muestra local en borrador.
 El tema toma el azul marino y el coral del isotipo y usa sus variantes clara y oscura. El workflow de Pages
@@ -197,10 +197,15 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    Se compilaron los 13 MDX con Satteri y se cotejaron 60 pares intent/acción de los pasos nuevos contra sus
    tests narrativos. `npm run record` ejecutó Gradle y exportó las grabaciones y las muestras KSP de los pasos nuevos.
    Queda verificar el sitio completo con las nuevas grabaciones y medir los tiempos de CI con y sin caché.
-4. **Pulido y publicación.** Añadir el pipeline y el explorador. Probar navegación, búsqueda, base, anclas, teclado,
-   contraste, modo móvil y movimiento reducido en el sitio construido. Pablo habilita **GitHub Actions** en
-   *Settings → Pages → Build and deployment*. Tras el despliegue de `main`, comprobar la portada, enlaces y un paso
-   completo en la URL pública. Añadir el enlace al README y a `doc/guia.md`.
+4. **Pulido y publicación.** Hecha (PR pendiente). La portada y la guía de conceptos muestran el pipeline de
+   anotaciones y descubrimiento multimódulo. La referencia consulta el catálogo generado, que el job de build
+   comprueba antes de construir. Queda revisar en el build la navegación, búsqueda, anclas, teclado, contraste,
+   modo móvil, movimiento reducido y 404.
+
+   Para publicar, Pablo elige **GitHub Actions** como fuente en *Settings → Pages → Build and deployment* y crea
+   la variable de repositorio `KORE_PAGES` con valor `true` en *Settings → Secrets and variables → Actions →
+   Variables*. Tras integrar el PR en `main`, el workflow despliega en el push o mediante *Run workflow*.
+   En la URL pública, comprobar la portada, la búsqueda y un paso completo del tutorial.
 
 ## Pendiente de decidir
 

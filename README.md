@@ -7,6 +7,8 @@
 
 # Kore
 
+**Guía interactiva con un tutorial paso a paso** · <https://gucodero.github.io/kore/>
+
 Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), en camino a ser uno de
 Clean Architecture: ver la [hoja de ruta](doc/hoja-de-ruta.md).
 

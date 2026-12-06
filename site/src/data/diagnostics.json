@@ -1,0 +1,626 @@
+{
+	"source": "doc/procesador.md",
+	"notes": {
+		"Avisos de obsolescencia": [
+			"Estos avisos mantienen el modo explícito disponible en la 0.3.0. La retirada queda para una versión posterior. `@Kore` sin lista sigue activando el descubrimiento. La [guía](guia.md#migrar-desde-las-entradas-anotadas) explica cómo migrar."
+		],
+		"Punto de entrada": [
+			"El módulo que define un alias de `@Api` necesita `kore.moduleId` o un punto de entrada. El plugin de Kore asigna el id automáticamente. Una anotación propia con `@DataSource` puede definirse en un módulo sin id ni punto de entrada. El requisito se aplica al módulo que la usa para registrar una clase de fuente."
+		],
+		"ViewModels": [
+			"Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.annotation` o `org.koin.core.annotation`. Si KSP no puede resolver la anotación, comprueba el nombre corto."
+		],
+		"Ktorfit": [
+			"En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app. En modo explícito, los mensajes de las APIs propias de la app omiten `(de <id>)`."
+		],
+		"@Single y @Factory": [
+			"En estas tablas, `<registro>` representa la anotación seguida por el nombre de la declaración (por ejemplo, `@Single ejemplo.Cliente`)."
+		],
+		"Clases que Kore crea por constructor": [
+			"Estos mensajes valen para las clases con `@UseCase`, `@Repository`, una anotación de fuente de datos, `@Single` o `@Factory`."
+		],
+		"Conflictos y duplicados": [
+			"Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye las interfaces de repositorio y de API, los ViewModels, las clases de casos de uso y de fuentes, las definiciones sin capa con sus `binds` y retornos, y las instancias de Ktorfit. Los duplicados entre instancias de Ktorfit tienen sus propios mensajes y también se comprueban entre módulos al compilar la app. Para los demás registros, la comprobación de Kore se limita al módulo que los declara.",
+			"`<qualifier>` vale `sin name` o `con name = \"<nombre>\"`. Las anotaciones `@Single` y `@Factory` de Koin Annotations se identifican por su nombre calificado en `org.koin.core.annotation`."
+		]
+	},
+	"diagnostics": [
+		{
+			"message": "[Kore] kore.app solo acepta true o false",
+			"correction": "Usar uno de esos valores.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-babf1273a2df"
+		},
+		{
+			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
+			"correction": "Quitar la opción o la anotación, según el papel del módulo.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-fd3bc8e07c96"
+		},
+		{
+			"message": "[Kore] kore.app=true no admite un punto de entrada @KoreModule",
+			"correction": "Quitar la entrada de feature o corregir la configuración de app.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-47a5732bea10"
+		},
+		{
+			"message": "[Kore] Una app sin @Kore necesita kore.package para generar koreModules",
+			"correction": "Pasar un paquete.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-cf90b99fd723"
+		},
+		{
+			"message": "[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.gucodero.kore) o declara @KoreModule",
+			"correction": "Aplicar el plugin o pasar el id a KSP.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-13557d318bef"
+		},
+		{
+			"message": "[Kore] kore.moduleId no puede estar vacío",
+			"correction": "Pasar un id único con algún carácter distinto de un espacio en blanco.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-4a37db5db00e"
+		},
+		{
+			"message": "[Kore] Varias pistas tienen el mismo id '`<id>`': `<clases>`",
+			"correction": "Corregir ids repetidos entre dependencias.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-3c961eb90295"
+		},
+		{
+			"message": "[Kore] Varias pistas tienen el mismo nombre de clase `<clase>`: `<ids>`",
+			"correction": "Resolver la colisión entre clases generadas de las dependencias.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-0fcede5bd171"
+		},
+		{
+			"message": "[Kore] kore.moduleId '`<id>`' entra en conflicto con la pista de '`<otro id>`' (`<clase>`)",
+			"correction": "Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-85308f24c635"
+		},
+		{
+			"message": "[Kore] kore.exclude lista `<id>`, pero no se encontró su pista",
+			"correction": "Corregir el id o revisar qué dependencias son visibles.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-2c4849c3f93a"
+		},
+		{
+			"message": "[Kore] kore.exclude no puede quitar `<id>` mientras se incluya `<ids>`: cada una de esas pistas incluye `<id>`",
+			"correction": "Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-4a9ce94887ce"
+		},
+		{
+			"message": "[Kore] @Kore lista `<X>`, pero varias pistas lo declaran: `<ids>`",
+			"correction": "Resolver la ambigüedad de esa entrada explícita.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-f8052ebc4625"
+		},
+		{
+			"message": "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
+			"correction": "Quitar la lista explícita y las anotaciones `@KoreModule` de las features.",
+			"group": "Avisos de obsolescencia",
+			"severity": "warning",
+			"anchor": "kore-c1149bbe738c",
+			"context": "La app tiene una lista explícita en `@Kore(modules = …)`."
+		},
+		{
+			"message": "[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo",
+			"correction": "Quitar `@KoreModule` y conservar `kore.moduleId`, que el plugin asigna automáticamente.",
+			"group": "Avisos de obsolescencia",
+			"severity": "warning",
+			"anchor": "kore-a58bbea02d45",
+			"context": "Una feature declara `@KoreModule`."
+		},
+		{
+			"message": "[Kore] Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay N",
+			"correction": "Dejar uno solo",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-6ea43cdbaed8"
+		},
+		{
+			"message": "[Kore] @Kore / @KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()`",
+			"correction": "El punto de entrada es una marca: `class AppKore`",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-5b8e4c8c3f8e"
+		},
+		{
+			"message": "[Kore] @KoreModule `<X>` debe ser pública: la app la lista en @Kore y usa su koinModule",
+			"correction": "Quitar `internal` o `private`",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-1bee23c43e4e"
+		},
+		{
+			"message": "[Kore] @Kore `<X>` debe ser pública o internal",
+			"correction": "Quitar `private`",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-e5dc37e60a30"
+		},
+		{
+			"message": "[Kore] @Kore lista `<X>` más de una vez",
+			"correction": "Dejar una",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-71e52e828155"
+		},
+		{
+			"message": "[Kore] @Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features",
+			"correction": "Quitarla de `modules`",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-195a19792548"
+		},
+		{
+			"message": "[Kore] @Kore lista `<X>`, pero no se encuentra su manifiesto (`<X>Manifest`): su módulo Gradle tiene que ser una dependencia de la app y correr el procesador de Kore",
+			"correction": "Agregar el módulo de la feature a las dependencias de la app y `kore-compiler` a su KSP",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-7694c3c79066"
+		},
+		{
+			"message": "[Kore] `<X>` usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para validar sus instancias de Ktorfit",
+			"correction": "Agregar `kore-ktorfit` a la app",
+			"group": "Punto de entrada",
+			"severity": "error",
+			"anchor": "kore-8e38a8ac49b5"
+		},
+		{
+			"message": "[Kore] @KoreModel va sobre una clase",
+			"correction": "Ponerla sobre la clase del ViewModel",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-1ef96f4c2d74"
+		},
+		{
+			"message": "[Kore] @KoreModel `<X>` debe ser una clase concreta",
+			"correction": "No puede ser `abstract`, `sealed`, una interfaz ni un `object`",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-e75f909616e3"
+		},
+		{
+			"message": "[Kore] @KoreModel `<X>` no puede ser genérica ni inner: Koin la crea con su constructor",
+			"correction": "Sacarle los parámetros de tipo, o moverla al primer nivel",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-b710c95aac2a"
+		},
+		{
+			"message": "[Kore] @KoreModel `<X>` debe ser pública o internal: la crea el módulo de Koin generado",
+			"correction": "Quitar `private`",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-91e827137ee4"
+		},
+		{
+			"message": "[Kore] `<X>` tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel",
+			"correction": "Dejar solo `@KoreModel`",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-ce078add25da"
+		},
+		{
+			"message": "[Kore] @KoreModel `<X>` debe extender KoreViewModel",
+			"correction": "Extender `KoreViewModel<S, I, E>`",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-ad05353d53fb"
+		},
+		{
+			"message": "[Kore] No se pudo leer el intent (el segundo tipo de KoreViewModel) de `<X>`",
+			"correction": "El tipo `I` no resuelve: suele ser un import que falta",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-a5c28ded1c55"
+		},
+		{
+			"message": "[Kore] El intent `<I>` de `<X>` debe ser sealed",
+			"correction": "Declararlo `sealed interface` (o `sealed class`)",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-4a12d2906358"
+		},
+		{
+			"message": "[Kore] @KoreModel `<X>` necesita un constructor primario: con él lo crea Koin",
+			"correction": "Declarar uno",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-2bf03b2a06c2"
+		},
+		{
+			"message": "[Kore] El constructor de @KoreModel `<X>` debe ser público o internal: lo llama el módulo de Koin generado",
+			"correction": "Quitar `private` del constructor",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-cc465f24a24e"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` no está en una clase con @KoreModel: nadie la llamaría",
+			"correction": "Moverla al ViewModel, o anotarlo con `@KoreModel`",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-e96a0cf05fd6"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` debe ser pública (ni internal ni private): la llama el código generado",
+			"correction": "Quitar el modificador",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-e5a06f296d8c"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` no puede ser de extensión ni genérica",
+			"correction": "Hacerla una función miembro común",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-56252b827211"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` no nombra ningún intent",
+			"correction": "`@Action(Intent::class)`",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-225aacefb418"
+		},
+		{
+			"message": "[Kore] `<I>` en la @Action `<X>` no es un intent de `<Raíz>`",
+			"correction": "Nombrar intents del sealed del ViewModel",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-cbee0e5ac020"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` recibe el intent o nada, pero tiene N parámetros",
+			"correction": "Dejar uno (el intent) o ninguno; lo demás va en el constructor",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-1113554e71fd"
+		},
+		{
+			"message": "[Kore] El parámetro de la @Action `<X>` debe ser `<T>`",
+			"correction": "El tipo del intent, o un supertipo común si atiende varios",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-46c48ac018c0"
+		},
+		{
+			"message": "[Kore] El intent `<I>` tiene más de una @Action en `<X>`",
+			"correction": "Dejar una",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-477522dd77f8"
+		},
+		{
+			"message": "[Kore] Falta la @Action del intent `<I>` en `<X>`",
+			"correction": "Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-cc8848be5a3a"
+		},
+		{
+			"message": "[Kore] La @Action de `<I>` nunca se llamaría: ya la atiende la @Action de un sealed que lo contiene",
+			"correction": "Quitar una de las dos",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-56018a5c1652"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance va sobre una función que devuelve Ktorfit",
+			"correction": "Ponerla sobre una función",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-7a5d976295d8"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance `<X>` debe ser una función de primer nivel",
+			"correction": "Sacarla de la clase u `object`",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-5c813b67b41f"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado",
+			"correction": "Quitar `private`",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-166e58a4de46"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance `<X>` no puede ser de extensión ni genérica",
+			"correction": "Hacerla una función común",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-9b107dd63665"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance `<X>` debe devolver Ktorfit",
+			"correction": "Devolver un `Ktorfit` no nulo",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-3940cd52ec1f"
+		},
+		{
+			"message": "[Kore] @KtorfitInstance `<X>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
+			"correction": "Darle un nombre propio en el paquete",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-8e1bcf1eaa5e"
+		},
+		{
+			"message": "[Kore] `<X>` lleva N anotaciones de @Api (@Api o un alias): una interfaz lleva una sola",
+			"correction": "Dejar una",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-3375512e6836"
+		},
+		{
+			"message": "[Kore] @Api `<X>` debe ser una interfaz de Ktorfit",
+			"correction": "Ponerla sobre la interfaz",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-db0f1843ce07"
+		},
+		{
+			"message": "[Kore] @Api `<X>` debe ser de primer nivel: Ktorfit la crea con `create<X>()` en su paquete",
+			"correction": "Sacarla de la clase que la contiene",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-89780d69dc4c"
+		},
+		{
+			"message": "[Kore] @Api `<X>` debe ser pública o internal: la usa el módulo de Koin generado",
+			"correction": "Quitar `private`",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-54228a525745"
+		},
+		{
+			"message": "[Kore] La instancia de Ktorfit \"`<n>`\" se declara más de una vez: …",
+			"correction": "Cambiar el nombre de una; el mensaje lista dónde está cada una, también en las features",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-55b0adb4ba4f"
+		},
+		{
+			"message": "[Kore] Hay N instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: …",
+			"correction": "Darle `name` a las demás",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-d979adcd0bad"
+		},
+		{
+			"message": "[Kore] @Api `<X>` (de `<id>`) pide la instancia de Ktorfit \"`<n>`\", pero ni la app ni sus features la declaran con @KtorfitInstance",
+			"correction": "Declarar la instancia nombrada en un módulo que se cargue.",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-f7c23f48a535"
+		},
+		{
+			"message": "[Kore] @Api `<X>` (de `<id>`) pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance",
+			"correction": "Declarar una instancia por defecto en un módulo que se cargue.",
+			"group": "Ktorfit",
+			"severity": "error",
+			"anchor": "kore-45b9b04a87fd"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>` debe llamarse <Base>UC",
+			"correction": "Darle una base y el sufijo `UC`",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-e7c78b507995"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>` debe declarar una sola función pública operator fun invoke",
+			"correction": "Declarar un solo `invoke` público y operador",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-87484714bea1"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>` debe declarar como private el miembro `<miembro>`",
+			"correction": "Hacer privado el miembro o moverlo fuera del caso de uso",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-d45bd1cd7d53"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>` admite a lo sumo un parámetro de invoke de una clase del mismo paquete",
+			"correction": "Agrupar los datos propios en un parámetro",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-89300601f702"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>`: la clase de parámetros `<tipo>` debe llamarse `<nombre esperado>`",
+			"correction": "Usar `<Base>Params` para la clase del mismo paquete",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-38b08ee3cba8"
+		},
+		{
+			"message": "[Kore] @UseCase `<X>`: la clase de resultado `<tipo>` debe llamarse `<nombre esperado>`",
+			"correction": "Usar `<Base>Result` también dentro de envoltorios como `Result`",
+			"group": "Casos de uso",
+			"severity": "error",
+			"anchor": "kore-2f7bf866f030"
+		},
+		{
+			"message": "[Kore] @Repository `<X>` debe llamarse <Base>RepositoryImpl",
+			"correction": "Darle una base y el sufijo `RepositoryImpl`",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-f7907b2bf021"
+		},
+		{
+			"message": "[Kore] @Repository `<X>` debe implementar directamente una única interfaz `<nombre esperado>`",
+			"correction": "Implementar directamente una interfaz con el nombre de la clase sin `Impl`",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-3b62a2e6f8b9"
+		},
+		{
+			"message": "[Kore] La anotación @DataSource `<X>` debe terminar en DS",
+			"correction": "Darle a la anotación el sufijo `DS`",
+			"group": "Fuentes de datos",
+			"severity": "error",
+			"anchor": "kore-d47518fb6326"
+		},
+		{
+			"message": "[Kore] `<X>` lleva más de una anotación de fuente de datos: `<anotaciones>`",
+			"correction": "Dejar una",
+			"group": "Fuentes de datos",
+			"severity": "error",
+			"anchor": "kore-a13ff455d59d"
+		},
+		{
+			"message": "[Kore] La fuente de datos `<X>` debe terminar en `<sufijo>`",
+			"correction": "Terminar el nombre de la clase con el nombre de la anotación",
+			"group": "Fuentes de datos",
+			"severity": "error",
+			"anchor": "kore-e1261437302b"
+		},
+		{
+			"message": "[Kore] `<registro>`: `<tipo>` en binds debe ser un supertipo de la clase",
+			"correction": "Dejar solo supertipos de la clase en `binds`",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-4d748a4fc130"
+		},
+		{
+			"message": "[Kore] `<registro>` debe ser una función de primer nivel",
+			"correction": "Moverla al primer nivel del archivo",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-088a2f070806"
+		},
+		{
+			"message": "[Kore] `<registro>` debe ser pública o internal: la llama el módulo de Koin generado",
+			"correction": "Quitar `private`",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-74ca938bdc1a"
+		},
+		{
+			"message": "[Kore] `<registro>` no puede ser de extensión ni genérica",
+			"correction": "Usar una función común sin parámetros de tipo",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-0f4e0cdddb56"
+		},
+		{
+			"message": "[Kore] `<registro>` no puede ser suspend: Koin la llama desde un bloque sin suspensión",
+			"correction": "Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-42fc97418e08"
+		},
+		{
+			"message": "[Kore] `<registro>` no admite binds en una función",
+			"correction": "Quitar `binds` y devolver el tipo que se quiere registrar",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-70340ad92df5"
+		},
+		{
+			"message": "[Kore] `<registro>` debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing",
+			"correction": "Corregir el tipo de retorno",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-96a4b26d698c"
+		},
+		{
+			"message": "[Kore] `<registro>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
+			"correction": "Darle un nombre propio en el paquete",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-b56860448048"
+		},
+		{
+			"message": "[Kore] `<registro>` debe ser una clase concreta",
+			"correction": "Declarar una clase que se pueda instanciar",
+			"group": "Clases que Kore crea por constructor",
+			"severity": "error",
+			"anchor": "kore-97d24e4a227b"
+		},
+		{
+			"message": "[Kore] `<registro>` no puede ser genérica ni inner: Koin la crea con su constructor",
+			"correction": "Quitar los parámetros de tipo o mover la clase fuera de la instancia que la contiene",
+			"group": "Clases que Kore crea por constructor",
+			"severity": "error",
+			"anchor": "kore-e6f9355008fa"
+		},
+		{
+			"message": "[Kore] `<registro>` debe ser pública o internal: la crea el módulo de Koin generado",
+			"correction": "Hacer visibles la clase y las declaraciones que la contienen",
+			"group": "Clases que Kore crea por constructor",
+			"severity": "error",
+			"anchor": "kore-8606ce0d90f2"
+		},
+		{
+			"message": "[Kore] `<registro>` necesita un constructor primario: con él lo crea Koin",
+			"correction": "Declarar un constructor primario",
+			"group": "Clases que Kore crea por constructor",
+			"severity": "error",
+			"anchor": "kore-5d8a6f50936f"
+		},
+		{
+			"message": "[Kore] El constructor de `<registro>` debe ser público o internal: lo llama el módulo de Koin generado",
+			"correction": "Darle visibilidad pública o `internal`",
+			"group": "Clases que Kore crea por constructor",
+			"severity": "error",
+			"anchor": "kore-7a9bfa5f0188"
+		},
+		{
+			"message": "[Kore] `<X>` lleva más de una anotación de registro de Kore: `<anotaciones>`",
+			"correction": "Dejar una anotación de registro",
+			"group": "Conflictos y duplicados",
+			"severity": "error",
+			"anchor": "kore-a4cf7d6dab86"
+		},
+		{
+			"message": "[Kore] `<X>` tiene `<anotaciones>` de Kore y @Single de Koin Annotations: quedaría registrada dos veces en Koin",
+			"correction": "Quitar el @Single de Koin Annotations",
+			"group": "Conflictos y duplicados",
+			"severity": "error",
+			"anchor": "kore-bf93a0af4b89"
+		},
+		{
+			"message": "[Kore] `<X>` tiene `<anotaciones>` de Kore y @Factory de Koin Annotations: quedaría registrada dos veces en Koin",
+			"correction": "Quitar el @Factory de Koin Annotations",
+			"group": "Conflictos y duplicados",
+			"severity": "error",
+			"anchor": "kore-9482a4754a17"
+		},
+		{
+			"message": "[Kore] `<X>` tiene `<anotaciones>` de Kore y @KoinViewModel de Koin Annotations: quedaría registrada dos veces en Koin",
+			"correction": "Quitar @KoinViewModel. Con @KoreModel se usa el mensaje de la tabla de ViewModels",
+			"group": "Conflictos y duplicados",
+			"severity": "error",
+			"anchor": "kore-4091965914b1"
+		},
+		{
+			"message": "[Kore] `<X>` y `<otras declaraciones>` registran `<tipo>` (`<qualifier>`) en Koin: quedaría solo una",
+			"correction": "Dejar un solo registro o distinguirlos con nombres donde la anotación lo permita",
+			"group": "Conflictos y duplicados",
+			"severity": "error",
+			"anchor": "kore-ae7e01267f12"
+		}
+	]
+}

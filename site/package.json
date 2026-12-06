@@ -9,7 +9,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "record": "node scripts/record.mjs",
-    "verify": "node scripts/record.mjs --check"
+    "verify": "node scripts/record.mjs --check",
+    "diagnostics": "node tools/diagnostics.mjs",
+    "test": "node --test tools/diagnostic-search.test.mjs"
   },
   "engines": {
     "node": ">=22"
