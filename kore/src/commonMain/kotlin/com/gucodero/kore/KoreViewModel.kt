@@ -213,30 +213,36 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     }
 
     /**
-     * Habilita este substate. Sin [duration], si ya está habilitado conserva su valor. Con [duration], toma este
-     * valor aunque ya esté habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
-     * [UiSubstateHandler.enableUiSubstate]).
+     * Habilita este substate en el slot de su clase: la del valor, no la del tipo con que se declaró. Un valor
+     * declarado con su supertipo sellado (`val hoja: SessionUiSubstate = SessionUiSubstate.ConfirmClose`) cae en el
+     * slot de `ConfirmClose`, el que lee la pantalla con `observeUiSubstate`. Para habilitarlo en el slot de un
+     * supertipo está [enableUiSubstate] con su `KClass`.
+     *
+     * Sin [duration], si ya está habilitado conserva su valor. Con [duration], toma este valor aunque ya esté
+     * habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
+     * [UiSubstateHandler.enableUiSubstate]). Se deshabilita con `disableUiSubstate<T>()`, que no pide un valor.
      */
-    public inline fun <reified T : UiSubstate> T.enable(duration: Duration? = null) {
+    public fun UiSubstate.enable(duration: Duration? = null) {
         if (duration == null) {
-            enableUiSubstate(T::class, this)
+            enableUiSubstate(slotClass, this)
         } else {
-            enableUiSubstate(T::class, this, duration = duration)
+            enableUiSubstate(slotClass, this, duration = duration)
         }
     }
 
     /**
      * Habilita este substate o, si ya está habilitado, lo reemplaza por este valor sin cerrarlo: para una hoja que
-     * muestra un estado que cambia mientras está abierta ([enable] conserva el primer valor).
+     * muestra un estado que cambia mientras está abierta ([enable] conserva el primer valor). Usa el slot de la clase
+     * del valor, como [enable].
      */
-    public inline fun <reified T : UiSubstate> T.enableOrReplace() {
-        replaceUiSubstate(T::class, this)
+    public fun UiSubstate.enableOrReplace() {
+        replaceUiSubstate(slotClass, this)
     }
 
-    /** Deshabilita el substate de este tipo. */
-    public inline fun <reified T : UiSubstate> T.disable() {
-        disableUiSubstate(T::class)
-    }
+    /** El slot de este substate: la clase del valor. El cast no falla porque el valor es de su propia clase. */
+    @Suppress("UNCHECKED_CAST")
+    private val UiSubstate.slotClass: KClass<UiSubstate>
+        get() = this::class as KClass<UiSubstate>
 
     /**
      * Deriva el substate [kClass] del estado: [derive] dice con qué valor queda habilitado en cada estado, o `null`
