@@ -17,7 +17,9 @@ La página [muestra.mdx](../content/docs/muestra.mdx) usa los ocho componentes c
 Los componentes de código leen `.kt`, `.kts`, `.toml`, `.properties` y `.md` en `site/tutorial/<paso>/`. Las rutas
 de `file` son relativas al proyecto, por ejemplo `app/src/main/kotlin/Main.kt`. Los pasos o archivos solicitados
 que falten provocan un error de build. `TutorialCode` y `TutorialDiff` admiten `source={false}` para ocultar el
-enlace al archivo en GitHub.
+enlace al archivo en GitHub. En `mark`, `ins` y `del`, usa un número como `7` para marcar una línea,
+una cadena entre llaves como `"{3-5,9}"` para rangos, y una cadena como `"7"` o una expresión regular
+para marcar texto. Puedes combinar estos valores en un arreglo.
 
 Para KSP, conserva el módulo y la ruta de Gradle al exportar las fuentes. Por ejemplo, coloca
 `app/build/generated/ksp/main/kotlin/Dispatch.kt` en

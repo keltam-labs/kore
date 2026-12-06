@@ -15,9 +15,10 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 
 La fase 1 deja la portada, el índice con los 13 pasos marcados como próximos y una muestra local en borrador.
 El tema toma el azul marino y el coral del isotipo y usa sus variantes clara y oscura. El workflow de Pages
-construye en cada PR sin filtro de rutas y despliega desde `main`, por push o ejecución manual. El build de Astro,
-la revisión de la muestra y la generación del lockfile quedan pendientes para el PR. El proyecto `00-muestra`
-queda pendiente de verificar con Gradle.
+construye en cada PR sin filtro de rutas y despliega desde `main`, por push o ejecución manual, cuando
+`KORE_PAGES` vale `true`. El lockfile `site/package-lock.json` está versionado y `npm run build` pasa con
+el validador de enlaces y anclas. Quedan pendientes la revisión local de la página de muestra y la
+verificación del proyecto `00-muestra` con Gradle.
 
 ## Decisiones y por qué
 

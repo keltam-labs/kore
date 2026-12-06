@@ -20,7 +20,9 @@ interface Props {
 
 const { output, title = 'Terminal', prompt = '$' } = Astro.props;
 const commands = Array.isArray(Astro.props.commands) ? Astro.props.commands : [Astro.props.commands];
-if (commands.length === 0) throw new Error('[Terminal] commands está vacío.');
+if (commands.length === 0 || commands.some((command) => typeof command !== 'string' || !command.trim())) {
+	throw new Error('[Terminal] commands requiere uno o más comandos con texto.');
+}
 const copyText = commands.join('\n');
 ---
 

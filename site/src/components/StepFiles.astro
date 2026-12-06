@@ -10,6 +10,7 @@
  * - title?: string          título (por defecto, "Archivos del proyecto").
  * - hideGenerated?: boolean oculta los archivos generados (por defecto, false).
  */
+import { escapeHtml } from '../lib/html';
 import { isGenerated, listFiles, previousStep, readFile, readFileOptional } from '../lib/tutorial';
 
 interface Props {
@@ -69,9 +70,6 @@ for (const f of files) {
 }
 for (const f of removed) add(f, 'removed');
 
-const esc = (s: string) =>
-	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
 function hasChange(node: Node): boolean {
 	if (!node.children) return node.status !== 'same';
 	return [...node.children.values()].some(hasChange);
@@ -96,13 +94,13 @@ function render(children: Map<string, Node>): string {
 	for (const n of sorted(children)) {
 		if (n.children) {
 			const changed = hasChange(n) ? ' data-changed' : '';
-			html += `<li class="kore-dir"${changed}><details open><summary><span class="kore-icon kore-icon-dir" aria-hidden="true"></span><span class="kore-name">${esc(n.name)}/</span></summary>${render(n.children)}</details></li>`;
+			html += `<li class="kore-dir"${changed}><details open><summary><span class="kore-icon kore-icon-dir" aria-hidden="true"></span><span class="kore-name">${escapeHtml(n.name)}/</span></summary>${render(n.children)}</details></li>`;
 		} else {
 			const badges: string[] = [];
 			if (n.status && n.status !== 'same')
 				badges.push(`<span class="kore-badge kore-badge-${n.status}">${labels[n.status]}</span>`);
 			if (n.generated) badges.push('<span class="kore-badge kore-badge-gen">generado</span>');
-			html += `<li class="kore-file" data-status="${n.status}"${n.generated ? ' data-generated' : ''}><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${esc(n.name)}</span>${badges.join('')}</li>`;
+			html += `<li class="kore-file" data-status="${n.status}"${n.generated ? ' data-generated' : ''}><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${escapeHtml(n.name)}</span>${badges.join('')}</li>`;
 		}
 	}
 	return html + '</ul>';

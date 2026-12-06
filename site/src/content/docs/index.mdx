@@ -95,11 +95,14 @@ Compose Desktop que ya configure Compose y Material 3.
    `gucodero.gpr.user` y `gucodero.gpr.token` (token con permiso `read:packages`) en
    `~/.gradle/gradle.properties`. Copia los bloques `pluginManagement` y `dependencyResolutionManagement`
    de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
-2. En el módulo de la app, aplica el plugin y activa la integración con Compose.
+2. En el módulo de la app, aplica el plugin y activa la integración con Compose. Conserva la versión de Kotlin
+   que declara la plantilla. Si tu proyecto aún no la declara, fija la versión de `org.jetbrains.kotlin.jvm`
+   en `plugins` del `build.gradle.kts` raíz con `apply false`, o en `pluginManagement.plugins` de
+   `settings.gradle.kts`, como se hace con KSP.
 
 ```kotlin title="build.gradle.kts"
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("org.jetbrains.kotlin.jvm")
     id("com.google.devtools.ksp") apply false
     id("com.gucodero.kore")
     // Conserva los plugins de Compose de la app.

@@ -52,7 +52,10 @@ export function setCompleted(step: string, done: boolean) {
 export function onProgressChange(fn: () => void) {
 	document.addEventListener(EVENT, fn);
 	window.addEventListener('storage', (e) => {
-		if (e.key === STORAGE_KEY || e.key === null) fn();
+		if (e.key === STORAGE_KEY || e.key === null) {
+			sessionProgress = undefined;
+			fn();
+		}
 	});
 }
 

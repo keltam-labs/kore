@@ -35,7 +35,12 @@ const total = pages.length;
 	{variant === 'full' && (
 		<ol class="kore-pr-list">
 			{pages.map((page, index) => (
-				<li class="kore-pr-row" data-step={page.slug} data-available={page.href || demo ? '' : undefined}>
+				<li
+					class="kore-pr-row"
+					data-step={page.slug}
+					data-current={page.slug === current?.slug ? '' : undefined}
+					data-available={page.href || demo ? '' : undefined}
+				>
 					<span class="kore-pr-num" aria-hidden="true">
 						<span class="kore-pr-n">{index + 1}</span>
 						<svg class="kore-pr-check" viewBox="0 0 24 24" width="14" height="14">
@@ -185,7 +190,7 @@ const total = pages.length;
 	[data-done] .kore-pr-check {
 		display: block;
 	}
-	[data-current] .kore-pr-num {
+	.kore-pr-row[data-current] .kore-pr-num {
 		box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
 	}
 	.kore-pr-text {

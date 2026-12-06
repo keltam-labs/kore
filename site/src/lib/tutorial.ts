@@ -1,18 +1,22 @@
 // Fuentes del tutorial, cargadas en el build de Astro.
+// Vite omite los directorios ocultos por defecto. Las exclusiones también los protegen con exhaustive.
 const sources = import.meta.glob<string>([
 	'/tutorial/**/*.{kt,kts,toml,properties,md}',
 	'!/tutorial/**/build/**',
+	'!/tutorial/**/{.gradle,.kotlin,.idea}/**',
+	'!/tutorial/**/local.properties',
 ], { query: '?raw', import: 'default', eager: true });
 
-const localGenerated = import.meta.glob<string>(
+const localGenerated = import.meta.glob<string>([
 	'/tutorial/**/build/generated/ksp/**/*.{kt,kts,toml,properties,md}',
-	{ query: '?raw', import: 'default', eager: true },
-);
+	'!/tutorial/**/{.gradle,.kotlin,.idea}/**',
+	'!/tutorial/**/local.properties',
+], { query: '?raw', import: 'default', eager: true });
 
-const snapshots = import.meta.glob<string>(
+const snapshots = import.meta.glob<string>([
 	'/src/data/generated/**/*.{kt,kts,toml,properties,md}',
-	{ query: '?raw', import: 'default', eager: true },
-);
+	'!/src/data/generated/**/local.properties',
+], { query: '?raw', import: 'default', eager: true });
 
 const byStep = new Map<string, Map<string, string>>();
 const snapshotPaths = new Set<string>();
@@ -114,9 +118,10 @@ type Marker = string | RegExp | number | { range: string };
 
 /**
  * Convierte rangos de líneas al formato de expressive-code. Acepta:
- * - "{3-5,9}" o "3-5,9": líneas 3 a 5 y 9;
+ * - "{3-5,9}": líneas 3 a 5 y 9;
  * - 7: la línea 7;
- * - un arreglo con números, rangos ("3-5") o texto a marcar ("validate:" o /regex/).
+ * - "7", "validate:" o /regex/: texto a marcar;
+ * - un arreglo que combine esos valores.
  */
 export function toMarkers(input: MarkerInput): Marker[] | undefined {
 	if (input === undefined || input === null || input === '') return undefined;
@@ -127,8 +132,8 @@ export function toMarkers(input: MarkerInput): Marker[] | undefined {
 			out.push(item);
 			continue;
 		}
-		const ranges = item.trim().replace(/^\{|\}$/g, '');
-		if (/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/.test(ranges)) {
+		const ranges = item.trim().match(/^\{(\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*)\}$/)?.[1];
+		if (ranges) {
 			for (const r of ranges.split(',')) out.push({ range: r.replace(/\s+/g, '') });
 		} else {
 			out.push(item);
