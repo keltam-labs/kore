@@ -8,8 +8,8 @@ los ViewModels y de las APIs de Ktorfit.
 
 ## Estado
 
-**En desarrollo y sin ninguna versión publicada.** Están terminadas las fases 0 (Gradle, CI y publicación) y 1 (el
-runtime `kore` y su soporte de tests). El procesador, la capa de Compose y el soporte de Ktorfit todavía no
+**En desarrollo y sin ninguna versión publicada.** Están terminadas las fases 0 (Gradle, CI y publicación), 1 (el
+runtime `kore` y su soporte de tests) y 2 (el procesador). La capa de Compose y el soporte de Ktorfit todavía no
 existen. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con el estado de cada fase, está en
 [`doc/plan.md`](doc/plan.md).
 
@@ -17,14 +17,11 @@ existen. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con
 |---|---|---|
 | `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
-| `com.gucodero.kore:kore-compiler` | Vacío: fase 2 | Será el procesador KSP: generará el despacho de intents y el registro en Koin |
+| `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los `@KoreModel`, y al compilar valida que cada intent tenga su `@Action` |
 | `com.gucodero.kore:kore-compose` | Vacío: fase 3 | Será la capa de Compose: `Stateful`, los substates (diálogo, bottom sheet, snackbar), `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Vacío: fase 4 | Tendrá `@Api` y `@KtorfitInstance`, para registrar APIs de Ktorfit en Koin |
 
-Los tres artefactos vacíos se publican igual, con la misma versión que los demás, pero no traen nada que usar.
-Mientras no exista el procesador, `@KoreModel`, `@Action`, `@Kore` y `@KoreModule` no generan nada: el despacho de
-intents se conecta a mano con `bindKoreIntents` (pide `@OptIn(KoreInternalApi::class)`) y el ViewModel se registra a
-mano en Koin.
+Los dos artefactos vacíos se publican igual, con la misma versión que los demás, pero no traen nada que usar.
 
 ## Requisitos
 
@@ -85,6 +82,48 @@ runtime de esa misma versión. Conviene declararlos con una sola versión en el 
 librería con `version.ref = "kore"`), así Dependabot o Renovate los suben juntos. Un error de compilación dentro de
 un archivo generado suele querer decir que las versiones no coinciden.
 
+### El procesador
+
+`kore-compiler` corre una sola vez por módulo Gradle, sobre `commonMain` (`kspCommonMainMetadata`), y lo que genera
+lo ven todos los targets. Hacen falta el directorio del código generado en `commonMain` y que lo que lee esas fuentes
+espere a KSP:
+
+```kotlin
+// build.gradle.kts de un módulo con ViewModels
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+
+plugins {
+    id("com.google.devtools.ksp")
+}
+
+kotlin {
+    sourceSets.commonMain {
+        kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+        dependencies {
+            implementation(libs.kore)
+        }
+    }
+}
+
+dependencies {
+    add("kspCommonMainMetadata", libs.kore.compiler)
+}
+
+// Cada compilación de Kotlin, y las tareas de KSP de cada target, esperan al código generado.
+tasks.configureEach {
+    if (name != "kspCommonMainKotlinMetadata" && (this is KotlinCompilationTask<*> || name.startsWith("ksp"))) {
+        dependsOn("kspCommonMainKotlinMetadata")
+    }
+}
+```
+
+Cada módulo Gradle con `@KoreModel` tiene un punto de entrada: una clase con `@KoreModule` en una feature, o con
+`@Kore` en la app, que lista los `@KoreModule` de sus features. Kore genera `<Entrada>.koinModule` en cada feature y
+`<Entrada>.koinModules` en la app, con el suyo y el de cada feature: `startKoin { modules(AppKore().koinModules) }`.
+Las reglas de cada anotación están en su KDoc, y lo que no las cumple hace fallar la compilación con un error
+`[Kore]` sobre el símbolo que lo causa. Los módulos de [`fixtures/`](fixtures/README.md) usan esta misma
+configuración.
+
 Lo que conviene saber del runtime:
 
 - **Escritorio.** En Desktop (JVM), `kore` trae `kotlinx-coroutines-swing` en tiempo de ejecución, así que
@@ -108,8 +147,8 @@ Lo que conviene saber del runtime:
 
 Para probar los ViewModels está `com.gucodero.kore:kore-test`. `runKoreTest { }` instala en
 `KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace
-falta `Dispatchers.setMain`. Mientras no exista el procesador, el test conecta el despacho a mano con
-`bindKoreIntents`: sin él, los intents esperan sin atenderse, Kore avisa una vez en `UncaughtIntentErrors` a los 5
+falta `Dispatchers.setMain`. El test conecta el despacho con `bindKoreIntents` y la función que genera Kore para
+cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse, Kore avisa una vez en `UncaughtIntentErrors` a los 5
 segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa. La guía está en
 [Testear un ViewModel](doc/testear.md).
 

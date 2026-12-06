@@ -16,7 +16,7 @@ kotlin {
             implementation(kotlin("test"))
             implementation("com.gucodero.kore:kore-test:<versión>")
         }
-        // El test conecta el despacho de intents a mano (bindKoreIntents), que pide este opt-in.
+        // El test conecta el despacho de intents con bindKoreIntents, que pide este opt-in.
         matching { it.name.endsWith("Test") }.configureEach {
             languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
         }
@@ -35,12 +35,7 @@ class SessionViewModelTest {
     @Test
     fun givenOpenSession_whenClose_thenStateIsClosedAndSendsClosed() = runKoreTest {
         val viewModel = SessionViewModel(SavedStateHandle(), FakeSessionRepository())
-        viewModel.bindKoreIntents { intent ->
-            when (intent) {
-                SessionUiIntent.Initialization -> viewModel.load()
-                SessionUiIntent.Close -> viewModel.close()
-            }
-        }
+        viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }
         val effects = collectUiEffects(viewModel)
 
         viewModel.execUiIntent(SessionUiIntent.Close)
@@ -59,9 +54,9 @@ Paso a paso:
 2. **El ViewModel se construye dentro del bloque.** Lee `KoreDispatchers.provider` al construirse y lo usa toda su
    vida: uno construido fuera (en una propiedad de la clase de test, por ejemplo) corre en los dispatchers de la
    plataforma.
-3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conectará el módulo de Koin que genere Kore.
-   Hasta que exista el procesador (fase 2 del [plan](plan.md)), el test le pasa un `when` escrito a mano que llame
-   a cada `@Action`; después podrá pasarle el despacho generado. Se conecta una sola vez por ViewModel. Sin
+3. **`bindKoreIntents`** conecta el despacho de intents con la función que genera Kore para cada `@KoreModel`,
+   `dispatch<ViewModel>Intent`: es `internal`, así que la ve el test del mismo módulo Gradle. En la app lo conecta
+   el módulo de Koin generado. Se conecta una sola vez por ViewModel. Sin
    `bindKoreIntents`, los intents esperan sin atenderse: a los 5 segundos del primer intent Kore avisa una vez en
    `UncaughtIntentErrors`, y el mensaje de `awaitIdle` sugiere esa causa.
 4. **`collectUiEffects(viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que

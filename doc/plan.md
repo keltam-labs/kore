@@ -12,7 +12,7 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 |---|---|
 | 0. Esqueleto | Hecha (`21758b8`). Falta comprobar que GitHub Packages resuelve desde otro proyecto: se hará con la `0.1.0`. |
 | 1. `kore` | Hecha (`7a82f6f`), seguida de una ronda de correcciones antes de la primera versión, que agregó `kore-test` y [la guía de tests](testear.md). |
-| 2. `kore-compiler` | Pendiente: el módulo está vacío. |
+| 2. `kore-compiler` | Hecha: el procesador del despacho y del registro en Koin, con tests JVM y los módulos de prueba de `fixtures/`. La parte de Ktorfit es de la fase 4. |
 | 3. `kore-compose` | Pendiente: el módulo está vacío. |
 | 4. `kore-ktorfit` | Pendiente: el módulo está vacío. |
 | 5. Ejemplo, documentación y `v0.1.0` | Pendiente. |
@@ -27,7 +27,7 @@ fase.
 
 | Tema | Decisión |
 |---|---|
-| Repositorio | Uno solo, `gucodero/kore` (público), con varios artefactos que se publican juntos con la misma versión. El procesador genera código que llama al runtime: una versión de uno solo funciona con la misma del otro. Quien usa Kore declara una sola versión en su catálogo (`version.ref = "kore"`) y Dependabot o Renovate las suben juntas; un error de compilación dentro de un archivo generado suele querer decir que no coinciden. |
+| Repositorio | Uno solo, `gucodero/kore` (público), con varios artefactos que se publican juntos con la misma versión. El procesador genera código que llama al runtime: una versión de uno solo funciona con la misma del otro. Quien usa Kore declara una sola versión en su catálogo (`version.ref = "kore"`) y Dependabot o Renovate las suben juntas; un error de compilación dentro de un archivo generado suele querer decir que no coinciden. El procesador no comprueba que su versión coincida con la de `kore` (decidido en la fase 2): con una sola versión en el catálogo no hace falta, y la comprobación se puede agregar después sin romper a nadie. |
 | Alcance | Despacho de intents con `@Action`, registro en Koin, APIs de Ktorfit (artefacto aparte), `AppSignal` y `ResourceState`. **Sin** telemetría. |
 | Plataformas | Android, iOS, Desktop (JVM) y Web (`js` y `wasmJs`). `commonTest` corre en Desktop, en los tests de host de Android (`testAndroidHostTest`: en la JVM, sin Robolectric, así que no ejercitan el `Looper` ni el `Dispatchers.Main` de Android), en `js` y `wasmJs` (navegador) y en iOS. |
 | Publicación | GitHub Packages (`https://maven.pkg.github.com/gucodero/kore`), con un tag `vX.Y.Z` en `main`. El workflow rechaza, antes de compilar, los tags con otra forma y los que apuntan a un commit fuera de `main`. Va en dos pasos: `build publishToMavenLocal` compila, prueba y arma las publicaciones, y solo si todo pasó `publish` sube. Las tareas de subida se niegan a correr sin credenciales, con una `kore.version` que no sea `X.Y.Z` o con `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub Actions, de `GITHUB_ACTOR` / `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.*`. |
@@ -40,10 +40,10 @@ fase.
 | Nombre | Qué es | Estado |
 |---|---|---|
 | `KoreViewModel` | El ViewModel base | En `kore` |
-| `@KoreModel` | Marca un ViewModel para que Kore genere su despacho y su registro | La anotación está en `kore`; el código lo generará `kore-compiler` (fase 2) |
+| `@KoreModel` | Marca un ViewModel para que Kore genere su despacho y su registro | La anotación está en `kore`; el código lo genera `kore-compiler` |
 | `@Action` | Una función que atiende uno o varios intents | Ídem |
 | `@Kore` / `@KoreModule` | Puntos de entrada de la app y de cada módulo Gradle | Ídem |
-| `@KoreManifest` | Lo que un módulo Gradle necesita de los demás (hoy, instancias de Ktorfit); no se escribe a mano | La anotación está en `kore`; la generará y validará `kore-compiler` (fase 4) |
+| `@KoreManifest` | Lo que un módulo Gradle necesita de los demás (hoy, instancias de Ktorfit); no se escribe a mano | La anotación está en `kore`; `kore-compiler` la genera sin argumentos en cada feature y la app comprueba que exista. Sus campos de Ktorfit los llenará y validará en la fase 4 |
 | `UiState` | Lo que se renderiza | En `kore` |
 | `UiIntent` | UI → VM | En `kore` |
 | `UiEffect` | VM → UI, de un solo disparo (navegar, resultados) | En `kore` |
@@ -76,11 +76,12 @@ lectura) y los efectos con `collectUiEffects`. En Compose, los interactores ser�
 
 ```
 gucodero/kore
-├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet (vacío hasta la fase 2)
+├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet
 ├── kore/            KMP: anotaciones + runtime MVI (sin Compose)
 ├── kore-test/       KMP: soporte de tests (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)
 ├── kore-compose/    KMP + Compose Multiplatform: la capa de UI (vacío hasta la fase 3)
 ├── kore-ktorfit/    KMP: @Api y @KtorfitInstance (vacío hasta la fase 4)
+├── fixtures/        módulos de prueba del procesador (feature y app); no se publican
 ├── build-logic/     convention plugins (librería KMP, librería JVM, publicación)
 └── doc/             documentación en español
 ```
@@ -93,7 +94,7 @@ En la fase 5 se sumará `samples/desktop/`, una app de ejemplo que compilará co
 | `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` | `kore`, `kotlinx-coroutines-test` (las dos `api`) |
 | `kore-compose` | Tendrá `Stateful`, sus interactores, los componentes de cada substate, `GlobalUiSubstateStore`, el loader, `ScreenPreview` y `OnInit` | `kore` (`api`), Compose Multiplatform (`runtime`, `foundation`, `material3`, `ui`), `lifecycle-runtime-compose`, `koin-compose-viewmodel` |
 | `kore-ktorfit` | Tendrá `@Api` y `@KtorfitInstance` | `kore`, `ktorfit-lib` (las dos `api`) |
-| `kore-compiler` | Será el procesador KSP | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombrará por su nombre calificado (`KoreNames.kt`) |
+| `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
 
 Las anotaciones van en `kore`, no en un artefacto propio: el que usa Kore siempre necesita el runtime,
 y así son tres dependencias en vez de cuatro (`kore`, `kore-compose`, y el procesador en `ksp`).
@@ -129,6 +130,7 @@ kotlin {
 dependencies {
     add("kspCommonMainMetadata", libs.kore.compiler)
 }
+// Más el directorio del código generado y las dependencias de tareas: ver «El procesador» en el README.
 ```
 
 ```kotlin
@@ -165,7 +167,7 @@ Las de `kore` ya están en el código y en su KDoc; las de la capa de Compose se
 
 | Tema | Decisión |
 |---|---|
-| Telemetría | Kore no instrumenta nada: el despacho generado llamará directamente a la `@Action`. |
+| Telemetría | Kore no instrumenta nada: el despacho generado llama directamente a la `@Action`. |
 | Hilos | El ViewModel vive en el `main` de su `DispatcherProvider`, también en la app: el hilo principal. Desde cualquier hilo: enviar intents, leer y observar (estado, substates, carga, efectos, `pendingWork`), `AppSignal` y `UncaughtIntentErrors`. Todo lo demás, en `main`, y por eso no se sincroniza. La regla está en el KDoc de `KoreViewModel`. |
 | Dispatchers | `DispatcherProvider` / `KoreDispatchers.provider` es la única fuente del dispatcher del ViewModel: el scope, los substates temporizados, `singleJobHandler()` y los intents. En la app es `PlatformDispatchers`. Tiene un solo dispatcher, `main`. Deja a un test poner un dispatcher de test sin `Dispatchers.setMain`, porque con él instalado Kore no toca `Dispatchers.Main`: uno sin confinar en `main` ejecuta cada intent de inmediato, y uno propio, distinto del de `runTest`, deja ver qué corre en `main`. `runKoreTest` (`kore-test`) instala uno sin confinar con el reloj de `runTest`. |
 | Scope del ViewModel | `KoreViewModel` le pasa su scope a `ViewModel(scope)`, así que fuera de la clase es el `viewModelScope` de androidx. |
@@ -203,17 +205,15 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
 1. **`kore`.** *Hecha.* Las anotaciones y el runtime, con sus tests (`KoreIntentBindingTest`, los de los handlers,
    `ResourceState`). Después, una ronda de correcciones agregó `kore-test`, con el que corren también los tests de
    `kore`, y la guía [Testear un ViewModel](testear.md).
-2. **`kore-compiler`.** El procesador: los nombres del runtime en `KoreNames.kt`, tests JVM de la lógica pura
-   (`IntentCoverage`, generadores) y un test que compila código real con KSP (por ejemplo con
-   `kotlin-compile-testing` o compilando `samples/`). El código generado que llame a `bindKoreIntents` tiene que
-   llevar `@OptIn(KoreInternalApi::class)`, o no compilará en el módulo de quien usa Kore (el opt-in es de nivel
-   `ERROR`); `KoreNames.kt` nombrará `com.gucodero.kore.KoreInternalApi`. El test de compilación con KSP comprueba
-   los nombres que hoy prometen los KDoc (`<Clase>.koinModules`, `<Clase>.koinModule`, `<Entrada>Manifest`,
-   `dispatch<ViewModel>Intent`), y al cerrar la fase se revisan los KDoc de `Kore.kt`, `KoreModule.kt`,
-   `KoreModel.kt`, `KoreManifest.kt`, `Action.kt` y `KoreViewModel.bindKoreIntents` contra el código generado real.
-   También se comprueba que la configuración de KSP de quien usa Kore (`kspCommonMainMetadata`) hace visible el
-   código generado a todos los targets: eso exige enlazar `build/generated/ksp/metadata/commonMain/kotlin` a
-   `commonMain` y que las tareas de compilación dependan de `kspCommonMainKotlinMetadata`.
+2. **`kore-compiler`.** *Hecha.* El procesador, con los nombres del runtime en `KoreNames.kt`. Valida los
+   `@KoreModel`, sus `@Action` y el punto de entrada, y genera `dispatch<ViewModel>Intent`, `<Entrada>.koinModule` o
+   `<Entrada>.koinModules` (el archivo declara `@OptIn(KoreInternalApi::class)`) y `<Entrada>Manifest`. Lo prueban
+   tests JVM de la lógica pura (`IntentCoverage`, los generadores); `KoreProcessorTest`, que compila código real con
+   KSP (kctfork) contra `kore`, corre el registro generado con Koin y comprueba cada error; y los módulos de
+   `fixtures/` (una feature y una app), configurados con `kspCommonMainMetadata` como lo haría quien usa Kore, que el
+   CI compila y prueba en todos los targets. Los KDoc de las anotaciones y de `bindKoreIntents` quedaron revisados
+   contra el código generado. La parte de Ktorfit (`@Api`, `@KtorfitInstance` y los campos del manifiesto) es de la
+   fase 4.
 3. **`kore-compose`.** `Stateful`, `StatefulScope`, los interactores (los de «Conceptos»), los componentes de cada
    substate, `GlobalUiSubstateStore`, el loader, `ScreenPreview` y `OnInit`. `OnInit` correrá la inicialización si
    `isInitialized` es `false` y después llamará a `markInitialized()` (no a `initialize`, que arranca el lector de
@@ -223,7 +223,9 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    tests que rendericen Compose: quitar el `checkComposeUiTestConfigurationFor*` apagado en
    `kore-compose/build.gradle.kts` y declarar `binaries.executable()` en `js` y `wasmJs`, o decidir que esos tests
    no corren en navegador; de paso, cambiar los alias `compose.*` deprecados por coordenadas del catálogo y los
-   `id(...)` de plugins por `alias(libs.plugins...)`.
+   `id(...)` de plugins por `alias(libs.plugins...)`. Comprobar también que Koin da el `SavedStateHandle` al crear un
+   `@KoreModel` desde `koinViewModel()`: el módulo generado lo pide con `get()`, y los tests de la fase 2 lo
+   declaran a mano.
 4. **`kore-ktorfit`.** `@Api`, los alias, `@KtorfitInstance` y la validación entre módulos (`@KoreManifest`).
 5. **Ejemplo y documentación.** `samples/desktop` con dos módulos (app + feature) que ejercita todo lo anterior y
    compila en el CI; vive en este repo y no se publica. Documentación en `doc/`: la guía de uso de MVI con Kore, que
@@ -237,9 +239,6 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
 
 ## Pendiente de decidir
 
-- **Fase 2:** si el procesador comprueba que su versión coincide con la de `kore` (una anotación de retención
-  `BINARY` con la versión sobre una declaración marcadora de `kore`, que el procesador lee y compara con la suya).
-  Agregarla no rompe a nadie, porque nada se publica antes de la `0.1.0`.
 - **Fase 3:** si los tests de `js` y `wasmJs` siguen en el navegador (`browser()`, que pide Chrome) o, para los
   módulos que no tocan el DOM (`kore`, `kore-test`), pasan a `nodejs()` sin cambiar el klib publicado. Depende de
   si los tests de `kore-compose` necesitan navegador.

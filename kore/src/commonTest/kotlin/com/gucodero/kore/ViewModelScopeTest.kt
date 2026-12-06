@@ -12,6 +12,7 @@ import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -35,6 +36,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * que no viene de cancelar el intent. La cancelación del intent no es un error. Que un `onSignal()` deja de escuchar
  * al limpiar el ViewModel lo prueba `AppSignalTest`.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelScopeTest {
 
     @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()

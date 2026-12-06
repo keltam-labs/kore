@@ -1,0 +1,110 @@
+package com.gucodero.kore.compiler
+
+import com.gucodero.kore.compiler.generator.DispatchGenerator
+import com.gucodero.kore.compiler.generator.KoinModuleGenerator
+import com.gucodero.kore.compiler.generator.ManifestGenerator
+import com.gucodero.kore.compiler.model.ActionSpec
+import com.gucodero.kore.compiler.model.EntryPointSpec
+import com.gucodero.kore.compiler.model.InjectedParamSpec
+import com.gucodero.kore.compiler.model.KoreManifestSpec
+import com.gucodero.kore.compiler.model.ViewModelSpec
+import com.squareup.kotlinpoet.ClassName
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class GeneratorsTest {
+
+    private val intent = ClassName("app.sessions", "SessionUiIntent")
+    private val viewModel = ViewModelSpec(
+        viewModel = ClassName("app.sessions", "SessionViewModel"),
+        intent = intent,
+        actions = listOf(
+            ActionSpec(intent.nestedClass("Load"), functionName = "load", takesIntent = false),
+            ActionSpec(intent.nestedClass("Delete"), functionName = "delete", takesIntent = true),
+        ),
+        constructorParams = listOf(
+            InjectedParamSpec("savedStateHandle", qualifier = null, nullable = false),
+            InjectedParamSpec("baseUrl", qualifier = "baseUrl", nullable = false),
+            InjectedParamSpec("analytics", qualifier = null, nullable = true),
+        ),
+    )
+
+    @Test
+    fun givenViewModel_whenDispatchGenerated_thenEachIntentCallsItsAction() {
+        val code = DispatchGenerator.generate(viewModel).toString()
+
+        assertContains(code, "internal suspend fun dispatchSessionViewModelIntent(viewModel: SessionViewModel, intent: SessionUiIntent)")
+        assertContains(code, "is SessionUiIntent.Load -> viewModel.load()")
+        assertContains(code, "is SessionUiIntent.Delete -> viewModel.delete(intent)")
+    }
+
+    @Test
+    fun givenIntentWithoutSubtypes_whenDispatchGenerated_thenHasNoWhen() {
+        val code = DispatchGenerator.generate(viewModel.copy(actions = emptyList())).toString()
+
+        assertFalse("when" in code, code)
+    }
+
+    @Test
+    fun givenNestedViewModel_whenDispatchGenerated_thenNameJoinsItsSimpleNames() {
+        val nested = viewModel.copy(viewModel = ClassName("app.sessions", "Sessions", "ListViewModel"))
+
+        assertEquals("dispatchSessionsListViewModelIntent", nested.dispatchFunctionName)
+    }
+
+    @Test
+    fun givenFeature_whenKoinModuleGenerated_thenExportsKoinModuleAndBindsIntents() {
+        val code = KoinModuleGenerator.generate(EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")), listOf(viewModel)).toString()
+
+        assertContains(code, "@file:OptIn(KoreInternalApi::class)")
+        assertContains(code, "public val SessionsKore.koinModule: Module")
+        assertContains(code, "savedStateHandle = get(),")
+        assertContains(code, "baseUrl = get(named(\"baseUrl\")),")
+        assertContains(code, "analytics = getOrNull(),")
+        assertContains(code, "viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }")
+    }
+
+    @Test
+    fun givenInternalApp_whenKoinModuleGenerated_thenListsItsModuleAndEachFeatureOne() {
+        val app = EntryPointSpec.App(
+            ClassName("app", "AppKore"),
+            isPublic = false,
+            subModules = listOf(ClassName("app.sessions", "SessionsKore"), ClassName("app.settings", "SettingsKore")),
+        )
+
+        val code = KoinModuleGenerator.generate(app, emptyList()).toString()
+
+        assertContains(code, "internal val AppKore.koinModules: List<Module>")
+        assertContains(code, "appKoreModule,")
+        // Las dos `koinModule` se llaman igual: KotlinPoet las importa con un alias cada una.
+        assertContains(code, "import app.sessions.koinModule as sessionsKoinModule")
+        assertContains(code, "SessionsKore().sessionsKoinModule,")
+        assertContains(code, "SettingsKore().settingsKoinModule,")
+        assertContains(code, "private val appKoreModule: Module = module {}")
+    }
+
+    @Test
+    fun givenMoreDefinitionsThanFitInOneModule_whenKoinModuleGenerated_thenSplitsThemInParts() {
+        val many = (1..KoinModuleGenerator.DEFINITIONS_PER_MODULE + 1).map {
+            viewModel.copy(viewModel = ClassName("app.sessions", "Screen${it}ViewModel"))
+        }
+
+        val code = KoinModuleGenerator.generate(EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")), many).toString()
+
+        assertContains(code, "private val sessionsKoreModulePart1: Module")
+        assertContains(code, "private val sessionsKoreModulePart2: Module")
+        assertContains(code, "includes(sessionsKoreModulePart1, sessionsKoreModulePart2)")
+    }
+
+    @Test
+    fun givenFeature_whenManifestGenerated_thenAnnotatedClassNextToEntry() {
+        val code = ManifestGenerator.generate(KoreManifestSpec(ClassName("app.sessions", "SessionsKore"))).toString()
+
+        assertContains(code, "package app.sessions")
+        assertContains(code, "@KoreManifest")
+        assertTrue("public class SessionsKoreManifest" in code, code)
+    }
+}

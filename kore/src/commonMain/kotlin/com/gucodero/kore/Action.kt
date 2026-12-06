@@ -16,6 +16,9 @@ import kotlin.reflect.KClass
  *
  * Cada intent puede ser un sealed intermedio: cubre a todos sus subtipos. Si la función atiende varios intents y
  * recibe el intent, el parámetro es un supertipo común a todos.
+ *
+ * Al compilar, Kore comprueba que cada intent del [KoreModel] tenga exactamente una [Action] (la suya o la de un
+ * sealed que lo contiene) y que ninguna quede sin alcanzarse.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)

@@ -14,6 +14,10 @@ import kotlin.reflect.KClass
  * startKoin { modules(AppKore().koinModules) }
  * ```
  *
+ * Puede ser pública o `internal`, y se crea con `AppKore()`: es una clase concreta con un constructor sin parámetros.
+ * Al compilar, Kore comprueba que cada [KoreModule] de [modules] tenga su manifiesto ([KoreManifest]): si falta, su
+ * módulo Gradle no es una dependencia de la app o no corre el procesador.
+ *
  * Cada módulo Gradle tiene un solo punto de entrada: [Kore] o [KoreModule], nunca los dos.
  */
 @Target(AnnotationTarget.CLASS)

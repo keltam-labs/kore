@@ -1,0 +1,61 @@
+package com.gucodero.kore.compiler.model
+
+import com.squareup.kotlinpoet.ClassName
+
+/** Un `@KoreModel` ya validado: lo que hace falta para generar su `when` y su `viewModel { }`. */
+internal data class ViewModelSpec(
+    val viewModel: ClassName,
+    val intent: ClassName,
+    val actions: List<ActionSpec>,
+    val constructorParams: List<InjectedParamSpec>,
+) {
+    /** La función generada que despacha los intents: una por ViewModel, con nombre propio. */
+    val dispatchFunctionName: String get() = "dispatch${viewModel.simpleNames.joinToString("")}Intent"
+}
+
+/** Una función `@Action`: atiende [intent] llamando a [functionName], con el intent o sin él. */
+internal data class ActionSpec(
+    val intent: ClassName,
+    val functionName: String,
+    val takesIntent: Boolean,
+)
+
+/**
+ * Un parámetro del constructor de un `@KoreModel` que se pide a Koin. [qualifier] sale de `@Named`; si es [nullable]
+ * se pide con `getOrNull()`.
+ */
+internal data class InjectedParamSpec(
+    val name: String,
+    val qualifier: String?,
+    val nullable: Boolean,
+)
+
+/** El punto de entrada de Kore en un módulo Gradle: `@Kore` (con sus `@KoreModule`) o `@KoreModule`. */
+internal sealed interface EntryPointSpec {
+    val entry: ClassName
+
+    /** Si la clase es pública: el registro generado sobre ella es `public`, y si no, `internal`. */
+    val isPublic: Boolean
+
+    /** La app: genera `val <Entrada>.koinModules: List<Module>` con el suyo y el de cada `@KoreModule` listado. */
+    data class App(override val entry: ClassName, override val isPublic: Boolean, val subModules: List<ClassName>) : EntryPointSpec
+
+    /** Una feature: genera `val <Entrada>.koinModule: Module`. Siempre es pública: la app la lee. */
+    data class Feature(override val entry: ClassName) : EntryPointSpec {
+        override val isPublic: Boolean get() = true
+    }
+}
+
+/**
+ * El manifiesto de un `@KoreModule`: la clase `<Entrada>Manifest` con `@KoreManifest` que Kore genera junto a él.
+ * Hoy solo dice que el módulo corre Kore; con kore-ktorfit (fase 4) llevará también sus instancias de Ktorfit.
+ */
+internal data class KoreManifestSpec(val module: ClassName) {
+    val manifestClass: ClassName get() = manifestClassOf(module)
+
+    companion object {
+        /** `<Entrada>Manifest`, en el paquete del `@KoreModule`. */
+        fun manifestClassOf(module: ClassName): ClassName =
+            ClassName(module.packageName, module.simpleNames.joinToString("") + "Manifest")
+    }
+}

@@ -6,7 +6,7 @@
 # y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
 # lifecycle, Koin) cambia los requisitos del README.
 kotlin = "2.4.21"
-ksp = "2.3.12"
+ksp = "2.3.15"
 agp = "9.4.1"
 android-compileSdk = "37"
 android-minSdk = "24"
@@ -16,6 +16,9 @@ kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktorfit = "2.7.5"
 kotlinpoet = "2.4.0"
+# Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los
+# tests; Gradle usa la mayor de las dos versiones de KSP): se sube junto con Kotlin y KSP.
+kctfork = "0.16.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
@@ -31,6 +34,7 @@ ktorfit-lib = { module = "de.jensklingenberg.ktorfit:ktorfit-lib", version.ref =
 ksp-symbol-processing-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
 kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version.ref = "kotlinpoet" }
+kctfork-ksp = { module = "dev.zacsweers.kctfork:ksp", version.ref = "kctfork" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 

@@ -29,3 +29,6 @@ include(
     ":kore-compiler",
     ":kore-test",
 )
+
+// Módulos de prueba del procesador; no se publican (fixtures/README.md).
+include(":fixtures:feature", ":fixtures:app")
