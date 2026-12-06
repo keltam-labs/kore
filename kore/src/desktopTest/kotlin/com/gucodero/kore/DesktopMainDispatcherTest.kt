@@ -2,10 +2,6 @@ package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
-import com.gucodero.kore.handler.UncaughtIntentErrors
 import java.util.Collections
 import javax.swing.SwingUtilities
 import kotlinx.coroutines.cancel

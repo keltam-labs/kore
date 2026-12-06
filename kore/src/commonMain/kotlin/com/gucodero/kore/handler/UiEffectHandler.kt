@@ -1,14 +1,9 @@
 package com.gucodero.kore.handler
 
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UncaughtIntentErrors
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
-
-/**
- * Interfaz marcadora para los efectos de UI: lo que el ViewModel le avisa a la UI una sola vez (navegar, devolver
- * un resultado, mover el foco). Lo que se queda a la vista y se cierra (un diálogo, un snackbar) es un
- * [UiSubstate].
- */
-public interface UiEffect
 
 /**
  * Cómo se envían y se reciben los efectos de UI.

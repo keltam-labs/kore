@@ -1,12 +1,10 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.gucodero.kore.KoreDispatchers
-import com.gucodero.kore.handler.UncaughtIntentErrors
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CompletableDeferred

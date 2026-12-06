@@ -1,4 +1,4 @@
-package com.gucodero.kore.handler
+package com.gucodero.kore
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

@@ -1,7 +1,6 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.uiStateHandler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

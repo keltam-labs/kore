@@ -1,5 +1,7 @@
 package com.gucodero.kore.handler
 
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UncaughtIntentErrors
 import com.gucodero.kore.test.collectUiEffects
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi

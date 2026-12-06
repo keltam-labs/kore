@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore.handler
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy

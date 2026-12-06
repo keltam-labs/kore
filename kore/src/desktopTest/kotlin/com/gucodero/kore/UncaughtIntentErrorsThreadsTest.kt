@@ -1,4 +1,4 @@
-package com.gucodero.kore.handler
+package com.gucodero.kore
 
 import java.util.Collections
 import java.util.concurrent.CyclicBarrier

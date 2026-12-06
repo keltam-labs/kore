@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore.handler
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

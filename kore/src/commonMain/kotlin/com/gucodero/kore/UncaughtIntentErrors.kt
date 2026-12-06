@@ -1,4 +1,4 @@
-package com.gucodero.kore.handler
+package com.gucodero.kore
 
 import kotlin.concurrent.Volatile
 import kotlin.reflect.KClass

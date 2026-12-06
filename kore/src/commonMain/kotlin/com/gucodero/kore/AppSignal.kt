@@ -1,8 +1,7 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.UncaughtIntentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext

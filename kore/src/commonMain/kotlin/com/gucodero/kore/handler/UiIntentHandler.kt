@@ -4,6 +4,8 @@ import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.PendingWork
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UncaughtIntentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -11,9 +13,6 @@ import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-/** Interfaz marcadora para los intents: lo que la UI le pide al ViewModel. */
-public interface UiIntent
 
 /**
  * Cómo se manejan los intents.

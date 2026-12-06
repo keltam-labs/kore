@@ -4,7 +4,7 @@ import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.PendingWork
 import com.gucodero.kore.PendingWorkOwner
-import com.gucodero.kore.handler.UiEffect
+import com.gucodero.kore.UiEffect
 import com.gucodero.kore.handler.UiEffectHandler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

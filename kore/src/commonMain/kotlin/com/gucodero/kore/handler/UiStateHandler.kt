@@ -2,12 +2,10 @@ package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.KoreInternalApi
+import com.gucodero.kore.UiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** Interfaz marcadora para los estados de UI: lo que se renderiza. */
-public interface UiState
 
 /**
  * Cómo se maneja el estado de la UI.

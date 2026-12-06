@@ -1,5 +1,6 @@
 package com.gucodero.kore.handler
 
+import com.gucodero.kore.UiSubstate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job

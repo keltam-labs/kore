@@ -1,10 +1,6 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
-import com.gucodero.kore.handler.UiSubstate
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

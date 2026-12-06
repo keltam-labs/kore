@@ -2,6 +2,7 @@ package com.gucodero.kore.handler
 
 import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.PendingWork
+import com.gucodero.kore.UiIntent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

@@ -1,6 +1,5 @@
 package com.gucodero.kore
 
-import com.gucodero.kore.handler.UiIntent
 import kotlin.reflect.KClass
 
 /**

@@ -1,5 +1,6 @@
 package com.gucodero.kore.handler
 
+import com.gucodero.kore.UiSubstate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -11,12 +12,6 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 import kotlin.time.Duration
-
-/**
- * Un substate de UI: algo que se queda a la vista hasta que se cierra (un diálogo, un bottom sheet, un snackbar).
- * Hay un slot por tipo: habilitado es tener un valor; deshabilitado, `null`.
- */
-public interface UiSubstate
 
 /**
  * Cómo se habilitan y deshabilitan los substates de UI.

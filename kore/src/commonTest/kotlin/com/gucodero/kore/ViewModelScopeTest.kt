@@ -6,14 +6,10 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
-import com.gucodero.kore.handler.UncaughtIntentErrors
+import com.gucodero.kore.handler.singleJobHandler
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
-import com.gucodero.kore.util.singleJobHandler
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException

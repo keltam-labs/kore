@@ -6,9 +6,9 @@ import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.PlatformDispatchers
-import com.gucodero.kore.handler.UiEffect
-import com.gucodero.kore.handler.UiIntent
-import com.gucodero.kore.handler.UiState
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel

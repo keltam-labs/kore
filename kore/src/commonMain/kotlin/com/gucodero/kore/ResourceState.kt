@@ -1,4 +1,4 @@
-package com.gucodero.kore.util
+package com.gucodero.kore
 
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
