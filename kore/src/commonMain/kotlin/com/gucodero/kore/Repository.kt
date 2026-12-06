@@ -3,8 +3,10 @@ package com.gucodero.kore
 /**
  * Un repositorio que Kore registra en Koin como `factory<Interfaz> { Implementación(…) }`, solo por su interfaz.
  *
- * Se llama `<Base>RepositoryImpl` e implementa `<Base>Repository`. La interfaz puede vivir en otro módulo Gradle.
- * La implementación es una clase concreta, pública o `internal`, no genérica, con un constructor primario.
+ * Se llama `<Base>RepositoryImpl` e implementa directamente una única interfaz llamada `<Base>Repository`,
+ * que puede vivir en otro módulo Gradle.
+ * La implementación es una clase concreta, pública o `internal`, no genérica ni `inner`, con un
+ * constructor primario público o `internal`.
  *
  * ```kotlin
  * @Repository

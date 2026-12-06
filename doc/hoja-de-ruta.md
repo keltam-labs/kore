@@ -8,7 +8,9 @@ genere esa estructura.
 Esto es una dirección, no un compromiso: las versiones son tentativas, y cada etapa tendrá su plan con fases (como
 [el de la `0.1.0`](plan.md)) cuando empiece. Lo que todavía no está decidido está al final.
 
-## 1. Las capas, con anotaciones (`0.2.0`)
+## 1. Las capas, con anotaciones (`0.2.0`): hecha
+
+Los ejemplos y las reglas de cada anotación están en [«Las capas» de la guía](guia.md#5-las-capas).
 
 Anotaciones nuevas para las clases de dominio y de datos, que el procesador registra en Koin como hoy registra los
 `@KoreModel` y las `@Api`. Cada anotación de capa dice la capa, y la capa dice el ciclo de vida: nadie elige entre

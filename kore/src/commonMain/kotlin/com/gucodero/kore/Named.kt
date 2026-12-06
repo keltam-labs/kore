@@ -5,7 +5,8 @@ package com.gucodero.kore
  *
  * Va en un parámetro del constructor de un ViewModel, caso de uso, repositorio, fuente de datos o clase con
  * [Single] o [Factory]. También va en parámetros de funciones con [Single], [Factory] o `@KtorfitInstance`.
- * El `@Named` de Koin Annotations sigue funcionando.
+ * Si [value] está en blanco, se pide sin qualifier. Para tipos que admiten null se usa `getOrNull`.
+ * Los parámetros con valor por defecto conservan ese valor. El `@Named` de Koin Annotations sigue funcionando.
  *
  * ```kotlin
  * @Single

@@ -12,7 +12,8 @@ Clean Architecture: ver la [hoja de ruta](doc/hoja-de-ruta.md).
 
 El objetivo: que el ViewModel declare con `@Action` qué función atiende cada intent y que un procesador KSP escriba
 el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
-los ViewModels y de las APIs de Ktorfit.
+los ViewModels, las APIs de Ktorfit, los casos de uso, los repositorios, las fuentes de datos y las definiciones
+sin capa.
 
 ## Estado
 
@@ -26,14 +27,13 @@ La documentación:
 - [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
 - [Testear un ViewModel](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
-- [La hoja de ruta](doc/hoja-de-ruta.md): Clean Architecture con `@UseCase` y `@Repository` (el ciclo de vida
-  inferido y la estructura comprobada al compilar) y una CLI que genera módulos y pantallas.
+- [La hoja de ruta](doc/hoja-de-ruta.md): las anotaciones de capa, la comprobación de la estructura y la CLI.
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones (de presentación, de capa y de registro sin capa) y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
-| `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los `@KoreModel`, y al compilar valida que cada intent tenga su `@Action` |
+| `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Hecho, con tests (fase 3) | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Hecho, con tests (fase 4) | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 
@@ -132,9 +132,10 @@ tasks.configureEach {
 }
 ```
 
-Cada módulo Gradle con `@KoreModel` tiene un punto de entrada: una clase con `@KoreModule` en una feature, o con
-`@Kore` en la app, que lista los `@KoreModule` de sus features. Kore genera `<Entrada>.koinModule` en cada feature y
-`<Entrada>.koinModules` en la app, con el suyo y el de cada feature: `startKoin { modules(AppKore().koinModules) }`.
+Cada módulo Gradle con definiciones que registra Kore tiene un punto de entrada: una clase con `@KoreModule` en
+una feature, o con `@Kore` en la app, que lista los `@KoreModule` de sus features. Kore genera
+`<Entrada>.koinModule` en cada feature y `<Entrada>.koinModules` en la app, con el suyo y el de cada feature:
+`startKoin { modules(AppKore().koinModules) }`.
 Las reglas de cada anotación están en su KDoc, y lo que no las cumple hace fallar la compilación con un error
 `[Kore]` sobre el símbolo que lo causa: la lista completa, con lo que genera el procesador, está en
 [El procesador](doc/procesador.md). Los módulos de [`fixtures/`](fixtures/README.md) usan esta misma configuración;
@@ -164,9 +165,9 @@ Lo que conviene saber del runtime:
 Para probar los ViewModels está `com.gucodero.kore:kore-test`. `runKoreTest { }` instala en
 `KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace
 falta `Dispatchers.setMain`. El test conecta el despacho con `bindKoreIntents` y la función que genera Kore para
-cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse, Kore avisa una vez en `UncaughtIntentErrors` a los 5
-segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa. La guía está en
-[Testear un ViewModel](doc/testear.md).
+cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse. Kore avisa una vez en
+`UncaughtIntentErrors` a los 5 segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa.
+La guía está en [Testear un ViewModel](doc/testear.md).
 
 ### La capa de Compose
 

@@ -12,8 +12,8 @@ de la `0.4.0`, y la CLI, de la `0.5.0`.
 |---|---|
 | 1. Las anotaciones | Hecha (#18) |
 | 2. El procesador | Hecha (#21) |
-| 3. Los módulos de prueba y la app de ejemplo | Hecha (PR pendiente) |
-| 4. La documentación y la `v0.2.0` | Pendiente |
+| 3. Los módulos de prueba y la app de ejemplo | Hecha (#22) |
+| 4. La documentación y la `v0.2.0` | Hecha (PR pendiente) |
 
 ---
 
@@ -61,7 +61,7 @@ fun httpClient(engine: HttpClientEngine): HttpClient =         // single<HttpCli
     HttpClient(engine) { expectSuccess = true }
 
 @Factory(name = "iso")
-fun isoFormatter(): DateFormatter = …                          // factory<DateFormatter>(named("iso")) { isoFormatter() }
+fun isoFormatter(): DateFormatter = …  // factory<DateFormatter>(named("iso")) { isoFormatter() }
 ```
 
 - **Sobre una clase**, se registra por su clase. Con `binds`, también por cada tipo de la lista, que tiene que ser un
@@ -169,8 +169,8 @@ class PrinterBluetoothDS(private val adapter: BluetoothAdapter) { … }
 ```
 
 - **La anotación termina en `DS`, y la clase termina igual que su anotación:** `@RemoteDS` pide `…RemoteDS`,
-  `@LocalDS` pide `…LocalDS` y `@BluetoothDS`, `…BluetoothDS`. El tipo de fuente sale del nombre de la anotación, sin
-  argumentos.
+  `@LocalDS` pide `…LocalDS` y `@BluetoothDS`, `…BluetoothDS`. El tipo de fuente sale del nombre de la
+  anotación, sin argumentos.
 - Una clase lleva una sola anotación de fuente de datos.
 - `@DataSource` tiene retención binaria, así que una anotación propia puede declararse en otro módulo Gradle.
 - Una clase concreta, pública o `internal`, no genérica, con un constructor primario.
@@ -181,8 +181,9 @@ Las anotaciones van en `kore`, en el paquete raíz (`com.gucodero.kore`), como l
 artefacto, y las anotaciones no traen dependencias. Tienen retención binaria, para que la `0.4.0` pueda reconocer la
 capa de una clase que viene de otro módulo Gradle ya compilado.
 
-Si una declaración con una anotación de registro de Kore lleva también `@Single`, `@Factory` o `@KoinViewModel` de Koin
-Annotations, la compilación falla: quedaría registrada dos veces, como pasa hoy con `@KoreModel` y `@KoinViewModel`.
+Si una declaración con una anotación de registro de Kore lleva también `@Single`, `@Factory` o `@KoinViewModel` de
+Koin Annotations, la compilación falla: quedaría registrada dos veces, como pasa hoy con `@KoreModel` y
+`@KoinViewModel`.
 Las de Koin se distinguen de las de Kore por su nombre completo (`org.koin.core.annotation.Single`), no por el corto,
 que es el mismo. Para `@KoinViewModel`, el procesador reconoce los paquetes `org.koin.android.annotation` y
 `org.koin.core.annotation`.
@@ -204,8 +205,8 @@ Cada fase es una rama y un PR a `main`.
      solo casos de uso, repositorios o `@Single` también necesita su punto de entrada.
    - Tests: la lógica pura de cada regla (los nombres, la búsqueda de `<Base>Result` dentro de los tipos que lo
      envuelven), compilaciones reales con kctfork que corren el registro con Koin (que `get<ProductRepository>()` da
-     la implementación y que un `factory` da una instancia nueva cada vez, que un `@Single` da siempre la misma, `binds` y `name`) y un
-     test por cada error, también el de `@Single` de Koin Annotations junto a una anotación de Kore.
+     la implementación y que un `factory` da una instancia nueva cada vez, que un `@Single` da siempre la misma,
+     `binds` y `name`) y un test por cada error, incluido el de `@Single` de Koin Annotations con una anotación de Kore.
 3. **Los módulos de prueba y la app de ejemplo.**
    - `fixtures/` suma un caso de uso, un repositorio con su fuente remota sobre la `@Api` que ya tiene y una anotación
      de fuente propia declarada en la feature y usada en la app, y los prueba en todos los targets.

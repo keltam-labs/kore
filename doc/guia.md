@@ -1,7 +1,7 @@
 # Usar Kore
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
-registro en Koin y las APIs de Ktorfit. Cada paso tiene su ejemplo en la app de
+registro en Koin, las capas y las APIs de Ktorfit. Cada paso tiene su ejemplo en la app de
 [`samples/desktop`](../samples/desktop/README.md), que compila y corre en el CI. La configuración de Gradle está en
 [«El procesador» del README](../README.md#el-procesador), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
@@ -25,6 +25,7 @@ data class NotesUiState(
 
 sealed interface NotesUiIntent : UiIntent {
     data object Initialization : NotesUiIntent
+    data object Reload : NotesUiIntent
     data class UpdateDraft(val text: String) : NotesUiIntent
     data object Add : NotesUiIntent
 }
@@ -59,7 +60,8 @@ Un ViewModel de Kore extiende `KoreViewModel<S, I, E>`, lleva `@KoreModel` y ati
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,
-    private val api: NotesApi,
+    private val addNote: AddNoteUC,
+    private val repository: NotesRepository,
 ) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(
     savedStateHandle = savedStateHandle,
     defaultUiState = { NotesUiState() },
@@ -75,8 +77,8 @@ class NotesViewModel(
 ```
 
 - **El constructor lo llena Koin.** Cada parámetro se pide con `get()`, el `SavedStateHandle` incluido. Uno con
-  `@Named("x")` (el de Koin Annotations, o cualquier `Named` con un `value`) se pide con ese qualifier, uno que admite
-  null con `getOrNull()`, y uno con valor por defecto no se pide (sirve de costura para los tests).
+  `@Named("x")` de Kore se pide con ese qualifier, uno que admite null con `getOrNull()`, y uno con valor por
+  defecto conserva ese valor (sirve de costura para los tests).
   `defaultUiState` recibe el `SavedStateHandle` como receptor, para armar el estado inicial con los argumentos de
   navegación.
 - **Una `@Action` es pública, puede ser `suspend` y recibe el intent o nada.** Puede atender varios intents (entonces
@@ -145,12 +147,13 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
   ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
   dibuja con el suyo. En el ejemplo, el aviso de nota repetida.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
-  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen(…) }`: el estado sale de la
-  preview y cada intent hace lo que la preview declara para su clase.
+  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen(…) }`. El estado sale
+  de la preview y cada intent hace lo que la preview declara para su clase.
 
 ## 4. El registro en Koin
 
-Cada módulo Gradle con `@KoreModel` tiene un punto de entrada. Una feature declara una clase con `@KoreModule`, y Kore
+Cada módulo Gradle con definiciones que registra Kore tiene un punto de entrada, aunque solo tenga casos de uso,
+repositorios, fuentes de datos o definiciones sin capa. Una feature declara una clase con `@KoreModule` y Kore
 genera `NotesKore.koinModule`. La app declara una con `@Kore`, que lista sus features, y Kore genera
 `AppKore.koinModules`, con el módulo de la app y el de cada feature:
 
@@ -162,16 +165,122 @@ class NotesKore                                   // en la feature
 internal class AppKore                            // en la app
 
 fun main() {
-    startKoin { modules(AppKore().koinModules + appModule()) }
+    startKoin { modules(AppKore().koinModules + serverModule(FakeServer())) }
     application { Window(onCloseRequest = ::exitApplication) { App() } }
 }
 ```
 
-Lo que no genera Kore (un repositorio, el `HttpClient`) se declara en un módulo de Koin propio y se suma a la lista.
+En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
+latencia. Kore genera el registro del repositorio y del `HttpClient`.
 Al compilar la app, Kore comprueba que cada feature listada haya corrido el procesador: si no, la app no compila, en
 vez de fallar al abrir la pantalla.
 
-## 5. Las APIs de Ktorfit
+## 5. Las capas
+
+El ViewModel pide un caso de uso cuando una operación tiene reglas o coordina varios pasos. Para una lectura o una
+escritura directa, puede pedir la interfaz del repositorio. En el ejemplo, `NotesViewModel` agrega con `AddNoteUC` y
+lee y borra con `NotesRepository`. Kore comprueba las declaraciones y sus nombres. La dirección de las dependencias
+entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
+
+### El dominio
+
+`@UseCase` marca una operación del dominio y Kore la registra como `factory { }`, con una instancia nueva por
+petición. En el ejemplo, agregar una nota combina una consulta y un alta bajo el mismo cerrojo:
+
+```kotlin
+@Single
+class NoteAddLock {
+    internal val mutex = Mutex()
+}
+
+@UseCase
+class AddNoteUC(private val repository: NotesRepository, private val lock: NoteAddLock) {
+    suspend operator fun invoke(params: AddNoteParams): AddNoteResult = lock.mutex.withLock {
+        val text = params.text.trim()
+        if (repository.notes().any { it.text.trim().equals(text, ignoreCase = true) }) {
+            AddNoteResult.Duplicate(text)
+        } else {
+            AddNoteResult.Added(repository.add(text))
+        }
+    }
+}
+
+data class AddNoteParams(val text: String)
+
+sealed interface AddNoteResult {
+    data class Added(val note: Note) : AddNoteResult
+    data class Duplicate(val text: String) : AddNoteResult
+}
+```
+
+- **El nombre es `<Base>UC`**, con una base como `AddNote`. Declara un solo `operator fun invoke` público, que puede
+  suspender. Las demás funciones y propiedades declaradas son privadas, salvo las que sobrescriben miembros.
+  Se permiten tipos anidados.
+- **Los tipos propios de `invoke` siguen la base.** A lo sumo un parámetro puede ser de una clase del mismo paquete,
+  y se llama `<Base>Params`. Para el retorno, incluso dentro de tipos como `Result` o `Flow`, las clases del mismo
+  paquete se llaman `<Base>Result`. Se dejan fuera los tipos anidados en el caso de uso y los de otros paquetes.
+  Para los parámetros se mira el tipo del parámetro, sin recorrer sus argumentos de tipo.
+
+### Los datos
+
+`@Repository` marca la implementación en datos. `<Base>RepositoryImpl` implementa directamente una única interfaz
+llamada `<Base>Repository`. Puede implementar otras interfaces y la del repositorio puede estar en otro módulo
+Gradle. El registro es por la interfaz del dominio: `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
+
+```kotlin
+@Repository
+class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
+    override suspend fun notes(): List<Note> = remote.notes()
+    override suspend fun add(text: String): Note = remote.add(text)
+    override suspend fun delete(id: Int) = remote.delete(id)
+}
+```
+
+`@RemoteDS` y `@LocalDS` marcan fuentes remotas y locales. Cada fuente lleva una sola anotación de este tipo y se
+registra como `factory { }` por su clase. El nombre de la clase termina como el de su anotación. Por ejemplo,
+`NotesRemoteDS` usa `NotesApi` y convierte las respuestas del servidor en notas:
+
+```kotlin
+@RemoteDS
+class NotesRemoteDS(private val api: NotesApi) {
+    suspend fun notes(): List<Note> = api.notes().lineSequence().filter { it.isNotBlank() }.map { it.toNote() }.toList()
+    // También implementa add y delete.
+    private fun String.toNote(): Note = Note(id = substringBefore('|').toInt(), text = substringAfter('|'))
+}
+```
+
+Para un tipo de fuente propio, declara una anotación con `@DataSource` y un nombre que termine en `DS`. Por ejemplo,
+`@DataSource annotation class MemoryDS` marca `AppMemoryDS` con `@MemoryDS`, como en
+[`fixtures/`](../fixtures/README.md). La anotación puede vivir en otro módulo Gradle.
+
+Los casos de uso, repositorios y fuentes son clases concretas, públicas o `internal`, sin parámetros de tipo ni
+`inner`. Su constructor primario también es público o `internal`.
+
+### Lo que se inyecta sin capa
+
+- **`@Single`** comparte una instancia, creada la primera vez que se pide. Ahí van una caché, la sesión o los
+  cerrojos. El repositorio se mantiene sin estado compartido para que sus instancias se puedan cambiar en pruebas
+  y la duración de la caché o la sesión se maneje en un solo lugar. En el ejemplo, todas las instancias de
+  `AddNoteUC` piden el mismo `NoteAddLock`, que coordina la consulta y el alta entre ellas.
+- **`@Factory`** crea una instancia cada vez que se pide. Sirve para objetos sin capa que deben crearse por separado.
+- **`@Named("x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
+  `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Con un valor vacío
+  en `name`, el registro queda sin qualifier. En el parámetro, un valor en blanco se lee como ausencia de qualifier.
+
+`@Single` y `@Factory` van en una clase con las mismas reglas de constructor o en una función de primer nivel,
+pública o `internal`, sin sobrecargas en su paquete, sin extensión, sin genéricos y sin `suspend`. Una función se
+registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no nulo y distinto de `Unit` y `Nothing`.
+En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
+anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
+
+El ejemplo registra el cliente HTTP de la app con una función. Koin le pasa el motor que aporta `serverModule`:
+
+```kotlin
+@Single
+internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+```
+
+## 6. Las APIs de Ktorfit
 
 Con `kore-ktorfit`, una interfaz de Ktorfit con `@Api` queda registrada en Koin, creada por la instancia de Ktorfit que
 le toca. Las instancias son funciones con `@KtorfitInstance`, de primer nivel, cuyos parámetros se piden a Koin:
@@ -198,7 +307,7 @@ La API y su instancia pueden estar en módulos distintos: la feature anota en su
 comprueba al compilar que cada API tenga su instancia. El módulo que declara una `@Api` corre también el procesador
 de Ktorfit (ver [«Ktorfit» en el README](../README.md#ktorfit)).
 
-## 6. Los tests
+## 7. Los tests
 
 Un ViewModel se prueba sin Koin ni Compose, con `kore-test`: se crea a mano, se conecta su despacho con
 `bindKoreIntents` y se le mandan intents dentro de `runKoreTest { }`. `awaitIdle(viewModel)` espera a que termine lo
@@ -207,7 +316,9 @@ que esos intents empezaron, y el tiempo virtual hace que un debounce no demore e
 ```kotlin
 @Test
 fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
-    val viewModel = NotesViewModel(SavedStateHandle(), FakeNotesApi()).also { viewModel ->
+    val repository = FakeNotesRepository()
+    val addNote = AddNoteUC(repository, NoteAddLock())
+    val viewModel = NotesViewModel(SavedStateHandle(), addNote, repository).also { viewModel ->
         viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
     }
     viewModel.execUiIntent(NotesUiIntent.Initialization)
@@ -216,7 +327,7 @@ fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
     viewModel.execUiIntent(NotesUiIntent.UpdateFilter("ana"))
     advanceTimeBy(400)
 
-    assertEquals(listOf(Note(2, "Llamar a Ana")), viewModel.uiState.visibleNotes.unwrapOrNull())
+    assertEquals(listOf(Note(2, "Llamar a Ana")), (viewModel.uiState.visibleNotes as ResourceState.Success).data)
 }
 ```
 

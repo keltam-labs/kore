@@ -31,19 +31,39 @@ origina. Con los nombres de la app de ejemplo:
 
 El módulo de Koin tiene, en este orden:
 
-- **Cada `@KtorfitInstance`** como `single<Ktorfit> { función(param = get(), …) }`, con `named("…")` si tiene nombre.
+- **Cada `@KtorfitInstance`** como `single<Ktorfit> { función(param = get(), …) }`, con `named("…")` si tiene
+  nombre.
 - **Cada `@Api`** como `single<Interfaz> { get<Ktorfit>().createInterfaz() }`, con el `named("…")` de su instancia si
   no es la por defecto.
+- **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
+  indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
+  qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
+- **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
+- **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
+- **Cada `@UseCase`** como `factory { AddNoteUC(repository = get(), lock = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo.
 
-Los parámetros de un constructor `@KoreModel` y de una función `@KtorfitInstance` se piden igual: `get()`;
-`get(named("x"))` si llevan `@Named("x")` (el de Koin Annotations, o cualquier `Named` con un `value`); `getOrNull()`
-si su tipo admite null; y no se piden si tienen valor por defecto. Los argumentos van por nombre. El archivo del
-registro declara `@file:OptIn(KoreInternalApi::class)`, así que el módulo no necesita ese opt-in salvo en sus tests.
+Las instancias de Ktorfit se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
+el nombre calificado de la interfaz, la clase o la función que genera el registro.
 
-Con muchas definiciones, el registro se parte en varios `module { }` que el principal incluye, para no pasar el
-límite de tamaño de un método de la JVM. No cambia nada para quien lo usa.
+En una clase con `binds`, el último supertipo se agrega con `bind Tipo::class`. Los anteriores se agregan con
+`.also { it bind Tipo::class }` para conservar la definición con su tipo original para el enlace siguiente:
+
+```kotlin
+single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
+```
+
+Los constructores y las funciones registradas reciben sus argumentos por nombre. Kore emite `get()` o
+`getOrNull()` según si el parámetro admite null. Con `@Named("x")` de Kore, emite `get(named("x"))` o
+`getOrNull(named("x"))`. Por compatibilidad, lee la primera anotación de nombre corto `Named`, toma su argumento
+`value` o el primero disponible y usa el valor si es un texto que contiene algún carácter distinto de un espacio
+en blanco. Los parámetros con valor por defecto se omiten. Las funciones se llaman por su nombre y deben carecer
+de sobrecargas de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
+
+El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 definiciones, las divide en bloques de
+hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
+de un método de la JVM.
 
 ### El manifiesto
 
@@ -65,7 +85,7 @@ viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbol
 
 | Mensaje | Qué hacer |
 |---|---|
-| Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature) | Un módulo con `@KoreModel`, `@Api` o `@KtorfitInstance` necesita su punto de entrada |
+| Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature) | Agregar un punto de entrada al módulo que declara cualquier registro de Kore, incluidas las capas |
 | Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay N | Dejar uno solo |
 | @Kore / @KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()` | El punto de entrada es una marca: `class AppKore` |
 | @KoreModule `<X>` debe ser pública: la app la lista en @Kore y usa su koinModule | Quitar `internal` o `private` |
@@ -75,7 +95,13 @@ viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbol
 | @Kore lista `<X>`, pero no se encuentra su manifiesto (`<X>Manifest`): su módulo Gradle tiene que ser una dependencia de la app y correr el procesador de Kore | Agregar el módulo de la feature a las dependencias de la app y `kore-compiler` a su KSP |
 | `<X>` usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para validar sus instancias de Ktorfit | Agregar `kore-ktorfit` a la app |
 
+Una definición de alias de `@Api` o de una anotación propia con `@DataSource` puede vivir en un módulo sin
+punto de entrada. Usarla para registrar una interfaz de API o una clase de fuente activa el requisito.
+
 ### ViewModels
+
+Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.annotation` o
+`org.koin.core.annotation`. Si KSP no puede resolver la anotación, comprueba el nombre corto.
 
 | Mensaje | Qué hacer |
 |---|---|
@@ -113,7 +139,8 @@ viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbol
 | @KtorfitInstance `<X>` debe ser una función de primer nivel | Sacarla de la clase u `object` |
 | @KtorfitInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado | Quitar `private` |
 | @KtorfitInstance `<X>` no puede ser de extensión ni genérica | Hacerla una función común |
-| @KtorfitInstance `<X>` debe devolver Ktorfit | Declarar el tipo de retorno `Ktorfit` |
+| @KtorfitInstance `<X>` debe devolver Ktorfit | Devolver un `Ktorfit` no nulo |
+| @KtorfitInstance `<X>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre | Darle un nombre propio en el paquete |
 | `<X>` lleva N anotaciones de @Api (@Api o un alias): una interfaz lleva una sola | Dejar una |
 | @Api `<X>` debe ser una interfaz de Ktorfit | Ponerla sobre la interfaz |
 | @Api `<X>` debe ser de primer nivel: Ktorfit la crea con `create<X>()` en su paquete | Sacarla de la clase que la contiene |
@@ -124,3 +151,78 @@ viene de una feature apunta al `@Kore` de la app. `<X>` es el nombre del símbol
 
 En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede
 pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app.
+
+
+### Casos de uso
+
+| Mensaje | Qué hacer |
+|---|---|
+| @UseCase `<X>` debe llamarse <Base>UC | Darle una base y el sufijo `UC` |
+| @UseCase `<X>` debe declarar una sola función pública operator fun invoke | Declarar un solo `invoke` público y operador |
+| @UseCase `<X>` debe declarar como private el miembro `<miembro>` | Hacer privado el miembro o moverlo fuera del caso de uso |
+| @UseCase `<X>` admite a lo sumo un parámetro de invoke de una clase del mismo paquete | Agrupar los datos propios en un parámetro |
+| @UseCase `<X>`: la clase de parámetros `<tipo>` debe llamarse `<nombre esperado>` | Usar `<Base>Params` para la clase del mismo paquete |
+| @UseCase `<X>`: la clase de resultado `<tipo>` debe llamarse `<nombre esperado>` | Usar `<Base>Result` también dentro de envoltorios como `Result` |
+
+### Repositorios
+
+| Mensaje | Qué hacer |
+|---|---|
+| @Repository `<X>` debe llamarse <Base>RepositoryImpl | Darle una base y el sufijo `RepositoryImpl` |
+| @Repository `<X>` debe implementar directamente una única interfaz `<nombre esperado>` | Implementar directamente una interfaz con el nombre de la clase sin `Impl` |
+
+### Fuentes de datos
+
+| Mensaje | Qué hacer |
+|---|---|
+| La anotación @DataSource `<X>` debe terminar en DS | Darle a la anotación el sufijo `DS` |
+| `<X>` lleva más de una anotación de fuente de datos: `<anotaciones>` | Dejar una |
+| La fuente de datos `<X>` debe terminar en `<sufijo>` | Terminar el nombre de la clase con el nombre de la anotación |
+
+### `@Single` y `@Factory`
+
+En estas tablas, `<registro>` representa la anotación seguida por el nombre de la declaración
+(por ejemplo, `@Single ejemplo.Cliente`).
+
+| Mensaje | Qué hacer |
+|---|---|
+| `<registro>`: `<tipo>` en binds debe ser un supertipo de la clase | Dejar solo supertipos de la clase en `binds` |
+| `<registro>` debe ser una función de primer nivel | Moverla al primer nivel del archivo |
+| `<registro>` debe ser pública o internal: la llama el módulo de Koin generado | Quitar `private` |
+| `<registro>` no puede ser de extensión ni genérica | Usar una función común sin parámetros de tipo |
+| `<registro>` no puede ser suspend: Koin la llama desde un bloque sin suspensión | Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia |
+| `<registro>` no admite binds en una función | Quitar `binds` y devolver el tipo que se quiere registrar |
+| `<registro>` debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing | Corregir el tipo de retorno |
+| `<registro>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre | Darle un nombre propio en el paquete |
+
+### Clases que Kore crea por constructor
+
+Estos mensajes valen para las clases con `@UseCase`, `@Repository`, una anotación de fuente de datos,
+`@Single` o `@Factory`.
+
+| Mensaje | Qué hacer |
+|---|---|
+| `<registro>` debe ser una clase concreta | Declarar una clase que se pueda instanciar |
+| `<registro>` no puede ser genérica ni inner: Koin la crea con su constructor | Quitar los parámetros de tipo o mover la clase fuera de la instancia que la contiene |
+| `<registro>` debe ser pública o internal: la crea el módulo de Koin generado | Hacer visibles la clase y las declaraciones que la contienen |
+| `<registro>` necesita un constructor primario: con él lo crea Koin | Declarar un constructor primario |
+| El constructor de `<registro>` debe ser público o internal: lo llama el módulo de Koin generado | Darle visibilidad pública o `internal` |
+
+### Conflictos y duplicados
+
+Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye
+las interfaces de repositorio y de API, los ViewModels, las clases de casos de uso y de fuentes, las definiciones
+sin capa con sus `binds` y retornos, y las instancias de Ktorfit. Los duplicados entre instancias de Ktorfit
+tienen sus propios mensajes y también se comprueban entre módulos al compilar la app. Para los demás registros,
+la comprobación de Kore se limita al módulo que los declara.
+
+| Mensaje | Qué hacer |
+|---|---|
+| `<X>` lleva más de una anotación de registro de Kore: `<anotaciones>` | Dejar una anotación de registro |
+| `<X>` tiene `<anotaciones>` de Kore y @Single de Koin Annotations: quedaría registrada dos veces en Koin | Quitar el @Single de Koin Annotations |
+| `<X>` tiene `<anotaciones>` de Kore y @Factory de Koin Annotations: quedaría registrada dos veces en Koin | Quitar el @Factory de Koin Annotations |
+| `<X>` tiene `<anotaciones>` de Kore y @KoinViewModel de Koin Annotations: quedaría registrada dos veces en Koin | Quitar @KoinViewModel. Con @KoreModel se usa el mensaje de la tabla de ViewModels |
+| `<X>` y `<otras declaraciones>` registran `<tipo>` (`<qualifier>`) en Koin: quedaría solo una | Dejar un solo registro o distinguirlos con nombres donde la anotación lo permita |
+
+`<qualifier>` vale `sin name` o `con name = "<nombre>"`. Las anotaciones `@Single` y `@Factory` de Koin
+Annotations se identifican por su nombre calificado en `org.koin.core.annotation`.

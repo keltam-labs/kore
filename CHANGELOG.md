@@ -6,8 +6,22 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore`: `@UseCase`, `@Repository`, `@RemoteDS`, `@LocalDS` y `@DataSource` para declarar las capas, y
+  `@Single`, `@Factory` y `@Named` para registrar e inyectar dependencias sin capa.
+- `kore-compiler`: comprueba los nombres y la forma de cada declaración y detecta conflictos y duplicados en el
+  módulo. Registra casos de uso, repositorios por su interfaz y fuentes de datos como `factory`. Genera también
+  los registros de `@Single` y `@Factory` en clases y funciones, con nombres y enlaces a supertipos en clases.
+- La app de ejemplo en capas: `AddNoteUC` evita notas repetidas, `NotesRepositoryImpl` delega en `NotesRemoteDS`
+  y una función `@Single` aporta el `HttpClient`. La [guía](doc/guia.md#5-las-capas) recorre esas piezas.
+
 ### Cambiado
 
+- El conflicto con `@KoinViewModel` se comprueba por su nombre calificado en los paquetes de Koin. Si la anotación
+  no resuelve, el procesador todavía comprueba el nombre corto.
+- Una función con `@KtorfitInstance` da error si tiene sobrecargas de primer nivel en el mismo paquete, incluso
+  si vienen de una dependencia.
 - Kore se compila con Kotlin 2.5.0 y `kore-compose` usa Compose Multiplatform 1.13.0: quien lo usa necesita Kotlin 2.5
   o más nuevo.
 
