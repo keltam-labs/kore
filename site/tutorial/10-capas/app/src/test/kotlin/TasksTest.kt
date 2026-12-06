@@ -11,7 +11,10 @@ import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
@@ -38,14 +41,25 @@ class TasksTest {
     }
 
     @Test
-    fun twoQueuedAddsCreateOneTask() = runKoreTest {
+    fun doubleAddCreatesOneTask() = runKoreTest {
+        verifyDoubleAdd(failResponse = false)
+    }
+
+    @Test
+    fun doubleAddDoesNotRetryAfterACommittedAddFailsToRespond() = runKoreTest {
+        verifyDoubleAdd(failResponse = true)
+    }
+
+    private suspend fun TestScope.verifyDoubleAdd(failResponse: Boolean) {
         val response = CompletableDeferred<Unit>()
-        var saves = 0
+        var adds = 0
         val memory = MemoryTasks()
         val repository = object : TasksRepository by memory {
             override suspend fun add(title: String): List<Task> {
-                if (++saves == 1) response.await()
-                return memory.add(title)
+                adds++
+                val tasks = memory.add(title)
+                response.await()
+                return tasks
             }
         }
         val vm = newViewModel(repository)
@@ -54,58 +68,152 @@ class TasksTest {
             vm.execUiIntent(TasksIntent.Init)
             awaitIdle(vm)
             vm.execUiIntent(TasksIntent.Draft("Doblar la ropa"))
-            vm.execUiIntent(TasksIntent.Add)
+            repeat(2) { vm.execUiIntent(TasksIntent.Add) }
             runCurrent()
-            assertEquals(1, saves)
-
-            vm.execUiIntent(TasksIntent.Add)
-            runCurrent()
+            assertEquals(1, adds)
             assertEquals(initial, vm.uiState.tasks)
+            assertEquals(Notice("Espera a que termine la operación en curso"), vm.getUiSubstate<Notice>())
 
-            response.complete(Unit)
+            if (failResponse) response.completeExceptionally(IllegalStateException("Se perdió la respuesta"))
+            else response.complete(Unit)
             awaitIdle(vm)
-            assertEquals(1, saves)
+            if (failResponse) {
+                assertNotNull(vm.getUiSubstate<Failure>())
+                assertEquals("Doblar la ropa", vm.uiState.draft)
+                vm.execUiIntent(TasksIntent.Reload)
+                awaitIdle(vm)
+            } else {
+                assertEquals("", vm.uiState.draft)
+            }
+            assertEquals(1, adds)
             assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
-            assertEquals("", vm.uiState.draft)
         } finally {
             vm.viewModelScope.cancel()
         }
     }
 
     @Test
-    fun reloadBurstKeepsOnePendingAndDoesNotDropSave() = runKoreTest {
-        val response = CompletableDeferred<Unit>()
+    fun reloadBurstKeepsOnePendingWithoutFlickerAndRejectsMutations() = runKoreTest {
+        val responses = List(2) { CompletableDeferred<Unit>() }
         var loads = 0
         val memory = MemoryTasks()
         val repository = object : TasksRepository by memory {
             override suspend fun reload(): List<Task> {
-                if (++loads == 1) response.await()
+                responses[loads++].await()
                 return memory.reload()
+            }
+        }
+        val vm = newViewModel(repository)
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        val loading = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.isLoadingFlow.collect { loading += it }
+        }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            runCurrent()
+            assertEquals(listOf(false, true), loading)
+            assertEquals(1, loads)
+
+            vm.execUiIntent(TasksIntent.Edit(initial[0]))
+            vm.execUiIntent(TasksIntent.AskDelete(initial[1]))
+            vm.execUiIntent(TasksIntent.Save(1, "Comprar leche"))
+            runCurrent()
+            assertEquals(Notice("Espera a que termine la operación en curso"), vm.getUiSubstate<Notice>())
+            vm.execUiIntent(TasksIntent.Delete(2))
+            repeat(20) { vm.execUiIntent(TasksIntent.Reload) }
+            runCurrent()
+            assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
+            assertEquals(ConfirmDelete(initial[1]), vm.getUiSubstate<ConfirmDelete>())
+            assertEquals(1, loads)
+
+            responses[0].complete(Unit)
+            runCurrent()
+            assertEquals(2, loads)
+            assertEquals(listOf(false, true), loading)
+
+            responses[1].complete(Unit)
+            awaitIdle(vm)
+            assertEquals(2, loads)
+            assertEquals(listOf(false, true, false), loading)
+            assertEquals(initial, vm.uiState.tasks)
+            assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
+            assertEquals(ConfirmDelete(initial[1]), vm.getUiSubstate<ConfirmDelete>())
+
+            vm.execUiIntent(TasksIntent.Save(1, "Comprar leche"))
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<EditTask>())
+            assertEquals(Task(1, "Comprar leche"), vm.uiState.tasks.first())
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun savingOneTaskKeepsTheOtherSheetOpen() = runKoreTest {
+        val response = CompletableDeferred<Unit>()
+        val memory = MemoryTasks()
+        val repository = object : TasksRepository by memory {
+            override suspend fun edit(id: Int, title: String): List<Task> {
+                response.await()
+                return memory.edit(id, title)
             }
         }
         val vm = newViewModel(repository)
         vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
         try {
             vm.execUiIntent(TasksIntent.Init)
-            runCurrent()
-            assertTrue(vm.isLoading)
-            assertEquals(1, loads)
-
+            awaitIdle(vm)
             vm.execUiIntent(TasksIntent.Edit(initial[0]))
             vm.execUiIntent(TasksIntent.Save(1, "Comprar leche"))
-            repeat(20) { vm.execUiIntent(TasksIntent.Reload) }
             runCurrent()
-            assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
-            assertEquals(1, loads)
+            assertTrue(vm.isLoading)
 
-            response.complete(Unit)
+            vm.execUiIntent(TasksIntent.Edit(initial[1]))
             runCurrent()
+            response.complete(Unit)
             awaitIdle(vm)
-            assertEquals(2, loads)
-            assertNull(vm.getUiSubstate<EditTask>())
+            assertEquals(EditTask(initial[1]), vm.getUiSubstate<EditTask>())
             assertEquals(Task(1, "Comprar leche"), vm.uiState.tasks.first())
-            assertEquals(Notice("Tarea editada"), vm.getUiSubstate<Notice>())
-            assertFalse(vm.isLoading)
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun staleSubstatesCloseById() = runKoreTest {
+        val renamed = initial[1].copy(title = "Regar el jardín")
+        var loads = 0
+        val memory = MemoryTasks()
+        val repository = object : TasksRepository by memory {
+            override suspend fun reload(): List<Task> =
+                if (++loads == 1) initial else listOf(renamed)
+        }
+        val vm = newViewModel(repository)
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            awaitIdle(vm)
+            vm.execUiIntent(TasksIntent.Edit(initial[0]))
+            vm.execUiIntent(TasksIntent.AskDelete(initial[0]))
+            vm.execUiIntent(TasksIntent.Reload)
+            awaitIdle(vm)
+
+            vm.execUiIntent(TasksIntent.Save(1, "Comprar leche"))
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<EditTask>())
+            assertEquals(Notice("La tarea ya no existe"), vm.getUiSubstate<Notice>())
+
+            vm.execUiIntent(TasksIntent.Delete(1))
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<ConfirmDelete>())
+            assertEquals(Notice("La tarea ya no existe"), vm.getUiSubstate<Notice>())
+
+            vm.execUiIntent(TasksIntent.Edit(initial[1]))
+            vm.execUiIntent(TasksIntent.Save(2, renamed.title))
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<EditTask>())
+            assertEquals(listOf(renamed), vm.uiState.tasks)
         } finally {
             vm.viewModelScope.cancel()
         }

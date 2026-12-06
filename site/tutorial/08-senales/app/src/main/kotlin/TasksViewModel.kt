@@ -16,8 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.seconds
 
 data class Task(val id: Int, val title: String)
@@ -55,10 +53,10 @@ class TasksViewModel(
         delay(250)
         tasks
     },
+    private val storeTasks: suspend (List<Task>) -> Unit = {},
 ) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(handle, defaultUiState = { TasksState() }) {
     private var nextId = 3
     private var tasks = initialTasks
-    private val requests = Mutex()
     private var reloadPending = false
 
     init {
@@ -67,21 +65,16 @@ class TasksViewModel(
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
     suspend fun reload() {
-        if (reloadPending) return
-        reloadPending = true
-        try {
-            requests.lock()
-        } finally {
-            reloadPending = false
+        if (isLoading) {
+            reloadPending = true
+            return
         }
-        try {
-            request {
-                tasks = loadTasks(tasks)
-                setUiState { copy(tasks = this@TasksViewModel.tasks) }
-            }
-        } finally {
-            requests.unlock()
-        }
+        runRequests(::load)
+    }
+
+    private suspend fun load() {
+        tasks = loadTasks(tasks)
+        setUiState { copy(tasks = this@TasksViewModel.tasks) }
     }
 
     @Action(TasksIntent.Draft::class)
@@ -91,17 +84,16 @@ class TasksViewModel(
 
     @Action(TasksIntent.Add::class)
     suspend fun add() {
-        requests.withLock {
-            val submitted = uiState.draft
-            val title = submitted.trim()
-            if (title.isEmpty()) return
-            request {
-                val task = Task(nextId++, title)
-                tasks = tasks + task
-                setUiState { copy(tasks = this@TasksViewModel.tasks, draft = if (draft == submitted) "" else draft) }
-                TasksEffect.FocusDraft.send()
-                Notice("Tarea agregada").enable(3.seconds)
-            }
+        if (mutationBlocked()) return
+        val submitted = uiState.draft
+        val title = submitted.trim()
+        if (title.isEmpty()) return
+        runRequests {
+            val task = Task(nextId++, title)
+            updateTasks(tasks + task)
+            setUiState { copy(tasks = this@TasksViewModel.tasks, draft = if (draft == submitted) "" else draft) }
+            TasksEffect.FocusDraft.send()
+            Notice("Tarea agregada").enable(3.seconds)
         }
     }
 
@@ -112,20 +104,24 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        requests.withLock {
-            val title = intent.title.trim()
-            if (title.isEmpty()) return
-            val task = tasks.firstOrNull { it.id == intent.id } ?: return
-            if (task.title == title) {
-                if (getUiSubstate<EditTask>()?.task == task) disableUiSubstate<EditTask>()
-                return
-            }
-            request {
-                tasks = tasks.map { if (it.id == intent.id) it.copy(title = title) else it }
-                setUiState { copy(tasks = this@TasksViewModel.tasks) }
-                disableUiSubstate<EditTask>()
-                Notice("Tarea editada").enable(3.seconds)
-            }
+        if (mutationBlocked()) return
+        val title = intent.title.trim()
+        val task = tasks.firstOrNull { it.id == intent.id }
+        if (task == null) {
+            closeEdit(intent.id)
+            Notice("La tarea ya no existe").enable(3.seconds)
+            return
+        }
+        if (title.isEmpty()) return
+        if (task.title == title) {
+            closeEdit(intent.id)
+            return
+        }
+        runRequests {
+            updateTasks(tasks.map { if (it.id == intent.id) it.copy(title = title) else it })
+            setUiState { copy(tasks = this@TasksViewModel.tasks) }
+            closeEdit(intent.id)
+            Notice("Tarea editada").enable(3.seconds)
         }
     }
 
@@ -136,27 +132,60 @@ class TasksViewModel(
 
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
-        requests.withLock {
-            if (tasks.none { it.id == intent.id }) return
-            request {
-                tasks = tasks.filterNot { it.id == intent.id }
-                setUiState { copy(tasks = this@TasksViewModel.tasks) }
-                disableUiSubstate<ConfirmDelete>()
-                Notice("Tarea borrada").enable(3.seconds)
+        if (mutationBlocked()) return
+        if (tasks.none { it.id == intent.id }) {
+            closeConfirmDelete(intent.id)
+            Notice("La tarea ya no existe").enable(3.seconds)
+            return
+        }
+        runRequests {
+            updateTasks(tasks.filterNot { it.id == intent.id })
+            setUiState { copy(tasks = this@TasksViewModel.tasks) }
+            closeConfirmDelete(intent.id)
+            Notice("Tarea borrada").enable(3.seconds)
+        }
+    }
+
+    private suspend fun updateTasks(updated: List<Task>) {
+        storeTasks(updated)
+        tasks = updated
+    }
+
+    private fun closeEdit(id: Int) {
+        if (getUiSubstate<EditTask>()?.task?.id == id) disableUiSubstate<EditTask>()
+    }
+
+    private fun closeConfirmDelete(id: Int) {
+        if (getUiSubstate<ConfirmDelete>()?.task?.id == id) disableUiSubstate<ConfirmDelete>()
+    }
+
+    private fun mutationBlocked(): Boolean {
+        if (!isLoading) return false
+        Notice("Espera a que termine la operación en curso").enable(3.seconds)
+        return true
+    }
+
+    private suspend fun runRequests(first: suspend () -> Unit) {
+        isLoading = true
+        try {
+            request(first)
+            while (reloadPending) {
+                reloadPending = false
+                request(::load)
             }
+        } finally {
+            reloadPending = false
+            isLoading = false
         }
     }
 
     private suspend fun request(block: suspend () -> Unit) {
+        disableUiSubstate<Failure>()
         try {
-            disableUiSubstate<Failure>()
-            isLoading = true
             block()
         } catch (error: Exception) {
             if (error is CancellationException && !currentCoroutineContext().isActive) throw error
             Failure("No se pudo completar la petición").enable()
-        } finally {
-            isLoading = false
         }
     }
 }

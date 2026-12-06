@@ -18,17 +18,14 @@ ventana pueda dibujar el indicador. El test controla la primera respuesta para p
 
 ## Coordina la petición
 
-Un `Mutex` da un turno a cada operación sobre la lista. Al llegar una recarga, `reloadPending`
-reserva un solo turno de espera. Las demás recargas de la ráfaga comparten ese turno. La reserva se
-libera al adquirir el cerrojo o al cancelar la espera. Así puede haber una recarga en curso y una
-pendiente. Al tomar su turno, Agregar lee el borrador vigente, Guardar omite una edición ya aplicada y
-Borrar omite una tarea que ya no existe. `singleJobHandler` cancela el trabajo
-anterior al recibir uno nuevo. Aquí la petición en curso sigue hasta terminar.
+La pantalla ejecuta una operación a la vez. Si llega Agregar, Guardar o Borrar mientras hay
+una petición en curso, muestra un aviso y deja abierta la hoja o el diálogo para reintentar.
+Las recargas comparten una sola petición pendiente, que arranca al terminar la actual con
+`isLoading` todavía activo. Guardar y Borrar cierran su hoja o diálogo solo si el id coincide
+con el del intent. Si la tarea desapareció, también muestran un aviso.
 
-Con el turno adquirido, `request` limpia `Failure`, activa `isLoading` y apaga la carga en
-`finally`. Si una operación lanza `CancellationException` y la corrutina ya está cancelada,
-`request` la relanza. Mientras la corrutina siga activa, una respuesta cancelada cuenta como
-un fallo de la petición y abre `Failure`, igual que las demás excepciones.
+`request` limpia `Failure` antes de cada petición. Una respuesta cancelada abre `Failure`
+si la corrutina sigue activa. Si la corrutina ya se canceló, `request` propaga la cancelación.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
@@ -52,9 +49,9 @@ En `loading` la respuesta sigue pendiente. `error` apaga el indicador y abre `Fa
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/07-carga-errores -Pkore.ios=false :app:test">
-  Los tests comprueban el reintento, una ráfaga de veinte recargas que deja una sola pendiente,
-  un guardado que espera su turno y una respuesta cancelada que abre Failure. Agregar tras ese
-  fallo conserva las tareas originales.
+  Los tests comprueban que una ráfaga deja una sola recarga pendiente y mantiene la barra
+  activa, que las mutaciones rechazadas muestran un aviso y que Guardar y Borrar cierran
+  por id. También cubren el doble clic en Agregar y el reintento tras un fallo de carga.
 </Checkpoint>
 
 <Quiz

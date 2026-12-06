@@ -15,8 +15,6 @@ import com.gucodero.kore.onSignal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.seconds
 
 data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "") : UiState
@@ -49,7 +47,6 @@ class TasksViewModel(
     private val repository: TasksRepository,
     private val saveTask: SaveTaskUC,
 ) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(handle, defaultUiState = { TasksState() }) {
-    private val requests = Mutex()
     private var reloadPending = false
 
     init {
@@ -58,21 +55,16 @@ class TasksViewModel(
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
     suspend fun reload() {
-        if (reloadPending) return
-        reloadPending = true
-        try {
-            requests.lock()
-        } finally {
-            reloadPending = false
+        if (isLoading) {
+            reloadPending = true
+            return
         }
-        try {
-            request {
-                val tasks = repository.reload()
-                setUiState { copy(tasks = tasks) }
-            }
-        } finally {
-            requests.unlock()
-        }
+        runRequests(::load)
+    }
+
+    private suspend fun load() {
+        val tasks = repository.reload()
+        setUiState { copy(tasks = tasks) }
     }
 
     @Action(TasksIntent.Draft::class)
@@ -82,15 +74,14 @@ class TasksViewModel(
 
     @Action(TasksIntent.Add::class)
     suspend fun add() {
-        requests.withLock {
-            val submitted = uiState.draft
-            if (submitted.isBlank()) return
-            request {
-                saveTask(submitted)?.let { (tasks) ->
-                    setUiState { copy(tasks = tasks, draft = if (draft == submitted) "" else draft) }
-                    TasksEffect.FocusDraft.send()
-                    Notice("Tarea agregada").enable(3.seconds)
-                }
+        if (mutationBlocked()) return
+        val submitted = uiState.draft
+        if (submitted.isBlank()) return
+        runRequests {
+            saveTask(submitted)?.let { (tasks) ->
+                setUiState { copy(tasks = tasks, draft = if (draft == submitted) "" else draft) }
+                TasksEffect.FocusDraft.send()
+                Notice("Tarea agregada").enable(3.seconds)
             }
         }
     }
@@ -102,20 +93,24 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        requests.withLock {
-            val title = intent.title.trim()
-            if (title.isEmpty()) return
-            val task = uiState.tasks.firstOrNull { it.id == intent.id } ?: return
-            if (task.title == title) {
-                if (getUiSubstate<EditTask>()?.task == task) disableUiSubstate<EditTask>()
-                return
-            }
-            request {
-                saveTask(title, intent.id)?.let { (tasks) ->
-                    setUiState { copy(tasks = tasks) }
-                    disableUiSubstate<EditTask>()
-                    Notice("Tarea editada").enable(3.seconds)
-                }
+        if (mutationBlocked()) return
+        val title = intent.title.trim()
+        val task = uiState.tasks.firstOrNull { it.id == intent.id }
+        if (task == null) {
+            closeEdit(intent.id)
+            Notice("La tarea ya no existe").enable(3.seconds)
+            return
+        }
+        if (title.isEmpty()) return
+        if (task.title == title) {
+            closeEdit(intent.id)
+            return
+        }
+        runRequests {
+            saveTask(title, intent.id)?.let { (tasks) ->
+                setUiState { copy(tasks = tasks) }
+                closeEdit(intent.id)
+                Notice("Tarea editada").enable(3.seconds)
             }
         }
     }
@@ -127,27 +122,55 @@ class TasksViewModel(
 
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
-        requests.withLock {
-            if (uiState.tasks.none { it.id == intent.id }) return
-            request {
-                val tasks = repository.delete(intent.id)
-                setUiState { copy(tasks = tasks) }
-                disableUiSubstate<ConfirmDelete>()
-                Notice("Tarea borrada").enable(3.seconds)
+        if (mutationBlocked()) return
+        if (uiState.tasks.none { it.id == intent.id }) {
+            closeConfirmDelete(intent.id)
+            Notice("La tarea ya no existe").enable(3.seconds)
+            return
+        }
+        runRequests {
+            val tasks = repository.delete(intent.id)
+            setUiState { copy(tasks = tasks) }
+            closeConfirmDelete(intent.id)
+            Notice("Tarea borrada").enable(3.seconds)
+        }
+    }
+
+    private fun closeEdit(id: Int) {
+        if (getUiSubstate<EditTask>()?.task?.id == id) disableUiSubstate<EditTask>()
+    }
+
+    private fun closeConfirmDelete(id: Int) {
+        if (getUiSubstate<ConfirmDelete>()?.task?.id == id) disableUiSubstate<ConfirmDelete>()
+    }
+
+    private fun mutationBlocked(): Boolean {
+        if (!isLoading) return false
+        Notice("Espera a que termine la operación en curso").enable(3.seconds)
+        return true
+    }
+
+    private suspend fun runRequests(first: suspend () -> Unit) {
+        isLoading = true
+        try {
+            request(first)
+            while (reloadPending) {
+                reloadPending = false
+                request(::load)
             }
+        } finally {
+            reloadPending = false
+            isLoading = false
         }
     }
 
     private suspend fun request(block: suspend () -> Unit) {
+        disableUiSubstate<Failure>()
         try {
-            disableUiSubstate<Failure>()
-            isLoading = true
             block()
         } catch (error: Exception) {
             if (error is CancellationException && !currentCoroutineContext().isActive) throw error
             Failure("No se pudo completar la petición").enable()
-        } finally {
-            isLoading = false
         }
     }
 }
