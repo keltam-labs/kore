@@ -31,6 +31,11 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                 namespace = koreNamespace()
                 compileSdk = version("android-compileSdk").toInt()
                 minSdk = version("android-minSdk").toInt()
+                // commonTest también corre en la JVM contra la variante Android de Kore y de lifecycle, la que usan
+                // los tests de host de quien usa la librería. Sin Robolectric, android.jar solo trae stubs que lanzan
+                // al llamarlos: se deja así (sin isReturnDefaultValues) para que un test que toque uno falle en vez
+                // de pasar con un 0 o un null inventado.
+                withHostTest {}
             }
             if (iosEnabled) {
                 iosArm64()
