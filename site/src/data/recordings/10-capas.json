@@ -1,0 +1,1081 @@
+{
+  "scenarios": [
+    {
+      "events": [
+        {
+          "action": "reload",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                }
+              ],
+              "before": [],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "local-init",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "draft",
+          "after": {
+            "draft": "Ordenar el escritorio",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": "Ordenar el escritorio",
+              "before": "",
+              "key": "draft",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "draft",
+          "intent": {
+            "parameters": {
+              "title": "Ordenar el escritorio"
+            },
+            "type": "Draft"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "add",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "Ordenar el escritorio",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": "",
+              "before": "Ordenar el escritorio",
+              "key": "draft",
+              "kind": "changed"
+            },
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                },
+                {
+                  "id": 3,
+                  "title": "Ordenar el escritorio"
+                }
+              ],
+              "before": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                }
+              ],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [
+            {
+              "type": "FocusDraft"
+            }
+          ],
+          "id": "add",
+          "intent": {
+            "parameters": {},
+            "type": "Add"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": {
+                "message": "Tarea agregada"
+              },
+              "before": null,
+              "key": "Notice",
+              "kind": "opened"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": null,
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "notice-pending",
+          "intent": null,
+          "origin": "timer",
+          "related": "notice-expires",
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": null,
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": "enable(3.seconds)",
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "notice-expires",
+          "intent": null,
+          "origin": "timer",
+          "related": "add",
+          "substates": [
+            {
+              "after": null,
+              "before": {
+                "message": "Tarea agregada"
+              },
+              "key": "Notice",
+              "kind": "closed"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "add",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "empty-add",
+          "intent": {
+            "parameters": {},
+            "type": "Add"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "edit",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "edit",
+          "intent": {
+            "parameters": {
+              "task": {
+                "id": 1,
+                "title": "Comprar pan"
+              }
+            },
+            "type": "Edit"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              "before": null,
+              "key": "EditTask",
+              "kind": "opened"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "edit",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "replace-edit",
+          "intent": {
+            "parameters": {
+              "task": {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            },
+            "type": "Edit"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              "before": {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              "key": "EditTask",
+              "kind": "replaced"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "save",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar el jardín"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar el jardín"
+                },
+                {
+                  "id": 3,
+                  "title": "Ordenar el escritorio"
+                }
+              ],
+              "before": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                },
+                {
+                  "id": 3,
+                  "title": "Ordenar el escritorio"
+                }
+              ],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "save",
+          "intent": {
+            "parameters": {
+              "id": 2,
+              "title": "Regar el jardín"
+            },
+            "type": "Save"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": null,
+              "before": {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              "key": "EditTask",
+              "kind": "closed"
+            },
+            {
+              "after": {
+                "message": "Tarea editada"
+              },
+              "before": null,
+              "key": "Notice",
+              "kind": "opened"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "askDelete",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar el jardín"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar el jardín"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "ask-delete",
+          "intent": {
+            "parameters": {
+              "task": {
+                "id": 1,
+                "title": "Comprar pan"
+              }
+            },
+            "type": "AskDelete"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              "before": null,
+              "key": "ConfirmDelete",
+              "kind": "opened"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "delete",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 2,
+                "title": "Regar el jardín"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar el jardín"
+              },
+              {
+                "id": 3,
+                "title": "Ordenar el escritorio"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 2,
+                  "title": "Regar el jardín"
+                },
+                {
+                  "id": 3,
+                  "title": "Ordenar el escritorio"
+                }
+              ],
+              "before": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar el jardín"
+                },
+                {
+                  "id": 3,
+                  "title": "Ordenar el escritorio"
+                }
+              ],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "delete",
+          "intent": {
+            "parameters": {
+              "id": 1
+            },
+            "type": "Delete"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": null,
+              "before": {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              "key": "ConfirmDelete",
+              "kind": "closed"
+            },
+            {
+              "after": {
+                "message": "Tarea borrada"
+              },
+              "before": {
+                "message": "Tarea editada"
+              },
+              "key": "Notice",
+              "kind": "replaced"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "editing",
+      "label": "Agregar, editar y borrar tareas"
+    },
+    {
+      "events": [
+        {
+          "action": "reload",
+          "after": {
+            "draft": "",
+            "loading": true,
+            "tasks": []
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": true,
+              "before": false,
+              "key": "loading",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "loading",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": "error",
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": null,
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": []
+          },
+          "before": {
+            "draft": "",
+            "loading": true,
+            "tasks": []
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": false,
+              "before": true,
+              "key": "loading",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "error",
+          "intent": null,
+          "origin": "ui",
+          "related": "loading",
+          "substates": [
+            {
+              "after": {
+                "message": "No se pudo completar la petición"
+              },
+              "before": null,
+              "key": "Failure",
+              "kind": "opened"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "reload",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": []
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                }
+              ],
+              "before": [],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "retry",
+          "intent": {
+            "parameters": {},
+            "type": "Reload"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [
+            {
+              "after": null,
+              "before": {
+                "message": "No se pudo completar la petición"
+              },
+              "key": "Failure",
+              "kind": "closed"
+            }
+          ],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "reload",
+      "label": "Carga, error y reintento"
+    },
+    {
+      "events": [
+        {
+          "action": "reload",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                }
+              ],
+              "before": [],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "signal-init",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "refresh",
+          "after": {
+            "requests": 1
+          },
+          "before": {
+            "requests": 0
+          },
+          "callback": "AppSignal.send",
+          "diff": [
+            {
+              "after": 1,
+              "before": 0,
+              "key": "requests",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "send-refresh",
+          "intent": {
+            "parameters": {},
+            "type": "Request"
+          },
+          "origin": "ui",
+          "related": "receive-refresh",
+          "substates": [],
+          "viewModel": "RefreshViewModel"
+        },
+        {
+          "action": "reloadFromSignal",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              },
+              {
+                "id": 3,
+                "title": "Doblar la ropa"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "callback": "onSignal",
+          "diff": [
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                },
+                {
+                  "id": 3,
+                  "title": "Doblar la ropa"
+                }
+              ],
+              "before": [
+                {
+                  "id": 1,
+                  "title": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "title": "Regar las plantas"
+                }
+              ],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "receive-refresh",
+          "intent": {
+            "parameters": {},
+            "type": "ReloadFromSignal"
+          },
+          "origin": "signal",
+          "related": "send-refresh",
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "signal",
+      "label": "Recargar desde otra pantalla"
+    }
+  ],
+  "step": "10-capas",
+  "version": 1
+}

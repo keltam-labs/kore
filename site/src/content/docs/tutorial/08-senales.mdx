@@ -1,0 +1,54 @@
+---
+title: Señales
+description: Pide una recarga a TasksViewModel desde la pantalla de sincronización.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '08-senales';
+
+Al abrir Sincronización, la pantalla de tareas conserva su ViewModel. El botón Recargar tareas envía
+`RefreshIntent.Request` a otro ViewModel, que cuenta la solicitud y emite una señal.
+
+## Conecta las dos pantallas
+
+`RefreshViewModel` llama a `AppSignal.send(REFRESH)`. `TasksViewModel` escucha esa clave con
+`onSignal` mientras vive su `viewModelScope` y despacha `ReloadFromSignal`. Las señales y los clics comparten
+un único turno de recarga pendiente. La señal conserva el aviso de una mutación fallida.
+
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
+
+La [guía de señales entre pantallas](/kore/guias/senales/) describe el alcance del bus y los suscriptores.
+
+## Pruébalo
+
+Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refresh`, donde `TasksViewModel` despacha `ReloadFromSignal` y aparece «Doblar la ropa» en la lista.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/08-senales -Pkore.ios=false :app:test">
+  La prueba construye ambos ViewModels, envía Request y observa el despacho de ReloadFromSignal en el receptor.
+</Checkpoint>
+
+<Quiz
+  question="¿Quién convierte la señal en el intent ReloadFromSignal?"
+  options={["TasksViewModel en onSignal", "RefreshViewModel en el botón", "El procesador KSP al compilar"]}
+  answer={0}
+  explanation="El emisor conoce la clave y el ViewModel receptor decide qué intent ejecutar."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

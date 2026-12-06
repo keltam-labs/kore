@@ -63,9 +63,9 @@ para reproducir la instalación de CI.
    `npm run verify -- <paso>` y `npm run build`.
 5. En el MDX, referencia los archivos del proyecto con `TutorialCode` o `TutorialDiff` y documenta cómo probar
    el paso con `Checkpoint`. Si `MviTimeline` selecciona eventos, usa sus ids del JSON. Agrega la página al menú
-   cuando esté lista. El índice muestra «Próximamente» mientras falte el MDX.
+   con su entrada en `src/data/tutorial-steps.mjs`, que también alimenta el menú.
 
-`./gradlew tutorialTest -Pkore.tutorial=true -Pkore.ios=false` incluye los proyectos del piloto y corre sus
+`./gradlew tutorialTest -Pkore.tutorial=true -Pkore.ios=false` incluye los proyectos del tutorial y corre sus
 pruebas JVM en un solo build. Puedes agregar `-Pkore.tutorial.step=<paso>` para ejecutar uno. Los scripts graban
 desde este modo, porque la ruta Gradle del módulo forma parte de la salida de KSP. Las ejecuciones con `-p`
 compilan y prueban el mismo código con rutas cortas, como `:app`.

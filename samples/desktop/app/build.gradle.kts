@@ -20,7 +20,7 @@ kore {
 dependencies {
     implementation(project(":samples:desktop:feature:notes"))
     implementation(project(":samples:desktop:feature:about"))
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     // El servidor de la app es de mentira: un MockEngine de Ktor que responde en memoria.
     implementation(libs.ktor.client.mock)

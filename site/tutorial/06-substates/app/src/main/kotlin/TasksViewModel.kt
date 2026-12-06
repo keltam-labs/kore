@@ -1,0 +1,93 @@
+package tutorial.tasks
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+import com.gucodero.kore.UiSubstate
+import com.gucodero.kore.handler.disableUiSubstate
+import kotlin.time.Duration.Companion.seconds
+
+data class Task(val id: Int, val title: String)
+data class TasksState(
+    val ready: Boolean = false,
+    val tasks: List<Task> = emptyList(),
+    val draft: String = "",
+) : UiState
+
+sealed interface TasksIntent : UiIntent {
+    data object Init : TasksIntent
+    data class Draft(val title: String) : TasksIntent
+    data object Add : TasksIntent
+    data class Edit(val task: Task) : TasksIntent
+    data class Save(val id: Int, val title: String) : TasksIntent
+    data class AskDelete(val task: Task) : TasksIntent
+    data class Delete(val id: Int) : TasksIntent
+}
+
+sealed interface TasksEffect : UiEffect {
+    data object FocusDraft : TasksEffect
+}
+
+data class ConfirmDelete(val task: Task) : UiSubstate
+data class EditTask(val task: Task) : UiSubstate
+data class Notice(val message: String) : UiSubstate
+
+@KoreModel
+class TasksViewModel(handle: SavedStateHandle) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
+    savedStateHandle = handle,
+    defaultUiState = { TasksState() },
+) {
+    private var nextId = 3
+
+    @Action(TasksIntent.Init::class)
+    fun initialize() {
+        setUiState { copy(ready = true, tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))) }
+    }
+
+    @Action(TasksIntent.Draft::class)
+    fun draft(intent: TasksIntent.Draft) {
+        setUiState { copy(draft = intent.title) }
+    }
+
+    @Action(TasksIntent.Add::class)
+    fun add() {
+        val title = uiState.draft.trim()
+        if (title.isNotEmpty()) {
+            val task = Task(nextId++, title)
+            setUiState { copy(tasks = tasks + task, draft = "") }
+            TasksEffect.FocusDraft.send()
+            Notice("Tarea agregada").enable(3.seconds)
+        }
+    }
+
+    @Action(TasksIntent.Edit::class)
+    fun edit(intent: TasksIntent.Edit) {
+        EditTask(intent.task).enableOrReplace()
+    }
+
+    @Action(TasksIntent.Save::class)
+    fun save(intent: TasksIntent.Save) {
+        val title = intent.title.trim()
+        if (title.isNotEmpty()) {
+            setUiState { copy(tasks = tasks.map { if (it.id == intent.id) it.copy(title = title) else it }) }
+            disableUiSubstate<EditTask>()
+            Notice("Tarea editada").enable(3.seconds)
+        }
+    }
+
+    @Action(TasksIntent.AskDelete::class)
+    fun askDelete(intent: TasksIntent.AskDelete) {
+        ConfirmDelete(intent.task).enableOrReplace()
+    }
+
+    @Action(TasksIntent.Delete::class)
+    fun delete(intent: TasksIntent.Delete) {
+        setUiState { copy(tasks = tasks.filterNot { it.id == intent.id }) }
+        disableUiSubstate<ConfirmDelete>()
+        Notice("Tarea borrada").enable(3.seconds)
+    }
+}

@@ -10,7 +10,7 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 |---|---|
 | 1. Esqueleto y Pages | Hecha (PR pendiente) |
 | 2. Guías y referencia | Hecha (PR pendiente) |
-| 3. Tutorial verificable y línea de tiempo | Pendiente |
+| 3. Tutorial verificable y línea de tiempo | Hecha (PR pendiente) |
 | 4. Pipeline, diagnósticos y publicación | Pendiente |
 
 La fase 1 deja la portada, el índice con los 13 pasos marcados como próximos y una muestra local en borrador.
@@ -183,16 +183,20 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    La fase termina cuando el build comprueba enlaces y anclas y la muestra se puede recorrer localmente.
 2. **Guías y referencia.** Escribir el contenido según el índice anterior. Revisar ejemplos, nombres de opciones,
    límites y migración contra el código y docs de Kore. Enlazar el catálogo de diagnósticos cuando esté listo.
-3. **Tutorial verificable y línea de tiempo.** El piloto implementa 01, 02, 12 y 13 con MDX, tests
+3. **Tutorial verificable y línea de tiempo.** Hecha (PR pendiente). El piloto implementó 01, 02, 12 y 13 con MDX, tests
    JVM, grabador, `record`, `verify` y `MviTimeline`. Los proyectos independientes usan un build compuesto
    y los mismos módulos también se incluyen bajo `:tutorial:<paso>` en la raíz con `-Pkore.tutorial=true`.
    El agregado `tutorialTest` reutiliza la sustitución de dependencias de Kore y es la fuente canónica de
    grabaciones y muestras. Gradle usa rutas distintas en los proyectos independientes y KSP incorpora esas rutas
    a los ids de módulo. Pages verifica antes de construir el sitio. La ejecución directa de Kotlin, KSP y
-   JUnit produjo las mismas grabaciones en dos corridas. Queda confirmar el wrapper en ambos modos y medir la
-   duración en CI con y sin caché.
-   Los pasos 03 a 11 siguen como «Próximamente». Se completarán a partir de las versiones del piloto, hasta
-   tener los 13 proyectos compilados, probados y con registros al día.
+   JUnit produjo las mismas grabaciones en dos corridas. Queda confirmar el wrapper en los proyectos independientes.
+   Los 13 pasos tienen proyecto, página y entrada en el manifiesto del grabador. Los pasos 03 a 11 pasan del
+   borrador y el foco a Compose, substates, recarga y señales, y después extraen las capas y sus registros de Koin.
+   El 09 añade una prueba del vencimiento del snackbar en el límite de tres segundos virtuales. El 11 deja la
+   pantalla y los ViewModels con el mismo código que el 12, que cambia la fuente remota a Ktorfit.
+   Se compilaron los 13 MDX con Satteri y se cotejaron 60 pares intent/acción de los pasos nuevos contra sus
+   tests narrativos. `npm run record` ejecutó Gradle y exportó las grabaciones y las muestras KSP de los pasos nuevos.
+   Queda verificar el sitio completo con las nuevas grabaciones y medir los tiempos de CI con y sin caché.
 4. **Pulido y publicación.** Añadir el pipeline y el explorador. Probar navegación, búsqueda, base, anclas, teclado,
    contraste, modo móvil y movimiento reducido en el sitio construido. Pablo habilita **GitHub Actions** en
    *Settings → Pages → Build and deployment*. Tras el despliegue de `main`, comprobar la portada, enlaces y un paso

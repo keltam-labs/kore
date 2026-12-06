@@ -1,0 +1,64 @@
+---
+title: Inyección
+description: Comparte el almacenamiento y resuelve la política de títulos con un qualifier.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '11-inyeccion';
+
+`TasksViewModel` recibe también `SaveTaskUC` desde Koin. Las resoluciones de las fuentes y el
+repositorio pueden crear instancias diferentes, así que la caché y el servidor en memoria necesitan
+un estado compartido.
+
+## Registra el ciclo de vida y el nombre
+
+`@Single` da una única instancia de `TaskStore` y otra de `MemoryTaskServer` por contenedor.
+`@Factory(name = "task-title")` registra el tipo de retorno de la función y crea una política por
+resolución. `@Named("task-title")` en el constructor de `SaveTaskUC` pide ese nombre.
+
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksData.kt" context={2} />
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+
+La prueba de integración carga `koreModules`, resuelve el ViewModel con su `SavedStateHandle` y usa
+el despacho que KSP conecta por medio del registro generado. En ese módulo, busca el registro
+`factory<TitlePolicy>` y el `get(named("task-title"))` que lo resuelve.
+
+<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c11_x002dinyeccion_capp.kt" mark={['factory<TitlePolicy>', 'get(named("task-title"))']} />
+
+<TutorialCode step={step} file="app/src/test/kotlin/InjectionTest.kt" mark={["koreModules", "named(\"task-title\")", "assertSame", "assertNotSame"]} />
+
+La [guía de capas e inyección](/kore/guias/capas/) describe las definiciones sin capa y los qualifiers.
+
+## Pruébalo
+
+Revisa `draft` y `add` para ver cómo se conserva el contrato al separar las dependencias. La prueba de inyección verifica además la normalización del título y la recarga de la lista desde el servidor compartido.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/11-inyeccion -Pkore.ios=false :app:test">
+  La prueba resuelve dos políticas por nombre, verifica que el almacén se comparte y comprueba un alta seguida de recarga mediante el ViewModel que crea Koin.
+</Checkpoint>
+
+<Quiz
+  question='¿Qué registro satisface el parámetro @Named("task-title") de SaveTaskUC?'
+  options={["La factory taskTitlePolicy registrada con ese nombre", "El singleton TaskStore", "Cualquier TitlePolicy elegida por orden de registro"]}
+  answer={0}
+  explanation="Koin usa el tipo TitlePolicy y el qualifier task-title para resolver el parámetro."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

@@ -19,7 +19,7 @@ kore {
 
 dependencies {
     implementation(project("${project.path.substringBeforeLast(':')}:tasks"))
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(libs.kotlin.test.junit)

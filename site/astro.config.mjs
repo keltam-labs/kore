@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const repo = 'https://github.com/gucodero/kore';
 
@@ -34,10 +35,7 @@ export default defineConfig({
 					label: 'Tutorial',
 					items: [
 						{ label: 'Qué vas a construir', slug: 'tutorial' },
-						{ slug: 'tutorial/01-instalacion' },
-						{ slug: 'tutorial/02-viewmodel' },
-						{ slug: 'tutorial/12-ktorfit' },
-						{ slug: 'tutorial/13-multimodulo' },
+						...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
 					],
 				},
 				{
