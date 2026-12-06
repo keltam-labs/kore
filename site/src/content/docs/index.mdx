@@ -85,9 +85,12 @@ fun CounterScreen() = Stateful<CounterViewModel> {
 }
 ```
 
+Lee [Conceptos MVI](/kore/guias/conceptos/) para seguir el mismo flujo en la demo de notas. La
+[guía de Compose](/kore/guias/compose/) explica cómo conectar la pantalla y crear una vista previa.
+
 ## Arranque rápido
 
-La configuración del plugin corresponde a **Kore 0.3.0**, la próxima versión indicada en el README. Para una app
+La configuración del plugin corresponde a **Kore 0.3.0**, la versión publicada. Para una app
 JVM necesitas Kotlin 2.5 o superior y JDK 17 o superior. Para usar la pantalla del ejemplo, parte de un proyecto
 Compose Desktop que ya configure Compose y Material 3.
 
@@ -126,3 +129,6 @@ fun main() {
     // Abre la ventana de Compose Desktop con CounterScreen().
 }
 ```
+
+Para separar una app en features, sigue [Multimódulo y plugin](/kore/guias/multimodulo/).
+Consulta [Artefactos y versiones](/kore/referencia/versiones/) para ver los requisitos de cada integración.

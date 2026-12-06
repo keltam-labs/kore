@@ -1,0 +1,40 @@
+---
+title: Señales entre pantallas
+description: 'Publica un aviso con AppSignal y conecta la reacción al ciclo de vida de un ViewModel.'
+---
+
+«Acerca de» reinicia las notas. Si el ViewModel de Notas sigue escuchando, puede recargar en cuanto acaba el
+reinicio, aunque el usuario ya haya vuelto a la lista. Ambas pantallas conocen la clave `NOTES_CHANGED`
+de la demo, cuyo valor es `"notes.changed"`.
+
+```kotlin title="AboutViewModel.kt"
+@Action(AboutUiIntent.ResetNotes::class)
+suspend fun resetNotes() {
+    status.reset()
+    AppSignal.send(NOTES_CHANGED)
+    // Un aviso que se cierra solo.
+    AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+    AboutUiIntent.Initialization.exec()
+}
+```
+
+Dentro del `init` de `NotesViewModel`, la reacción vuelve a usar la acción de recarga:
+
+```kotlin title="NotesViewModel.kt"
+onSignal(NOTES_CHANGED) { NotesUiIntent.Reload.exec() }
+```
+
+## Entrega y ciclo de vida
+
+`AppSignal.send` difunde por clave a quienes estén suscritos en ese momento. Si nadie escucha, la señal se
+descarta. Cada oyente la procesa en orden, de a una. Los eventos pendientes pueden acumularse sin límite
+si el oyente es lento. El bus permite enviar desde cualquier hilo y `onSignal` ejecuta el callback en el
+`viewModelScope`, que cancela la escucha al limpiar el ViewModel.
+
+La suscripción empieza cuando arranca su corrutina. Si publicas antes, el oyente todavía puede perder esa
+señal. Usa `send(key, data)` y `onSignal<T>(key)` para llevar datos y acuerda el tipo entre los extremos.
+Un error del listener, incluido un tipo incompatible, se reporta a `UncaughtIntentErrors` y la escucha sigue.
+
+Código de la demo en [AboutViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/about/src/main/kotlin/com/gucodero/kore/sample/about/AboutViewModel.kt) y [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt).
+
+Para comprobar una reacción asíncrona, consulta [Pruebas de ViewModel](/kore/guias/pruebas/).

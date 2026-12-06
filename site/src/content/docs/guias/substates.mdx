@@ -1,0 +1,83 @@
+---
+title: Substates
+description: 'Abre diálogos y hojas, encola avisos y deriva su visibilidad del estado.'
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+Un substate guarda los datos que un elemento necesita mientras está abierto. En la demo, el intent
+`RequestDelete` abre un diálogo que muestra el texto de la nota y ofrece cancelar o enviar `ConfirmDelete`.
+
+```kotlin title="NotesViewModel.kt"
+@Action(NotesUiIntent.RequestDelete::class)
+fun requestDelete(intent: NotesUiIntent.RequestDelete) {
+    NotesUiSubstate.ConfirmDelete(intent.note).enable()
+}
+
+@Action(NotesUiIntent.ConfirmDelete::class)
+suspend fun confirmDelete(intent: NotesUiIntent.ConfirmDelete) {
+    disableUiSubstate<NotesUiSubstate.ConfirmDelete>()
+    repository.delete(intent.note.id)
+    setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
+}
+```
+
+## Clase, reemplazo y duración
+
+`enable()` usa como clave la clase concreta del valor. Si esa clave ya está abierta, conserva el primer valor.
+Para cambiarlo sin cerrar el elemento, usa `enableOrReplace()`. Para elegir la clave explícitamente, llama a
+`enableUiSubstate` con su `KClass`. `disableUiSubstate<T>()` cierra la clave correspondiente.
+
+Con `enable(duration = …)` el runtime reemplaza el valor, reinicia su temporizador y cierra el substate al
+vencer el plazo. En «Acerca de», el aviso `ResetDone` se habilita durante dos segundos.
+
+## Renderizar un substate
+
+| Componente | Cuándo usarlo |
+|---|---|
+| `UiSubstateIsEnabled<T>` | Para dibujar contenido en línea mientras el valor exista. La demo lo usa para el aviso de error de carga. |
+| `DialogUiSubstate<T>` | Para abrir un diálogo, con contenido propio y acceso a `dismiss()`. |
+| `BottomSheetUiSubstate<T>` | Para mostrar una hoja inferior modal. |
+| `FlexModalUiSubstate<T>` | Para compartir contenido entre diálogo y hoja según el ancho disponible. El umbral por defecto es 600 dp. |
+| `ModalUiSubstate<T>` | Para componer tu propio modal con el valor activo y su cierre. |
+| `SnackbarHostUiSubstate` | Para declarar `SnackbarUiSubstate<T>` y mostrar su contenido en cola, de a uno. |
+
+```kotlin title="NotesScreen.kt"
+snackbarHost = {
+    SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
+        SnackbarUiSubstate<NotesUiSubstate.NoteAdded> { added ->
+            Snackbar(Modifier.padding(16.dp)) { Text("Nota agregada: ${added.text}") }
+        }
+    }
+},
+```
+
+El host consume el valor y deshabilita su clave al encolarlo. Su duración visible se configura en el host o en
+`SnackbarUiSubstate`, y el contenido puede llamar a `dismiss()` para pasar al siguiente aviso.
+
+## Derivados y globales
+
+```kotlin title="NotesViewModel.kt"
+deriveUiSubstate(NotesUiSubstate.LoadFailed::class) { state ->
+    (state.notes as? ResourceState.Error)?.let { NotesUiSubstate.LoadFailed(it.error) }
+}
+```
+
+La llamada va en el `init` del ViewModel. Se evalúa al declararla y al cambiar el estado. Un valor abre o
+actualiza el substate y `null` lo cierra. Para cerrar un derivado, cambia el estado que lo produce. Si llamas a
+`disableAllUiSubstates()`, Kore vuelve a aplicar los derivados.
+
+Para reutilizar una presentación, la raíz de la demo envuelve las pantallas en `GlobalUiSubstate` y declara
+un `DialogUiSubstate<ErrorNotice>` en su bloque `substates`. Cada `Stateful` monta esa declaración con
+su propio handler. Al llamar a `ErrorNotice(...).enable()`, el valor pertenece al ViewModel de esa pantalla.
+
+<Checkpoint>
+
+Abre «Borrar» en una nota y cancela. La nota sigue en la lista. Confirma el borrado en el siguiente intento
+y comprueba que el diálogo se cierra y la nota desaparece.
+
+</Checkpoint>
+
+Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt) y [AboutViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/about/src/main/kotlin/com/gucodero/kore/sample/about/AboutViewModel.kt) y [App.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/app/src/main/kotlin/com/gucodero/kore/sample/app/App.kt).
+
+Continúa con [Carga y errores](/kore/guias/carga-errores/).

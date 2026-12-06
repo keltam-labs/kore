@@ -1,0 +1,41 @@
+---
+title: Anotaciones
+description: 'Consulta el target Kotlin, la retención y el registro que indica cada anotación.'
+---
+
+Los targets y la retención de estas tablas son los que declaran las anotaciones de Kotlin. KSP aplica reglas
+adicionales, como exigir que una clase sea concreta o que una función sea de primer nivel.
+
+## Runtime y registro en Koin
+
+Estas anotaciones se importan desde `com.gucodero.kore`.
+
+| Anotación | Target | Retención | Para qué se usa |
+|---|---|---|---|
+| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. |
+| `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
+| `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
+| `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
+| `@LocalDS` | `CLASS` | `BINARY` | Registra una fuente local como factory. |
+| `@RemoteDS` | `CLASS` | `BINARY` | Registra una fuente remota como factory. |
+| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. |
+| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. |
+| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. |
+| `@Kore` | `CLASS` | `SOURCE` | Marca una entrada de app. Su lista explícita `modules` está obsoleta. |
+| `@KoreModule` | `CLASS` | `SOURCE` | Marca una entrada de feature en el modo anterior. Está obsoleta. |
+| `@KoreModuleHint` | `CLASS` | `BINARY` | Identifica una pista generada para el descubrimiento entre módulos. |
+| `@KoreManifest` | `CLASS` | `BINARY` | Identifica el manifiesto generado para una entrada de feature anotada. |
+| `@KoreInternalApi` | `CLASS`, `FUNCTION`, `PROPERTY` | `BINARY` | Marca API interna con opt-in, como `bindKoreIntents`. |
+
+## Ktorfit
+
+Estas anotaciones se importan desde `com.gucodero.kore.ktorfit`.
+
+| Anotación | Target | Retención | Para qué se usa |
+|---|---|---|---|
+| `@Api` | `CLASS` | `BINARY` | Registra una interfaz de Ktorfit o declara un alias sobre una clase de anotación. `ktorfit` selecciona la instancia. |
+| `@KtorfitInstance` | `FUNCTION` | `SOURCE` | Registra la función que retorna la instancia. `name` vacío identifica la instancia por defecto. |
+| `@KtorfitManifest` | `CLASS` | `BINARY` | Conserva los requisitos y las instancias de una feature con entrada anotada para su validación en la app. |
+
+Consulta las [reglas de validación](/kore/referencia/errores/) y la [guía de capas](/kore/guias/capas/).

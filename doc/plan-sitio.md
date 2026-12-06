@@ -9,7 +9,7 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 | Fase | Estado |
 |---|---|
 | 1. Esqueleto y Pages | Hecha (PR pendiente) |
-| 2. Guías y referencia | Pendiente |
+| 2. Guías y referencia | Hecha (PR pendiente) |
 | 3. Tutorial verificable y línea de tiempo | Pendiente |
 | 4. Pipeline, diagnósticos y publicación | Pendiente |
 
