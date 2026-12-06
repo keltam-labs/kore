@@ -1,9 +1,9 @@
 # Plan de la 0.3.0: multimódulo sin configuración
 
-La `0.3.0` es la segunda etapa de la [hoja de ruta](hoja-de-ruta.md). Hoy cada feature declara una clase
-`@KoreModule` y la app la lista en `@Kore(modules = …)`: dos pasos a mano por módulo, y si uno se olvida, el módulo de
-Koin de la feature no se carga. Además, configurar KSP en un módulo multiplataforma lleva varias líneas que se copian
-del README. Al terminar esta etapa, una feature no declara nada y la app solo se marca como app:
+La `0.3.0` es la segunda etapa de la [hoja de ruta](hoja-de-ruta.md). Hoy cada feature declara una clase `@KoreModule` y
+la app la lista en `@Kore(modules = …)`: dos pasos a mano por módulo, y si uno se olvida, el módulo de Koin de la
+feature no se carga. Además, configurar KSP en un módulo multiplataforma lleva varias líneas que se copian del README.
+Al terminar esta etapa, una feature no declara nada y la app solo se marca como app:
 
 ```kotlin
 // feature/notes/build.gradle.kts
