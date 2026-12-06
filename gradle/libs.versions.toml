@@ -9,6 +9,8 @@ kotlin = "2.5.0"
 ksp = "2.3.15"
 agp = "9.5.3"
 android-compileSdk = "37"
+# La versión menor del SDK (37.1): Compose Multiplatform 1.13 (androidx.compose 1.13) la pide para compilar.
+android-compileSdkMinor = "1"
 android-minSdk = "24"
 composeMultiplatform = "1.13.0"
 # Material 3 de Compose Multiplatform lleva su propia versión: la que trae la versión de composeMultiplatform.

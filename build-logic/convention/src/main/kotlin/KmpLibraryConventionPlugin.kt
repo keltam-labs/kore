@@ -31,7 +31,11 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 
             (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryExtension>("android") {
                 namespace = koreNamespace()
-                compileSdk = libs.versionOf("android-compileSdk").toInt()
+                compileSdk {
+                    version = release(libs.versionOf("android-compileSdk").toInt()) {
+                        minorApiLevel = libs.versionOf("android-compileSdkMinor").toInt()
+                    }
+                }
                 minSdk = libs.versionOf("android-minSdk").toInt()
                 // commonTest también corre en la JVM contra la variante Android de Kore y de lifecycle, la que usan
                 // los tests de host de quien usa la librería. Sin Robolectric, android.jar solo trae stubs que lanzan
