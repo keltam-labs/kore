@@ -1,6 +1,14 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/assets/isotipo-oscuro.svg">
+    <img src="doc/assets/isotipo.svg" alt="Kore" width="128">
+  </picture>
+</p>
+
 # Kore
 
-Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web).
+Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), en camino a ser uno de
+Clean Architecture: ver la [hoja de ruta](doc/hoja-de-ruta.md).
 
 El objetivo: que el ViewModel declare con `@Action` qué función atiende cada intent y que un procesador KSP escriba
 el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
@@ -18,6 +26,8 @@ La documentación:
 - [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
 - [Testear un ViewModel](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
+- [La hoja de ruta](doc/hoja-de-ruta.md): Clean Architecture con `@UseCase` y `@Repository` (el ciclo de vida
+  inferido y la estructura comprobada al compilar) y una CLI que genera módulos y pantallas.
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
@@ -319,4 +329,5 @@ ya subió. Hay dos salidas:
 
 ## Licencia
 
-[MIT](LICENSE).
+[MIT](LICENSE). El isotipo ([claro](doc/assets/isotipo.svg) y [oscuro](doc/assets/isotipo-oscuro.svg)) es parte del
+repo y tiene la misma licencia.

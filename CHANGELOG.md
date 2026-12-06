@@ -6,7 +6,7 @@ puede romper la API.
 
 ## [Sin publicar]
 
-## [0.1.0] - 2026-12-05
+## [0.1.0] - 2026-12-06
 
 La primera versión. Cinco artefactos con la misma versión, en el GitHub Packages de este repo, para Android, iOS
 (`iosArm64` e `iosSimulatorArm64`), Desktop (JVM) y Web (`js` y `wasmJs`).
