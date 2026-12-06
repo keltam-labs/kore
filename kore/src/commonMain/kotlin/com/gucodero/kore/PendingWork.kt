@@ -12,8 +12,10 @@ import kotlinx.coroutines.flow.update
  *
  * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar
  * (`awaitIdle` de kore-test).
+ *
+ * Solo lo crea Kore: fuera de la librería se obtiene de un [PendingWorkOwner], como un `KoreViewModel`.
  */
-public class PendingWork {
+public class PendingWork internal constructor() {
 
     private val count = MutableStateFlow(0)
 

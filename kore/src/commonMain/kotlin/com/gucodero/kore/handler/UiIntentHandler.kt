@@ -107,8 +107,9 @@ private class DefaultIntentHandler<I : UiIntent>(
 /**
  * Crea un [UiIntentHandler].
  *
- * @param pendingWork si se da, cuenta los intents en curso: cada uno desde que se envía hasta que termina su
- *   corrutina, con lo que lanzó dentro, o hasta que se descarta porque el scope se canceló.
+ * @param pendingWork si se da (el de un [com.gucodero.kore.PendingWorkOwner]), cuenta los intents en curso: cada uno
+ *   desde que se envía hasta que termina su corrutina, con lo que lanzó dentro, o hasta que se descarta porque el scope
+ *   se canceló.
  * @param dispatchers su `main` es donde lee la cola y ejecuta cada intent; por defecto, [KoreDispatchers.provider].
  */
 public fun <I : UiIntent> uiIntentHandler(

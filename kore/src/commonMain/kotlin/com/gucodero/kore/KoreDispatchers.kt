@@ -1,5 +1,6 @@
 package com.gucodero.kore
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -46,7 +47,9 @@ public object PlatformDispatchers : DispatcherProvider {
 public object KoreDispatchers {
     /**
      * El proveedor actual; por defecto, [PlatformDispatchers]. Lo leen `KoreViewModel` y `uiIntentHandler` al
-     * crearse; lo cambian `runKoreTest` de kore-test y los tests que instalan su propio proveedor.
+     * crearse; lo cambian `runKoreTest` de kore-test y los tests que instalan su propio proveedor. Es `@Volatile`
+     * porque el ViewModel puede construirse en un hilo distinto del que lo cambió.
      */
+    @Volatile
     public var provider: DispatcherProvider = PlatformDispatchers
 }
