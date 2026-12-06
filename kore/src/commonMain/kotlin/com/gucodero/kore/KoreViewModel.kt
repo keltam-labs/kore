@@ -66,9 +66,11 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     UiSubstateHandler by uiSubstateHandler(scope) {
 
     /**
-     * @param savedStateHandle donde se guarda el estado.
-     * @param defaultUiState el estado inicial, si [savedStateHandle] no tiene uno (puede leer los argumentos de la
-     *   navegación).
+     * El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él, así que un ViewModel nuevo
+     * empieza con [defaultUiState] y sin inicializar ([isInitialized]).
+     *
+     * @param savedStateHandle el que recibe el ViewModel; se lo pasa a [defaultUiState].
+     * @param defaultUiState el estado inicial; puede leer de [savedStateHandle] los argumentos de la navegación.
      */
     public constructor(
         savedStateHandle: SavedStateHandle,
