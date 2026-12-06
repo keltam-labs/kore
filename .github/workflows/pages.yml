@@ -26,12 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - name: Instalar la plataforma Android del catálogo
-        run: |
-          sdk=$(sed -n 's/^android-compileSdk = "\(.*\)"/\1/p' gradle/libs.versions.toml)
-          minor=$(sed -n 's/^android-compileSdkMinor = "\(.*\)"/\1/p' gradle/libs.versions.toml)
-          sdkmanager "platforms;android-$sdk.$minor"
+      # Como en ci.yml: el runner trae el SDK de Android y AGP baja la plataforma que falte al configurar la raíz.
       - uses: gradle/actions/setup-gradle@v5
       - uses: actions/setup-node@v7
         with:
