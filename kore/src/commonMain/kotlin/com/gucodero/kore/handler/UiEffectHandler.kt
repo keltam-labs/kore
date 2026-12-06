@@ -25,13 +25,16 @@ public interface UiEffectHandler<E : UiEffect> {
     /** Envía [effect]. */
     public fun sendUiEffect(effect: E)
 
-    /** Atiende cada efecto con [handle]; uno nuevo cancela al anterior que siga en curso. */
-    public suspend fun setOnUiEffect(handle: suspend (E) -> Unit)
+    /**
+     * Colecta los efectos y atiende cada uno con [handle]; uno nuevo cancela al anterior que siga en curso. Suspende
+     * mientras colecta: no vuelve hasta que se cancela quien la llamó.
+     */
+    public suspend fun collectUiEffects(handle: suspend (E) -> Unit)
 }
 
 /**
  * La implementación por defecto de [UiEffectHandler]: cada efecto se entrega una sola vez. El canal es privado: solo
- * se escribe con [sendUiEffect] y solo se lee con [setOnUiEffect], así que nadie de fuera puede cerrarlo.
+ * se escribe con [sendUiEffect] y solo se lee con [collectUiEffects], así que nadie de fuera puede cerrarlo.
  */
 private class DefaultEffectHandler<E : UiEffect> : UiEffectHandler<E> {
 
@@ -45,7 +48,7 @@ private class DefaultEffectHandler<E : UiEffect> : UiEffectHandler<E> {
         sendUiEffect(this)
     }
 
-    override suspend fun setOnUiEffect(handle: suspend (E) -> Unit) {
+    override suspend fun collectUiEffects(handle: suspend (E) -> Unit) {
         uiEffectChannel.receiveAsFlow().collectLatest {
             handle(it)
         }

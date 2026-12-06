@@ -89,7 +89,10 @@ class KoreTestTest {
 
         val error = assertFailsWith<AssertionError> { awaitIdle(viewModel, timeout = 50.milliseconds) }
 
-        assertEquals("ClockViewModel sigue con intents en curso después de esperar 50ms", error.message)
+        assertEquals(
+            "ClockViewModel sigue con intents en curso después de esperar 50ms (¿falta llamar a bindKoreIntents?)",
+            error.message,
+        )
     }
 
     @Test

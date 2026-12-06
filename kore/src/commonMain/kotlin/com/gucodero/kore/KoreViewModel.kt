@@ -21,8 +21,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * El ViewModel de Kore: estado ([UiState]), intents ([UiIntent]), efectos de un solo disparo ([UiEffect]),
@@ -45,10 +49,10 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * El constructor primario es privado para recibir ya creados el handler del estado, el [viewModelScope] y el
- * [pendingWork]: los handlers delegados se construyen antes que las propiedades, y el de substates necesita el scope
- * para sus temporizadores, el de intents el contador y los substates derivados ([deriveUiSubstate]) el handler del
- * estado. Los ViewModels usan el constructor público.
+ * El constructor primario es privado para recibir ya creados los handlers del estado y de los substates, el
+ * [viewModelScope] y el [pendingWork]: los handlers delegados se construyen antes que las propiedades, y el de
+ * substates necesita el scope para sus temporizadores, el de intents el contador y los substates derivados
+ * ([deriveUiSubstate]) los handlers del estado y de los substates. Los ViewModels usan el constructor público.
  *
  * ## Hilos
  *
@@ -58,7 +62,7 @@ import kotlin.reflect.KClass
  *
  * - enviar intents (`exec()`, [execUiIntent]);
  * - leer y observar: el estado ([uiState], [uiStateFlow]), los substates (`getUiSubstate`, `isUiSubstateEnabled`,
- *   `registerUiSubstate`), la carga ([isLoading], [isLoadingFlow]), los efectos ([setOnUiEffect]) y [pendingWork];
+ *   `observeUiSubstate`), la carga ([isLoading], [isLoadingFlow]), los efectos ([collectUiEffects]) y [pendingWork];
  * - usar `AppSignal` (`send`, `receive`, `onSignal`) y [UncaughtIntentErrors].
  *
  * Todo lo demás va en `main`: construir el ViewModel (con su `init`, donde se declaran los substates derivados),
@@ -73,19 +77,26 @@ import kotlin.reflect.KClass
  * val items = withContext(Dispatchers.Default) { parse(raw) }
  * setUiState { copy(items = items) }
  * ```
+ *
+ * ## Quién cambia el estado
+ *
+ * El estado lo cambian las acciones del ViewModel. [setUiState], [compareAndSetUiState] y [updateUiState] quedan
+ * públicos por la delegación en [UiStateHandler], y son parte del contrato: sirven para que un test o una preview
+ * preparen el estado que necesitan. La pantalla no los llama: lee el estado y manda intents.
  */
 public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> private constructor(
     private val stateHandler: UiStateHandler<S>,
     private val scope: CoroutineScope,
     pendingWork: PendingWork,
     dispatchers: DispatcherProvider,
+    private val substateHandler: UiSubstateHandler = uiSubstateHandler(scope),
 ) : ViewModel(scope),
     PendingWorkOwner,
     UiStateHandler<S> by stateHandler,
     UiIntentHandler<I> by uiIntentHandler(pendingWork, dispatchers),
     UiEffectHandler<E> by uiEffectHandler(),
     LoaderHandler by loaderHandler(),
-    UiSubstateHandler by uiSubstateHandler(scope) {
+    UiSubstateHandler by substateHandler {
 
     /**
      * El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él, así que un ViewModel nuevo
@@ -135,16 +146,6 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     protected val viewModelScope: CoroutineScope = scope
 
-    override fun onCleared() {
-        viewModelScope.cancel()
-        super.onCleared()
-    }
-
-    init {
-        @OptIn(KoreInternalApi::class)
-        initialize(viewModelScope, ::handleIntent)
-    }
-
     /**
      * El `when` que genera Kore para el [KoreModel]. Es un `CompletableDeferred` y no una variable porque el módulo
      * de Koin lo conecta justo después del constructor: un intent que llegue antes (desde un `init`, por ejemplo)
@@ -153,10 +154,26 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private val koreIntentDispatcher = CompletableDeferred<suspend (I) -> Unit>()
 
     /**
+     * Si ya se programó el aviso de intents sin conectar ([warnIfNeverBound]). Es un `MutableStateFlow` por su
+     * `compareAndSet` atómico: el aviso se programa una sola vez por ViewModel.
+     */
+    private val unboundWarningScheduled = MutableStateFlow(false)
+
+    // Va después de todas las propiedades: con un dispatcher inmediato, el lector de intents arranca aquí mismo y lee
+    // las de arriba.
+    init {
+        @OptIn(KoreInternalApi::class)
+        initialize(viewModelScope, ::handleIntent)
+    }
+
+    /**
      * Conecta el despacho de intents. Lo llama el módulo de Koin que genera Kore al crear un [KoreModel], antes de
      * que la pantalla mande el primer intent. Un test que construye el ViewModel a mano lo llama con el despacho
      * generado (`dispatch<ViewModel>Intent`). Solo se conecta una vez. Por eso pide `@OptIn(KoreInternalApi::class)`:
      * la pantalla no lo llama.
+     *
+     * Si llega un intent y a los 5 segundos nadie lo llamó, Kore lo avisa una vez en [UncaughtIntentErrors] con un
+     * [IllegalStateException]; los intents siguen esperando a que se conecte.
      */
     @KoreInternalApi
     public fun bindKoreIntents(dispatcher: suspend (I) -> Unit) {
@@ -164,42 +181,76 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         koreIntentDispatcher.complete(dispatcher)
     }
 
-    /** Atiende un intent con el despacho conectado; si todavía no se conectó, espera a que se conecte. */
+    /**
+     * Atiende un intent con el despacho conectado; si todavía no se conectó, espera a que se conecte y programa el
+     * aviso por si nunca se conecta ([warnIfNeverBound]).
+     */
     private suspend fun handleIntent(intent: I) {
+        if (!koreIntentDispatcher.isCompleted) warnIfNeverBound()
         koreIntentDispatcher.await()(intent)
     }
 
     /**
-     * Habilita este substate. Sin [timeMillis], si ya está habilitado conserva su valor. Con [timeMillis], toma este
-     * valor aunque ya esté habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
-     * [UiSubstateHandler.enableUiSubstate]).
+     * Avisa en [UncaughtIntentErrors], una sola vez, si el despacho sigue sin conectar después de
+     * [UNBOUND_INTENTS_WARNING_DELAY]: sin el aviso, un ViewModel creado fuera del módulo de Koin generado (o un test
+     * que no llama a [bindKoreIntents]) deja sus intents esperando para siempre sin rastro. No avisa enseguida porque
+     * un intent enviado desde el `init` llega antes de que el módulo conecte el despacho. Espera en el
+     * [viewModelScope], así que no cuenta en [pendingWork] y en un test corre con el reloj del test.
      */
-    public inline fun <reified T : UiSubstate> T.enable(timeMillis: Long? = null) {
-        if (timeMillis == null) {
-            enableUiSubstate(T::class, this)
+    private fun warnIfNeverBound() {
+        if (!unboundWarningScheduled.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            val bound = withTimeoutOrNull(UNBOUND_INTENTS_WARNING_DELAY) { koreIntentDispatcher.await() }
+            if (bound == null) {
+                UncaughtIntentErrors.report(
+                    IllegalStateException(
+                        "${this@KoreViewModel::class.simpleName} recibe intents y nadie llamó a bindKoreIntents: " +
+                            "esperan sin atenderse hasta que se conecte el despacho",
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Habilita este substate en el slot de su clase: la del valor, no la del tipo con que se declaró. Un valor
+     * declarado con su supertipo sellado (`val hoja: SessionUiSubstate = SessionUiSubstate.ConfirmClose`) cae en el
+     * slot de `ConfirmClose`, el que lee la pantalla con `observeUiSubstate`. Para habilitarlo en el slot de un
+     * supertipo está [enableUiSubstate] con su `KClass`.
+     *
+     * Sin [duration], si ya está habilitado conserva su valor. Con [duration], toma este valor aunque ya esté
+     * habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
+     * [UiSubstateHandler.enableUiSubstate]). Se deshabilita con `disableUiSubstate<T>()`, que no pide un valor.
+     */
+    public fun UiSubstate.enable(duration: Duration? = null) {
+        if (duration == null) {
+            enableUiSubstate(slotClass, this)
         } else {
-            enableUiSubstate(T::class, this, timeMillis = timeMillis)
+            enableUiSubstate(slotClass, this, duration = duration)
         }
     }
 
     /**
      * Habilita este substate o, si ya está habilitado, lo reemplaza por este valor sin cerrarlo: para una hoja que
-     * muestra un estado que cambia mientras está abierta ([enable] conserva el primer valor).
+     * muestra un estado que cambia mientras está abierta ([enable] conserva el primer valor). Usa el slot de la clase
+     * del valor, como [enable].
      */
-    public inline fun <reified T : UiSubstate> T.enableOrReplace() {
-        replaceUiSubstate(T::class, this)
+    public fun UiSubstate.enableOrReplace() {
+        replaceUiSubstate(slotClass, this)
     }
 
-    /** Deshabilita el substate de este tipo. */
-    public inline fun <reified T : UiSubstate> T.disable() {
-        disableUiSubstate(T::class)
-    }
+    /** El slot de este substate: la clase del valor. El cast no falla porque el valor es de su propia clase. */
+    @Suppress("UNCHECKED_CAST")
+    private val UiSubstate.slotClass: KClass<UiSubstate>
+        get() = this::class as KClass<UiSubstate>
 
     /**
      * Deriva el substate [kClass] del estado: [derive] dice con qué valor queda habilitado en cada estado, o `null`
      * si queda deshabilitado. Se evalúa al declararlo y con cada cambio del estado, y habilita o reemplaza el valor
      * sin cerrarlo, así que una hoja abierta sigue abierta y se dibuja con lo nuevo. Es para un substate que solo
-     * refleja el estado: nadie lo habilita a mano, y quien lo cierra cambia el estado que lo deriva.
+     * refleja el estado: nadie lo habilita a mano, y quien lo cierra cambia el estado que lo deriva. Por eso
+     * [disableAllUiSubstates] no lo deja cerrado: cierra todos y vuelve a derivarlo, así que queda como lo pide el
+     * estado.
      *
      * Se declara en el `init` del ViewModel. Si [derive] lee algo fuera del estado (otro substate), quien lo cambia
      * llama a [deriveUiSubstates].
@@ -218,6 +269,15 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         if (derivedUiSubstates.isEmpty()) return
         val state = uiState
         derivedUiSubstates.forEach { apply -> apply(state) }
+    }
+
+    /**
+     * Como el del handler, y después vuelve a derivar los substates derivados ([deriveUiSubstate]): cerrar todo cierra
+     * los que se habilitan a mano, pero un substate derivado queda como lo pide el estado, que no cambió.
+     */
+    override fun disableAllUiSubstates() {
+        substateHandler.disableAllUiSubstates()
+        deriveUiSubstates()
     }
 
     /**
@@ -261,6 +321,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     public fun <T : UiState> UiStateHandler<T>.setUiState(reduce: T.() -> T): Unit = updateUiState(reduce)
 }
+
+/** Cuánto espera un intent a que se conecte el despacho antes de que Kore avise que nadie lo conectó. */
+private val UNBOUND_INTENTS_WARNING_DELAY = 5.seconds
 
 /** El scope del ViewModel, en el `main` de [dispatchers]. */
 private fun newViewModelScope(dispatchers: DispatcherProvider): CoroutineScope = CoroutineScope(

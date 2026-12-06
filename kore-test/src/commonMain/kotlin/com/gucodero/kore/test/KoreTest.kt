@@ -70,7 +70,8 @@ public fun runKoreTest(testBody: suspend TestScope.() -> Unit): TestResult = run
 /**
  * Espera a que [owner] (un `KoreViewModel`) no tenga intents en curso ([PendingWork]): cada intent cuenta desde que
  * se envía hasta que termina su corrutina, con lo que lanzó dentro. Si al pasar [timeout] sigue con trabajo, falla
- * con un `AssertionError` que lo dice.
+ * con un `AssertionError` que lo dice y sugiere la causa más común: un ViewModel construido a mano sin
+ * `bindKoreIntents`, cuyos intents esperan sin atenderse.
  *
  * Si ya está ocioso, vuelve sin suspender. Si no, espera con el reloj real, porque el intent puede estar esperando a
  * otro hilo (un `withContext(Dispatchers.Default)`) y con el reloj del test el plazo vencería enseguida. Mientras
@@ -83,7 +84,10 @@ public suspend fun awaitIdle(owner: PendingWorkOwner, timeout: Duration = DEFAUL
         withTimeoutOrNull(timeout) { owner.pendingWork.awaitIdle() }
     }
     if (idle == null) {
-        throw AssertionError("${owner::class.simpleName} sigue con intents en curso después de esperar $timeout")
+        throw AssertionError(
+            "${owner::class.simpleName} sigue con intents en curso después de esperar $timeout " +
+                "(¿falta llamar a bindKoreIntents?)",
+        )
     }
 }
 

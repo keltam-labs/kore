@@ -1,7 +1,11 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
@@ -23,8 +27,8 @@ import kotlin.time.Duration
 
 /**
  * El scope de [KoreViewModel] es el `viewModelScope` de androidx: lo que lanza un helper fuera de la clase
- * (`singleJobHandler()`, `onSignal()`) muere con el ViewModel, y un error que nadie atrapa llega a
- * [UncaughtIntentErrors].
+ * (`singleJobHandler()`, `onSignal()`) muere con el ViewModel, también cuando lo limpia su `ViewModelStore`, y un
+ * error que nadie atrapa llega a [UncaughtIntentErrors].
  */
 class ViewModelScopeTest {
 
@@ -38,6 +42,22 @@ class ViewModelScopeTest {
         viewModel.singleJobHandler().invoke(duration = Duration.INFINITE) { debounced += "corrió" }
 
         viewModel.viewModelScope.cancel()
+
+        assertFalse(job.isActive)
+        assertFalse(viewModel.viewModelScope.isActive)
+        assertEquals(emptyList(), debounced)
+    }
+
+    @Test
+    fun givenViewModelInStore_whenStoreCleared_thenViewModelScopeIsCancelled() = runKoreTest {
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { ProbeViewModel() } }
+        val viewModel = ViewModelProvider.create(store, factory)[ProbeViewModel::class]
+        val job = viewModel.viewModelScope.launch { awaitCancellation() }
+        val debounced = mutableListOf<String>()
+        viewModel.singleJobHandler().invoke(duration = Duration.INFINITE) { debounced += "corrió" }
+
+        store.clear()
 
         assertFalse(job.isActive)
         assertFalse(viewModel.viewModelScope.isActive)
