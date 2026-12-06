@@ -12,8 +12,8 @@ description: 'Declara el contrato, conecta intents con acciones y controla el tr
 Declara los intents en una raíz sellada. Cada intent concreto queda cubierto por una sola acción, directamente
 o a través de un subtipo sellado que lo contiene. Una `@Action` es una función miembro pública, sin genéricos
 ni receptor de extensión. Puede suspender. Puede recibir el intent o prescindir del parámetro. Si atiende varios
-intents con un parámetro, usa un supertipo común válido. Por ejemplo, `load()` atiende tanto a
-`Initialization` como a `Reload`.
+intents con un parámetro, el tipo del parámetro debe ser un supertipo común de esos intents.
+`load()` atiende tanto a `Initialization` como a `Reload` y elige la variante sin parámetro.
 
 ## Reducir el estado y esperar al último gesto
 

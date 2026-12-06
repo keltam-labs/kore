@@ -19,7 +19,7 @@ kore {
 | Opción | Efecto | Argumento KSP |
 |---|---|---|
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` en apps. En otros módulos omite la clave. |
-| `compose()` | Agrega `kore-compose` a las dependencias de ejecución del módulo. Configura Compose por separado. | Ninguno. |
+| `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
 | `testing()` | Agrega `kore-test` a las dependencias de test. | Ninguno. |
 | `ktorfit()` | Agrega `kore-ktorfit` y el procesador `ktorfit-ksp`. | Ninguno. |
 | `packageName.set("…")` | Define el paquete para `koreModules` cuando la app carece de `@Kore`. Un valor vacío da paso al namespace de Android y luego al `group` de Gradle. | `kore.package` con el paquete resuelto o una cadena vacía en módulos sin paquete. |

@@ -23,8 +23,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.withTimeout
 
 /** El ViewModel con `kore-test`, un repositorio en memoria y el despacho que genera Kore. */
 class NotesViewModelTest {
@@ -54,6 +58,88 @@ class NotesViewModelTest {
 
         assertTrue(viewModel.uiState.notes.isError())
         assertEquals(NotesUiSubstate.LoadFailed("No se pudieron cargar las notas"), viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>())
+    }
+
+    @Test
+    fun givenOverlappingLoads_whenCompletedInEitherOrder_thenOnlyLatestUpdatesStateAndLoading() = runKoreTest {
+        val oldNotes = listOf(Note(1, "Nota anterior"))
+        val newNotes = listOf(Note(2, "Nota nueva"))
+
+        for (newerFinishesFirst in listOf(true, false)) {
+            val older = CompletableDeferred<List<Note>>()
+            val newer = CompletableDeferred<List<Note>>()
+            val requests = listOf(older, newer).iterator()
+            val repository = object : NotesRepository by FakeNotesRepository() {
+                override suspend fun notes(): List<Note> = requests.next().await()
+            }
+            val viewModel = viewModel(repository)
+
+            viewModel.execUiIntent(NotesUiIntent.Initialization)
+            runCurrent()
+            viewModel.execUiIntent(NotesUiIntent.Reload)
+            runCurrent()
+            assertTrue(viewModel.isLoading)
+
+            if (newerFinishesFirst) {
+                newer.complete(newNotes)
+                runCurrent()
+                assertEquals(successResource(newNotes), viewModel.uiState.notes)
+                assertEquals(false, viewModel.isLoading)
+                older.complete(oldNotes)
+            } else {
+                older.complete(oldNotes)
+                runCurrent()
+                assertTrue(viewModel.uiState.notes is ResourceState.Loading)
+                assertTrue(viewModel.isLoading)
+                newer.complete(newNotes)
+            }
+
+            awaitIdle(viewModel)
+            assertEquals(successResource(newNotes), viewModel.uiState.notes)
+            assertEquals(false, viewModel.isLoading)
+        }
+    }
+
+    @Test
+    fun givenLoadTimeout_whenRetried_thenClosesLoadFailedAndLoadsNotes() = runKoreTest {
+        val notes = listOf(Note(1, "Nota recuperada"))
+        val retry = CompletableDeferred<List<Note>>()
+        val repository = object : NotesRepository by FakeNotesRepository() {
+            private var firstLoad = true
+
+            override suspend fun notes(): List<Note> {
+                if (firstLoad) {
+                    firstLoad = false
+                    withTimeout(100.milliseconds) { awaitCancellation() }
+                }
+                return retry.await()
+            }
+        }
+        val viewModel = viewModel(repository)
+
+        viewModel.execUiIntent(NotesUiIntent.Initialization)
+        advanceTimeBy(100.milliseconds)
+        runCurrent()
+        awaitIdle(viewModel)
+
+        val failed = viewModel.uiState.notes
+        assertTrue(failed is ResourceState.Error && failed.cause is TimeoutCancellationException)
+        assertEquals(
+            NotesUiSubstate.LoadFailed("No se pudieron cargar las notas"),
+            viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>(),
+        )
+        assertEquals(false, viewModel.isLoading)
+
+        viewModel.execUiIntent(NotesUiIntent.Reload)
+        runCurrent()
+        assertNull(viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>())
+        assertTrue(viewModel.isLoading)
+
+        retry.complete(notes)
+        awaitIdle(viewModel)
+        assertEquals(successResource(notes), viewModel.uiState.notes)
+        assertNull(viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>())
+        assertEquals(false, viewModel.isLoading)
     }
 
     @Test
