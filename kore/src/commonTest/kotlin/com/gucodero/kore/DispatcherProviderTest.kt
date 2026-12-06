@@ -31,8 +31,8 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * El [DispatcherProvider] es la única fuente del dispatcher del ViewModel: con solo instalarlo en
  * [KoreDispatchers.provider], sin `Dispatchers.setMain`, el `viewModelScope` y lo que corre en él (los substates
- * temporizados, `singleJobHandler()`) usan el dispatcher del test. En escritorio no hay `Dispatchers.Main`, así que
- * cualquier uso de él haría fallar estos tests.
+ * temporizados, `singleJobHandler()`) usan el dispatcher del test. Cada test comprueba el dispatcher o el reloj con
+ * que corrió la corrutina, así que detecta un uso de `Dispatchers.Main` aunque la plataforma lo tenga.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DispatcherProviderTest {

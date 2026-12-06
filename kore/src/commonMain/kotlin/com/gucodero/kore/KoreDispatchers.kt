@@ -26,6 +26,9 @@ public interface DispatcherProvider {
 /**
  * Los dispatchers de la plataforma: `main` es `Dispatchers.Main.immediate`, o `Dispatchers.Main` donde la plataforma
  * no tiene despacho inmediato. Se leen al usarse, no al crearse, así que siguen a `Dispatchers.setMain`.
+ *
+ * En escritorio, Kore trae `kotlinx-coroutines-swing` en tiempo de ejecución: `Dispatchers.Main` es el hilo de eventos
+ * de Swing, el mismo de Compose Desktop.
  */
 public object PlatformDispatchers : DispatcherProvider {
     override val main: CoroutineDispatcher
