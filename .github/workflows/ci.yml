@@ -16,17 +16,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Ningún paso escribe en el repo: la caché de actions/cache y de setup-gradle usa el token de runtime de Actions, no
+# este. Así los permisos no dependen del ajuste por defecto del repo.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      # v5 y no v6: desde v6 la caché de setup-gradle es un componente propietario con sus propios términos de uso.
+      # Pasar a v6 es aceptarlos; dependabot.yml no propone ese salto.
+      - uses: gradle/actions/setup-gradle@v5
       # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
@@ -54,6 +61,17 @@ jobs:
             done
           done
           exit "$fallo"
+      # Un fallo propio del runner (navegador headless, simulador de iOS) solo deja la consola: los reportes HTML y
+      # los XML de los tests quedan como artefacto. El nombre lleva el job para que no choquen.
+      - name: Subir los reportes de tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-tests-${{ github.job }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 7
 
   build-macos:
     runs-on: macos-latest
@@ -61,12 +79,12 @@ jobs:
     # menos.
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       # Kotlin/Native guarda el compilador y su toolchain (LLVM, sysroots) en ~/.konan, fuera de lo que cachea
       # setup-gradle. Dependen de la versión de Kotlin y no del resto del catálogo, así que la clave lleva solo esa
       # versión. Sin restore-keys: restaurar la de otra versión y guardarla con la nueva arrastraría las dos.
@@ -79,9 +97,19 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       # kore.ios=true explícito: si gradle.properties quedara con false, este job dejaría de probar iOS en verde.
       - run: ./gradlew build -Pkore.ios=true --console=plain
+      # Como en el job build, los reportes de tests quedan como artefacto si algo falla.
+      - name: Subir los reportes de tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-tests-${{ github.job }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 7

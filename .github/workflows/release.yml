@@ -12,16 +12,25 @@ permissions:
   contents: read
   packages: write
 
+# Un release a la vez y sin cancelar el que corre: cortarlo a mitad de la subida dejaría la versión publicada a medias
+# (por ejemplo, si se borra un tag y se vuelve a empujar mientras corre). GitHub deja uno solo en espera: si llega un
+# tercero, el que esperaba se cancela y hay que relanzarlo.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       # Historia completa: el checkout por defecto baja solo el commit del tag y sin origin/main no hay con qué
-      # comparar.
-      - uses: actions/checkout@v4
+      # comparar. Sin credenciales guardadas: git merge-base trabaja sobre las referencias locales y ningún paso
+      # posterior usa git contra GitHub, así que el token del checkout no queda en disco mientras corre Gradle.
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       # El glob v*.*.* también deja pasar v1.2.3.4, vx.y.z o v1.0.0-rc1, y la versión sale del nombre del tag.
       - name: Validar el tag
         run: |
@@ -37,11 +46,28 @@ jobs:
             echo "::error::El tag $GITHUB_REF_NAME apunta a un commit que no está en main"
             exit 1
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      # v5 y no v6: ver el comentario de setup-gradle en ci.yml.
+      - uses: gradle/actions/setup-gradle@v5
+      # La misma caché de ~/.konan que el job build-macos de ci.yml, con la misma clave: el run del tag restaura la
+      # que guardó main y no vuelve a bajar Kotlin/Native. Si la clave cambia en un lado, cambia en el otro. Solo
+      # lee: una caché guardada desde un tag solo la ve ese tag, así que guardarla no le sirve a nadie.
+      - name: Leer la versión de Kotlin
+        id: kotlin
+        run: |
+          version=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [[ -z "$version" ]]; then
+            echo "::error::No encontré la versión de Kotlin en gradle/libs.versions.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       # Compilar, probar y armar las publicaciones (POM y metadatos) va en una invocación aparte de la subida: con
       # org.gradle.parallel, en una sola invocación un módulo puede subir su versión mientras los tests de otro
       # todavía corren y después fallan. GitHub Packages no deja volver a subir una versión, así que nada sube
@@ -56,3 +82,13 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew publish -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
+      # Los reportes de tests quedan como artefacto si algo falla, como en los jobs de ci.yml.
+      - name: Subir los reportes de tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-tests-${{ github.job }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 7
