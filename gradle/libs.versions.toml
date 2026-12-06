@@ -18,7 +18,7 @@ kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktorfit = "2.7.5"
 # La de Ktor que trae ktorfit-lib: solo para el motor de prueba de fixtures/app. Se sube junto con Ktorfit.
-ktor = "3.5.0"
+ktor = "3.6.2"
 kotlinpoet = "2.4.0"
 # Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los
 # tests; Gradle usa la mayor de las dos versiones de KSP): se sube junto con Kotlin y KSP.
