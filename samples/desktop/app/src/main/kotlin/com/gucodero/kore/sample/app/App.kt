@@ -15,22 +15,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.Kore
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.GlobalUiSubstate
+import com.gucodero.kore.sample.about.AboutScreen
 import com.gucodero.kore.sample.notes.ErrorNotice
-import com.gucodero.kore.sample.notes.NotesKore
 import com.gucodero.kore.sample.notes.NotesScreen
-
-/** El punto de entrada de Kore en la app: `AppKore().koinModules` trae el suyo y el de [NotesKore]. */
-@Kore(modules = [NotesKore::class])
-internal class AppKore
 
 private enum class Screen { Notes, About }
 
 /**
  * La raíz de la UI: el tema, los substates globales (el diálogo de [ErrorNotice], que cualquier pantalla puede
- * mostrar) y la navegación, que sigue los efectos de cada pantalla.
+ * mostrar) y la navegación entre las pantallas.
  */
 @Composable
 internal fun App() = MaterialTheme {

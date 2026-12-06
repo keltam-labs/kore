@@ -35,4 +35,9 @@ include(
 include(":fixtures:feature", ":fixtures:app")
 
 // La app de ejemplo, de escritorio; no se publica (samples/desktop/README.md).
-include(":samples:desktop:notes", ":samples:desktop:app")
+include(
+    ":samples:desktop:core:network",
+    ":samples:desktop:feature:notes",
+    ":samples:desktop:feature:about",
+    ":samples:desktop:app",
+)

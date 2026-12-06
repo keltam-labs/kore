@@ -11,6 +11,8 @@ abstract class KoreExtension {
         private set
     internal var withKtorfit = false
         private set
+    internal var withTesting = false
+        private set
     internal val excludedIds = linkedSetOf<String>()
 
     fun app() {
@@ -27,5 +29,9 @@ abstract class KoreExtension {
 
     fun ktorfit() {
         withKtorfit = true
+    }
+
+    fun testing() {
+        withTesting = true
     }
 }

@@ -9,24 +9,37 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.gucodero.kore.sample.about.AboutViewModel
+import com.gucodero.kore.sample.notes.NotesViewModel
+import com.gucodero.kore.sample.notes.data.NotesRemoteDS
+import com.gucodero.kore.sample.notes.domain.AddNoteUC
+import com.gucodero.kore.sample.notes.domain.NotesRepository
+import io.ktor.client.HttpClient
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.parameter.parametersOf
 
 /**
- * La app entera, como corre: Koin con el registro que genera Kore, el servidor de mentira sin demora y las dos
+ * La app entera, como corre: Koin con el registro que genera Kore, el servidor de mentira con demora controlada y las dos
  * pantallas. Los ViewModels viven en el hilo principal de verdad, así que cada paso espera a que la UI muestre su
  * resultado.
  */
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
 
-    @BeforeTest
-    fun setUp() {
-        startKoin { modules(AppKore().koinModules + serverModule(FakeServer(latency = Duration.ZERO))) }
+    private lateinit var koin: Koin
+
+    private fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)) {
+        koin = startKoin { modules(koreModules + serverModule(server)) }.koin
     }
 
     @AfterTest
@@ -35,7 +48,23 @@ class AppTest {
     }
 
     @Test
+    fun givenDiscoveredModules_whenResolvingDependencies_thenBothFeaturesAndNetworkAreLoaded() = runComposeUiTest {
+        startApp()
+        runOnUiThread {
+            assertNotNull(koin.getOrNull<HttpClient>())
+            assertNotNull(koin.getOrNull<NotesRemoteDS>())
+            assertNotNull(koin.getOrNull<NotesRepository>())
+            assertNotNull(koin.getOrNull<AddNoteUC>())
+
+            // Compose entrega este parámetro al crear un ViewModel. Aquí lo damos al pedirlo directamente.
+            koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }.viewModelScope.cancel()
+            koin.get<AboutViewModel> { parametersOf(SavedStateHandle()) }.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun givenApp_whenUsingNotesAndAbout_thenEveryFlowWorks() = runComposeUiTest {
+        startApp()
         setContent { App() }
 
         // Carga: OnInit envía la inicialización y la lista llega del servidor.
@@ -71,6 +100,38 @@ class AppTest {
         onNodeWithText("← Volver").performClick()
         awaitText("Comprar pan")
         awaitGone("Regar las plantas")
+    }
+
+    @Test
+    fun givenPendingReset_whenReturningToNotes_thenNotesReloadAfterReset() = runComposeUiTest {
+        val resetRequested = CompletableDeferred<Unit>()
+        val allowReset = CompletableDeferred<Unit>()
+        val server = FakeServer(latency = Duration.ZERO) {
+            resetRequested.complete(Unit)
+            allowReset.await()
+        }
+        startApp(server)
+        try {
+            setContent { App() }
+            awaitText("Comprar pan")
+            onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("Regar las plantas")
+            onNodeWithText("Agregar").performClick()
+            awaitText("Regar las plantas")
+
+            onNodeWithText("Acerca de").performClick()
+            awaitText("Servidor de prueba · 4 notas")
+            onNodeWithText("Reiniciar las notas").performClick()
+            waitUntil(timeoutMillis = 5_000) { resetRequested.isCompleted }
+            onNodeWithText("← Volver").performClick()
+            awaitGone("Reiniciar las notas")
+            awaitText("Regar las plantas")
+
+            allowReset.complete(Unit)
+            awaitGone("Regar las plantas")
+            awaitText("Comprar pan")
+        } finally {
+            allowReset.complete(Unit)
+        }
     }
 
     private fun ComposeUiTest.awaitText(text: String) =
