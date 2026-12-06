@@ -1,21 +1,50 @@
 package com.gucodero.kore.compiler.resolver
 
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.KSAnnotation
 import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.KoreManifestSpec
+import com.gucodero.kore.compiler.model.KtorfitManifestSpec
+import com.gucodero.kore.compiler.model.KtorfitRequirement
 import com.squareup.kotlinpoet.ClassName
 
-/**
- * Lee del classpath el manifiesto de un `@KoreModule` que lista la app. Devuelve null si no existe: su módulo Gradle
- * no es una dependencia de la app, no corre Kore, o la clase listada no es un `@KoreModule`.
- */
+/** Lo que la app lee del manifiesto de una feature. */
+internal sealed interface ManifestLookup {
+    /** El manifiesto, con sus instancias de Ktorfit si las tiene. */
+    data class Found(val manifest: KoreManifestSpec) : ManifestLookup
+
+    /** No está: su módulo Gradle no es una dependencia de la app, no corre Kore, o la clase no es un `@KoreModule`. */
+    data object Missing : ManifestLookup
+
+    /** La feature usa `kore-ktorfit`, pero la app no lo tiene y no puede leer su `@KtorfitManifest`. */
+    data object KtorfitUnreadable : ManifestLookup
+}
+
+/** Lee del classpath el manifiesto de un `@KoreModule` que lista la app. */
 internal object ManifestResolver {
 
-    fun resolve(resolver: Resolver, module: ClassName): KoreManifestSpec? {
+    fun resolve(resolver: Resolver, module: ClassName): ManifestLookup {
         val manifestClass = KoreManifestSpec.manifestClassOf(module)
         val declaration = resolver.getClassDeclarationByName(resolver.getKSNameFromString(manifestClass.canonicalName))
-            ?: return null
-        declaration.findAnnotation(KoreNames.KORE_MANIFEST) ?: return null
-        return KoreManifestSpec(module = module)
+            ?: return ManifestLookup.Missing
+        declaration.findAnnotation(KoreNames.KORE_MANIFEST) ?: return ManifestLookup.Missing
+
+        val ktorfitShortName = KoreNames.KTORFIT_MANIFEST_CLASS.simpleName
+        val ktorfitAnnotation = declaration.annotations.firstOrNull { it.shortName.asString() == ktorfitShortName }
+            ?: return ManifestLookup.Found(KoreManifestSpec(module))
+        val type = ktorfitAnnotation.annotationType.resolve()
+        if (type.isError || type.declaration.qualifiedName?.asString() != KoreNames.KTORFIT_MANIFEST) {
+            return ManifestLookup.KtorfitUnreadable
+        }
+        val requiredBy = ktorfitAnnotation.strings("requiredBy")
+        val required = ktorfitAnnotation.strings("required")
+        val ktorfit = KtorfitManifestSpec(
+            provided = ktorfitAnnotation.strings("provided").map { it.ifEmpty { null } },
+            required = requiredBy.zip(required) { api, name -> KtorfitRequirement(api = api, name = name.ifEmpty { null }) },
+        )
+        return ManifestLookup.Found(KoreManifestSpec(module, ktorfit))
     }
+
+    private fun KSAnnotation.strings(name: String): List<String> =
+        (argument(name) as? List<*>).orEmpty().filterIsInstance<String>()
 }

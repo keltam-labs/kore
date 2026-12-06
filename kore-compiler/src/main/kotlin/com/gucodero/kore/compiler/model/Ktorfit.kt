@@ -1,0 +1,100 @@
+package com.gucodero.kore.compiler.model
+
+import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.MemberName
+
+/** Una interfaz `@Api` de Ktorfit, con el nombre de su `Ktorfit` si no es la instancia por defecto. */
+internal data class ApiSpec(
+    val api: ClassName,
+    val ktorfit: String?,
+) {
+    /** La función que genera Ktorfit para crearla, en su paquete: `Ktorfit.create<Interfaz>()`. */
+    val createFunction: MemberName get() = MemberName(api.packageName, "create${api.simpleName}")
+}
+
+/** Una función `@KtorfitInstance`: la instancia por defecto si [name] es nulo, o la de ese nombre. Sus [params] se piden a Koin. */
+internal data class KtorfitInstanceSpec(
+    val function: MemberName,
+    val name: String?,
+    val params: List<InjectedParamSpec>,
+)
+
+/** Una `@Api` ([api], su nombre calificado) que pide la instancia de Ktorfit [name] (`null`, la por defecto). */
+internal data class KtorfitRequirement(val api: String, val name: String?)
+
+/**
+ * Las instancias de Ktorfit de una feature, que van en su `@KtorfitManifest`: las que declara ([provided]) y las que
+ * piden sus `@Api` sin declararlas ([required]). `null` es la instancia por defecto.
+ */
+internal data class KtorfitManifestSpec(
+    val provided: List<String?>,
+    val required: List<KtorfitRequirement>,
+)
+
+/** Una instancia declarada: su nombre (`null`, la por defecto) y dónde, una función o el `@KoreModule` de una feature. */
+internal data class ProvidedInstance(val name: String?, val origin: String)
+
+/**
+ * Si cada `@Api` tiene su `Ktorfit`: revisa las instancias contra lo que piden las `@Api` y devuelve los problemas
+ * (vacío si todo cuadra).
+ *
+ * - En una feature, [checkFeature] solo revisa lo propio. Lo que sus `@Api` piden y la feature no declara no es un
+ *   error: va a su manifiesto ([requirementsOf]) y lo valida la app.
+ * - En la app, [checkApp] junta lo de la app con el manifiesto de cada `@KoreModule` listado: una `@Api` puede usar una
+ *   instancia declarada en cualquiera de ellos, y ningún nombre puede repetirse.
+ */
+internal object KtorfitWiring {
+
+    sealed interface Problem {
+        /** Más de una instancia con el mismo [name]. */
+        data class DuplicateName(val name: String, val origins: List<String>) : Problem
+
+        /** Más de una instancia por defecto. */
+        data class MultipleDefaults(val origins: List<String>) : Problem
+
+        /** Una `@Api` pide una instancia que no existe; [module] es la feature que la pide, o `null` si es de la app. */
+        data class MissingInstance(val requirement: KtorfitRequirement, val module: ClassName?) : Problem
+    }
+
+    /** Lo propio de una feature: instancias repetidas. Lo que falte lo valida la app. */
+    fun checkFeature(instances: List<ProvidedInstance>): List<Problem> = duplicates(instances)
+
+    /** Las `@Api` de una feature que piden una instancia que la feature no declara. */
+    fun requirementsOf(instances: List<ProvidedInstance>, apis: List<ApiSpec>): List<KtorfitRequirement> {
+        val available = instances.map { it.name }.toSet()
+        return apis.filter { it.ktorfit !in available }
+            .map { KtorfitRequirement(api = it.api.canonicalName, name = it.ktorfit) }
+            .sortedBy { it.api }
+    }
+
+    /** La app: sus instancias y las de cada feature son un solo conjunto, y cada `@Api` tiene que encontrar la suya. */
+    fun checkApp(instances: List<ProvidedInstance>, apis: List<ApiSpec>, manifests: List<KoreManifestSpec>): List<Problem> {
+        val provided = instances + manifests.flatMap { manifest ->
+            manifest.ktorfit?.provided.orEmpty().map { ProvidedInstance(it, manifest.module.canonicalName) }
+        }
+        val problems = duplicates(provided).toMutableList()
+        val available = provided.map { it.name }.toSet()
+        apis.filter { it.ktorfit !in available }
+            .sortedBy { it.api.canonicalName }
+            .forEach { problems += Problem.MissingInstance(KtorfitRequirement(it.api.canonicalName, it.ktorfit), module = null) }
+        manifests.sortedBy { it.module.canonicalName }.forEach { manifest ->
+            manifest.ktorfit?.required.orEmpty()
+                .filter { it.name !in available }
+                .sortedBy { it.api }
+                .forEach { problems += Problem.MissingInstance(it, module = manifest.module) }
+        }
+        return problems
+    }
+
+    private fun duplicates(instances: List<ProvidedInstance>): List<Problem> {
+        val problems = mutableListOf<Problem>()
+        val defaults = instances.filter { it.name == null }
+        if (defaults.size > 1) problems += Problem.MultipleDefaults(defaults.map { it.origin })
+        instances.filter { it.name != null }
+            .groupBy { it.name!! }
+            .filterValues { it.size > 1 }
+            .toSortedMap()
+            .forEach { (name, same) -> problems += Problem.DuplicateName(name, same.map { it.origin }) }
+        return problems
+    }
+}

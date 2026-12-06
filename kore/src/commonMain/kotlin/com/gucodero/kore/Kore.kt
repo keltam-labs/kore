@@ -5,7 +5,7 @@ import kotlin.reflect.KClass
 /**
  * El punto de entrada de Kore en el módulo que arranca Koin (la app). Kore genera
  * `val <Clase>.koinModules: List<Module>`: el módulo de Koin de este módulo Gradle (sus [KoreModel] y, con
- * kore-ktorfit, sus APIs) seguido del de cada [KoreModule] de [modules].
+ * `kore-ktorfit`, sus instancias de Ktorfit y sus APIs) seguido del de cada [KoreModule] de [modules].
  *
  * ```kotlin
  * @Kore(modules = [SessionsKore::class])
