@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
 }
 
 // Como en el resto del repo: sin iOS solo con kore.ios=false.
@@ -41,6 +43,8 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":kore"))
             implementation(project(":fixtures:feature"))
+            implementation(project(":kore-compose"))
+            implementation(libs.compose.material3)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -62,3 +66,7 @@ tasks.configureEach {
         dependsOn("kspCommonMainKotlinMetadata")
     }
 }
+
+// El plugin de Compose exige un binario ejecutable en js y wasmJs para correr ahí tests de UI. Este módulo no los
+// tiene (los tests que dibujan Compose corren solo en escritorio), así que el chequeo no aplica.
+tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }

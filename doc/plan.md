@@ -13,7 +13,7 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 | 0. Esqueleto | Hecha (`21758b8`). Falta comprobar que GitHub Packages resuelve desde otro proyecto: se hará con la `0.1.0`. |
 | 1. `kore` | Hecha (`7a82f6f`), seguida de una ronda de correcciones antes de la primera versión, que agregó `kore-test` y [la guía de tests](testear.md). |
 | 2. `kore-compiler` | Hecha: el procesador del despacho y del registro en Koin, con tests JVM y los módulos de prueba de `fixtures/`. La parte de Ktorfit es de la fase 4. |
-| 3. `kore-compose` | Pendiente: el módulo está vacío. |
+| 3. `kore-compose` | Hecha: `Stateful` con sus interactores, `OnInit`, los componentes de cada substate, los substates globales y `ScreenPreview`, con tests de Compose en escritorio. |
 | 4. `kore-ktorfit` | Pendiente: el módulo está vacío. |
 | 5. Ejemplo, documentación y `v0.1.0` | Pendiente. |
 
@@ -55,9 +55,9 @@ fase.
 | `PendingWork` / `PendingWorkOwner` | El contador de intents en curso, para que un test espere | En `kore` |
 | `AppSignal`, `ResourceState`, `LoaderHandler`, `SingleJobHandler` | Señales entre pantallas, el estado de un recurso que se carga, la carga global y un trabajo único con debounce | En `kore` |
 | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` | El soporte para testear un `KoreViewModel` | En `kore-test` |
-| `GlobalUiSubstate` / `GlobalUiSubstateStore` | Substates que puede mostrar cualquier pantalla | Fase 3, en `kore-compose` |
-| `DialogUiSubstate`, `BottomSheetUiSubstate`, `ModalUiSubstate`, `FlexModalUiSubstate`, `SnackbarHostUiSubstate` | Cómo se dibuja cada substate | Fase 3 |
-| `Stateful`, `StatefulScope`, `ScreenPreview`, `OnInit` | La capa de Compose: la pantalla con su ViewModel y sus interactores | Fase 3 |
+| `GlobalUiSubstate` / `GlobalUiSubstateStore` | Substates que puede mostrar cualquier pantalla | En `kore-compose` |
+| `DialogUiSubstate`, `BottomSheetUiSubstate`, `ModalUiSubstate`, `FlexModalUiSubstate`, `SnackbarHostUiSubstate` | Cómo se dibuja cada substate | En `kore-compose` |
+| `Stateful`, `StatefulScope`, `ScreenPreview`, `OnInit` | La capa de Compose: la pantalla con su ViewModel y sus interactores | En `kore-compose` |
 
 En el ViewModel, un substate se habilita con `enable()` sobre el valor (o `enable(duration = 3.seconds)`, que recibe
 un `Duration` y lo cierra al pasar ese tiempo), se reemplaza sin cerrarlo con `enableOrReplace()`, se cierra con
@@ -66,9 +66,10 @@ un `Duration` y lo cierra al pasar ese tiempo), se reemplaza sin cerrarlo con `e
 supertipo está `enableUiSubstate(Supertipo::class, valor)`. `disableAllUiSubstates()` cierra los que se habilitan a
 mano, pero deja abiertos los derivados que el estado sigue pidiendo: los vuelve a derivar. La pantalla observa un
 substate con `observeUiSubstate` (un `StateFlow<E?>`), el estado con `uiStateFlow` (un `StateFlow<S>` de solo
-lectura) y los efectos con `collectUiEffects`. En Compose, los interactores serán `uiState()`, `OnUiEffect { }`,
-`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,
-`disableUiSubstate<T>()` y `disableAllUiSubstates()`.
+lectura) y los efectos con `collectUiEffects`. En Compose, dentro de `Stateful<VM> { }`, los interactores son
+`uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, `uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`,
+`UiSubstateIsEnabled<T> { }`, `enableUiSubstate`, `disableUiSubstate<T>()`, `disableAllUiSubstates()` y
+`OnInit { }`.
 
 ---
 
@@ -79,7 +80,7 @@ gucodero/kore
 ├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet
 ├── kore/            KMP: anotaciones + runtime MVI (sin Compose)
 ├── kore-test/       KMP: soporte de tests (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)
-├── kore-compose/    KMP + Compose Multiplatform: la capa de UI (vacío hasta la fase 3)
+├── kore-compose/    KMP + Compose Multiplatform: la capa de UI
 ├── kore-ktorfit/    KMP: @Api y @KtorfitInstance (vacío hasta la fase 4)
 ├── fixtures/        módulos de prueba del procesador (feature y app); no se publican
 ├── build-logic/     convention plugins (librería KMP, librería JVM, publicación)
@@ -92,7 +93,7 @@ En la fase 5 se sumará `samples/desktop/`, una app de ejemplo que compilará co
 |---|---|---|
 | `kore` | Las anotaciones; `KoreViewModel`; los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.gucodero.kore.handler`; el resto, en la raíz | `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api` (el código generado usará las de Koin en el módulo de quien usa Kore). En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
 | `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` | `kore`, `kotlinx-coroutines-test` (las dos `api`) |
-| `kore-compose` | Tendrá `Stateful`, sus interactores, los componentes de cada substate, `GlobalUiSubstateStore`, el loader, `ScreenPreview` y `OnInit` | `kore` (`api`), Compose Multiplatform (`runtime`, `foundation`, `material3`, `ui`), `lifecycle-runtime-compose`, `koin-compose-viewmodel` |
+| `kore-compose` | `Stateful`, sus interactores (el loader, `isLoading()`, entre ellos), `OnInit`, los componentes de cada substate, `GlobalUiSubstate` / `GlobalUiSubstateStore` y `ScreenPreview` | `kore`, `runtime` y `ui` de Compose Multiplatform y `koin-compose-viewmodel`, como `api` (la API pública usa sus tipos, y `Stateful<VM>` es `inline` y llama a `koinViewModel()`); `foundation` y `material3`, como `implementation`. En `desktopTest`, `ui-test` |
 | `kore-ktorfit` | Tendrá `@Api` y `@KtorfitInstance` | `kore`, `ktorfit-lib` (las dos `api`) |
 | `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
 
@@ -163,7 +164,7 @@ Las credenciales para leer el paquete se explican en la sección [«Usarlo» del
 
 ## Decisiones de diseño
 
-Las de `kore` ya están en el código y en su KDoc; las de la capa de Compose se aplicarán en la fase 3.
+Están en el código y en su KDoc.
 
 | Tema | Decisión |
 |---|---|
@@ -178,16 +179,18 @@ Las de `kore` ya están en el código y en su KDoc; las de la capa de Compose se
 | Substates derivados | `deriveUiSubstate` los vuelve a evaluar solo cuando el estado cambia (por `equals`), entre por donde entre el cambio: `setUiState(valor)`, `compareAndSetUiState`, `updateUiState { }` o `setUiState { }`. Asignar un estado igual al actual no los vuelve a evaluar. `disableAllUiSubstates()` no los deja cerrados: cierra todos y los vuelve a derivar. |
 | Substates temporizados | Habilitar con tiempo un substate ya habilitado toma el valor nuevo y reinicia el reloj. Cerrarlo, reemplazarlo, habilitarlo sin tiempo o deshabilitar todos (`disableAllUiSubstates`) cancela su temporizador pendiente. |
 | Errores no atrapados | Sin `install`, Kore imprime la traza de cada error con `printStackTrace()`. `UncaughtIntentErrors.install { error -> … }` reemplaza ese registro por la función de la app (un reporte de fallos, un log) y `uninstall` vuelve al de por defecto. Con `collect` la UI puede mostrarlos: es *conflated* (un `collect` tardío recibe solo el último error) y cada error va a un solo collector, así que se colecta en un solo lugar (la raíz de la UI). Una `CancellationException` que no viene de cancelar el intent o al oyente (la de un `withTimeout` que vence dentro de la acción o del listener) se reporta como error; la cancelación propia, no. Un error que llega dos veces seguidas se registra una vez: si falla el despacho de un intent a `main`, coroutines entrega el mismo error a la corrutina del intent y al lector de la cola. |
-| Efectos | Se atienden de a uno y en el orden en que se enviaron: un manejador que suspende (navegar) demora al siguiente, pero no lo cancela; lo que se reemplaza (diálogos, snackbars) es un `UiSubstate`. `OnUiEffect { }` (fase 3) seguirá esta regla. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y llega a `UncaughtIntentErrors` como `IllegalStateException` («Efecto <Clase> descartado: hay 64 pendientes sin recibir»). |
+| Efectos | Se atienden de a uno y en el orden en que se enviaron: un manejador que suspende (navegar) demora al siguiente, pero no lo cancela; lo que se reemplaza (diálogos, snackbars) es un `UiSubstate`. `OnUiEffect { }` sigue esta regla. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y llega a `UncaughtIntentErrors` como `IllegalStateException` («Efecto <Clase> descartado: hay 64 pendientes sin recibir»). |
 | `AppSignal` | Una difusión sin replay: cada señal llega a todos los oyentes suscritos cuando se envía, una señal sin oyentes se descarta y un error del listener va a `UncaughtIntentErrors` sin cortar la escucha. |
 | `ResourceState` | Las variantes se comparan por valor (`data class`). `Error` es `(data, error, cause)`: los datos previos, el mensaje para la UI y la excepción que lo causó, que se compara por identidad. |
 | Trabajo en curso | `PendingWork` / `PendingWorkOwner` cuentan los intents en curso del ViewModel. Solo los cuenta el runtime (`begin`, `end` y el constructor de `PendingWork` son internos: desde fuera se obtiene de un `PendingWorkOwner`), y nada espera por ellos en la app: los tests lo esperan con `awaitIdle(viewModel)` de `kore-test`. |
 | API interna | Lo que solo usan el código generado, `kore-compose` y los tests lleva `@KoreInternalApi` y pide `@OptIn(KoreInternalApi::class)`. |
-| Diseño visual | Kore no traerá tema ni componentes propios. `SnackbarHostUiSubstate` recibirá el composable del snackbar como parámetro y `ScreenPreview` no aplicará tema: lo envuelve la app. |
-| Tamaño de ventana | `FlexModalUiSubstate` usará `BoxWithConstraints`, con el ancho de corte como parámetro. |
+| Diseño visual | Kore no trae tema ni componentes propios. `SnackbarHostUiSubstate` recibe el composable de cada snackbar en su `SnackbarUiSubstate` y `ScreenPreview` no aplica tema: lo envuelve la app. Los diálogos y bottom sheets no pintan fondo ni forma: los dibuja el contenido. |
+| Tamaño de ventana | `FlexModalUiSubstate` mide la ventana (`LocalWindowInfo`), no el lugar donde se declara, porque el modal se dibuja en una ventana aparte; `BoxWithConstraints` mediría el lugar. El ancho de corte es un parámetro (`dialogMinWidth`, 600 dp por defecto). |
 | Textos | Sin recursos en Kore: los textos los pasa la app. |
-| Inyección | Koin: `Stateful` obtendrá el ViewModel con `koinViewModel()`. |
-| Substates globales | `GlobalUiSubstateStore` vivirá en `kore-compose` y será inyectable (un `single` de Koin o un `CompositionLocal`), no un `object`: `kore` no cambia y no se suma otro objeto global a `AppSignal` y `UncaughtIntentErrors`. Un ViewModel que quiera mostrar un substate global lo pide con un `UiEffect` que la pantalla traduce. Si más adelante el ViewModel necesita abrirlo directamente, se agrega en la fase 3 una interfaz mínima del store en `kore`. |
+| Inyección | Koin: `Stateful<VM>` obtiene el ViewModel con `koinViewModel()`, que le da su `SavedStateHandle` (lo comprueba un test de escritorio). `Stateful(handlerFactory = { … })` acepta uno que no viene de Koin. |
+| Substates globales | `GlobalUiSubstateStore` vive en `kore-compose` y es una clase, no un `object`: `kore` no cambia y no se suma otro objeto global a `AppSignal` y `UncaughtIntentErrors`. Declara cómo se dibujan los substates globales, y `GlobalUiSubstate` lo da a la UI con un `CompositionLocal` (el store puede salir de un `single` de Koin). Cada `Stateful` los dibuja con su propio ViewModel, que los habilita sobre sí mismo como cualquier substate (`ErrorDialog(message).enable()`), sin un `UiEffect` de por medio ni una interfaz del store en `kore`. |
+| Previews | `ScreenPreview` da a cada `Stateful` de su contenido un handler de preview hecho con los handlers de `kore` (el de intents arranca con `initialize`): `Stateful<VM>` no llama a Koin, `OnInit` no corre y cada intent hace lo que la preview declara para su clase exacta. |
+| Tests de Compose | Los tests que dibujan Compose (`runComposeUiTest`) corren solo en escritorio (`desktopTest`): en `js` y `wasmJs` pedirían un binario ejecutable con Skiko, y la lógica que prueban es común. Por eso el chequeo `checkComposeUiTestConfiguration*` del plugin está apagado en `kore-compose` y en `fixtures/app`. |
 
 ---
 
@@ -214,18 +217,16 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    CI compila y prueba en todos los targets. Los KDoc de las anotaciones y de `bindKoreIntents` quedaron revisados
    contra el código generado. La parte de Ktorfit (`@Api`, `@KtorfitInstance` y los campos del manifiesto) es de la
    fase 4.
-3. **`kore-compose`.** `Stateful`, `StatefulScope`, los interactores (los de «Conceptos»), los componentes de cada
-   substate, `GlobalUiSubstateStore`, el loader, `ScreenPreview` y `OnInit`. `OnInit` correrá la inicialización si
-   `isInitialized` es `false` y después llamará a `markInitialized()` (no a `initialize`, que arranca el lector de
-   intents); el arranque de las previews puede usar `initialize`. Todos piden `@OptIn(KoreInternalApi::class)`. Su documentación tiene que decir que,
-   como `isInitialized` vive en memoria, tras recrear el proceso la inicialización vuelve a correr, y que
-   `OnUiEffect { }` recibe los efectos de a uno y en orden (ver «Efectos» en las decisiones de diseño). Al agregar
-   tests que rendericen Compose: quitar el `checkComposeUiTestConfigurationFor*` apagado en
-   `kore-compose/build.gradle.kts` y declarar `binaries.executable()` en `js` y `wasmJs`, o decidir que esos tests
-   no corren en navegador; de paso, cambiar los alias `compose.*` deprecados por coordenadas del catálogo y los
-   `id(...)` de plugins por `alias(libs.plugins...)`. Comprobar también que Koin da el `SavedStateHandle` al crear un
-   `@KoreModel` desde `koinViewModel()`: el módulo generado lo pide con `get()`, y los tests de la fase 2 lo
-   declaran a mano.
+3. **`kore-compose`.** *Hecha.* `Stateful`, `StatefulScope`, los interactores (los de «Conceptos»), los componentes de cada
+   substate, `GlobalUiSubstateStore`, el loader, `ScreenPreview` y `OnInit`. `OnInit` corre la inicialización si
+   `isInitialized` es `false` y después llama a `markInitialized()` (no a `initialize`, que arranca el lector de
+   intents); el arranque de las previews usa `initialize`. Su KDoc dice que, como `isInitialized` vive en memoria,
+   tras recrear el proceso la inicialización vuelve a correr, y que `OnUiEffect { }` recibe los efectos de a uno y
+   en orden. Los tests de Compose corren en escritorio (ver «Tests de Compose» en las decisiones de diseño), entre
+   ellos uno que comprueba que `koinViewModel()` da el `SavedStateHandle` a un ViewModel registrado con `get()`.
+   `fixtures/app` suma una pantalla con `Stateful<VM>` que compila en todos los targets. Los alias `compose.*`
+   deprecados se cambiaron por coordenadas del catálogo, y `lifecycle-runtime-compose`, que no hizo falta, salió de
+   las dependencias.
 4. **`kore-ktorfit`.** `@Api`, los alias, `@KtorfitInstance` y la validación entre módulos (`@KoreManifest`).
 5. **Ejemplo y documentación.** `samples/desktop` con dos módulos (app + feature) que ejercita todo lo anterior y
    compila en el CI; vive en este repo y no se publica. Documentación en `doc/`: la guía de uso de MVI con Kore, que
@@ -239,8 +240,8 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
 
 ## Pendiente de decidir
 
-- **Fase 3:** si los tests de `js` y `wasmJs` siguen en el navegador (`browser()`, que pide Chrome) o, para los
-  módulos que no tocan el DOM (`kore`, `kore-test`), pasan a `nodejs()` sin cambiar el klib publicado. Depende de
-  si los tests de `kore-compose` necesitan navegador.
+- **Antes de la `0.1.0`:** si los tests de `js` y `wasmJs` siguen en el navegador (`browser()`, que pide Chrome) o, para los
+  módulos que no tocan el DOM (`kore`, `kore-test`), pasan a `nodejs()` sin cambiar el klib publicado. Los tests de
+  `kore-compose` no lo necesitan: corren en escritorio.
 - **Fase 4:** la forma de `KoreManifest` (hoy, con campos `ktorfit*` en el núcleo) se decide al escribir
   `kore-ktorfit`.
