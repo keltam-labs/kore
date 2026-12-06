@@ -170,8 +170,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     }
 
     /**
-     * Habilita este substate. Si ya está habilitado, conserva su valor. Con [timeMillis], se deshabilita solo al
-     * pasar ese tiempo.
+     * Habilita este substate. Sin [timeMillis], si ya está habilitado conserva su valor. Con [timeMillis], toma este
+     * valor aunque ya esté habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
+     * [UiSubstateHandler.enableUiSubstate]).
      */
     public inline fun <reified T : UiSubstate> T.enable(timeMillis: Long? = null) {
         if (timeMillis == null) {

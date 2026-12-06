@@ -12,8 +12,9 @@ public interface UiState
  * Cómo se maneja el estado de la UI.
  *
  * Leer el estado ([uiState], [uiStateFlow]) se puede desde cualquier hilo. El cambio del estado en sí es atómico
- * ([compareAndSetUiState]), pero en un `KoreViewModel` cambiarlo, como [markInitialized], va en `main`: es su regla
- * de hilos, porque con cada cambio pone al día los substates derivados, que no son atómicos.
+ * ([compareAndSetUiState]), pero en un `KoreViewModel` el estado se cambia en `main`: es su regla de hilos, porque
+ * con cada cambio pone al día los substates derivados, que no son atómicos. [markInitialized] también se llama en
+ * `main`.
  *
  * @param S el estado de la UI.
  */

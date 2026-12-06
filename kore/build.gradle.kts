@@ -23,7 +23,7 @@ kotlin {
         commonTest.dependencies {
             implementation(project(":kore-test"))
         }
-        // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, init), como el código generado.
+        // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, markInitialized), como el código generado.
         matching { it.name.endsWith("Test") }.configureEach {
             languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
         }
