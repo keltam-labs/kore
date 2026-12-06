@@ -8,6 +8,9 @@ package com.gucodero.kore
  * @KoreModule
  * class SessionsKore
  * ```
+ *
+ * Debe ser pública y crearse con `SessionsKore()`: la app la lista y usa su `koinModule`. Junto a ella, Kore genera
+ * `SessionsKoreManifest` ([KoreManifest]), que la app lee para comprobar que este módulo corre Kore.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)
