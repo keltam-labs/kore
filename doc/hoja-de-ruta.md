@@ -31,6 +31,8 @@ nombres, están en el [plan de la 0.2.0](plan-0.2.0.md).
 
 ## 2. Multimódulo sin configuración (`0.3.0`)
 
+El plan, con la prueba de descubrimiento ya hecha, está en [plan-0.3.0.md](plan-0.3.0.md).
+
 Hoy cada feature declara una clase `@KoreModule` y la app la lista en `@Kore(modules = …)`: dos pasos a mano por
 módulo, y si uno se olvida, el módulo de Koin de la feature no se carga. El objetivo es que una feature no declare
 nada y que la app solo se marque como app:
