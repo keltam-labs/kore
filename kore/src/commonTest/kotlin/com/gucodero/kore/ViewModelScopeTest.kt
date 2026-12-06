@@ -1,47 +1,63 @@
 package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.UncaughtIntentErrors
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.awaitUiState
 import com.gucodero.kore.test.runKoreTest
 import com.gucodero.kore.util.singleJobHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.time.Duration
+import kotlin.test.assertSame
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * El scope de [KoreViewModel] es el `viewModelScope` de androidx: lo que lanza un helper fuera de la clase
- * (`singleJobHandler()`, `onSignal()`) muere con el ViewModel, y un error que nadie atrapa llega a
- * [UncaughtIntentErrors].
+ * (`singleJobHandler()`) corre en el dispatcher de Kore y muere al limpiar el ViewModel, y un error que nadie atrapa
+ * llega a [UncaughtIntentErrors]. Que un `onSignal()` deja de escuchar al limpiar el ViewModel lo prueba
+ * `AppSignalTest`.
  */
 class ViewModelScopeTest {
 
     @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
 
     @Test
-    fun givenHelperLaunch_whenAndroidxViewModelScopeCancelled_thenItIsCancelledToo() = runKoreTest {
-        val viewModel = ProbeViewModel()
+    fun givenViewModelInStore_whenStoreCleared_thenHelperLaunchedInAndroidxViewModelScopeIsCancelled() = runKoreTest {
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { ProbeViewModel() } }
+        val viewModel = ViewModelProvider.create(store, factory)[ProbeViewModel::class]
+        // androidx envuelve el scope que recibe en el suyo, con el mismo contexto: el mismo Job y el mismo dispatcher.
+        assertSame(viewModel.koreScope.coroutineContext, viewModel.viewModelScope.coroutineContext)
         val job = viewModel.viewModelScope.launch { awaitCancellation() }
+        val debounce = viewModel.singleJobHandler()
         val debounced = mutableListOf<String>()
-        viewModel.singleJobHandler().invoke(duration = Duration.INFINITE) { debounced += "corrió" }
 
-        viewModel.viewModelScope.cancel()
+        // El debounce corre con el reloj del test: el scope de androidx es el de Kore, en el dispatcher de runKoreTest.
+        debounce(duration = 500.milliseconds) { debounced += "antes" }
+        advanceTimeBy(501)
+        debounce(duration = 500.milliseconds) { debounced += "después" }
+        store.clear()
+        advanceTimeBy(501)
 
         assertFalse(job.isActive)
-        assertFalse(viewModel.viewModelScope.isActive)
-        assertEquals(emptyList(), debounced)
+        assertFalse(viewModel.koreScope.isActive)
+        assertEquals(listOf("antes"), debounced)
     }
 
     @Test
@@ -52,7 +68,7 @@ class ViewModelScopeTest {
 
         viewModel.viewModelScope.launch { error("falló") }
 
-        awaitUiState { recorded.isNotEmpty() }
+        awaitCondition { recorded.isNotEmpty() }
         assertIs<IllegalStateException>(recorded.single())
     }
 
@@ -87,6 +103,9 @@ class ViewModelScopeTest {
     private sealed interface ProbeEffect : UiEffect
 
     private class ProbeViewModel : KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), { ProbeState() }) {
+        /** El scope propio de [KoreViewModel], el que ven las acciones dentro de la clase. */
+        val koreScope: CoroutineScope get() = viewModelScope
+
         fun count() = setUiState { copy(value = value + 1) }
     }
 }

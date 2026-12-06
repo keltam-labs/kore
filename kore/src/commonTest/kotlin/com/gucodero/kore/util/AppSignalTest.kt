@@ -7,7 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.handler.UncaughtIntentErrors
-import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +38,7 @@ class AppSignalTest {
 
         AppSignal.send("dos-oyentes", "guardado")
 
-        awaitUiState { first.received.isNotEmpty() && second.received.isNotEmpty() }
+        awaitCondition { first.received.isNotEmpty() && second.received.isNotEmpty() }
         assertEquals(listOf("guardado"), first.received)
         assertEquals(listOf("guardado"), second.received)
     }
@@ -50,7 +50,7 @@ class AppSignalTest {
 
         AppSignal.send("sin-oyentes", "nuevo")
 
-        awaitUiState { late.received.isNotEmpty() }
+        awaitCondition { late.received.isNotEmpty() }
         assertEquals(listOf("nuevo"), late.received)
     }
 
@@ -64,7 +64,7 @@ class AppSignalTest {
             AppSignal.send("error", "falla")
             AppSignal.send("error", "sigue")
 
-            awaitUiState { "sigue" in listener.received }
+            awaitCondition { "sigue" in listener.received }
             assertIs<IllegalStateException>(recorded.single())
             assertEquals(listOf("falla", "sigue"), listener.received)
         }
@@ -78,7 +78,7 @@ class AppSignalTest {
         store.clear()
         AppSignal.send("limpiar", "después")
 
-        awaitUiState { control.received.isNotEmpty() }
+        awaitCondition { control.received.isNotEmpty() }
         assertEquals(listOf("después"), control.received)
         assertEquals(emptyList(), cleared.received)
     }

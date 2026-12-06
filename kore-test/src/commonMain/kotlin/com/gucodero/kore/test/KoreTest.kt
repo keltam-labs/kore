@@ -4,10 +4,13 @@ import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.PendingWork
 import com.gucodero.kore.PendingWorkOwner
+import com.gucodero.kore.handler.UiEffect
+import com.gucodero.kore.handler.UiEffectHandler
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -88,22 +91,48 @@ public suspend fun awaitIdle(owner: PendingWorkOwner, timeout: Duration = DEFAUL
 }
 
 /**
- * Espera a que se cumpla [condition], que lee lo que el test espera ver (el estado del ViewModel, un efecto
- * recibido). Si al pasar [timeout] no se cumplió, falla con un `AssertionError` que lo dice.
+ * Espera a que se cumpla [condition], que lee lo que el test espera ver: el estado del ViewModel, un efecto recibido,
+ * un error que llegó a `UncaughtIntentErrors`, una señal escuchada. Si al pasar [timeout] no se cumplió, falla con un
+ * `AssertionError` que lo dice.
  *
  * Si ya se cumple, vuelve sin suspender. Si no, la vuelve a evaluar cada pocos milisegundos con el reloj real, desde
  * un hilo de `Dispatchers.Default`, por lo mismo que [awaitIdle]. Sirve para lo que no cuenta como intent en curso,
  * como lo que el ViewModel lanza aparte en su `viewModelScope`; para esperar a que terminen los intents, [awaitIdle]
  * dice mejor qué falló.
  */
-public suspend fun awaitUiState(timeout: Duration = DEFAULT_AWAIT_TIMEOUT, condition: () -> Boolean) {
+public suspend fun awaitCondition(timeout: Duration = DEFAULT_AWAIT_TIMEOUT, condition: () -> Boolean) {
     if (condition()) return
     val met = withContext(Dispatchers.Default) {
         withTimeoutOrNull(timeout) {
             while (!condition()) delay(POLL_INTERVAL)
         }
     }
-    if (met == null) throw AssertionError("La condición de awaitUiState no se cumplió después de esperar $timeout")
+    if (met == null) throw AssertionError("La condición de awaitCondition no se cumplió después de esperar $timeout")
+}
+
+/**
+ * Empieza a recibir los efectos de [handler] (un `KoreViewModel`) hasta que termine el test, y devuelve la lista que
+ * los va juntando en el orden en que llegan.
+ *
+ * ```kotlin
+ * val effects = collectUiEffects(viewModel)
+ * viewModel.execUiIntent(SessionUiIntent.Close)
+ * awaitIdle(viewModel)
+ * assertEquals(listOf<SessionUiEffect>(SessionUiEffect.Closed), effects)
+ * ```
+ *
+ * Recibe en el `backgroundScope` del test con un `UnconfinedTestDispatcher` del reloj del test, así que cada efecto
+ * queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se enviaron antes de llamarla llegan enseguida
+ * porque esperaban a que alguien los recibiera. Cada efecto se entrega una sola vez: otro `setOnUiEffect` del test
+ * sobre el mismo ViewModel se los repartiría con esta lista.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+public fun <E : UiEffect> TestScope.collectUiEffects(handler: UiEffectHandler<E>): List<E> {
+    val effects = mutableListOf<E>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        handler.setOnUiEffect { effect -> effects += effect }
+    }
+    return effects
 }
 
 private class TestDispatchers(dispatcher: CoroutineDispatcher) : DispatcherProvider {

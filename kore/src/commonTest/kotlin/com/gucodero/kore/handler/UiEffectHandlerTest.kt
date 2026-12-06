@@ -1,5 +1,6 @@
 package com.gucodero.kore.handler
 
+import com.gucodero.kore.test.collectUiEffects
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -22,9 +23,8 @@ class UiEffectHandlerTest {
             Effect.Open(id = 1).send()
             Effect.Close.send()
         }
-        val seen = mutableListOf<Effect>()
 
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { seen += it } }
+        val seen = collectUiEffects(handler)
 
         assertEquals(listOf(Effect.Open(id = 1), Effect.Close), seen)
     }
@@ -34,11 +34,10 @@ class UiEffectHandlerTest {
         val handler = uiEffectHandler<Effect>()
         handler.sendUiEffect(Effect.Close)
         val first = mutableListOf<Effect>()
-        val second = mutableListOf<Effect>()
         val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { first += it } }
         job.cancel()
 
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { second += it } }
+        val second = collectUiEffects(handler)
 
         assertEquals(listOf<Effect>(Effect.Close), first)
         assertEquals(emptyList(), second)

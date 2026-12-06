@@ -29,8 +29,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * El soporte de kore-test: [runKoreTest] corre el ViewModel con un dispatcher del reloj del test, y [awaitIdle] y
- * [awaitUiState] esperan con el reloj real y fallan con un mensaje claro si se agota el tiempo.
+ * El soporte de kore-test: [runKoreTest] corre el ViewModel con un dispatcher del reloj del test, [awaitIdle] y
+ * [awaitCondition] esperan con el reloj real y fallan con un mensaje claro si se agota el tiempo, y [collectUiEffects]
+ * junta los efectos que envía el ViewModel.
  */
 @OptIn(ExperimentalCoroutinesApi::class, KoreInternalApi::class)
 class KoreTestTest {
@@ -93,31 +94,45 @@ class KoreTestTest {
     }
 
     @Test
-    fun givenConditionMetLater_whenAwaitUiState_thenReturnsOnceItHolds() = runKoreTest {
+    fun givenConditionMetLater_whenAwaitCondition_thenReturnsOnceItHolds() = runKoreTest {
         val viewModel = ClockViewModel()
         viewModel.execUiIntent(ClockIntent.Wait)
 
         backgroundScope.launch { answer.complete(Unit) }
-        awaitUiState { viewModel.uiState.ticks == 1 }
+        awaitCondition { viewModel.uiState.ticks == 1 }
 
         assertEquals(1, viewModel.uiState.ticks)
     }
 
     @Test
-    fun givenConditionNeverMet_whenAwaitUiStateTimesOut_thenFailsWithMessage() = runKoreTest {
-        val error = assertFailsWith<AssertionError> { awaitUiState(timeout = 50.milliseconds) { false } }
+    fun givenConditionNeverMet_whenAwaitConditionTimesOut_thenFailsWithMessage() = runKoreTest {
+        val error = assertFailsWith<AssertionError> { awaitCondition(timeout = 50.milliseconds) { false } }
 
-        assertEquals("La condición de awaitUiState no se cumplió después de esperar 50ms", error.message)
+        assertEquals("La condición de awaitCondition no se cumplió después de esperar 50ms", error.message)
+    }
+
+    @Test
+    fun givenEffectSentBeforeCollecting_whenCollectUiEffects_thenEachEffectArrivesInOrderWithoutWaiting() = runKoreTest {
+        val viewModel = ClockViewModel()
+        viewModel.execUiIntent(ClockIntent.Notify(id = 1))
+
+        val effects = collectUiEffects(viewModel)
+        viewModel.execUiIntent(ClockIntent.Notify(id = 2))
+
+        assertEquals(listOf(ClockEffect.Notified(id = 1), ClockEffect.Notified(id = 2)), effects)
     }
 
     private sealed interface ClockIntent : UiIntent {
         data object Tick : ClockIntent
         data object Wait : ClockIntent
+        data class Notify(val id: Int) : ClockIntent
     }
 
     private data class ClockState(val ticks: Int = 0) : UiState
 
-    private sealed interface ClockEffect : UiEffect
+    private sealed interface ClockEffect : UiEffect {
+        data class Notified(val id: Int) : ClockEffect
+    }
 
     private inner class ClockViewModel :
         KoreViewModel<ClockState, ClockIntent, ClockEffect>(SavedStateHandle(), { ClockState() }) {
@@ -130,6 +145,7 @@ class KoreTestTest {
                         answer.await()
                         tick()
                     }
+                    is ClockIntent.Notify -> sendUiEffect(ClockEffect.Notified(intent.id))
                 }
             }
         }
