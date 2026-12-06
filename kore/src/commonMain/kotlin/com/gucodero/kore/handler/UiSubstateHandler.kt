@@ -17,7 +17,13 @@ import kotlin.reflect.KClass
  */
 public interface UiSubstate
 
-/** Cómo se habilitan y deshabilitan los substates de UI. */
+/**
+ * Cómo se habilitan y deshabilitan los substates de UI.
+ *
+ * Sigue la regla de hilos de `KoreViewModel`: leer y observar ([getUiSubstate], [isUiSubstateEnabled],
+ * [registerUiSubstate]) se puede desde cualquier hilo; habilitar, reemplazar, deshabilitar y temporizar, solo desde
+ * `main`, el hilo del scope del dueño, donde corren también los temporizadores.
+ */
 public interface UiSubstateHandler {
 
     /** El slot del substate [kClass]: emite su valor, o `null` mientras está deshabilitado. */
@@ -103,12 +109,16 @@ private class DefaultUiSubstateHandler(
     private val coroutineScope: CoroutineScope,
 ) : UiSubstateHandler {
 
-    /** El temporizador pendiente de cada tipo de substate; se quita al vencer o al cancelarse. */
+    /**
+     * El temporizador pendiente de cada tipo de substate; se quita al vencer o al cancelarse. No se sincroniza: solo
+     * lo tocan las funciones que se llaman desde `main` y los temporizadores, que corren en [coroutineScope], también
+     * en `main`.
+     */
     private val timers = mutableMapOf<KClass<*>, Job>()
 
     /**
      * Un slot por tipo de substate. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico:
-     * la pantalla y los tests lo leen desde otros hilos mientras el ViewModel registra substates nuevos.
+     * leer y registrar un slot ([registerUiSubstate]) se puede desde cualquier hilo, mientras `main` registra otros.
      */
     private val substates = MutableStateFlow<Map<KClass<*>, MutableStateFlow<Any?>>>(emptyMap())
 

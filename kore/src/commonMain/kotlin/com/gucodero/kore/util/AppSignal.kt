@@ -24,6 +24,9 @@ import kotlinx.coroutines.launch
  * Cada oyente recibe las señales en orden y de a una: la siguiente espera a que el listener termine con la
  * anterior, sin cancelarlo. Un error del listener va a [UncaughtIntentErrors] y el oyente sigue escuchando las
  * siguientes. Un oyente lento no frena a los demás: sus señales pendientes esperan en un búfer propio, sin límite.
+ *
+ * Es global, así que se usa desde cualquier hilo: [send], [receive] y `onSignal` son una de las excepciones a la regla
+ * de hilos de `KoreViewModel`. El listener corre donde corre quien escucha: con `onSignal`, en el `viewModelScope`.
  */
 public interface AppSignal {
 

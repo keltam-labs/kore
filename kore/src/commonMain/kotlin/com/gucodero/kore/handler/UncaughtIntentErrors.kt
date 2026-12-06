@@ -3,6 +3,8 @@ package com.gucodero.kore.handler
 import kotlin.concurrent.Volatile
 import kotlin.reflect.KClass
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
@@ -17,6 +19,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
  *   vuelve al registro por defecto. Un error que llega dos veces seguidas por dos caminos se registra una sola vez.
  * - [collect]: para mostrarlos en la UI. El canal es *conflated* a propósito: sin red fallan varias pantallas a la
  *   vez y solo interesa el último error. Un `collect` tardío recibe solo el último error pendiente.
+ *
+ * Se usa desde cualquier hilo (es una de las excepciones a la regla de hilos de `KoreViewModel`): los errores llegan
+ * de los intents, del `viewModelScope` y de las señales, cada uno desde su hilo. Por eso el registro instalado puede
+ * llamarse desde cualquier hilo, y desde dos a la vez con dos errores distintos.
  */
 public object UncaughtIntentErrors {
 
@@ -35,10 +41,10 @@ public object UncaughtIntentErrors {
 
     /**
      * La huella del último registrado. Es una huella y no el error para no retener su objeto (con su traza y lo que
-     * esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`.
+     * esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`. Es un `MutableStateFlow` por su
+     * `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
      */
-    @Volatile
-    private var lastRecorded: ErrorFingerprint? = null
+    private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(null)
 
     /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. */
     public fun install(recorder: (Throwable) -> Unit) {
@@ -52,7 +58,7 @@ public object UncaughtIntentErrors {
      */
     public fun uninstall() {
         installedRecorder = null
-        lastRecorded = null
+        lastRecorded.value = null
         errors.tryReceive()
     }
 
@@ -66,11 +72,11 @@ public object UncaughtIntentErrors {
         errors.receiveAsFlow().collect { onError(it) }
     }
 
+    /** Leer la huella anterior y guardar la nueva es un solo paso: dos hilos no pueden ver los dos la anterior. */
     private fun record(error: Throwable) {
         val recorder = installedRecorder ?: defaultRecorder
         val fingerprint = error.fingerprint()
-        if (fingerprint == lastRecorded) return
-        lastRecorded = fingerprint
+        if (lastRecorded.getAndUpdate { fingerprint } == fingerprint) return
         recorder(error)
     }
 

@@ -11,6 +11,10 @@ public interface UiState
 /**
  * Cómo se maneja el estado de la UI.
  *
+ * Leer el estado ([uiState], [uiStateFlow]) se puede desde cualquier hilo. El cambio del estado en sí es atómico
+ * ([compareAndSetUiState]), pero en un `KoreViewModel` cambiarlo, como [init], va en `main`: es su regla de hilos,
+ * porque con cada cambio pone al día los substates derivados, que no son atómicos.
+ *
  * @param S el estado de la UI.
  */
 public interface UiStateHandler<S : UiState> {
@@ -72,6 +76,7 @@ private class DefaultUiStateHandler<S : UiState>(
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
 
+    /** No se sincroniza: [init] y [isInitialized] se llaman desde `main` (kore-compose, al componer la pantalla). */
     private var initialized = false
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized

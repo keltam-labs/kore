@@ -16,6 +16,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * Cada invocación nueva cancela la anterior, incluido su debounce pendiente, y agenda solo la última. Sirve para
  * búsquedas desde un ViewModel: `onStart` actualiza el estado de carga enseguida y `block` corre después del
  * debounce.
+ *
+ * Se invoca desde `main`, como todo lo que cambia el ViewModel (la regla de hilos de `KoreViewModel`), así que el
+ * trabajo activo no se sincroniza: dos hilos a la vez podrían dejar dos trabajos activos. `condition` y `onStart`
+ * empiezan a correr en el hilo que invoca, sin despachar; `block`, en el dispatcher de [coroutineScope].
  */
 public class SingleJobHandler(
     private val coroutineScope: CoroutineScope,
