@@ -1,0 +1,38 @@
+# Dependabot propone una vez al mes las subidas de las acciones de los workflows y de las dependencias de Gradle.
+# Mensual y agrupado para no llenar de PRs a un solo mantenedor.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Todas las acciones en un solo PR: son pocas y se prueban con el mismo CI.
+    groups:
+      acciones:
+        patterns:
+          - "*"
+    ignore:
+      # Desde v6, la caché de gradle/actions es un componente propietario con sus propios términos de uso: subir de
+      # major es aceptarlos, y eso se decide a mano. Las subidas menores y de parche de v5 sí llegan.
+      - dependency-name: "gradle/actions*"
+        update-types: ["version-update:semver-major"]
+
+  # Lee gradle/libs.versions.toml (también lo usa build-logic), el plugin foojay de settings.gradle.kts y el wrapper
+  # de Gradle.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # Kotlin, KSP, Compose Multiplatform y AGP se prueban y se suben juntos (ver libs.versions.toml): van en un
+      # solo PR. El wrapper de Gradle y foojay se revisan en la misma subida. Los patrones no usan
+      # org.jetbrains.kotlin* a secas para no arrastrar kotlinx (coroutines).
+      kotlin-acoplado:
+        patterns:
+          - "org.jetbrains.kotlin:*"
+          - "org.jetbrains.kotlin.*"
+          - "com.google.devtools.ksp*"
+          - "org.jetbrains.compose*"
+          - "com.android*"
+          - "gradle-wrapper"
+          - "org.gradle.toolchains.foojay-resolver*"
