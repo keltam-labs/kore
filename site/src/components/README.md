@@ -30,7 +30,7 @@ ruta `file` que en el proyecto. Astro lee las copias versionadas para mostrar la
 
 `<KorePipeline />` muestra la anotación y el despacho del paso 02, el registro generado del paso 11
 y la resolución de `Stateful` en Koin. `<KorePipeline variant="multimodulo" />` recorre la pista,
-`koreModules` y el arranque de Koin del paso 13. Cada etapa señala si ocurre en compilación o en ejecución,
+`koreModules` y el arranque con `startKore()` del paso 13. Cada etapa señala si ocurre en compilación o en ejecución,
 y enlaza a sus fuentes reales. Las etapas se abren con Tab y Enter o Espacio.
 
 `<DiagnosticsExplorer />` filtra por mensaje, grupo y severidad. Lee `src/data/diagnostics.json`, que se

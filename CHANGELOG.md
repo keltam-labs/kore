@@ -6,6 +6,11 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore-compiler`: genera `startKore()` y `startKore { … }` junto a `koreModules` en la app. El bloque
+  opcional configura Koin después de cargar los módulos generados.
+
 ## [0.3.0] - 2026-12-06
 
 ### Añadido

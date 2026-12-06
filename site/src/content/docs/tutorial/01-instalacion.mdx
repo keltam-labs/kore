@@ -19,11 +19,11 @@ Android de Kore, así que prepara el SDK indicado en [Versiones](/kore/referenci
 ## Configura el proyecto
 
 `settings.gradle.kts` incluye el plugin y apunta las dependencias al Kore del checkout. En `:app`,
-`app()` hace que KSP genere la lista `koreModules`. El punto de entrada carga esa lista en Koin antes de
-abrir la primera ventana.
+`app()` hace que KSP genere `koreModules` y `startKore`. El punto de entrada llama a `startKore()`
+para cargar esos módulos antes de abrir la primera ventana.
 
 <TutorialCode step={step} file="app/build.gradle.kts" mark={['app()', 'compose()', 'testing()']} />
-<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" mark="modules(koreModules)" />
+<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" mark="startKore()" />
 
 Si trabajas fuera del checkout, configura los repositorios de [GitHub Packages](/kore/referencia/plugin/).
 La configuración publicada del README declara el marcador `com.gucodero.kore` con versión `0.3.0` y KSP
@@ -50,7 +50,7 @@ La próxima página agrega las tareas de ejemplo.
   question="¿Qué carga el punto de entrada antes de abrir la ventana?"
   options={['La lista de módulos generada por KSP', 'Los resultados de JUnit', 'El catálogo de Gradle']}
   answer={0}
-  explanation="Koin carga `koreModules` para poder crear el ViewModel."
+  explanation="`startKore()` carga `koreModules` para que Koin pueda crear el ViewModel."
 />
 
 <StepProgress step={step} />

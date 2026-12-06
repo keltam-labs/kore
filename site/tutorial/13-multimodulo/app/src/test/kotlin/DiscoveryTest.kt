@@ -6,9 +6,9 @@ import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.cancel
 import org.koin.core.Koin
+import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
-import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -28,7 +28,7 @@ import tutorial.tasks.TitlePolicy
 class DiscoveryTest {
     @Test
     fun resolvesLayersAndDispatchesThroughDiscoveredModules() = runKoreTest {
-        val app = koinApplication { modules(koreModules) }
+        val app = startKore()
         try {
             val koin = app.koin
             assertLayers(koin)
@@ -43,7 +43,7 @@ class DiscoveryTest {
                 refresh.viewModelScope.cancel()
             }
         } finally {
-            app.close()
+            stopKoin()
         }
     }
 

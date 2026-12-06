@@ -14,6 +14,9 @@ import kotlin.reflect.KClass
  * startKoin { modules(AppKore().koinModules) }
  * ```
  *
+ * Para usar la función generada `startKore()`, quita esta anotación y marca la app con `kore { app() }`
+ * o con `kore.app=true` si configuras KSP a mano.
+ *
  * Puede ser pública o `internal`, y se crea con `AppKore()`: es una clase concreta con un constructor sin parámetros.
  * Al compilar, Kore comprueba que cada [KoreModule] de [modules] tenga su manifiesto ([KoreManifest]): si falta, su
  * módulo Gradle no es una dependencia de la app o no corre el procesador.

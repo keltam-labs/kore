@@ -70,14 +70,14 @@ const stages = multi ? [
 		files: [source(compiler + 'resolver/ModuleHintResolver.kt', hintResolver, 'fun discover(', '.toList()')],
 	},
 	{
-		name: 'Kore genera koreModules',
+		name: 'Kore genera koreModules y startKore',
 		text: 'La lista incluye el módulo de la app y el de tasks. Koin recibe network mediante el includes de tasks.',
 		phase: 'Compilación',
 		files: [tutorial(step13, generated(step13, 'KoreModules.kt'))],
 	},
 	{
 		name: 'La app arranca Koin',
-		text: 'La app entrega la lista generada a startKoin antes de abrir Compose.',
+		text: 'La app llama a startKore() para cargar los módulos generados antes de abrir Compose.',
 		phase: 'Ejecución',
 		files: [tutorial(step13, 'app/src/main/kotlin/Main.kt', 'fun main()')],
 	},
@@ -111,7 +111,7 @@ const stages = multi ? [
 	},
 	{
 		name: 'Stateful pide el ViewModel a Koin',
-		text: 'En el paso 02, la app carga koreModules antes de abrir la ventana. Stateful obtiene TasksViewModel con koinViewModel y OnInit envía el primer intent.',
+		text: 'En el paso 02, la app llama a startKore() antes de abrir la ventana. Stateful obtiene TasksViewModel con koinViewModel y OnInit envía el primer intent.',
 		phase: 'Ejecución',
 		files: [
 			tutorial(step02, 'app/src/main/kotlin/Main.kt', 'fun main()'),

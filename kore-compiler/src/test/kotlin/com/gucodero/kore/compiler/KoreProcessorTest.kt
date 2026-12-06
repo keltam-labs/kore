@@ -73,6 +73,8 @@ class KoreProcessorTest {
 
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
         assertContains(app.generatedFiles().getValue("AppKoreKoin.kt"), "internal val AppKore.koinModules: List<Module>")
+        assertFalse("KoreModules.kt" in app.generatedFiles())
+        assertFalse("startKore" in app.generatedFiles().getValue("AppKoreKoin.kt"))
         assertContains(app.messages, "modules y @KoreModule están obsoletos")
         assertEquals("2 SessionViewModel", app.run("app.AppCheck"))
     }

@@ -19,7 +19,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 
-/** Genera la pista, su módulo de Koin y las propiedades con las que el consumidor lo carga. */
+/** Genera la pista, su módulo de Koin y la API con la que el consumidor lo carga. */
 internal object KoinModuleGenerator {
 
     /** Cuántas definiciones van en cada `module { }` generado. */
@@ -96,6 +96,26 @@ internal object KoinModuleGenerator {
         return FileSpec.builder(packageName, fileName)
             .addFileComment(GENERATED_FILE_COMMENT)
             .addProperty(property.build())
+            .apply {
+                if (entry == null) {
+                    addFunction(
+                        FunSpec.builder("startKore")
+                            .addParameter("config", KoreNames.KOIN_APP_DECLARATION)
+                            .returns(KoreNames.KOIN_APPLICATION)
+                            .beginControlFlow("return %M", KoreNames.KOIN_START)
+                            .addStatement("modules(koreModules)")
+                            .addStatement("config()")
+                            .endControlFlow()
+                            .build()
+                    )
+                    addFunction(
+                        FunSpec.builder("startKore")
+                            .returns(KoreNames.KOIN_APPLICATION)
+                            .addStatement("return startKore {}")
+                            .build()
+                    )
+                }
+            }
             .build()
     }
 

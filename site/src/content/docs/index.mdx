@@ -130,12 +130,29 @@ kore {
 3. En el punto de entrada, carga los módulos de Koin que genera Kore antes de montar la pantalla.
 
 ```kotlin
-import com.ejemplo.app.koreModules
-import org.koin.core.context.startKoin
+// Disponible desde Kore 0.4.0 (sin publicar).
+import com.ejemplo.app.startKore
 
 fun main() {
-    startKoin { modules(koreModules) }
+    startKore()
     // Abre la ventana de Compose Desktop con CounterScreen().
+}
+```
+
+Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
+y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android`:
+
+```kotlin
+import android.app.Application
+import com.ejemplo.app.startKore
+import org.koin.android.ext.koin.androidContext
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKore { androidContext(this@App) }
+    }
 }
 ```
 

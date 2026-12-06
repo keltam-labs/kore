@@ -24,7 +24,7 @@ El plugin `com.gucodero.kore` pasa estas opciones. Si configuras KSP a mano, usa
 |---|---|---|
 | `kore.moduleId` | Id único del módulo. Si se omite, usa el nombre calificado de la entrada anotada o, en una app sin `@Kore`, el valor de `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
 | `kore.app` | Acepta `true` o `false`. Con `true` activa la generación y validación de app. Si se omite, `@Kore` identifica la app. | Pasa `true` con `app()`, `application` o `com.android.application`. En los demás casos se omite. |
-| `kore.package` | Paquete obligatorio para generar `koreModules` en una app sin `@Kore`. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
+| `kore.package` | Paquete obligatorio para generar `koreModules` y `startKore` en una app sin `@Kore`. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. Una lista explícita en `@Kore(modules = …)` carga sus entradas en el orden declarado. | Los ids de `exclude(…)`. |
 
 ## Lo que genera
@@ -35,10 +35,16 @@ Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
 | `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
-| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id | Público, en `kore.package`. |
+| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. También declara `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication` | Público, en `kore.package`. |
 | `AppKoreKoin.kt`, en la app con `@Kore` | `val AppKore.koinModules: List<Module>`: el módulo de la app seguido de las entradas explícitas o, si la lista está vacía, de los módulos descubiertos | En el paquete y con la visibilidad de la clase `@Kore`. |
 | `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
 | `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
+
+`startKore` llama a `startKoin`, carga `koreModules` y luego ejecuta la configuración de la app. Los
+módulos adicionales se suman y pueden reemplazar definiciones según las reglas de Koin. La sobrecarga
+sin argumentos se emite por separado para poder llamarla desde Swift, que no recibe los valores por defecto
+de Kotlin. Las apps con `@Kore`, incluida la lista explícita obsoleta, conservan la extensión
+`AppKore.koinModules` como API de arranque.
 
 El nombre de la pista conserva los alfanuméricos ASCII del id, escribe `_` como `__`, `:` como `_c` y cada
 otra unidad UTF-16 como `_x` seguido de cuatro dígitos hexadecimales. Por ejemplo, `:feature:notes` genera

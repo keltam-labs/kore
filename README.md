@@ -137,11 +137,28 @@ Si el módulo aplica `application` o `com.android.application`, Kore infiere `ap
 `packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
 
 ```kotlin
-import com.ejemplo.app.koreModules
-import org.koin.core.context.startKoin
+// Disponible desde Kore 0.4.0 (sin publicar).
+import com.ejemplo.app.startKore
 
 fun main() {
-    startKoin { modules(koreModules) }
+    startKore()
+}
+```
+
+Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
+y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android`:
+
+```kotlin
+import android.app.Application
+import com.ejemplo.app.startKore
+import org.koin.android.ext.koin.androidContext
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKore { androidContext(this@App) }
+    }
 }
 ```
 
@@ -156,7 +173,7 @@ En multiplataforma agrega `build/generated/ksp/metadata/commonMain/kotlin` a las
 que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainKotlinMetadata`. Los
 [módulos de prueba](fixtures/README.md) muestran esa configuración.
 
-Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para generar `koreModules`.
+Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para generar `koreModules` y `startKore`.
 Las [opciones de KSP](doc/procesador.md#opciones-de-ksp) también describen la compatibilidad con las entradas
 anotadas.
 

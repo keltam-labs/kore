@@ -16,6 +16,85 @@ import kotlin.test.assertTrue
 class DiscoveryProcessorTest {
 
     @Test
+    fun givenGeneratedApp_whenStartedWithOrWithoutExtraModule_thenResolvesViewModel() {
+        val app = compile(
+            SourceFile.kotlin(
+                "App.kt",
+                """
+                package app
+
+                import androidx.lifecycle.SavedStateHandle
+                import androidx.lifecycle.viewModelScope
+                import com.gucodero.kore.*
+                import kotlinx.coroutines.*
+                import org.koin.core.KoinApplication
+                import org.koin.core.context.stopKoin
+                import org.koin.core.parameter.parametersOf
+                import org.koin.dsl.module
+
+                @Single fun message(): String = "generado"
+
+                data class State(val text: String = "") : UiState
+                sealed interface Intent : UiIntent {
+                    data object Load : Intent
+                }
+                sealed interface Effect : UiEffect
+
+                @KoreModel
+                class AppViewModel(handle: SavedStateHandle, private val message: String, private val count: Int?) :
+                    KoreViewModel<State, Intent, Effect>(handle, { State() }) {
+                    @Action(Intent.Load::class)
+                    fun load() {
+                        setUiState { State("${'$'}message:${'$'}count") }
+                    }
+                }
+
+                object Check {
+                    fun run(): String {
+                        val previous = KoreDispatchers.provider
+                        KoreDispatchers.provider = object : DispatcherProvider {
+                            override val main: CoroutineDispatcher = Dispatchers.Unconfined
+                        }
+                        try {
+                            val plain = resolve(startKore())
+                            val extra = module {
+                                single { "reemplazado" }
+                                single { 2 }
+                            }
+                            return plain + " " + resolve(startKore { modules(extra) })
+                        } finally {
+                            KoreDispatchers.provider = previous
+                        }
+                    }
+
+                    private fun resolve(app: KoinApplication): String {
+                        try {
+                            val vm = app.koin.get<AppViewModel> { parametersOf(SavedStateHandle()) }
+                            try {
+                                vm.execUiIntent(Intent.Load)
+                                return vm.uiState.text
+                            } finally {
+                                vm.viewModelScope.cancel()
+                            }
+                        } finally {
+                            stopKoin()
+                        }
+                    }
+                }
+                """,
+            ),
+            options = appOptions,
+        )
+
+        assertOk(app)
+        val generated = app.generatedFiles().getValue("KoreModules.kt")
+        assertContains(generated, "public fun startKore(config: KoinAppDeclaration): KoinApplication")
+        assertContains(generated, "public fun startKore(): KoinApplication")
+        assertTrue(generated.indexOf("modules(koreModules)") in 0 until generated.indexOf("config()"))
+        assertEquals("generado:null reemplazado:2", app.run("app.Check"))
+    }
+
+    @Test
     fun givenFeatureOnClasspath_whenAppExcludesIt_thenOnlyAppDefinitionsLoad() {
         val feature = feature(":feature:notes", notes)
         val app = compile(
@@ -26,13 +105,18 @@ class DiscoveryProcessorTest {
 
                 import com.gucodero.kore.Single
                 import notes.Notes
-                import org.koin.dsl.koinApplication
+                import org.koin.core.context.stopKoin
 
                 @Single class AppService
 
                 object Check {
-                    fun run(): String = koinApplication { modules(koreModules) }.run {
-                        "${'$'}{koin.get<AppService>()::class.simpleName} ${'$'}{koin.getOrNull<Notes>()}"
+                    fun run(): String {
+                        val koin = startKore().koin
+                        try {
+                            return "${'$'}{koin.get<AppService>()::class.simpleName} ${'$'}{koin.getOrNull<Notes>()}"
+                        } finally {
+                            stopKoin()
+                        }
                     }
                 }
                 """,
@@ -104,6 +188,8 @@ class DiscoveryProcessorTest {
         )
         assertOk(app)
         assertEquals("true", app.run("app.Check"))
+        assertFalse("KoreModules.kt" in app.generatedFiles())
+        assertFalse("startKore" in app.generatedFiles().getValue("AppKoreKoin.kt"))
     }
 
     @Test

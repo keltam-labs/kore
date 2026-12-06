@@ -22,7 +22,7 @@ kore {
 | `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
 | `testing()` | Agrega `kore-test` a las dependencias de test. | Ninguno. |
 | `ktorfit()` | Agrega `kore-ktorfit` y el procesador `ktorfit-ksp`. | Ninguno. |
-| `packageName.set("…")` | Define el paquete para `koreModules` cuando la app carece de `@Kore`. Un valor vacío da paso al namespace de Android y luego al `group` de Gradle. | `kore.package` con el paquete resuelto o una cadena vacía en módulos sin paquete. |
+| `packageName.set("…")` | Define el paquete para `startKore` y `koreModules` cuando la app carece de `@Kore`. Un valor vacío da paso al namespace de Android y luego al `group` de Gradle. | `kore.package` con el paquete resuelto o una cadena vacía en módulos sin paquete. |
 | `exclude(vararg ids)` | Acumula ids únicos que se excluyen del descubrimiento. | `kore.exclude` con los ids separados por comas, o una cadena vacía. |
 | Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
