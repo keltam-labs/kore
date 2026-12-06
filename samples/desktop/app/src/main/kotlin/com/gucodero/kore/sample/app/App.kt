@@ -21,17 +21,10 @@ import com.gucodero.kore.compose.GlobalUiSubstate
 import com.gucodero.kore.sample.notes.ErrorNotice
 import com.gucodero.kore.sample.notes.NotesKore
 import com.gucodero.kore.sample.notes.NotesScreen
-import io.ktor.client.HttpClient
-import org.koin.dsl.module
 
 /** El punto de entrada de Kore en la app: `AppKore().koinModules` trae el suyo y el de [NotesKore]. */
 @Kore(modules = [NotesKore::class])
 internal class AppKore
-
-/** Lo que la app declara a mano en Koin: el servidor de mentira y el `HttpClient` que piden las instancias de Ktorfit. */
-internal fun appModule(server: FakeServer) = module {
-    single { HttpClient(server.engine) { expectSuccess = true } }
-}
 
 private enum class Screen { Notes, About }
 

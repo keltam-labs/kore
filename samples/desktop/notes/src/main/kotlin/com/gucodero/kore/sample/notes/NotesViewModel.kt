@@ -14,21 +14,25 @@ import com.gucodero.kore.handler.disableUiSubstate
 import com.gucodero.kore.handler.singleJobHandler
 import com.gucodero.kore.noneResource
 import com.gucodero.kore.onSignal
+import com.gucodero.kore.sample.notes.domain.AddNoteParams
+import com.gucodero.kore.sample.notes.domain.AddNoteResult
+import com.gucodero.kore.sample.notes.domain.AddNoteUC
+import com.gucodero.kore.sample.notes.domain.Note
+import com.gucodero.kore.sample.notes.domain.NotesRepository
 import com.gucodero.kore.successResource
 import com.gucodero.kore.toLoadMoreOrLoading
 import com.gucodero.kore.transform
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 
 /**
  * Las notas: las carga del servidor, agrega, filtra y borra. Cada intent lo atiende una `@Action`, y el despacho y el
- * registro en Koin los genera Kore (el constructor se pide a Koin: el `SavedStateHandle` y la `NotesApi`).
+ * registro en Koin los genera Kore.
  */
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,
-    private val api: NotesApi,
+    private val addNote: AddNoteUC,
+    private val repository: NotesRepository,
 ) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(
     savedStateHandle = savedStateHandle,
     defaultUiState = { NotesUiState() },
@@ -49,7 +53,7 @@ class NotesViewModel(
         setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
         isLoading = true
         try {
-            val loaded = api.loadNotes()
+            val loaded = repository.notes()
             setUiState { copy(notes = successResource(loaded)) }
         } catch (e: CancellationException) {
             throw e
@@ -67,15 +71,23 @@ class NotesViewModel(
 
     @Action(NotesUiIntent.Add::class)
     suspend fun add() {
-        val text = uiState.draft.trim()
-        if (text.isEmpty()) return
+        val text = uiState.draft
+        if (text.isBlank()) return
         try {
-            val note = api.add(text).toNote()
-            setUiState { copy(draft = "", notes = notes.transform { it + note }) }
-            NotesUiSubstate.NoteAdded(note.text).enable()
-        } catch (e: ResponseException) {
-            // Un error del servidor (la nota repetida): se muestra con el diálogo global de la app.
-            ErrorNotice(e.response.bodyAsText()).enable()
+            when (val result = addNote(AddNoteParams(text))) {
+                is AddNoteResult.Added -> {
+                    // Mientras se guardaba, el usuario pudo empezar otra nota: solo se limpia lo que se envió.
+                    setUiState {
+                        copy(draft = if (draft == text) "" else draft, notes = notes.transform { it + result.note })
+                    }
+                    NotesUiSubstate.NoteAdded(result.note.text).enable()
+                }
+                is AddNoteResult.Duplicate -> ErrorNotice("Ya hay una nota «${result.text}»").enable()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ErrorNotice("No se pudo agregar la nota").enable()
         }
     }
 
@@ -99,7 +111,7 @@ class NotesViewModel(
     @Action(NotesUiIntent.ConfirmDelete::class)
     suspend fun confirmDelete(intent: NotesUiIntent.ConfirmDelete) {
         disableUiSubstate<NotesUiSubstate.ConfirmDelete>()
-        api.delete(intent.note.id)
+        repository.delete(intent.note.id)
         setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
     }
 

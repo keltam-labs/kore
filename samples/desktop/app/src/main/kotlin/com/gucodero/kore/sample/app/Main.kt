@@ -7,7 +7,7 @@ import androidx.compose.ui.window.rememberWindowState
 import org.koin.core.context.startKoin
 
 fun main() {
-    startKoin { modules(AppKore().koinModules + appModule(FakeServer())) }
+    startKoin { modules(AppKore().koinModules + serverModule(FakeServer())) }
     application {
         Window(
             onCloseRequest = ::exitApplication,

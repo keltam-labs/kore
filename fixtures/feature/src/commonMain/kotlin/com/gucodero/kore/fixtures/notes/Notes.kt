@@ -22,7 +22,7 @@ public sealed interface NotesUiIntent : UiIntent {
 
 public sealed interface NotesUiEffect : UiEffect
 
-/** Un repositorio que Koin inyecta en el ViewModel; lo declara la app. */
+/** El formateador que Koin inyecta en el ViewModel; lo declara la app. */
 public fun interface NoteFormatter {
     public fun format(text: String): String
 }

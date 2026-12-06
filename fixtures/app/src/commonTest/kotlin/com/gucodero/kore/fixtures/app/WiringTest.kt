@@ -1,17 +1,29 @@
 package com.gucodero.kore.fixtures.app
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.fixtures.notes.NotesUiIntent
+import com.gucodero.kore.fixtures.notes.NotesReader
+import com.gucodero.kore.fixtures.notes.NotesReads
 import com.gucodero.kore.fixtures.notes.NotesRemote
+import com.gucodero.kore.fixtures.notes.NotesUiIntent
 import com.gucodero.kore.fixtures.notes.NotesViewModel
+import com.gucodero.kore.fixtures.notes.data.NotesMemoryDS
+import com.gucodero.kore.fixtures.notes.data.NotesRemoteDS
+import com.gucodero.kore.fixtures.notes.data.NotesRepositoryImpl
+import com.gucodero.kore.fixtures.notes.domain.NotesRepository
+import com.gucodero.kore.fixtures.notes.domain.ReadNotesParams
+import com.gucodero.kore.fixtures.notes.domain.ReadNotesResult
+import com.gucodero.kore.fixtures.notes.domain.ReadNotesUC
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.runKoreTest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import kotlinx.coroutines.test.runTest
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -54,11 +66,34 @@ class WiringTest {
     }
 
     @Test
-    fun givenAppKoinModules_whenFeatureApiIsCalled_thenGoesThroughTheAppKtorfitInstance() = runTest {
-        val koin = koinApplication {
-            modules(AppKore().koinModules + module { single { HttpClient(MockEngine { request -> respond("GET ${request.url}") }) } })
-        }.koin
+    fun givenAppKoinModules_whenResolvingLayers_thenUsesTheAppKtorfitInstanceAndRegistersCustomSources() = runTest {
+        val client = HttpClient(MockEngine) {
+            engine { addHandler { request -> respond("GET ${request.url}") } }
+        }
+        val application = koinApplication {
+            modules(AppKore().koinModules + module { single { client } })
+        }
+        val koin = application.koin
+        val response = "GET https://api.example/notes"
+        try {
+            assertEquals(response, koin.get<NotesRemote>().notes())
+            assertEquals(response, koin.get<NotesRemoteDS>().notes())
+            assertIs<NotesRepositoryImpl>(koin.get<NotesRepository>())
+            assertEquals(ReadNotesResult("Notas: $response"), koin.get<ReadNotesUC>()(ReadNotesParams("Notas: ")))
+            assertNotSame(koin.get<NotesMemoryDS>(), koin.get<NotesMemoryDS>())
+            assertNotSame(koin.get<AppMemoryDS>(), koin.get<AppMemoryDS>())
 
-        assertEquals("GET https://api.example/notes", koin.get<NotesRemote>().notes())
+            val reads = koin.get<NotesReads>()
+            reads.refresh()
+            assertSame(reads, koin.get<NotesReads>())
+
+            val reader = koin.get<NotesReader>()
+            assertNotSame(reader, koin.get<NotesReader>())
+            assertSame(reads, reader.reads)
+            assertEquals(response, reader.reads.lastRead)
+        } finally {
+            application.close()
+            client.close()
+        }
     }
 }

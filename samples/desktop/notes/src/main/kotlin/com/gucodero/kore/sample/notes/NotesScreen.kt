@@ -42,6 +42,7 @@ import com.gucodero.kore.compose.UiSubstateIsEnabled
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.isLoading
 import com.gucodero.kore.compose.uiState
+import com.gucodero.kore.sample.notes.domain.Note
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
 
