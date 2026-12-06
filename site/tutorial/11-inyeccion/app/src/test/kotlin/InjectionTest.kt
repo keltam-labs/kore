@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.cancel
+import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
-import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -22,7 +22,7 @@ import tutorial.tasks.TitlePolicy
 class InjectionTest {
     @Test
     fun resolvesQualifiedPolicyAndSharesStoreAcrossFactories() = runKoreTest {
-        val app = koinApplication { modules(koreModules) }
+        val app = startKore()
         try {
             val koin = app.koin
             val qualifier = named("task-title")
@@ -51,7 +51,7 @@ class InjectionTest {
                 vm.viewModelScope.cancel()
             }
         } finally {
-            app.close()
+            stopKoin()
         }
     }
 }

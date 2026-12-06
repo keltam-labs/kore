@@ -14,7 +14,7 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 - **`app`** compone las pantallas y aporta el motor de `FakeServer` a Koin.
 
 El plugin `com.gucodero.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
-Gradle de cada proyecto como id y genera `koreModules` en el paquete de la app. Las features declaran la red con
+Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paquete de la app. Las features declaran la red con
 `implementation`. La app depende de las dos features y sus módulos generados incluyen el de red. Las pruebas de
-la app cargan `koreModules` con el servidor de mentira y controlan la respuesta del reinicio para probar que Notas
+la app llaman a `startKore { modules(serverModule(server)) }` con el servidor de mentira y controlan la respuesta del reinicio para probar que Notas
 recarga aun si se vuelve antes de que termine.

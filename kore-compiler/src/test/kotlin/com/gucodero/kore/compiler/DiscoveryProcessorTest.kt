@@ -4,16 +4,137 @@ import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
 import java.io.File
+import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.koin.core.error.DefinitionOverrideException
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
 class DiscoveryProcessorTest {
+
+    @Test
+    fun givenGeneratedApp_whenStartedWithOrWithoutExtraModule_thenResolvesViewModel() {
+        val app = compile(
+            SourceFile.kotlin(
+                "App.kt",
+                """
+                package app
+
+                import androidx.lifecycle.SavedStateHandle
+                import androidx.lifecycle.viewModelScope
+                import com.gucodero.kore.*
+                import kotlinx.coroutines.*
+                import org.koin.core.KoinApplication
+                import org.koin.core.context.stopKoin
+                import org.koin.core.parameter.parametersOf
+                import org.koin.dsl.module
+
+                @Single fun message(): String = "generado"
+
+                data class State(val text: String = "") : UiState
+                sealed interface Intent : UiIntent {
+                    data object Load : Intent
+                }
+                sealed interface Effect : UiEffect
+
+                @KoreModel
+                class AppViewModel(handle: SavedStateHandle, private val message: String, private val count: Int?) :
+                    KoreViewModel<State, Intent, Effect>(handle, { State() }) {
+                    @Action(Intent.Load::class)
+                    fun load() {
+                        setUiState { State("${'$'}message:${'$'}count") }
+                    }
+                }
+
+                object Check {
+                    fun run(): String {
+                        val previous = KoreDispatchers.provider
+                        KoreDispatchers.provider = object : DispatcherProvider {
+                            override val main: CoroutineDispatcher = Dispatchers.Unconfined
+                        }
+                        try {
+                            val plain = resolve(startKore())
+                            val extra = module {
+                                single { "extra" }
+                                single { 2 }
+                            }
+                            return plain + " " + resolve(startKore { modules(extra) })
+                        } finally {
+                            KoreDispatchers.provider = previous
+                        }
+                    }
+
+                    private fun resolve(app: KoinApplication): String {
+                        try {
+                            val vm = app.koin.get<AppViewModel> { parametersOf(SavedStateHandle()) }
+                            try {
+                                vm.execUiIntent(Intent.Load)
+                                return vm.uiState.text
+                            } finally {
+                                vm.viewModelScope.cancel()
+                            }
+                        } finally {
+                            stopKoin()
+                        }
+                    }
+                }
+                """,
+            ),
+            options = appOptions,
+        )
+
+        assertOk(app)
+        val generated = app.generatedFiles().getValue("KoreModules.kt")
+        assertContains(generated, "public fun startKore(config: KoinAppDeclaration): KoinApplication")
+        assertContains(generated, "public fun startKore(): KoinApplication")
+        assertTrue(generated.indexOf("config()") in 0 until generated.indexOf("modules(koreModules)"))
+        assertEquals("generado:null generado:2", app.run("app.Check"))
+    }
+
+    @Test
+    fun givenDuplicateKey_whenStartedWithOverridesDisabled_thenThrowsDefinitionOverrideException() {
+        val app = compile(
+            SourceFile.kotlin(
+                "App.kt",
+                """
+                package app
+
+                import com.gucodero.kore.Single
+                import org.koin.core.context.stopKoin
+                import org.koin.dsl.module
+
+                @Single fun message(): String = "generado"
+
+                object Check {
+                    fun run(): String {
+                        val extra = module { single { "extra" } }
+                        try {
+                            startKore {
+                                allowOverride(false)
+                                modules(extra)
+                            }
+                            return "arrancó"
+                        } finally {
+                            stopKoin()
+                        }
+                    }
+                }
+                """,
+            ),
+            options = appOptions,
+        )
+
+        assertOk(app)
+        val failure = assertFailsWith<InvocationTargetException> { app.run("app.Check") }
+        assertIs<DefinitionOverrideException>(failure.targetException)
+    }
 
     @Test
     fun givenFeatureOnClasspath_whenAppExcludesIt_thenOnlyAppDefinitionsLoad() {
@@ -26,13 +147,18 @@ class DiscoveryProcessorTest {
 
                 import com.gucodero.kore.Single
                 import notes.Notes
-                import org.koin.dsl.koinApplication
+                import org.koin.core.context.stopKoin
 
                 @Single class AppService
 
                 object Check {
-                    fun run(): String = koinApplication { modules(koreModules) }.run {
-                        "${'$'}{koin.get<AppService>()::class.simpleName} ${'$'}{koin.getOrNull<Notes>()}"
+                    fun run(): String {
+                        val koin = startKore().koin
+                        try {
+                            return "${'$'}{koin.get<AppService>()::class.simpleName} ${'$'}{koin.getOrNull<Notes>()}"
+                        } finally {
+                            stopKoin()
+                        }
                     }
                 }
                 """,
@@ -104,6 +230,8 @@ class DiscoveryProcessorTest {
         )
         assertOk(app)
         assertEquals("true", app.run("app.Check"))
+        assertFalse("KoreModules.kt" in app.generatedFiles())
+        assertFalse("startKore" in app.generatedFiles().getValue("AppKoreKoin.kt"))
     }
 
     @Test
@@ -201,10 +329,33 @@ class DiscoveryProcessorTest {
     }
 
     @Test
+    fun givenStartDisabled_whenAppIsCompiled_thenOnlyModulesAreExported() {
+        val result = compile(empty, options = appOptions + ("kore.start" to "false"))
+
+        assertOk(result)
+        val generated = result.generatedFiles().getValue("KoreModules.kt")
+        assertContains(generated, "val koreModules")
+        assertFalse(result.generatedFiles().values.any { "fun startKore" in it })
+    }
+
+    @Test
+    fun givenAnnotatedAppWithPluginStart_whenCompiled_thenKeepsLegacyExtensionAndExportsModules() {
+        val source = SourceFile.kotlin("App.kt", "package legacy\n@com.gucodero.kore.Kore class AppKore")
+        val result = compile(source, options = appOptions + ("kore.start" to "false"))
+
+        assertOk(result)
+        val generated = result.generatedFiles()
+        assertContains(generated.getValue("AppKoreKoin.kt"), "val AppKore.koinModules")
+        assertContains(generated.getValue("KoreModules.kt"), "internal val koreModules")
+        assertFalse(generated.values.any { "fun startKore" in it })
+    }
+
+    @Test
     fun givenInvalidOptions_whenCompiled_thenReportsEachError() {
-        val result = compile(empty, options = mapOf("kore.app" to "yes", "kore.moduleId" to " "))
+        val result = compile(empty, options = mapOf("kore.app" to "yes", "kore.start" to "yes", "kore.moduleId" to " "))
 
         assertFailure(result, "kore.app solo acepta true o false")
+        assertContains(result.messages, "[Kore] kore.start solo acepta true o false")
         assertContains(result.messages, "[Kore] kore.moduleId no puede estar vacío")
     }
 

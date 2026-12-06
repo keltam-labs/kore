@@ -155,12 +155,18 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
 ## 4. El registro en Koin
 
 El plugin de Kore configura el procesador. Aplica `com.gucodero.kore` en los módulos que aporten ViewModels,
-casos de uso, repositorios, fuentes de datos o definiciones sin capa. En la app, usa `kore { app() }` para generar
-`koreModules`.
+casos de uso, repositorios, fuentes de datos o definiciones sin capa. En la app, usa `kore { app() }`.
+El plugin escribe las dos sobrecargas de `startKore` en `KoreStart.kt` y KSP genera `koreModules` al compilar.
+Puedes importar `startKore` desde la sincronización en multiplataforma y Android. En JVM, esto depende de que el
+IDE ejecute `prepareKotlinIdeaImport`. Ejecuta `generateKoreStart` si el IDE omite esa tarea.
+Antes de la primera compilación, el IDE puede marcar `koreModules` dentro de `KoreStart.kt` y aun así resolver tu llamada.
+
+En Java y en Swift al importar un framework Kotlin/Native con el puente Objective-C, usa `KoreStartKt.startKore()`.
+Llama a la sobrecarga sin argumentos si solo necesitas los módulos generados.
 
 ```kotlin
 fun main() {
-    startKoin { modules(koreModules + serverModule(FakeServer())) }
+    startKore { modules(serverModule(FakeServer())) }
     application { Window(onCloseRequest = ::exitApplication) { App() } }
 }
 ```
@@ -168,13 +174,38 @@ fun main() {
 En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
 latencia. Kore genera el registro del repositorio y del `HttpClient`.
 
+`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
+antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
+adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
+arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+
+### Android
+
+Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
+y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android`:
+
+```kotlin
+import android.app.Application
+import com.ejemplo.app.startKore
+import org.koin.android.ext.koin.androidContext
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKore { androidContext(this@App) }
+    }
+}
+```
+
 ### Proyectos multimódulo
 
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
    Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
    En la demo de Compose Desktop se declara explícitamente.
-3. Importa `koreModules` desde el paquete generado y carga la lista con `startKoin { modules(koreModules) }`.
+3. Importa `startKore` desde el paquete generado y llama a `startKore()`.
    El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
    de Gradle, en ese orden.
 
@@ -193,8 +224,8 @@ al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de
 - Aplica el plugin en todos los módulos que aportan registros y quita la configuración de KSP y las dependencias
   de Kore que ahora agrega el plugin. Conserva las dependencias Gradle entre los módulos.
 - Quita las clases con `@KoreModule` y la lista de `@Kore(modules = …)`. Con `@Kore` sin lista, Kore descubre los
-  módulos y conserva `AppKore().koinModules`. Para usar `koreModules` de primer nivel, quita también `@Kore`,
-  marca la app con `app()` e importa la propiedad generada.
+  módulos y conserva `AppKore().koinModules`. Para completar la migración a la app sin anotaciones, quita también `@Kore`,
+  marca la app con `app()` e importa la función generada.
 - Migra las features junto con la app. Mientras la app tenga una lista explícita, las entradas de esa lista
   siguen siendo necesarias. Al pasar al descubrimiento, recompila con Kore 0.3.0 los módulos que quieras cargar
   para que publiquen sus pistas.

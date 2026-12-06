@@ -33,7 +33,7 @@ nombres, están en el [plan de la 0.2.0](plan-0.2.0.md).
 
 El [plan de la 0.3.0](plan-0.3.0.md) recoge la prueba de descubrimiento y las decisiones de implementación.
 El plugin `com.gucodero.kore` configura KSP y las dependencias en cada módulo. La app se marca con
-`kore { app() }` y arranca Koin con `startKoin { modules(koreModules) }`.
+`kore { app() }` y desde la 0.4.0 puede llamar a `startKore()` para cargar los módulos generados.
 
 El procesador descubre los módulos a partir de sus pistas compiladas. Cada módulo incluye los de sus
 dependencias visibles, así que la app también recibe registros de dependencias indirectas. La app valida las

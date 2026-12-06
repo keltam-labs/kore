@@ -33,6 +33,13 @@
 			"anchor": "kore-babf1273a2df"
 		},
 		{
+			"message": "[Kore] kore.start solo acepta true o false",
+			"correction": "Usar uno de esos valores.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-200736c68537"
+		},
+		{
 			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
 			"correction": "Quitar la opción o la anotación, según el papel del módulo.",
 			"group": "Opciones y descubrimiento",

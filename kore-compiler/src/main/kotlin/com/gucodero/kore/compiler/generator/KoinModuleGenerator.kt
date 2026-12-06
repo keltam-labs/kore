@@ -19,7 +19,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 
-/** Genera la pista, su módulo de Koin y las propiedades con las que el consumidor lo carga. */
+/** Genera la pista, su módulo de Koin y la API con la que el consumidor lo carga. */
 internal object KoinModuleGenerator {
 
     /** Cuántas definiciones van en cada `module { }` generado. */
@@ -79,16 +79,23 @@ internal object KoinModuleGenerator {
             .build()
     }
 
-    fun export(entryPoint: EntryPointSpec?, appPackage: String?, hint: ModuleHint, included: List<ModuleHint>): FileSpec {
+    fun export(
+        entryPoint: EntryPointSpec?,
+        appPackage: String?,
+        hint: ModuleHint,
+        included: List<ModuleHint>,
+        generateStart: Boolean = true,
+        legacyApp: EntryPointSpec.App? = null,
+    ): FileSpec {
         val entry = entryPoint?.entry
-        val visibility = if (entryPoint?.isPublic == false) KModifier.INTERNAL else KModifier.PUBLIC
+        val visibility = if (entryPoint?.isPublic == false || legacyApp != null) KModifier.INTERNAL else KModifier.PUBLIC
         val property = if (entryPoint is EntryPointSpec.Feature) {
             PropertySpec.builder("koinModule", KoreNames.KOIN_MODULE, visibility)
                 .getter(FunSpec.getterBuilder().addStatement("return %L", moduleReference(hint)).build())
         } else {
             val name = if (entry == null) "koreModules" else "koinModules"
             PropertySpec.builder(name, LIST.parameterizedBy(KoreNames.KOIN_MODULE), visibility)
-                .getter(FunSpec.getterBuilder().addCode(appModules(hint, entryPoint as? EntryPointSpec.App, included)).build())
+                .getter(FunSpec.getterBuilder().addCode(appModules(hint, legacyApp ?: entryPoint as? EntryPointSpec.App, included)).build())
         }
         if (entry != null) property.receiver(entry)
         val packageName = entry?.packageName ?: requireNotNull(appPackage)
@@ -96,6 +103,32 @@ internal object KoinModuleGenerator {
         return FileSpec.builder(packageName, fileName)
             .addFileComment(GENERATED_FILE_COMMENT)
             .addProperty(property.build())
+            .apply {
+                if (entry == null && generateStart) {
+                    addFunction(
+                        FunSpec.builder("startKore")
+                            .addKdoc(
+                                "Aplica la configuración de Koin (logger, allowOverride, androidContext y propiedades) antes de cargar\n" +
+                                "[koreModules]. Los módulos adicionales de config también se cargan primero. Si comparten una clave\n" +
+                                "con Kore, gana la definición de Kore o falla el arranque con allowOverride(false). Para reemplazarla,\n" +
+                                "usa loadKoinModules(…) después de startKore() o arranca manualmente con startKoin y carga el reemplazo al final.\n",
+                            )
+                            .addParameter("config", KoreNames.KOIN_APP_DECLARATION)
+                            .returns(KoreNames.KOIN_APPLICATION)
+                            .beginControlFlow("return %M", KoreNames.KOIN_START)
+                            .addStatement("config()")
+                            .addStatement("modules(koreModules)")
+                            .endControlFlow()
+                            .build()
+                    )
+                    addFunction(
+                        FunSpec.builder("startKore")
+                            .returns(KoreNames.KOIN_APPLICATION)
+                            .addStatement("return startKore {}")
+                            .build()
+                    )
+                }
+            }
             .build()
     }
 

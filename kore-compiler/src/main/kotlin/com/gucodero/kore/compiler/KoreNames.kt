@@ -55,6 +55,9 @@ internal object KoreNames {
     const val NAMED_SHORT_NAME = "Named"
 
     val OPT_IN = ClassName("kotlin", "OptIn")
+    val KOIN_APPLICATION = ClassName("org.koin.core", "KoinApplication")
+    val KOIN_APP_DECLARATION = ClassName("org.koin.dsl", "KoinAppDeclaration")
+    val KOIN_START = MemberName("org.koin.core.context", "startKoin")
     val KOIN_MODULE = ClassName("org.koin.core.module", "Module")
     val KOIN_MODULE_DSL = MemberName("org.koin.dsl", "module")
     val KOIN_VIEW_MODEL_DSL = MemberName("org.koin.core.module.dsl", "viewModel")

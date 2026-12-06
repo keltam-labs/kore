@@ -24,16 +24,15 @@ internal class AppKore
 En modo explícito, Kore aún puede leer manifiestos de features antiguas compiladas sin pista. Al pasar al
 descubrimiento, recompila esas features para que participen.
 
-## Cambiar a koreModules
+## Arrancar con startKore
 
 Quita también la clase `@Kore`. Marca el módulo con `app()` o usa la detección por
 `application` o `com.android.application`. Elige el paquete con `packageName`, el namespace de Android
-o el `group` de Gradle. Cambia el arranque para cargar la propiedad de primer nivel `koreModules`,
-importándola si el punto de entrada vive en otro paquete. En Desktop, el `main` de la demo está en el
-mismo paquete que la propiedad generada:
+o el `group` de Gradle. Llama a `startKore()`, importándola si el punto de entrada vive en otro paquete.
+En Desktop, el `main` de la demo está en el mismo paquete que la función generada:
 
 ```kotlin title="Main.kt"
-startKoin { modules(koreModules + serverModule(FakeServer())) }
+startKore { modules(serverModule(FakeServer())) }
 ```
 
 Fuentes en [KoreProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/KoreProcessorTest.kt) y [Main.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/app/src/main/kotlin/com/gucodero/kore/sample/app/Main.kt).

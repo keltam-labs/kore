@@ -16,7 +16,7 @@ export const step = '13-multimodulo';
 
 `:app` depende de `:tasks`, que depende de `:network` con `implementation`. La feature conserva sus Views,
 ViewModels y capas. La red crea el cliente, el motor y la instancia de Ktorfit. Desde la app solo necesitas
-cargar `koreModules`, que genera el modo `app()`.
+llamar a `startKore()`, que genera el modo `app()` junto a `koreModules`.
 
 ## Sigue las pistas de los módulos
 
@@ -38,7 +38,7 @@ En el proyecto independiente, Gradle usa `:app`, `:tasks` y `:network`.
 
 Selecciona el envío y la recepción de la señal. `RefreshViewModel` publica el aviso y `TasksViewModel`
 lo escucha y despacha `ReloadFromSignal`. Las señales que llegan durante una petición comparten un turno
-de recarga pendiente. El test de `:app` verifica además que `koreModules` registra ambos ViewModels
+de recarga pendiente. El test de `:app` verifica además que `startKore()` carga los módulos con ambos ViewModels
 y resuelve las capas hasta la API.
 
 <MviTimeline step={step} ids={['send-refresh', 'receive-refresh']} />

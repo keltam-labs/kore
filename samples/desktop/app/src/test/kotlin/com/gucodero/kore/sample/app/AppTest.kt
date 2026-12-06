@@ -24,7 +24,6 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import org.koin.core.Koin
-import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 
@@ -39,7 +38,7 @@ class AppTest {
     private lateinit var koin: Koin
 
     private fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)) {
-        koin = startKoin { modules(koreModules + serverModule(server)) }.koin
+        koin = startKore { modules(serverModule(server)) }.koin
     }
 
     @AfterTest

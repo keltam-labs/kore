@@ -12,11 +12,10 @@ import com.gucodero.kore.compose.OnInit
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
-import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 
 fun main() {
-    startKoin { modules(koreModules) }
+    startKore()
     try {
         application {
             Window(onCloseRequest = ::exitApplication, title = "Tareas · Kore") {

@@ -27,13 +27,13 @@ resolución. `@Named("task-title")` en el constructor de `SaveTaskUC` pide ese n
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksData.kt" context={2} />
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
-La prueba de integración carga `koreModules`, resuelve el ViewModel con su `SavedStateHandle` y usa
+La prueba de integración arranca con `startKore()`, resuelve el ViewModel con su `SavedStateHandle` y usa
 el despacho que KSP conecta por medio del registro generado. En ese módulo, busca el registro
 `factory<TitlePolicy>` y el `get(named("task-title"))` que lo resuelve.
 
 <TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c11_x002dinyeccion_capp.kt" mark={['factory<TitlePolicy>', 'get(named("task-title"))']} />
 
-<TutorialCode step={step} file="app/src/test/kotlin/InjectionTest.kt" mark={["koreModules", "named(\"task-title\")", "assertSame", "assertNotSame"]} />
+<TutorialCode step={step} file="app/src/test/kotlin/InjectionTest.kt" mark={["startKore()", "named(\"task-title\")", "assertSame", "assertNotSame"]} />
 
 La [guía de capas e inyección](/kore/guias/capas/) describe las definiciones sin capa y los qualifiers.
 

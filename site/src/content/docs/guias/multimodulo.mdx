@@ -31,20 +31,29 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
    }
    ```
 
-3. Carga `koreModules` en Koin. La demo agrega su módulo del servidor simulado antes de abrir la ventana:
+3. Llama a `startKore()` para cargar los módulos generados. La demo agrega el módulo del servidor simulado
+   antes de abrir la ventana:
 
    ```kotlin title="Main.kt"
-   startKoin { modules(koreModules + serverModule(FakeServer())) }
+   startKore { modules(serverModule(FakeServer())) }
    ```
 
 </Steps>
+
+En la demo, `serverModule` aporta el `HttpClientEngine` que consume el `HttpClient` registrado por Kore.
+
+`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
+antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
+adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
+arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ## Cómo se propagan los módulos
 
 El plugin usa la ruta Gradle como id. Cada módulo publica una pista compilada con ese id, su
 módulo de Koin y los ids que ya incluye. KSP lee las pistas visibles en el classpath de compilación.
 Cuando la red llega de forma indirecta a través de `implementation`, la pista de la feature conserva
-los datos necesarios para cargarla y validar Ktorfit. El paquete de `koreModules` en la demo viene
+los datos necesarios para cargarla y validar Ktorfit. El paquete de `startKore` y `koreModules` en la demo viene
 del `group`; si lo quieres fijar explícitamente, usa `packageName.set(…)`.
 
 `exclude(…)` recibe ids de pistas. Si una pista que conservas ya incluye el id, debes excluir

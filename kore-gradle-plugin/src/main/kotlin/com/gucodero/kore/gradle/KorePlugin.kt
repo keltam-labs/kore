@@ -1,14 +1,12 @@
 package com.gucodero.kore.gradle
 
-import com.android.build.api.dsl.ApplicationExtension
-import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
-import com.android.build.api.dsl.LibraryExtension
 import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.plugins.UnknownPluginException
+import org.gradle.api.tasks.TaskProvider
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.util.Properties
@@ -24,6 +22,13 @@ class KorePlugin : Plugin<Project> {
             } catch (_: UnknownPluginException) {
                 // Todavía puede aplicarlo otro plugin antes de que termine la configuración.
             }
+        }
+
+        var androidStart: TaskProvider<GenerateKoreStart>? = null
+        plugins.withPlugin(ANDROID_APP) {
+            val start = project.registerStart()
+            AndroidKoreStart.addGeneratedSources(project, start)
+            androidStart = start
         }
 
         var compilation: Configurations? = null
@@ -52,16 +57,18 @@ class KorePlugin : Plugin<Project> {
         }
 
         project.afterEvaluate { evaluated ->
-            evaluated.configureOptions(kore, compilation)
+            evaluated.configureOptions(kore, compilation, androidStart)
         }
     }
 
-    private fun Project.configureOptions(kore: KoreExtension, compilation: Configurations?) {
+    private fun Project.configureOptions(
+        kore: KoreExtension,
+        compilation: Configurations?,
+        androidStart: TaskProvider<GenerateKoreStart>?,
+    ) {
         val plugins = pluginManager
-        val isKmp = plugins.hasPlugin(KOTLIN_MULTIPLATFORM)
-        val isAndroid = plugins.hasPlugin("com.android.application") || plugins.hasPlugin("com.android.library")
-        if (!isKmp && isAndroid) {
-            throw GradleException("Kore ($path): Android sin Kotlin Multiplatform queda fuera de esta versión del plugin.")
+        if (plugins.hasPlugin("com.android.library") && !plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) {
+            throw GradleException("Kore ($path): las bibliotecas Android requieren Kotlin Multiplatform.")
         }
         if (!plugins.hasPlugin(KSP)) {
             throw GradleException(
@@ -69,9 +76,13 @@ class KorePlugin : Plugin<Project> {
                     "en plugins {}, o usa apply false para dejarlo disponible en el classpath.",
             )
         }
-        val configurations = compilation ?: throw GradleException(
-            "Kore ($path) requiere $KOTLIN_MULTIPLATFORM o $KOTLIN_JVM.",
-        )
+        val configurations = when {
+            androidStart != null -> Configurations("implementation", "ksp", "testImplementation")
+                .also { addCoreDependencies(it) }
+            else -> compilation ?: throw GradleException(
+                "Kore ($path) requiere $KOTLIN_MULTIPLATFORM, $KOTLIN_JVM o $ANDROID_APP con Kotlin integrado.",
+            )
+        }
         if (kore.withCompose) addKoreDependency(configurations.runtime, "kore-compose")
         if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
         if (kore.withKtorfit) {
@@ -82,7 +93,7 @@ class KorePlugin : Plugin<Project> {
             )
         }
 
-        val app = kore.isApp || plugins.hasPlugin("application") || plugins.hasPlugin("com.android.application")
+        val app = kore.isApp || plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)
         val packageName = kore.packageName.orNull?.trim()?.takeIf { it.isNotEmpty() }
             ?: androidNamespace()?.takeIf { it.isNotBlank() }
             ?: group.toString().trim().takeIf { it.isNotEmpty() }
@@ -94,10 +105,42 @@ class KorePlugin : Plugin<Project> {
         }
         extensions.getByType(KspExtension::class.java).apply {
             arg("kore.moduleId", path)
-            if (app) arg("kore.app", "true")
+            if (app) {
+                arg("kore.app", "true")
+                arg("kore.start", "false")
+            }
             arg("kore.package", packageName.orEmpty())
             arg("kore.exclude", kore.excludedIds.joinToString(","))
         }
+        if (app) {
+            val start = androidStart ?: registerKotlinStart()
+            val appPackage = requireNotNull(packageName)
+            start.configure { it.packageName.set(appPackage) }
+        }
+    }
+
+    private fun Project.registerStart(): TaskProvider<GenerateKoreStart> {
+        val directory = layout.buildDirectory.dir("generated/kore/start/kotlin")
+        return tasks.register("generateKoreStart", GenerateKoreStart::class.java) { task ->
+            task.description = "Genera las funciones startKore de la app."
+            task.outputDirectory.set(directory)
+        }
+    }
+
+    private fun Project.registerKotlinStart(): TaskProvider<GenerateKoreStart> {
+        val start = registerStart()
+        val sources = if (pluginManager.hasPlugin(KOTLIN_MULTIPLATFORM)) {
+            extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets.getByName("commonMain")
+        } else {
+            extensions.getByType(KotlinJvmProjectExtension::class.java).sourceSets.getByName("main")
+        }
+        sources.kotlin.srcDir(start.flatMap { it.outputDirectory })
+
+        // KGP registra la tarea de importación bajo demanda en multiplataforma.
+        val name = "prepareKotlinIdeaImport"
+        val prepare = if (name in tasks.names) tasks.named(name) else tasks.register(name)
+        prepare.configure { it.dependsOn(start) }
+        return start
     }
 
     private fun Project.addCoreDependencies(configurations: Configurations) {
@@ -111,24 +154,16 @@ class KorePlugin : Plugin<Project> {
 
     // Las APIs de AGP solo se consultan cuando su plugin está aplicado.
     private fun Project.androidNamespace(): String? = when {
-        pluginManager.hasPlugin("com.android.application") -> applicationNamespace()
+        pluginManager.hasPlugin(ANDROID_APP) -> applicationNamespace()
         pluginManager.hasPlugin("com.android.library") -> libraryNamespace()
         pluginManager.hasPlugin("com.android.kotlin.multiplatform.library") -> multiplatformAndroidNamespace()
         else -> null
     }
 
-    private fun Project.applicationNamespace(): String? = extensions.getByType(ApplicationExtension::class.java).namespace
-
-    private fun Project.libraryNamespace(): String? = extensions.getByType(LibraryExtension::class.java).namespace
-
-    private fun Project.multiplatformAndroidNamespace(): String? {
-        val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java) as ExtensionAware
-        return kotlin.extensions.getByType(KotlinMultiplatformAndroidLibraryExtension::class.java).namespace
-    }
-
     private data class Configurations(val runtime: String, val processor: String, val test: String)
 
     private companion object {
+        const val ANDROID_APP = "com.android.application"
         const val KSP = "com.google.devtools.ksp"
         const val KOTLIN_JVM = "org.jetbrains.kotlin.jvm"
         const val KOTLIN_MULTIPLATFORM = "org.jetbrains.kotlin.multiplatform"

@@ -6,6 +6,19 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore-gradle-plugin`: genera `startKore()` y `startKore { … }` en `KoreStart.kt` con la tarea cacheable
+  `generateKoreStart`, conectada a la importación de Kotlin y a las fuentes generadas de las apps Android con
+  Kotlin integrado de AGP 9. La clase de archivo es `KoreStartKt`.
+- `kore-compiler`: agrega la opción `kore.start`. Con `false`, el valor que pasa el plugin en apps, KSP omite
+  las dos funciones de arranque y sigue generando `koreModules`. Con KSP configurado a mano, se conservan
+  ambas funciones en `KoreModules.kt` por defecto. El bloque
+  opcional aplica el logger, `allowOverride`, `androidContext` y las propiedades antes de cargar los módulos
+  generados. Los módulos adicionales del bloque se cargan primero. Si comparten una clave con Kore, gana
+  la definición de Kore o falla el arranque con `allowOverride(false)`. Para reemplazarla, usa
+  `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+
 ## [0.3.0] - 2026-12-06
 
 ### Añadido
