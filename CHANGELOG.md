@@ -6,18 +6,21 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-12-06
+
 ### Añadido
 
-- `kore-gradle-plugin`: genera `startKore()` y `startKore { … }` en `KoreStart.kt` con la tarea cacheable
-  `generateKoreStart`, conectada a la importación de Kotlin y a las fuentes generadas de las apps Android con
-  Kotlin integrado de AGP 9. La clase de archivo es `KoreStartKt`.
-- `kore-compiler`: agrega la opción `kore.start`. Con `false`, el valor que pasa el plugin en apps, KSP omite
-  las dos funciones de arranque y sigue generando `koreModules`. Con KSP configurado a mano, se conservan
-  ambas funciones en `KoreModules.kt` por defecto. El bloque
-  opcional aplica el logger, `allowOverride`, `androidContext` y las propiedades antes de cargar los módulos
-  generados. Los módulos adicionales del bloque se cargan primero. Si comparten una clave con Kore, gana
-  la definición de Kore o falla el arranque con `allowOverride(false)`. Para reemplazarla, usa
-  `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+- `startKore()` y `startKore { … }`: la app arranca Koin con los módulos de Kore en una sola llamada, sin tocar Koin
+  en el caso simple. El bloque se aplica antes de cargar `koreModules` (logger, `allowOverride`, `androidContext`,
+  propiedades, módulos extra). En una clave repetida gana la definición de Kore, o falla el arranque con
+  `allowOverride(false)`. Para reemplazar una definición de Kore, usa `loadKoinModules(…)` después de arrancar o
+  `startKoin` a mano, que sigue funcionando. Son dos sobrecargas para que Swift pueda llamar
+  `KoreStartKt.startKore()`.
+- `kore-gradle-plugin`: la tarea cacheable `generateKoreStart` escribe `startKore` en `KoreStart.kt` del paquete de
+  la app al sincronizar el IDE (con `prepareKotlinIdeaImport` en JVM y KMP y con `generate<Variante>Sources` en
+  Android), así que se resuelve antes de la primera compilación.
+- `kore-compiler`: la opción `kore.start`. El plugin pasa `false` y KSP no genera `startKore`. Con KSP configurado a
+  mano, KSP lo sigue generando en `KoreModules.kt`. Las apps con `@Kore` siguen con `AppKore().koinModules`.
 
 ## [0.3.0] - 2026-12-06
 
@@ -95,7 +98,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.3.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/gucodero/kore/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/gucodero/kore/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gucodero/kore/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/gucodero/kore/compare/v0.1.0...v0.1.1
