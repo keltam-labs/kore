@@ -32,3 +32,6 @@ include(
 
 // Módulos de prueba del procesador; no se publican (fixtures/README.md).
 include(":fixtures:feature", ":fixtures:app")
+
+// La app de ejemplo, de escritorio; no se publica (samples/desktop/README.md).
+include(":samples:desktop:notes", ":samples:desktop:app")
