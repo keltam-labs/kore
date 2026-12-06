@@ -54,6 +54,14 @@ class TasksTest {
             assertNull(vm.getUiSubstate<Notice>())
             observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
 
+            val beforeEmptyAdd = vm.uiState
+            vm.execUiIntent(TasksIntent.Add)
+            awaitIdle(vm)
+            assertEquals(beforeEmptyAdd, vm.uiState)
+            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
+            assertNull(vm.getUiSubstate<Notice>())
+            observer.capture("empty-add", "ui")
+
             vm.execUiIntent(TasksIntent.Edit(initial[0]))
             awaitIdle(vm)
             assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())

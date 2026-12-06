@@ -18,14 +18,22 @@ ventana pueda dibujar el indicador. El test controla la primera respuesta para p
 
 ## Coordina la petición
 
-`request` toma un `Mutex`, limpia `Failure`, activa `isLoading` y ejecuta la operación. La recarga
-espera su turno y las mutaciones omiten la petición si hay una en curso. El `finally` apaga el indicador
-y libera el cerrojo. Una excepción de la operación abre `Failure`, y la cancelación externa se propaga.
+Un `Mutex` da un turno a cada operación sobre la lista. Al llegar una recarga, `reloadPending`
+reserva un solo turno de espera. Las demás recargas de la ráfaga comparten ese turno. La reserva se
+libera al adquirir el cerrojo o al cancelar la espera. Así puede haber una recarga en curso y una
+pendiente. Agregar, guardar y borrar esperan su propio turno. Agregar conserva el borrador enviado
+y deja en el campo cualquier texto escrito mientras espera. `singleJobHandler` cancela el trabajo
+anterior al recibir uno nuevo. Aquí la petición en curso sigue hasta terminar.
+
+Con el turno adquirido, `request` limpia `Failure`, activa `isLoading` y apaga la carga en
+`finally`. Si una operación lanza `CancellationException` y la corrutina ya está cancelada,
+`request` la relanza. Mientras la corrutina siga activa, una respuesta cancelada cuenta como
+un fallo de la petición y abre `Failure`, igual que las demás excepciones.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
-`isLoading()` alimenta la barra de progreso global de la pantalla. Si hay un `Failure`, el botón
-Reintentar vuelve a enviar `Reload`.
+`isLoading` reemplaza el campo `ready` de `TasksState`. Compose lee la carga con `isLoading()`
+para dibujar la barra de progreso. Si hay un `Failure`, Reintentar vuelve a enviar `Reload`.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
 
@@ -44,7 +52,9 @@ En `loading` la respuesta sigue pendiente. `error` apaga el indicador y abre `Fa
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/07-carga-errores -Pkore.ios=false :app:test">
-  La prueba detiene la primera carga, provoca el fallo y comprueba que el segundo intento recupera la lista.
+  Los tests comprueban el reintento, una ráfaga de veinte recargas que deja una sola pendiente,
+  un guardado que espera su turno y una respuesta cancelada que abre Failure. Agregar tras ese
+  fallo conserva las tareas originales.
 </Checkpoint>
 
 <Quiz

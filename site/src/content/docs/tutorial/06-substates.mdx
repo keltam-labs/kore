@@ -25,7 +25,8 @@ El snackbar también aparece al agregar y vence después de tres segundos.
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
 Compose dibuja `ConfirmDelete` con `DialogUiSubstate` y `EditTask` con `BottomSheetUiSubstate`.
-El botón Cancelar llama a `dismiss()` para cerrar el slot del componente.
+La hoja envuelve su contenido en `Surface` para darle el fondo del tema. El botón Cancelar llama a
+`dismiss()` para cerrar el slot del componente.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
 
@@ -33,7 +34,7 @@ Consulta la [guía de substates](/kore/guias/substates/) para ver los controles 
 
 ## Pruébalo
 
-Avanza por `edit`, `replace-edit` y `save` para ver el mismo slot con las dos tareas y su cierre. `ask-delete` y `delete` hacen lo mismo con la confirmación. `add` abre `Notice` y `notice-expires` lo cierra.
+Avanza por `edit`, `replace-edit` y `save` para ver el mismo slot con las dos tareas y su cierre. `ask-delete` y `delete` hacen lo mismo con la confirmación. `add` abre `Notice`, `notice-expires` lo cierra y `empty-add` comprueba que un borrador vacío conserva la lista y los efectos acumulados.
 
 <MviTimeline step={step} />
 

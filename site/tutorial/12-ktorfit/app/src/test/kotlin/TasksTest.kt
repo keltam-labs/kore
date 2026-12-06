@@ -11,6 +11,7 @@ import com.gucodero.kore.test.runKoreTest
 import io.ktor.http.HttpStatusCode
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
@@ -92,7 +93,37 @@ class TasksTest {
     }
 
     @Test
-    fun refreshSignalWaitsForActiveRequest() = runKoreTest {
+    fun addingAfterNetworkErrorLoadsTheMissingCache() = runKoreTest {
+        val fail = AtomicBoolean(true)
+        val engine = TaskServer().engine {
+            if (fail.get()) throw IOException("Sin conexión")
+            HttpStatusCode.OK
+        }
+        val client = taskClient(engine)
+        val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client).createTasksApi()), TasksLocalDS(TaskStore()))
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            awaitIdle(vm)
+            assertNotNull(vm.getUiSubstate<Failure>())
+            assertFalse(vm.isLoading)
+
+            fail.set(false)
+            vm.execUiIntent(TasksIntent.Draft("Doblar la ropa"))
+            vm.execUiIntent(TasksIntent.Add)
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<Failure>())
+            assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
+        } finally {
+            vm.viewModelScope.cancel()
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
+    fun refreshSignalBurstKeepsOnePendingRequest() = runKoreTest {
         val response = CompletableDeferred<List<Task>>()
         var requests = 0
         val repository = object : TasksRepository by MemoryTasks() {
@@ -108,10 +139,11 @@ class TasksTest {
             runCurrent()
             assertTrue(vm.isLoading)
 
-            sync.execUiIntent(RefreshIntent.Request)
+            repeat(20) { sync.execUiIntent(RefreshIntent.Request) }
             awaitIdle(sync)
             awaitCondition { observer.lastIntent == "Reload" }
-            assertEquals(1, sync.uiState.requests)
+            assertEquals(20, sync.uiState.requests)
+            runCurrent()
             assertEquals(1, requests)
 
             response.complete(emptyList())
@@ -121,6 +153,72 @@ class TasksTest {
         } finally {
             vm.viewModelScope.cancel()
             sync.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun reloadBurstKeepsOnePendingAndDoesNotDropSave() = runKoreTest {
+        val response = CompletableDeferred<Unit>()
+        var loads = 0
+        val memory = MemoryTasks()
+        val repository = object : TasksRepository by memory {
+            override suspend fun reload(): List<Task> {
+                if (++loads == 1) response.await()
+                return memory.reload()
+            }
+        }
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            runCurrent()
+            assertTrue(vm.isLoading)
+            assertEquals(1, loads)
+
+            vm.execUiIntent(TasksIntent.Edit(initial[0]))
+            vm.execUiIntent(TasksIntent.Save(1, "Comprar leche"))
+            repeat(20) { vm.execUiIntent(TasksIntent.Reload) }
+            runCurrent()
+            assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
+            assertEquals(1, loads)
+
+            response.complete(Unit)
+            runCurrent()
+            awaitIdle(vm)
+            assertEquals(2, loads)
+            assertNull(vm.getUiSubstate<EditTask>())
+            assertEquals(Task(1, "Comprar leche"), vm.uiState.tasks.first())
+            assertEquals(Notice("Tarea editada"), vm.getUiSubstate<Notice>())
+            assertFalse(vm.isLoading)
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun addAfterCancelledResponseShowsTheCompleteList() = runKoreTest {
+        val failedResponse = CompletableDeferred<List<Task>>()
+        failedResponse.cancel(CancellationException("Respuesta cancelada"))
+        val memory = MemoryTasks()
+        val repository = object : TasksRepository by memory {
+            override suspend fun reload(): List<Task> = failedResponse.await()
+        }
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            awaitIdle(vm)
+            assertNotNull(vm.getUiSubstate<Failure>())
+            assertFalse(vm.isLoading)
+            assertEquals(emptyList(), vm.uiState.tasks)
+
+            vm.execUiIntent(TasksIntent.Draft("Doblar la ropa"))
+            vm.execUiIntent(TasksIntent.Add)
+            awaitIdle(vm)
+            assertEquals(initial + Task(3, "Doblar la ropa"), vm.uiState.tasks)
+            assertNull(vm.getUiSubstate<Failure>())
+        } finally {
+            vm.viewModelScope.cancel()
         }
     }
 
@@ -211,6 +309,14 @@ class TasksTest {
             runCurrent()
             assertNull(vm.getUiSubstate<Notice>())
             observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
+
+            val beforeEmptyAdd = vm.uiState
+            vm.execUiIntent(TasksIntent.Add)
+            awaitIdle(vm)
+            assertEquals(beforeEmptyAdd, vm.uiState)
+            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
+            assertNull(vm.getUiSubstate<Notice>())
+            observer.capture("empty-add", "ui")
 
             vm.execUiIntent(TasksIntent.Edit(initial[0]))
             awaitIdle(vm)

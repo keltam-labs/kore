@@ -39,12 +39,12 @@ interface TasksApi {
 
 @Single
 class TaskStore {
-    internal var tasks: List<Task> = emptyList()
+    internal var tasks: List<Task>? = null
 }
 
 @LocalDS
 class TasksLocalDS(private val store: TaskStore) {
-    val tasks: List<Task> get() = store.tasks
+    val tasks: List<Task>? get() = store.tasks
 
     fun replace(tasks: List<Task>) {
         store.tasks = tasks
@@ -73,14 +73,21 @@ interface TasksRepository {
 @Repository
 class TasksRepositoryImpl(private val remote: TasksRemoteDS, private val cache: TasksLocalDS) : TasksRepository {
     override suspend fun reload(): List<Task> = remote.list().also(cache::replace)
-    override suspend fun add(title: String): List<Task> = (cache.tasks + remote.add(title)).also(cache::replace)
-    override suspend fun edit(id: Int, title: String): List<Task> {
-        val updated = remote.edit(id, title)
-        return cache.tasks.map { if (it.id == id) updated else it }.also(cache::replace)
+    override suspend fun add(title: String): List<Task> {
+        val tasks = cache.tasks ?: reload()
+        return (tasks + remote.add(title)).also(cache::replace)
     }
+
+    override suspend fun edit(id: Int, title: String): List<Task> {
+        val tasks = cache.tasks ?: reload()
+        val updated = remote.edit(id, title)
+        return tasks.map { if (it.id == id) updated else it }.also(cache::replace)
+    }
+
     override suspend fun delete(id: Int): List<Task> {
+        val tasks = cache.tasks ?: reload()
         remote.delete(id)
-        return cache.tasks.filterNot { it.id == id }.also(cache::replace)
+        return tasks.filterNot { it.id == id }.also(cache::replace)
     }
 }
 

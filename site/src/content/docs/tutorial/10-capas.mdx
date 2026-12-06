@@ -23,7 +23,9 @@ misma instancia del repositorio, que el ViewModel recibe por el constructor.
 `@Repository` registra `TasksRepositoryImpl` por su interfaz `TasksRepository`. El procesador
 comprueba el sufijo `Impl` y la interfaz correspondiente. `@RemoteDS` simula el servidor en
 memoria y `@LocalDS` conserva la última lista. Los sufijos `RemoteDS` y `LocalDS` corresponden
-a sus anotaciones.
+a sus anotaciones. La caché empieza en `null`. Una lista vacía indica que la carga terminó y
+el servidor no tenía tareas. Si una mutación encuentra la caché en `null`, primero lee la lista
+completa del remoto y luego aplica el cambio.
 
 `@UseCase` exige el sufijo `UC` y un único `operator fun invoke` público. Este caso recibe un
 `String` y un `Int?`, y devuelve el tipo del dominio `SaveTaskResult` con el nombre que espera

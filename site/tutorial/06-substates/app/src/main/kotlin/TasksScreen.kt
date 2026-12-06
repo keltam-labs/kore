@@ -3,6 +3,7 @@ package tutorial.tasks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -80,15 +81,17 @@ fun TasksApp() = Stateful<TasksViewModel> {
         }
     }
     BottomSheetUiSubstate<EditTask> { edit ->
-        key(edit.task.id) {
-            var title by remember { mutableStateOf(edit.task.title) }
-            Column(Modifier.padding(20.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
-                Button(onClick = ::dismiss) { Text("Cancelar") }
-                Button(
-                    enabled = title.isNotBlank(),
-                    onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
-                ) { Text("Guardar") }
+        Surface(Modifier.fillMaxWidth()) {
+            key(edit.task.id) {
+                var title by remember { mutableStateOf(edit.task.title) }
+                Column(Modifier.padding(20.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
+                    Button(onClick = ::dismiss) { Text("Cancelar") }
+                    Button(
+                        enabled = title.isNotBlank(),
+                        onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
+                    ) { Text("Guardar") }
+                }
             }
         }
     }

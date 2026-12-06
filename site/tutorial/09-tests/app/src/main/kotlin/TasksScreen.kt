@@ -97,15 +97,17 @@ fun TasksApp() = Stateful<TasksViewModel> {
         }
     }
     BottomSheetUiSubstate<EditTask> { edit ->
-        key(edit.task.id) {
-            var title by remember { mutableStateOf(edit.task.title) }
-            Column(Modifier.padding(20.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
-                Button(onClick = ::dismiss) { Text("Cancelar") }
-                Button(
-                    enabled = !loading && title.isNotBlank(),
-                    onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
-                ) { Text("Guardar") }
+        Surface(Modifier.fillMaxWidth()) {
+            key(edit.task.id) {
+                var title by remember { mutableStateOf(edit.task.title) }
+                Column(Modifier.padding(20.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
+                    Button(onClick = ::dismiss) { Text("Cancelar") }
+                    Button(
+                        enabled = !loading && title.isNotBlank(),
+                        onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
+                    ) { Text("Guardar") }
+                }
             }
         }
     }

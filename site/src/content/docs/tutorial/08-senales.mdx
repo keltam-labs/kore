@@ -19,7 +19,8 @@ Al abrir Sincronización, la pantalla de tareas conserva su ViewModel. El botón
 ## Conecta las dos pantallas
 
 `RefreshViewModel` llama a `AppSignal.send(REFRESH)`. `TasksViewModel` escucha esa clave con
-`onSignal` mientras vive su `viewModelScope` y encola `Reload`, que pasa por la acción habitual.
+`onSignal` mientras vive su `viewModelScope` y despacha `Reload`. Las señales y los clics comparten
+la misma acción y su único turno de recarga pendiente.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />

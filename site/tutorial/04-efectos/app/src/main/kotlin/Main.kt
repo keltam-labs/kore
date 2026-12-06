@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.gucodero.kore.compose.OnInit
+import com.gucodero.kore.compose.OnUiEffect
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
@@ -24,6 +25,8 @@ fun main() {
                     Stateful<TasksViewModel> {
                         val state by uiState()
                         OnInit { execUiIntent(TasksIntent.Init) }
+                        // Consumimos FocusDraft. El siguiente paso lo conecta al campo de texto.
+                        OnUiEffect { }
                         Column {
                             Text("Tareas")
                             OutlinedTextField(

@@ -32,7 +32,7 @@ responde en memoria, y el test decide cuándo liberar la primera respuesta y con
 
 Avanza desde `http-loading` hasta `http-error` para ver cómo el 503 abre el aviso. El reintento cierra
 el aviso y carga las tareas. El escenario de edición usa un repositorio en memoria y avanza el reloj virtual
-para vencer el snackbar. Si llega una señal mientras hay una petición en curso, la recarga espera su turno.
+para vencer el snackbar. Las señales que llegan durante una petición comparten un único turno de recarga pendiente.
 
 <MviTimeline step={step} />
 
