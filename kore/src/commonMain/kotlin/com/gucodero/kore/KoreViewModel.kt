@@ -22,7 +22,11 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * El ViewModel de Kore: estado ([UiState]), intents ([UiIntent]), efectos de un solo disparo ([UiEffect]),
@@ -153,10 +157,19 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private val koreIntentDispatcher = CompletableDeferred<suspend (I) -> Unit>()
 
     /**
+     * Si ya se programó el aviso de intents sin conectar ([warnIfNeverBound]). Es un `MutableStateFlow` por su
+     * `compareAndSet` atómico: el aviso se programa una sola vez por ViewModel.
+     */
+    private val unboundWarningScheduled = MutableStateFlow(false)
+
+    /**
      * Conecta el despacho de intents. Lo llama el módulo de Koin que genera Kore al crear un [KoreModel], antes de
      * que la pantalla mande el primer intent. Un test que construye el ViewModel a mano lo llama con el despacho
      * generado (`dispatch<ViewModel>Intent`). Solo se conecta una vez. Por eso pide `@OptIn(KoreInternalApi::class)`:
      * la pantalla no lo llama.
+     *
+     * Si llega un intent y a los 5 segundos nadie lo llamó, Kore lo avisa una vez en [UncaughtIntentErrors] con un
+     * [IllegalStateException]; los intents siguen esperando a que se conecte.
      */
     @KoreInternalApi
     public fun bindKoreIntents(dispatcher: suspend (I) -> Unit) {
@@ -164,9 +177,35 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         koreIntentDispatcher.complete(dispatcher)
     }
 
-    /** Atiende un intent con el despacho conectado; si todavía no se conectó, espera a que se conecte. */
+    /**
+     * Atiende un intent con el despacho conectado; si todavía no se conectó, espera a que se conecte y programa el
+     * aviso por si nunca se conecta ([warnIfNeverBound]).
+     */
     private suspend fun handleIntent(intent: I) {
+        if (!koreIntentDispatcher.isCompleted) warnIfNeverBound()
         koreIntentDispatcher.await()(intent)
+    }
+
+    /**
+     * Avisa en [UncaughtIntentErrors], una sola vez, si el despacho sigue sin conectar después de
+     * [UNBOUND_INTENTS_WARNING_DELAY]: sin el aviso, un ViewModel creado fuera del módulo de Koin generado (o un test
+     * que no llama a [bindKoreIntents]) deja sus intents esperando para siempre sin rastro. No avisa enseguida porque
+     * un intent enviado desde el `init` llega antes de que el módulo conecte el despacho. Espera en el
+     * [viewModelScope], así que no cuenta en [pendingWork] y en un test corre con el reloj del test.
+     */
+    private fun warnIfNeverBound() {
+        if (!unboundWarningScheduled.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            val bound = withTimeoutOrNull(UNBOUND_INTENTS_WARNING_DELAY) { koreIntentDispatcher.await() }
+            if (bound == null) {
+                UncaughtIntentErrors.report(
+                    IllegalStateException(
+                        "${this@KoreViewModel::class.simpleName} recibe intents y nadie llamó a bindKoreIntents: " +
+                            "esperan sin atenderse hasta que se conecte el despacho",
+                    ),
+                )
+            }
+        }
     }
 
     /**
@@ -261,6 +300,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     public fun <T : UiState> UiStateHandler<T>.setUiState(reduce: T.() -> T): Unit = updateUiState(reduce)
 }
+
+/** Cuánto espera un intent a que se conecte el despacho antes de que Kore avise que nadie lo conectó. */
+private val UNBOUND_INTENTS_WARNING_DELAY = 5.seconds
 
 /** El scope del ViewModel, en el `main` de [dispatchers]. */
 private fun newViewModelScope(dispatchers: DispatcherProvider): CoroutineScope = CoroutineScope(
