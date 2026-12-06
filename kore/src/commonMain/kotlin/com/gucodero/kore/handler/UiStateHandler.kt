@@ -46,19 +46,17 @@ public interface UiStateHandler<S : UiState> {
     public fun setUiState(uiState: S)
 
     /**
-     * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`), de forma atómica. Si [update] es
-     * igual al estado actual, no emite. Es la base de [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
+     * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`) y devuelve si lo era. La implementación
+     * debe hacerlo de forma atómica, comparando y cambiando en un solo paso: [updateUiState] depende de eso para no
+     * perder un cambio hecho desde otro hilo. Si [update] es igual al estado actual, no emite. Es la base de
+     * [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
-    public fun compareAndSetUiState(expect: S, update: S): Boolean {
-        if (uiState != expect) return false
-        setUiState(update)
-        return true
-    }
+    public fun compareAndSetUiState(expect: S, update: S): Boolean
 
     /**
-     * Actualiza el estado a partir del actual de forma atómica: si otro hilo lo cambió mientras [reducer] corría,
-     * vuelve a aplicarlo sobre el nuevo (puede correr más de una vez, así que no debe tener efectos). Si el resultado
-     * es igual al estado actual, no emite.
+     * Actualiza el estado a partir del actual de forma atómica, con [compareAndSetUiState]: si otro hilo lo cambió
+     * mientras [reducer] corría, vuelve a aplicarlo sobre el nuevo (puede correr más de una vez, así que no debe tener
+     * efectos). Si el resultado es igual al estado actual, no emite.
      */
     public fun updateUiState(reducer: S.() -> S) {
         while (true) {
