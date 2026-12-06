@@ -43,13 +43,17 @@ dependencyResolutionManagement {
 
 ```bash
 ./gradlew build                    # todos los targets (iOS solo en macOS)
-./gradlew build -Pkore.ios=false   # sin iOS, como el CI
+./gradlew build -Pkore.ios=false   # sin iOS, como el job rápido del CI
 ./gradlew publishToMavenLocal      # para probar en otro proyecto con mavenLocal()
 ```
 
 `gradlew` necesita un JDK: si no hay `java` en el `PATH`, sirve el de Android Studio
 (`export JAVA_HOME="$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home"`). El JDK 17 de las
 toolchains lo baja Gradle si falta.
+
+El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
+jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
+targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag.
 
 ### Publicar una versión
 

@@ -3,7 +3,7 @@ name: Release
 # Un tag vX.Y.Z sobre un commit de main publica todos los artefactos con la versión X.Y.Z en GitHub Packages.
 # El disparador acepta cualquier tag v*.*.*; los dos primeros pasos rechazan, antes de compilar, los que no tienen
 # exactamente esa forma y los que apuntan a un commit que no está en main.
-# Corre en macOS para incluir los targets de iOS.
+# Corre en macOS para incluir los targets de iOS, que el job build-macos de ci.yml ya probó en cada PR y en main.
 on:
   push:
     tags: ['v*.*.*']
