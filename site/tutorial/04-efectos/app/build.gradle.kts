@@ -1,0 +1,44 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    id("com.gucodero.kore")
+}
+
+kotlin {
+    jvmToolchain(17)
+    sourceSets.named("test") { kotlin.srcDir("../../recorder/src/main/kotlin") }
+}
+
+kore {
+    app()
+    packageName.set("tutorial")
+    compose()
+    testing()
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.kotlinx.coroutines.swing)
+    testImplementation(libs.kotlin.test.junit)
+}
+
+compose.desktop {
+    application {
+        mainClass = "tutorial.MainKt"
+    }
+}
+
+tasks.test {
+    maxParallelForks = 1
+    // Solo el build agregado escribe grabaciones canónicas.
+    if (providers.gradleProperty("kore.tutorial").orNull == "true") {
+        val recording = layout.buildDirectory.file("recordings/04-efectos.json")
+        outputs.file(recording)
+        workingDir(projectDir)
+        systemProperty("tutorial.recording", recording.get().asFile.relativeTo(projectDir).invariantSeparatorsPath)
+    }
+}

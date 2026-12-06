@@ -1,0 +1,54 @@
+package tutorial.tasks
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+
+data class Task(val id: Int, val title: String)
+data class TasksState(
+    val ready: Boolean = false,
+    val tasks: List<Task> = emptyList(),
+    val draft: String = "",
+) : UiState
+
+sealed interface TasksIntent : UiIntent {
+    data object Init : TasksIntent
+    data class Draft(val title: String) : TasksIntent
+    data object Add : TasksIntent
+}
+
+sealed interface TasksEffect : UiEffect {
+    data object FocusDraft : TasksEffect
+}
+
+@KoreModel
+class TasksViewModel(handle: SavedStateHandle) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
+    savedStateHandle = handle,
+    defaultUiState = { TasksState() },
+) {
+    private var nextId = 3
+
+    @Action(TasksIntent.Init::class)
+    fun initialize() {
+        setUiState { copy(ready = true, tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))) }
+    }
+
+    @Action(TasksIntent.Draft::class)
+    fun draft(intent: TasksIntent.Draft) {
+        setUiState { copy(draft = intent.title) }
+    }
+
+    @Action(TasksIntent.Add::class)
+    fun add() {
+        val title = uiState.draft.trim()
+        if (title.isNotEmpty()) {
+            val task = Task(nextId++, title)
+            setUiState { copy(tasks = tasks + task, draft = "") }
+            TasksEffect.FocusDraft.send()
+        }
+    }
+}

@@ -1,0 +1,59 @@
+---
+title: Pruebas
+description: Prueba efectos y temporizadores de Kore con un fake y tiempo virtual.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '09-tests';
+
+Los pasos anteriores ya usan `testing()` y `runKoreTest` para grabar el despacho. Ahora añadimos
+una prueba enfocada en lo que ocurre al vencer el snackbar.
+
+## Controla el reloj
+
+`runKoreTest` instala un dispatcher de prueba para el ViewModel. El test conecta el despacho generado,
+inyecta un cargador fake que responde al instante y empieza a recibir efectos con `collectUiEffects`.
+Usa `awaitIdle` para esperar el trabajo de los intents y comprueba que hay un `FocusDraft`.
+
+<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" mark={["runKoreTest", "FakeTaskLoader", "collectUiEffects", "awaitIdle", "advanceTimeBy", "runCurrent"]} />
+
+La prueba comprueba el aviso a los 2 999 ms y ejecuta con `runCurrent()` lo programado exactamente
+a los 3 000 ms. Captura el aviso abierto antes de una espera que pueda dejar avanzar el reloj.
+
+<TutorialDiff step={step} file="app/src/test/kotlin/TasksTest.kt" context={2} />
+
+La [guía de pruebas de ViewModel](/kore/guias/pruebas/) explica la espera de intents y los temporizadores.
+
+## Pruébalo
+
+Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test">
+  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué ejecuta las tareas programadas para el instante exacto al que acabas de avanzar?"
+  options={["runCurrent()", "collectUiEffects()", "bindKoreIntents()"]}
+  answer={0}
+  explanation="advanceTimeBy mueve el reloj hasta el límite y runCurrent ejecuta lo pendiente en ese instante."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

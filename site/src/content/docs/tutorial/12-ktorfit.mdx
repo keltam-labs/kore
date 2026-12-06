@@ -8,6 +8,7 @@ import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
@@ -23,7 +24,8 @@ conserva la fuente local. La app también tiene una pantalla que emite una seña
 `@KtorfitInstance`. El cliente usa `ContentNegotiation` y kotlinx.serialization para intercambiar JSON. El motor
 responde en memoria, y el test decide cuándo liberar la primera respuesta y con qué código.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" mark={['@Api', '@GET', '@RemoteDS', '@LocalDS', '@Repository', '@UseCase']} />
+<TutorialDiff step={step} file="app/build.gradle.kts" context={2} />
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksData.kt" context={2} />
 <TutorialCode step={step} file="app/src/main/kotlin/Network.kt" mark={['@KtorfitInstance', 'beforeGet']} />
 
 ## Pruébalo

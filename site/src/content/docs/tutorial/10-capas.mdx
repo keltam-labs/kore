@@ -1,0 +1,61 @@
+---
+title: Capas
+description: Extrae el caso de uso, el repositorio y las fuentes de datos.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '10-capas';
+
+El ViewModel delega el acceso a datos en `TasksRepository`. `SaveTaskUC` decide si un título
+se puede guardar y usa el repositorio para agregar o editar. En este paso ambos comparten la
+misma instancia del repositorio, que el ViewModel recibe por el constructor.
+
+## Declara las capas
+
+`@Repository` registra `TasksRepositoryImpl` por su interfaz `TasksRepository`. El procesador
+comprueba el sufijo `Impl` y la interfaz correspondiente. `@RemoteDS` simula el servidor en
+memoria y `@LocalDS` conserva la última lista. Los sufijos `RemoteDS` y `LocalDS` corresponden
+a sus anotaciones.
+
+`@UseCase` exige el sufijo `UC` y un único `operator fun invoke` público. Este caso recibe un
+`String` y un `Int?`, y devuelve el tipo del dominio `SaveTaskResult` con el nombre que espera
+el procesador.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" mark={["@RemoteDS", "@LocalDS", "@Repository", "@UseCase"]} />
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+
+La [guía de capas e inyección](/kore/guias/capas/) detalla las reglas de nombres y los tipos que registra KSP.
+
+## Pruébalo
+
+El escenario `editing` se ejecuta con el repositorio fake. En `reload`, un doble que falla una vez prueba la recuperación sin tocar el origen de datos de la app.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/10-capas -Pkore.ios=false :app:test">
+  Los tests inyectan TasksRepository y comprueban que agregar, editar, borrar y reintentar conservan el contrato de la pantalla.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué recibe el ViewModel para poder sustituir los datos en el test?"
+  options={["La interfaz TasksRepository", "Un TasksRemoteDS construido dentro de la acción", "La lista que pinta Compose"]}
+  answer={0}
+  explanation="El constructor permite usar MemoryTasks en el test y el repositorio registrado por KSP en la app."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />
