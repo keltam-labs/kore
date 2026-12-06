@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "record": "node scripts/record.mjs",
     "verify": "node scripts/record.mjs --check",
-    "diagnostics": "node tools/diagnostics.mjs"
+    "diagnostics": "node tools/diagnostics.mjs",
+    "test": "node --test tools/diagnostic-search.test.mjs"
   },
   "engines": {
     "node": ">=22"

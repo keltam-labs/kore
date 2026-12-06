@@ -2,6 +2,7 @@
 import { Code } from '@astrojs/starlight/components';
 import { tutorialRecordings } from '../data/tutorial-recordings.mjs';
 import { githubUrl, langFor, readFile } from '../lib/tutorial';
+import { sourceLink } from '../lib/source-link';
 import processor from '../../../kore-compiler/src/main/kotlin/com/gucodero/kore/compiler/KoreProcessor.kt?raw';
 import hintResolver from '../../../kore-compiler/src/main/kotlin/com/gucodero/kore/compiler/resolver/ModuleHintResolver.kt?raw';
 import stateful from '../../../kore-compose/src/commonMain/kotlin/com/gucodero/kore/compose/Stateful.kt?raw';
@@ -14,7 +15,6 @@ const multi = Astro.props.variant === 'multimodulo';
 const step02 = '02-viewmodel';
 const step11 = '11-inyeccion';
 const step13 = '13-multimodulo';
-const repo = 'https://github.com/gucodero/kore/blob/main/';
 const compiler = 'kore-compiler/src/main/kotlin/com/gucodero/kore/compiler/';
 const compose = 'kore-compose/src/commonMain/kotlin/com/gucodero/kore/compose/';
 
@@ -39,7 +39,15 @@ function tutorial(step: string, file: string, from?: string, through?: string) {
 }
 
 function source(file: string, code: string, from: string, through: string = from) {
-	return { code: excerpt(code, from, through), href: repo + file, title: file.split('/').at(-1), lang: 'kotlin' };
+	return { code: excerpt(code, from, through), href: sourceLink(file), title: file.split('/').at(-1), lang: 'kotlin' };
+}
+
+function generated(step: keyof typeof tutorialRecordings, name: string) {
+	const { generated, dispatches } = tutorialRecordings[step];
+	const file = [...generated, ...dispatches.map(({ file }) => file)]
+		.find((file) => file.endsWith(`/${name}`));
+	if (!file) throw new Error(`[KorePipeline] Falta ${name} entre los archivos generados del paso ${step}.`);
+	return file;
 }
 
 const stages = multi ? [
@@ -53,7 +61,7 @@ const stages = multi ? [
 		name: 'La feature publica su pista',
 		text: 'Kore genera un módulo para tasks. Su pista declara que el módulo incluye network, que provee la instancia de Ktorfit.',
 		phase: 'Compilación',
-		files: [tutorial(step13, tutorialRecordings[step13].generated[1], '@KoreModuleHint(', 'includes(KoreModule')],
+		files: [tutorial(step13, generated(step13, 'KoreModule__ctutorial_c13_x002dmultimodulo_ctasks.kt'), '@KoreModuleHint(', 'includes(KoreModule')],
 	},
 	{
 		name: 'KSP descubre las pistas',
@@ -65,7 +73,7 @@ const stages = multi ? [
 		name: 'Kore genera koreModules',
 		text: 'La lista incluye el módulo de la app y el de tasks. Koin recibe network mediante el includes de tasks.',
 		phase: 'Compilación',
-		files: [tutorial(step13, tutorialRecordings[step13].generated[0])],
+		files: [tutorial(step13, generated(step13, 'KoreModules.kt'))],
 	},
 	{
 		name: 'La app arranca Koin',
@@ -93,13 +101,13 @@ const stages = multi ? [
 		name: 'Kore genera el despacho',
 		text: 'KSP escribe el when durante el build. Al ejecutar la app, esa rama llama a initialize() cuando llega TasksIntent.Init.',
 		phase: 'Compilación',
-		files: [tutorial(step02, tutorialRecordings[step02].dispatches[0].file)],
+		files: [tutorial(step02, generated(step02, 'TasksViewModelDispatch.kt'))],
 	},
 	{
 		name: 'Kore genera el registro en Koin',
 		text: 'La definición viewModel crea la instancia y conecta su despacho con bindKoreIntents. El extracto generado del paso 11 muestra el registro cuando TasksViewModel ya recibe sus dependencias de Koin.',
 		phase: 'Compilación',
-		files: [tutorial(step11, tutorialRecordings[step11].generated[1], 'viewModel {\n          TasksViewModel(', '\n        }')],
+		files: [tutorial(step11, generated(step11, 'KoreModule__ctutorial_c11_x002dinyeccion_capp.kt'), 'viewModel {\n          TasksViewModel(', '\n        }')],
 	},
 	{
 		name: 'Stateful pide el ViewModel a Koin',

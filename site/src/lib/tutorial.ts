@@ -1,3 +1,5 @@
+import { sourceLink } from './source-link';
+
 // Fuentes del tutorial, cargadas en el build de Astro.
 // Vite omite los directorios ocultos por defecto. Las exclusiones también los protegen con exhaustive.
 const sources = import.meta.glob<string>([
@@ -140,5 +142,5 @@ export function sourcePath(step: string, file: string): string {
 export function githubUrl(step: string, file: string): string | undefined {
 	const path = sourcePath(step, file);
 	if (isGenerated(file) && !snapshotPaths.has(`${step}/${file}`)) return undefined;
-	return `https://github.com/gucodero/kore/blob/main/${path.split('/').map(encodeURIComponent).join('/')}`;
+	return sourceLink(path);
 }

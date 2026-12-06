@@ -70,6 +70,8 @@ jobs:
         run: npm ci
       - name: Verificar catálogo de diagnósticos
         run: npm run diagnostics -- --check
+      - name: Probar la búsqueda de diagnósticos
+        run: npm test
       # Falla con un enlace interno roto (starlight-links-validator).
       - name: npm run build
         run: npm run build

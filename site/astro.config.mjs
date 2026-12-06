@@ -79,20 +79,42 @@ export default defineConfig({
 					hooks: {
 						'config:setup'({ astroConfig }) {
 							const processor = astroConfig.markdown.processor;
-							if (processor.name !== 'satteri') return;
-							processor.options.hastPlugins.push({
-								name: 'kore-scrollable-tables',
-								element: {
-									filter: ['table'],
-									visit(node, context) {
-										context.wrapNode(node, {
-											type: 'element',
-											tagName: 'div',
-											properties: { className: ['kore-table-scroll'], tabIndex: 0, role: 'region', ariaLabel: 'Tabla desplazable' },
-											children: [],
-										});
+							if (processor?.name !== 'satteri' || !Array.isArray(processor.options?.hastPlugins)) {
+								throw new Error('[kore-scrollable-tables] Se requiere el procesador Markdown satteri con hastPlugins.');
+							}
+							processor.options.hastPlugins.push(() => {
+								let tableNumber = 0;
+								return {
+									name: 'kore-scrollable-tables',
+									element: {
+										filter: ['table'],
+										visit(node, context) {
+											const caption = node.children.find((child) => child.type === 'element' && child.tagName === 'caption');
+											const siblings = context.parent(node)?.children ?? [];
+											const heading = siblings.slice(0, context.indexOf(node) ?? 0).findLast((child) =>
+												child.type === 'element' && (/^h[1-6]$/.test(child.tagName)
+													|| (Array.isArray(child.properties.className) && child.properties.className.includes('sl-heading-wrapper'))),
+											);
+											const headingText = heading?.type === 'element' && heading.tagName === 'div'
+												? heading.children.find((child) => child.type === 'element' && /^h[1-6]$/.test(child.tagName))
+												: heading;
+											const label = caption ?? headingText;
+											const name = label ? context.textContent(label).trim() : '';
+											const number = ++tableNumber;
+											context.wrapNode(node, {
+												type: 'element',
+												tagName: 'div',
+												properties: {
+													className: ['kore-table-scroll'],
+													tabIndex: 0,
+													role: 'region',
+													ariaLabel: name ? `Tabla ${number} · ${name}` : `Tabla ${number}`,
+												},
+												children: [],
+											});
+										},
 									},
-								},
+								};
 							});
 						},
 					},

@@ -1,5 +1,29 @@
 {
 	"source": "doc/procesador.md",
+	"notes": {
+		"Avisos de obsolescencia": [
+			"Estos avisos mantienen el modo explícito disponible en la 0.3.0. La retirada queda para una versión posterior. `@Kore` sin lista sigue activando el descubrimiento. La [guía](guia.md#migrar-desde-las-entradas-anotadas) explica cómo migrar."
+		],
+		"Punto de entrada": [
+			"El módulo que define un alias de `@Api` necesita `kore.moduleId` o un punto de entrada. El plugin de Kore asigna el id automáticamente. Una anotación propia con `@DataSource` puede definirse en un módulo sin id ni punto de entrada. El requisito se aplica al módulo que la usa para registrar una clase de fuente."
+		],
+		"ViewModels": [
+			"Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.annotation` o `org.koin.core.annotation`. Si KSP no puede resolver la anotación, comprueba el nombre corto."
+		],
+		"Ktorfit": [
+			"En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app. En modo explícito, los mensajes de las APIs propias de la app omiten `(de <id>)`."
+		],
+		"@Single y @Factory": [
+			"En estas tablas, `<registro>` representa la anotación seguida por el nombre de la declaración (por ejemplo, `@Single ejemplo.Cliente`)."
+		],
+		"Clases que Kore crea por constructor": [
+			"Estos mensajes valen para las clases con `@UseCase`, `@Repository`, una anotación de fuente de datos, `@Single` o `@Factory`."
+		],
+		"Conflictos y duplicados": [
+			"Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye las interfaces de repositorio y de API, los ViewModels, las clases de casos de uso y de fuentes, las definiciones sin capa con sus `binds` y retornos, y las instancias de Ktorfit. Los duplicados entre instancias de Ktorfit tienen sus propios mensajes y también se comprueban entre módulos al compilar la app. Para los demás registros, la comprobación de Kore se limita al módulo que los declara.",
+			"`<qualifier>` vale `sin name` o `con name = \"<nombre>\"`. Las anotaciones `@Single` y `@Factory` de Koin Annotations se identifican por su nombre calificado en `org.koin.core.annotation`."
+		]
+	},
 	"diagnostics": [
 		{
 			"message": "[Kore] kore.app solo acepta true o false",

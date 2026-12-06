@@ -1,7 +1,9 @@
 ---
 import catalog from '../data/diagnostics.json';
+import { sourceLink } from '../lib/source-link';
 
 const { diagnostics } = catalog;
+const notes: Record<string, string[]> = catalog.notes;
 const groups = [...new Set(diagnostics.map(({ group }) => group))];
 
 // Astro escapa cada fragmento, incluidos los parámetros <X> de los mensajes.
@@ -31,21 +33,33 @@ const inline = (text: string) => text.split('`');
 		</label>
 	</div>
 	<p role="status" data-count data-pagefind-ignore></p>
-	<ul>
-		{diagnostics.map(({ anchor, message, correction, group, severity, context }) => (
-			<li class="kore-card" id={anchor} tabindex="-1" data-diagnostic data-group={group} data-severity={severity}>
-				<p class="metadata">{severity === 'error' ? 'Error' : 'Aviso'} · {group}</p>
-				<p data-message>{inline(message).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
-				<p><strong>Qué hacer</strong> · {inline(correction).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
-				{context && <p><strong>Cuándo sale</strong> · {inline(context).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>}
-				<a data-pagefind-ignore href={`#${anchor}`} aria-label={`Enlace a ${message.replaceAll('`', '')}`}>Enlace al mensaje</a>
-			</li>
-		))}
-	</ul>
+	{groups.map((group) => (
+		<section data-diagnostic-group>
+			<h2>{group}</h2>
+			{notes[group]?.map((paragraph) => (
+				<p>{paragraph.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).map((part) => {
+					if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>;
+					const link = part.match(/^\[([^\]]+)\]\(([^)#]+)(#[^)]*)?\)$/);
+					return link ? <a href={sourceLink(`doc/${link[2]}`) + (link[3] ?? '')}>{link[1]}</a> : part;
+				})}</p>
+			))}
+			<ul>
+				{diagnostics.filter((entry) => entry.group === group).map(({ anchor, message, correction, severity, context }) => (
+					<li class="kore-card" id={anchor} tabindex="-1" data-diagnostic data-severity={severity}>
+						<p class="metadata">{severity === 'error' ? 'Error' : 'Aviso'} · {group}</p>
+						<p data-message>{inline(message).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
+						<p><strong>Qué hacer</strong> · {inline(correction).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
+						{context && <p><strong>Cuándo sale</strong> · {inline(context).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>}
+						<a data-pagefind-ignore href={`#${anchor}`} aria-label={`Enlace a ${message.replaceAll('`', '')}`}>Enlace al mensaje</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	))}
 </section>
 
 <script>
-	const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+	import { diagnosticMatcher } from '../lib/diagnostic-search.mjs';
 
 	for (const explorer of document.querySelectorAll<HTMLElement>('[data-diagnostics]')) {
 		const filters = explorer.querySelector<HTMLElement>('[data-filters]')!;
@@ -53,36 +67,53 @@ const inline = (text: string) => text.split('`');
 		const group = explorer.querySelector<HTMLSelectElement>('select[data-group]')!;
 		const severity = explorer.querySelector<HTMLSelectElement>('select[data-severity]')!;
 		const count = explorer.querySelector<HTMLElement>('[data-count]')!;
-		const entries = [...explorer.querySelectorAll<HTMLElement>('[data-diagnostic]')].map((item) => ({
-			item,
-			message: normalize(item.querySelector('[data-message]')!.textContent ?? ''),
+		const sections = [...explorer.querySelectorAll<HTMLElement>('[data-diagnostic-group]')].map((section) => ({
+			section,
+			group: section.querySelector('h2')!.textContent,
+			entries: [...section.querySelectorAll<HTMLElement>('[data-diagnostic]')].map((item) => ({
+				item,
+				matchesQuery: diagnosticMatcher(item.querySelector('[data-message]')!.textContent ?? ''),
+			})),
 		}));
+		const entries = sections.flatMap(({ entries }) => entries);
 
 		function filter() {
-			const terms = normalize(query.value).trim().split(/\s+/);
 			let visible = 0;
-			for (const { item, message } of entries) {
-				const matches = terms.every((term) => message.includes(term))
-					&& (!group.value || item.dataset.group === group.value)
-					&& (!severity.value || item.dataset.severity === severity.value);
-				item.hidden = !matches;
-				if (matches) visible++;
+			for (const section of sections) {
+				const matchesGroup = !group.value || group.value === section.group;
+				let visibleInGroup = 0;
+				for (const { item, matchesQuery } of section.entries) {
+					const matches = matchesGroup
+						&& (!severity.value || item.dataset.severity === severity.value)
+						&& matchesQuery(query.value);
+					item.hidden = !matches;
+					if (matches) visibleInGroup++;
+				}
+				section.section.hidden = visibleInGroup === 0;
+				visible += visibleInGroup;
 			}
 			count.textContent = visible ? `${visible} de ${entries.length} mensajes` : 'No hay mensajes que coincidan.';
 		}
 
-		window.addEventListener('hashchange', () => {
-			const target = entries.find(({ item }) => `#${item.id}` === location.hash)?.item;
-			if (!target?.hidden) return;
-			query.value = group.value = severity.value = '';
+		function revealHash() {
 			filter();
+			const target = entries.find(({ item }) => `#${item.id}` === location.hash)?.item;
+			if (!target) return;
+			if (target.hidden) {
+				query.value = group.value = severity.value = '';
+				filter();
+			}
 			target.scrollIntoView({ block: 'start' });
-		});
+		}
+
+		window.addEventListener('hashchange', revealHash);
+		// El navegador puede restaurar los campos al terminar la navegación.
+		window.addEventListener('pageshow', () => setTimeout(revealHash, 0));
 		query.addEventListener('input', filter);
 		group.addEventListener('change', filter);
 		severity.addEventListener('change', filter);
 		filters.hidden = false;
-		filter();
+		revealHash();
 	}
 </script>
 
@@ -92,6 +123,10 @@ const inline = (text: string) => text.split('`');
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
 		gap: 0.75rem;
 	}
+
+	[hidden] { display: none; }
+
+	h2 { margin-block: 1.25rem 0.5rem; }
 
 	label { display: grid; gap: 0.25rem; }
 

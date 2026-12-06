@@ -22,8 +22,9 @@ en desarrollo. El build de producción la excluye.
 | `npm run build` | Escribe `dist/` y valida enlaces internos y anclas. |
 | `npm run record [paso]` | Ejecuta pruebas JVM y actualiza grabaciones y muestras KSP. |
 | `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
-| `npm run diagnostics` | Regenera el catálogo a partir de las tablas de [doc/procesador.md](../doc/procesador.md). |
-| `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de las tablas. |
+| `npm run diagnostics` | Regenera el catálogo a partir de la sección «Errores» de [doc/procesador.md](../doc/procesador.md). |
+| `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de la documentación. |
+| `npm test` | Prueba la búsqueda del catálogo con mensajes del procesador. |
 | `npm run preview` | Sirve el build de producción en local, bajo `/kore/`. |
 
 Versiona `package-lock.json` al generarlo o actualizar dependencias. Con el lockfile presente, usa `npm ci`
@@ -35,7 +36,7 @@ para reproducir la instalación de CI.
 - `ec.config.mjs` configura los bloques de código, la numeración y las secciones plegables.
 - `src/content/docs/` contiene la portada, el índice del tutorial y la muestra. Starlight sirve el 404
   y su texto se configura en `src/content/i18n/es.json`.
-- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas en `doc/procesador.md`,
+- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas o sus notas en `doc/procesador.md`,
   corre `npm run diagnostics` y versiona el JSON junto con el documento.
 - `src/styles/theme.css` y `src/assets/` contienen el tema y las variantes del isotipo.
 - `src/data/tutorial-steps.mjs` fija el orden de los 13 pasos.
@@ -77,7 +78,7 @@ compilan y prueban el mismo código con rutas cortas, como `:app`.
 
 ## Revisar el build
 
-Corre `npm run diagnostics -- --check`, `npm run build` y `npm run preview`. Abre
+Corre `npm run diagnostics -- --check`, `npm test`, `npm run build` y `npm run preview`. Abre
 <http://localhost:4321/kore/> para probar la búsqueda de Starlight, cuyo índice se genera durante el build.
 En móvil revisa el menú lateral y las tablas anchas. Prueba el foco y el contraste en los dos temas y activa
 la preferencia de movimiento reducido. Un enlace a un diagnóstico debe llevar a su mensaje y una URL
