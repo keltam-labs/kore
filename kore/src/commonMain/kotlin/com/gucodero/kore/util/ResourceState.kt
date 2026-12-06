@@ -6,24 +6,38 @@ import kotlin.contracts.contract
 /**
  * Una sección del estado que se carga de forma asíncrona: todavía nada ([None]), cargando ([Loading]), cargada
  * ([Success]), cargando la página siguiente con lo que ya había ([LoadMore]) o con error ([Error]).
+ *
+ * Las variantes se comparan por valor: dos estados con los mismos datos son iguales, así que un `UiState` que los
+ * contenga no vuelve a emitir si se le asigna un estado igual al actual.
  */
 public sealed class ResourceState<out T> {
 
-    public class Success<T>(public val data: T) : ResourceState<T>()
+    public data class Success<T>(public val data: T) : ResourceState<T>()
 
     /**
      * La carga falló. [data] son los datos previos (solo cuando falló la página siguiente), [error] el mensaje y
-     * [cause] la excepción, si la carga la pasó.
+     * [cause] la excepción, si la carga la pasó. [cause] se compara por identidad, porque `Throwable` no define
+     * igualdad por valor.
      */
-    public class Error<T>(
+    public data class Error<T>(
         public val data: T?,
         public val error: String,
         public val cause: Throwable? = null,
     ) : ResourceState<T>()
 
-    public class Loading<T> : ResourceState<T>()
+    /**
+     * Cargando, sin datos. No es un `data object` para conservar el tipo `Loading<T>` de [loadingResource]; como no
+     * tiene datos, todas las instancias son iguales entre sí.
+     */
+    public class Loading<T> : ResourceState<T>() {
+        override fun equals(other: Any?): Boolean = other is Loading<*>
 
-    public class LoadMore<T>(public val data: T) : ResourceState<T>()
+        override fun hashCode(): Int = "Loading".hashCode()
+
+        override fun toString(): String = "Loading"
+    }
+
+    public data class LoadMore<T>(public val data: T) : ResourceState<T>()
 
     public data object None : ResourceState<Nothing>()
 }

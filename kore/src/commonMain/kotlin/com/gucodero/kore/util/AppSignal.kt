@@ -5,8 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.UncaughtIntentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 /**
@@ -14,22 +15,41 @@ import kotlinx.coroutines.launch
  * guardó un registro que otra lista muestra). Es para casos especiales: lo normal es que la UI y el ViewModel se
  * hablen por intents, efectos y substates.
  *
- * Cada clave tiene su canal sin límite, así que una señal enviada antes de que alguien escuche no se pierde.
+ * Es una difusión: cada señal llega a todos los oyentes suscritos a su clave en el momento de enviarla, y una señal
+ * que nadie escucha se descarta. Es a propósito: esos avisos valen para quien está en pantalla cuando ocurren. Si se
+ * guardaran hasta que alguien escuchara, la primera pantalla que se abriera después recibiría un aviso viejo que ya
+ * no le toca (un «la sesión venció» de hace rato), y con varias pantallas escuchando la misma clave solo una lo
+ * recibiría.
+ *
+ * Cada oyente recibe las señales en orden y de a una: la siguiente espera a que el listener termine con la
+ * anterior, sin cancelarlo. Un error del listener va a [UncaughtIntentErrors] y el oyente sigue escuchando las
+ * siguientes. Un oyente lento no frena a los demás: sus señales pendientes esperan en un búfer propio, sin límite.
  */
 public interface AppSignal {
 
+    /** Envía [data] a los oyentes de [key] suscritos ahora. Sin oyentes, la señal se descarta. */
     public fun send(key: String, data: Any)
 
+    /** Envía una señal sin datos a los oyentes de [key] suscritos ahora. */
     public fun send(key: String)
 
+    /**
+     * Escucha [key] hasta que se cancele quien llama. Un error del [listener], también el de un tipo [T] que no
+     * corresponde a lo enviado, va a [UncaughtIntentErrors] y la escucha sigue.
+     */
     public suspend fun <T> receive(key: String, listener: suspend (T) -> Unit)
 
     public companion object : AppSignal {
 
-        private val channelMap = mutableMapOf<String, Channel<Any>>()
+        /**
+         * Un flow por clave. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico: se envía
+         * y se escucha desde cualquier hilo. Sin `replay`, un flow sin oyentes no retiene ninguna señal.
+         */
+        private val flows = MutableStateFlow<Map<String, MutableSharedFlow<Any>>>(emptyMap())
 
         override fun send(key: String, data: Any) {
-            getChannel(key).trySend(data)
+            // Sin flow no hay oyentes: no se crea uno solo para descartar la señal.
+            flows.value[key]?.tryEmit(data)
         }
 
         override fun send(key: String) {
@@ -38,25 +58,44 @@ public interface AppSignal {
 
         @Suppress("UNCHECKED_CAST")
         override suspend fun <T> receive(key: String, listener: suspend (T) -> Unit) {
-            getChannel(key).receiveAsFlow().collectLatest {
-                listener(it as T)
+            flow(key).collect { data ->
+                try {
+                    listener(data as T)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Throwable) {
+                    UncaughtIntentErrors.report(error)
+                }
             }
         }
 
-        private fun getChannel(key: String): Channel<Any> = channelMap.getOrPut(key) { Channel(Channel.UNLIMITED) }
+        /**
+         * Olvida todas las claves: los oyentes que sigan suscritos dejan de recibir lo que se envíe desde ahora. Es un
+         * singleton, así que los tests del módulo lo llaman al terminar para no pasarle su estado al siguiente.
+         */
+        internal fun reset() {
+            flows.value = emptyMap()
+        }
+
+        private fun flow(key: String): MutableSharedFlow<Any> {
+            flows.value[key]?.let { return it }
+            // Búfer sin límite: `send` no suspende, y así un oyente lento no le hace perder señales a nadie.
+            val flow = MutableSharedFlow<Any>(extraBufferCapacity = Channel.UNLIMITED)
+            val registered = flows.updateAndGet { current ->
+                if (key in current) current else current + (key to flow)
+            }
+            return registered.getValue(key)
+        }
     }
 }
 
-/** Escucha la señal [key] mientras viva el ViewModel. Un error del [listener] va a [UncaughtIntentErrors]. */
+/**
+ * Escucha la señal [key] mientras viva el ViewModel: deja de escuchar cuando se limpia. Un error del [listener] va a
+ * [UncaughtIntentErrors] y la escucha sigue.
+ */
 public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
     viewModelScope.launch {
-        try {
-            AppSignal.receive(key, listener)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Throwable) {
-            UncaughtIntentErrors.report(error)
-        }
+        AppSignal.receive(key, listener)
     }
 }
 
