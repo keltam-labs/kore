@@ -76,10 +76,8 @@ jobs:
 
   deploy:
     name: Desplegar
-    # Hasta activar Pages (fase 4 del plan del sitio) no se despliega: la variable del repo KORE_PAGES vale
-    # "true" cuando la fuente de Pages es GitHub Actions.
-    if: >-
-      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KORE_PAGES == 'true'
+    # Requiere que la fuente de Pages del repo sea GitHub Actions.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
