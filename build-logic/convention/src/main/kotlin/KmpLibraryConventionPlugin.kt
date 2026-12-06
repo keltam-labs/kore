@@ -9,8 +9,8 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * Una librería KMP de Kore: Android, iOS (si `kore.ios` no es `false`), Desktop (`jvm("desktop")`), `js` y
- * `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
+ * Una librería KMP de Kore: Android, iOS (salvo con `kore.ios=false`, ver [koreIosEnabled]), Desktop
+ * (`jvm("desktop")`), `js` y `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
  */
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -20,7 +20,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 
         val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
         fun version(alias: String) = libs.findVersion(alias).get().requiredVersion
-        val iosEnabled = (findProperty("kore.ios") as String?)?.toBoolean() ?: true
+        val iosEnabled = koreIosEnabled()
 
         extensions.configure<KotlinMultiplatformExtension> {
             jvmToolchain(KORE_JVM_TOOLCHAIN)

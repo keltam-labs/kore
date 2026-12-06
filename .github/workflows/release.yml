@@ -45,13 +45,14 @@ jobs:
       # Compilar, probar y armar las publicaciones (POM y metadatos) va en una invocación aparte de la subida: con
       # org.gradle.parallel, en una sola invocación un módulo puede subir su versión mientras los tests de otro
       # todavía corren y después fallan. GitHub Packages no deja volver a subir una versión, así que nada sube
-      # hasta que todo pasó. publishToMavenLocal solo escribe en el ~/.m2 del runner.
+      # hasta que todo pasó. publishToMavenLocal solo escribe en el ~/.m2 del runner. kore.ios=true va explícito para
+      # no depender de gradle.properties; el plugin de publicación igual se niega a subir sin iOS.
       - name: Compilar y probar
-        run: ./gradlew build publishToMavenLocal -Pkore.version=${GITHUB_REF_NAME#v} --console=plain
+        run: ./gradlew build publishToMavenLocal -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
       # Reutiliza lo que compiló el paso anterior. Un fallo de red a mitad de la subida igual deja la versión
       # publicada a medias: el README dice cómo recuperarse.
       - name: Publicar
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew publish -Pkore.version=${GITHUB_REF_NAME#v} --console=plain
+        run: ./gradlew publish -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain

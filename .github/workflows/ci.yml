@@ -31,7 +31,8 @@ jobs:
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
       - run: ./gradlew build publishToMavenLocal -Pkore.ios=false --console=plain
-      # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for.
+      # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for. Cada uno define su
+      # description: el paso falla si un POM trae la genérica del plugin de publicación.
       - name: Comprobar los POM en ~/.m2
         run: |
           version=$(sed -n 's/^kore\.version=//p' gradle.properties)
@@ -45,6 +46,9 @@ jobs:
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
                 echo "::error::Falta $archivo"
+                fallo=1
+              elif [[ "$extension" == pom ]] && grep -q "<description>Kore: framework MVI" "$archivo"; then
+                echo "::error::$archivo trae la descripción genérica: falta description en su build.gradle.kts"
                 fallo=1
               fi
             done
@@ -79,4 +83,5 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
-      - run: ./gradlew build --console=plain
+      # kore.ios=true explícito: si gradle.properties quedara con false, este job dejaría de probar iOS en verde.
+      - run: ./gradlew build -Pkore.ios=true --console=plain
