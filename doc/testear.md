@@ -61,7 +61,9 @@ Paso a paso:
    plataforma.
 3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conectará el módulo de Koin que genere Kore.
    Hasta que exista el procesador (fase 2 del [plan](plan.md)), el test le pasa un `when` escrito a mano que llame
-   a cada `@Action`; después podrá pasarle el despacho generado. Se conecta una sola vez por ViewModel.
+   a cada `@Action`; después podrá pasarle el despacho generado. Se conecta una sola vez por ViewModel. Sin
+   `bindKoreIntents`, los intents esperan sin atenderse: a los 5 segundos del primer intent Kore avisa una vez en
+   `UncaughtIntentErrors`, y el mensaje de `awaitIdle` sugiere esa causa.
 4. **`collectUiEffects(viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que
    los va juntando, en orden. Cada efecto queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se
    enviaron antes de llamarla llegan enseguida. Como cada efecto se entrega una sola vez, el test no colecta además
@@ -113,6 +115,10 @@ Para comprobar un substate temporizado antes de que venza, el test lo mira antes
 `awaitCondition`, o sin esperar si el intent no suspende: mientras el test espera, `runTest` salta el tiempo del
 temporizador.
 
+`enable()` habilita el substate en el slot de la clase del valor, aunque se declare con su supertipo, así que el test
+lo observa por esa clase concreta (`EditorUiSubstate.Saved`). Para el slot de un supertipo, el ViewModel usa
+`enableUiSubstate(Supertipo::class, valor)` y el test lo observa por el supertipo.
+
 ## Errores no atrapados
 
 Un error que se escapa de una `@Action` no hace fallar el test: el runtime lo atrapa, sigue con el siguiente intent
@@ -135,9 +141,9 @@ private val errors = mutableListOf<Throwable>()
   test llama a `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()`
   al terminar. `setMain` y `resetMain` son API experimental de coroutines: ese test lleva
   `@OptIn(ExperimentalCoroutinesApi::class)`, y también el que use `UnconfinedTestDispatcher` por su cuenta.
-- **No fija un hilo ni distingue `main` de `default`.** Tras suspender, la corrutina sigue en el hilo que la
-  reanuda. Para comprobar en qué dispatcher corre algo, el test instala a mano en `KoreDispatchers.provider` un
-  `DispatcherProvider` con dos `StandardTestDispatcher` del mismo `testScheduler` y lo restaura al terminar.
+- **No fija un hilo.** Tras suspender, la corrutina sigue en el hilo que la reanuda. Para comprobar qué corre en
+  `main`, el test instala a mano en `KoreDispatchers.provider` un `DispatcherProvider` con un
+  `StandardTestDispatcher` propio del mismo `testScheduler`, distinto del de `runTest`, y lo restaura al terminar.
 - **Al terminar el bloque, `runTest` corre lo que quede en el reloj del test.** Una corrutina del `viewModelScope`
   que repite un `delay` para siempre (un sondeo) no lo deja terminar: el test cancela antes el `viewModelScope`
   (`viewModel.viewModelScope.cancel()`, con la extensión de androidx).

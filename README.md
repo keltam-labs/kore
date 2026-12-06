@@ -16,7 +16,7 @@ existen. La primera versión será la `0.1.0`, al cerrar la fase 5. El plan, con
 | Artefacto | Estado | Qué trae |
 |---|---|---|
 | `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
-| `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitUiState`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
+| `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Vacío: fase 2 | Será el procesador KSP: generará el despacho de intents y el registro en Koin |
 | `com.gucodero.kore:kore-compose` | Vacío: fase 3 | Será la capa de Compose: `Stateful`, los substates (diálogo, bottom sheet, snackbar), `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Vacío: fase 4 | Tendrá `@Api` y `@KtorfitInstance`, para registrar APIs de Ktorfit en Koin |
@@ -25,6 +25,16 @@ Los tres artefactos vacíos se publican igual, con la misma versión que los dem
 Mientras no exista el procesador, `@KoreModel`, `@Action`, `@Kore` y `@KoreModule` no generan nada: el despacho de
 intents se conecta a mano con `bindKoreIntents` (pide `@OptIn(KoreInternalApi::class)`) y el ViewModel se registra a
 mano en Koin.
+
+## Requisitos
+
+- **Kotlin** 2.4 o más nuevo (Kore se compila con Kotlin 2.4.21).
+- **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
+  Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
+- **JDK 17** o más nuevo en JVM y Android: es el nivel de bytecode de los artefactos.
+- **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
+  1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
+  (`koin-core` y `koin-core-viewmodel`).
 
 ## Usarlo
 
@@ -36,24 +46,44 @@ Packages pide un token de GitHub con `read:packages` para descargar paquetes de 
 `~/.gradle/gradle.properties`, nunca en el repo:
 
 ```properties
-gucodero.gpr.user=gucodero
+gucodero.gpr.user=<tu usuario de GitHub>
 gucodero.gpr.token=<token con read:packages>
 ```
 
 ```kotlin
 // settings.gradle.kts
+// En GitHub Actions las credenciales salen del entorno del job; fuera de él, de ~/.gradle/gradle.properties.
+val enGitHubActions = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+
 dependencyResolutionManagement {
     repositories {
         maven("https://maven.pkg.github.com/gucodero/kore") {
             credentials {
-                username = providers.gradleProperty("gucodero.gpr.user").orNull
-                password = providers.gradleProperty("gucodero.gpr.token").orNull
+                username = if (enGitHubActions) {
+                    providers.environmentVariable("GITHUB_ACTOR").orNull
+                } else {
+                    providers.gradleProperty("gucodero.gpr.user").orNull
+                }
+                password = if (enGitHubActions) {
+                    providers.environmentVariable("GITHUB_TOKEN").orNull
+                } else {
+                    providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
             content { includeGroup("com.gucodero.kore") }
         }
     }
 }
 ```
+
+En GitHub Actions, `GITHUB_ACTOR` ya está definida, y basta con pasar `GITHUB_TOKEN` en el `env` del paso de Gradle
+con un token que tenga `read:packages`. Las credenciales salen de una sola fuente, sin mezclar: así un `GITHUB_TOKEN`
+de otra cuenta exportado en la terminal no se usa en local.
+
+Los artefactos de Kore se publican juntos y con la misma versión: el código que genera `kore-compiler` llama al
+runtime de esa misma versión. Conviene declararlos con una sola versión en el catálogo (`kore = "0.1.0"` y cada
+librería con `version.ref = "kore"`), así Dependabot o Renovate los suben juntos. Un error de compilación dentro de
+un archivo generado suele querer decir que las versiones no coinciden.
 
 Lo que conviene saber del runtime:
 
@@ -67,11 +97,21 @@ Lo que conviene saber del runtime:
   esperar se calcula antes: `val items = repository.load(); setUiState { copy(items = items) }`.
 - **Errores no atrapados.** Un error que se escapa de una `@Action` no tumba la app: el runtime lo atrapa y, por
   defecto, imprime su traza. `UncaughtIntentErrors.install { }` es opcional: sirve para mandarlos a un reporte de
-  fallos o a un log propio.
+  fallos o a un log propio. Una `CancellationException` que no viene de cancelar el intent (la de un `withTimeout`
+  que vence dentro de la acción) también se reporta; la cancelación del intent, no. Para mostrarlos en la UI,
+  `UncaughtIntentErrors.collect { }` se llama en un solo lugar, la raíz de la UI: cada error llega a un solo
+  colector.
+- **Efectos.** Se atienden de a uno y en el orden en que se enviaron: un manejador que suspende (una navegación)
+  demora al siguiente, pero no lo cancela. Lo que se reemplaza al llegar algo nuevo (un diálogo, un snackbar) es un
+  `UiSubstate`. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y el descarte llega a
+  `UncaughtIntentErrors`.
 
 Para probar los ViewModels está `com.gucodero.kore:kore-test`. `runKoreTest { }` instala en
-`KoreDispatchers.provider` un mismo dispatcher de test en `main` y en `default`, y con él Kore no toca
-`Dispatchers.Main`, así que no hace falta `Dispatchers.setMain`. La guía está en [Testear un ViewModel](doc/testear.md).
+`KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace
+falta `Dispatchers.setMain`. Mientras no exista el procesador, el test conecta el despacho a mano con
+`bindKoreIntents`: sin él, los intents esperan sin atenderse, Kore avisa una vez en `UncaughtIntentErrors` a los 5
+segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa. La guía está en
+[Testear un ViewModel](doc/testear.md).
 
 ## Desarrollo
 
@@ -81,15 +121,42 @@ Para probar los ViewModels está `com.gucodero.kore:kore-test`. `runKoreTest { }
 ./gradlew publishToMavenLocal      # para probar en otro proyecto con mavenLocal() (versión 0.0.0-local)
 ```
 
-`gradlew` necesita un JDK: si no hay `java` en el `PATH`, sirve el de Android Studio
-(`export JAVA_HOME="$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home"`). El JDK 17 de las
-toolchains lo baja Gradle si falta.
+`kore.ios` solo acepta `true` (o sin definir) y `false`: cualquier otro valor (`ture`, `1`) hace fallar el build al
+configurar, para que no apague iOS en silencio.
+
+Lo que hace falta en la máquina:
+
+- **Un JDK 17 o más nuevo** para arrancar `gradlew` (por ejemplo Temurin, o el JBR que trae Android Studio). El JDK
+  17 de las toolchains lo baja Gradle si falta. La versión de Java vive en `KORE_JVM_TOOLCHAIN`, en `build-logic`, y
+  se repite en `ci.yml` y `release.yml`.
+- **El Android SDK** con la plataforma de `compileSdk` (37), indicado con `ANDROID_HOME` o con `sdk.dir` en
+  `local.properties` (que no se versiona).
+- **Chrome o Chromium** para los tests de `js` y `wasmJs`, que corren en el navegador (con `CHROME_BIN` si no está
+  en la ruta por defecto).
+- **Xcode**, solo en macOS, para los targets de iOS.
+
+Los tests de `commonTest` corren en Desktop (JVM), en los tests de host de Android (`testAndroidHostTest`: en la
+JVM, sin Robolectric, contra la variante Android de Kore), en `js` y `wasmJs` y, en macOS, en iOS. Los de host de
+Android no ejercitan el `Looper` ni el `Dispatchers.Main` de Android.
+
+Al subir Kotlin, Compose o cualquier dependencia con parte npm, los `yarn.lock` de `kotlin-js-store/` dejan de
+coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
+`./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`, y se versiona lo que cambie en `kotlin-js-store/`.
 
 El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
 jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
 targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
 `publishToMavenLocal` y comprueba que quedaron el POM y el `.module` de los cinco artefactos en el `~/.m2` del
-runner, para que un error al generar la publicación tampoco espere al tag.
+runner, para que un error al generar la publicación tampoco espere al tag. Ese paso también falla si un POM trae la
+descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su `build.gradle.kts`. Si
+un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
+*Summary* del run; el release hace lo mismo.
+
+[Dependabot](.github/dependabot.yml) propone las subidas una vez al mes: las acciones de los workflows en un PR, y
+las dependencias de Gradle con Kotlin, KSP, Compose Multiplatform, AGP, el wrapper de Gradle y foojay juntos en otro.
+El PR que sube Kotlin va a fallar en el CI hasta regenerar los `yarn.lock` (ver arriba), en su misma rama.
+`gradle/actions/setup-gradle` queda fijado en la v5: desde la v6 su caché es un componente propietario con sus
+propios términos de uso, así que pasar a la v6 es aceptarlos y se decide a mano (Dependabot no propone ese salto).
 
 ### Publicar una versión
 
@@ -104,6 +171,14 @@ git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && gi
 El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.Y.Z` (sin sufijos como `-rc1`) o
 si su commit no está en `main`; en ese caso no se publica nada y basta con borrar el tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
+
+Corre un release a la vez, y el que está subiendo no se cancela. GitHub deja uno solo en espera: si se empujan dos
+tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.
+
+`./gradlew publish` (las tareas `PublishToMavenRepository`) se niega a subir nada si faltan las credenciales, si
+`kore.version` no tiene la forma `X.Y.Z` o si `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub
+Actions, de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.user` y `gucodero.gpr.token` en
+`~/.gradle/gradle.properties`. `build` y `publishToMavenLocal` no pasan por esas tareas y siguen sin pedir nada.
 
 El release compila y prueba todo antes de subir el primer artefacto, pero la subida no es atómica: si falla a
 mitad (por ejemplo, por la red), quedan unos artefactos con la versión `X.Y.Z` y otros sin ella. GitHub Packages

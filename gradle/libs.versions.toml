@@ -2,6 +2,9 @@
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
 # foojay de settings.gradle.kts.
+# Al subir Kotlin, Compose o una dependencia con parte npm: `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
+# y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
+# lifecycle, Koin) cambia los requisitos del README.
 kotlin = "2.4.21"
 ksp = "2.3.12"
 agp = "9.4.1"
