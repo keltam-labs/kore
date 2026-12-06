@@ -29,47 +29,20 @@ Los constructores se llenan con las mismas reglas que los de un `@KoreModel`: `g
 los tipos que admiten null y los parámetros con valor por defecto sin pedir. Las reglas de cada anotación, con sus
 nombres, están en el [plan de la 0.2.0](plan-0.2.0.md).
 
-## 2. Multimódulo sin configuración (`0.3.0`)
+## 2. Multimódulo sin configuración (`0.3.0`): hecha
 
-El plan, con la prueba de descubrimiento ya hecha, está en [plan-0.3.0.md](plan-0.3.0.md).
+El [plan de la 0.3.0](plan-0.3.0.md) recoge la prueba de descubrimiento y las decisiones de implementación.
+El plugin `com.gucodero.kore` configura KSP y las dependencias en cada módulo. La app se marca con
+`kore { app() }` y arranca Koin con `startKoin { modules(koreModules) }`.
 
-Hoy cada feature declara una clase `@KoreModule` y la app la lista en `@Kore(modules = …)`: dos pasos a mano por
-módulo, y si uno se olvida, el módulo de Koin de la feature no se carga. El objetivo es que una feature no declare
-nada y que la app solo se marque como app:
+El procesador descubre los módulos a partir de sus pistas compiladas. Cada módulo incluye los de sus
+dependencias visibles, así que la app también recibe registros de dependencias indirectas. La app valida las
+instancias de Ktorfit de todo lo que carga. El orden es fijo por id, y `exclude(…)` permite omitir módulos
+si ninguna pista incluida los requiere mediante `includes`.
 
-```kotlin
-// feature/notes/build.gradle.kts
-plugins { id("com.gucodero.kore") }
-
-// app/build.gradle.kts
-plugins { id("com.gucodero.kore") }
-kore { app() }
-
-// Main.kt
-startKoin { modules(koreModules) }   // generado: la app y todas sus features
-```
-
-- **Descubrimiento en el procesador.** Cada módulo genera, además de su módulo de Koin, una pista en un paquete fijo
-  (`com.gucodero.kore.generated`) con un nombre único. Al compilar, el procesador busca las pistas de ese paquete en
-  las dependencias del módulo (`getDeclarationsFromPackage` de KSP) y suma sus módulos de Koin. Cada módulo suma los
-  de sus dependencias, así la app recibe también las features que le llegan de forma indirecta (con
-  `implementation`), que no ve.
-- **Un plugin de Gradle, `com.gucodero.kore`.** Aplica KSP, agrega las dependencias de Kore y el procesador donde
-  corresponde (en un módulo multiplataforma, `kspCommonMainMetadata` y el orden de sus tareas) y le pasa al
-  procesador el nombre único del módulo, sacado de su ruta (`:feature:notes`).
-- **La app se sigue marcando** (`kore { app() }`, o un `@Kore` sin lista): las comprobaciones de todo el proyecto
-  (que cada `@Api` tenga su instancia de Ktorfit, que ningún nombre se repita) solo tienen sentido arriba de todo.
-  Arrancar Koin sigue siendo del proyecto.
-- **Lo implícito tiene salida.** Toda feature que la app tenga en su classpath queda registrada;
-  `kore { exclude(":feature:x") }` deja una afuera. El orden de los módulos es fijo, por nombre.
-- **Compatible.** `@KoreModule` y `@Kore(modules = …)` siguen funcionando, marcadas como obsoletas, y se quitan
-  antes de la `1.0`.
-- **Primero, una prueba.** `getDeclarationsFromPackage` es experimental: antes de comprometer el diseño, una prueba
-  confirma que ve las pistas en las klibs de un módulo multiplataforma (`commonMain`) y en los jars de uno JVM.
-- **El plugin se publica** en GitHub Packages, como las librerías: el proyecto agrega ese repositorio, con
-  credenciales, en `pluginManagement`.
-- **Una demo multimódulo** (la app de ejemplo partida en features, con dependencias indirectas entre ellas) prueba de
-  punta a punta que todo se registra sin declarar nada.
+La [demo multimódulo](../samples/desktop/README.md) ejercita el descubrimiento con dos features que comparten la
+red. La [guía](guia.md#proyectos-multimódulo) explica la configuración y cómo migrar desde las entradas obsoletas
+`@KoreModule` y `@Kore(modules = …)`.
 
 ## 3. La estructura, comprobada al compilar (`0.4.0`)
 

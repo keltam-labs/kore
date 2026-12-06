@@ -1,8 +1,9 @@
 # Plan de la 0.3.0: multimódulo sin configuración
 
 La `0.3.0` es la segunda etapa de la [hoja de ruta](hoja-de-ruta.md). Hoy cada feature declara una clase `@KoreModule` y
-la app la lista en `@Kore(modules = …)`: dos pasos a mano por módulo, y si uno se olvida, el módulo de Koin de la
-feature no se carga. Además, configurar KSP en un módulo multiplataforma lleva varias líneas que se copian del README.
+la app la lista en `@Kore(modules = …)`: dos pasos a mano por módulo, y si uno se olvida, el módulo de Koin
+de la feature no se carga. Además, configurar KSP en un módulo multiplataforma requiere copiar varias líneas
+del README.
 Al terminar esta etapa, una feature no declara nada y la app solo se marca como app:
 
 ```kotlin
@@ -22,10 +23,10 @@ startKoin { modules(koreModules) }   // generado: la app y todas sus features
 | Fase | Estado |
 |---|---|
 | 0. La prueba de descubrimiento | Hecha: funciona en multiplataforma y en JVM (abajo) |
-| 1. El descubrimiento en el procesador | Hecha (PR pendiente) |
-| 2. El plugin de Gradle | Hecha (PR pendiente) |
-| 3. La demo multimódulo | Pendiente |
-| 4. La documentación y la `v0.3.0` | Pendiente |
+| 1. El descubrimiento en el procesador | Hecha (#25) |
+| 2. El plugin de Gradle | Hecha (#27) |
+| 3. La demo multimódulo | Hecha (#28) |
+| 4. La documentación y la `v0.3.0` | Hecha (PR pendiente) |
 
 ---
 
@@ -72,8 +73,9 @@ public object KoreModule__cfeature_cnotes {
 - **`includes` de lo que encuentra.** El módulo de una feature incluye los de las features que ve en su classpath.
   Koin no carga dos veces el mismo `Module` (el `object` da siempre la misma instancia), así que una feature que
   llega por dos caminos se carga una vez.
-- **La anotación junta lo de Ktorfit** del módulo y de lo que incluye, para que la app valide las instancias de Ktorfit
-  de todo lo que carga, también lo indirecto. Si hay un `@KoreModule`, `featureEntry` guarda su nombre calificado.
+- **La anotación junta lo de Ktorfit** del módulo y de lo que incluye, para que la app valide las instancias
+  de Ktorfit de todo lo que carga, también lo indirecto. Si hay un `@KoreModule`, `featureEntry` guarda
+  su nombre calificado.
 - **El orden es fijo**: por id.
 
 ### La app
@@ -84,8 +86,8 @@ public object KoreModule__cfeature_cnotes {
 - **Genera `val koreModules: List<Module>`**: su módulo y el de cada feature que encuentra. Con `@Kore`, sigue siendo
   `AppKore.koinModules`. Sin `@Kore`, es un `val` de primer nivel en el paquete del argumento `kore.package` (el
   plugin pasa el `namespace` de Android o el `group` del proyecto).
-- **Excluir:** `kore { exclude(":feature:x") }` pasa `kore.exclude`, y la app no carga ese módulo (ni lo valida). Un
-  id se reconoce si aparece en una pista visible o en sus inclusiones. Las clases de las pistas excluidas
+- **Excluir:** `kore { exclude(":feature:x") }` pasa `kore.exclude`, y la app no carga ni valida ese módulo.
+  Un id se reconoce si aparece en una pista visible o en sus inclusiones. Las clases de las pistas excluidas
   siguen en el classpath y participan en la comprobación de conflictos.
 - **Valida como hoy**: cada `@Api` con su instancia de Ktorfit, sin nombres repetidos; ahora sobre todo lo que carga.
 
@@ -161,19 +163,20 @@ el CI como hoy.
 
 Cada fase es una rama y un PR a `main`.
 
-1. **El descubrimiento en el procesador.** `@KoreModuleHint` en `kore`; los argumentos de KSP; generar el `object` y su
-   anotación en cada módulo; `includes` de lo descubierto; `koreModules` en la app; Ktorfit validado con las pistas;
-   `exclude`; el aviso de obsoletas. Tests con kctfork: dos compilaciones encadenadas (la feature compilada en el
-   classpath de la app), incluida una dependencia indirecta, y cada error nuevo.
-2. **El plugin de Gradle.** `kore-gradle-plugin`, sus tests con TestKit, su publicación en `release.yml` y lo que
-   necesite el CI.
-3. **La demo multimódulo. Hecha (PR pendiente).** La app marca `app()` porque el DSL de Compose Desktop configura
+1. **El descubrimiento en el procesador. Hecha (#25).** `@KoreModuleHint` en `kore`; los argumentos de KSP; generar
+   el `object` y su anotación en cada módulo; `includes` de lo descubierto; `koreModules` en la app;
+   Ktorfit validado con las pistas; `exclude`; el aviso de obsoletas. Tests con kctfork: dos compilaciones encadenadas
+   (la feature compilada en el classpath de la app), incluida una dependencia indirecta, y cada error nuevo.
+2. **El plugin de Gradle. Hecha (#27).** `kore-gradle-plugin`, sus tests con TestKit, su publicación en `release.yml`
+   y lo que necesite el CI.
+3. **La demo multimódulo. Hecha (#28).** La app marca `app()` porque el DSL de Compose Desktop configura
    su propia aplicación. El `group` da el paquete de `koreModules`. Las dos features incluyen la red con
    `implementation`. La app conecta el efecto de reinicio de «Acerca de» con la señal de recarga de notas.
    El plugin incorpora `testing()` para agregar `kore-test` a las pruebas de notas. La prueba de integración carga
    los registros generados y resuelve los ViewModels, el caso de uso, el repositorio y el cliente HTTP.
-4. **La documentación y la `v0.3.0`.** El README («Usarlo» pasa a ser el plugin, con la configuración a mano como
-   alternativa), la guía, `procesador.md`, la hoja de ruta, el CHANGELOG y el tag.
+4. **La documentación y la `v0.3.0`. Hecha (PR pendiente).** El README («Usarlo» pasa a ser el plugin, con la
+   configuración a mano como alternativa), la guía, `procesador.md`, la hoja de ruta y el CHANGELOG. El tag
+   se pone tras integrar el PR y preparar la sección de la versión en el CHANGELOG.
 
 ---
 
