@@ -12,9 +12,12 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**
- * El entorno de un test de ViewModel: [KoreDispatchers.provider] en un dispatcher de test, para que el ViewModel corra
- * su scope, lea su cola de intents y los ejecute en el hilo del test. No instala `Dispatchers.Main`: Kore no lo usa.
- * Se instala antes de construir el ViewModel y se quita al terminar.
+ * El entorno de un test de ViewModel: [KoreDispatchers.provider] con un mismo `UnconfinedTestDispatcher` en `main` y en
+ * `default`. Así cada intent empieza a correr dentro de `execUiIntent`, sin avanzar el reloj, hasta su primera
+ * suspensión. No fija un hilo: tras suspender, la corrutina sigue en el hilo que la reanuda (después de un
+ * `withContext(Dispatchers.Default)`, en uno de `Default`), y no distingue `main` de `default`. Para comprobar en qué
+ * dispatcher corre algo hacen falta dos dispatchers distintos, como en `UiIntentHandlerTest`. No instala
+ * `Dispatchers.Main`: Kore no lo usa. Se instala antes de construir el ViewModel y se quita al terminar.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MainDispatcherEnvironment {

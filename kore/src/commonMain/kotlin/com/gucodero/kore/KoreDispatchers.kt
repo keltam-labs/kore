@@ -8,10 +8,12 @@ import kotlinx.coroutines.Dispatchers
  * `viewModelScope` (y con él, el de los substates temporizados y `singleJobHandler()`) y el de cada intent; `default`,
  * donde el handler lee la cola de intents. En la app son los de la plataforma ([PlatformDispatchers]).
  *
- * En un test basta con instalar un proveedor en [KoreDispatchers.provider] antes de construir el ViewModel, con el
- * mismo dispatcher de test en `main` y en `default` para que todo corra en un solo hilo, como en la app, y restaurar
- * el anterior al terminar. Con ese proveedor instalado Kore no toca `Dispatchers.Main`, así que no hace falta
- * `Dispatchers.setMain`; solo lo necesita el código propio que lance en `Dispatchers.Main` directamente.
+ * En un test basta con instalar un proveedor de dispatchers de test en [KoreDispatchers.provider] antes de construir
+ * el ViewModel y restaurar el anterior al terminar. Con un mismo `UnconfinedTestDispatcher` en `main` y en `default`,
+ * cada intent empieza a correr dentro de `execUiIntent`, sin avanzar el reloj; con dos `StandardTestDispatcher`
+ * distintos del mismo `TestCoroutineScheduler`, el test ve en cuál corre cada cosa y la avanza con `runCurrent()`.
+ * Con ese proveedor instalado Kore no toca `Dispatchers.Main`, así que no hace falta `Dispatchers.setMain`; solo lo
+ * necesita el código propio que lance en `Dispatchers.Main` directamente.
  *
  * No tiene `io`: `Dispatchers.IO` no existe en JS.
  */
