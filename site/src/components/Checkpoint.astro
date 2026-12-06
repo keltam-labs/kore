@@ -1,0 +1,98 @@
+---
+/**
+ * <Checkpoint title="Punto de control" command="./gradlew :app:test">
+ *   - `./gradlew :app:compileKotlin` termina sin errores.
+ *   - El estado inicial contiene tres tareas.
+ * </Checkpoint>
+ *
+ * Lo que el lector debería tener al terminar una parte del paso: una tarjeta
+ * con el contenido (Markdown, normalmente una lista) y, si se da, el comando
+ * con el que comprobarlo, con botón de copiar.
+ *
+ * Props:
+ * - title?: string    por defecto, "Punto de control".
+ * - command?: string  comando para comprobarlo.
+ */
+interface Props {
+	title?: string;
+	command?: string;
+}
+
+const { title = 'Punto de control', command } = Astro.props;
+---
+
+<aside class="kore-checkpoint kore-card" aria-label={title}>
+	<p class="kore-cp-title not-content">
+		<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+			<path
+				fill="currentColor"
+				d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z"
+			></path>
+		</svg>
+		{title}
+	</p>
+	<div class="kore-cp-body"><slot /></div>
+	{
+		command && (
+			<div class="kore-cp-command not-content kore-ui">
+				<code>{command}</code>
+				<button type="button" class="kore-btn kore-btn-small" data-kore-copy={command}>
+					<span data-kore-copy-label>Copiar</span>
+				</button>
+			</div>
+		)
+	}
+</aside>
+
+<script>
+	import { installCopyButtons } from '../scripts/copy';
+	installCopyButtons();
+</script>
+
+<style>
+	.kore-checkpoint {
+		margin: 2rem 0;
+		padding: 1rem 1.25rem;
+	}
+	.kore-checkpoint::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background: radial-gradient(30rem 8rem at 0% 0%, var(--kore-ok-bg), transparent 70%);
+		pointer-events: none;
+	}
+	.kore-cp-title {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0 0 0.4rem;
+		font-weight: 700;
+		color: var(--kore-ok);
+	}
+	.kore-cp-body {
+		position: relative;
+	}
+	.kore-cp-body > :global(:first-child) {
+		margin-top: 0;
+	}
+	.kore-cp-command {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-top: 0.8rem;
+		padding: 0.5rem 0.5rem 0.5rem 0.8rem;
+		border-radius: var(--kore-radius-sm);
+		border: 1px solid var(--kore-border);
+		background: var(--kore-surface-2);
+	}
+	.kore-cp-command code {
+		background: none !important;
+		padding: 0 !important;
+		overflow-x: auto;
+		white-space: nowrap;
+	}
+</style>

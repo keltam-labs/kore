@@ -1,0 +1,125 @@
+---
+title: Kore
+description: 'Framework MVI para Kotlin Multiplatform y Compose Multiplatform.'
+template: splash
+hero:
+  title: 'Kore'
+  tagline: 'Escribe el estado y las acciones de tu pantalla. Kore genera el despacho de intents y el registro en Koin al compilar.'
+  image:
+    light: ../../assets/isotipo.svg
+    dark: ../../assets/isotipo-oscuro.svg
+    alt: ''
+  actions:
+    - text: Qué vas a construir
+      link: /kore/tutorial/
+      icon: right-arrow
+      variant: primary
+    - text: Arranque rápido
+      link: /kore/#arranque-rápido
+      variant: secondary
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Qué es Kore
+
+<CardGrid>
+  <Card title="Estado y acciones">
+    Cada gesto envía un intent. Una función del ViewModel lo atiende y actualiza el estado que dibuja la pantalla.
+  </Card>
+  <Card title="Generación con KSP">
+    Anota el ViewModel con `@KoreModel` y sus acciones con `@Action`. Kore conecta los intents con sus funciones y registra el ViewModel en Koin.
+  </Card>
+  <Card title="Compose Multiplatform">
+    `Stateful` enlaza la pantalla y el ViewModel en Android, iOS, Desktop y Web.
+  </Card>
+  <Card title="Pruebas de ViewModel">
+    `kore-test` permite despachar intents y comprobar estados y efectos con tiempo virtual.
+  </Card>
+</CardGrid>
+
+## Un intent de principio a fin
+
+Al pulsar el botón, `Stateful` envía `CounterIntent.Increment`. Kore llama a `increment()` y Compose dibuja el nuevo valor.
+
+```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+import com.gucodero.kore.compose.Stateful
+import com.gucodero.kore.compose.execUiIntent
+import com.gucodero.kore.compose.uiState
+
+data class CounterState(val count: Int = 0) : UiState
+
+sealed interface CounterIntent : UiIntent {
+    data object Increment : CounterIntent
+}
+
+@KoreModel
+class CounterViewModel(savedStateHandle: SavedStateHandle) :
+    KoreViewModel<CounterState, CounterIntent, UiEffect>(
+        savedStateHandle = savedStateHandle,
+        defaultUiState = { CounterState() },
+    ) {
+    @Action(CounterIntent.Increment::class)
+    fun increment() {
+        setUiState { copy(count = count + 1) }
+    }
+}
+
+@Composable
+fun CounterScreen() = Stateful<CounterViewModel> {
+    val state by uiState()
+    Button(onClick = { execUiIntent(CounterIntent.Increment) }) {
+        Text("Cuenta: ${state.count}")
+    }
+}
+```
+
+## Arranque rápido
+
+La configuración del plugin corresponde a **Kore 0.3.0**, la próxima versión indicada en el README. Para una app
+JVM necesitas Kotlin 2.5 o superior y JDK 17 o superior. Para usar la pantalla del ejemplo, parte de un proyecto
+Compose Desktop que ya configure Compose y Material 3.
+
+1. Configura GitHub Packages para resolver el plugin y los artefactos. En local, guarda
+   `gucodero.gpr.user` y `gucodero.gpr.token` (token con permiso `read:packages`) en
+   `~/.gradle/gradle.properties`. Copia los bloques `pluginManagement` y `dependencyResolutionManagement`
+   de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
+2. En el módulo de la app, aplica el plugin y activa la integración con Compose.
+
+```kotlin title="build.gradle.kts"
+plugins {
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("com.google.devtools.ksp") apply false
+    id("com.gucodero.kore")
+    // Conserva los plugins de Compose de la app.
+}
+
+kore {
+    app()
+    compose()
+    packageName.set("com.ejemplo.app")
+}
+```
+
+3. En el punto de entrada, carga los módulos de Koin que genera Kore antes de montar la pantalla.
+
+```kotlin
+import com.ejemplo.app.koreModules
+import org.koin.core.context.startKoin
+
+fun main() {
+    startKoin { modules(koreModules) }
+    // Abre la ventana de Compose Desktop con CounterScreen().
+}
+```

@@ -1,0 +1,64 @@
+# Construye en cada PR y despliega en main, por push o ejecución manual.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# En un pull request, un push nuevo cancela la verificación anterior.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Construir el sitio
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: npm ci
+        run: npm ci
+      # Falla con un enlace interno roto (starlight-links-validator).
+      - name: npm run build
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    name: Desplegar
+    # Hasta activar Pages (fase 4 del plan del sitio) no se despliega: la variable del repo KORE_PAGES vale
+    # "true" cuando la fuente de Pages es GitHub Actions.
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KORE_PAGES == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Un despliegue a la vez; uno en curso no se cancela, para no dejar el
+    # sitio a medias.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,283 @@
+---
+/**
+ * <StepFiles step="02-viewmodel" />
+ *
+ * Árbol de archivos del paso. Marca los generados por KSP y los archivos
+ * añadidos, cambiados o eliminados respecto del paso anterior.
+ *
+ * Props:
+ * - step: string            directorio del paso.
+ * - title?: string          título (por defecto, "Archivos del proyecto").
+ * - hideGenerated?: boolean oculta los archivos generados (por defecto, false).
+ */
+import { isGenerated, listFiles, previousStep, readFile, readFileOptional } from '../lib/tutorial';
+
+interface Props {
+	step: string;
+	title?: string;
+	hideGenerated?: boolean;
+}
+
+const { step, title = 'Archivos del proyecto', hideGenerated = false } = Astro.props;
+
+const shown = (f: string) => !(hideGenerated && isGenerated(f));
+const prev = previousStep(step);
+const files = listFiles(step).filter(shown);
+const prevFiles = prev ? listFiles(prev).filter(shown) : [];
+const removed = prev ? prevFiles.filter((f) => !files.includes(f)) : [];
+
+type Status = 'new' | 'changed' | 'same' | 'removed';
+interface Node {
+	name: string;
+	path: string;
+	children?: Map<string, Node>;
+	status?: Status;
+	generated?: boolean;
+}
+
+const root: Node = { name: '', path: '', children: new Map() };
+function add(path: string, status: Status) {
+	const parts = path.split('/');
+	let node = root;
+	parts.forEach((part, i) => {
+		const isLeaf = i === parts.length - 1;
+		let child = node.children!.get(part);
+		if (!child) {
+			child = {
+				name: part,
+				path: parts.slice(0, i + 1).join('/'),
+				children: isLeaf ? undefined : new Map(),
+			};
+			node.children!.set(part, child);
+		}
+		if (isLeaf) {
+			child.status = status;
+			child.generated = isGenerated(path);
+		}
+		node = child;
+	});
+}
+
+for (const f of files) {
+	let status: Status = 'new';
+	if (prev) {
+		const before = readFileOptional(prev, f);
+		if (before === undefined) status = 'new';
+		else status = before === readFile(step, f, 'StepFiles') ? 'same' : 'changed';
+	}
+	add(f, status);
+}
+for (const f of removed) add(f, 'removed');
+
+const esc = (s: string) =>
+	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function hasChange(node: Node): boolean {
+	if (!node.children) return node.status !== 'same';
+	return [...node.children.values()].some(hasChange);
+}
+
+const labels: Record<Status, string> = {
+	new: 'nuevo',
+	changed: 'cambia',
+	removed: 'se quita',
+	same: '',
+};
+
+function sorted(children: Map<string, Node>): Node[] {
+	return [...children.values()].sort((a, b) => {
+		if (!!a.children !== !!b.children) return a.children ? -1 : 1;
+		return a.name.localeCompare(b.name);
+	});
+}
+
+function render(children: Map<string, Node>): string {
+	let html = '<ul>';
+	for (const n of sorted(children)) {
+		if (n.children) {
+			const changed = hasChange(n) ? ' data-changed' : '';
+			html += `<li class="kore-dir"${changed}><details open><summary><span class="kore-icon kore-icon-dir" aria-hidden="true"></span><span class="kore-name">${esc(n.name)}/</span></summary>${render(n.children)}</details></li>`;
+		} else {
+			const badges: string[] = [];
+			if (n.status && n.status !== 'same')
+				badges.push(`<span class="kore-badge kore-badge-${n.status}">${labels[n.status]}</span>`);
+			if (n.generated) badges.push('<span class="kore-badge kore-badge-gen">generado</span>');
+			html += `<li class="kore-file" data-status="${n.status}"${n.generated ? ' data-generated' : ''}><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${esc(n.name)}</span>${badges.join('')}</li>`;
+		}
+	}
+	return html + '</ul>';
+}
+
+const counts = {
+	new: files.filter((f) => readFileOptional(prev, f) === undefined).length,
+	changed: files.filter((f) => {
+		const b = readFileOptional(prev, f);
+		return b !== undefined && b !== readFile(step, f, 'StepFiles');
+	}).length,
+	removed: removed.length,
+};
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const summary = [
+	plural(counts.new, 'nuevo', 'nuevos'),
+	plural(counts.changed, 'cambia', 'cambian'),
+	...(counts.removed ? [plural(counts.removed, 'se quita', 'se quitan')] : []),
+].join(', ');
+const tree = render(root.children!);
+---
+
+<figure class="kore-step-files kore-card not-content kore-ui" aria-label={`${title}: site/tutorial/${step}`}>
+	<figcaption class="kore-sf-head">
+		<span class="kore-sf-title">{title}</span>
+		<code class="kore-sf-dir">{step}/</code>
+	</figcaption>
+	<div class="kore-sf-tree" set:html={tree} />
+	<div class="kore-sf-legend">
+		{
+			prev ? (
+				<span>
+					Respecto de <code>{prev}</code>: {summary}.
+				</span>
+			) : (
+				<span>Primer paso: todo es nuevo.</span>
+			)
+		}
+		<span class="kore-badge kore-badge-gen">generado</span><span>
+			salida del procesador KSP.</span
+		>
+	</div>
+</figure>
+
+<style>
+	.kore-step-files {
+		margin: 1.5rem 0;
+		padding: 1rem 1.25rem 0.9rem;
+		font-size: var(--sl-text-sm);
+	}
+	.kore-sf-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.5rem;
+	}
+	.kore-sf-title {
+		font-weight: 650;
+		color: var(--sl-color-white);
+	}
+	.kore-sf-dir {
+		font-size: var(--sl-text-xs);
+		color: var(--kore-text-muted);
+	}
+	.kore-sf-tree :global(ul) {
+		list-style: none;
+		margin: 0;
+		padding-inline-start: 1.1rem;
+		border-inline-start: 1px dashed var(--kore-border);
+	}
+	.kore-sf-tree > :global(ul) {
+		padding-inline-start: 0;
+		border: 0;
+	}
+	.kore-sf-tree :global(li) {
+		margin: 0;
+		padding: 0.12rem 0;
+		font-family: var(--__sl-font-mono);
+		font-size: var(--sl-text-xs);
+		line-height: 1.6;
+	}
+	.kore-sf-tree :global(li + li) {
+		margin-top: 0;
+	}
+	.kore-sf-tree :global(summary) {
+		cursor: pointer;
+		list-style: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		border-radius: 0.3rem;
+	}
+	.kore-sf-tree :global(summary::-webkit-details-marker) {
+		display: none;
+	}
+	.kore-sf-tree :global(.kore-file) {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+	}
+	.kore-sf-tree :global(.kore-name) {
+		color: var(--sl-color-gray-1);
+	}
+	.kore-sf-tree :global(.kore-dir > details > summary .kore-name) {
+		font-weight: 650;
+		color: var(--sl-color-white);
+	}
+	.kore-sf-tree :global(.kore-file[data-generated] .kore-name) {
+		color: var(--kore-text-muted);
+	}
+	.kore-sf-tree :global(.kore-file[data-status='removed'] .kore-name) {
+		text-decoration: line-through;
+		color: var(--kore-text-muted);
+	}
+	.kore-sf-tree :global(.kore-icon) {
+		inline-size: 1em;
+		block-size: 1em;
+		flex: none;
+		background: currentColor;
+		color: var(--kore-text-muted);
+		-webkit-mask: var(--icon) center / contain no-repeat;
+		mask: var(--icon) center / contain no-repeat;
+	}
+	.kore-sf-tree :global(.kore-icon-dir) {
+		color: var(--sl-color-text-accent);
+		--icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6a2 2 0 0 1 2-2h4.6l2 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z'/%3E%3C/svg%3E");
+	}
+	.kore-sf-tree :global(.kore-icon-file) {
+		--icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5Z'/%3E%3C/svg%3E");
+	}
+	:global(.kore-badge) {
+		display: inline-block;
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		font-family: var(--__sl-font);
+		font-size: 0.68rem;
+		font-weight: 650;
+		letter-spacing: 0.02em;
+		line-height: 1.5;
+		border: 1px solid transparent;
+	}
+	:global(.kore-badge-new) {
+		color: var(--kore-ok);
+		background: var(--kore-ok-bg);
+		border-color: color-mix(in srgb, var(--kore-ok) 35%, transparent);
+	}
+	:global(.kore-badge-changed) {
+		color: var(--kore-warn);
+		background: var(--kore-warn-bg);
+		border-color: color-mix(in srgb, var(--kore-warn) 35%, transparent);
+	}
+	:global(.kore-badge-removed) {
+		color: var(--kore-bad);
+		background: var(--kore-bad-bg);
+		border-color: color-mix(in srgb, var(--kore-bad) 35%, transparent);
+	}
+	:global(.kore-badge-gen) {
+		color: var(--sl-color-text-accent);
+		background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+		border-color: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+	}
+	.kore-sf-legend {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem 0.5rem;
+		margin-top: 0.75rem;
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--kore-border);
+		font-size: var(--sl-text-xs);
+		color: var(--kore-text-muted);
+	}
+	.kore-sf-legend > span:first-child {
+		flex-basis: 100%;
+	}
+</style>
