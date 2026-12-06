@@ -4,8 +4,8 @@ package com.gucodero.kore
  * Marca una anotación de fuente de datos. Kore registra las clases que la llevan en Koin como `factory { }`.
  *
  * La anotación termina en `DS` y puede declararse en otro módulo Gradle. La clase debe terminar con el nombre de
- * su anotación y llevar una sola anotación de fuente de datos. Debe ser concreta, pública o `internal`, no genérica,
- * con un constructor primario.
+ * su anotación y llevar una sola anotación de fuente de datos. Debe ser concreta, pública o `internal`,
+ * no genérica ni `inner`, con un constructor primario público o `internal`.
  *
  * ```kotlin
  * @DataSource
