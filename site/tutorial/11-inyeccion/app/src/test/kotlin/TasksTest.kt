@@ -235,18 +235,19 @@ internal class MemoryTasks : TasksRepository {
 
     override suspend fun reload() = tasks
 
-    override suspend fun add(title: String): List<Task> {
-        tasks = tasks + Task(nextId++, title)
-        return tasks
+    override suspend fun add(title: String): Task {
+        val task = Task(nextId++, title)
+        tasks = tasks + task
+        return task
     }
 
-    override suspend fun edit(id: Int, title: String): List<Task> {
-        tasks = tasks.map { if (it.id == id) it.copy(title = title) else it }
-        return tasks
+    override suspend fun edit(id: Int, title: String): Task {
+        val task = Task(id, title)
+        tasks = tasks.map { if (it.id == id) task else it }
+        return task
     }
 
-    override suspend fun delete(id: Int): List<Task> {
+    override suspend fun delete(id: Int) {
         tasks = tasks.filterNot { it.id == id }
-        return tasks
     }
 }

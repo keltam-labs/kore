@@ -8,7 +8,12 @@ import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
@@ -53,11 +58,57 @@ class TasksTest {
             repository.reload()
             val added = Task(3, "a\rb")
             val edited = added.copy(title = "a\nb")
-            assertEquals(initial + added, save(added.title)?.tasks)
+            assertEquals(added, save(added.title)?.task)
             assertEquals(initial + added, repository.reload())
-            assertEquals(initial + edited, save(edited.title, edited.id)?.tasks)
+            assertEquals(edited, save(edited.title, edited.id)?.task)
             assertEquals(initial + edited, repository.reload())
         } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
+    fun twoAddsSubmitOnceAndKeepTheNextDraft() = runKoreTest {
+        val posted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val engine = MockEngine { request ->
+            check(request.method == HttpMethod.Post)
+            posted.complete(Unit)
+            release.await()
+            respond(
+                """{"id":3,"title":"Ordenar el escritorio"}""",
+                HttpStatusCode.Created,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val client = taskClient(engine)
+        val api = taskKtorfit(client, TaskEndpoint("https://tareas.example/")).createTasksApi()
+        val repository = TasksRepositoryImpl(TasksRemoteDS(api))
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+
+        try {
+            vm.execUiIntent(TasksIntent.Draft("Ordenar el escritorio"))
+            awaitIdle(vm)
+            vm.execUiIntent(TasksIntent.Add)
+            awaitCondition { posted.isCompleted }
+            vm.execUiIntent(TasksIntent.Add)
+            runCurrent()
+            assertEquals("", vm.uiState.draft)
+            assertTrue(vm.uiState.tasks.isEmpty())
+
+            vm.execUiIntent(TasksIntent.Draft("Doblar la ropa"))
+            runCurrent()
+            assertEquals("Doblar la ropa", vm.uiState.draft)
+            release.complete(Unit)
+            awaitIdle(vm)
+
+            assertEquals(listOf(HttpMethod.Post), engine.requestHistory.map { it.method })
+            assertEquals(listOf(Task(3, "Ordenar el escritorio")), vm.uiState.tasks)
+            assertEquals("Doblar la ropa", vm.uiState.draft)
+        } finally {
+            vm.viewModelScope.cancel()
             client.close()
             engine.close()
         }
@@ -143,10 +194,10 @@ class TasksTest {
 
             val added = Task(3, "Ordenar el escritorio")
             val edited = added.copy(title = "Ordenar la mesa")
-            assertEquals(initial + added, repository.add(added.title))
-            assertEquals(initial + edited, repository.edit(added.id, edited.title))
+            assertEquals(added, repository.add(added.title))
+            assertEquals(edited, repository.edit(added.id, edited.title))
             assertEquals(initial + edited, repository.reload())
-            assertEquals(initial, repository.delete(added.id))
+            repository.delete(added.id)
             assertEquals(initial, repository.reload())
         } finally {
             vm.viewModelScope.cancel()
@@ -267,17 +318,20 @@ private fun Task.json() = mapOf("id" to id, "title" to title)
 
 private class MemoryTasks : TasksRepository {
     private var tasks = initial
+    private var nextId = 3
+
     override suspend fun reload() = tasks
-    override suspend fun add(title: String): List<Task> {
-        tasks = tasks + Task(3, title)
-        return tasks
+    override suspend fun add(title: String): Task {
+        val task = Task(nextId++, title)
+        tasks = tasks + task
+        return task
     }
-    override suspend fun edit(id: Int, title: String): List<Task> {
-        tasks = tasks.map { if (it.id == id) Task(id, title) else it }
-        return tasks
+    override suspend fun edit(id: Int, title: String): Task {
+        val task = Task(id, title)
+        tasks = tasks.map { if (it.id == id) task else it }
+        return task
     }
-    override suspend fun delete(id: Int): List<Task> {
+    override suspend fun delete(id: Int) {
         tasks = tasks.filterNot { it.id == id }
-        return tasks
     }
 }

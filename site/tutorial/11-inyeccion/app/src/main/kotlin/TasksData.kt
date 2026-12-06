@@ -19,12 +19,16 @@ class TaskStore {
 class TasksRemoteDS(private val store: TaskStore) {
     fun list(): List<Task> = store.tasks
 
-    fun add(title: String) {
-        store.tasks = store.tasks + Task(store.nextId++, title)
+    fun add(title: String): Task {
+        val task = Task(store.nextId++, title)
+        store.tasks = store.tasks + task
+        return task
     }
 
-    fun edit(id: Int, title: String) {
-        store.tasks = store.tasks.map { if (it.id == id) it.copy(title = title) else it }
+    fun edit(id: Int, title: String): Task {
+        val task = Task(id, title)
+        store.tasks = store.tasks.map { if (it.id == id) task else it }
+        return task
     }
 
     fun delete(id: Int) {
@@ -34,29 +38,20 @@ class TasksRemoteDS(private val store: TaskStore) {
 
 interface TasksRepository {
     suspend fun reload(): List<Task>
-    suspend fun add(title: String): List<Task>
-    suspend fun edit(id: Int, title: String): List<Task>
-    suspend fun delete(id: Int): List<Task>
+    suspend fun add(title: String): Task
+    suspend fun edit(id: Int, title: String): Task
+    suspend fun delete(id: Int)
 }
 
 @Repository
 class TasksRepositoryImpl(private val remote: TasksRemoteDS) : TasksRepository {
     override suspend fun reload(): List<Task> = remote.list()
 
-    override suspend fun add(title: String): List<Task> {
-        remote.add(title)
-        return remote.list()
-    }
+    override suspend fun add(title: String): Task = remote.add(title)
 
-    override suspend fun edit(id: Int, title: String): List<Task> {
-        remote.edit(id, title)
-        return remote.list()
-    }
+    override suspend fun edit(id: Int, title: String): Task = remote.edit(id, title)
 
-    override suspend fun delete(id: Int): List<Task> {
-        remote.delete(id)
-        return remote.list()
-    }
+    override suspend fun delete(id: Int) = remote.delete(id)
 }
 
 class TitlePolicy {
@@ -66,13 +61,14 @@ class TitlePolicy {
 @Factory(name = "task-title")
 fun taskTitlePolicy(): TitlePolicy = TitlePolicy()
 
+data class SaveTaskResult(val task: Task)
+
 @UseCase
 class SaveTaskUC(private val repository: TasksRepository, @Named("task-title") private val policy: TitlePolicy) {
     suspend operator fun invoke(title: String, id: Int? = null): SaveTaskResult? {
         val normalized = policy.normalize(title)
         if (normalized.isBlank()) return null
-        return SaveTaskResult(if (id == null) repository.add(normalized) else repository.edit(id, normalized))
+        val task = if (id == null) repository.add(normalized) else repository.edit(id, normalized)
+        return SaveTaskResult(task)
     }
 }
-
-data class SaveTaskResult(val tasks: List<Task>)

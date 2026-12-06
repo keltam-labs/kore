@@ -23,11 +23,18 @@ La fuente de tareas pasa a consultar una API HTTP.
 <TutorialCode step={step} file="app/src/main/kotlin/Network.kt" lines={[11, 20]} />
 
 `@Api` registra `TasksApi` para que Koin pueda inyectarla en `TasksRemoteDS`.
-La fuente llama a `list()` y convierte la respuesta en tareas de la app.
+La fuente convierte las respuestas de `GET`, `POST` y `PUT` en tareas de la app.
+El ViewModel incorpora la tarea de `SaveTaskResult` al agregar o editar, y la quita
+por id cuando termina `DELETE`. El `GET` queda para la carga y la recarga.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[21, 36]} />
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[38, 40]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[38, 46]} />
+
+`Add` vacía el borrador antes del `POST`. Un segundo `Add` con el campo vacío termina
+enseguida, y el texto que se escriba mientras llega la respuesta queda en el campo.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[79, 97]} />
 
 Para ejecutar sin backend, el proyecto trae un servidor de desarrollo.
 
@@ -45,7 +52,7 @@ El reintento cierra el aviso y carga las tareas.
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/12-ktorfit -Pkore.ios=false :app:test">
-  Las pruebas comprueban el reintento tras un HTTP 503 y un fallo de conexión, y verifican que los títulos se conservan al pasar por JSON.
+  Las pruebas comprueban el reintento tras un HTTP 503 y un fallo de conexión, verifican que los títulos se conservan al pasar por JSON y retienen el POST para comprobar que dos Add seguidos envían una sola petición.
 </Checkpoint>
 
 <Quiz

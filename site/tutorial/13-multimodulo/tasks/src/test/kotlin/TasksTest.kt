@@ -53,9 +53,9 @@ class TasksTest {
             repository.reload()
             val added = Task(3, "a\rb")
             val edited = added.copy(title = "a\nb")
-            assertEquals(initial + added, save(added.title)?.tasks)
+            assertEquals(added, save(added.title)?.task)
             assertEquals(initial + added, repository.reload())
-            assertEquals(initial + edited, save(edited.title, edited.id)?.tasks)
+            assertEquals(edited, save(edited.title, edited.id)?.task)
             assertEquals(initial + edited, repository.reload())
         } finally {
             client.close()
@@ -143,10 +143,10 @@ class TasksTest {
 
             val added = Task(3, "Ordenar el escritorio")
             val edited = added.copy(title = "Ordenar la mesa")
-            assertEquals(initial + added, repository.add(added.title))
-            assertEquals(initial + edited, repository.edit(added.id, edited.title))
+            assertEquals(added, repository.add(added.title))
+            assertEquals(edited, repository.edit(added.id, edited.title))
             assertEquals(initial + edited, repository.reload())
-            assertEquals(initial, repository.delete(added.id))
+            repository.delete(added.id)
             assertEquals(initial, repository.reload())
         } finally {
             vm.viewModelScope.cancel()
@@ -267,17 +267,20 @@ private fun Task.json() = mapOf("id" to id, "title" to title)
 
 private class MemoryTasks : TasksRepository {
     private var tasks = initial
+    private var nextId = 3
+
     override suspend fun reload() = tasks
-    override suspend fun add(title: String): List<Task> {
-        tasks = tasks + Task(3, title)
-        return tasks
+    override suspend fun add(title: String): Task {
+        val task = Task(nextId++, title)
+        tasks = tasks + task
+        return task
     }
-    override suspend fun edit(id: Int, title: String): List<Task> {
-        tasks = tasks.map { if (it.id == id) Task(id, title) else it }
-        return tasks
+    override suspend fun edit(id: Int, title: String): Task {
+        val task = Task(id, title)
+        tasks = tasks.map { if (it.id == id) task else it }
+        return task
     }
-    override suspend fun delete(id: Int): List<Task> {
+    override suspend fun delete(id: Int) {
         tasks = tasks.filterNot { it.id == id }
-        return tasks
     }
 }
