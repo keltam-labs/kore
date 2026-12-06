@@ -1,0 +1,55 @@
+package com.gucodero.kore.sample.about
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.AppSignal
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.ResourceState
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+import com.gucodero.kore.UiSubstate
+import com.gucodero.kore.loadingResource
+import com.gucodero.kore.noneResource
+import com.gucodero.kore.sample.network.NOTES_CHANGED
+import com.gucodero.kore.sample.network.StatusApi
+import com.gucodero.kore.successResource
+import kotlin.time.Duration.Companion.seconds
+
+/** Consulta el estado del servidor y permite reiniciar las notas. */
+@KoreModel
+class AboutViewModel(
+    savedStateHandle: SavedStateHandle,
+    private val status: StatusApi,
+) : KoreViewModel<AboutUiState, AboutUiIntent, UiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { AboutUiState() },
+) {
+    @Action(AboutUiIntent.Initialization::class)
+    suspend fun load() {
+        setUiState { copy(status = loadingResource()) }
+        val text = status.status()
+        setUiState { copy(status = successResource(text)) }
+    }
+
+    @Action(AboutUiIntent.ResetNotes::class)
+    suspend fun resetNotes() {
+        status.reset()
+        AppSignal.send(NOTES_CHANGED)
+        // Un aviso que se cierra solo.
+        AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+        AboutUiIntent.Initialization.exec()
+    }
+}
+
+data class AboutUiState(val status: ResourceState<String> = noneResource()) : UiState
+
+sealed interface AboutUiIntent : UiIntent {
+    data object Initialization : AboutUiIntent
+    data object ResetNotes : AboutUiIntent
+}
+
+internal sealed interface AboutUiSubstate : UiSubstate {
+    data object ResetDone : AboutUiSubstate
+}

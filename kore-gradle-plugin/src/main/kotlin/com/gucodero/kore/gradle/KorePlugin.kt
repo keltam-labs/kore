@@ -29,14 +29,18 @@ class KorePlugin : Plugin<Project> {
         var compilation: Configurations? = null
         plugins.withPlugin(KSP) {
             plugins.withPlugin(KOTLIN_JVM) {
-                compilation = Configurations("implementation", "ksp").also { project.addCoreDependencies(it) }
+                compilation = Configurations("implementation", "ksp", "testImplementation")
+                    .also { project.addCoreDependencies(it) }
             }
             plugins.withPlugin(KOTLIN_MULTIPLATFORM) {
-                val commonMain = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
-                    .sourceSets.getByName("commonMain")
+                val sourceSets = project.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets
+                val commonMain = sourceSets.getByName("commonMain")
                 commonMain.kotlin.srcDir(project.layout.buildDirectory.dir("generated/ksp/metadata/commonMain/kotlin"))
-                compilation = Configurations(commonMain.implementationConfigurationName, "kspCommonMainMetadata")
-                    .also { project.addCoreDependencies(it) }
+                compilation = Configurations(
+                    commonMain.implementationConfigurationName,
+                    "kspCommonMainMetadata",
+                    sourceSets.getByName("commonTest").implementationConfigurationName,
+                ).also { project.addCoreDependencies(it) }
                 project.tasks.configureEach { task ->
                     if (task.name != KSP_METADATA_TASK &&
                         (task is KotlinCompilationTask<*> || task.name.startsWith("ksp"))
@@ -69,6 +73,7 @@ class KorePlugin : Plugin<Project> {
             "Kore ($path) requiere $KOTLIN_MULTIPLATFORM o $KOTLIN_JVM.",
         )
         if (kore.withCompose) addKoreDependency(configurations.runtime, "kore-compose")
+        if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
         if (kore.withKtorfit) {
             addKoreDependency(configurations.runtime, "kore-ktorfit")
             dependencies.add(
@@ -121,7 +126,7 @@ class KorePlugin : Plugin<Project> {
         return kotlin.extensions.getByType(KotlinMultiplatformAndroidLibraryExtension::class.java).namespace
     }
 
-    private data class Configurations(val runtime: String, val processor: String)
+    private data class Configurations(val runtime: String, val processor: String, val test: String)
 
     private companion object {
         const val KSP = "com.google.devtools.ksp"

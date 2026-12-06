@@ -33,14 +33,16 @@ class KorePluginTest {
             kore {
                 exclude(":feature:notes", ":feature:about")
                 compose()
+                testing()
             }
-            ${diagnostics("implementation", "ksp")}
+            ${diagnostics("implementation", "ksp", "testImplementation")}
             """,
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
         assertContains(result.output, "runtime=${listOf(coordinate("kore"), coordinate("kore-compose")).sorted().joinToString(",")}")
         assertContains(result.output, "processors=${coordinate("kore-compiler")}")
+        assertContains(result.output, "tests=${coordinate("kore-test")}")
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
         assertContains(result.output, "kore.package=com.ejemplo.demo")
@@ -56,7 +58,7 @@ class KorePluginTest {
                 id("com.google.devtools.ksp") version "$kspVersion"
                 id("com.gucodero.kore") version "$koreVersion"
             }
-            ${diagnostics("implementation", "ksp")}
+            ${diagnostics("implementation", "ksp", "testImplementation")}
             """,
         )
         val result = runner(fixture, ":consumer:diagnose").build()
@@ -82,8 +84,9 @@ class KorePluginTest {
                 app()
                 packageName.set("com.ejemplo.kmp")
                 ktorfit()
+                testing()
             }
-            ${diagnostics("commonMainImplementation", "kspCommonMainMetadata")}
+            ${diagnostics("commonMainImplementation", "kspCommonMainMetadata", "commonTestImplementation")}
             tasks.named("diagnose") {
                 doLast {
                     val generated = layout.buildDirectory.dir("generated/ksp/metadata/commonMain/kotlin").get().asFile
@@ -103,6 +106,7 @@ class KorePluginTest {
         assertContains(result.output, "runtime=$runtime")
         val ktorfit = "de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion"
         assertContains(result.output, "processors=${coordinate("kore-compiler")},$ktorfit")
+        assertContains(result.output, "tests=${coordinate("kore-test")}")
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
         assertContains(result.output, "kore.package=com.ejemplo.kmp")
@@ -220,7 +224,7 @@ class KorePluginTest {
         .withProjectDir(fixture)
         .withArguments(task, "--stacktrace", "--no-configuration-cache")
 
-    private fun diagnostics(runtime: String, processors: String): String = """
+    private fun diagnostics(runtime: String, processors: String, tests: String): String = """
         fun coordinates(configuration: String): String =
             configurations.getByName(configuration).dependencies.map { dependency ->
                 when (dependency) {
@@ -233,6 +237,7 @@ class KorePluginTest {
             doLast {
                 println("runtime=${'$'}{coordinates("$runtime")}")
                 println("processors=${'$'}{coordinates("$processors")}")
+                println("tests=${'$'}{coordinates("$tests")}")
                 project.extensions.getByType<com.google.devtools.ksp.gradle.KspExtension>()
                     .arguments.toSortedMap().forEach { (key, value) -> println("${'$'}key=${'$'}value") }
             }

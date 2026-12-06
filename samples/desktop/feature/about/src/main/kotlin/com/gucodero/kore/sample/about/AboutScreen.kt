@@ -1,0 +1,41 @@
+package com.gucodero.kore.sample.about
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.gucodero.kore.ResourceState
+import com.gucodero.kore.compose.OnInit
+import com.gucodero.kore.compose.Stateful
+import com.gucodero.kore.compose.UiSubstateIsEnabled
+import com.gucodero.kore.compose.execUiIntent
+import com.gucodero.kore.compose.uiState
+
+@Composable
+fun AboutScreen(onBack: () -> Unit) = Stateful<AboutViewModel> {
+    val state by uiState()
+    OnInit { execUiIntent(AboutUiIntent.Initialization) }
+
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = onBack) { Text("← Volver") }
+        Text("Notas, un ejemplo de Kore", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            when (val status = state.status) {
+                is ResourceState.Success -> status.data
+                else -> "Consultando el servidor…"
+            },
+        )
+        Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) { Text("Reiniciar las notas") }
+        UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
+            Text("Notas reiniciadas", color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}

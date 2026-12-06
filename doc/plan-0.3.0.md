@@ -146,9 +146,10 @@ public object KoreModule__cfeature_cnotes {
 `samples/desktop` pasa a varias features con el plugin, incluido desde el código (`includeBuild`), sin `@KoreModule`
 ni `@Kore`:
 
-- `:core:network`: el `HttpClient` y la instancia de Ktorfit (`@Single`, `@KtorfitInstance`).
+- `:core:network`: el `HttpClient` (`@Single`), las dos instancias de Ktorfit (`@KtorfitInstance`) y la API de estado.
 - `:feature:notes`: la de hoy (dominio, datos y pantalla), que depende de `:core:network` con `implementation`.
-- `:feature:about`: la pantalla «Acerca de», que hoy está en la app.
+- `:feature:about`: la pantalla «Acerca de» y su ViewModel. Usa la API de estado de `:core:network` con
+  `implementation`.
 - `:app`: depende solo de las dos features; `:core:network` le llega de forma indirecta, que es lo que la demo prueba.
 
 El test de la app arranca Koin con `koreModules` y pide cada ViewModel, caso de uso y repositorio; y la app corre en
@@ -166,7 +167,11 @@ Cada fase es una rama y un PR a `main`.
    classpath de la app), incluida una dependencia indirecta, y cada error nuevo.
 2. **El plugin de Gradle.** `kore-gradle-plugin`, sus tests con TestKit, su publicación en `release.yml` y lo que
    necesite el CI.
-3. **La demo multimódulo.** `samples/desktop` partido en features con el plugin, como arriba, con sus tests.
+3. **La demo multimódulo. Hecha (PR pendiente).** La app marca `app()` porque el DSL de Compose Desktop configura
+   su propia aplicación. El `group` da el paquete de `koreModules`. Las dos features incluyen la red con
+   `implementation`. La app conecta el efecto de reinicio de «Acerca de» con la señal de recarga de notas.
+   El plugin incorpora `testing()` para agregar `kore-test` a las pruebas de notas. La prueba de integración carga
+   los registros generados y resuelve los ViewModels, el caso de uso, el repositorio y el cliente HTTP.
 4. **La documentación y la `v0.3.0`.** El README («Usarlo» pasa a ser el plugin, con la configuración a mano como
    alternativa), la guía, `procesador.md`, la hoja de ruta, el CHANGELOG y el tag.
 
