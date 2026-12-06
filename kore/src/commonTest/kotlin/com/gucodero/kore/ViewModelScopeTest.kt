@@ -60,7 +60,7 @@ class ViewModelScopeTest {
         val viewModel = ViewModelProvider.create(store, factory)[ProbeViewModel::class]
         val job = viewModel.viewModelScope.launch { awaitCancellation() }
         val debounced = mutableListOf<String>()
-        viewModel.singleJobHandler().invoke(duration = Duration.INFINITE) { debounced += "corrió" }
+        viewModel.singleJobHandler().invoke(debounce = Duration.INFINITE) { debounced += "corrió" }
 
         store.clear()
 

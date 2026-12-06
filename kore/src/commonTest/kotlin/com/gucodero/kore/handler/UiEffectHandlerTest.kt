@@ -59,7 +59,7 @@ class UiEffectHandlerTest {
         val handler = uiEffectHandler<Effect>()
         val steps = mutableListOf<String>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            handler.setOnUiEffect { effect ->
+            handler.collectUiEffects { effect ->
                 val id = (effect as Effect.Open).id
                 steps += "empieza $id"
                 delay(HANDLE_MILLIS)
@@ -91,7 +91,7 @@ class UiEffectHandlerTest {
 
         repeat(BUFFER_CAPACITY + 1) { handler.sendUiEffect(Effect.Open(id = it)) }
         val seen = mutableListOf<Effect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { seen += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { seen += it } }
 
         assertEquals(List<Effect>(BUFFER_CAPACITY) { Effect.Open(id = it) }, seen)
         val error = assertIs<IllegalStateException>(recorded.single())
@@ -105,7 +105,7 @@ class UiEffectHandlerTest {
         val handler = uiEffectHandler<Effect>()
         repeat(BUFFER_CAPACITY) { handler.sendUiEffect(Effect.Open(id = it)) }
         val seen = mutableListOf<Effect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { seen += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { seen += it } }
 
         handler.sendUiEffect(Effect.Close)
 
