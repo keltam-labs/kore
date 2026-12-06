@@ -6,17 +6,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**
- * El entorno de un test de ViewModel: `Dispatchers.Main` y [KoreDispatchers.provider] en un dispatcher de test, para
- * que el ViewModel lea su cola de intents y los ejecute en el hilo del test. Se instala antes de construir el
- * ViewModel y se quita al terminar.
+ * El entorno de un test de ViewModel: [KoreDispatchers.provider] en un dispatcher de test, para que el ViewModel corra
+ * su scope, lea su cola de intents y los ejecute en el hilo del test. No instala `Dispatchers.Main`: Kore no lo usa.
+ * Se instala antes de construir el ViewModel y se quita al terminar.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MainDispatcherEnvironment {
@@ -24,7 +22,6 @@ internal class MainDispatcherEnvironment {
     private var previous: DispatcherProvider? = null
 
     fun install() {
-        Dispatchers.setMain(dispatcher)
         previous = KoreDispatchers.provider
         KoreDispatchers.provider = TestDispatchers(dispatcher)
     }
@@ -32,7 +29,6 @@ internal class MainDispatcherEnvironment {
     fun uninstall() {
         previous?.let { KoreDispatchers.provider = it }
         previous = null
-        Dispatchers.resetMain()
     }
 }
 

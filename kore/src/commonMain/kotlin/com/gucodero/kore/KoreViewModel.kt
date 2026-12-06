@@ -20,10 +20,8 @@ import com.gucodero.kore.handler.uiSubstateHandler
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
 
 /**
@@ -75,11 +73,18 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     public constructor(
         savedStateHandle: SavedStateHandle,
         defaultUiState: SavedStateHandle.() -> S,
+    ) : this(savedStateHandle, defaultUiState, KoreDispatchers.provider)
+
+    /** Lee [KoreDispatchers.provider] una sola vez, para que el scope y el handler de intents usen el mismo. */
+    private constructor(
+        savedStateHandle: SavedStateHandle,
+        defaultUiState: SavedStateHandle.() -> S,
+        dispatchers: DispatcherProvider,
     ) : this(
         uiStateHandler(savedStateHandle, defaultUiState),
-        newViewModelScope(),
+        newViewModelScope(dispatchers),
         PendingWork(),
-        KoreDispatchers.provider,
+        dispatchers,
     )
 
     /**
@@ -98,8 +103,10 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * El scope del ViewModel. Es también el `viewModelScope` de androidx (se lo pasa a `ViewModel(scope)`), así que
      * la extensión `androidx.lifecycle.viewModelScope` devuelve este mismo scope fuera de la clase.
      *
-     * Lo único que agrega al de androidx es un `CoroutineExceptionHandler`: una excepción que nadie atrapa llega a
-     * [UncaughtIntentErrors] en vez de escapar sin que nadie la muestre.
+     * Corre en el `main` del [DispatcherProvider] con el que se construyó el ViewModel ([KoreDispatchers.provider]),
+     * no en `Dispatchers.Main`: lo que se lanza en él (los substates temporizados, `singleJobHandler()`) corre en el
+     * dispatcher que instala un test. Además agrega un `CoroutineExceptionHandler`: una excepción que nadie atrapa
+     * llega a [UncaughtIntentErrors] en vez de escapar sin que nadie la muestre.
      */
     protected val viewModelScope: CoroutineScope = scope
 
@@ -218,10 +225,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     public fun <T : UiState> UiStateHandler<T>.setUiState(reduce: T.() -> T): Unit = updateUiState(reduce)
 }
 
-private fun newViewModelScope(): CoroutineScope = CoroutineScope(
-    SupervisorJob() + mainDispatcher() + CoroutineExceptionHandler { _, error ->
+/** El scope del ViewModel, en el `main` de [dispatchers]. */
+private fun newViewModelScope(dispatchers: DispatcherProvider): CoroutineScope = CoroutineScope(
+    SupervisorJob() + dispatchers.main + CoroutineExceptionHandler { _, error ->
         UncaughtIntentErrors.report(error)
     },
 )
-
-private fun mainDispatcher(): CoroutineContext = runCatching { Dispatchers.Main.immediate }.getOrElse { Dispatchers.Main }
