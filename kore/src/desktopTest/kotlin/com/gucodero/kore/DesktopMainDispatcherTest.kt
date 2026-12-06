@@ -12,7 +12,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -23,16 +22,19 @@ import kotlin.test.assertTrue
 class DesktopMainDispatcherTest {
 
     private val errors: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
+    private val previous = KoreDispatchers.provider
     private var viewModel: PingViewModel? = null
 
     @AfterTest fun tearDown() {
         viewModel?.viewModelScope?.cancel()
         UncaughtIntentErrors.uninstall()
+        KoreDispatchers.provider = previous
     }
 
     @Test
     fun givenPlatformDispatchers_whenIntentExecuted_thenStateChangesOnSwingEventThread() = runBlocking {
-        assertSame(PlatformDispatchers, KoreDispatchers.provider)
+        // Lo instala el test mismo: no depende de que otro test de la misma JVM haya restaurado el proveedor.
+        KoreDispatchers.provider = PlatformDispatchers
         UncaughtIntentErrors.install { errors += it }
         val viewModel = PingViewModel().also { viewModel = it }
         viewModel.bindKoreIntents { viewModel.ping() }
@@ -43,9 +45,9 @@ class DesktopMainDispatcherTest {
             viewModel.uiState
         }
 
-        assertNotNull(state, "el intent no cambió el estado; errores: $errors")
+        assertNotNull(state, "el intent no cambió el estado en $TIMEOUT_MS ms; errores: $errors")
         assertEquals(1, state.pings)
-        assertTrue(state.onSwingEventThread)
+        assertTrue(state.onSwingEventThread, "el intent no corrió en el hilo de eventos de Swing")
     }
 
     private data class PingState(val pings: Int = 0, val onSwingEventThread: Boolean = false) : UiState
@@ -62,6 +64,6 @@ class DesktopMainDispatcherTest {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 2_000L
+        const val TIMEOUT_MS = 20_000L
     }
 }

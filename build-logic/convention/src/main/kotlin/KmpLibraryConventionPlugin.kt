@@ -43,7 +43,13 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                 iosArm64()
                 iosSimulatorArm64()
             }
-            jvm("desktop")
+            jvm("desktop") {
+                // Sin pantalla: el EDT de Swing (el Dispatchers.Main de escritorio) funciona igual, y en macOS no
+                // hay que levantar AppKit, que en un runner de CI sin sesión gráfica puede tardar o colgarse.
+                testRuns.named("test") {
+                    executionTask.configure { systemProperty("java.awt.headless", "true") }
+                }
+            }
             js {
                 browser()
             }
