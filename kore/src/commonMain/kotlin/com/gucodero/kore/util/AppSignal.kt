@@ -102,6 +102,10 @@ public interface AppSignal {
 /**
  * Escucha la señal [key] mientras viva el ViewModel: deja de escuchar cuando se limpia. Un error del [listener] va a
  * [UncaughtIntentErrors] y la escucha sigue.
+ *
+ * La escucha empieza cuando arranca la corrutina en el `viewModelScope`. Llamado desde `main`, con el despacho
+ * inmediato de la plataforma, es enseguida: ya escucha cuando `onSignal` vuelve. Desde otro hilo, o con un `main` sin
+ * despacho inmediato, una señal enviada antes de que arranque se pierde, como cualquier señal sin oyentes.
  */
 public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
     viewModelScope.launch {
@@ -109,7 +113,7 @@ public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
     }
 }
 
-/** Escucha la señal [key], sin datos, mientras viva el ViewModel. */
+/** Escucha la señal [key], sin datos, mientras viva el ViewModel. Empieza a escuchar como el otro `onSignal`. */
 public fun ViewModel.onSignal(key: String, listener: suspend () -> Unit) {
     onSignal<Unit>(key = key) { listener() }
 }

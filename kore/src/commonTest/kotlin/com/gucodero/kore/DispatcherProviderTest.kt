@@ -78,7 +78,7 @@ class DispatcherProviderTest {
         val viewModel = newViewModel()
         val ran = mutableListOf<String>()
 
-        viewModel.singleJobHandler().invoke(duration = 500.milliseconds) { ran += "corrió" }
+        viewModel.singleJobHandler().invoke(debounce = 500.milliseconds) { ran += "corrió" }
         advanceTimeBy(501)
 
         assertEquals(listOf("corrió"), ran)

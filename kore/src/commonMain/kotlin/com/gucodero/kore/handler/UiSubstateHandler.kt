@@ -198,18 +198,3 @@ private class DefaultUiSubstateHandler(
  */
 public fun uiSubstateHandler(coroutineScope: CoroutineScope): UiSubstateHandler =
     DefaultUiSubstateHandler(coroutineScope)
-
-/** Si este substate está habilitado (no es `null`). */
-public fun <E : UiSubstate> E?.isEnabled(): Boolean = this != null
-
-/** Corre [block] si este substate está habilitado. */
-public inline fun <E : UiSubstate> E?.ifEnabled(block: (E) -> Unit): E? {
-    if (this != null) block(this)
-    return this
-}
-
-/** Corre [block] si este substate está deshabilitado. */
-public inline fun <E : UiSubstate> E?.ifDisabled(block: () -> Unit): E? {
-    if (this == null) block()
-    return this
-}
