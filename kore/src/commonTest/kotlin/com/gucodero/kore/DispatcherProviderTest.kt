@@ -103,7 +103,6 @@ class DispatcherProviderTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         KoreDispatchers.provider = object : DispatcherProvider {
             override val main: CoroutineDispatcher = dispatcher
-            override val default: CoroutineDispatcher = dispatcher
         }
         return dispatcher
     }

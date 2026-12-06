@@ -20,8 +20,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Corre un test de ViewModel: es `runTest` con [KoreDispatchers.provider] cambiado, mientras dura [testBody], por
- * uno con un mismo `UnconfinedTestDispatcher` en `main` y en `default`, con el reloj del test (`testScheduler`). Al
- * terminar, aunque el test falle, deja el proveedor que había.
+ * uno con un `UnconfinedTestDispatcher` en `main`, con el reloj del test (`testScheduler`). Al terminar, aunque el
+ * test falle, deja el proveedor que había.
  *
  * ```kotlin
  * @Test
@@ -43,8 +43,8 @@ import kotlin.time.Duration.Companion.seconds
  * - El `viewModelScope` y lo que corre en él (los substates temporizados, `singleJobHandler()`) usan el reloj del
  *   test: `advanceTimeBy` y `runCurrent` los avanzan, y `runTest` salta sus `delay` cuando el test espera.
  * - No fija un hilo: tras suspender, la corrutina sigue en el hilo que la reanuda (después de un
- *   `withContext(Dispatchers.Default)`, en uno de `Default`), y no distingue `main` de `default`. Para comprobar en
- *   qué dispatcher corre algo hace falta instalar a mano un [DispatcherProvider] con dos dispatchers distintos.
+ *   `withContext(Dispatchers.Default)`, en uno de `Default`). Para comprobar qué corre en `main` hace falta
+ *   instalar a mano un [DispatcherProvider] con un dispatcher propio, distinto del de `runTest`.
  * - No instala `Dispatchers.Main`: Kore no lo usa. Solo lo necesita el código propio que lance en `Dispatchers.Main`
  *   directamente; ese test llama a `Dispatchers.setMain(StandardTestDispatcher())` antes y a
  *   `Dispatchers.resetMain()` al terminar.
@@ -112,7 +112,6 @@ public suspend fun awaitUiState(timeout: Duration = DEFAULT_AWAIT_TIMEOUT, condi
 
 private class TestDispatchers(dispatcher: CoroutineDispatcher) : DispatcherProvider {
     override val main: CoroutineDispatcher = dispatcher
-    override val default: CoroutineDispatcher = dispatcher
 }
 
 private val DEFAULT_AWAIT_TIMEOUT = 10.seconds
