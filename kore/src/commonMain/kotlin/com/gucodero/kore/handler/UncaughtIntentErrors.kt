@@ -56,7 +56,8 @@ public object UncaughtIntentErrors {
         errors.tryReceive()
     }
 
-    public fun report(error: Throwable) {
+    /** Registra [error] y lo deja pendiente para [collect]. Lo llama el runtime, no la app. */
+    internal fun report(error: Throwable) {
         record(error)
         errors.trySend(error)
     }

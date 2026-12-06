@@ -1,6 +1,7 @@
 package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.KoreInternalApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -24,7 +25,10 @@ public interface UiStateHandler<S : UiState> {
      * Vive en memoria, con el estado: un ViewModel nuevo empieza sin inicializar y con el estado inicial, aunque
      * reciba el mismo `SavedStateHandle` (por ejemplo, tras la muerte del proceso en Android), así que la carga
      * inicial vuelve a correr.
+     *
+     * Lo leen kore-compose (al componer la pantalla) y los tests.
      */
+    @KoreInternalApi
     public val isInitialized: Boolean
 
     /** El estado actual de la UI. */
@@ -54,7 +58,8 @@ public interface UiStateHandler<S : UiState> {
         }
     }
 
-    /** Marca el handler como inicializado ([isInitialized]). */
+    /** Marca el handler como inicializado ([isInitialized]). Lo llaman kore-compose y los tests. */
+    @KoreInternalApi
     public fun init()
 }
 
@@ -68,6 +73,7 @@ private class DefaultUiStateHandler<S : UiState>(
 ) : UiStateHandler<S> {
 
     private var initialized = false
+    @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
     private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
     override val uiStateFlow get() = _state
@@ -80,6 +86,7 @@ private class DefaultUiStateHandler<S : UiState>(
 
     override fun compareAndSetUiState(expect: S, update: S): Boolean = _state.compareAndSet(expect, update)
 
+    @KoreInternalApi
     override fun init() {
         initialized = true
     }

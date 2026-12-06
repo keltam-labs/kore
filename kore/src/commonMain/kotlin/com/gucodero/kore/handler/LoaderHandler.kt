@@ -1,6 +1,8 @@
 package com.gucodero.kore.handler
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * La carga global de un componente: el ViewModel la enciende y la apaga, y la UI la muestra donde quiera (un
@@ -8,21 +10,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 public interface LoaderHandler {
 
-    public val isLoadingFlow: MutableStateFlow<Boolean>
+    /** Emite si el componente está cargando. Es de solo lectura: se cambia con [isLoading]. */
+    public val isLoadingFlow: StateFlow<Boolean>
 
     /** Si el componente está cargando. */
     public var isLoading: Boolean
 }
 
 /** La implementación por defecto de [LoaderHandler]. */
-public class DefaultLoaderHandler : LoaderHandler {
+private class DefaultLoaderHandler : LoaderHandler {
 
-    override val isLoadingFlow: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    private val loading = MutableStateFlow(false)
+
+    override val isLoadingFlow: StateFlow<Boolean> = loading.asStateFlow()
 
     override var isLoading: Boolean
-        get() = isLoadingFlow.value
+        get() = loading.value
         set(value) {
-            isLoadingFlow.tryEmit(value)
+            loading.value = value
         }
 }
 

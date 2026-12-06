@@ -116,6 +116,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     }
 
     init {
+        @OptIn(KoreInternalApi::class)
         initialize(viewModelScope, ::handleIntent)
     }
 
@@ -129,8 +130,10 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     /**
      * Conecta el despacho de intents. Lo llama el módulo de Koin que genera Kore al crear un [KoreModel], antes de
      * que la pantalla mande el primer intent. Un test que construye el ViewModel a mano lo llama con el despacho
-     * generado (`dispatch<ViewModel>Intent`). Solo se conecta una vez.
+     * generado (`dispatch<ViewModel>Intent`). Solo se conecta una vez. Por eso pide `@OptIn(KoreInternalApi::class)`:
+     * la pantalla no lo llama.
      */
+    @KoreInternalApi
     public fun bindKoreIntents(dispatcher: suspend (I) -> Unit) {
         check(!koreIntentDispatcher.isCompleted) { "Kore ya conectó los intents de ${this::class.simpleName}" }
         koreIntentDispatcher.complete(dispatcher)

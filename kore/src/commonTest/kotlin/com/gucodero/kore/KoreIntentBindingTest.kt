@@ -52,6 +52,19 @@ class KoreIntentBindingTest {
         assertFailsWith<IllegalStateException> { viewModel.bindKoreIntents { } }
     }
 
+    @Test
+    fun givenViewModel_whenIntentReaderInitializedAgain_thenFailsAndIntentsKeepReachingTheirAction() = runTest {
+        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val stolen = mutableListOf<EchoIntent>()
+
+        assertFailsWith<IllegalStateException> { viewModel.initialize(backgroundScope) { stolen += it } }
+        viewModel.execUiIntent(EchoIntent.Echo("sigue"))
+
+        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        assertEquals(listOf("sigue"), viewModel.uiState.log)
+        assertEquals(emptyList(), stolen)
+    }
+
     private suspend fun dispatch(viewModel: EchoViewModel, intent: EchoIntent) {
         when (intent) {
             is EchoIntent.Ping -> viewModel.ping()

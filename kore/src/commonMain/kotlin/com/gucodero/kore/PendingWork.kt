@@ -20,10 +20,10 @@ public class PendingWork {
     public val isIdle: Boolean get() = count.value == 0
 
     /** Empieza un trabajo. Cada [begin] se cierra con un [end]. */
-    public fun begin(): Unit = count.update { it + 1 }
+    internal fun begin(): Unit = count.update { it + 1 }
 
     /** Termina un trabajo empezado con [begin]. */
-    public fun end(): Unit = count.update { it - 1 }
+    internal fun end(): Unit = count.update { it - 1 }
 
     /** Suspende hasta que no quede trabajo en curso. */
     public suspend fun awaitIdle() {
@@ -31,6 +31,7 @@ public class PendingWork {
     }
 
     init {
+        @OptIn(KoreInternalApi::class)
         observer?.invoke(this)
     }
 
@@ -39,6 +40,7 @@ public class PendingWork {
          * Se entera de cada [PendingWork] que se crea. Lo instala un entorno de test para esperar a los ViewModels
          * que el test construyó; en producción es `null`.
          */
+        @KoreInternalApi
         public var observer: ((PendingWork) -> Unit)? = null
     }
 }

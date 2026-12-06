@@ -19,5 +19,9 @@ kotlin {
         named("desktopMain").dependencies {
             runtimeOnly(libs.kotlinx.coroutines.swing)
         }
+        // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, init), como el código generado.
+        matching { it.name.endsWith("Test") }.configureEach {
+            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+        }
     }
 }

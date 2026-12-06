@@ -2,11 +2,13 @@ package com.gucodero.kore.handler
 
 import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.KoreDispatchers
+import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.PendingWork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -28,8 +30,11 @@ public interface UiIntentHandler<I : UiIntent> {
     public fun execUiIntent(intent: I)
 
     /**
-     * Empieza a atender los intents en [scope]: cada uno con [handle], en su propia corrutina.
+     * Empieza a atender los intents en [scope]: cada uno con [handle], en su propia corrutina. Se llama una sola vez
+     * por handler: `KoreViewModel` lo hace al construirse. Una segunda llamada falla con [IllegalStateException], en
+     * vez de arrancar otro lector que se reparta los intents con el primero.
      */
+    @KoreInternalApi
     public fun initialize(scope: CoroutineScope, handle: suspend (intent: I) -> Unit)
 }
 
@@ -47,6 +52,9 @@ private class DefaultIntentHandler<I : UiIntent>(
 
     private val _intent = Channel<I>(BUFFERED)
 
+    /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
+    private val started = MutableStateFlow(false)
+
     override fun execUiIntent(intent: I) {
         pendingWork?.begin()
         if (_intent.trySend(intent).isFailure) pendingWork?.end()
@@ -56,7 +64,11 @@ private class DefaultIntentHandler<I : UiIntent>(
         execUiIntent(this)
     }
 
+    @KoreInternalApi
     override fun initialize(scope: CoroutineScope, handle: suspend (intent: I) -> Unit) {
+        check(started.compareAndSet(expect = false, update = true)) {
+            "Este UiIntentHandler ya atiende intents: initialize se llama una sola vez"
+        }
         scope.launch(dispatchers.default) {
             _intent.receiveAsFlow().collectLatest { intent ->
                 scope.launch(dispatchers.main) {
