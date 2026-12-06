@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gucodero.kore.KoreDispatchers
 import com.gucodero.kore.MainDispatcherEnvironment
 import com.gucodero.kore.awaitUiState
 import com.gucodero.kore.handler.UncaughtIntentErrors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -96,7 +99,12 @@ class AppSignalTest {
         return ViewModelProvider.create(store, factory)[ListenerViewModel::class]
     }
 
-    private class ListenerViewModel(key: String, onReceive: (String) -> Unit) : ViewModel() {
+    /**
+     * Su `viewModelScope` corre en el `main` de [KoreDispatchers.provider], como el de un `KoreViewModel`: el entorno
+     * de test no instala `Dispatchers.Main`, y así cada oyente queda suscrito apenas se crea.
+     */
+    private class ListenerViewModel(key: String, onReceive: (String) -> Unit) :
+        ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {
         val received = mutableListOf<String>()
 
         init {
