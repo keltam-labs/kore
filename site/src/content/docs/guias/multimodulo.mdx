@@ -5,7 +5,7 @@ description: 'Carga features directas y dependencias indirectas con el descubrim
 
 import { Steps } from '@astrojs/starlight/components';
 
-En la demo, `app` depende de `feature:notes` y `feature:about`. Las dos features dependen de
+En este ejemplo, `app` depende de `feature:notes` y `feature:about`. Las dos features dependen de
 `core:network` con `implementation`. Cada feature incluye el módulo de Koin que genera la red.
 Al cargar ambas, Koin recibe la misma instancia del módulo de red.
 
@@ -14,11 +14,10 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
 1. Declara las versiones del plugin y KSP en la configuración Gradle, como en el
    [arranque rápido](/kore/#arranque-rápido). Aplica `com.gucodero.kore` en cada módulo que aporte
    registros y activa las integraciones que use ese módulo.
-2. Declara las dependencias Gradle de la app. Este extracto de la demo muestra sus opciones y
-   dependencias de features:
+2. Configura el plugin y las dependencias de las features en la app.
 
-   ```kotlin title="samples/desktop/app/build.gradle.kts"
-   group = "com.gucodero.kore.sample.app"
+   ```kotlin title="app/build.gradle.kts"
+   group = "com.ejemplo.app"
 
    kore {
        app()
@@ -26,12 +25,29 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
    }
 
    dependencies {
-       implementation(project(":samples:desktop:feature:notes"))
-       implementation(project(":samples:desktop:feature:about"))
+       implementation(project(":feature:notes"))
+       implementation(project(":feature:about"))
    }
    ```
 
-3. Llama a `startKore()` para cargar los módulos generados.
+3. En `core:network`, agrega el motor de la plataforma. Este ejemplo JVM usa `io.ktor:ktor-client-cio`
+   con la misma versión que el resto de Ktor. Registra el motor y el cliente con `@Single`. Koin pasa
+   el motor al cliente.
+
+   ```kotlin
+   import com.gucodero.kore.Single
+   import io.ktor.client.HttpClient
+   import io.ktor.client.engine.HttpClientEngine
+   import io.ktor.client.engine.cio.CIO
+
+   @Single
+   internal fun engine(): HttpClientEngine = CIO.create {}
+
+   @Single
+   internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+   ```
+
+4. En la app, llama a `startKore()` para cargar los módulos generados.
 
    ```kotlin
    startKore()
@@ -50,13 +66,15 @@ arranque falla con `allowOverride(false)`. Para reemplazar una definición de Ko
 El plugin usa la ruta Gradle como id. Cada módulo publica una pista compilada con ese id, su
 módulo de Koin y los ids que ya incluye. KSP lee las pistas visibles en el classpath de compilación.
 Cuando la red llega de forma indirecta a través de `implementation`, la pista de la feature conserva
-los datos necesarios para cargarla y validar Ktorfit. El paquete de `startKore` y `koreModules` en la demo viene
+los datos necesarios para cargarla y validar Ktorfit. El paquete de `startKore` y `koreModules` en este ejemplo viene
 del `group`; si lo quieres fijar explícitamente, usa `packageName.set(…)`.
 
 `exclude(…)` recibe ids de pistas. Si una pista que conservas ya incluye el id, debes excluir
 también esa pista o recompilar el módulo sin la inclusión. Gradle conserva sus dependencias.
 El filtro afecta los módulos de Koin que se cargan y su validación de Ktorfit.
 
-Fuentes en [la demo Desktop](https://github.com/gucodero/kore/blob/main/samples/desktop/README.md) y [El procesador](https://github.com/gucodero/kore/blob/main/doc/procesador.md).
+La [demo Desktop](https://github.com/gucodero/kore/blob/main/samples/desktop/README.md) usa un servidor de desarrollo en lugar del motor real.
+
+Consulta también [El procesador](https://github.com/gucodero/kore/blob/main/doc/procesador.md).
 
 Consulta las [opciones del plugin](/kore/referencia/plugin/).

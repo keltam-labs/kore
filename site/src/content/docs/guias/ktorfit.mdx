@@ -8,12 +8,26 @@ y ejecuta `ktorfit-ksp` en la misma tarea que `kore-compiler`.
 
 ## La API y su instancia
 
-Agrega el motor de Ktor para cada plataforma de la app y usa la URL base de tu API, con la barra final.
+Agrega el motor de Ktor para cada plataforma de la app en el módulo de red. El ejemplo JVM usa
+`io.ktor:ktor-client-cio` con la misma versión que el resto de Ktor. Registra el motor y el cliente
+con `@Single`. Koin pasa el motor al cliente.
 
 ```kotlin
-@Single
-internal fun httpClient(): HttpClient = HttpClient { expectSuccess = true }
+import com.gucodero.kore.Single
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.cio.CIO
 
+@Single
+internal fun engine(): HttpClientEngine = CIO.create {}
+
+@Single
+internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+```
+
+Configura la URL base de tu API con la barra final.
+
+```kotlin
 @KtorfitInstance
 internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
     Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
@@ -56,6 +70,6 @@ interface StatusApi {
 Kore comprueba al compilar la app que cada API encuentre una instancia y que cada nombre se declare una sola
 vez. La instancia por defecto también es única. La comprobación incluye las dependencias indirectas.
 
-Ejemplos de la demo en [NotesApi.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesApi.kt) y [Network.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/core/network/src/main/kotlin/com/gucodero/kore/sample/network/Network.kt).
+La demo usa un servidor de desarrollo en lugar del motor real. Consulta [NotesApi.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesApi.kt) y [Network.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/core/network/src/main/kotlin/com/gucodero/kore/sample/network/Network.kt).
 
 Consulta [Multimódulo y plugin](/kore/guias/multimodulo/) para seguir la dependencia de red.

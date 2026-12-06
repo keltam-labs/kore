@@ -1,8 +1,7 @@
 # Usar Kore
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
-registro en Koin, las capas y las APIs de Ktorfit. La app de
-[`samples/desktop`](../samples/desktop/README.md) reúne estas piezas y corre en el CI. La configuración de Gradle está en
+registro en Koin, las capas y las APIs de Ktorfit. La configuración de Gradle está en
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
@@ -202,15 +201,17 @@ class App : Application() {
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
    Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
-   En la demo de Compose Desktop se declara explícitamente.
-3. Importa `startKore` desde el paquete generado y llama a `startKore()`.
+3. Si la app usa Ktorfit, registra el motor HTTP junto al cliente en el módulo de red, como en
+   [Las APIs de Ktorfit](#6-las-apis-de-ktorfit).
+4. Importa `startKore` desde el paquete generado y llama a `startKore()`.
    El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
    de Gradle, en ese orden.
 
-Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. En la
-[demo de escritorio](../samples/desktop/README.md), la app depende de notas y de «Acerca de», y las dos features
-dependen de la red con `implementation`. Las features incluyen el módulo de red y la app lo carga con ellas.
+Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. Si dos
+features dependen de la red con `implementation`, las dos incluyen el módulo de red y la app lo carga con ellas.
 Koin carga una sola vez el mismo módulo aunque llegue por los dos caminos.
+
+La [demo de escritorio](../samples/desktop/README.md) usa un servidor de desarrollo en lugar del motor real.
 
 Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
 el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
@@ -298,14 +299,27 @@ anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
 
 ## 6. Las APIs de Ktorfit
 
-Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias. Agrega un motor de Ktor para
-cada plataforma de la app y configura la URL base de tu API con la barra final. Koin pasa el cliente HTTP
-a `notesKtorfit` y Kore registra `NotesApi` llamando a `createNotesApi()`, que genera Ktorfit.
+Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias. En el módulo de red, agrega un
+motor de Ktor para cada plataforma de la app. El ejemplo JVM usa `io.ktor:ktor-client-cio` con la misma
+versión que el resto de Ktor. Registra el motor y el cliente con `@Single`. Koin pasa el motor al cliente.
 
 ```kotlin
-@Single
-internal fun httpClient(): HttpClient = HttpClient { expectSuccess = true }
+import com.gucodero.kore.Single
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.cio.CIO
 
+@Single
+internal fun engine(): HttpClientEngine = CIO.create {}
+
+@Single
+internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+```
+
+Configura la URL base de tu API con la barra final. Koin pasa el cliente HTTP a `notesKtorfit` y Kore
+registra `NotesApi` llamando a `createNotesApi()`, que genera Ktorfit.
+
+```kotlin
 @KtorfitInstance
 internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
     Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
