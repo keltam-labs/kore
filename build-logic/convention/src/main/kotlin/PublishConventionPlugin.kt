@@ -25,7 +25,7 @@ class PublishConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("maven-publish")
 
-        val koreVersion = providers.gradleProperty("kore.version").get()
+        val koreVersion = property("kore.version").toString()
         group = KORE_GROUP
         version = koreVersion
 

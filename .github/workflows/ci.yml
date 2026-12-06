@@ -37,6 +37,7 @@ jobs:
       # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
+      # build también corre TestKit en el build incluido de kore-gradle-plugin.
       - run: ./gradlew build publishToMavenLocal -Pkore.ios=false --console=plain
       # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for. Cada uno define su
       # description: el paso falla si un POM trae la genérica del plugin de publicación.
@@ -48,7 +49,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-compose kore-ktorfit kore-compiler kore-test; do
+          for artefacto in kore kore-compose kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
@@ -60,6 +61,12 @@ jobs:
               fi
             done
           done
+          marcador="com.gucodero.kore.gradle.plugin"
+          pom="$HOME/.m2/repository/com/gucodero/kore/$marcador/$version/$marcador-$version.pom"
+          if [[ ! -s "$pom" ]] || ! grep -q '<artifactId>kore-gradle-plugin</artifactId>' "$pom"; then
+            echo "::error::Falta el marcador del plugin o su dependencia en $pom"
+            fallo=1
+          fi
           exit "$fallo"
       # Un fallo propio del runner (navegador headless, simulador de iOS) solo deja la consola: los reportes HTML y
       # los XML de los tests quedan como artefacto. El nombre lleva el job para que no choquen.

@@ -7,7 +7,7 @@ import org.gradle.api.Project
  * [PublishConventionPlugin], que no publica en GitHub Packages sin iOS.
  */
 internal fun Project.koreIosEnabled(): Boolean =
-    when (val valor = providers.gradleProperty("kore.ios").orNull?.trim()) {
+    when (val valor = findProperty("kore.ios")?.toString()?.trim()) {
         null, "true" -> true
         "false" -> false
         else -> error("kore.ios debe ser true o false, no '$valor'")

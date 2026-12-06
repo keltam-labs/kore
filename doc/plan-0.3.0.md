@@ -23,7 +23,7 @@ startKoin { modules(koreModules) }   // generado: la app y todas sus features
 |---|---|
 | 0. La prueba de descubrimiento | Hecha: funciona en multiplataforma y en JVM (abajo) |
 | 1. El descubrimiento en el procesador | Hecha (PR pendiente) |
-| 2. El plugin de Gradle | Pendiente |
+| 2. El plugin de Gradle | Hecha (PR pendiente) |
 | 3. La demo multimódulo | Pendiente |
 | 4. La documentación y la `v0.3.0` | Pendiente |
 
@@ -80,6 +80,7 @@ public object KoreModule__cfeature_cnotes {
 
 - **Se marca** con `kore { app() }` (el plugin pasa `kore.app=true`) o con `@Kore` sin `modules`. El plugin propone
   `app()` solo si el módulo aplica `com.android.application` o el plugin `application` de Gradle; se puede forzar.
+  Si no se pide ni se infiere `app()`, el plugin omite `kore.app` y el procesador puede reconocer `@Kore` por sí solo.
 - **Genera `val koreModules: List<Module>`**: su módulo y el de cada feature que encuentra. Con `@Kore`, sigue siendo
   `AppKore.koinModules`. Sin `@Kore`, es un `val` de primer nivel en el paquete del argumento `kore.package` (el
   plugin pasa el `namespace` de Android o el `group` del proyecto).
@@ -125,10 +126,20 @@ public object KoreModule__cfeature_cnotes {
   - Agrega `kore` (en `commonMain`, o en `implementation` en JVM) y `kore-compiler` en KSP: en multiplataforma,
     `kspCommonMainMetadata`, el directorio generado en `commonMain` y el orden de las tareas que hoy copia el README;
     en un módulo JVM, `ksp`.
-  - Pasa `kore.moduleId` (la ruta del proyecto), `kore.app`, `kore.package` y `kore.exclude`.
+  - Pasa `kore.moduleId` (la ruta del proyecto), `kore.package` y `kore.exclude`. Solo pasa `kore.app=true` con
+    `app()` explícito o inferido.
 - **Opciones:** `kore { app(); exclude(…); compose(); ktorfit() }`. `compose()` y `ktorfit()` agregan `kore-compose` y
   `kore-ktorfit` (y el procesador de Ktorfit en KSP). Las versiones de Kore son las del plugin.
-- **Tests:** con Gradle TestKit, un build de prueba multiplataforma y uno JVM que se configuran y compilan.
+- **Configuración:** `app()` se infiere con `application` o `com.android.application`. El paquete se toma de
+  `packageName`, del `namespace` de Android o del `group`, en ese orden. Android sin KMP queda fuera de esta fase.
+- **Dependencias:** el plugin siempre declara coordenadas Maven con la versión de Kore incorporada. El build raíz
+  de Kore sustituye las coordenadas de los cinco artefactos por los proyectos locales para probar la demo sin
+  publicarlos. `ktorfit()` agrega `ktorfit-ksp` en la misma configuración que `kore-compiler`,
+  como en los fixtures, sin aplicar el plugin de Ktorfit.
+- **Build y publicación:** el build incluido reutiliza `kore.publish` y la versión de la raíz. Las tareas
+  `build`, `publishToMavenLocal` y `publish` de la raíz incluyen el plugin; se publica con su marcador.
+- **Tests:** TestKit comprueba la configuración KMP y JVM con Kotlin y KSP reales sin resolver los artefactos
+  de Kore. La compilación con el procesador real queda para la demo de la fase 3.
 
 ### La demo
 
@@ -163,5 +174,4 @@ Cada fase es una rama y un PR a `main`.
 
 ## Pendiente de decidir
 
-- **Si el plugin infiere `app()`** por `com.android.application` y `application`, o se pide siempre explícito.
 - **Cuándo se quitan** `@KoreModule` y `@Kore(modules = …)`: en la `0.4.0` o antes de la `1.0`.
