@@ -21,7 +21,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -139,16 +138,6 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     protected val viewModelScope: CoroutineScope = scope
 
-    override fun onCleared() {
-        viewModelScope.cancel()
-        super.onCleared()
-    }
-
-    init {
-        @OptIn(KoreInternalApi::class)
-        initialize(viewModelScope, ::handleIntent)
-    }
-
     /**
      * El `when` que genera Kore para el [KoreModel]. Es un `CompletableDeferred` y no una variable porque el módulo
      * de Koin lo conecta justo después del constructor: un intent que llegue antes (desde un `init`, por ejemplo)
@@ -161,6 +150,13 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * `compareAndSet` atómico: el aviso se programa una sola vez por ViewModel.
      */
     private val unboundWarningScheduled = MutableStateFlow(false)
+
+    // Va después de todas las propiedades: con un dispatcher inmediato, el lector de intents arranca aquí mismo y lee
+    // las de arriba.
+    init {
+        @OptIn(KoreInternalApi::class)
+        initialize(viewModelScope, ::handleIntent)
+    }
 
     /**
      * Conecta el despacho de intents. Lo llama el módulo de Koin que genera Kore al crear un [KoreModel], antes de
