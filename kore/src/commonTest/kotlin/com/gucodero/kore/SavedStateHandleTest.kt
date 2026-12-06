@@ -4,8 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
+import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,14 +16,8 @@ import kotlin.test.assertTrue
  */
 class SavedStateHandleTest {
 
-    private val main = MainDispatcherEnvironment()
-
-    @BeforeTest fun setUp() = main.install()
-
-    @AfterTest fun tearDown() = main.uninstall()
-
     @Test
-    fun givenNavigationArgument_whenViewModelCreated_thenDefaultUiStateReadsIt() {
+    fun givenNavigationArgument_whenViewModelCreated_thenDefaultUiStateReadsIt() = runKoreTest {
         val viewModel = DetailViewModel(SavedStateHandle(mapOf(ID_ARGUMENT to "42")))
 
         assertEquals(DetailState(id = "42"), viewModel.uiState)
@@ -32,21 +25,22 @@ class SavedStateHandleTest {
     }
 
     @Test
-    fun givenInitializedViewModelWithChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() {
-        val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
-        val previous = DetailViewModel(handle)
-        previous.init()
-        previous.setUiState(DetailState(id = "42", title = "Cargado"))
-        assertTrue(previous.isInitialized)
+    fun givenInitializedViewModelWithChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() =
+        runKoreTest {
+            val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
+            val previous = DetailViewModel(handle)
+            previous.init()
+            previous.setUiState(DetailState(id = "42", title = "Cargado"))
+            assertTrue(previous.isInitialized)
 
-        val recreated = DetailViewModel(handle)
+            val recreated = DetailViewModel(handle)
 
-        assertEquals(DetailState(id = "42"), recreated.uiState)
-        assertFalse(recreated.isInitialized)
-    }
+            assertEquals(DetailState(id = "42"), recreated.uiState)
+            assertFalse(recreated.isInitialized)
+        }
 
     @Test
-    fun givenInitAndStateChange_whenDone_thenNothingIsWrittenToHandle() {
+    fun givenInitAndStateChange_whenDone_thenNothingIsWrittenToHandle() = runKoreTest {
         val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
         val viewModel = DetailViewModel(handle)
 

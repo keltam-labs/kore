@@ -39,6 +39,9 @@ dependencyResolutionManagement {
 }
 ```
 
+Para probar los ViewModels está `com.gucodero.kore:kore-test`; cómo se usa, en
+[Testear un ViewModel](doc/testear.md).
+
 ## Desarrollo
 
 ```bash

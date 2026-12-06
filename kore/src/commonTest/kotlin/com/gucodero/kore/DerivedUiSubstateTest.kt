@@ -5,13 +5,11 @@ import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.UiSubstate
+import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,14 +25,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DerivedUiSubstateTest {
 
-    private val main = MainDispatcherEnvironment()
-
-    @BeforeTest fun setUp() = main.install()
-
-    @AfterTest fun tearDown() = main.uninstall()
-
     @Test
-    fun givenDerivedSubstate_whenSetUiStateWithReducer_thenEnabledWithIt() {
+    fun givenDerivedSubstate_whenSetUiStateWithReducer_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
         viewModel.select(key = "a")
@@ -43,7 +35,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenDerivedSubstate_whenSetUiStateWithValue_thenEnabledWithIt() {
+    fun givenDerivedSubstate_whenSetUiStateWithValue_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
         viewModel.setUiState(SheetState(selected = "a"))
@@ -52,7 +44,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenDerivedSubstate_whenCompareAndSetUiState_thenEnabledWithIt() {
+    fun givenDerivedSubstate_whenCompareAndSetUiState_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
         val changed = viewModel.compareAndSetUiState(viewModel.uiState, SheetState(selected = "a"))
@@ -62,7 +54,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenDerivedSubstate_whenUpdateUiState_thenEnabledWithIt() {
+    fun givenDerivedSubstate_whenUpdateUiState_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
         viewModel.updateUiState { copy(selected = "a") }
@@ -71,7 +63,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenStaleExpect_whenCompareAndSetUiState_thenNeitherStateNorSubstateChange() {
+    fun givenStaleExpect_whenCompareAndSetUiState_thenNeitherStateNorSubstateChange() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 
@@ -83,7 +75,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenSameState_whenSetUiStateWithValue_thenNotRederived() {
+    fun givenSameState_whenSetUiStateWithValue_thenNotRederived() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
         val derivations = viewModel.derivations
@@ -94,7 +86,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenEqualState_whenCompareAndSetUiState_thenNotRederived() {
+    fun givenEqualState_whenCompareAndSetUiState_thenNotRederived() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
         val derivations = viewModel.derivations
@@ -106,7 +98,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenSameState_whenUpdateUiState_thenNotRederived() {
+    fun givenSameState_whenUpdateUiState_thenNotRederived() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
         val derivations = viewModel.derivations
@@ -117,7 +109,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenCollectorOfUiStateFlow_whenStateChangesByEachEntry_thenSubstateAlreadyFollowsEachState() = runTest {
+    fun givenCollectorOfUiStateFlow_whenStateChangesByEachEntry_thenSubstateAlreadyFollowsEachState() = runKoreTest {
         val viewModel = SheetViewModel()
         val seen = mutableListOf<Pair<String?, Sheet?>>()
         backgroundScope.launch(StandardTestDispatcher(testScheduler)) {
@@ -147,7 +139,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenSheetOpen_whenStateSelectsAnother_thenSheetTakesTheNewValue() {
+    fun givenSheetOpen_whenStateSelectsAnother_thenSheetTakesTheNewValue() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 
@@ -157,7 +149,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenSheetOpen_whenStateDropsSelection_thenSheetCloses() {
+    fun givenSheetOpen_whenStateDropsSelection_thenSheetCloses() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 
@@ -167,7 +159,7 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenSubstateReadingFlagOutsideState_whenFlagChangesAndRederived_thenSheetFollows() {
+    fun givenSubstateReadingFlagOutsideState_whenFlagChangesAndRederived_thenSheetFollows() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 

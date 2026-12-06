@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-compose kore-ktorfit kore-compiler; do
+          for artefacto in kore kore-compose kore-ktorfit kore-compiler kore-test; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then

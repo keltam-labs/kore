@@ -19,6 +19,10 @@ kotlin {
         named("desktopMain").dependencies {
             runtimeOnly(libs.kotlinx.coroutines.swing)
         }
+        // Los tests de Kore usan el mismo soporte que publica kore-test para quien usa la librería.
+        commonTest.dependencies {
+            implementation(project(":kore-test"))
+        }
         // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, init), como el código generado.
         matching { it.name.endsWith("Test") }.configureEach {
             languageSettings.optIn("com.gucodero.kore.KoreInternalApi")

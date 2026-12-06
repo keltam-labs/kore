@@ -6,14 +6,12 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gucodero.kore.KoreDispatchers
-import com.gucodero.kore.MainDispatcherEnvironment
-import com.gucodero.kore.awaitUiState
 import com.gucodero.kore.handler.UncaughtIntentErrors
+import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -25,20 +23,16 @@ import kotlin.test.assertIs
  */
 class AppSignalTest {
 
-    private val main = MainDispatcherEnvironment()
     private val stores = mutableListOf<ViewModelStore>()
-
-    @BeforeTest fun setUp() = main.install()
 
     @AfterTest fun tearDown() {
         stores.forEach { it.clear() }
         AppSignal.reset()
         UncaughtIntentErrors.uninstall()
-        main.uninstall()
     }
 
     @Test
-    fun givenTwoListenersOnSameKey_whenSignalSent_thenBothReceiveIt() = runTest {
+    fun givenTwoListenersOnSameKey_whenSignalSent_thenBothReceiveIt() = runKoreTest {
         val first = listener("dos-oyentes")
         val second = listener("dos-oyentes")
 
@@ -50,7 +44,7 @@ class AppSignalTest {
     }
 
     @Test
-    fun givenSignalSentWithoutListeners_whenListenerSubscribesLater_thenItIsNotDelivered() = runTest {
+    fun givenSignalSentWithoutListeners_whenListenerSubscribesLater_thenItIsNotDelivered() = runKoreTest {
         AppSignal.send("sin-oyentes", "viejo")
         val late = listener("sin-oyentes")
 
@@ -62,7 +56,7 @@ class AppSignalTest {
 
     @Test
     fun givenListenerThatThrows_whenNextSignalSent_thenErrorReachesUncaughtIntentErrorsAndListenerKeepsListening() =
-        runTest {
+        runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
             val listener = listener("error") { if (it == "falla") error("falló") }
@@ -76,7 +70,7 @@ class AppSignalTest {
         }
 
     @Test
-    fun givenListeningViewModel_whenCleared_thenStopsListening() = runTest {
+    fun givenListeningViewModel_whenCleared_thenStopsListening() = runKoreTest {
         val store = ViewModelStore()
         val cleared = listener("limpiar", store)
         val control = listener("limpiar")
@@ -100,8 +94,8 @@ class AppSignalTest {
     }
 
     /**
-     * Su `viewModelScope` corre en el `main` de [KoreDispatchers.provider], como el de un `KoreViewModel`: el entorno
-     * de test no instala `Dispatchers.Main`, y así cada oyente queda suscrito apenas se crea.
+     * Su `viewModelScope` corre en el `main` de [KoreDispatchers.provider], como el de un `KoreViewModel`: `runKoreTest`
+     * no instala `Dispatchers.Main`, y así cada oyente queda suscrito apenas se crea.
      */
     private class ListenerViewModel(key: String, onReceive: (String) -> Unit) :
         ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {

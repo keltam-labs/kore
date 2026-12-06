@@ -13,7 +13,8 @@ import kotlinx.coroutines.Dispatchers
  * cada intent empieza a correr dentro de `execUiIntent`, sin avanzar el reloj; con dos `StandardTestDispatcher`
  * distintos del mismo `TestCoroutineScheduler`, el test ve en cuál corre cada cosa y la avanza con `runCurrent()`.
  * Con ese proveedor instalado Kore no toca `Dispatchers.Main`, así que no hace falta `Dispatchers.setMain`; solo lo
- * necesita el código propio que lance en `Dispatchers.Main` directamente.
+ * necesita el código propio que lance en `Dispatchers.Main` directamente. `runKoreTest`, de kore-test, instala y
+ * restaura un proveedor así; la guía está en `doc/testear.md`.
  *
  * No tiene `io`: `Dispatchers.IO` no existe en JS.
  */

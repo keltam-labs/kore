@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.update
  * (`coroutineScope { launch { } }`, `awaitAll`). No cuenta lo lanzado aparte en el `viewModelScope`, como una
  * suscripción de larga vida, que no termina nunca.
  *
- * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar.
+ * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar
+ * (`awaitIdle` de kore-test).
  */
 public class PendingWork {
 
@@ -28,20 +29,6 @@ public class PendingWork {
     /** Suspende hasta que no quede trabajo en curso. */
     public suspend fun awaitIdle() {
         count.first { it == 0 }
-    }
-
-    init {
-        @OptIn(KoreInternalApi::class)
-        observer?.invoke(this)
-    }
-
-    public companion object {
-        /**
-         * Se entera de cada [PendingWork] que se crea. Lo instala un entorno de test para esperar a los ViewModels
-         * que el test construyó; en producción es `null`.
-         */
-        @KoreInternalApi
-        public var observer: ((PendingWork) -> Unit)? = null
     }
 }
 

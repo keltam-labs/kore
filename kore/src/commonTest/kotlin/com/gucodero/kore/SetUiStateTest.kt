@@ -4,8 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
+import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,14 +14,8 @@ import kotlin.test.assertEquals
  */
 class SetUiStateTest {
 
-    private val main = MainDispatcherEnvironment()
-
-    @BeforeTest fun setUp() = main.install()
-
-    @AfterTest fun tearDown() = main.uninstall()
-
     @Test
-    fun givenNoConcurrentChange_whenSetUiState_thenReducerRunsOnce() {
+    fun givenNoConcurrentChange_whenSetUiState_thenReducerRunsOnce() = runKoreTest {
         val viewModel = LogViewModel()
 
         viewModel.append(entry = "a")
@@ -32,7 +25,7 @@ class SetUiStateTest {
     }
 
     @Test
-    fun givenConcurrentChange_whenSetUiState_thenReducerRunsAgainOnNewState() {
+    fun givenConcurrentChange_whenSetUiState_thenReducerRunsAgainOnNewState() = runKoreTest {
         val viewModel = LogViewModel()
 
         viewModel.append(entry = "a", concurrent = "otro")

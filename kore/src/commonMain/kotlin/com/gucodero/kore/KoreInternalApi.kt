@@ -2,9 +2,9 @@ package com.gucodero.kore
 
 /**
  * Marca lo que es público solo para que lo llamen el código que genera Kore, kore-compose y los tests: el enganche
- * del despacho de intents, el arranque del lector de intents, la marca de inicializado del estado y el observador
- * de [PendingWork]. Una pantalla o un ViewModel no lo necesitan, y llamarlo a mano rompe lo que Kore conecta solo
- * (por ejemplo, arrancar un segundo lector de intents).
+ * del despacho de intents, el arranque del lector de intents y la marca de inicializado del estado. Una pantalla o
+ * un ViewModel no lo necesitan, y llamarlo a mano rompe lo que Kore conecta solo (por ejemplo, arrancar un segundo
+ * lector de intents).
  *
  * Usarlo pide `@OptIn(KoreInternalApi::class)`. No es estable: puede cambiar entre versiones sin aviso.
  */

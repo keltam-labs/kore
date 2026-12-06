@@ -6,14 +6,15 @@ import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.UncaughtIntentErrors
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.awaitUiState
+import com.gucodero.kore.test.runKoreTest
 import com.gucodero.kore.util.singleJobHandler
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,17 +28,10 @@ import kotlin.time.Duration
  */
 class ViewModelScopeTest {
 
-    private val main = MainDispatcherEnvironment()
-
-    @BeforeTest fun setUp() = main.install()
-
-    @AfterTest fun tearDown() {
-        UncaughtIntentErrors.uninstall()
-        main.uninstall()
-    }
+    @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
 
     @Test
-    fun givenHelperLaunch_whenAndroidxViewModelScopeCancelled_thenItIsCancelledToo() = runTest {
+    fun givenHelperLaunch_whenAndroidxViewModelScopeCancelled_thenItIsCancelledToo() = runKoreTest {
         val viewModel = ProbeViewModel()
         val job = viewModel.viewModelScope.launch { awaitCancellation() }
         val debounced = mutableListOf<String>()
@@ -51,7 +45,7 @@ class ViewModelScopeTest {
     }
 
     @Test
-    fun givenErrorNobodyCatches_whenThrownInViewModelScope_thenReachesUncaughtIntentErrors() = runTest {
+    fun givenErrorNobodyCatches_whenThrownInViewModelScope_thenReachesUncaughtIntentErrors() = runKoreTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = ProbeViewModel()
@@ -63,7 +57,7 @@ class ViewModelScopeTest {
     }
 
     @Test
-    fun givenActionThatThrows_whenIntentExecuted_thenReachesUncaughtIntentErrorsAndNextIntentStillRuns() = runTest {
+    fun givenActionThatThrows_whenIntentExecuted_thenReachesUncaughtIntentErrorsAndNextIntentStillRuns() = runKoreTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = ProbeViewModel().also { vm ->

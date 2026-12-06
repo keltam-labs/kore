@@ -1,0 +1,133 @@
+# Testear un ViewModel
+
+`kore-test` trae lo necesario para probar un `KoreViewModel` en un test común (`commonTest`), en cualquier
+plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cambiados por uno de test, y
+`awaitIdle` y `awaitUiState`, que esperan a que el ViewModel termine y fallan con un mensaje claro si no lo hace.
+Los tests de Kore usan este mismo artefacto.
+
+## La dependencia
+
+```kotlin
+// build.gradle.kts del módulo con los ViewModels
+kotlin {
+    sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("com.gucodero.kore:kore-test:<versión>")
+        }
+        // El test conecta el despacho de intents a mano (bindKoreIntents), que pide este opt-in.
+        matching { it.name.endsWith("Test") }.configureEach {
+            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+        }
+    }
+}
+```
+
+`kore-test` trae `kotlinx-coroutines-test` como `api`: `runTest`, `TestScope`, `advanceTimeBy` y los
+dispatchers de test quedan a mano sin otra dependencia. Usa la misma versión que `kore`.
+
+## Un test
+
+```kotlin
+class SessionViewModelTest {
+
+    @Test
+    fun givenOpenSession_whenClose_thenStateIsClosedAndSendsClosed() = runKoreTest {
+        val viewModel = SessionViewModel(SavedStateHandle(), FakeSessionRepository())
+        viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }
+        val effects = mutableListOf<SessionUiEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.setOnUiEffect { effects += it } }
+
+        viewModel.execUiIntent(SessionUiIntent.Close)
+        awaitIdle(viewModel)
+
+        assertEquals(SessionUiState(open = false), viewModel.uiState)
+        assertEquals(listOf<SessionUiEffect>(SessionUiEffect.Closed), effects)
+    }
+}
+```
+
+Paso a paso:
+
+1. **`runKoreTest { }`** en lugar de `runTest { }`. Mientras dura el bloque, `KoreDispatchers.provider` es uno con
+   un `UnconfinedTestDispatcher` del reloj del test; al terminar, aunque el test falle, vuelve el que había.
+2. **El ViewModel se construye dentro del bloque.** Lee `KoreDispatchers.provider` al construirse y lo usa toda su
+   vida: uno construido fuera (en una propiedad de la clase de test, por ejemplo) corre en los dispatchers de la
+   plataforma.
+3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conecta el módulo de Koin que genera Kore. El
+   test le pasa el despacho generado (`dispatch<ViewModel>Intent`) o un `when` escrito a mano que llame a cada
+   `@Action`. Se conecta una sola vez por ViewModel.
+4. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
+   correr ahí mismo, sin avanzar el reloj, hasta su primera suspensión.
+5. **`awaitIdle(viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
+   que termina su corrutina, con lo que lanzó dentro (`coroutineScope { launch { } }`, `awaitAll`), y también los
+   intents que envió a su vez. Después, el test afirma sobre `uiState`, los substates o los efectos recibidos.
+
+## Esperar
+
+| Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
+|---|---|---|
+| `awaitIdle(viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` sigue con intents en curso después de esperar 10s» |
+| `awaitUiState { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «La condición de awaitUiState no se cumplió después de esperar 10s» |
+
+`awaitIdle` es la que conviene casi siempre. `awaitUiState` sirve para lo que no cuenta como intent en curso: lo que
+el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a
+`UncaughtIntentErrors`. Las dos aceptan otro plazo: `awaitIdle(viewModel, timeout = 2.seconds)`.
+
+Las dos vuelven sin suspender si el ViewModel ya está ocioso o la condición ya se cumple. Si no, esperan con el reloj
+real, en un hilo de `Dispatchers.Default`: el intent puede estar esperando a otro hilo (un
+`withContext(Dispatchers.Default)` en un repositorio) y con el reloj del test el plazo vencería enseguida. Mientras
+esperan, el test queda suspendido y `runTest` avanza el reloj del test, así que los temporizadores del ViewModel
+pueden vencer entretanto (ver abajo).
+
+## Temporizadores
+
+El `viewModelScope` corre en el dispatcher del test, así que los substates temporizados (`enable(timeMillis = …)`),
+`singleJobHandler()` y cualquier `delay` del ViewModel usan el reloj virtual: no tardan en tiempo real, y el test los
+controla con `advanceTimeBy` y `runCurrent`.
+
+```kotlin
+@Test
+fun givenSaved_whenTwoSecondsPass_thenToastCloses() = runKoreTest {
+    val viewModel = newViewModel()
+
+    viewModel.execUiIntent(EditorUiIntent.Save)
+    assertTrue(viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
+
+    advanceTimeBy(2_001)
+    assertFalse(viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
+}
+```
+
+Para comprobar un substate temporizado antes de que venza, el test lo mira antes de llamar a `awaitIdle` o
+`awaitUiState`, o sin esperar si el intent no suspende: mientras el test espera, `runTest` salta el tiempo del
+temporizador.
+
+## Errores no atrapados
+
+Un error que se escapa de una `@Action` no hace fallar el test: el runtime lo atrapa, sigue con el siguiente intent
+y lo entrega a `UncaughtIntentErrors`, que por defecto imprime la traza. Para comprobarlo, el test instala un
+registro y lo quita al terminar, porque es un objeto único:
+
+```kotlin
+private val errors = mutableListOf<Throwable>()
+
+@BeforeTest fun setUp() = UncaughtIntentErrors.install { errors += it }
+
+@AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
+```
+
+## Lo que hay que saber
+
+- **No instala `Dispatchers.Main`.** Kore no lo usa: el `viewModelScope` y los intents corren en el
+  `DispatcherProvider`. Solo lo necesita el código propio que lance en `Dispatchers.Main` directamente (o un
+  `ViewModel` de androidx sin scope propio, cuyo `viewModelScope` usa `Dispatchers.Main`); ese test llama a
+  `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()` al terminar.
+- **No fija un hilo ni distingue `main` de `default`.** Tras suspender, la corrutina sigue en el hilo que la
+  reanuda. Para comprobar en qué dispatcher corre algo, el test instala a mano en `KoreDispatchers.provider` un
+  `DispatcherProvider` con dos `StandardTestDispatcher` del mismo `testScheduler` y lo restaura al terminar.
+- **Al terminar el bloque, `runTest` corre lo que quede en el reloj del test.** Una corrutina del `viewModelScope`
+  que repite un `delay` para siempre (un sondeo) no lo deja terminar: el test cancela antes el `viewModelScope`
+  (`viewModel.viewModelScope.cancel()`, con la extensión de androidx).
+- **`KoreDispatchers.provider` es uno solo para todo el proceso.** Los tests que lo cambian no corren en paralelo
+  dentro del mismo proceso.
