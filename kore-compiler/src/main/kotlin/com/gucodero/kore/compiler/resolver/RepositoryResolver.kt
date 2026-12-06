@@ -1,0 +1,29 @@
+package com.gucodero.kore.compiler.resolver
+
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.gucodero.kore.compiler.model.LayerNames
+
+/** Comprueba la implementación y la registra únicamente por su interfaz de repositorio. */
+internal object RepositoryResolver {
+    fun resolve(declaration: KSClassDeclaration, logger: TrackingLogger): ResolvedDefinition? {
+        val name = declaration.displayName()
+        val params = declaration.constructorParams("@Repository", logger)
+        val expected = LayerNames.repositoryInterface(declaration.simpleName.asString())
+        if (expected == null) {
+            logger.error("@Repository $name debe llamarse <Base>RepositoryImpl", declaration)
+            return null
+        }
+
+        val matches = declaration.superTypes.map { it.resolve() }.filter { type ->
+            !type.isError && (type.declaration.expandedDeclaration() as? KSClassDeclaration)?.let {
+                it.classKind == ClassKind.INTERFACE && it.simpleName.asString() == expected
+            } == true
+        }.toList()
+        if (matches.size != 1) {
+            logger.error("@Repository $name debe implementar directamente una única interfaz $expected", declaration)
+            return null
+        }
+        return params?.let { declaration.factoryDefinition(it, matches.single()) }
+    }
+}

@@ -5,6 +5,7 @@ import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
 import com.gucodero.kore.compiler.model.ActionSpec
 import com.gucodero.kore.compiler.model.ApiSpec
+import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
@@ -132,6 +133,83 @@ class GeneratorsTest {
         assertContains(code, "single<SessionApi> { get<Ktorfit>(named(\"auth\")).createSessionApi() }")
         assertContains(code, "import app.notes.createNotesApi")
         assertTrue(code.indexOf("single<NotesApi>") < code.indexOf("viewModel {"), code)
+    }
+
+    @Test
+    fun givenSingleExtraBinding_whenGenerated_thenUsesInfixBind() {
+        val clock = ClassName("app.sessions", "SystemClock")
+        val code = KoinModuleGenerator.generate(
+            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            viewModels = emptyList(),
+            generalDefinitions = listOf(
+                DefinitionSpec(
+                    DefinitionSpec.Kind.SINGLE,
+                    clock,
+                    DefinitionSpec.Creation.Constructor(clock),
+                    binds = listOf(ClassName("app.sessions", "Clock")),
+                ),
+            ),
+        ).toString()
+
+        assertContains(code, "single { SystemClock() } bind Clock::class")
+    }
+
+    @Test
+    fun givenLayerDefinitions_whenGenerated_thenKeepsGroupOrderAndRegistrationTypes() {
+        val store = ClassName("app.sessions", "SessionStore")
+        val remote = ClassName("app.sessions", "SessionRemoteDS")
+        val repository = ClassName("app.sessions", "SessionRepository")
+        val implementation = ClassName("app.sessions", "SessionRepositoryImpl")
+        val useCase = ClassName("app.sessions", "LoadSessionUC")
+        val http = ClassName("app.net", "HttpClient")
+        val code = KoinModuleGenerator.generate(
+            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            viewModels = listOf(viewModel),
+            ktorfitInstances = listOf(KtorfitInstanceSpec(MemberName("app.net", "ktorfit"), null, emptyList())),
+            apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), null)),
+            generalDefinitions = listOf(
+                DefinitionSpec(
+                    DefinitionSpec.Kind.SINGLE,
+                    store,
+                    DefinitionSpec.Creation.Constructor(store),
+                    binds = listOf(ClassName("app.sessions", "Store"), ClassName("app.sessions", "Cache")),
+                    name = "session",
+                ),
+                DefinitionSpec(
+                    DefinitionSpec.Kind.FACTORY,
+                    http,
+                    DefinitionSpec.Creation.Function(MemberName("app.net", "httpClient")),
+                    params = listOf(InjectedParamSpec("engine", null, false)),
+                ),
+            ),
+            dataSources = listOf(DefinitionSpec(DefinitionSpec.Kind.FACTORY, remote, DefinitionSpec.Creation.Constructor(remote))),
+            repositories = listOf(
+                DefinitionSpec(
+                    DefinitionSpec.Kind.FACTORY,
+                    repository,
+                    DefinitionSpec.Creation.Constructor(implementation),
+                    params = listOf(InjectedParamSpec("remote", null, false)),
+                ),
+            ),
+            useCases = listOf(DefinitionSpec(DefinitionSpec.Kind.FACTORY, useCase, DefinitionSpec.Creation.Constructor(useCase))),
+        ).toString()
+
+        val ordered = listOf(
+            "single<Ktorfit> { ktorfit() }",
+            "single<SessionApi>",
+            "factory<HttpClient> { httpClient(\n",
+            "single(named(\"session\")) { SessionStore() }.also { it bind Store::class } bind Cache::class",
+            "factory { SessionRemoteDS() }",
+            "factory<SessionRepository> { SessionRepositoryImpl(\n",
+            "factory { LoadSessionUC() }",
+            "viewModel {",
+        )
+        ordered.forEach { assertContains(code, it) }
+        val positions = ordered.map { code.indexOf(it) }
+        assertEquals(positions.sorted(), positions, code)
+        assertContains(code, "engine = get(),")
+        assertContains(code, "remote = get(),")
+        assertContains(code, "import org.koin.dsl.bind")
     }
 
     @Test

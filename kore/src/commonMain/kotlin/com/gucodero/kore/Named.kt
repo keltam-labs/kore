@@ -3,7 +3,8 @@ package com.gucodero.kore
 /**
  * Pide una dependencia de Koin con el nombre [value], usando `get(named("…"))`.
  *
- * Va en un parámetro de constructor o de una función registrada con [Single], [Factory] o `@KtorfitInstance`.
+ * Va en un parámetro del constructor de un ViewModel, caso de uso, repositorio, fuente de datos o clase con
+ * [Single] o [Factory]. También va en parámetros de funciones con [Single], [Factory] o `@KtorfitInstance`.
  * El `@Named` de Koin Annotations sigue funcionando.
  *
  * ```kotlin

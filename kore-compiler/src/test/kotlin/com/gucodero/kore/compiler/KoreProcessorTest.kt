@@ -164,10 +164,30 @@ class KoreProcessorTest {
         assertError(
             "app.f.Vm tiene @KoreModel y @KoinViewModel",
             feature(
+                viewModel = "@org.koin.core.annotation.KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
+            ),
+            SourceFile.kotlin("KoinViewModel.kt", "package org.koin.core.annotation\nannotation class KoinViewModel"),
+        )
+
+    @Test
+    fun givenUnresolvedKoinViewModelAnnotation_thenReportsDoubleRegistration() =
+        assertError(
+            "app.f.Vm tiene @KoreModel y @KoinViewModel",
+            feature(
                 viewModel = "@KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
-                extra = "annotation class KoinViewModel",
             ),
         )
+
+    @Test
+    fun givenInvalidModelAlsoRegisteredByKoin_thenSkipsModelResolution() {
+        val result = compile(
+            feature(viewModel = "@org.koin.android.annotation.KoinViewModel @KoreModel class Vm"),
+            SourceFile.kotlin("KoinViewModel.kt", "package org.koin.android.annotation\nannotation class KoinViewModel"),
+        )
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "[Kore] app.f.Vm tiene @KoreModel y @KoinViewModel")
+        assertFalse("debe extender KoreViewModel" in result.messages, result.messages)
+    }
 
     @Test
     fun givenPrivateModelConstructor_whenProcessed_thenReportsIt() =

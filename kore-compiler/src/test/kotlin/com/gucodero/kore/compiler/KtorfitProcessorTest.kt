@@ -173,9 +173,32 @@ class KtorfitProcessorTest {
         )
 
     @Test
-    fun givenTwoDefaultInstances_whenProcessed_thenReportsThem() =
+    fun givenKtorfitInstanceWithUnannotatedOverload_thenRejectsIt() =
         assertError(
-            "Hay 2 instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: app.notes.a, app.notes.b",
+            "@KtorfitInstance app.notes.apiKtorfit tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
+            notesFeature(
+                body = """
+                @KtorfitInstance fun apiKtorfit(url: String = "https://a.example/"): Ktorfit = ktorfitAt(url)
+                fun apiKtorfit(): Ktorfit = ktorfitAt("https://b.example/")
+                """,
+            ),
+        )
+
+    @Test
+    fun givenKtorfitInstanceAndSingleWithSameKey_thenReportsGeneralDuplicate() =
+        assertError(
+            "app.notes.apiKtorfit y app.notes.otherKtorfit registran de.jensklingenberg.ktorfit.Ktorfit (sin name) en Koin",
+            notesFeature(
+                body = """
+                @KtorfitInstance fun apiKtorfit(): Ktorfit = ktorfitAt("https://a.example/")
+                @com.gucodero.kore.Single fun otherKtorfit(): Ktorfit = ktorfitAt("https://b.example/")
+                """,
+            ),
+        )
+
+    @Test
+    fun givenTwoDefaultInstances_whenProcessed_thenReportsOnlyKtorfitDiagnostic() {
+        val result = compile(
             notesFeature(
                 body = """
                 @KtorfitInstance fun a(): Ktorfit = ktorfitAt("https://a.example/")
@@ -183,6 +206,13 @@ class KtorfitProcessorTest {
                 """,
             ),
         )
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(
+            result.messages,
+            "[Kore] Hay 2 instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: app.notes.a, app.notes.b",
+        )
+        assertFalse("quedaría solo una" in result.messages, result.messages)
+    }
 
     @Test
     fun givenApiOnClass_whenProcessed_thenReportsIt() =

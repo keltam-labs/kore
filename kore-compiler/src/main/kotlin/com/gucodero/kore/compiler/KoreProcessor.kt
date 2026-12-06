@@ -7,6 +7,7 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
@@ -18,16 +19,27 @@ import com.gucodero.kore.compiler.model.KoreManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitWiring
 import com.gucodero.kore.compiler.model.ProvidedInstance
+import com.gucodero.kore.compiler.resolver.DataSourceResolver
+import com.gucodero.kore.compiler.resolver.DefinitionResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
 import com.gucodero.kore.compiler.resolver.KtorfitResolver
 import com.gucodero.kore.compiler.resolver.ManifestLookup
 import com.gucodero.kore.compiler.resolver.ManifestResolver
+import com.gucodero.kore.compiler.resolver.RegistrationKey
+import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
 import com.gucodero.kore.compiler.resolver.ResolvedEntryPoint
 import com.gucodero.kore.compiler.resolver.ResolvedKtorfitInstance
 import com.gucodero.kore.compiler.resolver.TrackingLogger
+import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
 import com.gucodero.kore.compiler.resolver.findAnnotation
+import com.gucodero.kore.compiler.resolver.hasKoinViewModel
+import com.gucodero.kore.compiler.resolver.preferActualDeclarations
+import com.gucodero.kore.compiler.resolver.registrationAnnotations
+import com.gucodero.kore.compiler.resolver.reportRegistrationConflicts
+import com.gucodero.kore.compiler.resolver.reportRegistrationDuplicates
+import com.gucodero.kore.compiler.resolver.sourceClasses
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ksp.writeTo
 
@@ -38,8 +50,9 @@ import com.squareup.kotlinpoet.ksp.writeTo
  * 2. Valida cada `@KoreModel` y sus `@Action`, y genera la función que despacha sus intents
  *    (`dispatch<ViewModel>Intent`).
  * 3. Valida las `@KtorfitInstance` y las `@Api` de `kore-ktorfit`, si el módulo las usa.
- * 4. Genera el módulo de Koin con las instancias de Ktorfit, las `@Api` y un `viewModel { }` por cada `@KoreModel`:
- *    `<Entrada>.koinModule` en una feature y `<Entrada>.koinModules` en la app, con el de cada `@KoreModule` que lista.
+ * 4. Valida los casos de uso, repositorios, fuentes de datos y definiciones `@Single` y `@Factory`, y genera el
+ *    módulo de Koin con todos los registros. Publica `<Entrada>.koinModule` en una feature o
+ *    `<Entrada>.koinModules` en la app, con el de cada `@KoreModule` que lista.
  * 5. En una feature genera su manifiesto (`<Entrada>Manifest`), con sus instancias de Ktorfit si las usa. En la app
  *    comprueba que cada `@KoreModule` listado tenga el suyo, es decir, que su módulo Gradle sea una dependencia y corra
  *    Kore, y valida las instancias de Ktorfit de todos juntos.
@@ -60,33 +73,72 @@ internal class KoreProcessor(
         if (processed) return emptyList()
         processed = true
 
-        val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
-        val actionFunctions = resolver.getSymbolsWithAnnotation(KoreNames.ACTION).filterIsInstance<KSFunctionDeclaration>().toList()
-        reportOrphanActions(actionFunctions)
-
         val entryPoint = EntryPointResolver.resolve(resolver, logger)
-        if (entryPoint == null) {
-            if (!logger.hasErrors) {
-                (viewModelDeclarations + KtorfitResolver.annotatedSymbols(resolver)).forEach {
-                    logger.error(
-                        "Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature)",
-                        it,
-                    )
-                }
-            }
-            return emptyList()
+        val entryPointInvalid = logger.hasErrors
+        val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
+        val useCaseDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.USE_CASE).filterIsInstance<KSClassDeclaration>().toList()
+        val repositoryDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.REPOSITORY).filterIsInstance<KSClassDeclaration>().toList()
+        val definitionDeclarations = (resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
+            resolver.getSymbolsWithAnnotation(KoreNames.FACTORY)).filterIsInstance<KSDeclaration>().toList()
+
+        val dataSources = resolver.sourceClasses().mapNotNull { declaration ->
+            DataSourceResolver.validateAnnotation(declaration, logger)
+            val annotations = DataSourceResolver.annotationsOf(declaration)
+            if (annotations.isEmpty()) null else declaration to annotations
+        }.toMap()
+
+        val annotated = (viewModelDeclarations + KtorfitResolver.annotatedSymbols(resolver) +
+            useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys).preferActualDeclarations()
+        val selected = annotated.toSet()
+        annotated.filterIsInstance<KSDeclaration>().forEach { declaration ->
+            declaration.reportRegistrationConflicts(declaration.registrationAnnotations(), logger)
         }
 
-        val viewModels = viewModelDeclarations.mapNotNull { declaration ->
+        if (entryPoint == null && !entryPointInvalid) {
+            annotated.forEach {
+                logger.error(
+                    "Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature)",
+                    it,
+                )
+            }
+        }
+        val actionFunctions = resolver.getSymbolsWithAnnotation(KoreNames.ACTION).filterIsInstance<KSFunctionDeclaration>().toList().preferActualDeclarations()
+        reportOrphanActions(actionFunctions)
+
+        val useCases = useCaseDeclarations.filter { it in selected }.mapNotNull { UseCaseResolver.resolve(it, logger) }
+        val repositories = repositoryDeclarations.filter { it in selected }.mapNotNull { RepositoryResolver.resolve(it, logger) }
+        val sourcesOfData = dataSources.filterKeys { it in selected }.mapNotNull { (declaration, annotations) ->
+            DataSourceResolver.resolve(declaration, annotations, logger)
+        }
+        val definitions = definitionDeclarations.distinct().filter { it in selected }.flatMap { declaration ->
+            listOfNotNull(declaration.findAnnotation(KoreNames.SINGLE), declaration.findAnnotation(KoreNames.FACTORY))
+                .mapNotNull { DefinitionResolver.resolve(declaration, it, resolver, logger) }
+        }
+
+        val viewModels = viewModelDeclarations.distinct().filter { it in selected }.mapNotNull { declaration ->
             if (declaration !is KSClassDeclaration) {
                 logger.error("@KoreModel va sobre una clase", declaration)
+                null
+            } else if (declaration.hasKoinViewModel()) {
+                ViewModelResolver.reportKoinViewModel(declaration, logger)
                 null
             } else {
                 ViewModelResolver.resolve(declaration, logger)
             }
         }
-        val instances = KtorfitResolver.instances(resolver, logger)
-        val apis = KtorfitResolver.apis(resolver, logger)
+        val instances = KtorfitResolver.instances(annotated, resolver, logger)
+        val apis = KtorfitResolver.apis(annotated, logger)
+        val registrations = apis.map { RegistrationKey(it.spec.api.canonicalName) to it.declaration } +
+            (definitions + sourcesOfData + repositories + useCases).flatMap { definition ->
+                definition.registeredTypes.map { RegistrationKey(it, definition.spec.name) to definition.declaration }
+            } +
+            viewModels.map { RegistrationKey(it.spec.viewModel.canonicalName) to it.declaration }
+        val ktorfitRegistrations = instances.map {
+            RegistrationKey(KoreNames.KTORFIT.canonicalName, it.spec.name) to it.declaration
+        }
+        reportRegistrationDuplicates(registrations, ktorfitRegistrations, logger)
+        if (entryPoint == null) return emptyList()
+
         val provided = instances.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
 
         val manifest = when (val spec = entryPoint.spec) {
@@ -122,13 +174,19 @@ internal class KoreProcessor(
             listOfNotNull(entryPoint.declaration.containingFile) +
                 viewModels.flatMap { it.files } +
                 instances.mapNotNull { it.declaration.containingFile } +
-                apis.mapNotNull { it.declaration.containingFile }
+                apis.mapNotNull { it.declaration.containingFile } +
+                (useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys)
+                    .mapNotNull { it.containingFile }
             ).distinct()
         KoinModuleGenerator.generate(
             entryPoint = entryPoint.spec,
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
             apis = apis.map { it.spec },
+            generalDefinitions = definitions.map { it.spec },
+            dataSources = sourcesOfData.map { it.spec },
+            repositories = repositories.map { it.spec },
+            useCases = useCases.map { it.spec },
         ).writeTo(codeGenerator, Dependencies(aggregating = true, *sources.toTypedArray()))
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +

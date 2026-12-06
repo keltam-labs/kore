@@ -30,6 +30,8 @@ internal object KoreNames {
     const val KOIN_FACTORY = "org.koin.core.annotation.Factory"
     const val KOIN_VIEW_MODEL = "org.koin.android.annotation.KoinViewModel"
 
+    const val KOIN_CORE_VIEW_MODEL = "org.koin.core.annotation.KoinViewModel"
+
     private const val KTORFIT_PACKAGE = "$KORE_PACKAGE.ktorfit"
 
     /** Las de `kore-ktorfit`: el procesador las atiende solo si el módulo Gradle las usa. */
@@ -46,9 +48,6 @@ internal object KoreNames {
     /** `bindKoreIntents` pide este opt-in, de nivel `ERROR`: el archivo generado lo declara. */
     val KORE_INTERNAL_API = ClassName(KORE_PACKAGE, "KoreInternalApi")
 
-    /** `@KoinViewModel` (Koin Annotations): registraría el ViewModel por segunda vez. */
-    const val KOIN_VIEW_MODEL_SHORT_NAME = "KoinViewModel"
-
     /** `@Named` en un parámetro del constructor: el qualifier con que se pide a Koin. */
     const val NAMED_SHORT_NAME = "Named"
 
@@ -56,6 +55,7 @@ internal object KoreNames {
     val KOIN_MODULE = ClassName("org.koin.core.module", "Module")
     val KOIN_MODULE_DSL = MemberName("org.koin.dsl", "module")
     val KOIN_VIEW_MODEL_DSL = MemberName("org.koin.core.module.dsl", "viewModel")
+    val KOIN_BIND = MemberName("org.koin.dsl", "bind")
     val KOIN_NAMED = MemberName("org.koin.core.qualifier", "named")
     val KTORFIT = ClassName("de.jensklingenberg.ktorfit", "Ktorfit")
 }
