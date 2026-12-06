@@ -34,7 +34,12 @@ class SessionViewModelTest {
     @Test
     fun givenOpenSession_whenClose_thenStateIsClosedAndSendsClosed() = runKoreTest {
         val viewModel = SessionViewModel(SavedStateHandle(), FakeSessionRepository())
-        viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }
+        viewModel.bindKoreIntents { intent ->
+            when (intent) {
+                SessionUiIntent.Initialization -> viewModel.load()
+                SessionUiIntent.Close -> viewModel.close()
+            }
+        }
         val effects = mutableListOf<SessionUiEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.setOnUiEffect { effects += it } }
 
@@ -54,9 +59,9 @@ Paso a paso:
 2. **El ViewModel se construye dentro del bloque.** Lee `KoreDispatchers.provider` al construirse y lo usa toda su
    vida: uno construido fuera (en una propiedad de la clase de test, por ejemplo) corre en los dispatchers de la
    plataforma.
-3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conecta el módulo de Koin que genera Kore. El
-   test le pasa el despacho generado (`dispatch<ViewModel>Intent`) o un `when` escrito a mano que llame a cada
-   `@Action`. Se conecta una sola vez por ViewModel.
+3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conectará el módulo de Koin que genere Kore.
+   Hasta que exista el procesador (fase 2 del [plan](plan.md)), el test le pasa un `when` escrito a mano que llame
+   a cada `@Action`; después podrá pasarle el despacho generado. Se conecta una sola vez por ViewModel.
 4. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
    correr ahí mismo, sin avanzar el reloj, hasta su primera suspensión.
 5. **`awaitIdle(viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
@@ -119,10 +124,11 @@ private val errors = mutableListOf<Throwable>()
 
 ## Lo que hay que saber
 
-- **No instala `Dispatchers.Main`.** Kore no lo usa: el `viewModelScope` y los intents corren en el
-  `DispatcherProvider`. Solo lo necesita el código propio que lance en `Dispatchers.Main` directamente (o un
-  `ViewModel` de androidx sin scope propio, cuyo `viewModelScope` usa `Dispatchers.Main`); ese test llama a
-  `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()` al terminar.
+- **No instala `Dispatchers.Main`.** Con el proveedor de `runKoreTest`, Kore no lo usa: el `viewModelScope` y los
+  intents corren en el `DispatcherProvider`. Solo lo necesita el código propio que lance en `Dispatchers.Main`
+  directamente (o un `ViewModel` de androidx sin scope propio, cuyo `viewModelScope` usa `Dispatchers.Main`); ese
+  test llama a `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()`
+  al terminar.
 - **No fija un hilo ni distingue `main` de `default`.** Tras suspender, la corrutina sigue en el hilo que la
   reanuda. Para comprobar en qué dispatcher corre algo, el test instala a mano en `KoreDispatchers.provider` un
   `DispatcherProvider` con dos `StandardTestDispatcher` del mismo `testScheduler` y lo restaura al terminar.
