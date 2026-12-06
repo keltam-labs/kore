@@ -42,6 +42,7 @@ public interface AppSignal {
      */
     public suspend fun <T> receive(key: String, listener: suspend (T) -> Unit)
 
+    /** El bus de la app: se usa como `AppSignal.send(...)`. Lo llaman la app y `onSignal`. */
     public companion object : AppSignal {
 
         /**

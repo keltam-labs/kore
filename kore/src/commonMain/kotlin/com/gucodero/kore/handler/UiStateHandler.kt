@@ -12,8 +12,8 @@ public interface UiState
  * Cómo se maneja el estado de la UI.
  *
  * Leer el estado ([uiState], [uiStateFlow]) se puede desde cualquier hilo. El cambio del estado en sí es atómico
- * ([compareAndSetUiState]), pero en un `KoreViewModel` cambiarlo, como [init], va en `main`: es su regla de hilos,
- * porque con cada cambio pone al día los substates derivados, que no son atómicos.
+ * ([compareAndSetUiState]), pero en un `KoreViewModel` cambiarlo, como [markInitialized], va en `main`: es su regla
+ * de hilos, porque con cada cambio pone al día los substates derivados, que no son atómicos.
  *
  * @param S el estado de la UI.
  */
@@ -23,8 +23,8 @@ public interface UiStateHandler<S : UiState> {
     public val uiStateFlow: Flow<S>
 
     /**
-     * Si ya se llamó a [init] en este handler: sirve para que la inicialización de la pantalla (la carga inicial)
-     * corra una sola vez por ViewModel, aunque la pantalla se componga más de una vez.
+     * Si ya se llamó a [markInitialized] en este handler: sirve para que la inicialización de la pantalla (la carga
+     * inicial) corra una sola vez por ViewModel, aunque la pantalla se componga más de una vez.
      *
      * Vive en memoria, con el estado: un ViewModel nuevo empieza sin inicializar y con el estado inicial, aunque
      * reciba el mismo `SavedStateHandle` (por ejemplo, tras la muerte del proceso en Android), así que la carga
@@ -38,6 +38,10 @@ public interface UiStateHandler<S : UiState> {
     /** El estado actual de la UI. */
     public val uiState: S
 
+    /**
+     * Cambia el estado a [uiState]; si es igual al actual, no emite. Lo llama la app desde sus acciones (en un
+     * `KoreViewModel`, también con `setUiState { }`).
+     */
     public fun setUiState(uiState: S)
 
     /**
@@ -62,9 +66,14 @@ public interface UiStateHandler<S : UiState> {
         }
     }
 
-    /** Marca el handler como inicializado ([isInitialized]). Lo llaman kore-compose y los tests. */
+    /**
+     * Marca el handler como inicializado: desde aquí [isInitialized] es `true` para siempre. No toca el estado ni
+     * lanza nada; solo deja la marca. La llama kore-compose desde `main`, cuando corre la inicialización de la
+     * pantalla por primera vez, para no repetirla al volver a componer; la llaman también los tests. No tiene
+     * relación con `initialize` de [UiIntentHandler], que arranca el lector de intents.
+     */
     @KoreInternalApi
-    public fun init()
+    public fun markInitialized()
 }
 
 /**
@@ -76,7 +85,10 @@ private class DefaultUiStateHandler<S : UiState>(
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
 
-    /** No se sincroniza: [init] y [isInitialized] se llaman desde `main` (kore-compose, al componer la pantalla). */
+    /**
+     * No se sincroniza: [markInitialized] e [isInitialized] se llaman desde `main` (kore-compose, al componer la
+     * pantalla).
+     */
     private var initialized = false
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
@@ -92,7 +104,7 @@ private class DefaultUiStateHandler<S : UiState>(
     override fun compareAndSetUiState(expect: S, update: S): Boolean = _state.compareAndSet(expect, update)
 
     @KoreInternalApi
-    override fun init() {
+    override fun markInitialized() {
         initialized = true
     }
 }

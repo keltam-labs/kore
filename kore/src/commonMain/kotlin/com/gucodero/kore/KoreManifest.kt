@@ -13,7 +13,10 @@ package com.gucodero.kore
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
 public annotation class KoreManifest(
+    /** Las instancias de Ktorfit que declara el módulo. */
     val ktorfitProvided: Array<String> = [],
+    /** Las APIs que piden una instancia que el módulo no declara; en paralelo con [ktorfitRequired]. */
     val ktorfitRequiredBy: Array<String> = [],
+    /** La instancia que pide cada API de [ktorfitRequiredBy], en la misma posición. */
     val ktorfitRequired: Array<String> = [],
 )

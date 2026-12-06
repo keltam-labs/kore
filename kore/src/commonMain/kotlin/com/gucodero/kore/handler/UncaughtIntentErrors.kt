@@ -46,7 +46,7 @@ public object UncaughtIntentErrors {
      */
     private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(null)
 
-    /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. */
+    /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. Lo llama la app al arrancar. */
     public fun install(recorder: (Throwable) -> Unit) {
         installedRecorder = recorder
     }
@@ -68,6 +68,10 @@ public object UncaughtIntentErrors {
         errors.trySend(error)
     }
 
+    /**
+     * Entrega a [onError] cada error pendiente hasta que se cancele quien llama. Lo llama la app (o su capa de UI)
+     * para mostrar los errores; el registro ([install]) los recibe igual, se llame o no.
+     */
     public suspend fun collect(onError: suspend (Throwable) -> Unit) {
         errors.receiveAsFlow().collect { onError(it) }
     }

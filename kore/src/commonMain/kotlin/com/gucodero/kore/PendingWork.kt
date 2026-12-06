@@ -17,7 +17,7 @@ public class PendingWork {
 
     private val count = MutableStateFlow(0)
 
-    /** Si no queda trabajo en curso. */
+    /** Si no queda trabajo en curso. Lo lee `awaitIdle` de kore-test. */
     public val isIdle: Boolean get() = count.value == 0
 
     /** Empieza un trabajo. Cada [begin] se cierra con un [end]. */
@@ -26,7 +26,7 @@ public class PendingWork {
     /** Termina un trabajo empezado con [begin]. */
     internal fun end(): Unit = count.update { it - 1 }
 
-    /** Suspende hasta que no quede trabajo en curso. */
+    /** Suspende hasta que no quede trabajo en curso. Lo llama `awaitIdle` de kore-test. */
     public suspend fun awaitIdle() {
         count.first { it == 0 }
     }
@@ -34,5 +34,6 @@ public class PendingWork {
 
 /** Lo que tiene trabajo en curso que se puede esperar, como [KoreViewModel]. */
 public interface PendingWorkOwner {
+    /** El contador de su trabajo en curso. Lo lee `awaitIdle` de kore-test; la app no lo necesita. */
     public val pendingWork: PendingWork
 }

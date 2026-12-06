@@ -26,6 +26,14 @@ public class SingleJobHandler(
 ) {
     private var job: Job? = null
 
+    /**
+     * Cancela el trabajo anterior y agenda [block]. Lo llama el ViewModel de la app, desde `main`.
+     *
+     * @param condition si devuelve `false`, el trabajo termina sin correr [onStart] ni [block].
+     * @param onStart corre enseguida, antes del debounce: por ejemplo, encender la carga.
+     * @param duration el debounce: cuánto espera antes de correr [block].
+     * @param block el trabajo; una invocación posterior lo cancela si todavía no terminó.
+     */
     public operator fun invoke(
         condition: suspend () -> Boolean = { true },
         onStart: suspend () -> Unit = {},

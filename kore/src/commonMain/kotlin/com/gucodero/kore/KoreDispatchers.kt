@@ -48,5 +48,9 @@ public object PlatformDispatchers : DispatcherProvider {
  * nunca cambia; un test lo cambia mientras dura y lo restaura al terminar.
  */
 public object KoreDispatchers {
+    /**
+     * El proveedor actual; por defecto, [PlatformDispatchers]. Lo leen `KoreViewModel` y `uiIntentHandler` al
+     * crearse; lo cambian `runKoreTest` de kore-test y los tests que instalan su propio proveedor.
+     */
     public var provider: DispatcherProvider = PlatformDispatchers
 }

@@ -29,7 +29,7 @@ class SavedStateHandleTest {
         runKoreTest {
             val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
             val previous = DetailViewModel(handle)
-            previous.init()
+            previous.markInitialized()
             previous.setUiState(DetailState(id = "42", title = "Cargado"))
             assertTrue(previous.isInitialized)
 
@@ -40,11 +40,11 @@ class SavedStateHandleTest {
         }
 
     @Test
-    fun givenInitAndStateChange_whenDone_thenNothingIsWrittenToHandle() = runKoreTest {
+    fun givenMarkInitializedAndStateChange_whenDone_thenNothingIsWrittenToHandle() = runKoreTest {
         val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
         val viewModel = DetailViewModel(handle)
 
-        viewModel.init()
+        viewModel.markInitialized()
         viewModel.setUiState(DetailState(id = "42", title = "Cargado"))
 
         assertEquals(setOf(ID_ARGUMENT), handle.keys())
