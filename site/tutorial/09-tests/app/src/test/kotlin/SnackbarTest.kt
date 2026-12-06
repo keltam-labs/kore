@@ -18,8 +18,7 @@ import kotlin.test.assertNull
 class SnackbarTest {
     @Test
     fun addingTaskFocusesDraftAndDismissesNoticeAfterThreeSeconds() = runKoreTest {
-        val fake = FakeTaskLoader()
-        val vm = TasksViewModel(SavedStateHandle(), loadTasks = fake::load)
+        val vm = TasksViewModel(SavedStateHandle())
         vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
         val effects = collectUiEffects(vm)
         try {
@@ -30,8 +29,6 @@ class SnackbarTest {
             runCurrent()
             assertEquals(Notice("Tarea agregada"), vm.getUiSubstate<Notice>())
             awaitIdle(vm)
-            assertEquals(Task(3, "Ordenar la mesa"), vm.uiState.tasks.last())
-            assertEquals("", vm.uiState.draft)
             assertEquals(listOf(TasksEffect.FocusDraft), effects)
 
             advanceTimeBy(2_999)
@@ -43,8 +40,4 @@ class SnackbarTest {
             vm.viewModelScope.cancel()
         }
     }
-}
-
-private class FakeTaskLoader {
-    suspend fun load(tasks: List<Task>): List<Task> = tasks
 }

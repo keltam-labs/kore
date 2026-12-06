@@ -1,39 +1,24 @@
 package tutorial.tasks
 
-import com.gucodero.kore.LocalDS
 import com.gucodero.kore.RemoteDS
 import com.gucodero.kore.Repository
 import com.gucodero.kore.UseCase
-import kotlinx.coroutines.delay
 
 data class Task(val id: Int, val title: String)
-
-@LocalDS
-class TasksLocalDS {
-    var tasks: List<Task>? = null
-        private set
-
-    fun replace(tasks: List<Task>) {
-        this.tasks = tasks
-    }
-}
 
 @RemoteDS
 class TasksRemoteDS {
     private var tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
     private var nextId = 3
 
-    suspend fun list(): List<Task> {
-        delay(250)
-        return tasks
+    fun list(): List<Task> = tasks
+
+    fun add(title: String) {
+        tasks = tasks + Task(nextId++, title)
     }
 
-    fun add(title: String): Task = Task(nextId++, title).also { tasks = tasks + it }
-
-    fun edit(id: Int, title: String): Task {
-        val updated = tasks.first { it.id == id }.copy(title = title)
-        tasks = tasks.map { if (it.id == id) updated else it }
-        return updated
+    fun edit(id: Int, title: String) {
+        tasks = tasks.map { if (it.id == id) it.copy(title = title) else it }
     }
 
     fun delete(id: Int) {
@@ -49,26 +34,22 @@ interface TasksRepository {
 }
 
 @Repository
-class TasksRepositoryImpl(private val remote: TasksRemoteDS, private val cache: TasksLocalDS) : TasksRepository {
-    override suspend fun reload(): List<Task> = remote.list().also(cache::replace)
+class TasksRepositoryImpl(private val remote: TasksRemoteDS) : TasksRepository {
+    override suspend fun reload(): List<Task> = remote.list()
+
     override suspend fun add(title: String): List<Task> {
-        if (cache.tasks == null) reload()
-        val added = remote.add(title)
-        return (checkNotNull(cache.tasks) + added).also(cache::replace)
+        remote.add(title)
+        return remote.list()
     }
 
     override suspend fun edit(id: Int, title: String): List<Task> {
-        if (cache.tasks == null) reload()
-        val updated = remote.edit(id, title)
-        val tasks = checkNotNull(cache.tasks)
-        return tasks.map { if (it.id == id) updated else it }.also(cache::replace)
+        remote.edit(id, title)
+        return remote.list()
     }
 
     override suspend fun delete(id: Int): List<Task> {
-        if (cache.tasks == null) reload()
         remote.delete(id)
-        val tasks = checkNotNull(cache.tasks)
-        return tasks.filterNot { it.id == id }.also(cache::replace)
+        return remote.list()
     }
 }
 

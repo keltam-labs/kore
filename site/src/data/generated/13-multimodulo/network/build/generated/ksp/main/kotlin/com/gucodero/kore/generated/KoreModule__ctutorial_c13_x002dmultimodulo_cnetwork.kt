@@ -7,12 +7,12 @@ import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreModuleHint
 import de.jensklingenberg.ktorfit.Ktorfit
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngine
 import kotlin.OptIn
 import org.koin.core.module.Module
 import org.koin.dsl.module
-import tutorial.network.demoEngine
-import tutorial.network.taskClient
+import tutorial.network.TaskEndpoint
+import tutorial.network.devClient
+import tutorial.network.devEndpoint
 import tutorial.network.taskKtorfit
 
 @KoreModuleHint(
@@ -28,10 +28,9 @@ public object KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork {
   public val module: Module = module {
         single<Ktorfit> { taskKtorfit(
             client = get(),
+            endpoint = get(),
         ) }
-        single<HttpClientEngine> { demoEngine() }
-        single<HttpClient> { taskClient(
-            engine = get(),
-        ) }
+        single<HttpClient> { devClient() }
+        single<TaskEndpoint> { devEndpoint() }
       }
 }

@@ -13,9 +13,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
-import tutorial.tasks.TaskStore
 import tutorial.tasks.TasksApi
-import tutorial.tasks.TasksLocalDS
 import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksRepository
 import tutorial.tasks.TasksRepositoryImpl
@@ -39,17 +37,12 @@ public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
   public val module: Module = module {
     includes(KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.module)
     single<TasksApi> { get<Ktorfit>().createTasksApi() }
-    single { TaskStore() }
     factory<TitlePolicy>(named("task-title")) { taskTitlePolicy() }
-    factory { TasksLocalDS(
-        store = get(),
-    ) }
     factory { TasksRemoteDS(
         api = get(),
     ) }
     factory<TasksRepository> { TasksRepositoryImpl(
         remote = get(),
-        cache = get(),
     ) }
     factory { SaveTaskUC(
         repository = get(),

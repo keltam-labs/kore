@@ -3,29 +3,28 @@ title: Señales
 description: Pide una recarga a TasksViewModel desde la pantalla de sincronización.
 ---
 
+import TutorialCode from '../../../components/TutorialCode.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '08-senales';
 
-Al abrir Sincronización, la pantalla de tareas conserva su ViewModel. El botón Recargar tareas envía
-`RefreshIntent.Request` a otro ViewModel, que cuenta la solicitud y emite una señal.
+El botón Recargar tareas envía `RefreshIntent.Request` al ViewModel de Sincronización.
 
-## Conecta las dos pantallas
+## Envía y recibe la señal
 
-`RefreshViewModel` llama a `AppSignal.send(REFRESH)`. `TasksViewModel` escucha esa clave con
-`onSignal` mientras vive su `viewModelScope` y despacha `ReloadFromSignal`. Las señales y los clics comparten
-un único turno de recarga pendiente. La señal conserva el aviso de una mutación fallida.
+`RefreshViewModel` publica la clave `tutorial.tasks.refresh` con `AppSignal.send`.
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[139, 142]} />
 
-La [guía de señales entre pantallas](/kore/guias/senales/) describe el alcance del bus y los suscriptores.
+`TasksViewModel` escucha la misma clave con `onSignal` y despacha `ReloadFromSignal`,
+que llama a la carga del paso anterior.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[54, 62]} />
 
 ## Pruébalo
 

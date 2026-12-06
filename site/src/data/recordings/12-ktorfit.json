@@ -47,7 +47,7 @@
             "loading": true,
             "tasks": []
           },
-          "callback": "MockEngine",
+          "callback": "HTTP 503",
           "diff": [
             {
               "after": false,
@@ -142,21 +142,10 @@
       "events": [
         {
           "action": "refresh",
-          "after": {
-            "requests": 1
-          },
-          "before": {
-            "requests": 0
-          },
+          "after": {},
+          "before": {},
           "callback": null,
-          "diff": [
-            {
-              "after": 1,
-              "before": 0,
-              "key": "requests",
-              "kind": "changed"
-            }
-          ],
+          "diff": [],
           "dispatchFailed": false,
           "effects": [],
           "id": "send-refresh",

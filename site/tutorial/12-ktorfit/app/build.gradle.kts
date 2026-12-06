@@ -26,7 +26,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(libs.kotlin.test.junit)
-    implementation(libs.ktor.client.mock)
+    implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
+    testImplementation(libs.ktor.client.mock)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 }

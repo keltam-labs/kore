@@ -5,8 +5,9 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import org.koin.core.context.stopKoin
 import tutorial.tasks.TasksApp
+import tutorial.network.withDevServer
 
-fun main() {
+fun main() = withDevServer {
     startKore()
     try {
         application {

@@ -14,7 +14,7 @@ kore {
 }
 
 dependencies {
-    implementation(libs.ktor.client.mock)
+    implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 }

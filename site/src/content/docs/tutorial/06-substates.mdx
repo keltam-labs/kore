@@ -3,38 +3,33 @@ title: Substates
 description: Abre la confirmación, reemplaza la edición y muestra el snackbar.
 ---
 
+import TutorialCode from '../../../components/TutorialCode.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '06-substates';
 
-La lista y el borrador siguen en `TasksState`. La confirmación de borrado, la edición de una tarea y
-el aviso se guardan cada uno en su propio slot de `UiSubstate`.
+La confirmación de borrado y el aviso tienen su propio slot de `UiSubstate`.
 
-## Abre y cierra cada slot
+## Abre y cierra una confirmación
 
-`enableOrReplace()` abre el slot o cambia su contenido si ya estaba habilitado. Guardar cierra
-`EditTask`, borrar cierra `ConfirmDelete` y ambas acciones muestran un `Notice`.
-El snackbar también aparece al agregar y vence después de tres segundos.
+`AskDelete` abre la confirmación con `enableOrReplace()`. Si el usuario confirma,
+`Delete` quita la tarea, cierra el slot y muestra un aviso que vence en tres segundos.
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[82, 92]} />
 
-Compose dibuja `ConfirmDelete` con `DialogUiSubstate` y `EditTask` con `BottomSheetUiSubstate`.
-La hoja envuelve su contenido en `Surface` para darle el fondo del tema. El botón Cancelar llama a
-`dismiss()` para cerrar el slot del componente.
+`DialogUiSubstate` muestra el diálogo mientras el slot está abierto. Cancelar lo cierra
+con `dismiss()`. La edición usa el mismo patrón en una hoja.
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
-
-Consulta la [guía de substates](/kore/guias/substates/) para ver los controles disponibles.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[72, 82]} />
 
 ## Pruébalo
 
-Avanza por `edit`, `replace-edit` y `save` para ver el mismo slot con las dos tareas y su cierre. `ask-delete` y `delete` hacen lo mismo con la confirmación. `add` abre `Notice`, `notice-expires` lo cierra y `empty-add` comprueba que un borrador vacío conserva la lista y los efectos acumulados.
+Compara `ask-delete` y `delete` para ver cómo se abre y se cierra la confirmación. En `add` y `notice-expires` puedes observar el aviso temporizado.
 
 <MviTimeline step={step} />
 
@@ -49,10 +44,10 @@ Avanza por `edit`, `replace-edit` y `save` para ver el mismo slot con las dos ta
 </Checkpoint>
 
 <Quiz
-  question="¿Qué ocurre al editar otra tarea mientras EditTask ya está habilitado?"
-  options={["El slot EditTask pasa a contener la otra tarea", "Se abren dos paneles", "Se pierde toda la lista"]}
+  question="¿Qué llamada cierra la confirmación después de borrar?"
+  options={["disableUiSubstate<ConfirmDelete>()", "enableOrReplace()", "Notice.enable(3.seconds)"]}
   answer={0}
-  explanation="enableOrReplace reemplaza el valor del slot correspondiente a la clase EditTask."
+  explanation="disableUiSubstate cierra el slot de ConfirmDelete."
 />
 
 <StepProgress step={step} />

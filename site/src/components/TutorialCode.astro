@@ -14,6 +14,9 @@
  * - lang?: string           lenguaje (por defecto, según la extensión).
  * - lineNumbers?: boolean   números de línea (por defecto, true).
  * - collapse?: string | string[]  rangos que se muestran plegados, p. ej. "1-12".
+ * - lines?: [number, number]  rango inclusivo del archivo, empezando en 1.
+ * - excerpt?: { from: string; through?: string }  primera línea que contiene
+ *                           from y, si se indica, hasta la que contiene through.
  * - source?: boolean        enlace al archivo en GitHub debajo (por defecto, true).
  */
 import { Code } from '@astrojs/starlight/components';
@@ -37,6 +40,8 @@ interface Props {
 	lang?: string;
 	lineNumbers?: boolean;
 	collapse?: string | string[];
+	lines?: [number, number];
+	excerpt?: { from: string; through?: string };
 	source?: boolean;
 }
 
@@ -50,11 +55,29 @@ const {
 	lang,
 	lineNumbers = true,
 	collapse,
+	lines,
+	excerpt,
 	source = true,
 } = Astro.props;
 
 const href = source ? githubUrl(step, file) : undefined;
-const code = trimFinalNewline(readFile(step, file, 'TutorialCode'));
+const fullCode = trimFinalNewline(readFile(step, file, 'TutorialCode'));
+let code = fullCode;
+if (lines || excerpt) {
+	const sourceLines = fullCode.split('\n');
+	const { from, through } = excerpt ?? {};
+	const start = from === undefined ? lines![0] - 1 : sourceLines.findIndex((line) => line.includes(from));
+	let end = lines ? lines[1] - 1 : start;
+	if (through !== undefined) {
+		end = sourceLines.findIndex((line, index) => index >= start && line.includes(through));
+	}
+	if (start < 0 || end < start || end >= sourceLines.length) {
+		throw new Error(`[TutorialCode] Extracto inválido en ${step}/${file}`);
+	}
+	const selected = sourceLines.slice(start, end + 1);
+	const indent = Math.min(...selected.filter((line) => line.trim()).map((line) => line.search(/\S/)));
+	code = selected.map((line) => line.trim() ? line.slice(indent) : '').join('\n');
+}
 ---
 
 <div class="kore-tutorial-code">
@@ -65,7 +88,7 @@ const code = trimFinalNewline(readFile(step, file, 'TutorialCode'));
 		ins={toMarkers(ins)}
 		mark={toMarkers(mark)}
 		del={toMarkers(del)}
-		showLineNumbers={lineNumbers}
+		showLineNumbers={lineNumbers && !lines && !excerpt}
 		collapse={collapse}
 	/>
 	{

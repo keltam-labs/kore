@@ -8,6 +8,7 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
+    sourceSets.named("test") { kotlin.srcDir("../tasks/src/test/kotlin/support") }
 }
 
 kore {
@@ -22,6 +23,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.swing)
+    testImplementation(project("${project.path.substringBeforeLast(':')}:network"))
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.ktor.serialization.kotlinx.json)
     testImplementation(libs.kotlin.test.junit)
 }
 
