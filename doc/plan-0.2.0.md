@@ -9,7 +9,7 @@ Koin Annotations. La comprobación de las dependencias entre capas es de la `0.3
 
 | Fase | Estado |
 |---|---|
-| 1. Las anotaciones | Pendiente |
+| 1. Las anotaciones | Hecha (PR pendiente) |
 | 2. El procesador | Pendiente |
 | 3. Los módulos de prueba y la app de ejemplo | Pendiente |
 | 4. La documentación y la `v0.2.0` | Pendiente |

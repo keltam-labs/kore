@@ -1,0 +1,27 @@
+package com.gucodero.kore
+
+/**
+ * Un caso de uso del dominio que Kore registra en Koin como `factory { }`.
+ *
+ * Se llama `<Base>UC` y es una clase concreta, pública o `internal`, no genérica, con un constructor primario.
+ * Expone una sola función pública, `operator fun invoke`, que puede ser `suspend` y devolver cualquier tipo.
+ * Las demás funciones y propiedades son privadas. Se permiten tipos anidados.
+ *
+ * Puede combinar parámetros de distintos tipos. Si un parámetro de `invoke` usa una clase del mismo paquete,
+ * debe llamarse `<Base>Params` y hay a lo sumo una clase propia de parámetros. Si devuelve una clase del mismo
+ * paquete, directamente o dentro de un tipo como `Result` o `Flow`, debe llamarse `<Base>Result`.
+ *
+ * ```kotlin
+ * @UseCase
+ * class SaveAddressUC(private val addresses: AddressRepository) {
+ *     suspend operator fun invoke(contactId: String, params: SaveAddressParams): Result<SaveAddressResult> =
+ *         addresses.save(contactId, params)
+ * }
+ *
+ * data class SaveAddressParams(val street: String, val city: String)
+ * data class SaveAddressResult(val addressId: String, val created: Boolean)
+ * ```
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+public annotation class UseCase
