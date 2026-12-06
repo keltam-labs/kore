@@ -7,7 +7,7 @@ import com.gucodero.kore.PendingWork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
+import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -45,11 +45,13 @@ public interface UiIntentHandler<I : UiIntent> {
  * cancelar la corrutina del intent (la de un `withTimeout` que vence dentro de la acción). La cancelación del intent,
  * en cambio, no es un error.
  *
- * Al cancelarse el scope, la cola se cancela con él: los intents que seguían en ella no se ejecutan, pero cierran su
- * cuenta en [pendingWork], igual que los que se envíen después, que ya no entran.
+ * La cola no tiene tope: ninguna ráfaga de intents se descarta, aunque llegue antes de que el lector arranque. Solo se
+ * descartan los intents de una cola cancelada: al cancelarse el scope, la cola se cancela con él, y los intents que
+ * seguían en ella no se ejecutan, pero cierran su cuenta en [pendingWork], igual que los que se envíen después, que
+ * ya no entran.
  *
  * @param pendingWork cuenta cada intent desde que se envía hasta que termina su corrutina o se descarta.
- * @param dispatchers lee la cola en `default` y ejecuta cada intent en `main`.
+ * @param dispatchers lee la cola y ejecuta cada intent en `main`.
  */
 private class DefaultIntentHandler<I : UiIntent>(
     private val pendingWork: PendingWork?,
@@ -57,14 +59,15 @@ private class DefaultIntentHandler<I : UiIntent>(
 ) : UiIntentHandler<I> {
 
     /** Un intent que la cola descarta sin entregar (al cancelarse) cierra aquí el `begin` de [execUiIntent]. */
-    private val _intent = Channel<I>(BUFFERED, onUndeliveredElement = { pendingWork?.end() })
+    private val _intent = Channel<I>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
 
     /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
     private val started = MutableStateFlow(false)
 
     override fun execUiIntent(intent: I) {
         pendingWork?.begin()
-        // Un trySend fallido no llama a onUndeliveredElement: la cuenta se cierra aquí.
+        // Sin tope, trySend solo falla con la cola cancelada, y entonces no llama a onUndeliveredElement: la cuenta
+        // se cierra aquí.
         if (_intent.trySend(intent).isFailure) pendingWork?.end()
     }
 
@@ -77,7 +80,7 @@ private class DefaultIntentHandler<I : UiIntent>(
         check(started.compareAndSet(expect = false, update = true)) {
             "Este UiIntentHandler ya atiende intents: initialize se llama una sola vez"
         }
-        scope.launch(dispatchers.default) {
+        scope.launch(dispatchers.main) {
             for (intent in _intent) {
                 scope.launch(dispatchers.main) {
                     try {
@@ -106,7 +109,7 @@ private class DefaultIntentHandler<I : UiIntent>(
  *
  * @param pendingWork si se da, cuenta los intents en curso: cada uno desde que se envía hasta que termina su
  *   corrutina, con lo que lanzó dentro, o hasta que se descarta porque el scope se canceló.
- * @param dispatchers dónde lee la cola y ejecuta cada intent; por defecto, [KoreDispatchers.provider].
+ * @param dispatchers su `main` es donde lee la cola y ejecuta cada intent; por defecto, [KoreDispatchers.provider].
  */
 public fun <I : UiIntent> uiIntentHandler(
     pendingWork: PendingWork? = null,

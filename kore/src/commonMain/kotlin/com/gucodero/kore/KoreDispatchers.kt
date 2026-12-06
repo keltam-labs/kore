@@ -5,13 +5,13 @@ import kotlinx.coroutines.Dispatchers
 
 /**
  * Los dispatchers de [KoreViewModel]: es la única fuente de la que el ViewModel toma dónde corre. `main` es el del
- * `viewModelScope` (y con él, el de los substates temporizados y `singleJobHandler()`) y el de cada intent; `default`,
- * donde el handler lee la cola de intents. En la app son los de la plataforma ([PlatformDispatchers]).
+ * `viewModelScope` (y con él, el de los substates temporizados y `singleJobHandler()`), el de la cola de intents y el
+ * de cada intent. En la app son los de la plataforma ([PlatformDispatchers]).
  *
  * En un test basta con instalar un proveedor de dispatchers de test en [KoreDispatchers.provider] antes de construir
- * el ViewModel y restaurar el anterior al terminar. Con un mismo `UnconfinedTestDispatcher` en `main` y en `default`,
- * cada intent empieza a correr dentro de `execUiIntent`, sin avanzar el reloj; con dos `StandardTestDispatcher`
- * distintos del mismo `TestCoroutineScheduler`, el test ve en cuál corre cada cosa y la avanza con `runCurrent()`.
+ * el ViewModel y restaurar el anterior al terminar. Con un `UnconfinedTestDispatcher` en `main`, cada intent empieza a
+ * correr dentro de `execUiIntent`, sin avanzar el reloj; con un `StandardTestDispatcher` propio del mismo
+ * `TestCoroutineScheduler`, distinto del de `runTest`, el test ve qué corre en `main` y lo avanza con `runCurrent()`.
  * Con ese proveedor instalado Kore no toca `Dispatchers.Main`, así que no hace falta `Dispatchers.setMain`; solo lo
  * necesita el código propio que lance en `Dispatchers.Main` directamente. `runKoreTest`, de kore-test, instala y
  * restaura un proveedor así; la guía está en `doc/testear.md`.
@@ -19,11 +19,8 @@ import kotlinx.coroutines.Dispatchers
  * No tiene `io`: `Dispatchers.IO` no existe en JS.
  */
 public interface DispatcherProvider {
-    /** Donde corren el `viewModelScope` y cada intent. */
+    /** Donde corren el `viewModelScope`, la cola de intents y cada intent. */
     public val main: CoroutineDispatcher
-
-    /** Donde el handler lee la cola de intents. */
-    public val default: CoroutineDispatcher
 }
 
 /**
@@ -40,7 +37,6 @@ public object PlatformDispatchers : DispatcherProvider {
         } catch (_: UnsupportedOperationException) {
             Dispatchers.Main
         }
-    override val default: CoroutineDispatcher get() = Dispatchers.Default
 }
 
 /**
