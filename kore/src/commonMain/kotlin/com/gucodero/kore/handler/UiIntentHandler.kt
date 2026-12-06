@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.BUFFERED
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Interfaz marcadora para los intents: lo que la UI le pide al ViewModel. */
@@ -39,6 +40,10 @@ public interface UiIntentHandler<I : UiIntent> {
 /**
  * La implementación por defecto de [UiIntentHandler]. Lanza una corrutina por intent, en el orden en que llegan: un
  * intent nuevo no cancela ni espera a los anteriores, aunque sigan suspendidos.
+ *
+ * Un error que la acción no atrapa va a [UncaughtIntentErrors], también una `CancellationException` que no viene de
+ * cancelar la corrutina del intent (la de un `withTimeout` que vence dentro de la acción). La cancelación del intent,
+ * en cambio, no es un error.
  *
  * Al cancelarse el scope, la cola se cancela con él: los intents que seguían en ella no se ejecutan, pero cierran su
  * cuenta en [pendingWork], igual que los que se envíen después, que ya no entran.
@@ -78,7 +83,11 @@ private class DefaultIntentHandler<I : UiIntent>(
                     try {
                         handle(intent)
                     } catch (cancellation: CancellationException) {
-                        throw cancellation
+                        // Solo se relanza la cancelación de esta corrutina. Si sigue activa, la excepción vino de
+                        // otra parte (un withTimeout que venció, un await sobre un Deferred cancelado): es un error
+                        // de la acción, y relanzarla terminaría el intent como cancelado, sin dejar rastro.
+                        if (!isActive) throw cancellation
+                        UncaughtIntentErrors.report(cancellation)
                     } catch (error: Throwable) {
                         UncaughtIntentErrors.report(error)
                     }

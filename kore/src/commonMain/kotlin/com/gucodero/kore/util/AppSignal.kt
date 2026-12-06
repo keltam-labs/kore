@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.UncaughtIntentErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -38,7 +40,8 @@ public interface AppSignal {
 
     /**
      * Escucha [key] hasta que se cancele quien llama. Un error del [listener], también el de un tipo [T] que no
-     * corresponde a lo enviado, va a [UncaughtIntentErrors] y la escucha sigue.
+     * corresponde a lo enviado o una `CancellationException` que no viene de cancelar a quien llama (la de un
+     * `withTimeout` que vence), va a [UncaughtIntentErrors] y la escucha sigue.
      */
     public suspend fun <T> receive(key: String, listener: suspend (T) -> Unit)
 
@@ -66,7 +69,10 @@ public interface AppSignal {
                 try {
                     listener(data as T)
                 } catch (cancellation: CancellationException) {
-                    throw cancellation
+                    // Solo se relanza la cancelación de quien escucha. Si sigue activo, la excepción vino de otra
+                    // parte (un withTimeout que venció dentro del listener): es un error del listener.
+                    if (!currentCoroutineContext().isActive) throw cancellation
+                    UncaughtIntentErrors.report(cancellation)
                 } catch (error: Throwable) {
                     UncaughtIntentErrors.report(error)
                 }
