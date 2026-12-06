@@ -6,6 +6,11 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Kore se compila con Kotlin 2.5.0 y `kore-compose` usa Compose Multiplatform 1.13.0: quien lo usa necesita Kotlin 2.5
+  o más nuevo.
+
 ## [0.1.1] - 2026-12-06
 
 ### Corregido

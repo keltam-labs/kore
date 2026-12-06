@@ -39,13 +39,13 @@ La documentación:
 
 ## Requisitos
 
-- **Kotlin** 2.4 o más nuevo (Kore se compila con Kotlin 2.4.21).
+- **Kotlin** 2.5 o más nuevo (Kore se compila con Kotlin 2.5.0).
 - **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
   Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
 - **JDK 17** o más nuevo en JVM y Android: es el nivel de bytecode de los artefactos.
 - **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
   1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
-  (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.12.2 (`runtime` y `ui`) y
+  (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.13.0 (`runtime` y `ui`) y
   `koin-compose-viewmodel` 4.2.2, y `kore-ktorfit`, `ktorfit-lib` 2.7.5.
 
 ## Usarlo
