@@ -6,6 +6,8 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-12-06
+
 ### Añadido
 
 - `kore-gradle-plugin`: el plugin `com.gucodero.kore` configura KSP y agrega las dependencias de Kore en JVM y
@@ -80,7 +82,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.2.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gucodero/kore/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gucodero/kore/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/gucodero/kore/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gucodero/kore/releases/tag/v0.1.0
