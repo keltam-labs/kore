@@ -24,7 +24,7 @@ class UiEffectHandlerTest {
         }
         val seen = mutableListOf<Effect>()
 
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { seen += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { seen += it } }
 
         assertEquals(listOf(Effect.Open(id = 1), Effect.Close), seen)
     }
@@ -35,10 +35,10 @@ class UiEffectHandlerTest {
         handler.sendUiEffect(Effect.Close)
         val first = mutableListOf<Effect>()
         val second = mutableListOf<Effect>()
-        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { first += it } }
+        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { first += it } }
         job.cancel()
 
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.setOnUiEffect { second += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { second += it } }
 
         assertEquals(listOf<Effect>(Effect.Close), first)
         assertEquals(emptyList(), second)

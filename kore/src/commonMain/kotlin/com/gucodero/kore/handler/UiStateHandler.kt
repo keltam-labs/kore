@@ -2,8 +2,9 @@ package com.gucodero.kore.handler
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.KoreInternalApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Interfaz marcadora para los estados de UI: lo que se renderiza. */
 public interface UiState
@@ -16,12 +17,19 @@ public interface UiState
  * con cada cambio pone al día los substates derivados, que no son atómicos. [markInitialized] también se llama en
  * `main`.
  *
+ * El estado lo cambian las acciones del ViewModel. [setUiState], [compareAndSetUiState] y [updateUiState] son públicos
+ * para que un test o una preview puedan preparar el estado que necesitan; la pantalla no los llama: lee el estado y
+ * manda intents.
+ *
  * @param S el estado de la UI.
  */
 public interface UiStateHandler<S : UiState> {
 
-    /** Emite el estado actual de la UI. */
-    public val uiStateFlow: Flow<S>
+    /**
+     * Emite el estado actual de la UI. Es de solo lectura y siempre tiene valor ([uiState]): se cambia con
+     * [setUiState], [compareAndSetUiState] o [updateUiState].
+     */
+    public val uiStateFlow: StateFlow<S>
 
     /**
      * Si ya se llamó a [markInitialized] en este handler: sirve para que la inicialización de la pantalla (la carga
@@ -92,7 +100,7 @@ private class DefaultUiStateHandler<S : UiState>(
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
     private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
-    override val uiStateFlow get() = _state
+    override val uiStateFlow: StateFlow<S> = _state.asStateFlow()
     override val uiState get() = _state.value
 
     override fun setUiState(uiState: S) {

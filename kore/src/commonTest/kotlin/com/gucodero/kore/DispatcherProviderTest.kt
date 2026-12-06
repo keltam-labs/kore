@@ -27,6 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * El [DispatcherProvider] es la única fuente del dispatcher del ViewModel: con solo instalarlo en
@@ -62,7 +63,7 @@ class DispatcherProviderTest {
         installProvider()
         val viewModel = newViewModel()
 
-        viewModel.enableUiSubstate(Toast, timeMillis = 1_000)
+        viewModel.enableUiSubstate(Toast, duration = 1.seconds)
         runCurrent()
         assertTrue(viewModel.isUiSubstateEnabled<Toast>())
 

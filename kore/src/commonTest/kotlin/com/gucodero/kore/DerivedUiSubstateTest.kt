@@ -172,32 +172,32 @@ class DerivedUiSubstateTest {
     }
 
     @Test
-    fun givenDerivedSheetOpen_whenDeactivateAllUiSubstates_thenSheetStaysWithSameValue() = runKoreTest {
+    fun givenDerivedSheetOpen_whenDisableAllUiSubstates_thenSheetStaysWithSameValue() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 
-        viewModel.deactivateAllUiSubstates()
+        viewModel.disableAllUiSubstates()
 
         assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
     }
 
     @Test
-    fun givenDerivedAndManualSubstatesOpen_whenDeactivateAllUiSubstates_thenOnlyManualCloses() = runKoreTest {
+    fun givenDerivedAndManualSubstatesOpen_whenDisableAllUiSubstates_thenOnlyManualCloses() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
         viewModel.enableUiSubstate(Dialog::class, Dialog)
 
-        viewModel.deactivateAllUiSubstates()
+        viewModel.disableAllUiSubstates()
 
         assertNull(viewModel.getUiSubstate(Dialog::class))
         assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
     }
 
     @Test
-    fun givenNoSelection_whenDeactivateAllUiSubstates_thenDerivedSheetStaysClosed() = runKoreTest {
+    fun givenNoSelection_whenDisableAllUiSubstates_thenDerivedSheetStaysClosed() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.deactivateAllUiSubstates()
+        viewModel.disableAllUiSubstates()
 
         assertNull(viewModel.getUiSubstate(Sheet::class))
     }

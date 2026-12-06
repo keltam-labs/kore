@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -61,7 +62,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * - enviar intents (`exec()`, [execUiIntent]);
  * - leer y observar: el estado ([uiState], [uiStateFlow]), los substates (`getUiSubstate`, `isUiSubstateEnabled`,
- *   `registerUiSubstate`), la carga ([isLoading], [isLoadingFlow]), los efectos ([setOnUiEffect]) y [pendingWork];
+ *   `observeUiSubstate`), la carga ([isLoading], [isLoadingFlow]), los efectos ([collectUiEffects]) y [pendingWork];
  * - usar `AppSignal` (`send`, `receive`, `onSignal`) y [UncaughtIntentErrors].
  *
  * Todo lo demás va en `main`: construir el ViewModel (con su `init`, donde se declaran los substates derivados),
@@ -76,6 +77,12 @@ import kotlin.time.Duration.Companion.seconds
  * val items = withContext(Dispatchers.Default) { parse(raw) }
  * setUiState { copy(items = items) }
  * ```
+ *
+ * ## Quién cambia el estado
+ *
+ * El estado lo cambian las acciones del ViewModel. [setUiState], [compareAndSetUiState] y [updateUiState] quedan
+ * públicos por la delegación en [UiStateHandler], y son parte del contrato: sirven para que un test o una preview
+ * preparen el estado que necesitan. La pantalla no los llama: lee el estado y manda intents.
  */
 public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> private constructor(
     private val stateHandler: UiStateHandler<S>,
@@ -206,15 +213,15 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     }
 
     /**
-     * Habilita este substate. Sin [timeMillis], si ya está habilitado conserva su valor. Con [timeMillis], toma este
+     * Habilita este substate. Sin [duration], si ya está habilitado conserva su valor. Con [duration], toma este
      * valor aunque ya esté habilitado, el reloj vuelve a empezar y se deshabilita solo al pasar ese tiempo (ver
      * [UiSubstateHandler.enableUiSubstate]).
      */
-    public inline fun <reified T : UiSubstate> T.enable(timeMillis: Long? = null) {
-        if (timeMillis == null) {
+    public inline fun <reified T : UiSubstate> T.enable(duration: Duration? = null) {
+        if (duration == null) {
             enableUiSubstate(T::class, this)
         } else {
-            enableUiSubstate(T::class, this, timeMillis = timeMillis)
+            enableUiSubstate(T::class, this, duration = duration)
         }
     }
 
@@ -236,7 +243,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * si queda deshabilitado. Se evalúa al declararlo y con cada cambio del estado, y habilita o reemplaza el valor
      * sin cerrarlo, así que una hoja abierta sigue abierta y se dibuja con lo nuevo. Es para un substate que solo
      * refleja el estado: nadie lo habilita a mano, y quien lo cierra cambia el estado que lo deriva. Por eso
-     * [deactivateAllUiSubstates] no lo deja cerrado: cierra todos y vuelve a derivarlo, así que queda como lo pide el
+     * [disableAllUiSubstates] no lo deja cerrado: cierra todos y vuelve a derivarlo, así que queda como lo pide el
      * estado.
      *
      * Se declara en el `init` del ViewModel. Si [derive] lee algo fuera del estado (otro substate), quien lo cambia
@@ -262,8 +269,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * Como el del handler, y después vuelve a derivar los substates derivados ([deriveUiSubstate]): cerrar todo cierra
      * los que se habilitan a mano, pero un substate derivado queda como lo pide el estado, que no cambió.
      */
-    override fun deactivateAllUiSubstates() {
-        substateHandler.deactivateAllUiSubstates()
+    override fun disableAllUiSubstates() {
+        substateHandler.disableAllUiSubstates()
         deriveUiSubstates()
     }
 

@@ -14,10 +14,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * La forma de manejar substates dentro de un [KoreViewModel]: `enable()`, `enableOrReplace()` y `disable()` sobre el
- * valor. Cada una usa el slot del tipo del receptor, el mismo que leen `getUiSubstate` y `registerUiSubstate`.
+ * valor. Cada una usa el slot del tipo del receptor, el mismo que leen `getUiSubstate` y `observeUiSubstate`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreViewModelSubstateTest {
@@ -47,7 +49,7 @@ class KoreViewModelSubstateTest {
         viewModel.show(message = "Catálogo")
         val seen = mutableListOf<Dialog?>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.registerUiSubstate(Dialog::class).collect { value -> seen += value }
+            viewModel.observeUiSubstate(Dialog::class).collect { value -> seen += value }
         }
 
         viewModel.show(message = "Configuración")
@@ -79,7 +81,7 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInsideWithTime_whenTimeHasNotPassed_thenStillEnabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Guardado", timeMillis = 3_000)
+        viewModel.open(message = "Guardado", duration = 3.seconds)
 
         advanceTimeBy(2_000)
 
@@ -89,7 +91,7 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInsideWithTime_whenTimePasses_thenDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Guardado", timeMillis = 3_000)
+        viewModel.open(message = "Guardado", duration = 3.seconds)
 
         advanceTimeBy(3_001)
 
@@ -107,7 +109,7 @@ class KoreViewModelSubstateTest {
     private sealed interface SheetEffect : UiEffect
 
     private class SheetViewModel : KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), { SheetState }) {
-        fun open(message: String, timeMillis: Long? = null) = Dialog(message).enable(timeMillis)
+        fun open(message: String, duration: Duration? = null) = Dialog(message).enable(duration)
         fun show(message: String) = Dialog(message).enableOrReplace()
         fun close() = Dialog(message = "").disable()
         fun openPanel() = Panel.enable()

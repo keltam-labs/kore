@@ -41,7 +41,7 @@ class SessionViewModelTest {
             }
         }
         val effects = mutableListOf<SessionUiEffect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.setOnUiEffect { effects += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.collectUiEffects { effects += it } }
 
         viewModel.execUiIntent(SessionUiIntent.Close)
         awaitIdle(viewModel)
@@ -87,7 +87,7 @@ pueden vencer entretanto (ver abajo).
 
 ## Temporizadores
 
-El `viewModelScope` corre en el dispatcher del test, así que los substates temporizados (`enable(timeMillis = …)`),
+El `viewModelScope` corre en el dispatcher del test, así que los substates temporizados (`enable(duration = …)`),
 `singleJobHandler()` y cualquier `delay` del ViewModel usan el reloj virtual: no tardan en tiempo real, y el test los
 controla con `advanceTimeBy` y `runCurrent`.
 
