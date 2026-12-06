@@ -5,14 +5,14 @@
 # Al subir Kotlin, Compose o una dependencia con parte npm: `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
 # y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
 # lifecycle, Koin) cambia los requisitos del README.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.15"
-agp = "9.4.1"
+agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "24"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 # Material 3 de Compose Multiplatform lleva su propia versión: la que trae la versión de composeMultiplatform.
-composeMaterial3 = "1.9.0"
+composeMaterial3 = "1.13.0"
 androidx-lifecycle = "2.11.0"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
