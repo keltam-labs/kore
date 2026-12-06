@@ -16,8 +16,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  verify-tutorial:
+    name: Verificar el tutorial
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      # Como en ci.yml: el runner trae el SDK de Android y AGP baja la plataforma que falte al configurar la raíz.
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verificar grabaciones y KSP
+        working-directory: site
+        run: npm run verify
+      - name: Probar cada paso como proyecto independiente
+        run: |
+          for settings in site/tutorial/*/settings.gradle.kts; do
+            ./gradlew -p "${settings%/settings.gradle.kts}" -Pkore.ios=false --build-cache --console=plain test
+          done
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reportes-tutorial
+          path: site/tutorial/**/build/reports/tests/
+          retention-days: 7
+
   build:
     name: Construir el sitio
+    needs: verify-tutorial
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

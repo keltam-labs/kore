@@ -10,3 +10,6 @@ xcuserdata/
 /site/node_modules/
 /site/dist/
 /site/.astro/
+
+# Las muestras KSP conservan la ruta build/generated al versionarse.
+!/site/src/data/generated/**/build/

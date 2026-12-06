@@ -1,0 +1,197 @@
+---
+import { validateRecording } from '../lib/recording-schema.mjs';
+
+interface Props {
+	step: string;
+	ids?: string[];
+}
+interface Change {
+	key: string;
+	kind: keyof typeof changeNames;
+	before: unknown;
+	after: unknown;
+}
+interface Event {
+	id: string;
+	origin: keyof typeof origins;
+	viewModel: string;
+	callback: string | null;
+	related: string | null;
+	intent: { type: string; parameters: Record<string, unknown> } | null;
+	action: string | null;
+	dispatchFailed: boolean;
+	before: Record<string, unknown>;
+	after: Record<string, unknown>;
+	diff: Change[];
+	effects: Record<string, unknown>[];
+	substates: Change[];
+}
+
+const recordings = import.meta.glob('/src/data/recordings/*.json', { eager: true, import: 'default' });
+const { step, ids } = Astro.props;
+const path = `/src/data/recordings/${step}.json`;
+if (!(path in recordings)) throw new Error(`[MviTimeline] Falta ${path}. Ejecuta npm run record -- ${step}.`);
+const recording: { scenarios: { label: string; events: Event[] }[] } = validateRecording(step, recordings[path]);
+const all = recording.scenarios.flatMap(({ label, events }) => events.map((event) => ({ event, label })));
+const selected = ids === undefined ? all : ids.map((id) => {
+	const item = all.find(({ event }) => event.id === id);
+	if (!item) throw new Error(`[MviTimeline] El paso ${step} no tiene el evento ${id}.`);
+	return item;
+});
+if (!selected.length || (ids && new Set(ids).size !== ids.length)) {
+	throw new Error(`[MviTimeline] La selección de ${step} debe contener eventos únicos.`);
+}
+
+const origins = { initialization: 'Inicialización', ui: 'Interfaz', signal: 'Señal', http: 'HTTP simulado', timer: 'Temporizador' };
+const changeNames = { added: 'Añadido', removed: 'Eliminado', changed: 'Modificado', opened: 'Abierto', replaced: 'Reemplazado', closed: 'Cerrado' };
+const json = (value: unknown) => JSON.stringify(value, null, 2);
+---
+
+<kore-mvi-timeline class="not-content kore-card" role="region" aria-label="Línea de tiempo MVI">
+	<div class="controls" data-controls hidden>
+		<label>
+			Evento
+			<select data-select>
+				{selected.map(({ event, label }, index) =>
+					<option value={index}>{label} · {event.id}</option>
+				)}
+			</select>
+		</label>
+		<div class="buttons">
+			<button class="kore-btn" type="button" data-prev>Anterior</button>
+			<button class="kore-btn" type="button" data-next>Siguiente</button>
+			<button class="kore-btn" type="button" data-play>Reproducir</button>
+		</div>
+		<p class="sr-only" data-status aria-live="polite"></p>
+	</div>
+	{selected.map(({ event, label }) => (
+		<section data-event aria-label={event.id}>
+			<p class="event-title">{label} · <code>{event.id}</code></p>
+			<p>{origins[event.origin]} · <code>{event.viewModel}</code>
+				{event.callback && <> · <code>{event.callback}</code></>}
+			</p>
+			{event.intent && <p><code>{event.intent.type}</code> → <code>{event.action}</code></p>}
+			{event.intent && Object.keys(event.intent.parameters).length > 0 && <pre><code>{json(event.intent.parameters)}</code></pre>}
+			{event.dispatchFailed && <p>El despacho falló.</p>}
+			{event.related && <p>Evento relacionado <code>{event.related}</code></p>}
+			<p class="subtitle">Estado nuevo</p>
+			<dl class="state">
+				{Object.entries(event.after).map(([field, value]) => {
+					const change = event.diff.find(({ key }) => key === field);
+					return (
+						<div class:list={{ changed: change !== undefined }}>
+							<dt><code>{field}</code>{change && <small>{changeNames[change.kind]}</small>}</dt>
+							<dd><pre><code>{json(value)}</code></pre></dd>
+						</div>
+					);
+				})}
+			</dl>
+			<details>
+				<summary>Estado anterior y diferencias</summary>
+				<pre><code>{json(event.before)}</code></pre>
+				{event.diff.length ? <ul>{event.diff.map((change) => (
+					<li>{changeNames[change.kind]} · <code>{change.key}</code>
+						<pre><code>{json(change.before)} → {json(change.after)}</code></pre>
+					</li>
+				))}</ul> : <p>Sin cambios.</p>}
+			</details>
+			<p class="subtitle">Efectos en orden</p>
+			{event.effects.length ? <ol>{event.effects.map((effect) => <li><pre><code>{json(effect)}</code></pre></li>)}</ol> : <p>Ninguno.</p>}
+			<p class="subtitle">Cambios de substates</p>
+			{event.substates.length ? <ul>{event.substates.map((substate) => (
+				<li><code>{substate.key}</code> · {changeNames[substate.kind]}
+					<pre><code>{json(substate.before)} → {json(substate.after)}</code></pre>
+				</li>
+			))}</ul> : <p>Ninguno.</p>}
+		</section>
+	))}
+</kore-mvi-timeline>
+
+<script>
+	class MviTimeline extends HTMLElement {
+		private timer: number | undefined;
+		private initialized = false;
+		private pause?: () => void;
+
+		connectedCallback() {
+			if (this.initialized) return;
+			this.initialized = true;
+			const controls = this.querySelector<HTMLElement>('[data-controls]')!;
+			const select = this.querySelector<HTMLSelectElement>('[data-select]')!;
+			const prev = this.querySelector<HTMLButtonElement>('[data-prev]')!;
+			const next = this.querySelector<HTMLButtonElement>('[data-next]')!;
+			const play = this.querySelector<HTMLButtonElement>('[data-play]')!;
+			const status = this.querySelector<HTMLElement>('[data-status]')!;
+			const events = Array.from(this.querySelectorAll<HTMLElement>('[data-event]'));
+			const last = events.length - 1;
+			let index = 0;
+
+			const pause = () => {
+				window.clearInterval(this.timer);
+				this.timer = undefined;
+				play.textContent = 'Reproducir';
+			};
+			const show = (selected: number) => {
+				index = Math.max(0, Math.min(last, selected));
+				events.forEach((event, i) => { event.hidden = i !== index; });
+				select.value = String(index);
+				prev.setAttribute('aria-disabled', String(index === 0));
+				next.setAttribute('aria-disabled', String(index === last));
+				status.textContent = `Evento ${index + 1} de ${events.length}. ${select.selectedOptions[0].text}`;
+				if (index === last) pause();
+			};
+			const move = (index: number) => { pause(); show(index); };
+			prev.addEventListener('click', () => { if (index > 0) move(index - 1); });
+			next.addEventListener('click', () => { if (index < last) move(index + 1); });
+			select.addEventListener('change', () => move(Number(select.value)));
+			play.disabled = last === 0;
+			play.addEventListener('click', () => {
+				if (this.timer !== undefined) {
+					pause();
+				} else {
+					if (index === last) show(0);
+					play.textContent = 'Pausar';
+					this.timer = window.setInterval(() => show(index + 1), 1800);
+				}
+			});
+			controls.addEventListener('keydown', (event) => {
+				if (event.target === select || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+				event.preventDefault();
+				if (event.key === 'Home') move(0);
+				else if (event.key === 'End') move(last);
+				else move(index + (event.key === 'ArrowLeft' ? -1 : 1));
+			});
+			show(0);
+			controls.hidden = false;
+			this.pause = pause;
+		}
+
+		disconnectedCallback() {
+			this.pause?.();
+		}
+	}
+
+	if (!customElements.get('kore-mvi-timeline')) customElements.define('kore-mvi-timeline', MviTimeline);
+</script>
+
+<style>
+	kore-mvi-timeline { display: block; padding: 1.25rem; }
+	[hidden] { display: none !important; }
+	.controls, .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+	.controls label { display: grid; min-width: 0; gap: 0.25rem; }
+	select { max-width: 100%; color: var(--sl-color-white); background: var(--sl-color-bg); padding: 0.4rem; }
+	[aria-disabled='true'] { opacity: 0.65; cursor: default; }
+	:where(button, select, summary):focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 3px; }
+	.event-title { font-weight: 700; margin-top: 1rem; }
+	.subtitle { font-weight: 600; margin-top: 1rem; }
+	.state { display: grid; gap: 0.25rem; margin-block: 0.5rem; }
+	.state > div { padding-inline: 0.75rem; border-inline-start: 3px solid transparent; }
+	.state > div.changed { background: var(--sl-color-accent-low); border-color: var(--sl-color-text-accent); }
+	.state small { margin-inline-start: 0.75rem; }
+	dd { margin-inline-start: 0; }
+	pre { overflow-x: auto; padding: 0.25rem 0; }
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
+	@media (prefers-reduced-motion: reduce) {
+		* { animation: none !important; transition: none !important; }
+	}
+</style>

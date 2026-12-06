@@ -3,6 +3,7 @@ plugins {
     base
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.android.kotlin.multiplatform.library) apply false
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.compose.compiler) apply false
@@ -27,3 +28,17 @@ val koreGradlePlugin = gradle.includedBuild("kore-gradle-plugin")
 tasks.named("build") { dependsOn(koreGradlePlugin.task(":build")) }
 tasks.register("publishToMavenLocal") { dependsOn(koreGradlePlugin.task(":publishToMavenLocal")) }
 tasks.register("publish") { dependsOn(koreGradlePlugin.task(":publish")) }
+
+// CI y los scripts del sitio usan una sola ejecución para compilar y probar los pasos elegidos.
+if (providers.gradleProperty("kore.tutorial").orNull == "true") {
+    val selection = providers.gradleProperty("kore.tutorial.step").orNull
+    val steps = project(":tutorial").childProjects
+    val selected = if (selection == null) steps.values else listOf(
+        requireNotNull(steps[selection]) { "Paso del tutorial desconocido: $selection" },
+    )
+    tasks.register("tutorialTest") {
+        dependsOn(selected.flatMap { step ->
+            step.childProjects.values.map { "${it.path}:test" }
+        })
+    }
+}

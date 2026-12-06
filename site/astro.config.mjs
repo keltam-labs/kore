@@ -30,7 +30,16 @@ export default defineConfig({
 			],
 			components: { Sidebar: './src/components/overrides/Sidebar.astro' },
 			sidebar: [
-				{ label: 'Empezar', items: [{ label: 'Qué vas a construir', slug: 'tutorial' }] },
+				{
+					label: 'Tutorial',
+					items: [
+						{ label: 'Qué vas a construir', slug: 'tutorial' },
+						{ slug: 'tutorial/01-instalacion' },
+						{ slug: 'tutorial/02-viewmodel' },
+						{ slug: 'tutorial/12-ktorfit' },
+						{ slug: 'tutorial/13-multimodulo' },
+					],
+				},
 				{
 					label: 'Guías',
 					items: [

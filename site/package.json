@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "version": "0.0.0",
-  "description": "Guía interactiva de Kore, con Astro y Starlight",
+  "description": "Gu\u00eda interactiva de Kore, con Astro y Starlight",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "record": "node scripts/record.mjs",
+    "verify": "node scripts/record.mjs --check"
   },
   "engines": {
     "node": ">=22"

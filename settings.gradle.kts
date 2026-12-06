@@ -41,3 +41,26 @@ include(
     ":samples:desktop:feature:about",
     ":samples:desktop:app",
 )
+
+// Cada directorio con settings propios se puede probar también como parte de este build.
+if (providers.gradleProperty("kore.tutorial").orNull == "true") {
+    val tutorial = file("site/tutorial")
+    include(":tutorial")
+    project(":tutorial").projectDir = tutorial
+    tutorial.listFiles().orEmpty()
+        .filter { it.isDirectory && it.resolve("settings.gradle.kts").isFile }
+        .sortedBy { it.name }
+        .forEach { step ->
+            val path = ":tutorial:${step.name}"
+            include(path)
+            project(path).projectDir = step
+            step.listFiles().orEmpty()
+                .filter { it.isDirectory && it.resolve("build.gradle.kts").isFile }
+                .sortedBy { it.name }
+                .forEach { module ->
+                    val modulePath = "$path:${module.name}"
+                    include(modulePath)
+                    project(modulePath).projectDir = module
+                }
+        }
+}
