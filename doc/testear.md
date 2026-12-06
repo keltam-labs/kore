@@ -1,8 +1,9 @@
 # Testear un ViewModel
 
 `kore-test` trae lo necesario para probar un `KoreViewModel` en un test común (`commonTest`), en cualquier
-plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cambiados por uno de test, y
-`awaitIdle` y `awaitUiState`, que esperan a que el ViewModel termine y fallan con un mensaje claro si no lo hace.
+plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cambiados por uno de test;
+`awaitIdle` y `awaitCondition`, que esperan a que el ViewModel termine o a que se cumpla una condición y fallan con
+un mensaje claro si no pasa, y `collectUiEffects`, que junta los efectos que envía el ViewModel.
 Los tests de Kore usan este mismo artefacto.
 
 ## La dependencia
@@ -40,8 +41,7 @@ class SessionViewModelTest {
                 SessionUiIntent.Close -> viewModel.close()
             }
         }
-        val effects = mutableListOf<SessionUiEffect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.collectUiEffects { effects += it } }
+        val effects = collectUiEffects(viewModel)
 
         viewModel.execUiIntent(SessionUiIntent.Close)
         awaitIdle(viewModel)
@@ -62,9 +62,14 @@ Paso a paso:
 3. **`bindKoreIntents`** conecta el despacho de intents, que en la app conectará el módulo de Koin que genere Kore.
    Hasta que exista el procesador (fase 2 del [plan](plan.md)), el test le pasa un `when` escrito a mano que llame
    a cada `@Action`; después podrá pasarle el despacho generado. Se conecta una sola vez por ViewModel.
-4. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
+4. **`collectUiEffects(viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que
+   los va juntando, en orden. Cada efecto queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se
+   enviaron antes de llamarla llegan enseguida. Como cada efecto se entrega una sola vez, el test no colecta además
+   con `viewModel.collectUiEffects { }`. Recibe con un `UnconfinedTestDispatcher`, que es API experimental de
+   coroutines, pero el opt-in queda dentro de `kore-test`: el test no necesita `@OptIn`.
+5. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
    correr ahí mismo, sin avanzar el reloj, hasta su primera suspensión.
-5. **`awaitIdle(viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
+6. **`awaitIdle(viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
    que termina su corrutina, con lo que lanzó dentro (`coroutineScope { launch { } }`, `awaitAll`), y también los
    intents que envió a su vez. Después, el test afirma sobre `uiState`, los substates o los efectos recibidos.
 
@@ -73,9 +78,9 @@ Paso a paso:
 | Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
 |---|---|---|
 | `awaitIdle(viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` sigue con intents en curso después de esperar 10s» |
-| `awaitUiState { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «La condición de awaitUiState no se cumplió después de esperar 10s» |
+| `awaitCondition { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «La condición de awaitCondition no se cumplió después de esperar 10s» |
 
-`awaitIdle` es la que conviene casi siempre. `awaitUiState` sirve para lo que no cuenta como intent en curso: lo que
+`awaitIdle` es la que conviene casi siempre. `awaitCondition` sirve para lo que no cuenta como intent en curso: lo que
 el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a
 `UncaughtIntentErrors`. Las dos aceptan otro plazo: `awaitIdle(viewModel, timeout = 2.seconds)`.
 
@@ -105,7 +110,7 @@ fun givenSaved_whenTwoSecondsPass_thenToastCloses() = runKoreTest {
 ```
 
 Para comprobar un substate temporizado antes de que venza, el test lo mira antes de llamar a `awaitIdle` o
-`awaitUiState`, o sin esperar si el intent no suspende: mientras el test espera, `runTest` salta el tiempo del
+`awaitCondition`, o sin esperar si el intent no suspende: mientras el test espera, `runTest` salta el tiempo del
 temporizador.
 
 ## Errores no atrapados
@@ -128,7 +133,8 @@ private val errors = mutableListOf<Throwable>()
   intents corren en el `DispatcherProvider`. Solo lo necesita el código propio que lance en `Dispatchers.Main`
   directamente (o un `ViewModel` de androidx sin scope propio, cuyo `viewModelScope` usa `Dispatchers.Main`); ese
   test llama a `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()`
-  al terminar.
+  al terminar. `setMain` y `resetMain` son API experimental de coroutines: ese test lleva
+  `@OptIn(ExperimentalCoroutinesApi::class)`, y también el que use `UnconfinedTestDispatcher` por su cuenta.
 - **No fija un hilo ni distingue `main` de `default`.** Tras suspender, la corrutina sigue en el hilo que la
   reanuda. Para comprobar en qué dispatcher corre algo, el test instala a mano en `KoreDispatchers.provider` un
   `DispatcherProvider` con dos `StandardTestDispatcher` del mismo `testScheduler` y lo restaura al terminar.

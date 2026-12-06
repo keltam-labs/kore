@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.awaitUiState
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +44,7 @@ class PendingWorkTest {
         val viewModel = WorkViewModel()
 
         viewModel.execUiIntent(WorkIntent.Wait)
-        awaitUiState { viewModel.uiState.log == listOf("esperando") }
+        awaitCondition { viewModel.uiState.log == listOf("esperando") }
 
         assertFalse(viewModel.pendingWork.isIdle)
     }
@@ -53,7 +53,7 @@ class PendingWorkTest {
     fun givenIntentWaiting_whenAnswerArrives_thenAwaitIdleReturnsWithIntentDone() = runKoreTest {
         val viewModel = WorkViewModel()
         viewModel.execUiIntent(WorkIntent.Wait)
-        awaitUiState { viewModel.uiState.log == listOf("esperando") }
+        awaitCondition { viewModel.uiState.log == listOf("esperando") }
 
         answer.complete(Unit)
         awaitIdle(viewModel)

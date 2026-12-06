@@ -2,7 +2,7 @@ plugins {
     id("kore.kmp-library")
 }
 
-description = "Kore: el soporte para testear un KoreViewModel (runKoreTest, awaitIdle, awaitUiState)"
+description = "Kore: el soporte para testear un KoreViewModel (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)"
 
 kotlin {
     // En JS, el módulo se llamaría `kore-kore-test`, el mismo nombre que el bundle de los tests de `:kore` (que

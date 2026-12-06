@@ -5,8 +5,8 @@ import com.gucodero.kore.handler.UiEffect
 import com.gucodero.kore.handler.UiIntent
 import com.gucodero.kore.handler.UiState
 import com.gucodero.kore.handler.UncaughtIntentErrors
+import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.awaitUiState
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -34,7 +34,7 @@ class KoreIntentBindingTest {
         viewModel.execUiIntent(EchoIntent.Ping)
         viewModel.execUiIntent(EchoIntent.Echo("hola"))
 
-        awaitUiState { viewModel.uiState.log.size == 2 }
+        awaitCondition { viewModel.uiState.log.size == 2 }
         assertEquals(setOf("ping", "hola"), viewModel.uiState.log.toSet())
     }
 
@@ -55,7 +55,7 @@ class KoreIntentBindingTest {
 
         viewModel.bindKoreIntents { intent -> dispatch(viewModel, intent) }
 
-        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        awaitCondition { viewModel.uiState.log.isNotEmpty() }
         assertEquals(listOf("temprano"), viewModel.uiState.log)
     }
 
@@ -74,7 +74,7 @@ class KoreIntentBindingTest {
         assertFailsWith<IllegalStateException> { viewModel.initialize(backgroundScope) { stolen += it } }
         viewModel.execUiIntent(EchoIntent.Echo("sigue"))
 
-        awaitUiState { viewModel.uiState.log.isNotEmpty() }
+        awaitCondition { viewModel.uiState.log.isNotEmpty() }
         assertEquals(listOf("sigue"), viewModel.uiState.log)
         assertEquals(emptyList(), stolen)
     }

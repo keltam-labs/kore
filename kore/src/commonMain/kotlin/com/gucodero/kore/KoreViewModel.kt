@@ -137,7 +137,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
 
     /**
      * El scope del ViewModel. Es también el `viewModelScope` de androidx (se lo pasa a `ViewModel(scope)`), así que
-     * la extensión `androidx.lifecycle.viewModelScope` devuelve este mismo scope fuera de la clase.
+     * la extensión `androidx.lifecycle.viewModelScope` devuelve fuera de la clase un scope con este mismo contexto: el
+     * mismo `Job` y el mismo dispatcher.
      *
      * Corre en el `main` del [DispatcherProvider] con el que se construyó el ViewModel ([KoreDispatchers.provider]),
      * no en `Dispatchers.Main`: lo que se lanza en él (los substates temporizados, `singleJobHandler()`) corre en el
