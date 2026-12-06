@@ -40,8 +40,8 @@ internal data class ProvidedInstance(val name: String?, val origin: String)
  *
  * - En una feature, [checkFeature] solo revisa lo propio. Lo que sus `@Api` piden y la feature no declara no es un
  *   error: va a su manifiesto ([requirementsOf]) y lo valida la app.
- * - En la app, [checkApp] junta lo de la app con el manifiesto de cada `@KoreModule` listado: una `@Api` puede usar una
- *   instancia declarada en cualquiera de ellos, y ningún nombre puede repetirse.
+ * - En la app, [checkApp] reúne sus registros y los de las dependencias que aparecen en pistas o manifiestos. Una
+ *   `@Api` puede usar una instancia de cualquier módulo cargado, y ningún nombre puede repetirse.
  */
 internal object KtorfitWiring {
 
@@ -53,7 +53,7 @@ internal object KtorfitWiring {
         data class MultipleDefaults(val origins: List<String>) : Problem
 
         /** Una `@Api` pide una instancia que no existe; [module] es la feature que la pide, o `null` si es de la app. */
-        data class MissingInstance(val requirement: KtorfitRequirement, val module: ClassName?) : Problem
+        data class MissingInstance(val requirement: KtorfitRequirement, val module: String?) : Problem
     }
 
     /** Lo propio de una feature: instancias repetidas. Lo que falte lo valida la app. */
@@ -68,22 +68,31 @@ internal object KtorfitWiring {
     }
 
     /** La app: sus instancias y las de cada feature son un solo conjunto, y cada `@Api` tiene que encontrar la suya. */
-    fun checkApp(instances: List<ProvidedInstance>, apis: List<ApiSpec>, manifests: List<KoreManifestSpec>): List<Problem> {
-        val provided = instances + manifests.flatMap { manifest ->
+    fun checkApp(
+        instances: List<ProvidedInstance>,
+        apis: List<ApiSpec>,
+        manifests: List<KoreManifestSpec>,
+        hints: List<ModuleHint> = emptyList(),
+    ): List<Problem> {
+        val provided = instances + hints.flatMap { it.provided }.distinct() + manifests.flatMap { manifest ->
             manifest.ktorfit?.provided.orEmpty().map { ProvidedInstance(it, manifest.module.canonicalName) }
         }
-        val problems = duplicates(provided).toMutableList()
+        val required = requirementsOf(instances, apis).map { RequiredInstance(it, null) } +
+            hints.flatMap { it.required }.distinct() +
+            manifests.sortedBy { it.module.canonicalName }.flatMap { manifest ->
+                manifest.ktorfit?.required.orEmpty().sortedBy { it.api }.map {
+                    RequiredInstance(it, manifest.module.canonicalName)
+                }
+            }
+        return checkApp(provided, required)
+    }
+
+    /** Valida registros ya reunidos, también cuando vienen de pistas de varias dependencias. */
+    private fun checkApp(provided: List<ProvidedInstance>, required: List<RequiredInstance>): List<Problem> {
         val available = provided.map { it.name }.toSet()
-        apis.filter { it.ktorfit !in available }
-            .sortedBy { it.api.canonicalName }
-            .forEach { problems += Problem.MissingInstance(KtorfitRequirement(it.api.canonicalName, it.ktorfit), module = null) }
-        manifests.sortedBy { it.module.canonicalName }.forEach { manifest ->
-            manifest.ktorfit?.required.orEmpty()
-                .filter { it.name !in available }
-                .sortedBy { it.api }
-                .forEach { problems += Problem.MissingInstance(it, module = manifest.module) }
+        return duplicates(provided) + required.filter { it.requirement.name !in available }.map {
+            Problem.MissingInstance(it.requirement, it.origin)
         }
-        return problems
     }
 
     private fun duplicates(instances: List<ProvidedInstance>): List<Problem> {

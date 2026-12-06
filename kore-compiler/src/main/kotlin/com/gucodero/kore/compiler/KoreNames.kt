@@ -12,6 +12,9 @@ internal object KoreNames {
     private const val KORE_PACKAGE = "com.gucodero.kore"
 
     const val KORE = "$KORE_PACKAGE.Kore"
+    const val GENERATED_PACKAGE = "$KORE_PACKAGE.generated"
+    val MODULE_HINT = ClassName(KORE_PACKAGE, "KoreModuleHint")
+
     const val KORE_MODULE = "$KORE_PACKAGE.KoreModule"
     const val KORE_MODEL = "$KORE_PACKAGE.KoreModel"
     const val ACTION = "$KORE_PACKAGE.Action"

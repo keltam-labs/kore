@@ -104,12 +104,13 @@ class LayersProcessorTest {
                 annotation class CacheDS
                 """,
             ),
+            options = mapOf("kore.moduleId" to ":data-source-annotations"),
         )
         assertEquals(ExitCode.OK, library.exitCode, library.messages)
 
         val result = compile(feature("@lib.CacheDS class ProductCacheDS"), classpath = listOf(library.outputDirectory))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("ProductsKoreKoin.kt"), "factory { ProductCacheDS() }")
+        assertContains(result.generatedFiles().getValue("KoreModule_app_x002eproducts_x002eProductsKore.kt"), "factory { ProductCacheDS() }")
     }
 
     @Test
@@ -306,7 +307,10 @@ class LayersProcessorTest {
 
     @Test
     fun givenRegisteredFunctionWithOverloadInDependency_thenRejectsIt() {
-        val library = compile(SourceFile.kotlin("Library.kt", "package app.products\nfun create(): String = \"library\""))
+        val library = compile(
+            SourceFile.kotlin("Library.kt", "package app.products\nfun create(): String = \"library\""),
+            options = mapOf("kore.moduleId" to ":library"),
+        )
         assertEquals(ExitCode.OK, library.exitCode, library.messages)
 
         assertError(
@@ -368,11 +372,11 @@ class LayersProcessorTest {
         )
 
     @Test
-    fun givenNewClassAndFunctionWithoutEntryPoint_thenReportsBoth() {
+    fun givenNewClassAndFunctionWithoutEntryPoint_thenReportsMissingId() {
         val source = feature("@RemoteDS class ProductRemoteDS\n@Single fun create(): String = \"\"", entry = "")
         assertError("Este módulo Gradle usa Kore pero no tiene punto de entrada", source)
         val result = compile(source)
-        assertEquals(2, Regex("\\[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada").findAll(result.messages).count())
+        assertEquals(1, Regex("\\[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada").findAll(result.messages).count())
         assertTrue(result.generatedFiles().isEmpty())
     }
 

@@ -21,6 +21,7 @@ internal fun compile(
     vararg sources: SourceFile,
     classpath: List<File> = emptyList(),
     inheritClassPath: Boolean = true,
+    options: Map<String, String> = emptyMap(),
 ): JvmCompilationResult =
     KotlinCompilation().apply {
         this.sources = sources.toList()
@@ -29,7 +30,10 @@ internal fun compile(
         // kore está compilado para JVM 17: con el destino por defecto no se podrían insertar sus funciones inline.
         jvmTarget = "17"
         messageOutputStream = OutputStream.nullOutputStream()
-        configureKsp { symbolProcessorProviders += KoreProcessorProvider() }
+        configureKsp {
+            symbolProcessorProviders += KoreProcessorProvider()
+            processorOptions.putAll(options)
+        }
     }.compile()
 
 /** Que compilar [sources] falla con el error de Kore [expected]. */

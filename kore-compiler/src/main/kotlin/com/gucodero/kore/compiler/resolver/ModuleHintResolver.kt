@@ -1,0 +1,45 @@
+package com.gucodero.kore.compiler.resolver
+
+import com.google.devtools.ksp.KspExperimental
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.gucodero.kore.compiler.KoreNames
+import com.gucodero.kore.compiler.model.KtorfitRequirement
+import com.gucodero.kore.compiler.model.ModuleHint
+import com.gucodero.kore.compiler.model.ProvidedInstance
+import com.gucodero.kore.compiler.model.RequiredInstance
+import com.squareup.kotlinpoet.ksp.toClassName
+
+/** Lee las pistas compiladas que están en el classpath de este módulo. */
+internal object ModuleHintResolver {
+
+    @OptIn(KspExperimental::class)
+    fun discover(resolver: Resolver): List<ModuleHint> =
+        resolver.getDeclarationsFromPackage(KoreNames.GENERATED_PACKAGE)
+            .filterIsInstance<KSClassDeclaration>()
+            .filter { it.containingFile == null && it.classKind == ClassKind.OBJECT }
+            .mapNotNull(::read)
+            .sortedBy { it.id }
+            .toList()
+
+    private fun read(declaration: KSClassDeclaration): ModuleHint? {
+        val hint = declaration.findAnnotation(KoreNames.MODULE_HINT.canonicalName) ?: return null
+        val id = hint.argument("id") as? String ?: return null
+        val providedBy = hint.strings("providedBy")
+        val requiredFrom = hint.strings("requiredFrom")
+        val required = hint.strings("required")
+        return ModuleHint(
+            id = id,
+            type = declaration.toClassName(),
+            provided = hint.strings("provided").mapIndexed { index, name ->
+                ProvidedInstance(name.ifEmpty { null }, providedBy.getOrElse(index) { id })
+            },
+            required = hint.strings("requiredBy").zip(required).mapIndexed { index, (api, name) ->
+                RequiredInstance(KtorfitRequirement(api, name.ifEmpty { null }), requiredFrom.getOrElse(index) { id })
+            },
+            includes = hint.strings("includes"),
+            featureEntry = (hint.argument("featureEntry") as? String)?.ifEmpty { null },
+        )
+    }
+}

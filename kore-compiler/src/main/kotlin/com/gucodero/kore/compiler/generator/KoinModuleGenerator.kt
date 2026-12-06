@@ -4,8 +4,9 @@ import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
-import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
+import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
+import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.CodeBlock
@@ -16,42 +17,17 @@ import com.squareup.kotlinpoet.LIST
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.TypeSpec
 
-/**
- * Genera, en el paquete del punto de entrada, el módulo de Koin del módulo Gradle:
- *
- * ```kotlin
- * @file:OptIn(KoreInternalApi::class)
- *
- * private val sessionsKoreModule: Module = module {
- *     single<Ktorfit> { apiKtorfit(httpClient = get()) }                                   // @KtorfitInstance
- *     single<Ktorfit>(named("auth")) { authKtorfit(httpClient = get()) }                   // @KtorfitInstance(name = "auth")
- *     single<SessionApi> { get<Ktorfit>(named("auth")).createSessionApi() }                // @Api(ktorfit = "auth")
- *     single { SystemClock() } bind Clock::class                                        // @Single
- *     factory { SessionRemoteDS(api = get()) }                                          // @RemoteDS
- *     factory<SessionRepository> { SessionRepositoryImpl(remote = get()) }              // @Repository
- *     factory { LoadSessionUC(sessions = get()) }                                       // @UseCase
- *     viewModel {
- *         SessionViewModel(
- *             savedStateHandle = get(),
- *             sessions = get(),
- *         ).also { viewModel -> viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) } }
- *     }
- * }
- *
- * public val SessionsKore.koinModule: Module get() = sessionsKoreModule                       // @KoreModule
- * public val AppKore.koinModules: List<Module> get() = listOf(appKoreModule, SessionsKore().koinModule)  // @Kore
- * ```
- *
- * El archivo declara `@OptIn(KoreInternalApi::class)` porque `bindKoreIntents` lo pide con nivel `ERROR`.
- */
+/** Genera la pista, su módulo de Koin y las propiedades con las que el consumidor lo carga. */
 internal object KoinModuleGenerator {
 
     /** Cuántas definiciones van en cada `module { }` generado. */
     const val DEFINITIONS_PER_MODULE = 50
 
     fun generate(
-        entryPoint: EntryPointSpec,
+        hint: ModuleHint,
+        included: List<ModuleHint> = emptyList(),
         viewModels: List<ViewModelSpec>,
         ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
         apis: List<ApiSpec> = emptyList(),
@@ -60,9 +36,6 @@ internal object KoinModuleGenerator {
         repositories: List<DefinitionSpec> = emptyList(),
         useCases: List<DefinitionSpec> = emptyList(),
     ): FileSpec {
-        val entry = entryPoint.entry
-        val localName = entry.simpleNames.joinToString("").replaceFirstChar { it.lowercaseChar() } + "Module"
-
         val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map(::ktorfitDefinition) +
             apis.sortedBy { it.api.canonicalName }.map(::apiDefinition) +
             definitionsOf(generalDefinitions) +
@@ -78,31 +51,17 @@ internal object KoinModuleGenerator {
             emptyList()
         } else {
             chunks.mapIndexed { index, chunk ->
-                PropertySpec.builder("${localName}Part${index + 1}", KoreNames.KOIN_MODULE, KModifier.PRIVATE)
+                PropertySpec.builder("localModulePart${index + 1}", KoreNames.KOIN_MODULE, KModifier.PRIVATE)
                     .initializer(moduleOf(chunk))
                     .build()
             }
         }
-        val localModule = PropertySpec.builder(localName, KoreNames.KOIN_MODULE, KModifier.PRIVATE)
-            .initializer(if (parts.isEmpty()) moduleOf(chunks.firstOrNull().orEmpty()) else moduleIncluding(parts))
+        val includes = parts.map { CodeBlock.of("%N", it) } + included.map { moduleReference(it) }
+        val localModule = PropertySpec.builder("module", KoreNames.KOIN_MODULE, KModifier.PUBLIC)
+            .initializer(moduleOf(chunks.singleOrNull().orEmpty(), includes))
             .build()
 
-        val visibility = if (entryPoint.isPublic) KModifier.PUBLIC else KModifier.INTERNAL
-        val exported = when (entryPoint) {
-            is EntryPointSpec.Feature -> PropertySpec.builder("koinModule", KoreNames.KOIN_MODULE, visibility)
-                .receiver(entry)
-                .addKdoc("Generado por Kore: el módulo de Koin con los registros de este módulo Gradle.")
-                .getter(FunSpec.getterBuilder().addStatement("return %N", localModule).build())
-                .build()
-
-            is EntryPointSpec.App -> PropertySpec.builder("koinModules", LIST.parameterizedBy(KoreNames.KOIN_MODULE), visibility)
-                .receiver(entry)
-                .addKdoc("Generado por Kore: el módulo de Koin de este módulo Gradle y el de cada `@KoreModule` listado en `@Kore`.")
-                .getter(FunSpec.getterBuilder().addCode(appModules(localModule, entryPoint)).build())
-                .build()
-        }
-
-        return FileSpec.builder(entry.packageName, "${entry.simpleNames.joinToString("")}Koin")
+        return FileSpec.builder(hint.type)
             .addFileComment(GENERATED_FILE_COMMENT)
             .addAnnotation(
                 AnnotationSpec.builder(KoreNames.OPT_IN)
@@ -110,23 +69,59 @@ internal object KoinModuleGenerator {
                     .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
                     .build()
             )
-            .apply { parts.forEach(::addProperty) }
-            .addProperty(localModule)
-            .addProperty(exported)
+            .addType(
+                TypeSpec.objectBuilder(hint.type)
+                    .addAnnotation(hintAnnotation(hint))
+                    .apply { parts.forEach(::addProperty) }
+                    .addProperty(localModule)
+                    .build()
+            )
             .build()
     }
 
-    private fun moduleOf(definitions: List<CodeBlock>): CodeBlock =
-        if (definitions.isEmpty()) CodeBlock.of("%M {}", KoreNames.KOIN_MODULE_DSL) else CodeBlock.builder()
-            .beginControlFlow("%M", KoreNames.KOIN_MODULE_DSL)
-            .apply { definitions.forEach(::add) }
-            .endControlFlow()
+    fun export(entryPoint: EntryPointSpec?, appPackage: String?, hint: ModuleHint, included: List<ModuleHint>): FileSpec {
+        val entry = entryPoint?.entry
+        val visibility = if (entryPoint?.isPublic == false) KModifier.INTERNAL else KModifier.PUBLIC
+        val property = if (entryPoint is EntryPointSpec.Feature) {
+            PropertySpec.builder("koinModule", KoreNames.KOIN_MODULE, visibility)
+                .getter(FunSpec.getterBuilder().addStatement("return %L", moduleReference(hint)).build())
+        } else {
+            val name = if (entry == null) "koreModules" else "koinModules"
+            PropertySpec.builder(name, LIST.parameterizedBy(KoreNames.KOIN_MODULE), visibility)
+                .getter(FunSpec.getterBuilder().addCode(appModules(hint, entryPoint as? EntryPointSpec.App, included)).build())
+        }
+        if (entry != null) property.receiver(entry)
+        val packageName = entry?.packageName ?: requireNotNull(appPackage)
+        val fileName = entry?.simpleNames?.joinToString("")?.plus("Koin") ?: "KoreModules"
+        return FileSpec.builder(packageName, fileName)
+            .addFileComment(GENERATED_FILE_COMMENT)
+            .addProperty(property.build())
+            .build()
+    }
+
+    private fun hintAnnotation(hint: ModuleHint): AnnotationSpec =
+        AnnotationSpec.builder(KoreNames.MODULE_HINT)
+            .addMember("id = %S", hint.id)
+            .addMember("provided = %L", annotationArray(hint.provided.map { it.name.orEmpty() }))
+            .addMember("providedBy = %L", annotationArray(hint.provided.map { it.origin }))
+            .addMember("requiredBy = %L", annotationArray(hint.required.map { it.requirement.api }))
+            .addMember("required = %L", annotationArray(hint.required.map { it.requirement.name.orEmpty() }))
+            .addMember("requiredFrom = %L", annotationArray(hint.required.map { requireNotNull(it.origin) }))
+            .addMember("includes = %L", annotationArray(hint.includes))
+            .apply { hint.featureEntry?.let { addMember("featureEntry = %S", it) } }
             .build()
 
-    private fun moduleIncluding(parts: List<PropertySpec>): CodeBlock =
-        CodeBlock.builder()
+    private fun moduleReference(hint: ModuleHint): CodeBlock = CodeBlock.of("%T.module", hint.type)
+
+    private fun moduleOf(definitions: List<CodeBlock>, includes: List<CodeBlock> = emptyList()): CodeBlock =
+        if (definitions.isEmpty() && includes.isEmpty()) CodeBlock.of("%M {}", KoreNames.KOIN_MODULE_DSL) else CodeBlock.builder()
             .beginControlFlow("%M", KoreNames.KOIN_MODULE_DSL)
-            .addStatement("includes(${parts.joinToString { "%N" }})", *parts.toTypedArray())
+            .apply {
+                if (includes.isNotEmpty()) {
+                    addStatement("includes(${includes.joinToString { "%L" }})", *includes.toTypedArray())
+                }
+                definitions.forEach(::add)
+            }
             .endControlFlow()
             .build()
 
@@ -211,11 +206,12 @@ internal object KoinModuleGenerator {
             .build()
     }
 
-    private fun appModules(localModule: PropertySpec, app: EntryPointSpec.App): CodeBlock {
-        val builder = CodeBlock.builder().add("return listOf(\n").indent().add("%N,\n", localModule)
-        app.subModules.forEach { subModule ->
+    private fun appModules(hint: ModuleHint, app: EntryPointSpec.App?, included: List<ModuleHint>): CodeBlock {
+        val builder = CodeBlock.builder().add("return listOf(\n").indent().add("%L,\n", moduleReference(hint))
+        app?.subModules.orEmpty().forEach { subModule ->
             builder.add("%T().%M,\n", subModule, MemberName(subModule.packageName, "koinModule"))
         }
+        included.forEach { builder.add("%L,\n", moduleReference(it)) }
         return builder.unindent().add(")\n").build()
     }
 }

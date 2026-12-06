@@ -22,7 +22,7 @@ startKoin { modules(koreModules) }   // generado: la app y todas sus features
 | Fase | Estado |
 |---|---|
 | 0. La prueba de descubrimiento | Hecha: funciona en multiplataforma y en JVM (abajo) |
-| 1. El descubrimiento en el procesador | Pendiente |
+| 1. El descubrimiento en el procesador | Hecha (PR pendiente) |
 | 2. El plugin de Gradle | Pendiente |
 | 3. La demo multimódulo | Pendiente |
 | 4. La documentación y la `v0.3.0` | Pendiente |
@@ -49,28 +49,31 @@ cada módulo suma a su registro los módulos que encuentra, y la app recibe los 
 
 ### La pista de cada módulo
 
-Cada módulo Gradle que corre Kore genera, en `com.gucodero.kore.generated`, un `object` público con su módulo de
-Koin y una anotación con lo que la app necesita saber de él:
+Cada módulo Gradle con declaraciones de Kore, punto de entrada, `kore.moduleId` o `kore.app=true` genera, en
+`com.gucodero.kore.generated`, un `object` público con su módulo de Koin y una anotación con lo que la app necesita
+saber de él:
 
 ```kotlin
 // Generado en la feature :feature:notes
 @KoreModuleHint(
     id = ":feature:notes",
-    ktorfitProvided = […], ktorfitRequiredBy = […], ktorfitRequired = […],   // lo que hoy lleva el manifiesto
+    provided = […], requiredBy = […], required = […],   // lo que hoy lleva el manifiesto
+    includes = [":core:network"],
 )
-public object KoreModule_feature_notes {
-    public val module: Module = module { includes(notesLocalModule, KoreModule_core_network.module) }
+public object KoreModule__cfeature_cnotes {
+    public val module: Module = module { includes(notesLocalModule, KoreModule__ccore_cnetwork.module) }
 }
 ```
 
 - **El nombre sale del id del módulo**, que es único en el build: la ruta del proyecto Gradle (`:feature:notes` →
-  `KoreModule_feature_notes`). Lo pasa el plugin como argumento de KSP (`kore.moduleId`). Sin plugin, el id es el
-  nombre calificado del `@KoreModule`, como hoy.
+  `KoreModule__cfeature_cnotes`). Lo pasa el plugin como argumento de KSP (`kore.moduleId`). Sin plugin, el id es el
+  nombre calificado del `@KoreModule`, como hoy. La codificación conserva los alfanuméricos ASCII, escribe
+  `_` como `__`, `:` como `_c` y cualquier otra unidad UTF-16 como `_x` seguido de cuatro dígitos hexadecimales.
 - **`includes` de lo que encuentra.** El módulo de una feature incluye los de las features que ve en su classpath.
   Koin no carga dos veces el mismo `Module` (el `object` da siempre la misma instancia), así que una feature que
   llega por dos caminos se carga una vez.
-- **La anotación junta lo de Ktorfit** del módulo y de lo que incluye, para que la app valide las instancias de
-  Ktorfit de todo lo que carga, también lo indirecto. Reemplaza al manifiesto (`<Entrada>Manifest`) en el modo nuevo.
+- **La anotación junta lo de Ktorfit** del módulo y de lo que incluye, para que la app valide las instancias de Ktorfit
+  de todo lo que carga, también lo indirecto. Si hay un `@KoreModule`, `featureEntry` guarda su nombre calificado.
 - **El orden es fijo**: por id.
 
 ### La app
@@ -81,15 +84,36 @@ public object KoreModule_feature_notes {
   `AppKore.koinModules`. Sin `@Kore`, es un `val` de primer nivel en el paquete del argumento `kore.package` (el
   plugin pasa el `namespace` de Android o el `group` del proyecto).
 - **Excluir:** `kore { exclude(":feature:x") }` pasa `kore.exclude`, y la app no carga ese módulo (ni lo valida). Un
-  id que no existe es un error.
+  id se reconoce si aparece en una pista visible o en sus inclusiones. Las clases de las pistas excluidas
+  siguen en el classpath y participan en la comprobación de conflictos.
 - **Valida como hoy**: cada `@Api` con su instancia de Ktorfit, sin nombres repetidos; ahora sobre todo lo que carga.
 
 ### Compatibilidad
 
 - `@KoreModule` y `@Kore(modules = …)` siguen funcionando igual en la `0.3.0`, con un aviso de obsoletas. Si `@Kore`
-  lista `modules`, la app usa esa lista y no descubre: un proyecto se pasa al modo nuevo cuando quiere.
+  lista `modules`, la app carga esas entradas y valida sus pistas, con las inclusiones y el id de origen de cada
+  registro de Ktorfit. Si una entrada corresponde a una feature compilada con una versión anterior sin pista, lee
+  su manifiesto.
 - `fixtures/` queda con el modo viejo, para que el CI pruebe la compatibilidad; la demo usa el nuevo.
 - Se quitan en una versión posterior, anotado en el CHANGELOG.
+
+### Detalles de la fase 1
+
+- Una app también publica una pista para usar un solo módulo de Koin generado por proyecto. Sin
+  `kore.moduleId`, una app con `@Kore` usa el nombre calificado de la clase y una app sin anotación usa
+  `kore.package`. La propiedad de esta última es `val koreModules: List<Module>`. La lista empieza
+  por el módulo de la app y sigue con las pistas ordenadas por id.
+- La pista registra los ids incluidos directa e indirectamente. Los arrays `providedBy` y `requiredFrom`
+  preservan el id original de cada registro de Ktorfit. Un registro que llega por dos rutas se valida
+  una sola vez. Los datos son cadenas y viven en `kore`.
+- `kore.exclude` se aplica al descubrimiento, también en una feature. Para quitar una feature que otra
+  pista ya incluye, hay que excluir también esa otra pista o recompilarla sin la dependencia. El
+  procesador informa el conflicto porque Koin carga las inclusiones del `Module` compartido.
+- En modo explícito la pista de la app describe solo su propio módulo. Una feature con `@KoreModule` conserva el
+  manifiesto y el getter histórico, que devuelve el mismo `Module` que la pista.
+- Un módulo con declaraciones de Kore y sin punto de entrada necesita `kore.moduleId`. Sin declaraciones,
+  punto de entrada ni opciones de módulo o app, no se genera nada. Un id o nombre de clase repetido entre
+  las pistas visibles y la propia se reporta como conflicto.
 
 ### El plugin de Gradle
 
@@ -139,7 +163,5 @@ Cada fase es una rama y un PR a `main`.
 
 ## Pendiente de decidir
 
-- **El nombre del `val` de la app** sin `@Kore`: `koreModules` en el paquete de la app, como arriba, o una función
-  `koreModules()`.
 - **Si el plugin infiere `app()`** por `com.android.application` y `application`, o se pide siempre explícito.
 - **Cuándo se quitan** `@KoreModule` y `@Kore(modules = …)`: en la `0.4.0` o antes de la `1.0`.

@@ -18,13 +18,16 @@ import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitWiring
+import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ProvidedInstance
+import com.gucodero.kore.compiler.model.RequiredInstance
 import com.gucodero.kore.compiler.resolver.DataSourceResolver
 import com.gucodero.kore.compiler.resolver.DefinitionResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
 import com.gucodero.kore.compiler.resolver.KtorfitResolver
 import com.gucodero.kore.compiler.resolver.ManifestLookup
 import com.gucodero.kore.compiler.resolver.ManifestResolver
+import com.gucodero.kore.compiler.resolver.ModuleHintResolver
 import com.gucodero.kore.compiler.resolver.RegistrationKey
 import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
@@ -43,27 +46,11 @@ import com.gucodero.kore.compiler.resolver.sourceClasses
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ksp.writeTo
 
-/**
- * El procesador de Kore. En cada módulo Gradle:
- *
- * 1. Busca su punto de entrada: `@Kore` (la app) o `@KoreModule` (una feature).
- * 2. Valida cada `@KoreModel` y sus `@Action`, y genera la función que despacha sus intents
- *    (`dispatch<ViewModel>Intent`).
- * 3. Valida las `@KtorfitInstance` y las `@Api` de `kore-ktorfit`, si el módulo las usa.
- * 4. Valida los casos de uso, repositorios, fuentes de datos y definiciones `@Single` y `@Factory`, y genera el
- *    módulo de Koin con todos los registros. Publica `<Entrada>.koinModule` en una feature o
- *    `<Entrada>.koinModules` en la app, con el de cada `@KoreModule` que lista.
- * 5. En una feature genera su manifiesto (`<Entrada>Manifest`), con sus instancias de Ktorfit si las usa. En la app
- *    comprueba que cada `@KoreModule` listado tenga el suyo, es decir, que su módulo Gradle sea una dependencia y corra
- *    Kore, y valida las instancias de Ktorfit de todos juntos.
- *
- * Si algo no valida no genera nada: los errores ya dicen qué arreglar, y código a medias solo sumaría errores de
- * compilación confusos. Corre una sola vez: el código generado no lleva anotaciones de Kore, así que las rondas
- * siguientes no tienen nada nuevo.
- */
+/** Valida los registros locales y las dependencias, y genera el despacho, el módulo de Koin y sus exportaciones. */
 internal class KoreProcessor(
     private val codeGenerator: CodeGenerator,
     logger: KSPLogger,
+    private val options: Map<String, String>,
 ) : SymbolProcessor {
 
     private val logger = TrackingLogger(logger)
@@ -75,6 +62,7 @@ internal class KoreProcessor(
 
         val entryPoint = EntryPointResolver.resolve(resolver, logger)
         val entryPointInvalid = logger.hasErrors
+        val entry = entryPoint?.spec
         val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
         val useCaseDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.USE_CASE).filterIsInstance<KSClassDeclaration>().toList()
         val repositoryDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.REPOSITORY).filterIsInstance<KSClassDeclaration>().toList()
@@ -94,14 +82,6 @@ internal class KoreProcessor(
             declaration.reportRegistrationConflicts(declaration.registrationAnnotations(), logger)
         }
 
-        if (entryPoint == null && !entryPointInvalid) {
-            annotated.forEach {
-                logger.error(
-                    "Este módulo Gradle usa Kore pero no tiene punto de entrada: agrega una clase con @Kore (la app) o @KoreModule (una feature)",
-                    it,
-                )
-            }
-        }
         val actionFunctions = resolver.getSymbolsWithAnnotation(KoreNames.ACTION).filterIsInstance<KSFunctionDeclaration>().toList().preferActualDeclarations()
         reportOrphanActions(actionFunctions)
 
@@ -137,30 +117,92 @@ internal class KoreProcessor(
             RegistrationKey(KoreNames.KTORFIT.canonicalName, it.spec.name) to it.declaration
         }
         reportRegistrationDuplicates(registrations, ktorfitRegistrations, logger)
-        if (entryPoint == null) return emptyList()
+        val appOption = options["kore.app"]
+        if (appOption != null && appOption != "true" && appOption != "false") {
+            logger.error("kore.app solo acepta true o false", entryPoint?.declaration)
+        }
+        if (appOption == "false" && entry is EntryPointSpec.App) {
+            logger.error("kore.app=false no admite un punto de entrada @Kore", entryPoint.declaration)
+        }
+        val isApp = entry is EntryPointSpec.App || appOption == "true"
+        if (isApp && entry is EntryPointSpec.Feature) {
+            logger.error("kore.app=true no admite un punto de entrada @KoreModule", entryPoint.declaration)
+        }
+        val appPackage = options["kore.package"]?.takeIf { it.isNotBlank() }
+        if (!entryPointInvalid && isApp && entry == null && appPackage == null) {
+            logger.error("Una app sin @Kore necesita kore.package para generar koreModules", null)
+        }
+        val id = options["kore.moduleId"] ?: entry?.entry?.canonicalName ?: appPackage?.takeIf { isApp }
+        val koreDeclaration = annotated.firstOrNull() ?: actionFunctions.firstOrNull()
+            ?: resolver.getSymbolsWithAnnotation(KoreNames.API).firstOrNull()
+        if (id == null && !entryPointInvalid && !isApp && koreDeclaration != null) {
+            logger.error(
+                "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
+                    "(lo hace el plugin com.gucodero.kore) o declara @KoreModule",
+                koreDeclaration,
+            )
+        } else if (id?.isBlank() == true) {
+            logger.error("kore.moduleId no puede estar vacío", entryPoint?.declaration)
+        }
+
+        val explicitApp = (entry as? EntryPointSpec.App)?.takeIf { it.subModules.isNotEmpty() }
+        if (explicitApp != null) {
+            logger.warn("[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features", entryPoint.declaration)
+        } else if (entry is EntryPointSpec.Feature) {
+            logger.warn("[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo", entryPoint.declaration)
+        }
 
         val provided = instances.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
+        val apiSpecs = apis.map { it.spec }
+        val localRequired = KtorfitWiring.requirementsOf(provided, apiSpecs)
+        val manifest = (entry as? EntryPointSpec.Feature)?.let { feature ->
+            val ktorfit = if (instances.isEmpty() && apis.isEmpty()) null
+            else KtorfitManifestSpec(provided.map { it.name }, localRequired)
+            KoreManifestSpec(feature.entry, ktorfit)
+        }
 
-        val manifest = when (val spec = entryPoint.spec) {
-            is EntryPointSpec.App -> {
-                val manifests = spec.subModules.mapNotNull { module -> featureManifest(resolver, module, entryPoint) }
-                if (!logger.hasErrors) {
-                    report(KtorfitWiring.checkApp(provided, apis.map { it.spec }, manifests), entryPoint, instances, apis)
+        val node = entryPoint?.declaration
+        if (!isApp) report(KtorfitWiring.checkFeature(provided), node, instances, apis)
+        if (logger.hasErrors || id == null) return emptyList()
+
+        val type = ModuleHint.typeOf(id)
+        val visibleHints = ModuleHintResolver.discover(resolver)
+        reportHintConflicts(visibleHints, id, type, node)
+        if (logger.hasErrors) return emptyList()
+
+        val included = if (explicitApp == null) discover(visibleHints, node) else emptyList()
+        val hint = ModuleHint(
+            id = id,
+            type = type,
+            featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
+            provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
+            required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
+            includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
+        )
+        if (explicitApp != null) {
+            val resolvedApp = requireNotNull(entryPoint)
+            val hintsByEntry = visibleHints.groupBy { it.featureEntry }
+            val explicitHints = mutableListOf<ModuleHint>()
+            val manifests = explicitApp.subModules.mapNotNull { module ->
+                val matching = hintsByEntry[module.canonicalName].orEmpty()
+                when (matching.size) {
+                    0 -> featureManifest(resolver, module, resolvedApp)
+                    1 -> {
+                        explicitHints += matching.single()
+                        null
+                    }
+                    else -> {
+                        val ids = matching.joinToString { it.id }
+                        logger.error("@Kore lista ${module.canonicalName}, pero varias pistas lo declaran: $ids", node)
+                        null
+                    }
                 }
-                null
             }
-            is EntryPointSpec.Feature -> {
-                report(KtorfitWiring.checkFeature(provided), entryPoint, instances, apis)
-                val ktorfit = if (instances.isEmpty() && apis.isEmpty()) {
-                    null
-                } else {
-                    KtorfitManifestSpec(
-                        provided = instances.map { it.spec.name },
-                        required = KtorfitWiring.requirementsOf(provided, apis.map { it.spec }),
-                    )
-                }
-                KoreManifestSpec(module = spec.entry, ktorfit = ktorfit)
+            if (!logger.hasErrors) {
+                report(KtorfitWiring.checkApp(provided, apiSpecs, manifests, explicitHints), node, instances, apis)
             }
+        } else if (isApp && !logger.hasErrors) {
+            report(KtorfitWiring.checkApp(provided, apiSpecs, emptyList(), included), node, instances, apis, localId = id)
         }
 
         if (logger.hasErrors) return emptyList()
@@ -171,15 +213,17 @@ internal class KoreProcessor(
         }
 
         val sources: List<KSFile> = (
-            listOfNotNull(entryPoint.declaration.containingFile) +
+            listOfNotNull(entryPoint?.declaration?.containingFile) +
                 viewModels.flatMap { it.files } +
                 instances.mapNotNull { it.declaration.containingFile } +
                 apis.mapNotNull { it.declaration.containingFile } +
                 (useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys)
                     .mapNotNull { it.containingFile }
             ).distinct()
+        val dependencies = Dependencies(aggregating = true, *sources.toTypedArray())
         KoinModuleGenerator.generate(
-            entryPoint = entryPoint.spec,
+            hint = hint,
+            included = included,
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
             apis = apis.map { it.spec },
@@ -187,7 +231,10 @@ internal class KoreProcessor(
             dataSources = sourcesOfData.map { it.spec },
             repositories = repositories.map { it.spec },
             useCases = useCases.map { it.spec },
-        ).writeTo(codeGenerator, Dependencies(aggregating = true, *sources.toTypedArray()))
+        ).writeTo(codeGenerator, dependencies)
+        if (entry != null || isApp) {
+            KoinModuleGenerator.export(entry, appPackage, hint, included).writeTo(codeGenerator, dependencies)
+        }
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +
                 instances.mapNotNull { it.declaration.containingFile } +
@@ -197,6 +244,38 @@ internal class KoreProcessor(
         }
 
         return emptyList()
+    }
+
+    private fun reportHintConflicts(hints: List<ModuleHint>, id: String, type: ClassName, node: KSNode?) {
+        // Las pistas excluidas siguen en el classpath y también pueden chocar con otras clases generadas.
+        hints.groupBy { it.id }.filterValues { it.size > 1 }.forEach { (duplicateId, matches) ->
+            logger.error("Varias pistas tienen el mismo id '$duplicateId': ${matches.joinToString { it.type.canonicalName }}", node)
+        }
+        hints.groupBy { it.type }.filterValues { it.size > 1 }.forEach { (duplicateType, matches) ->
+            logger.error("Varias pistas tienen el mismo nombre de clase ${duplicateType.canonicalName}: ${matches.joinToString { it.id }}", node)
+        }
+        hints.filter { it.id == id || it.type == type || id in it.includes }.forEach {
+            logger.error("kore.moduleId '$id' entra en conflicto con la pista de '${it.id}' (${it.type.canonicalName})", node)
+        }
+    }
+
+    private fun discover(hints: List<ModuleHint>, node: KSNode?): List<ModuleHint> {
+        val excluded = options["kore.exclude"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val known = hints.flatMap { listOf(it.id) + it.includes }.toSet()
+        val included = hints.filterNot { it.id in excluded }
+        excluded.sorted().forEach { id ->
+            val includers = included.filter { id in it.includes }
+            if (id !in known) {
+                logger.error("kore.exclude lista $id, pero no se encontró su pista", node)
+            } else if (includers.isNotEmpty()) {
+                logger.error(
+                    "kore.exclude no puede quitar $id mientras se incluya ${includers.joinToString { it.id }}: " +
+                        "cada una de esas pistas incluye $id",
+                    node,
+                )
+            }
+        }
+        return included
     }
 
     /** El manifiesto de una feature que lista la app, o null (y el error) si no se puede leer. */
@@ -228,9 +307,10 @@ internal class KoreProcessor(
      */
     private fun report(
         problems: List<KtorfitWiring.Problem>,
-        entryPoint: ResolvedEntryPoint,
+        entryPoint: KSNode?,
         instances: List<ResolvedKtorfitInstance>,
         apis: List<ResolvedApi>,
+        localId: String? = null,
     ) {
         problems.forEach { problem ->
             when (problem) {
@@ -246,7 +326,7 @@ internal class KoreProcessor(
                 is KtorfitWiring.Problem.MissingInstance -> {
                     val requirement = problem.requirement
                     val instance = requirement.name?.let { "la instancia de Ktorfit \"$it\"" } ?: "la instancia de Ktorfit por defecto"
-                    val from = problem.module?.let { " (de ${it.canonicalName})" }.orEmpty()
+                    val from = (problem.module ?: localId)?.let { " (de $it)" }.orEmpty()
                     val message = "@Api ${requirement.api}$from pide $instance, pero ni la app ni sus features la declaran " +
                         "con @KtorfitInstance"
                     val node = if (problem.module == null) {
@@ -254,16 +334,21 @@ internal class KoreProcessor(
                     } else {
                         null
                     }
-                    logger.error(message, node ?: entryPoint.declaration)
+                    logger.error(message, node ?: entryPoint)
                 }
             }
         }
     }
 
     /** Las `@KtorfitInstance` de este módulo entre [origins]; si todas son de features, el punto de entrada. */
-    private fun nodesOf(origins: List<String>, instances: List<ResolvedKtorfitInstance>, entryPoint: ResolvedEntryPoint): List<KSNode> =
-        instances.filter { it.spec.function.canonicalName in origins }.map { it.declaration }
-            .ifEmpty { listOf(entryPoint.declaration) }
+    private fun nodesOf(
+        origins: List<String>,
+        instances: List<ResolvedKtorfitInstance>,
+        entryPoint: KSNode?,
+    ): List<KSNode?> =
+        instances.filter { it.spec.function.canonicalName in origins }
+            .map { it.declaration }
+            .ifEmpty { listOf(entryPoint) }
 
     /** Una `@Action` fuera de un `@KoreModel` no la llamaría nadie. */
     private fun reportOrphanActions(functions: List<KSFunctionDeclaration>) {

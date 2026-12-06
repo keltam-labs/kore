@@ -59,7 +59,7 @@ class KtorfitProcessorTest {
         )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val koin = result.generatedFiles().getValue("NotesKoreKoin.kt")
+        val koin = result.generatedFiles().getValue("KoreModule_app_x002enotes_x002eNotesKore.kt")
         assertContains(koin, "single<Ktorfit> { apiKtorfit() }")
         assertContains(koin, "single<Ktorfit>(named(\"auth\")) { authKtorfit(")
         assertContains(koin, "single<SessionApi> { get<Ktorfit>(named(\"auth\")).createSessionApi() }")
@@ -109,6 +109,7 @@ class KtorfitProcessorTest {
                 annotation class AuthApi
                 """,
             ),
+            options = mapOf("kore.moduleId" to ":auth-annotations"),
         )
         assertEquals(ExitCode.OK, library.exitCode, library.messages)
 
@@ -118,7 +119,7 @@ class KtorfitProcessorTest {
         )
 
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        assertContains(feature.generatedFiles().getValue("NotesKoreKoin.kt"), "get<Ktorfit>(named(\"auth\")).createSessionApi()")
+        assertContains(feature.generatedFiles().getValue("KoreModule_app_x002enotes_x002eNotesKore.kt"), "get<Ktorfit>(named(\"auth\")).createSessionApi()")
         assertContains(feature.generatedFiles().getValue("NotesKoreManifest.kt"), "required = [\"auth\"]")
     }
 
@@ -153,11 +154,36 @@ class KtorfitProcessorTest {
     }
 
     @Test
-    fun givenFeatureUsingKoreKtorfit_whenAppLacksIt_thenAsksToAddIt() {
-        val feature = compile(notesFeature(body = "@Api interface NotesApi : Remote\n${createFunction("NotesApi")}"))
+    fun givenFeatureWithOnlyLegacyManifest_whenAppLacksKoreKtorfit_thenAsksToAddIt() {
+        val feature = compile(
+            SourceFile.kotlin(
+                "Legacy.kt",
+                """
+                package app.notes
+
+                import com.gucodero.kore.KoreManifest
+                import com.gucodero.kore.ktorfit.KtorfitManifest
+                import org.koin.dsl.module
+
+                class NotesKore
+                val NotesKore.koinModule get() = module {}
+
+                @KoreManifest
+                @KtorfitManifest(requiredBy = ["app.notes.NotesApi"], required = [""])
+                class NotesKoreManifest
+                """,
+            ),
+        )
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
         val withoutKtorfit = System.getProperty("java.class.path").split(File.pathSeparator)
             .filterNot { "ktorfit" in it.substringAfterLast(File.separator) || "kore-ktorfit" in it }
             .map(::File)
+
+        assertError(
+            "@Api app.notes.NotesApi (de app.notes.NotesKore) pide la instancia de Ktorfit por defecto",
+            app(""),
+            classpath = listOf(feature.outputDirectory),
+        )
 
         val app = compile(app("", imports = ""), classpath = withoutKtorfit + feature.outputDirectory, inheritClassPath = false)
 
@@ -168,7 +194,7 @@ class KtorfitProcessorTest {
     @Test
     fun givenAppApiWithoutDefaultInstance_whenProcessed_thenReportsItOnTheApi() =
         assertError(
-            "@Api app.AppApi pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance",
+            "@Api app.AppApi (de app.AppKore) pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance",
             app("@Api interface AppApi\nfun Ktorfit.createAppApi(): AppApi = object : AppApi {}", modules = ""),
         )
 

@@ -29,9 +29,9 @@ internal object ManifestGenerator {
                 manifest.ktorfit?.let { ktorfit ->
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.KTORFIT_MANIFEST_CLASS)
-                            .addMember("provided = %L", arrayOf(ktorfit.provided.map { it.orEmpty() }))
-                            .addMember("requiredBy = %L", arrayOf(ktorfit.required.map { it.api }))
-                            .addMember("required = %L", arrayOf(ktorfit.required.map { it.name.orEmpty() }))
+                            .addMember("provided = %L", annotationArray(ktorfit.provided.map { it.orEmpty() }))
+                            .addMember("requiredBy = %L", annotationArray(ktorfit.required.map { it.api }))
+                            .addMember("required = %L", annotationArray(ktorfit.required.map { it.name.orEmpty() }))
                             .build()
                     )
                 }
@@ -42,11 +42,11 @@ internal object ManifestGenerator {
             .addType(type)
             .build()
     }
-
-    private fun arrayOf(values: List<String>): CodeBlock =
-        CodeBlock.builder()
-            .add("[")
-            .apply { values.forEachIndexed { index, value -> add(if (index == 0) "%S" else ", %S", value) } }
-            .add("]")
-            .build()
 }
+
+internal fun annotationArray(values: List<String>): CodeBlock =
+    CodeBlock.builder()
+        .add("[")
+        .apply { values.forEachIndexed { index, value -> add(if (index == 0) "%S" else ", %S", value) } }
+        .add("]")
+        .build()

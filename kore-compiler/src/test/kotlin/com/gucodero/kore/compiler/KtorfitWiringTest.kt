@@ -85,7 +85,7 @@ class KtorfitWiringTest {
 
         val problems = KtorfitWiring.checkApp(listOf(defaultInstance), emptyList(), listOf(manifest))
 
-        assertEquals(listOf<Problem>(Problem.MissingInstance(requirement, manifest.module)), problems)
+        assertEquals(listOf<Problem>(Problem.MissingInstance(requirement, manifest.module.canonicalName)), problems)
     }
 
     @Test
