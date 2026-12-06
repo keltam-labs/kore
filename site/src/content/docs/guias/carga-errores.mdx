@@ -5,32 +5,26 @@ description: 'Muestra el progreso, conserva datos al recargar y distingue fallos
 
 ## La carga de la pantalla
 
-`isLoading` es un indicador del ViewModel. En Compose se observa con `isLoading()`. La pantalla de notas
-muestra una barra de progreso. Cada carga recibe un identificador al empezar. Si se solapan dos cargas,
-solo la más reciente puede publicar su resultado y apagar el indicador en `finally`. La lectura sigue
-dentro del intent, así que `awaitIdle()` espera a que termine. Para cargas independientes, conserva un
-recurso por sección.
+`Initialization` y `Reload` llaman a la misma acción. `isLoading` activa el indicador de Compose
+y la acción admite una petición a la vez. `finally` apaga el indicador cuando termina la petición. La carga queda dentro del intent, así que
+`awaitIdle()` espera a que termine.
 
-```kotlin title="NotesViewModel.kt"
-private var latestLoad = 0L
-
+```kotlin
 @Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
 suspend fun load() {
-    val loadId = ++latestLoad
-    setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
+    if (isLoading) return
+
     isLoading = true
+    setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
     try {
         val loaded = repository.notes()
-        currentCoroutineContext().ensureActive()
-        if (loadId == latestLoad) setUiState { copy(notes = successResource(loaded)) }
-    } catch (e: Exception) {
-        if (e is CancellationException && e !is TimeoutCancellationException) throw e
-        currentCoroutineContext().ensureActive()
-        if (loadId == latestLoad) {
-            setUiState { copy(notes = errorResource(error = "No se pudieron cargar las notas", cause = e)) }
-        }
+        setUiState { copy(notes = successResource(loaded)) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        setUiState { copy(notes = errorResource(error = "No se pudieron cargar las notas", cause = error)) }
     } finally {
-        if (loadId == latestLoad) isLoading = false
+        isLoading = false
     }
 }
 ```
@@ -45,17 +39,26 @@ suspend fun load() {
 | `Success(data)` | Los datos cargados, incluida una lista vacía si corresponde. |
 | `Error(data, error, cause)` | Un mensaje de fallo, con datos previos y causa opcionales. |
 
-`toLoadMoreOrLoading()` conserva datos si están disponibles. El ejemplo reemplaza el recurso con
-`errorResource` sin datos si falla la lectura. `LoadFailed` se deriva de ese estado y dibuja el botón
-«Reintentar», que envía `Reload`. Al empezar una nueva carga, el recurso cambia y el aviso se cierra.
+`toLoadMoreOrLoading()` muestra los datos disponibles durante la carga. Cuando el recurso contiene un
+error, muestra el mensaje y ofrece el reintento dentro de `Stateful`.
+
+```kotlin
+val state by uiState()
+val loading by isLoading()
+if (loading) LinearProgressIndicator()
+
+val failure = state.notes as? ResourceState.Error
+if (failure != null) {
+    Text(failure.error)
+    Button(onClick = { execUiIntent(NotesUiIntent.Reload) }) { Text("Reintentar") }
+}
+```
 
 ## Errores que escapan de la acción
 
 Kore reporta esos errores a `UncaughtIntentErrors` y sigue atendiendo intents. Por defecto imprime su traza.
 `UncaughtIntentErrors.install { … }` instala un receptor global, y `uninstall()` lo retira.
-Una cancelación del intent se propaga sin reporte. Si vence un `withTimeout` dentro de una acción y su
-corrutina sigue activa, Kore reporta la excepción si escapa de la acción. `load()` convierte ese vencimiento
-en un error recuperable. `ensureActive()` propaga la cancelación del intent antes de publicar el resultado.
+Una cancelación del intent se propaga sin reporte.
 
 Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt).
 

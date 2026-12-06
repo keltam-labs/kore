@@ -31,16 +31,13 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
    }
    ```
 
-3. Llama a `startKore()` para cargar los módulos generados. La demo agrega el módulo del servidor simulado
-   antes de abrir la ventana:
+3. Llama a `startKore()` para cargar los módulos generados.
 
-   ```kotlin title="Main.kt"
-   startKore { modules(serverModule(FakeServer())) }
+   ```kotlin
+   startKore()
    ```
 
 </Steps>
-
-En la demo, `serverModule` aporta el `HttpClientEngine` que consume el `HttpClient` registrado por Kore.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
@@ -62,4 +59,4 @@ El filtro afecta los módulos de Koin que se cargan y su validación de Ktorfit.
 
 Fuentes en [la demo Desktop](https://github.com/gucodero/kore/blob/main/samples/desktop/README.md) y [El procesador](https://github.com/gucodero/kore/blob/main/doc/procesador.md).
 
-Consulta las [opciones del plugin](/kore/referencia/plugin/) o sigue la [migración](/kore/guias/migracion/).
+Consulta las [opciones del plugin](/kore/referencia/plugin/).

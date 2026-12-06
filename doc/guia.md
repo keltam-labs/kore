@@ -1,8 +1,8 @@
 # Usar Kore
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
-registro en Koin, las capas y las APIs de Ktorfit. Cada paso tiene su ejemplo en la app de
-[`samples/desktop`](../samples/desktop/README.md), que compila y corre en el CI. La configuración de Gradle está en
+registro en Koin, las capas y las APIs de Ktorfit. La app de
+[`samples/desktop`](../samples/desktop/README.md) reúne estas piezas y corre en el CI. La configuración de Gradle está en
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
@@ -166,13 +166,10 @@ Llama a la sobrecarga sin argumentos si solo necesitas los módulos generados.
 
 ```kotlin
 fun main() {
-    startKore { modules(serverModule(FakeServer())) }
+    startKore()
     application { Window(onCloseRequest = ::exitApplication) { App() } }
 }
 ```
-
-En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
-latencia. Kore genera el registro del repositorio y del `HttpClient`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
@@ -182,9 +179,8 @@ arranque falla con `allowOverride(false)`. Para reemplazar una definición de Ko
 
 ### Android
 
-Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
-y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
-`io.insert-koin:koin-android`:
+En Android llama a `startKore()` en `Application.onCreate`. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android` y usa `androidContext`.
 
 ```kotlin
 import android.app.Application
@@ -198,6 +194,8 @@ class App : Application() {
     }
 }
 ```
+
+<a name="migrar-desde-las-entradas-anotadas"></a>
 
 ### Proyectos multimódulo
 
@@ -219,17 +217,6 @@ el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas 
 módulo, excluye también esa pista o recompila el módulo que la publica sin esa inclusión. La exclusión se aplica
 al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de Gradle siguen en el classpath.
 
-#### Migrar desde las entradas anotadas
-
-- Aplica el plugin en todos los módulos que aportan registros y quita la configuración de KSP y las dependencias
-  de Kore que ahora agrega el plugin. Conserva las dependencias Gradle entre los módulos.
-- Quita las clases con `@KoreModule` y la lista de `@Kore(modules = …)`. Con `@Kore` sin lista, Kore descubre los
-  módulos y conserva `AppKore().koinModules`. Para completar la migración a la app sin anotaciones, quita también `@Kore`,
-  marca la app con `app()` e importa la función generada.
-- Migra las features junto con la app. Mientras la app tenga una lista explícita, las entradas de esa lista
-  siguen siendo necesarias. Al pasar al descubrimiento, recompila con Kore 0.3.0 los módulos que quieras cargar
-  para que publiquen sus pistas.
-
 ## 5. Las capas
 
 El ViewModel pide un caso de uso cuando una operación tiene reglas o coordina varios pasos. Para una lectura o una
@@ -240,32 +227,16 @@ entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
 ### El dominio
 
 `@UseCase` marca una operación del dominio y Kore la registra como `factory { }`, con una instancia nueva por
-petición. En el ejemplo, agregar una nota combina una consulta y un alta bajo el mismo cerrojo:
+petición. Aquí limpia el texto y delega el alta en el repositorio.
 
 ```kotlin
-@Single
-class NoteAddLock {
-    internal val mutex = Mutex()
-}
-
 @UseCase
-class AddNoteUC(private val repository: NotesRepository, private val lock: NoteAddLock) {
-    suspend operator fun invoke(params: AddNoteParams): AddNoteResult = lock.mutex.withLock {
-        val text = params.text.trim()
-        if (repository.notes().any { it.text.trim().equals(text, ignoreCase = true) }) {
-            AddNoteResult.Duplicate(text)
-        } else {
-            AddNoteResult.Added(repository.add(text))
-        }
-    }
+class AddNoteUC(private val repository: NotesRepository) {
+    suspend operator fun invoke(text: String): AddNoteResult =
+        AddNoteResult(repository.add(text.trim()))
 }
 
-data class AddNoteParams(val text: String)
-
-sealed interface AddNoteResult {
-    data class Added(val note: Note) : AddNoteResult
-    data class Duplicate(val text: String) : AddNoteResult
-}
+data class AddNoteResult(val note: Note)
 ```
 
 - **El nombre es `<Base>UC`**, con una base como `AddNote`. Declara un solo `operator fun invoke` público, que puede
@@ -313,10 +284,7 @@ Los casos de uso, repositorios y fuentes son clases concretas, públicas o `inte
 
 ### Lo que se inyecta sin capa
 
-- **`@Single`** comparte una instancia, creada la primera vez que se pide. Ahí van una caché, la sesión o los
-  cerrojos. El repositorio se mantiene sin estado compartido para que sus instancias se puedan cambiar en pruebas
-  y la duración de la caché o la sesión se maneje en un solo lugar. En el ejemplo, todas las instancias de
-  `AddNoteUC` piden el mismo `NoteAddLock`, que coordina la consulta y el alta entre ellas.
+- **`@Single`** comparte una instancia, creada la primera vez que se pide. Sirve para una caché o una sesión.
 - **`@Factory`** crea una instancia cada vez que se pide. Sirve para objetos sin capa que deben crearse por separado.
 - **`@Named("x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
   `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Con un valor vacío
@@ -328,62 +296,55 @@ registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no n
 En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
 anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
 
-El ejemplo registra el cliente HTTP de la app con una función. Koin le pasa el motor que aporta `serverModule`:
+## 6. Las APIs de Ktorfit
+
+Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias. Agrega un motor de Ktor para
+cada plataforma de la app y configura la URL base de tu API con la barra final. Koin pasa el cliente HTTP
+a `notesKtorfit` y Kore registra `NotesApi` llamando a `createNotesApi()`, que genera Ktorfit.
 
 ```kotlin
 @Single
-internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
-```
+internal fun httpClient(): HttpClient = HttpClient { expectSuccess = true }
 
-## 6. Las APIs de Ktorfit
-
-Con `kore-ktorfit`, una interfaz de Ktorfit con `@Api` queda registrada en Koin, creada por la instancia de Ktorfit que
-le toca. Las instancias son funciones con `@KtorfitInstance`, de primer nivel, cuyos parámetros se piden a Koin:
-
-```kotlin
-@Api
-interface NotesApi { @GET("notes") suspend fun notes(): String }      // en la feature
-
-@KtorfitInstance                                                       // en la app: la instancia por defecto
+@KtorfitInstance
 internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
     Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
 
-@KtorfitInstance(name = STATUS_KTORFIT)                                // otra, con nombre
-internal fun statusKtorfit(httpClient: HttpClient): Ktorfit = …
+@Api
+interface NotesApi {
+    @GET("notes")
+    suspend fun notes(): String
 
-@Api(ktorfit = STATUS_KTORFIT)
-internal annotation class StatusServerApi                              // un alias de @Api con su instancia
+    @POST("notes")
+    suspend fun add(@Body text: String): String
 
-@StatusServerApi
-internal interface StatusApi { @GET("status") suspend fun status(): String }
+    @DELETE("notes/{id}")
+    suspend fun delete(@Path("id") id: Int): String
+}
 ```
 
-La API y su instancia pueden estar en módulos distintos: la pista de cada módulo registra lo que pide y lo que
-declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Activa
-`kore { ktorfit() }` en los módulos que declaren APIs o instancias (ver
-[«Ktorfit» en el README](../README.md#ktorfit)).
+La API y su instancia pueden estar en módulos distintos. Cada pista registra lo que el módulo pide y lo que
+declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Consulta
+[«Ktorfit» en el README](../README.md#ktorfit) para registrar instancias con nombre.
 
 ## 7. Los tests
 
-Un ViewModel se prueba sin Koin ni Compose, con `kore-test`: se crea a mano, se conecta su despacho con
-`bindKoreIntents` y se le mandan intents dentro de `runKoreTest { }`. `awaitIdle(viewModel)` espera a que termine lo
-que esos intents empezaron, y el tiempo virtual hace que un debounce no demore el test:
+Crea el ViewModel dentro de `runKoreTest { }`, conecta el despacho que genera Kore y envía un intent.
+`awaitIdle(viewModel)` espera a que el despacho termine. Agrega `@file:OptIn(KoreInternalApi::class)`
+al archivo de prueba para usar `bindKoreIntents`.
 
 ```kotlin
 @Test
-fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
+fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
     val repository = FakeNotesRepository()
-    val addNote = AddNoteUC(repository, NoteAddLock())
-    val viewModel = NotesViewModel(SavedStateHandle(), addNote, repository).also { viewModel ->
+    val viewModel = NotesViewModel(SavedStateHandle(), AddNoteUC(repository), repository).also { viewModel ->
         viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
     }
-    viewModel.execUiIntent(NotesUiIntent.Initialization)
+
+    viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Llamar a Ana"))
     awaitIdle(viewModel)
 
-    viewModel.execUiIntent(NotesUiIntent.UpdateFilter("ana"))
-    advanceTimeBy(400)
-
-    assertEquals(listOf(Note(2, "Llamar a Ana")), (viewModel.uiState.visibleNotes as ResourceState.Success).data)
+    assertEquals("Llamar a Ana", viewModel.uiState.draft)
 }
 ```
 

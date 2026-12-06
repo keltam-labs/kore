@@ -9,6 +9,15 @@ description: 'Declara el contrato, conecta intents con acciones y controla el tr
 `SavedStateHandle`, el caso de uso de alta y el repositorio. `defaultUiState` construye el primer estado.
 `@KoreModel` hace que Kore genere el registro de Koin y conecte el dispatcher al crear el ViewModel.
 
+`@Action` vincula la edición del borrador con una actualización de estado.
+
+```kotlin title="NotesViewModel.kt"
+@Action(NotesUiIntent.UpdateDraft::class)
+fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
+    setUiState { copy(draft = intent.text) }
+}
+```
+
 Declara los intents en una raíz sellada. Cada intent concreto queda cubierto por una sola acción, directamente
 o a través de un subtipo sellado que lo contiene. Una `@Action` es una función miembro pública, sin genéricos
 ni receptor de extensión. Puede suspender. Puede recibir el intent o prescindir del parámetro. Si atiende varios

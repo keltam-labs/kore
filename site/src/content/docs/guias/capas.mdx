@@ -3,42 +3,22 @@ title: Capas e inyección
 description: 'Separa las reglas del dominio, los datos y las dependencias de infraestructura.'
 ---
 
-Cuando el usuario agrega una nota, `NotesViewModel` llama a `AddNoteUC`. El caso de uso pide al repositorio
-la lista y decide si guarda el texto. El repositorio delega en `NotesRemoteDS`, que convierte la respuesta
-de `NotesApi` en objetos `Note`.
+Cuando el usuario agrega una nota, `NotesViewModel` llama a `AddNoteUC`. El caso de uso limpia el texto
+y pide al repositorio que lo guarde.
 
 ## Casos de uso
 
 ```kotlin title="AddNoteUC.kt"
-@Single
-class NoteAddLock {
-    internal val mutex = Mutex()
-}
-
 @UseCase
-class AddNoteUC(private val repository: NotesRepository, private val lock: NoteAddLock) {
-
-    suspend operator fun invoke(params: AddNoteParams): AddNoteResult = lock.mutex.withLock {
-        val text = params.text.trim()
-        if (repository.notes().any { it.text.trim().equals(text, ignoreCase = true) }) {
-            AddNoteResult.Duplicate(text)
-        } else {
-            AddNoteResult.Added(repository.add(text))
-        }
-    }
+class AddNoteUC(private val repository: NotesRepository) {
+    suspend operator fun invoke(text: String): AddNoteResult =
+        AddNoteResult(repository.add(text.trim()))
 }
 
-data class AddNoteParams(val text: String)
-
-sealed interface AddNoteResult {
-    data class Added(val note: Note) : AddNoteResult
-    data class Duplicate(val text: String) : AddNoteResult
-}
+data class AddNoteResult(val note: Note)
 ```
 
-Kore registra `AddNoteUC` como `factory`. El cerrojo es un `@Single`: todas las instancias del caso de uso
-que resuelven ese registro comparten el mismo cerrojo. Así, dos altas no pueden consultar y guardar al mismo
-tiempo saltándose la comprobación de duplicados.
+Kore registra `AddNoteUC` como `factory`. Koin pide el repositorio al construirlo.
 
 Una clase `@UseCase` termina en `UC`, expone un solo `operator fun invoke` público y deja privados los
 demás miembros declarados, salvo sobrescrituras. El procesador comprueba el nombre de los tipos del mismo
@@ -69,29 +49,21 @@ Su nombre acaba en `DS` y se convierte en el sufijo de la clase que la use. Las 
 
 `@Single` registra una instancia compartida en Koin y `@Factory` crea una por resolución. Ambas admiten
 clases y funciones de primer nivel. En clases puedes enlazar supertipos con `binds`. En funciones, el tipo
-de retorno determina el tipo registrado. El test del procesador registra una función como `products` e
-inyecta ese registro en la fuente remota:
+de retorno determina el tipo registrado. Este registro con nombre se inyecta en la fuente remota con `@Named`.
 
-```kotlin title="LayersProcessorTest.kt"
-@Single fun baseUrl(): String = "products"
+```kotlin
+class Request(val path: String)
 
-class Request(val url: String)
 @Factory(name = "products")
-fun request(baseUrl: String): Request = Request(baseUrl)
-
-@DataSource
-annotation class CacheDS
-@CacheDS class ProductCacheDS
+fun request(): Request = Request("products")
 
 @RemoteDS
-class ProductRemoteDS(@Named("products") private val request: Request) {
-    fun product(): String = request.url
-}
+class ProductRemoteDS(@Named("products") private val request: Request)
 ```
 
 El generador pide los parámetros por nombre. Un parámetro nullable usa `getOrNull()` y `@Named` agrega
 el qualifier al pedido. Los parámetros con valor por defecto se omiten.
 
-Fuentes en [AddNoteUC.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/domain/AddNoteUC.kt), [NotesRepositoryImpl.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesRepositoryImpl.kt) y [LayersProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/LayersProcessorTest.kt).
+Ejemplos del repositorio en [AddNoteUC.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/domain/AddNoteUC.kt), [NotesRepositoryImpl.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesRepositoryImpl.kt) y [LayersProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/LayersProcessorTest.kt).
 
 Sigue con [Ktorfit](/kore/guias/ktorfit/) para ver cómo se registra `NotesApi`.

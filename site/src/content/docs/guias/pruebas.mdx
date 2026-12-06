@@ -12,7 +12,7 @@ dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-te
 
 ```kotlin title="NotesViewModelTest.kt"
 private fun viewModel(repository: NotesRepository) =
-    NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
+    NotesViewModel(SavedStateHandle(), AddNoteUC(repository), repository).also { viewModel ->
         viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
     }
 ```
@@ -30,7 +30,7 @@ fun givenOpenAbout_whenRequested_thenSendsTheNavigationEffect() = runKoreTest {
 }
 ```
 
-Ambos fragmentos están dentro de `NotesViewModelTest`, con `@file:OptIn(KoreInternalApi::class)`.
+Coloca ambos fragmentos en tu clase de prueba. El archivo usa `@file:OptIn(KoreInternalApi::class)`.
 Crea el ViewModel dentro de `runKoreTest` para que capture el proveedor de dispatchers del test. El helper
 conecta una sola vez `bindKoreIntents` al despacho generado, que es `internal` y visible desde el test
 del mismo módulo. `collectUiEffects` mantiene una lista ordenada. Evita un segundo colector en el mismo ViewModel,
@@ -39,13 +39,24 @@ porque cada efecto se entrega una vez.
 `awaitIdle(viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
 lanzan. Después puedes leer `viewModel.uiState`, sus substates o la lista de efectos. Para observar una
 suscripción o trabajo lanzado por separado en `viewModelScope`, usa `awaitCondition { … }`.
-Las dos funciones fallan con `AssertionError` al vencer el plazo, 10 segundos reales por defecto.
 
-## Reloj virtual y errores
+## Reloj virtual
 
-El test del filtro ejecuta `runCurrent()`, verifica la lista antes del debounce, avanza con
-`advanceTimeBy(400)` y comprueba que queda «Llamar a Ana». Inspecciona los substates temporizados antes de
-usar las esperas, porque el reloj virtual puede avanzar mientras el test está suspendido.
+El filtro espera a que el usuario deje de escribir. Con el reloj virtual puedes observar el estado durante
+esa espera y después del debounce. Parte de un ViewModel inicializado con dos notas.
+
+```kotlin
+viewModel.execUiIntent(NotesUiIntent.UpdateFilter("ana"))
+runCurrent()
+assertEquals(2, (viewModel.uiState.visibleNotes as ResourceState.Success).data.size)
+
+advanceTimeBy(400)
+assertEquals(listOf(Note(2, "Llamar a Ana")), (viewModel.uiState.visibleNotes as ResourceState.Success).data)
+```
+
+Para comprobar un substate temporizado, lee su valor y avanza el reloj hasta su vencimiento.
+
+## Errores sin tratar
 
 Para comprobar errores de una acción, instala un receptor en `UncaughtIntentErrors`, espera a que reciba
 el fallo y retíralo al terminar, incluso si falla una aserción. El test del runtime comprueba que el

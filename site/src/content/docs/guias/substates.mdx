@@ -5,7 +5,7 @@ description: 'Abre diálogos y hojas, encola avisos y deriva su visibilidad del 
 
 import Checkpoint from '../../../components/Checkpoint.astro';
 
-Un substate guarda los datos que un elemento necesita mientras está abierto. En la demo, el intent
+Un substate guarda los datos que un elemento necesita mientras está abierto. En este ejemplo, el intent
 `RequestDelete` abre un diálogo que muestra el texto de la nota y ofrece cancelar o enviar `ConfirmDelete`.
 
 ```kotlin title="NotesViewModel.kt"
@@ -13,12 +13,17 @@ Un substate guarda los datos que un elemento necesita mientras está abierto. En
 fun requestDelete(intent: NotesUiIntent.RequestDelete) {
     NotesUiSubstate.ConfirmDelete(intent.note).enable()
 }
+```
 
-@Action(NotesUiIntent.ConfirmDelete::class)
-suspend fun confirmDelete(intent: NotesUiIntent.ConfirmDelete) {
-    disableUiSubstate<NotesUiSubstate.ConfirmDelete>()
-    repository.delete(intent.note.id)
-    setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
+Dentro de `Stateful`, el diálogo recibe la nota guardada en el substate. `dismiss()` lo cierra.
+
+```kotlin
+DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
+    ConfirmDeleteDialog(
+        note = confirm.note,
+        onConfirm = { execUiIntent(NotesUiIntent.ConfirmDelete(confirm.note)) },
+        onCancel = ::dismiss,
+    )
 }
 ```
 

@@ -1,17 +1,15 @@
 {
 	"source": "doc/procesador.md",
 	"notes": {
-		"Avisos de obsolescencia": [
-			"Estos avisos mantienen el modo explícito disponible en la 0.3.0. La retirada queda para una versión posterior. `@Kore` sin lista sigue activando el descubrimiento. La [guía](guia.md#migrar-desde-las-entradas-anotadas) explica cómo migrar."
-		],
-		"Punto de entrada": [
-			"El módulo que define un alias de `@Api` necesita `kore.moduleId` o un punto de entrada. El plugin de Kore asigna el id automáticamente. Una anotación propia con `@DataSource` puede definirse en un módulo sin id ni punto de entrada. El requisito se aplica al módulo que la usa para registrar una clase de fuente."
-		],
 		"ViewModels": [
 			"Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.annotation` o `org.koin.core.annotation`. Si KSP no puede resolver la anotación, comprueba el nombre corto."
 		],
 		"Ktorfit": [
-			"En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app. En modo explícito, los mensajes de las APIs propias de la app omiten `(de <id>)`."
+			"El módulo que define un alias de `@Api` necesita un id. El plugin lo asigna con la ruta Gradle.",
+			"En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app."
+		],
+		"Fuentes de datos": [
+			"El módulo que registra una fuente de datos necesita un id. La anotación propia con `@DataSource` puede declararse en un módulo aparte sin id."
 		],
 		"@Single y @Factory": [
 			"En estas tablas, `<registro>` representa la anotación seguida por el nombre de la declaración (por ejemplo, `@Single ejemplo.Cliente`)."
@@ -40,22 +38,8 @@
 			"anchor": "kore-200736c68537"
 		},
 		{
-			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
-			"correction": "Quitar la opción o la anotación, según el papel del módulo.",
-			"group": "Opciones y descubrimiento",
-			"severity": "error",
-			"anchor": "kore-fd3bc8e07c96"
-		},
-		{
-			"message": "[Kore] kore.app=true no admite un punto de entrada @KoreModule",
-			"correction": "Quitar la entrada de feature o corregir la configuración de app.",
-			"group": "Opciones y descubrimiento",
-			"severity": "error",
-			"anchor": "kore-47a5732bea10"
-		},
-		{
 			"message": "[Kore] Una app sin @Kore necesita kore.package para generar koreModules",
-			"correction": "Pasar un paquete.",
+			"correction": "Configurar `packageName` en el plugin o pasar `kore.package` a KSP.",
 			"group": "Opciones y descubrimiento",
 			"severity": "error",
 			"anchor": "kore-cf90b99fd723"
@@ -108,85 +92,6 @@
 			"group": "Opciones y descubrimiento",
 			"severity": "error",
 			"anchor": "kore-4a9ce94887ce"
-		},
-		{
-			"message": "[Kore] @Kore lista `<X>`, pero varias pistas lo declaran: `<ids>`",
-			"correction": "Resolver la ambigüedad de esa entrada explícita.",
-			"group": "Opciones y descubrimiento",
-			"severity": "error",
-			"anchor": "kore-f8052ebc4625"
-		},
-		{
-			"message": "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
-			"correction": "Quitar la lista explícita y las anotaciones `@KoreModule` de las features.",
-			"group": "Avisos de obsolescencia",
-			"severity": "warning",
-			"anchor": "kore-c1149bbe738c",
-			"context": "La app tiene una lista explícita en `@Kore(modules = …)`."
-		},
-		{
-			"message": "[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo",
-			"correction": "Quitar `@KoreModule` y conservar `kore.moduleId`, que el plugin asigna automáticamente.",
-			"group": "Avisos de obsolescencia",
-			"severity": "warning",
-			"anchor": "kore-a58bbea02d45",
-			"context": "Una feature declara `@KoreModule`."
-		},
-		{
-			"message": "[Kore] Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay N",
-			"correction": "Dejar uno solo",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-6ea43cdbaed8"
-		},
-		{
-			"message": "[Kore] @Kore / @KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()`",
-			"correction": "El punto de entrada es una marca: `class AppKore`",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-5b8e4c8c3f8e"
-		},
-		{
-			"message": "[Kore] @KoreModule `<X>` debe ser pública: la app la lista en @Kore y usa su koinModule",
-			"correction": "Quitar `internal` o `private`",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-1bee23c43e4e"
-		},
-		{
-			"message": "[Kore] @Kore `<X>` debe ser pública o internal",
-			"correction": "Quitar `private`",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-e5dc37e60a30"
-		},
-		{
-			"message": "[Kore] @Kore lista `<X>` más de una vez",
-			"correction": "Dejar una",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-71e52e828155"
-		},
-		{
-			"message": "[Kore] @Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features",
-			"correction": "Quitarla de `modules`",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-195a19792548"
-		},
-		{
-			"message": "[Kore] @Kore lista `<X>`, pero no se encuentra su manifiesto (`<X>Manifest`): su módulo Gradle tiene que ser una dependencia de la app y correr el procesador de Kore",
-			"correction": "Agregar el módulo de la feature a las dependencias de la app y `kore-compiler` a su KSP",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-7694c3c79066"
-		},
-		{
-			"message": "[Kore] `<X>` usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para validar sus instancias de Ktorfit",
-			"correction": "Agregar `kore-ktorfit` a la app",
-			"group": "Punto de entrada",
-			"severity": "error",
-			"anchor": "kore-8e38a8ac49b5"
 		},
 		{
 			"message": "[Kore] @KoreModel va sobre una clase",

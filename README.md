@@ -9,8 +9,8 @@
 
 **Guía interactiva con un tutorial paso a paso** · <https://gucodero.github.io/kore/>
 
-Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), en camino a ser uno de
-Clean Architecture: ver la [hoja de ruta](doc/hoja-de-ruta.md).
+Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), con generación de registros para
+dominio y datos. Consulta la [hoja de ruta](doc/hoja-de-ruta.md).
 
 El objetivo: que el ViewModel declare con `@Action` qué función atiende cada intent y que un procesador KSP escriba
 el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
@@ -19,9 +19,7 @@ sin capa.
 
 ## Estado
 
-La versión actual es la `0.4.0`: los cambios de cada versión están en el [CHANGELOG](CHANGELOG.md) y los planes con
-los que se construyó, en [`doc/plan.md`](doc/plan.md), [`doc/plan-0.2.0.md`](doc/plan-0.2.0.md) y
-[`doc/plan-0.3.0.md`](doc/plan-0.3.0.md). Mientras la versión sea `0.x`, una versión menor puede romper la API.
+Instala Kore **0.4.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -29,16 +27,16 @@ La documentación:
 - [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
 - [Testear un ViewModel](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
-- [La hoja de ruta](doc/hoja-de-ruta.md): las anotaciones de capa, la comprobación de la estructura y la CLI.
+- [La hoja de ruta](doc/hoja-de-ruta.md): la comprobación de la estructura y la CLI.
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.gucodero.kore:kore` | Hecho, con tests (fase 1) | Las anotaciones (de presentación, de capa y de registro sin capa) y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
-| `com.gucodero.kore:kore-test` | Hecho, con tests (fase 1) | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
-| `com.gucodero.kore:kore-compiler` | Hecho, con tests (fase 2) | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
-| `com.gucodero.kore:kore-compose` | Hecho, con tests (fase 3) | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
-| `com.gucodero.kore:kore-ktorfit` | Hecho, con tests (fase 4) | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
-| `com.gucodero.kore:kore-gradle-plugin` | Hecho, con tests (0.3.0) | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
+| `com.gucodero.kore:kore` | Con tests | Las anotaciones (de presentación, de capa y de registro sin capa) y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
+| `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
+| `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
+| `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
+| `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
 ## Requisitos
 
@@ -142,7 +140,6 @@ KSP genera `koreModules` al compilar. Hasta entonces, el IDE puede marcar esa re
 `KoreStart.kt` y aun así resolver tu llamada a `startKore()`.
 
 ```kotlin
-// Disponible desde Kore 0.4.0 (sin publicar).
 import com.ejemplo.app.startKore
 
 fun main() {
@@ -150,9 +147,8 @@ fun main() {
 }
 ```
 
-Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
-y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
-`io.insert-koin:koin-android`:
+En Android llama a `startKore()` en `Application.onCreate`. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android` y usa `androidContext`.
 
 ```kotlin
 import android.app.Application
@@ -168,7 +164,7 @@ class App : Application() {
 ```
 
 La [guía de proyectos multimódulo](doc/guia.md#proyectos-multimódulo) muestra las dependencias indirectas, cómo
-excluir módulos y cómo migrar desde las anotaciones de entrada.
+excluir módulos.
 
 ### Configuración manual
 
@@ -179,8 +175,7 @@ que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainK
 [módulos de prueba](fixtures/README.md) muestran esa configuración.
 
 Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para que KSP genere `koreModules` y `startKore` al compilar.
-Las [opciones de KSP](doc/procesador.md#opciones-de-ksp) también describen la compatibilidad con las entradas
-anotadas.
+Consulta las [opciones de KSP](doc/procesador.md#opciones-de-ksp).
 
 Lo que conviene saber del runtime:
 
@@ -269,8 +264,7 @@ interface SessionApi { … }
 
 Una `@Api` puede usar una instancia declarada en cualquier módulo que la app cargue. Kore reúne los datos de
 Ktorfit de las pistas de los módulos, incluidos los indirectos, y comprueba al compilar la app que cada API
-encuentre su instancia y que ningún nombre se repita. La app necesita `kore-ktorfit` para leer el manifiesto
-de una feature antigua de Ktorfit que se liste en `@Kore(modules = …)` y que se haya compilado sin pista.
+encuentre su instancia y que ningún nombre se repita.
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
 que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
@@ -320,15 +314,14 @@ Si un job falla, los reportes de tests quedan como artefacto `reportes-tests-<jo
 [Dependabot](.github/dependabot.yml) propone las subidas una vez al mes: las acciones de los workflows en un PR, y
 las dependencias de Gradle con Kotlin, KSP, Compose Multiplatform, AGP, el wrapper de Gradle y foojay juntos en otro.
 El PR que sube Kotlin va a fallar en el CI hasta regenerar los `yarn.lock` (ver arriba), en su misma rama.
-`gradle/actions/setup-gradle` queda fijado en la v5: desde la v6 su caché es un componente propietario con sus
-propios términos de uso, así que pasar a la v6 es aceptarlos y se decide a mano (Dependabot no propone ese salto).
+Mantén `gradle/actions/setup-gradle` fijado en la v5. Decide cualquier cambio de versión manualmente.
 
 ### Publicar una versión
 
 Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
 ([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Antes de cada tag se añade al
-[CHANGELOG](CHANGELOG.md) la sección de la versión, con la fecha, en un PR a `main`: lo que estaba en «Sin publicar»
-pasa a `## [X.Y.Z] - AAAA-MM-DD`, y se actualizan los enlaces del final. El tag se pone anotado, desde `main` al día:
+[CHANGELOG](CHANGELOG.md) la sección `## [X.Y.Z] - AAAA-MM-DD` en un PR a `main` y se actualizan los enlaces del final.
+Crea el tag anotado sobre `main` al día.
 
 ```bash
 git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && git push origin vX.Y.Z

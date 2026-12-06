@@ -3,9 +3,6 @@ title: Artefactos y versiones
 description: 'Instala Kore 0.4.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
 ---
 
-La versión publicada que usa este sitio es **0.4.0**. Alinea la versión del plugin, el runtime, el procesador
-y las integraciones de Kore. Mientras Kore esté en `0.x`, una versión menor puede romper la API.
-
 ## Artefactos
 
 Todos usan el grupo Maven `com.gucodero.kore`.
@@ -26,6 +23,7 @@ Agrega el repositorio Maven `https://maven.pkg.github.com/gucodero/kore` en
 `com.gucodero.kore`. GitHub Packages exige autenticación para descargar Maven. En local usa
 `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`, con un token que tenga
 `read:packages`. En GitHub Actions, el ejemplo del README usa `GITHUB_ACTOR` y `GITHUB_TOKEN` con ese permiso.
+Instala Kore **0.4.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
 Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
 
 ## Compatibilidad
@@ -33,7 +31,7 @@ Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kor
 | Requisito | Versión o plataforma |
 |---|---|
 | Kotlin | 2.5 o superior. |
-| KSP | KSP2. La configuración de Kore 0.4.0 usa 2.3.15. |
+| KSP | KSP2 (2.3.15). |
 | JVM y Android | JDK 17 o superior. Android desde API 24. |
 | iOS | `iosArm64` e `iosSimulatorArm64`. |
 | Desktop y Web | JVM en Desktop. `js` y `wasmJs` en navegador. |
@@ -41,5 +39,4 @@ Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kor
 | Dependencias de `kore-compose` | Compose Multiplatform 1.13.0 y Koin Compose ViewModel 4.2.2. |
 | Dependencia de `kore-ktorfit` | `ktorfit-lib` 2.7.5. |
 
-El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión. Para el cambio de entradas anotadas de
-0.3.0, consulta la [guía de migración](/kore/guias/migracion/).
+El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión.

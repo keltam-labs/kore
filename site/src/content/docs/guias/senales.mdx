@@ -12,16 +12,15 @@ de la demo, cuyo valor es `"notes.changed"`.
 suspend fun resetNotes() {
     status.reset()
     AppSignal.send(NOTES_CHANGED)
-    // Un aviso que se cierra solo.
-    AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
-    AboutUiIntent.Initialization.exec()
 }
 ```
 
-Dentro del `init` de `NotesViewModel`, la reacción vuelve a usar la acción de recarga:
+En `NotesViewModel`, la señal despacha el mismo intent que el botón de recarga.
 
 ```kotlin title="NotesViewModel.kt"
-onSignal(NOTES_CHANGED) { NotesUiIntent.Reload.exec() }
+init {
+    onSignal(NOTES_CHANGED) { NotesUiIntent.Reload.exec() }
+}
 ```
 
 ## Entrega y ciclo de vida
