@@ -8,9 +8,8 @@ interface Props {
 }
 
 const { step, demo = false } = Astro.props;
-const pages = demo
-	? [{ slug: '00-muestra', title: 'Paso de muestra', summary: 'Prueba el botón de progreso.', href: undefined }]
-	: await tutorialPages();
+const availablePages = await tutorialPages();
+const pages = demo ? availablePages.filter((page) => page.slug === step) : availablePages;
 const fromUrl = Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
 const current = pages.find((page) => page.slug === (step ?? fromUrl) && (demo || page.href));
 const variant = Astro.props.variant ?? (current ? 'compact' : 'full');

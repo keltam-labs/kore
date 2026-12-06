@@ -183,10 +183,16 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    La fase termina cuando el build comprueba enlaces y anclas y la muestra se puede recorrer localmente.
 2. **Guías y referencia.** Escribir el contenido según el índice anterior. Revisar ejemplos, nombres de opciones,
    límites y migración contra el código y docs de Kore. Enlazar el catálogo de diagnósticos cuando esté listo.
-3. **Tutorial verificable y línea de tiempo.** Pilotar los pasos 02, 12 y 13 para comprobar KSP, las dos formas de
-   ejecución Gradle, Ktorfit, el descubrimiento indirecto, la reproducibilidad y el tiempo de CI. Completar los
-   13 proyectos, sus MDX y pruebas, el helper, `record`, `verify` y `MviTimeline`. Incorporar `npm run verify`
-   al workflow para PR y `main`. La fase termina con los 13 pasos compilados, probados y con registros al día.
+3. **Tutorial verificable y línea de tiempo.** El piloto implementa 01, 02, 12 y 13 con MDX, tests
+   JVM, grabador, `record`, `verify` y `MviTimeline`. Los proyectos independientes usan un build compuesto
+   y los mismos módulos también se incluyen bajo `:tutorial:<paso>` en la raíz con `-Pkore.tutorial=true`.
+   El agregado `tutorialTest` reutiliza la sustitución de dependencias de Kore y es la fuente canónica de
+   grabaciones y muestras. Gradle usa rutas distintas en los proyectos independientes y KSP incorpora esas rutas
+   a los ids de módulo. Pages verifica antes de construir el sitio. La ejecución directa de Kotlin, KSP y
+   JUnit produjo las mismas grabaciones en dos corridas. Queda confirmar el wrapper en ambos modos y medir la
+   duración en CI con y sin caché.
+   Los pasos 03 a 11 siguen como «Próximamente». Se completarán a partir de las versiones del piloto, hasta
+   tener los 13 proyectos compilados, probados y con registros al día.
 4. **Pulido y publicación.** Añadir el pipeline y el explorador. Probar navegación, búsqueda, base, anclas, teclado,
    contraste, modo móvil y movimiento reducido en el sitio construido. Pablo habilita **GitHub Actions** en
    *Settings → Pages → Build and deployment*. Tras el despliegue de `main`, comprobar la portada, enlaces y un paso

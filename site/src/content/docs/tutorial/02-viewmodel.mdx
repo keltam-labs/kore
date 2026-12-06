@@ -1,0 +1,54 @@
+---
+title: ViewModel y acciones
+description: Carga dos tareas de ejemplo y lee el despacho que genera KSP.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '02-viewmodel';
+
+`TasksState` describe lo que pinta la ventana y `TasksIntent.Init` describe lo que ocurre al montarla.
+`@KoreModel` identifica el ViewModel. `@Action(TasksIntent.Init::class)` asocia el intent con
+`initialize`, que deja una lista con dos tareas en el estado.
+
+## Del intent a la acción
+
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" from="01-instalacion" context={2} />
+
+Este archivo es la salida de Kore en KSP. El `when` se genera al compilar. En ejecución, el registro de
+Koin vincula esa función al ViewModel y el test la vincula con `bindKoreIntents`.
+
+<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/TasksViewModelDispatch.kt" mark="viewModel.initialize()" />
+
+## Pruébalo
+
+Compara `tasks` antes y después del despacho de `Init`.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
+  La prueba comprueba que el primer intent deja las dos tareas con sus identificadores fijos.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué función ejecuta el despacho para Init?"
+  options={['initialize', 'setUiState directamente', 'main']}
+  answer={0}
+  explanation="KSP lee `@Action` y escribe la llamada a `viewModel.initialize()`."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

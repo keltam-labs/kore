@@ -1,0 +1,57 @@
+---
+title: Instalación
+description: Configura Compose Desktop, KSP y el plugin de Kore y ejecuta tu primer intent.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '01-instalacion';
+
+El proyecto del checkout usa JDK 17, Compose Desktop y el wrapper de Kore. Gradle también configura los módulos
+Android de Kore, así que prepara el SDK indicado en [Versiones](/kore/referencia/versiones/).
+
+## Configura el proyecto
+
+`settings.gradle.kts` incluye el plugin y apunta las dependencias al Kore del checkout. En `:app`,
+`app()` hace que KSP genere la lista `koreModules`. El punto de entrada carga esa lista en Koin antes de
+abrir la primera ventana.
+
+<TutorialCode step={step} file="app/build.gradle.kts" mark={['app()', 'compose()', 'testing()']} />
+<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" mark="modules(koreModules)" />
+
+Si trabajas fuera del checkout, configura los repositorios de [GitHub Packages](/kore/referencia/plugin/).
+La configuración publicada del README declara el marcador `com.gucodero.kore` con versión `0.3.0` y KSP
+`2.3.15`. El plugin y las dependencias de Kore se descargan con una cuenta con permiso `read:packages`.
+
+## Pruébalo
+
+Al montarse la pantalla, `OnInit` envía `Init`. La acción cambia `ready` de `false` a `true`.
+La próxima página agrega las tareas de ejemplo.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/01-instalacion -Pkore.ios=false :app:test">
+  La prueba comprueba el estado inicial y que el despacho cambia el indicador de inicio.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué carga el punto de entrada antes de abrir la ventana?"
+  options={['La lista de módulos generada por KSP', 'Los resultados de JUnit', 'El catálogo de Gradle']}
+  answer={0}
+  explanation="Koin carga `koreModules` para poder crear el ViewModel."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

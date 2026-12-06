@@ -7,12 +7,6 @@ const sources = import.meta.glob<string>([
 	'!/tutorial/**/local.properties',
 ], { query: '?raw', import: 'default', eager: true });
 
-const localGenerated = import.meta.glob<string>([
-	'/tutorial/**/build/generated/ksp/**/*.{kt,kts,toml,properties,md}',
-	'!/tutorial/**/{.gradle,.kotlin,.idea}/**',
-	'!/tutorial/**/local.properties',
-], { query: '?raw', import: 'default', eager: true });
-
 const snapshots = import.meta.glob<string>([
 	'/src/data/generated/**/*.{kt,kts,toml,properties,md}',
 	'!/src/data/generated/**/local.properties',
@@ -20,17 +14,14 @@ const snapshots = import.meta.glob<string>([
 
 const byStep = new Map<string, Map<string, string>>();
 const snapshotPaths = new Set<string>();
-const snapshotSteps = new Set<string>();
 
 function load(entries: Record<string, string>, prefix: string, snapshot = false) {
 	for (const [path, content] of Object.entries(entries)) {
 		const [step, ...parts] = path.slice(prefix.length).split('/');
 		const file = parts.join('/');
-		if (prefix === '/tutorial/' && isGenerated(file) && snapshotSteps.has(step)) continue;
 		if (!byStep.has(step)) byStep.set(step, new Map());
 		byStep.get(step)!.set(file, content);
 		if (snapshot) {
-			snapshotSteps.add(step);
 			snapshotPaths.add(`${step}/${file}`);
 		}
 	}
@@ -38,16 +29,15 @@ function load(entries: Record<string, string>, prefix: string, snapshot = false)
 
 load(sources, '/tutorial/');
 load(snapshots, '/src/data/generated/', true);
-load(localGenerated, '/tutorial/');
 
 /** Los pasos con código, en orden (por nombre: 01-…, 02-…). */
 export function stepDirs(): string[] {
-	return [...byStep.keys()].sort();
+	return [...byStep.keys()].filter((step) => byStep.get(step)?.has('settings.gradle.kts')).sort();
 }
 
 function requireStep(step: string, component: string): Map<string, string> {
 	const files = byStep.get(step);
-	if (!files) {
+	if (!files?.has('settings.gradle.kts')) {
 		throw new Error(
 			`[${component}] No existe el paso "${step}": falta el directorio site/tutorial/${step}/ ` +
 				`(pasos con código: ${stepDirs().join(', ') || 'ninguno'}).`,
@@ -80,9 +70,9 @@ export function readFileOptional(step: string | undefined, file: string): string
 	return byStep.get(step)?.get(file);
 }
 
-/** El paso con código anterior. El proyecto de muestra queda fuera de la secuencia. */
+/** El paso con código anterior. */
 export function previousStep(step: string): string | undefined {
-	const dirs = stepDirs().filter((dir) => dir !== '00-muestra');
+	const dirs = stepDirs();
 	const i = dirs.indexOf(step);
 	return i > 0 ? dirs[i - 1] : undefined;
 }

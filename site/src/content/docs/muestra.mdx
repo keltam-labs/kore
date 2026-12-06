@@ -14,37 +14,41 @@ import NextStep from '../../components/NextStep.astro';
 import TutorialCode from '../../components/TutorialCode.astro';
 import TutorialDiff from '../../components/TutorialDiff.astro';
 import StepFiles from '../../components/StepFiles.astro';
+import MviTimeline from '../../components/MviTimeline.astro';
 
-El proyecto `00-muestra` está pendiente de compilar y ejecutar con Gradle. Esta página permite revisar los componentes
-durante el desarrollo.
+Esta página usa el paso 02 para revisar los componentes durante el desarrollo.
 
 ## Código y archivos
 
-<StepFiles step="00-muestra" />
+<StepFiles step="02-viewmodel" />
 
-<TutorialCode step="00-muestra" file="app/src/main/kotlin/Main.kt" mark={2} source={false} />
+<TutorialCode step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" mark="@Action" source={false} />
 
-<TutorialDiff step="00-muestra" file="app/build.gradle.kts" source={false} />
+<TutorialDiff step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" source={false} />
+
+## Pruébalo
+
+<MviTimeline step="02-viewmodel" ids={['init']} />
 
 ## Punto de control
 
-<Terminal commands="./gradlew -p site/tutorial/00-muestra :app:run" title="Desde la raíz de Kore" />
+<Terminal commands="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test" title="Desde la raíz de Kore" />
 
-<Checkpoint command="./gradlew -p site/tutorial/00-muestra :app:run">
-  Al ejecutar el ejemplo, comprueba que se imprime una línea por tarea.
+<Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
+  La inicialización carga dos tareas en el estado.
 </Checkpoint>
 
 <Quiz
-  question="¿Cuántas tareas imprime el ejemplo?"
+  question="¿Cuántas tareas carga el ejemplo?"
   options={['Una', 'Dos', 'Tres']}
   answer={1}
-  explanation="La lista contiene dos tareas y `forEach` imprime cada una."
+  explanation="`initialize` deja dos tareas en el estado."
 />
 
 ## Progreso y navegación
 
 El botón de esta muestra guarda su estado hasta recargar la página.
 
-<StepProgress step="00-muestra" variant="full" demo />
+<StepProgress step="02-viewmodel" variant="full" demo />
 
-<NextStep step="00-muestra" />
+<NextStep step="02-viewmodel" />

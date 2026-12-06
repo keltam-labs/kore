@@ -1,0 +1,43 @@
+{
+  "scenarios": [
+    {
+      "events": [
+        {
+          "action": "initialize",
+          "after": {
+            "ready": true,
+            "tasks": []
+          },
+          "before": {
+            "ready": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": true,
+              "before": false,
+              "key": "ready",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "init",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "initialization",
+      "label": "Inicializar la pantalla"
+    }
+  ],
+  "step": "01-instalacion",
+  "version": 1
+}

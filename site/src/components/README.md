@@ -1,7 +1,6 @@
 # Componentes del tutorial
 
-La página [muestra.mdx](../content/docs/muestra.mdx) usa los ocho componentes con el proyecto
-`site/tutorial/00-muestra/`. El proyecto queda pendiente de verificar con Gradle.
+La página [muestra.mdx](../content/docs/muestra.mdx) usa los componentes con el proyecto del paso 02.
 
 | Componente | Uso |
 |---|---|
@@ -12,6 +11,7 @@ La página [muestra.mdx](../content/docs/muestra.mdx) usa los ocho componentes c
 | `NextStep` | Detecta el paso por la ruta o por `step` y enlaza el siguiente paso del índice. Si falta su página, lleva al índice. `text` permite ajustar el resumen. |
 | `TutorialCode` | Recibe `step` y `file`. Permite marcar líneas con `mark`, `ins` o `del` y plegar rangos con `collapse`. |
 | `TutorialDiff` | Compara `file` en `step` con el paso anterior o con `from`. `context` conserva un número de líneas alrededor de cada cambio y pliega el resto. |
+| `MviTimeline` | Lee la grabación JVM de `step`. `ids` selecciona eventos en el orden indicado. Muestra origen, intent, acción, estado, efectos y substates. Con foco en los botones, usa ←, →, Inicio o Fin. El selector tiene sus teclas nativas. El build falla si faltan datos o eventos. |
 | `StepFiles` | Lista los archivos de `step`, sus cambios respecto del paso anterior y cuáles genera KSP. `hideGenerated` oculta los generados. |
 
 Los componentes de código leen `.kt`, `.kts`, `.toml`, `.properties` y `.md` en `site/tutorial/<paso>/`. Las rutas
@@ -24,5 +24,4 @@ para marcar texto. Puedes combinar estos valores en un arreglo.
 Para KSP, conserva el módulo y la ruta de Gradle al exportar las fuentes. Por ejemplo, coloca
 `app/build/generated/ksp/main/kotlin/Dispatch.kt` en
 `src/data/generated/<paso>/app/build/generated/ksp/main/kotlin/Dispatch.kt`. Los componentes reciben la misma
-ruta `file` para la copia versionada y para la salida local. Si el paso tiene copias versionadas, Astro usa esa
-selección. En su ausencia, puede leer la salida de KSP que ya exista en el proyecto local.
+ruta `file` que en el proyecto. Astro lee las copias versionadas para mostrar la selección que verifica CI.

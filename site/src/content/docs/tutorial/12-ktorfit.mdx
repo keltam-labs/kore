@@ -1,0 +1,55 @@
+---
+title: Ktorfit
+description: Carga tareas desde una API de Ktorfit y reproduce un error HTTP y su recuperación.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '12-ktorfit';
+
+La app ya puede agregar, editar y borrar tareas. La pantalla envía intents al ViewModel. `SaveTaskUC` normaliza
+el título con la política `@Named("task-title")`, y el repositorio combina la fuente remota con la lista que
+conserva la fuente local. La app también tiene una pantalla que emite una señal para pedir una recarga.
+
+## Declara la API y su instancia
+
+`ktorfit()` agrega la integración y su procesador. `@Api` registra `TasksApi` con la instancia que devuelve
+`@KtorfitInstance`. La API usa texto para que se pueda leer el contrato HTTP completo. El motor de la app
+responde en memoria, y el test decide cuándo liberar la primera respuesta y con qué código.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" mark={['@Api', '@GET', '@RemoteDS', '@LocalDS', '@Repository', '@UseCase']} />
+<TutorialCode step={step} file="app/src/main/kotlin/Network.kt" mark={['@KtorfitInstance', 'beforeGet']} />
+
+## Pruébalo
+
+Avanza desde `http-loading` hasta `http-error` para ver cómo el 503 abre el aviso. El reintento cierra
+el aviso y carga las tareas. El escenario de edición usa un repositorio en memoria y avanza el reloj virtual
+para vencer el snackbar.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/12-ktorfit -Pkore.ios=false :app:test">
+  La prueba comprueba la carga mientras espera el motor, el aviso tras el 503 y la lista al reintentar.
+</Checkpoint>
+
+<Quiz
+  question="¿Quién decide cuándo llega el 503 durante la prueba?"
+  options={['El test que libera la respuesta del motor simulado', 'Un servidor externo', 'El temporizador del snackbar']}
+  answer={0}
+  explanation="El test completa la respuesta pendiente de `MockEngine`, que atiende la petición de Ktorfit en memoria."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

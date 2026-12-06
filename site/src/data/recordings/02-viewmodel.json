@@ -1,0 +1,67 @@
+{
+  "scenarios": [
+    {
+      "events": [
+        {
+          "action": "initialize",
+          "after": {
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "label": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "label": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "ready": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": true,
+              "before": false,
+              "key": "ready",
+              "kind": "changed"
+            },
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "label": "Comprar pan"
+                },
+                {
+                  "id": 2,
+                  "label": "Regar las plantas"
+                }
+              ],
+              "before": [],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "init",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "initialization",
+      "label": "Inicializar la pantalla"
+    }
+  ],
+  "step": "02-viewmodel",
+  "version": 1
+}
