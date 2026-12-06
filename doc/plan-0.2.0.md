@@ -2,7 +2,8 @@
 
 La `0.2.0` es la primera etapa de la [hoja de ruta](hoja-de-ruta.md): anotaciones para los casos de uso, los
 repositorios y las fuentes de datos, que el procesador valida al compilar y registra en Koin con el ciclo de vida de
-su capa. La comprobación de las dependencias entre capas es de la `0.3.0`, y la CLI, de la `0.4.0`.
+su capa, y `@Single`, `@Factory` y `@Named` propias de Kore para lo que no tiene capa, así un proyecto no necesita
+Koin Annotations. La comprobación de las dependencias entre capas es de la `0.3.0`, y la CLI, de la `0.4.0`.
 
 ## Estado
 
@@ -19,7 +20,8 @@ su capa. La comprobación de las dependencias entre capas es de la `0.3.0`, y la
 
 ### Ciclo de vida
 
-Cada anotación dice la capa, y la capa, el ciclo de vida. Nadie elige entre `single` y `factory` a mano:
+Cada anotación de capa dice la capa, y la capa, el ciclo de vida. En las clases de una capa nadie elige entre
+`single` y `factory` a mano; eso queda para lo que no tiene capa, con `@Single` y `@Factory`:
 
 | Anotación | Capa | Registro en Koin |
 |---|---|---|
@@ -28,15 +30,59 @@ Cada anotación dice la capa, y la capa, el ciclo de vida. Nadie elige entre `si
 | `@Repository` | Datos | `factory<Interfaz> { Implementación(…) }` |
 | `@RemoteDS`, `@LocalDS` y las propias (`@DataSource`) | Datos | `factory { }` |
 | `@Api`, `@KtorfitInstance` (ya existen) | Datos | `single { }` |
+| `@Single` | Ninguna | `single { }` |
+| `@Factory` | Ninguna | `factory { }` |
 
 Los repositorios y las fuentes de datos son `factory`, no `single`: no guardan estado. Lo que hay que compartir
-(una caché en memoria, una sesión, los cerrojos que coordinan dos lecturas del mismo dato) va en una clase propia que
-la app registra como `single` y que el repositorio pide en su constructor. Un repositorio `single` con estado mutable
+(una caché en memoria, una sesión, los cerrojos que coordinan dos lecturas del mismo dato) va en una clase propia con
+`@Single`, que el repositorio pide en su constructor. Un repositorio `single` con estado mutable
 termina siendo un gestor global: no se cambia en un test, hay que vaciarlo al cerrar sesión y su contenido depende del
 orden de las llamadas.
 
 Los constructores se llenan con las reglas de un `@KoreModel`: `get()`, `get(named(…))` con `@Named`, `getOrNull()`
 para un tipo que admite null, y los parámetros con valor por defecto sin pedir.
+
+### `@Single` y `@Factory`
+
+Para lo que no es de una capa pero sí se inyecta: el estado compartido (una caché, la sesión, un coordinador) y los
+objetos de terceros (el `HttpClient`, el `Json`, el driver de la base de datos). Son las de Kore, no las de Koin
+Annotations, y van sobre una clase o sobre una función de primer nivel:
+
+```kotlin
+@Single
+class SessionStore(private val settings: Settings) { … }       // single { SessionStore(settings = get()) }
+
+@Single(binds = [Clock::class])
+class SystemClock : Clock { … }                                // single { SystemClock() } bind Clock::class
+
+@Single
+fun httpClient(engine: HttpClientEngine): HttpClient =         // single<HttpClient> { httpClient(engine = get()) }
+    HttpClient(engine) { expectSuccess = true }
+
+@Factory(name = "iso")
+fun isoFormatter(): DateFormatter = …                          // factory<DateFormatter>(named("iso")) { isoFormatter() }
+```
+
+- **Sobre una clase**, se registra por su clase. Con `binds`, también por cada tipo de la lista, que tiene que ser un
+  supertipo de la clase. Una clase concreta, pública o `internal`, no genérica, con un constructor primario.
+- **Sobre una función de primer nivel**, se registra por el tipo que devuelve, que se declara explícito y no puede ser
+  `Unit` ni admitir null. La función es pública o `internal`, no es de extensión ni genérica, y sus parámetros se
+  piden como los de un constructor. Es lo que hace hoy `@KtorfitInstance` para `Ktorfit`, para cualquier tipo.
+  `binds` no aplica: el tipo es el que devuelve.
+- **`name`** registra con `named("…")`; quien lo pide usa `@Named("…")`. Vacío (por defecto), sin nombre.
+- **Una sola anotación de registro por declaración.** `@Single` y `@Factory` no van con otra de Kore (`@KoreModel`,
+  `@UseCase`, `@Repository`, una de fuente de datos, `@Api`, `@KtorfitInstance`) ni entre sí: esas ya dicen su ciclo
+  de vida. Un repositorio no se hace `single` con `@Single`: su estado va en una clase aparte.
+- **Un tipo con el mismo nombre se registra una vez por módulo Gradle.** Dos `@Single`/`@Factory` que dan el mismo tipo
+  (por su clase, por `binds` o por lo que devuelve una función) con el mismo `name` hacen fallar la compilación. Entre
+  módulos Gradle no se comprueba en la `0.2.0`: Koin falla al arrancar.
+- **Sin `createdAtStart`:** se crean la primera vez que alguien los pide, como el resto.
+
+### `@Named`
+
+`@Named("…")` de Kore va en un parámetro (de un constructor o de una función con `@Single`, `@Factory` o
+`@KtorfitInstance`) y lo pide con `get(named("…"))`. El procesador ya acepta cualquier `@Named` con un `value`, así
+que el de Koin Annotations sigue funcionando; el de Kore está para no necesitar esa dependencia.
 
 ### `@UseCase`
 
@@ -124,9 +170,10 @@ Las anotaciones van en `kore`, en el paquete raíz (`com.gucodero.kore`), como l
 artefacto, y las anotaciones no traen dependencias. Tienen retención binaria, para que la `0.3.0` pueda reconocer la
 capa de una clase que viene de otro módulo Gradle ya compilado.
 
-Si una clase con `@UseCase`, `@Repository` o una anotación de fuente de datos lleva también `@Factory` o `@Single` de
-Koin Annotations, la compilación falla: quedaría registrada dos veces, como pasa hoy con `@KoreModel` y
-`@KoinViewModel`.
+Si una declaración con una anotación de registro de Kore lleva también `@Single`, `@Factory` o `@KoinViewModel` de Koin
+Annotations, la compilación falla: quedaría registrada dos veces, como pasa hoy con `@KoreModel` y `@KoinViewModel`.
+Las de Koin se distinguen de las de Kore por su nombre completo (`org.koin.core.annotation.Single`), no por el corto,
+que es el mismo; el procesador de hoy busca `@KoinViewModel` por el nombre corto, y pasa a buscar el completo.
 
 ---
 
@@ -134,23 +181,27 @@ Koin Annotations, la compilación falla: quedaría registrada dos veces, como pa
 
 Cada fase es una rama y un PR a `main`.
 
-1. **Las anotaciones.** `@UseCase`, `@Repository`, `@DataSource`, `@RemoteDS` y `@LocalDS` en `kore`, con su KDoc
-   (las reglas de arriba y un ejemplo), y sus nombres en `KoreNames`.
+1. **Las anotaciones.** `@UseCase`, `@Repository`, `@DataSource`, `@RemoteDS`, `@LocalDS`, `@Single`, `@Factory` y
+   `@Named` en `kore`, con su KDoc (las reglas de arriba y un ejemplo), y sus nombres en `KoreNames`.
 2. **El procesador.**
    - Un resolver por anotación (`UseCaseResolver`, `RepositoryResolver`, `DataSourceResolver`, que resuelve también
-     las anotaciones propias de otro módulo), con cada error `[Kore]` sobre el símbolo que lo causa.
-   - El registro en el módulo de Koin de cada módulo Gradle, ordenado: las instancias de Ktorfit, las `@Api`, las
-     fuentes de datos, los repositorios, los casos de uso y los ViewModels. Un módulo con solo casos de uso o
-     repositorios también necesita su punto de entrada.
+     las anotaciones propias de otro módulo, y `DefinitionResolver` para `@Single` y `@Factory`, en clases y
+     funciones), con cada error `[Kore]` sobre el símbolo que lo causa.
+   - El registro en el módulo de Koin de cada módulo Gradle, ordenado: las instancias de Ktorfit, las `@Api`, los
+     `@Single` y `@Factory`, las fuentes de datos, los repositorios, los casos de uso y los ViewModels. Un módulo con
+     solo casos de uso, repositorios o `@Single` también necesita su punto de entrada.
    - Tests: la lógica pura de cada regla (los nombres, la búsqueda de `<Base>Result` dentro de los tipos que lo
      envuelven), compilaciones reales con kctfork que corren el registro con Koin (que `get<ProductRepository>()` da
-     la implementación y que un `factory` da una instancia nueva cada vez) y un test por cada error.
+     la implementación y que un `factory` da una instancia nueva cada vez, que un `@Single` da siempre la misma, `binds` y `name`) y un
+     test por cada error, también el de `@Single` de Koin Annotations junto a una anotación de Kore.
 3. **Los módulos de prueba y la app de ejemplo.**
    - `fixtures/` suma un caso de uso, un repositorio con su fuente remota sobre la `@Api` que ya tiene y una anotación
      de fuente propia declarada en la feature y usada en la app, y los prueba en todos los targets.
    - La app de ejemplo pasa a capas: `NotesRepository` en el dominio, `NotesRepositoryImpl` y `NotesRemoteDS` en
      datos, y un caso de uso con su `<Base>Params` donde haya una regla (agregar una nota que no esté repetida). El
-     ViewModel pide el caso de uso y el repositorio, nunca la fuente ni la `@Api`.
+     ViewModel pide el caso de uso y el repositorio, nunca la fuente ni la `@Api`. El `HttpClient` del `appModule`
+     escrito a mano pasa a una función `@Single`; el `FakeServer` lo siguen pasando la app y el test, que lo quiere sin
+     latencia.
 4. **La documentación y la `v0.2.0`.** Una sección «Las capas» en la [guía](guia.md), las reglas y los errores
    nuevos en [El procesador](procesador.md), la hoja de ruta al día, la sección `0.2.0` del CHANGELOG y el tag.
 
@@ -161,5 +212,7 @@ Cada fase es una rama y un PR a `main`.
 - **`<Base>Params` o `<Base>Result` anidados en el caso de uso** (`SaveAddressUC.Params`): la propuesta es no
   validarlos, como cualquier tipo anidado.
 - **Una clase `…Params` o `…Result` en el paquete que no usa ningún caso de uso:** la propuesta es no avisar.
+- **La capa de `@Single` y `@Factory` en la `0.3.0`:** quién puede pedirlos. La propuesta es que cualquiera, y que la
+  `0.3.0` decida si un ViewModel puede pedir algo que no sea un caso de uso o un repositorio.
 - **El nombre de la interfaz si el repositorio implementa varias** (`ProductRepository` y `Closeable`): la propuesta
   es buscar solo la que se llama como la implementación sin `Impl`, e ignorar las demás.
