@@ -1,6 +1,7 @@
 pluginManagement {
     // Los convention plugins de Kore: kore.kmp-library, kore.jvm-library y kore.publish.
     includeBuild("build-logic")
+    includeBuild("kore-gradle-plugin")
     repositories {
         google()
         mavenCentral()

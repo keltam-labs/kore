@@ -1,5 +1,6 @@
 // Los plugins se cargan una sola vez aquí; cada módulo los aplica por sus convention plugins (build-logic).
 plugins {
+    base
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.android.kotlin.multiplatform.library) apply false
@@ -7,3 +8,22 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.ksp) apply false
 }
+
+// La demo puede usar el plugin y probar los módulos de este checkout sin publicar los artefactos.
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
+            substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
+            substitute(module("com.gucodero.kore:kore-ktorfit")).using(project(":kore-ktorfit"))
+            substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
+            substitute(module("com.gucodero.kore:kore-test")).using(project(":kore-test"))
+        }
+    }
+}
+
+// Los selectores de tareas de la raíz no recorren los builds incluidos.
+val koreGradlePlugin = gradle.includedBuild("kore-gradle-plugin")
+tasks.named("build") { dependsOn(koreGradlePlugin.task(":build")) }
+tasks.register("publishToMavenLocal") { dependsOn(koreGradlePlugin.task(":publishToMavenLocal")) }
+tasks.register("publish") { dependsOn(koreGradlePlugin.task(":publish")) }

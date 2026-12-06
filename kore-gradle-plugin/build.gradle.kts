@@ -1,0 +1,91 @@
+import java.util.Properties
+
+plugins {
+    `java-gradle-plugin`
+    alias(libs.plugins.kotlin.jvm)
+    id("kore.publish") apply false
+}
+
+// El build incluido tiene sus propias propiedades. Comparte el valor local de la raíz y el -P del release.
+val defaults = providers.fileContents(layout.projectDirectory.file("../gradle.properties")).asText.map { contents ->
+    Properties().apply { load(contents.reader()) }
+}
+extra["kore.version"] = providers.gradleProperty("kore.version").orElse(
+    defaults.map { it.getProperty("kore.version") },
+).get()
+extra["kore.ios"] = providers.gradleProperty("kore.ios").orElse(
+    defaults.map { it.getProperty("kore.ios") },
+).get()
+apply(plugin = "kore.publish")
+
+description = "Kore: el plugin de Gradle que configura el runtime y el procesador KSP"
+
+val koreVersion = project.version.toString()
+val ktorfitVersion = libs.versions.ktorfit.get()
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
+    compileOnly("com.google.devtools.ksp:symbol-processing-gradle-plugin:${libs.versions.ksp.get()}")
+    compileOnly("com.android.tools.build:gradle-api:${libs.versions.agp.get()}")
+
+    testImplementation(gradleTestKit())
+    testImplementation(libs.kotlin.test.junit)
+}
+
+gradlePlugin {
+    plugins {
+        register("kore") {
+            id = "com.gucodero.kore"
+            implementationClass = "com.gucodero.kore.gradle.KorePlugin"
+            displayName = "Kore"
+            description = project.description
+        }
+    }
+}
+
+tasks.processResources {
+    val versions = mapOf(
+        "koreVersion" to koreVersion,
+        "ktorfitVersion" to ktorfitVersion,
+    )
+    inputs.properties(versions)
+    filesMatching("kore-plugin.properties") { expand(versions) }
+}
+
+// TestKit resuelve el JAR y los POM de la publicación en un repositorio de archivos.
+val testPluginRepository = layout.buildDirectory.dir("test-plugin-repository")
+val pluginArtifact = "${project.name}-$koreVersion"
+val stageTestPlugin by tasks.registering(Sync::class) {
+    // Valores locales: el configuration cache no admite que los closures de rename capturen el script.
+    val version = koreVersion
+    val artifactPom = "$pluginArtifact.pom"
+    val marker = "com.gucodero.kore.gradle.plugin"
+    val markerPom = "$marker-$version.pom"
+    into(testPluginRepository)
+    into("com/gucodero/kore/${project.name}/$version") {
+        from(tasks.jar.flatMap { it.archiveFile })
+        from(tasks.named("generatePomFileForPluginMavenPublication")) {
+            rename { artifactPom }
+        }
+    }
+    into("com/gucodero/kore/$marker/$version") {
+        from(tasks.named("generatePomFileForKorePluginMarkerMavenPublication")) {
+            rename { markerPom }
+        }
+    }
+}
+
+tasks.test {
+    dependsOn(stageTestPlugin)
+    inputs.dir(testPluginRepository)
+    useJUnit()
+    systemProperty("testPluginRepository", testPluginRepository.get().asFile.toURI().toASCIIString())
+    systemProperty("kotlinVersion", libs.versions.kotlin.get())
+    systemProperty("kspVersion", libs.versions.ksp.get())
+    systemProperty("koreVersion", koreVersion)
+    systemProperty("ktorfitVersion", ktorfitVersion)
+}
