@@ -1,7 +1,8 @@
 name: CI
 
 # Dos jobs en cada PR, en cada push a main y a mano (workflow_dispatch):
-# - build: Linux, sin los targets de iOS (solo compilan en macOS). Es la verificación rápida.
+# - build: Linux, sin los targets de iOS (solo compilan en macOS). Es la verificación rápida, y además publica en el
+#   ~/.m2 del runner para ejercitar la publicación antes del release.
 # - build-macos: compila y prueba todo, iOS incluido, como el release (release.yml). Así un fallo que solo
 #   aparece en Kotlin/Native se ve en el PR y no al empujar el tag. El repo es público: los runners de macOS no
 #   gastan minutos.
@@ -26,7 +27,29 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build -Pkore.ios=false --console=plain
+      # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
+      # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
+      # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
+      - run: ./gradlew build publishToMavenLocal -Pkore.ios=false --console=plain
+      # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for.
+      - name: Comprobar los POM en ~/.m2
+        run: |
+          version=$(sed -n 's/^kore\.version=//p' gradle.properties)
+          if [[ -z "$version" ]]; then
+            echo "::error::No encontré kore.version en gradle.properties"
+            exit 1
+          fi
+          fallo=0
+          for artefacto in kore kore-compose kore-ktorfit kore-compiler; do
+            for extension in pom module; do
+              archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
+              if [[ ! -s "$archivo" ]]; then
+                echo "::error::Falta $archivo"
+                fallo=1
+              fi
+            done
+          done
+          exit "$fallo"
 
   build-macos:
     runs-on: macos-latest

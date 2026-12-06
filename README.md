@@ -53,7 +53,9 @@ toolchains lo baja Gradle si falta.
 
 El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
 jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
-targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag.
+targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
+`publishToMavenLocal` y comprueba que quedaron el POM y el `.module` de los cuatro artefactos en el `~/.m2` del
+runner, para que un error al generar la publicación tampoco espere al tag.
 
 ### Publicar una versión
 
