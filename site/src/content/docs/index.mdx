@@ -19,6 +19,7 @@ hero:
       variant: secondary
 ---
 
+import KorePipeline from '../../components/KorePipeline.astro';
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## Qué es Kore
@@ -37,6 +38,14 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     `kore-test` permite despachar intents y comprobar estados y efectos con tiempo virtual.
   </Card>
 </CardGrid>
+
+## De las anotaciones a Compose
+
+<KorePipeline />
+
+### Descubrimiento multimódulo
+
+<KorePipeline variant="multimodulo" />
 
 ## Un intent de principio a fin
 

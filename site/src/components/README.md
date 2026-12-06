@@ -25,3 +25,17 @@ Para KSP, conserva el módulo y la ruta de Gradle al exportar las fuentes. Por e
 `app/build/generated/ksp/main/kotlin/Dispatch.kt` en
 `src/data/generated/<paso>/app/build/generated/ksp/main/kotlin/Dispatch.kt`. Los componentes reciben la misma
 ruta `file` que en el proyecto. Astro lee las copias versionadas para mostrar la selección que verifica CI.
+
+## Pipeline y diagnósticos
+
+`<KorePipeline />` muestra la anotación y el despacho del paso 02, el registro generado del paso 11
+y la resolución de `Stateful` en Koin. `<KorePipeline variant="multimodulo" />` recorre la pista,
+`koreModules` y el arranque de Koin del paso 13. Cada etapa señala si ocurre en compilación o en ejecución,
+y enlaza a sus fuentes reales. Las etapas se abren con Tab y Enter o Espacio.
+
+`<DiagnosticsExplorer />` filtra por mensaje, grupo y severidad. Lee `src/data/diagnostics.json`, que se
+regenera con `npm run diagnostics` desde `site/`. Los enlaces directos usan las anclas del catálogo.
+El ancla de un mensaje se conserva al reordenar filas o editar la corrección. Si cambias el texto del
+mensaje, revisa también sus enlaces. Los avisos conservan la columna «Cuándo sale» del documento de origen.
+
+Las dos variantes del pipeline y el explorador se pueden probar en `/kore/muestra/` en desarrollo.

@@ -1,14 +1,20 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const repo = 'https://github.com/gucodero/kore';
+const base = '/kore';
+const errorsPath = `${base}/referencia/errores`;
+/** @type {{ diagnostics: { anchor: string }[] }} */
+const catalog = JSON.parse(readFileSync(new URL('./src/data/diagnostics.json', import.meta.url), 'utf8'));
+const diagnosticAnchors = new Set(catalog.diagnostics.map(({ anchor }) => anchor));
 
 export default defineConfig({
 	site: 'https://gucodero.github.io',
-	base: '/kore',
+	base,
 	trailingSlash: 'always',
 	integrations: [
 		starlight({
@@ -67,7 +73,39 @@ export default defineConfig({
 					],
 				},
 			],
-			plugins: [starlightLinksValidator()],
+			plugins: [
+				{
+					name: 'kore-scrollable-tables',
+					hooks: {
+						'config:setup'({ astroConfig }) {
+							const processor = astroConfig.markdown.processor;
+							if (processor.name !== 'satteri') return;
+							processor.options.hastPlugins.push({
+								name: 'kore-scrollable-tables',
+								element: {
+									filter: ['table'],
+									visit(node, context) {
+										context.wrapNode(node, {
+											type: 'element',
+											tagName: 'div',
+											properties: { className: ['kore-table-scroll'], tabIndex: 0, role: 'region', ariaLabel: 'Tabla desplazable' },
+											children: [],
+										});
+									},
+								},
+							});
+						},
+					},
+				},
+				starlightLinksValidator({
+					// Los ids los genera el explorador, fuera del MDX que ve el validador.
+					exclude: ({ link, slug }) => {
+						const [path, anchor, extra] = link.split('#');
+						return (path.replace(/\/$/, '') === errorsPath || (!path && `/${slug}` === errorsPath))
+							&& extra === undefined && diagnosticAnchors.has(anchor);
+					},
+				}),
+			],
 		}),
 	],
 });

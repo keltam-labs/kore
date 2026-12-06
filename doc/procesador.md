@@ -127,10 +127,10 @@ anotada. En las tablas, `<X>` y los demás valores entre ángulos representan da
 
 ### Avisos de obsolescencia
 
-| Mensaje | Cuándo sale |
-|---|---|
-| [Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features | La app tiene una lista explícita en `@Kore(modules = …)`. |
-| [Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo | Una feature declara `@KoreModule`. |
+| Mensaje | Qué hacer | Cuándo sale |
+|---|---|---|
+| [Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features | Quitar la lista explícita y las anotaciones `@KoreModule` de las features. | La app tiene una lista explícita en `@Kore(modules = …)`. |
+| [Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo | Quitar `@KoreModule` y conservar `kore.moduleId`, que el plugin asigna automáticamente. | Una feature declara `@KoreModule`. |
 
 Estos avisos mantienen el modo explícito disponible en la 0.3.0. La retirada queda para una versión posterior.
 `@Kore` sin lista sigue activando el descubrimiento. La [guía](guia.md#migrar-desde-las-entradas-anotadas)

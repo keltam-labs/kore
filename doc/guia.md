@@ -6,6 +6,8 @@ registro en Koin, las capas y las APIs de Ktorfit. Cada paso tiene su ejemplo en
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
+El [tutorial interactivo de Kore](https://gucodero.github.io/kore/tutorial/) construye una app de tareas en 13 pasos.
+
 ## 1. El contrato
 
 Cada pantalla declara cuatro tipos. Kore los reconoce por sus marcadores, que no tienen miembros:

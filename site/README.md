@@ -22,6 +22,8 @@ en desarrollo. El build de producción la excluye.
 | `npm run build` | Escribe `dist/` y valida enlaces internos y anclas. |
 | `npm run record [paso]` | Ejecuta pruebas JVM y actualiza grabaciones y muestras KSP. |
 | `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
+| `npm run diagnostics` | Regenera el catálogo a partir de las tablas de [doc/procesador.md](../doc/procesador.md). |
+| `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de las tablas. |
 | `npm run preview` | Sirve el build de producción en local, bajo `/kore/`. |
 
 Versiona `package-lock.json` al generarlo o actualizar dependencias. Con el lockfile presente, usa `npm ci`
@@ -31,7 +33,10 @@ para reproducir la instalación de CI.
 
 - `astro.config.mjs` configura Starlight, el menú, el idioma y la base `/kore/`.
 - `ec.config.mjs` configura los bloques de código, la numeración y las secciones plegables.
-- `src/content/docs/` contiene la portada, el índice del tutorial, el 404 y la muestra.
+- `src/content/docs/` contiene la portada, el índice del tutorial y la muestra. Starlight sirve el 404
+  y su texto se configura en `src/content/i18n/es.json`.
+- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas en `doc/procesador.md`,
+  corre `npm run diagnostics` y versiona el JSON junto con el documento.
 - `src/styles/theme.css` y `src/assets/` contienen el tema y las variantes del isotipo.
 - `src/data/tutorial-steps.mjs` fija el orden de los 13 pasos.
 - `tutorial/<paso>/` contiene cada proyecto Gradle. La muestra usa el paso 02.
@@ -70,9 +75,17 @@ pruebas JVM en un solo build. Puedes agregar `-Pkore.tutorial.step=<paso>` para 
 desde este modo, porque la ruta Gradle del módulo forma parte de la salida de KSP. Las ejecuciones con `-p`
 compilan y prueban el mismo código con rutas cortas, como `:app`.
 
+## Revisar el build
+
+Corre `npm run diagnostics -- --check`, `npm run build` y `npm run preview`. Abre
+<http://localhost:4321/kore/> para probar la búsqueda de Starlight, cuyo índice se genera durante el build.
+En móvil revisa el menú lateral y las tablas anchas. Prueba el foco y el contraste en los dos temas y activa
+la preferencia de movimiento reducido. Un enlace a un diagnóstico debe llevar a su mensaje y una URL
+inexistente debe mostrar el 404 de Starlight.
+
 ## Despliegue
 
-El [workflow de Pages](../.github/workflows/pages.yml) verifica el tutorial y construye el sitio en cada PR, en cada push a `main` y
+El [workflow de Pages](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio en cada PR, en cada push a `main` y
 en ejecuciones manuales. Sube `site/dist` como artefacto de Pages. En `main` despliega al entorno `github-pages`
 solo si la variable del repo `KORE_PAGES` vale `true`. Para activarlo, en *Settings → Pages → Build and
 deployment* la fuente tiene que ser **GitHub Actions**, y en *Settings → Secrets and variables → Actions →

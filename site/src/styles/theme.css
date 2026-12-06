@@ -32,6 +32,7 @@
 	--kore-surface: #182239;
 	--kore-surface-2: #202c45;
 	--kore-border: #394963;
+	--kore-control-border: #687a97;
 	--kore-glow: rgb(255 90 54 / 0.35);
 	--kore-code-chrome: #161b22;
 	--kore-text-muted: #9aa1c4;
@@ -75,11 +76,12 @@
 	--kore-surface: #ffffff;
 	--kore-surface-2: #f9f3ef;
 	--kore-border: #dcdff0;
+	--kore-control-border: #767d9a;
 	--kore-glow: rgb(255 90 54 / 0.18);
 	--kore-code-chrome: #f6f8fa;
 	--kore-text-muted: #4a5072;
 
-	--kore-ok: #15803d;
+	--kore-ok: #126b34;
 	--kore-ok-bg: #e7f7ec;
 	--kore-bad: #b91c1c;
 	--kore-bad-bg: #fdecec;
@@ -143,6 +145,10 @@ starlight-theme-select label {
 	filter: drop-shadow(0 4px 12px rgb(255 90 54 / 0.35));
 }
 
+#starlight__search {
+	--pagefind-ui-border: var(--kore-control-border);
+}
+
 /* ---------- Sidebar ---------- */
 
 nav.sidebar .top-level > li > details > summary .large {
@@ -151,6 +157,14 @@ nav.sidebar .top-level > li > details > summary .large {
 	text-transform: uppercase;
 	letter-spacing: 0.08em;
 	color: var(--sl-color-gray-3);
+}
+
+#starlight__sidebar {
+	overscroll-behavior-y: contain;
+}
+
+nav.sidebar :is(a, summary) {
+	overflow-wrap: anywhere;
 }
 
 nav.sidebar a {
@@ -226,14 +240,18 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	text-decoration: underline;
 }
 
-.sl-markdown-content table:not(:where(.not-content *)) {
-	border-collapse: separate;
-	border-spacing: 0;
+.kore-table-scroll {
+	max-inline-size: 100%;
+	overflow-x: auto;
 	border: 1px solid var(--kore-border);
 	border-radius: var(--kore-radius-sm);
-	overflow: hidden;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
 	display: table;
-	width: 100%;
+	inline-size: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
 }
 
 .sl-markdown-content :is(th, td) {
@@ -390,7 +408,17 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	font-size: var(--sl-text-xs);
 }
 
+@media (max-width: 49.999rem) {
+	body { background-attachment: scroll; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+	:root { scroll-behavior: auto !important; }
+	.sl-link-button.primary:hover,
+	.kore-btn:active,
+	.kore-next:hover { transform: none !important; }
+	.kore-next:hover .kore-next-arrow { translate: 0 -50% !important; }
+
 	*,
 	*::before,
 	*::after {

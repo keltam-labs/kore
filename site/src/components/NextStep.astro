@@ -14,9 +14,9 @@ const target = next?.href
 	? { href: next.href, kicker: `Paso ${index + 2}`, title: next.title, text: next.summary }
 	: {
 			href: tutorialIndex,
-			kicker: next ? 'Próximamente' : 'Tutorial',
-			title: next?.title ?? 'Ver todos los pasos',
-			text: next?.summary ?? 'Vuelve al índice para repasar el recorrido.',
+			kicker: 'Tutorial',
+			title: 'Ver todos los pasos',
+			text: 'Vuelve al índice para repasar el recorrido.',
 		};
 
 ---

@@ -6,6 +6,8 @@ editUrl: false
 pagefind: false
 ---
 
+import KorePipeline from '../../components/KorePipeline.astro';
+import DiagnosticsExplorer from '../../components/DiagnosticsExplorer.astro';
 import Checkpoint from '../../components/Checkpoint.astro';
 import Quiz from '../../components/Quiz.astro';
 import Terminal from '../../components/Terminal.astro';
@@ -52,3 +54,13 @@ El botón de esta muestra guarda su estado hasta recargar la página.
 <StepProgress step="02-viewmodel" variant="full" demo />
 
 <NextStep step="02-viewmodel" />
+
+## Pipeline
+
+<KorePipeline />
+
+<KorePipeline variant="multimodulo" />
+
+## Diagnósticos
+
+<DiagnosticsExplorer />

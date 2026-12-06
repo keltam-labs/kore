@@ -68,6 +68,8 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: npm ci
         run: npm ci
+      - name: Verificar catálogo de diagnósticos
+        run: npm run diagnostics -- --check
       # Falla con un enlace interno roto (starlight-links-validator).
       - name: npm run build
         run: npm run build
