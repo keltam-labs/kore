@@ -1,7 +1,7 @@
 name: CI
 
-# Compila y prueba en Linux, sin los targets de iOS (solo compilan en macOS). El repo es privado: un runner de
-# macOS gasta diez veces más minutos de Actions, así que macOS queda solo para el release (release.yml).
+# Compila y prueba en Linux, sin los targets de iOS (solo compilan en macOS). Un runner de macOS tarda bastante
+# más (Kotlin/Native), así que macOS queda para el release (release.yml), que compila y prueba todo.
 on:
   pull_request:
   push:

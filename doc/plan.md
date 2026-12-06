@@ -17,6 +17,7 @@ El primer consumidor es la app de sesiones de Claude (Compose Multiplatform, Des
 | Plataformas | Android, iOS, Desktop (JVM) y Web (`js` y `wasmJs`). |
 | Publicación | GitHub Packages (`https://maven.pkg.github.com/gucodero/kore`), con un tag `vX.Y.Z` en `main`. |
 | Coordenadas | `com.gucodero.kore:<artefacto>:<versión>`; paquete raíz `com.gucodero.kore`. |
+| Licencia | MIT ([`LICENSE`](../LICENSE)). |
 
 ### Conceptos
 

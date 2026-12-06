@@ -7,7 +7,7 @@ import org.gradle.kotlin.dsl.withType
 
 /**
  * Las coordenadas y el destino de cada artefacto: `com.gucodero.kore:<módulo>:<kore.version>`, en el GitHub
- * Packages del repo (privado).
+ * Packages del repo.
  *
  * Las credenciales nunca van en el repo. En el CI salen de `GITHUB_ACTOR` y `GITHUB_TOKEN`; en local, de
  * `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`. El prefijo `gucodero.` evita chocar
@@ -40,6 +40,12 @@ class PublishConventionPlugin : Plugin<Project> {
                     name.set(project.name)
                     description.set(project.description ?: "Kore: framework MVI para Kotlin y Compose Multiplatform")
                     url.set("https://github.com/gucodero/kore")
+                    licenses {
+                        license {
+                            name.set("MIT License")
+                            url.set("https://github.com/gucodero/kore/blob/main/LICENSE")
+                        }
+                    }
                 }
             }
         }

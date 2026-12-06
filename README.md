@@ -16,8 +16,8 @@ En construcción: el plan está en [`doc/plan.md`](doc/plan.md).
 
 ## Usarlo
 
-Los artefactos se publican en el GitHub Packages de este repo, que es privado: para leerlos hace falta un token
-de GitHub con `read:packages`. En local va en `~/.gradle/gradle.properties`, nunca en el repo:
+Los artefactos se publican en el GitHub Packages de este repo. Aunque el repo es público, GitHub Packages pide
+un token de GitHub con `read:packages` para descargar paquetes de Maven. En local va en `~/.gradle/gradle.properties`, nunca en el repo:
 
 ```properties
 gucodero.gpr.user=gucodero
@@ -59,3 +59,7 @@ Un tag `vX.Y.Z` en `main` publica todos los artefactos con la versión `X.Y.Z`
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
+
+## Licencia
+
+[MIT](LICENSE).
