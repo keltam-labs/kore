@@ -3,7 +3,8 @@
 La `0.2.0` es la primera etapa de la [hoja de ruta](hoja-de-ruta.md): anotaciones para los casos de uso, los
 repositorios y las fuentes de datos, que el procesador valida al compilar y registra en Koin con el ciclo de vida de
 su capa, y `@Single`, `@Factory` y `@Named` propias de Kore para lo que no tiene capa, así un proyecto no necesita
-Koin Annotations. La comprobación de las dependencias entre capas es de la `0.3.0`, y la CLI, de la `0.4.0`.
+Koin Annotations. El multimódulo sin configuración es de la `0.3.0`; la comprobación de las dependencias entre capas,
+de la `0.4.0`, y la CLI, de la `0.5.0`.
 
 ## Estado
 
@@ -167,7 +168,7 @@ class PrinterBluetoothDS(private val adapter: BluetoothAdapter) { … }
 ### Dónde van
 
 Las anotaciones van en `kore`, en el paquete raíz (`com.gucodero.kore`), como las de hoy: quien usa Kore ya tiene ese
-artefacto, y las anotaciones no traen dependencias. Tienen retención binaria, para que la `0.3.0` pueda reconocer la
+artefacto, y las anotaciones no traen dependencias. Tienen retención binaria, para que la `0.4.0` pueda reconocer la
 capa de una clase que viene de otro módulo Gradle ya compilado.
 
 Si una declaración con una anotación de registro de Kore lleva también `@Single`, `@Factory` o `@KoinViewModel` de Koin
@@ -212,7 +213,7 @@ Cada fase es una rama y un PR a `main`.
 - **`<Base>Params` o `<Base>Result` anidados en el caso de uso** (`SaveAddressUC.Params`): la propuesta es no
   validarlos, como cualquier tipo anidado.
 - **Una clase `…Params` o `…Result` en el paquete que no usa ningún caso de uso:** la propuesta es no avisar.
-- **La capa de `@Single` y `@Factory` en la `0.3.0`:** quién puede pedirlos. La propuesta es que cualquiera, y que la
-  `0.3.0` decida si un ViewModel puede pedir algo que no sea un caso de uso o un repositorio.
+- **La capa de `@Single` y `@Factory` en la `0.4.0`:** quién puede pedirlos. La propuesta es que cualquiera, y que la
+  `0.4.0` decida si un ViewModel puede pedir algo que no sea un caso de uso o un repositorio.
 - **El nombre de la interfaz si el repositorio implementa varias** (`ProductRepository` y `Closeable`): la propuesta
   es buscar solo la que se llama como la implementación sin `Impl`, e ignorar las demás.
