@@ -60,6 +60,15 @@ Un tag `vX.Y.Z` en `main` publica todos los artefactos con la versión `X.Y.Z`
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
+El release compila y prueba todo antes de subir el primer artefacto, pero la subida no es atómica: si falla a
+mitad (por ejemplo, por la red), quedan unos artefactos con la versión `X.Y.Z` y otros sin ella. GitHub Packages
+no deja volver a subir una versión que ya existe, así que «Re-run failed jobs» falla en el primer artefacto que
+ya subió. Hay dos salidas:
+
+- Borrar en GitHub Packages la versión `X.Y.Z` de cada paquete que alcanzó a subir (en la página del paquete,
+  *Package settings* › *Manage versions*) y volver a correr el workflow.
+- Dejar ese número y publicar la siguiente versión, `vX.Y.(Z+1)`, desde el mismo commit.
+
 ## Licencia
 
 [MIT](LICENSE).
