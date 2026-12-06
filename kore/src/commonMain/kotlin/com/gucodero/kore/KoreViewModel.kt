@@ -203,16 +203,17 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     }
 
     /**
-     * Actualiza el estado a partir del actual, de forma atómica: si otro hilo lo cambia mientras [reduce] corre, lo
-     * vuelve a aplicar sobre el nuevo (ver [UiStateHandler.updateUiState]). Es `inline`, así que [reduce] puede
-     * suspender o salir con `return`.
+     * Actualiza el estado a partir del actual, de forma atómica: delega en [UiStateHandler.updateUiState], así que si
+     * el estado cambia mientras [reduce] corre, lo vuelve a aplicar sobre el nuevo. [reduce] puede correr más de una
+     * vez: debe ser puro y no puede suspender. Lo que haya que esperar (una petición, una lectura) se calcula antes y
+     * se reduce dentro:
+     *
+     * ```kotlin
+     * val items = repository.load()
+     * setUiState { copy(items = items) }
+     * ```
      */
-    public inline fun <T : UiState> UiStateHandler<T>.setUiState(reduce: T.() -> T) {
-        while (true) {
-            val current = uiState
-            if (compareAndSetUiState(current, current.reduce())) return
-        }
-    }
+    public fun <T : UiState> UiStateHandler<T>.setUiState(reduce: T.() -> T): Unit = updateUiState(reduce)
 }
 
 private fun newViewModelScope(): CoroutineScope = CoroutineScope(

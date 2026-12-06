@@ -29,7 +29,7 @@ public interface UiStateHandler<S : UiState> {
 
     /**
      * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`), de forma atómica. Si [update] es
-     * igual al estado actual, no emite. Es la base de [updateUiState] y del `setUiState { }` de `KoreViewModel`.
+     * igual al estado actual, no emite. Es la base de [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
     public fun compareAndSetUiState(expect: S, update: S): Boolean {
         if (uiState != expect) return false
