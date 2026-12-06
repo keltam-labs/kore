@@ -9,7 +9,10 @@ puede romper la API.
 ### Añadido
 
 - `kore-compiler`: genera `startKore()` y `startKore { … }` junto a `koreModules` en la app. El bloque
-  opcional configura Koin después de cargar los módulos generados.
+  opcional aplica el logger, `allowOverride`, `androidContext` y las propiedades antes de cargar los módulos
+  generados. Los módulos adicionales del bloque se cargan primero. Si comparten una clave con Kore, gana
+  la definición de Kore o falla el arranque con `allowOverride(false)`. Para reemplazarla, usa
+  `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ## [0.3.0] - 2026-12-06
 

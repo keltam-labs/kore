@@ -4,12 +4,16 @@ import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
 import java.io.File
+import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.koin.core.error.DefinitionOverrideException
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
@@ -58,7 +62,7 @@ class DiscoveryProcessorTest {
                         try {
                             val plain = resolve(startKore())
                             val extra = module {
-                                single { "reemplazado" }
+                                single { "extra" }
                                 single { 2 }
                             }
                             return plain + " " + resolve(startKore { modules(extra) })
@@ -90,8 +94,46 @@ class DiscoveryProcessorTest {
         val generated = app.generatedFiles().getValue("KoreModules.kt")
         assertContains(generated, "public fun startKore(config: KoinAppDeclaration): KoinApplication")
         assertContains(generated, "public fun startKore(): KoinApplication")
-        assertTrue(generated.indexOf("modules(koreModules)") in 0 until generated.indexOf("config()"))
-        assertEquals("generado:null reemplazado:2", app.run("app.Check"))
+        assertTrue(generated.indexOf("config()") in 0 until generated.indexOf("modules(koreModules)"))
+        assertEquals("generado:null generado:2", app.run("app.Check"))
+    }
+
+    @Test
+    fun givenDuplicateKey_whenStartedWithOverridesDisabled_thenThrowsDefinitionOverrideException() {
+        val app = compile(
+            SourceFile.kotlin(
+                "App.kt",
+                """
+                package app
+
+                import com.gucodero.kore.Single
+                import org.koin.core.context.stopKoin
+                import org.koin.dsl.module
+
+                @Single fun message(): String = "generado"
+
+                object Check {
+                    fun run(): String {
+                        val extra = module { single { "extra" } }
+                        try {
+                            startKore {
+                                allowOverride(false)
+                                modules(extra)
+                            }
+                            return "arrancó"
+                        } finally {
+                            stopKoin()
+                        }
+                    }
+                }
+                """,
+            ),
+            options = appOptions,
+        )
+
+        assertOk(app)
+        val failure = assertFailsWith<InvocationTargetException> { app.run("app.Check") }
+        assertIs<DefinitionOverrideException>(failure.targetException)
     }
 
     @Test

@@ -40,8 +40,13 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
 
 </Steps>
 
-El bloque de configuración corre después de cargar `koreModules`. Los módulos adicionales se suman y pueden
-reemplazar definiciones según las reglas de Koin.
+En la demo, `serverModule` aporta el `HttpClientEngine` que consume el `HttpClient` registrado por Kore.
+
+`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
+antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
+adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
+arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ## Cómo se propagan los módulos
 

@@ -168,8 +168,11 @@ fun main() {
 En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
 latencia. Kore genera el registro del repositorio y del `HttpClient`.
 
-`startKore { … }` carga primero `koreModules` y después ejecuta el bloque de configuración. Los módulos
-adicionales se suman y, si registran la misma definición, pueden reemplazarla según las reglas de Koin.
+`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
+antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
+adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
+arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ### Android
 

@@ -40,9 +40,13 @@ Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 | `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
 | `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
 
-`startKore` llama a `startKoin`, carga `koreModules` y luego ejecuta la configuración de la app. Los
-módulos adicionales se suman y pueden reemplazar definiciones según las reglas de Koin. La sobrecarga
-sin argumentos se emite por separado para poder llamarla desde Swift, que no recibe los valores por defecto
+`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
+antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
+adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
+arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+
+La sobrecarga sin argumentos se emite por separado para poder llamarla desde Swift, que no recibe los valores por defecto
 de Kotlin. Las apps con `@Kore`, incluida la lista explícita obsoleta, conservan la extensión
 `AppKore.koinModules` como API de arranque.
 

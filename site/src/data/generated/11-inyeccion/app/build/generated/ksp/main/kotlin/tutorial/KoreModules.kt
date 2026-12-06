@@ -13,9 +13,15 @@ public val koreModules: List<Module>
     KoreModule__ctutorial_c11_x002dinyeccion_capp.module,
   )
 
+/**
+ * Aplica la configuración de Koin (logger, allowOverride, androidContext y propiedades) antes de cargar
+ * [koreModules]. Los módulos adicionales de config también se cargan primero. Si comparten una clave
+ * con Kore, gana la definición de Kore o falla el arranque con allowOverride(false). Para reemplazarla,
+ * usa loadKoinModules(…) después de startKore() o arranca manualmente con startKoin y carga el reemplazo al final.
+ */
 public fun startKore(config: KoinAppDeclaration): KoinApplication = startKoin {
-  modules(koreModules)
   config()
+  modules(koreModules)
 }
 
 public fun startKore(): KoinApplication = startKore {}

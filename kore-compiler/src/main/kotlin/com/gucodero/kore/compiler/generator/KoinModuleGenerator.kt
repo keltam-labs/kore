@@ -100,11 +100,17 @@ internal object KoinModuleGenerator {
                 if (entry == null) {
                     addFunction(
                         FunSpec.builder("startKore")
+                            .addKdoc(
+                                "Aplica la configuración de Koin (logger, allowOverride, androidContext y propiedades) antes de cargar\n" +
+                                "[koreModules]. Los módulos adicionales de config también se cargan primero. Si comparten una clave\n" +
+                                "con Kore, gana la definición de Kore o falla el arranque con allowOverride(false). Para reemplazarla,\n" +
+                                "usa loadKoinModules(…) después de startKore() o arranca manualmente con startKoin y carga el reemplazo al final.\n",
+                            )
                             .addParameter("config", KoreNames.KOIN_APP_DECLARATION)
                             .returns(KoreNames.KOIN_APPLICATION)
                             .beginControlFlow("return %M", KoreNames.KOIN_START)
-                            .addStatement("modules(koreModules)")
                             .addStatement("config()")
+                            .addStatement("modules(koreModules)")
                             .endControlFlow()
                             .build()
                     )
