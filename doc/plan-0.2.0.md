@@ -11,8 +11,8 @@ de la `0.4.0`, y la CLI, de la `0.5.0`.
 | Fase | Estado |
 |---|---|
 | 1. Las anotaciones | Hecha (#18) |
-| 2. El procesador | Hecha (PR pendiente) |
-| 3. Los módulos de prueba y la app de ejemplo | Pendiente |
+| 2. El procesador | Hecha (#21) |
+| 3. Los módulos de prueba y la app de ejemplo | Hecha (PR pendiente) |
 | 4. La documentación y la `v0.2.0` | Pendiente |
 
 ---

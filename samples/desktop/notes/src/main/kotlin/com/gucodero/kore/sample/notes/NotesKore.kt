@@ -3,7 +3,7 @@ package com.gucodero.kore.sample.notes
 import com.gucodero.kore.KoreModule
 import com.gucodero.kore.UiSubstate
 
-/** El punto de entrada de la feature: Kore genera `NotesKore.koinModule`, con `NotesViewModel` y `NotesApi`. */
+/** El punto de entrada de la feature: Kore genera `NotesKore.koinModule`, con las dependencias de la feature. */
 @KoreModule
 class NotesKore
 

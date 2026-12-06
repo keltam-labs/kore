@@ -1,11 +1,20 @@
 package com.gucodero.kore.sample.app
 
+import com.gucodero.kore.Single
 import com.gucodero.kore.ktorfit.Api
 import com.gucodero.kore.ktorfit.KtorfitInstance
 import de.jensklingenberg.ktorfit.Ktorfit
 import de.jensklingenberg.ktorfit.http.GET
 import de.jensklingenberg.ktorfit.http.POST
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import org.koin.dsl.module
+
+/** El servidor de mentira que el arranque y el test configuran con distinta latencia. */
+internal fun serverModule(server: FakeServer) = module { single<HttpClientEngine> { server.engine } }
+
+@Single
+internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
 
 /** El nombre de la instancia de Ktorfit del servidor de estado. */
 internal const val STATUS_KTORFIT = "status"

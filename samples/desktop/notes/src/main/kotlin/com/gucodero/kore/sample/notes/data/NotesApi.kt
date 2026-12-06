@@ -1,4 +1,4 @@
-package com.gucodero.kore.sample.notes
+package com.gucodero.kore.sample.notes.data
 
 import com.gucodero.kore.ktorfit.Api
 import de.jensklingenberg.ktorfit.http.Body
@@ -16,16 +16,10 @@ interface NotesApi {
     @GET("notes")
     suspend fun notes(): String
 
-    /** Agrega una nota y devuelve la creada. El servidor responde 409 si ya hay una con ese texto. */
+    /** Agrega una nota y devuelve la creada. */
     @POST("notes")
     suspend fun add(@Body text: String): String
 
     @DELETE("notes/{id}")
     suspend fun delete(@Path("id") id: Int): String
 }
-
-data class Note(val id: Int, val text: String)
-
-internal suspend fun NotesApi.loadNotes(): List<Note> = notes().lines().filter { it.isNotBlank() }.map { it.toNote() }
-
-internal fun String.toNote(): Note = Note(id = substringBefore('|').toInt(), text = substringAfter('|'))

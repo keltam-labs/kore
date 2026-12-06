@@ -8,6 +8,10 @@ import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.isError
+import com.gucodero.kore.sample.notes.domain.AddNoteUC
+import com.gucodero.kore.sample.notes.domain.Note
+import com.gucodero.kore.sample.notes.domain.NoteAddLock
+import com.gucodero.kore.sample.notes.domain.NotesRepository
 import com.gucodero.kore.successResource
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.collectUiEffects
@@ -16,36 +20,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 
-/** El ViewModel de notas con `kore-test`, sin Koin ni red: una `NotesApi` falsa y el despacho que genera Kore. */
+/** El ViewModel con `kore-test`, un repositorio en memoria y el despacho que genera Kore. */
 class NotesViewModelTest {
 
-    private class FakeNotesApi(var lines: List<String> = listOf("1|Comprar pan", "2|Llamar a Ana")) : NotesApi {
-        var failLoad = false
-        var nextId = 3
-
-        override suspend fun notes(): String {
-            if (failLoad) error("sin conexión")
-            return lines.joinToString("\n")
+    private fun viewModel(repository: NotesRepository) =
+        NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
+            viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
         }
-
-        override suspend fun add(text: String): String = "${nextId++}|$text".also { lines = lines + it }
-
-        override suspend fun delete(id: Int): String {
-            lines = lines.filterNot { it.startsWith("$id|") }
-            return ""
-        }
-    }
-
-    private fun viewModel(api: NotesApi) = NotesViewModel(SavedStateHandle(), api).also { viewModel ->
-        viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
-    }
 
     @Test
-    fun givenServerWithNotes_whenInitialization_thenLoadsThem() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi())
+    fun givenRepositoryWithNotes_whenInitialization_thenLoadsThem() = runKoreTest {
+        val viewModel = viewModel(FakeNotesRepository())
 
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         awaitIdle(viewModel)
@@ -55,8 +45,8 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun givenServerFailing_whenInitialization_thenStateFailsAndDerivesLoadFailed() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi().apply { failLoad = true })
+    fun givenRepositoryFailing_whenInitialization_thenStateFailsAndDerivesLoadFailed() = runKoreTest {
+        val viewModel = viewModel(FakeNotesRepository().apply { failLoad = true })
 
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         awaitIdle(viewModel)
@@ -67,8 +57,9 @@ class NotesViewModelTest {
 
     @Test
     fun givenDraft_whenAdd_thenAppendsNoteClearsDraftAndShowsSnackbar() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi())
+        val viewModel = viewModel(FakeNotesRepository())
         viewModel.execUiIntent(NotesUiIntent.Initialization)
+        awaitIdle(viewModel)
         viewModel.execUiIntent(NotesUiIntent.UpdateDraft(" Regar las plantas "))
 
         viewModel.execUiIntent(NotesUiIntent.Add)
@@ -80,8 +71,44 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun givenDraftEditedWhileSaving_whenSaveFinishes_thenKeepsTheNewDraft() = runKoreTest {
+        val repository = FakeNotesRepository().apply { addDelay = 1.seconds }
+        val viewModel = viewModel(repository)
+        viewModel.execUiIntent(NotesUiIntent.Initialization)
+        awaitIdle(viewModel)
+        viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Regar las plantas"))
+        viewModel.execUiIntent(NotesUiIntent.Add)
+        advanceTimeBy(500.milliseconds)
+
+        viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Pasear al perro"))
+        awaitIdle(viewModel)
+
+        assertEquals(Note(3, "Regar las plantas"), (viewModel.uiState.notes as ResourceState.Success).data.last())
+        assertEquals("Pasear al perro", viewModel.uiState.draft)
+    }
+
+    @Test
+    fun givenDuplicateDraft_whenAdd_thenShowsErrorAndKeepsDraft() = runKoreTest {
+        val repository = FakeNotesRepository()
+        val viewModel = viewModel(repository)
+        val draft = "  comprar PAN  "
+        viewModel.execUiIntent(NotesUiIntent.Initialization)
+        awaitIdle(viewModel)
+
+        viewModel.execUiIntent(NotesUiIntent.UpdateDraft(draft))
+        viewModel.execUiIntent(NotesUiIntent.Add)
+        awaitIdle(viewModel)
+
+        assertEquals(ErrorNotice("Ya hay una nota «comprar PAN»"), viewModel.getUiSubstate<ErrorNotice>())
+        assertEquals(draft, viewModel.uiState.draft)
+        assertEquals(successResource(repository.items), viewModel.uiState.notes)
+        assertEquals(0, repository.addCalls)
+        assertNull(viewModel.getUiSubstate<NotesUiSubstate.NoteAdded>())
+    }
+
+    @Test
     fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi())
+        val viewModel = viewModel(FakeNotesRepository())
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         awaitIdle(viewModel)
 
@@ -95,7 +122,7 @@ class NotesViewModelTest {
 
     @Test
     fun givenConfirmDelete_whenConfirmed_thenRemovesNoteAndClosesDialog() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi())
+        val viewModel = viewModel(FakeNotesRepository())
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         viewModel.execUiIntent(NotesUiIntent.RequestDelete(Note(1, "Comprar pan")))
         awaitIdle(viewModel)
@@ -110,12 +137,12 @@ class NotesViewModelTest {
 
     @Test
     fun givenNotesChangedSignal_whenSent_thenReloads() = runKoreTest {
-        val api = FakeNotesApi()
-        val viewModel = viewModel(api)
+        val repository = FakeNotesRepository()
+        val viewModel = viewModel(repository)
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         awaitIdle(viewModel)
 
-        api.lines = listOf("9|Nota nueva")
+        repository.items = listOf(Note(9, "Nota nueva"))
         AppSignal.send(NOTES_CHANGED)
         awaitIdle(viewModel)
 
@@ -124,7 +151,7 @@ class NotesViewModelTest {
 
     @Test
     fun givenOpenAbout_whenRequested_thenSendsTheNavigationEffect() = runKoreTest {
-        val viewModel = viewModel(FakeNotesApi())
+        val viewModel = viewModel(FakeNotesRepository())
         val effects = collectUiEffects(viewModel)
 
         viewModel.execUiIntent(NotesUiIntent.OpenAbout)

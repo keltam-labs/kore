@@ -26,7 +26,7 @@ class AppTest {
 
     @BeforeTest
     fun setUp() {
-        startKoin { modules(AppKore().koinModules + appModule(FakeServer(latency = Duration.ZERO))) }
+        startKoin { modules(AppKore().koinModules + serverModule(FakeServer(latency = Duration.ZERO))) }
     }
 
     @AfterTest
@@ -48,8 +48,8 @@ class AppTest {
         awaitText("Nota agregada: Regar las plantas")
         awaitText("Regar las plantas")
 
-        // Repetida: el servidor responde 409 y el diálogo global lo muestra.
-        onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("comprar pan")
+        // Repetida: el diálogo global muestra el aviso del caso de uso.
+        onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("  comprar pan  ")
         onNodeWithText("Agregar").performClick()
         awaitText("Ya hay una nota «comprar pan»")
         onNodeWithText("Entendido").performClick()

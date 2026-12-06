@@ -42,13 +42,9 @@ internal class FakeServer(private val latency: Duration = 400.milliseconds) {
             "notas.example" to HttpMethod.Get -> respond(notes.joinToString("\n") { (id, text) -> "$id|$text" })
             "notas.example" to HttpMethod.Post -> {
                 val text = (request.body as TextContent).text
-                if (notes.any { it.second.equals(text, ignoreCase = true) }) {
-                    respond("Ya hay una nota «$text»", HttpStatusCode.Conflict)
-                } else {
-                    val note = nextId++ to text
-                    notes += note
-                    respond("${note.first}|${note.second}", HttpStatusCode.Created)
-                }
+                val note = nextId++ to text
+                notes += note
+                respond("${note.first}|${note.second}", HttpStatusCode.Created)
             }
             "notas.example" to HttpMethod.Delete -> {
                 notes.removeAll { it.first == path.substringAfter('/').toInt() }

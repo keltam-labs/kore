@@ -14,10 +14,13 @@ demora de 400 ms para que se vea la carga.
 
 ## Los módulos
 
-- **`notes`**, la feature (`@KoreModule NotesKore`): la lista de notas, con su `NotesViewModel`, su `NotesApi` de
-  Ktorfit y su pantalla. Declara también `ErrorNotice`, un substate global, y la señal `NOTES_CHANGED`.
+- **`notes`**, la feature (`@KoreModule NotesKore`): en `domain`, `NotesRepository` y `AddNoteUC`, que evita los
+  duplicados. En `data`, `NotesRepositoryImpl` delega en `NotesRemoteDS`, que llama a `NotesApi`. La pantalla y
+  `NotesViewModel` quedan en presentación: el ViewModel agrega con el caso de uso y lee y borra con el repositorio.
+  La feature declara también `ErrorNotice`, un substate global, y la señal `NOTES_CHANGED`.
 - **`app`**, la app (`@Kore(modules = [NotesKore::class]) AppKore`): las dos instancias de Ktorfit, la pantalla
-  «Acerca de» con su `AboutViewModel`, el servidor de mentira, la raíz de la UI y `main`.
+  «Acerca de» con su `AboutViewModel`, la raíz de la UI y `main`. Kore registra el `HttpClient` con `@Single`.
+  `main` y el test aportan el motor de `FakeServer`, que el test usa sin latencia.
 
 Los dos son módulos Kotlin JVM, así que el procesador va en `ksp(...)`. En un módulo multiplataforma va en
 `kspCommonMainMetadata`, como en [`fixtures/`](../../fixtures/README.md) y en el README.
