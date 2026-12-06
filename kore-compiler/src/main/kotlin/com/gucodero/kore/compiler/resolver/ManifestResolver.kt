@@ -45,6 +45,7 @@ internal object ManifestResolver {
         return ManifestLookup.Found(KoreManifestSpec(module, ktorfit))
     }
 
-    private fun KSAnnotation.strings(name: String): List<String> =
-        (argument(name) as? List<*>).orEmpty().filterIsInstance<String>()
 }
+
+internal fun KSAnnotation.strings(name: String): List<String> =
+    (argument(name) as? List<*>).orEmpty().filterIsInstance<String>()

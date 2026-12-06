@@ -12,6 +12,7 @@ import com.gucodero.kore.compiler.model.KoreManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
 import com.gucodero.kore.compiler.model.KtorfitManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitRequirement
+import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.MemberName
@@ -22,6 +23,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GeneratorsTest {
+
+    private fun hint(id: String) = ModuleHint(id, ModuleHint.typeOf(id), emptyList(), emptyList(), emptyList())
+    private val feature = EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore"))
+    private val featureHint = hint(feature.entry.canonicalName)
 
     private val intent = ClassName("app.sessions", "SessionUiIntent")
     private val viewModel = ViewModelSpec(
@@ -63,10 +68,12 @@ class GeneratorsTest {
 
     @Test
     fun givenFeature_whenKoinModuleGenerated_thenExportsKoinModuleAndBindsIntents() {
-        val code = KoinModuleGenerator.generate(EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")), listOf(viewModel)).toString()
+        val code = KoinModuleGenerator.generate(featureHint, viewModels = listOf(viewModel)).toString()
 
         assertContains(code, "@file:OptIn(KoreInternalApi::class)")
-        assertContains(code, "public val SessionsKore.koinModule: Module")
+        val exported = KoinModuleGenerator.export(feature, null, featureHint, emptyList()).toString()
+        assertContains(exported, "public val SessionsKore.koinModule: Module")
+        assertContains(exported, "KoreModule_app_x002esessions_x002eSessionsKore.module")
         assertContains(code, "savedStateHandle = get(),")
         assertContains(code, "baseUrl = get(named(\"baseUrl\")),")
         assertContains(code, "analytics = getOrNull(),")
@@ -81,15 +88,14 @@ class GeneratorsTest {
             subModules = listOf(ClassName("app.sessions", "SessionsKore"), ClassName("app.settings", "SettingsKore")),
         )
 
-        val code = KoinModuleGenerator.generate(app, emptyList()).toString()
+        val code = KoinModuleGenerator.export(app, null, hint("app.AppKore"), emptyList()).toString()
 
         assertContains(code, "internal val AppKore.koinModules: List<Module>")
-        assertContains(code, "appKoreModule,")
+        assertContains(code, "KoreModule_app_x002eAppKore.module,")
         // Las dos `koinModule` se llaman igual: KotlinPoet las importa con un alias cada una.
         assertContains(code, "import app.sessions.koinModule as sessionsKoinModule")
         assertContains(code, "SessionsKore().sessionsKoinModule,")
         assertContains(code, "SettingsKore().settingsKoinModule,")
-        assertContains(code, "private val appKoreModule: Module = module {}")
     }
 
     @Test
@@ -98,11 +104,11 @@ class GeneratorsTest {
             viewModel.copy(viewModel = ClassName("app.sessions", "Screen${it}ViewModel"))
         }
 
-        val code = KoinModuleGenerator.generate(EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")), many).toString()
+        val code = KoinModuleGenerator.generate(featureHint, viewModels = many).toString()
 
-        assertContains(code, "private val sessionsKoreModulePart1: Module")
-        assertContains(code, "private val sessionsKoreModulePart2: Module")
-        assertContains(code, "includes(sessionsKoreModulePart1, sessionsKoreModulePart2)")
+        assertContains(code, "private val localModulePart1: Module")
+        assertContains(code, "private val localModulePart2: Module")
+        assertContains(code, "includes(localModulePart1, localModulePart2)")
     }
 
     @Test
@@ -117,7 +123,7 @@ class GeneratorsTest {
     @Test
     fun givenKtorfitInstancesAndApis_whenKoinModuleGenerated_thenRegistersThemBeforeViewModels() {
         val code = KoinModuleGenerator.generate(
-            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            featureHint,
             viewModels = listOf(viewModel),
             ktorfitInstances = listOf(
                 KtorfitInstanceSpec(MemberName("app.net", "authKtorfit"), "auth", emptyList()),
@@ -139,7 +145,7 @@ class GeneratorsTest {
     fun givenSingleExtraBinding_whenGenerated_thenUsesInfixBind() {
         val clock = ClassName("app.sessions", "SystemClock")
         val code = KoinModuleGenerator.generate(
-            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            featureHint,
             viewModels = emptyList(),
             generalDefinitions = listOf(
                 DefinitionSpec(
@@ -163,7 +169,7 @@ class GeneratorsTest {
         val useCase = ClassName("app.sessions", "LoadSessionUC")
         val http = ClassName("app.net", "HttpClient")
         val code = KoinModuleGenerator.generate(
-            EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore")),
+            featureHint,
             viewModels = listOf(viewModel),
             ktorfitInstances = listOf(KtorfitInstanceSpec(MemberName("app.net", "ktorfit"), null, emptyList())),
             apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), null)),

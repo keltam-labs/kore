@@ -24,7 +24,7 @@ class KoreProcessorTest {
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val generated = result.generatedFiles()
-        assertEquals(setOf("SessionViewModelDispatch.kt", "SessionsKoreKoin.kt", "SessionsKoreManifest.kt"), generated.keys)
+        assertEquals(setOf("SessionViewModelDispatch.kt", "SessionsKoreKoin.kt", "SessionsKoreManifest.kt", "KoreModule_app_x002esessions_x002eSessionsKore.kt"), generated.keys)
         assertContains(generated.getValue("SessionViewModelDispatch.kt"), "internal suspend fun dispatchSessionViewModelIntent(")
         assertContains(generated.getValue("SessionsKoreKoin.kt"), "public val SessionsKore.koinModule: Module")
         assertContains(generated.getValue("SessionsKoreManifest.kt"), "public class SessionsKoreManifest")
@@ -73,6 +73,7 @@ class KoreProcessorTest {
 
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
         assertContains(app.generatedFiles().getValue("AppKoreKoin.kt"), "internal val AppKore.koinModules: List<Module>")
+        assertContains(app.messages, "modules y @KoreModule están obsoletos")
         assertEquals("2 SessionViewModel", app.run("app.AppCheck"))
     }
 
@@ -94,7 +95,7 @@ class KoreProcessorTest {
         )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val koin = result.generatedFiles().getValue("FKoreKoin.kt")
+        val koin = result.generatedFiles().getValue("KoreModule_app_x002ef_x002eFKore.kt")
         assertContains(koin, "handle = get(),")
         assertContains(koin, "baseUrl = get(named(\"baseUrl\")),")
         assertContains(koin, "analytics = getOrNull(),")
@@ -102,11 +103,14 @@ class KoreProcessorTest {
     }
 
     @Test
-    fun givenModuleWithoutKore_whenProcessed_thenGeneratesNothing() {
-        val result = compile(SourceFile.kotlin("Plain.kt", "package app\n\nclass Plain"))
+    fun givenPlainModuleWithId_whenProcessed_thenGeneratesEmptyModule() {
+        val result = compile(
+            SourceFile.kotlin("Plain.kt", "package app\n\nclass Plain"),
+            options = mapOf("kore.moduleId" to ":plain"),
+        )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertTrue(result.generatedFiles().isEmpty())
+        assertContains(result.generatedFiles().getValue("KoreModule__cplain.kt"), "public val module: Module = module {}")
     }
 
     @Test
