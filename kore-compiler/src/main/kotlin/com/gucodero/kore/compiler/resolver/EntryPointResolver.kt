@@ -1,0 +1,89 @@
+package com.gucodero.kore.compiler.resolver
+
+import com.google.devtools.ksp.getConstructors
+import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Visibility
+import com.gucodero.kore.compiler.KoreNames
+import com.gucodero.kore.compiler.model.EntryPointSpec
+import com.squareup.kotlinpoet.ksp.toClassName
+
+/** El punto de entrada validado y la clase donde se declaró. */
+internal data class ResolvedEntryPoint(val spec: EntryPointSpec, val declaration: KSClassDeclaration)
+
+/**
+ * Busca el único punto de entrada del módulo Gradle: `@Kore` (la app) o `@KoreModule` (una feature). Devuelve null si
+ * no hay ninguno o si alguno no valida (y lo reporta).
+ */
+internal object EntryPointResolver {
+
+    fun resolve(resolver: Resolver, logger: TrackingLogger): ResolvedEntryPoint? {
+        val apps = resolver.getSymbolsWithAnnotation(KoreNames.KORE).toList()
+        val features = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODULE).toList()
+        val all = apps + features
+        if (all.size > 1) {
+            all.forEach {
+                logger.error("Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay ${all.size}", it)
+            }
+            return null
+        }
+        val declaration = all.singleOrNull() ?: return null
+        val annotation = if (apps.isNotEmpty()) "@Kore" else "@KoreModule"
+        if (declaration !is KSClassDeclaration || !isInstantiable(declaration)) {
+            logger.error("$annotation va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()`", declaration)
+            return null
+        }
+        val name = declaration.simpleName.asString()
+        val visibility = declaration.getVisibility()
+
+        if (apps.isEmpty()) {
+            if (visibility != Visibility.PUBLIC) {
+                logger.error("@KoreModule $name debe ser pública: la app la lista en @Kore y usa su koinModule", declaration)
+                return null
+            }
+            return ResolvedEntryPoint(EntryPointSpec.Feature(declaration.toClassName()), declaration)
+        }
+
+        if (visibility != Visibility.PUBLIC && visibility != Visibility.INTERNAL) {
+            logger.error("@Kore $name debe ser pública o internal", declaration)
+            return null
+        }
+        val listed = (declaration.findAnnotation(KoreNames.KORE)?.argument("modules") as? List<*>)
+            .orEmpty()
+            .filterIsInstance<KSType>()
+            .mapNotNull { it.declaration as? KSClassDeclaration }
+            .map { it.toClassName() }
+        var valid = true
+        listed.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { module ->
+            logger.error("@Kore lista ${module.canonicalName} más de una vez", declaration)
+            valid = false
+        }
+        if (declaration.toClassName() in listed) {
+            logger.error("@Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features", declaration)
+            valid = false
+        }
+        if (!valid) return null
+        return ResolvedEntryPoint(
+            EntryPointSpec.App(declaration.toClassName(), isPublic = visibility == Visibility.PUBLIC, subModules = listed),
+            declaration,
+        )
+    }
+
+    /** Una clase concreta, no genérica, que se puede crear con `Clase()`. */
+    private fun isInstantiable(declaration: KSClassDeclaration): Boolean {
+        if (declaration.classKind != ClassKind.CLASS || declaration.typeParameters.isNotEmpty()) return false
+        val notInstantiable = setOf(Modifier.ABSTRACT, Modifier.SEALED, Modifier.INNER)
+        if (declaration.modifiers.any { it in notInstantiable }) return false
+        val constructors = declaration.getConstructors().toList()
+        if (constructors.isEmpty()) return true
+        return constructors.any { constructor ->
+            constructor.getVisibility().let { it == Visibility.PUBLIC || it == Visibility.INTERNAL } &&
+                constructor.parameters.all { it.hasDefault }
+        }
+    }
+}

@@ -1,0 +1,40 @@
+package com.gucodero.kore.compiler
+
+import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.MemberName
+
+/**
+ * Los nombres que el procesador lee y escribe. No depende de `kore` en Gradle (es un módulo KMP y el procesador corre
+ * en la JVM del compilador): lo nombra aquí por su nombre calificado. Si algo de esta lista se mueve o se renombra en
+ * `kore`, se cambia aquí; el test de compilación (`KoreProcessorTest`) compila contra el `kore` real y lo detecta.
+ */
+internal object KoreNames {
+    private const val KORE_PACKAGE = "com.gucodero.kore"
+
+    const val KORE = "$KORE_PACKAGE.Kore"
+    const val KORE_MODULE = "$KORE_PACKAGE.KoreModule"
+    const val KORE_MODEL = "$KORE_PACKAGE.KoreModel"
+    const val ACTION = "$KORE_PACKAGE.Action"
+    const val KORE_MANIFEST = "$KORE_PACKAGE.KoreManifest"
+    const val KORE_VIEW_MODEL = "$KORE_PACKAGE.KoreViewModel"
+
+    /** El método de `KoreViewModel` que conecta el `when` generado. */
+    const val BIND_KORE_INTENTS = "bindKoreIntents"
+
+    val KORE_MANIFEST_CLASS = ClassName(KORE_PACKAGE, "KoreManifest")
+
+    /** `bindKoreIntents` pide este opt-in, de nivel `ERROR`: el archivo generado lo declara. */
+    val KORE_INTERNAL_API = ClassName(KORE_PACKAGE, "KoreInternalApi")
+
+    /** `@KoinViewModel` (Koin Annotations): registraría el ViewModel por segunda vez. */
+    const val KOIN_VIEW_MODEL_SHORT_NAME = "KoinViewModel"
+
+    /** `@Named` en un parámetro del constructor: el qualifier con que se pide a Koin. */
+    const val NAMED_SHORT_NAME = "Named"
+
+    val OPT_IN = ClassName("kotlin", "OptIn")
+    val KOIN_MODULE = ClassName("org.koin.core.module", "Module")
+    val KOIN_MODULE_DSL = MemberName("org.koin.dsl", "module")
+    val KOIN_VIEW_MODEL_DSL = MemberName("org.koin.core.module.dsl", "viewModel")
+    val KOIN_NAMED = MemberName("org.koin.core.qualifier", "named")
+}
