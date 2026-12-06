@@ -1,0 +1,42 @@
+---
+title: Plugin de Gradle
+description: 'Configura la extensión kore y consulta las dependencias y argumentos que añade el plugin.'
+---
+
+Aplica `com.gucodero.kore` en módulos Kotlin JVM o Kotlin Multiplatform. Declara antes una versión
+compatible de `com.google.devtools.ksp`, directamente o con `apply false` para que Kore lo pueda aplicar.
+
+```kotlin
+kore {
+    app()
+    compose()
+    packageName.set("com.gucodero.kore.sample.app")
+}
+```
+
+## Opciones de la extensión
+
+| Opción | Efecto | Argumento KSP |
+|---|---|---|
+| `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` en apps. En otros módulos omite la clave. |
+| `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
+| `testing()` | Agrega `kore-test` a las dependencias de test. | Ninguno. |
+| `ktorfit()` | Agrega `kore-ktorfit` y el procesador `ktorfit-ksp`. | Ninguno. |
+| `packageName.set("…")` | Define el paquete para `koreModules` cuando la app carece de `@Kore`. Un valor vacío da paso al namespace de Android y luego al `group` de Gradle. | `kore.package` con el paquete resuelto o una cadena vacía en módulos sin paquete. |
+| `exclude(vararg ids)` | Acumula ids únicos que se excluyen del descubrimiento. | `kore.exclude` con los ids separados por comas, o una cadena vacía. |
+| Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
+
+## Dependencias y tareas
+
+| Configuración | Kotlin JVM | Kotlin Multiplatform |
+|---|---|---|
+| `kore` y las integraciones opcionales de runtime | `implementation` | `commonMainImplementation` |
+| `kore-compiler` y, con `ktorfit()`, `ktorfit-ksp` | `ksp` | `kspCommonMainMetadata` |
+| `kore-test` con `testing()` | `testImplementation` | `commonTestImplementation` |
+
+El plugin agrega los artefactos de Kore con su misma versión. En multiplataforma agrega
+`build/generated/ksp/metadata/commonMain/kotlin` a las fuentes de `commonMain` y conecta las compilaciones
+de Kotlin y las demás tareas KSP a `kspCommonMainKotlinMetadata`.
+
+Consulta los [argumentos del procesador](/kore/referencia/ksp/) o sigue el ejemplo
+[Multimódulo y plugin](/kore/guias/multimodulo/).

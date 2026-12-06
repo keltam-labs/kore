@@ -1,0 +1,30 @@
+---
+title: Límites conocidos
+description: 'Consulta los límites de plataformas, generación, persistencia y pruebas.'
+---
+
+## Plataformas y compilación
+
+| Límite | Qué implica |
+|---|---|
+| Android con el plugin | Requiere Kotlin Multiplatform. Para los requisitos de runtime, consulta [Compatibilidad](/kore/referencia/versiones/#compatibilidad). |
+| iOS | Los binarios se publican para dispositivo ARM64 y simulador ARM64. Los builds iOS del repo requieren macOS. |
+| Web | Los targets `js` y `wasmJs` apuntan al navegador. Si tus tests traen Ktor y fallan por `import.meta`, consulta el ajuste de Karma en el [README](https://github.com/gucodero/kore/blob/main/README.md#ktorfit). |
+| KSP | Analiza las declaraciones del módulo en la primera ronda y descubre las pistas compiladas que ve en el classpath. |
+| Capas | El procesador comprueba la forma y los nombres de las declaraciones. La dirección entre capas sigue en la [hoja de ruta](https://github.com/gucodero/kore/blob/main/doc/hoja-de-ruta.md). |
+
+## Estado y concurrencia
+
+- El estado vive en memoria. El constructor acepta `SavedStateHandle` para que guardes datos puntuales
+  de forma explícita. Una recreación del proceso construye un ViewModel nuevo.
+- Las mutaciones del ViewModel van en el `main` de su `DispatcherProvider`. En Desktop, el runtime
+  trae `kotlinx-coroutines-swing` para usar el hilo de eventos de Swing.
+- La carga global de cada ViewModel es un booleano. Para operaciones simultáneas, representa por separado
+  la [carga de cada recurso](/kore/guias/carga-errores/).
+- Los efectos se consumen una sola vez. Las [señales](/kore/guias/senales/) se descartan si nadie escucha.
+
+## Pruebas
+
+`runKoreTest` cambia el proveedor global de Kore para el test. Ejecuta en serie los tests del mismo proceso
+que cambien ese proveedor. El código que usa `Dispatchers.Main` directamente requiere su propia
+configuración de test. Consulta [Pruebas de ViewModel](/kore/guias/pruebas/).

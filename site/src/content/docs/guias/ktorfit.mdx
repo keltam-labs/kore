@@ -1,0 +1,80 @@
+---
+title: Ktorfit
+description: 'Registra APIs e instancias de Ktorfit y valida sus dependencias al compilar la app.'
+---
+
+Activa `ktorfit()` en cada módulo que declare APIs o instancias. El plugin configura `kore-ktorfit`
+y ejecuta `ktorfit-ksp` en la misma tarea que `kore-compiler`.
+
+## La API y su instancia
+
+```kotlin title="NotesApi.kt"
+@Api
+interface NotesApi {
+    @GET("notes")
+    suspend fun notes(): String
+
+    /** Agrega una nota y devuelve la creada. */
+    @POST("notes")
+    suspend fun add(@Body text: String): String
+
+    @DELETE("notes/{id}")
+    suspend fun delete(@Path("id") id: Int): String
+}
+```
+
+`@Api` marca la interfaz de primer nivel. Kore registra un singleton de la interfaz en Koin. Para
+instanciarlo, busca `Ktorfit` y llama a `createNotesApi()`, que genera el procesador de Ktorfit.
+
+En el módulo de red, el `HttpClient` se registra con `@Single`. La función `notesKtorfit` lo recibe
+y aporta la instancia por defecto usada por `NotesApi`. El código también declara una instancia de estado
+y un alias que selecciona esa instancia:
+
+```kotlin title="Network.kt"
+@Single
+internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+
+/** El nombre de la instancia de Ktorfit del servidor de estado. */
+internal const val STATUS_KTORFIT = "status"
+
+/** La instancia por defecto: la usa la `NotesApi` de la feature, que no declara ninguna. */
+@KtorfitInstance
+internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
+    Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
+
+/** Otra instancia, con nombre: la usan las APIs con el alias [StatusServerApi]. */
+@KtorfitInstance(name = STATUS_KTORFIT)
+internal fun statusKtorfit(httpClient: HttpClient): Ktorfit =
+    Ktorfit.Builder().baseUrl("https://estado.example/").httpClient(httpClient).build()
+
+/** Un alias de `@Api`: cada interfaz que lo lleva usa la instancia [STATUS_KTORFIT] sin repetir su nombre. */
+@Api(ktorfit = STATUS_KTORFIT)
+internal annotation class StatusServerApi
+
+/** Señal de Kore que se publica después de reiniciar las notas en el servidor. */
+const val NOTES_CHANGED = "notes.changed"
+
+@StatusServerApi
+interface StatusApi {
+    @GET("status")
+    suspend fun status(): String
+
+    /** Vuelve las notas del servidor a las de fábrica. */
+    @POST("reset")
+    suspend fun reset(): String
+}
+```
+
+## Validación en la app
+
+Una función `@KtorfitInstance` de primer nivel devuelve un `Ktorfit` no nulo. El registro se crea como
+singleton, con qualifier cuando indicas `name`. Puedes pedirlo con `@Api(ktorfit = …)` directamente
+o mediante un alias anotado. Cada interfaz usa una sola anotación de API.
+
+Al compilar la app, Kore comprueba que exista una instancia para cada API y que haya como máximo una
+por nombre y una por defecto. También revisa los módulos indirectos. La demo usa un `MockEngine`
+aportado por la app, con respuestas en memoria para ambos hosts.
+
+Fuentes en [NotesApi.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesApi.kt) y [Network.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/core/network/src/main/kotlin/com/gucodero/kore/sample/network/Network.kt).
+
+Consulta [Multimódulo y plugin](/kore/guias/multimodulo/) para seguir la dependencia de red.

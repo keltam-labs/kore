@@ -1,0 +1,45 @@
+---
+title: Artefactos y versiones
+description: 'Instala Kore 0.3.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
+---
+
+La versión publicada que usa este sitio es **0.3.0**. Alinea la versión del plugin, el runtime, el procesador
+y las integraciones de Kore. Mientras Kore esté en `0.x`, una versión menor puede romper la API.
+
+## Artefactos
+
+Todos usan el grupo Maven `com.gucodero.kore`.
+
+| Artefacto | Para qué se usa |
+|---|---|
+| `kore` | Anotaciones de presentación y de capas, runtime MVI y ViewModel. |
+| `kore-compose` | Interactores y componentes para Compose Multiplatform. |
+| `kore-test` | Helpers de ViewModel y reloj virtual para los tests. |
+| `kore-compiler` | Procesador KSP2, para la configuración de procesamiento. |
+| `kore-ktorfit` | Anotaciones de APIs e instancias, con el runtime de Ktorfit. |
+| `kore-gradle-plugin` | Implementación del plugin Gradle `com.gucodero.kore`, publicado con su marcador. |
+
+## Resolver desde GitHub Packages
+
+Agrega el repositorio Maven `https://maven.pkg.github.com/gucodero/kore` en
+`pluginManagement.repositories` y `dependencyResolutionManagement.repositories`. Filtra el grupo
+`com.gucodero.kore`. GitHub Packages exige autenticación para descargar Maven. En local usa
+`gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`, con un token que tenga
+`read:packages`. En GitHub Actions, el ejemplo del README usa `GITHUB_ACTOR` y `GITHUB_TOKEN` con ese permiso.
+Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
+
+## Compatibilidad
+
+| Requisito | Versión o plataforma |
+|---|---|
+| Kotlin | 2.5 o superior. |
+| KSP | KSP2. La configuración de Kore 0.3.0 usa 2.3.15. |
+| JVM y Android | JDK 17 o superior. Android desde API 24. |
+| iOS | `iosArm64` e `iosSimulatorArm64`. |
+| Desktop y Web | JVM en Desktop. `js` y `wasmJs` en navegador. |
+| Dependencias de `kore` | Coroutines 1.11.0, Lifecycle ViewModel y Saved State 2.11.0, Koin 4.2.2. |
+| Dependencias de `kore-compose` | Compose Multiplatform 1.13.0 y Koin Compose ViewModel 4.2.2. |
+| Dependencia de `kore-ktorfit` | `ktorfit-lib` 2.7.5. |
+
+El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión. Para el cambio de entradas anotadas de
+0.3.0, consulta la [guía de migración](/kore/guias/migracion/).

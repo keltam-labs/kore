@@ -1,0 +1,86 @@
+---
+title: Pruebas de ViewModel
+description: 'Ejecuta el despacho generado y verifica el estado, los efectos y el trabajo con reloj virtual.'
+---
+
+import Terminal from '../../../components/Terminal.astro';
+
+Activa `testing()` en el módulo que contiene el ViewModel. Agrega también `kotlin("test")` o la
+dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-test` como API.
+
+## Probar el mismo dispatch que usa Koin
+
+```kotlin title="NotesViewModelTest.kt"
+private fun viewModel(repository: NotesRepository) =
+    NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
+        viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
+    }
+```
+
+```kotlin title="NotesViewModelTest.kt"
+@Test
+fun givenOpenAbout_whenRequested_thenSendsTheNavigationEffect() = runKoreTest {
+    val viewModel = viewModel(FakeNotesRepository())
+    val effects = collectUiEffects(viewModel)
+
+    viewModel.execUiIntent(NotesUiIntent.OpenAbout)
+    awaitIdle(viewModel)
+
+    assertEquals(listOf<NotesUiEffect>(NotesUiEffect.OpenAbout), effects)
+}
+```
+
+Ambos fragmentos están dentro de `NotesViewModelTest`, con `@file:OptIn(KoreInternalApi::class)`.
+Crea el ViewModel dentro de `runKoreTest` para que capture el proveedor de dispatchers del test. El helper
+conecta una sola vez `bindKoreIntents` al despacho generado, que es `internal` y visible desde el test
+del mismo módulo. `collectUiEffects` mantiene una lista ordenada. Evita un segundo colector en el mismo ViewModel,
+porque cada efecto se entrega una vez.
+
+`awaitIdle(viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
+lanzan. Después puedes leer `viewModel.uiState`, sus substates o la lista de efectos. Para observar una
+suscripción o trabajo lanzado por separado en `viewModelScope`, usa `awaitCondition { … }`.
+Las dos funciones fallan con `AssertionError` al vencer el plazo, 10 segundos reales por defecto.
+
+## Reloj virtual y errores
+
+El test del filtro ejecuta `runCurrent()`, verifica la lista antes del debounce, avanza con
+`advanceTimeBy(400)` y comprueba que queda «Llamar a Ana». Inspecciona los substates temporizados antes de
+usar las esperas, porque el reloj virtual puede avanzar mientras el test está suspendido.
+
+Para comprobar errores de una acción, instala un receptor en `UncaughtIntentErrors`, espera a que reciba
+el fallo y retíralo al terminar, incluso si falla una aserción. El test del runtime comprueba que el
+receptor recibe el error y el siguiente intent actualiza el estado. Su método `tearDown` retira el receptor.
+
+```kotlin title="ViewModelScopeTest.kt"
+@Test
+fun givenActionThatThrows_whenIntentExecuted_thenReachesUncaughtIntentErrorsAndNextIntentStillRuns() = runKoreTest {
+    val recorded = mutableListOf<Throwable>()
+    UncaughtIntentErrors.install { recorded += it }
+    val viewModel = ProbeViewModel().also { vm ->
+        vm.bindKoreIntents { intent ->
+            when (intent) {
+                ProbeIntent.Fail -> error("falló")
+                ProbeIntent.Count -> vm.count()
+                ProbeIntent.Wait -> Unit
+            }
+        }
+    }
+
+    viewModel.execUiIntent(ProbeIntent.Fail)
+    viewModel.execUiIntent(ProbeIntent.Count)
+
+    awaitIdle(viewModel)
+    assertEquals(1, recorded.size)
+    assertEquals(1, viewModel.uiState.value)
+}
+```
+
+Ejecuta en serie los tests que cambian el proveedor global de dispatchers o el receptor.
+`runKoreTest` restaura el proveedor anterior. Si tu código usa `Dispatchers.Main` directamente,
+configura ese dispatcher por tu cuenta.
+
+<Terminal commands={['./gradlew :samples:desktop:feature:notes:test']} />
+
+Ejemplos en [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt) y [ViewModelScopeTest.kt](https://github.com/gucodero/kore/blob/main/kore/src/commonTest/kotlin/com/gucodero/kore/ViewModelScopeTest.kt).
+
+Para el contrato completo, consulta [Testear un ViewModel en el repositorio](https://github.com/gucodero/kore/blob/main/doc/testear.md).

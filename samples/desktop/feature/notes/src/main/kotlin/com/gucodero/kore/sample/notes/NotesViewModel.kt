@@ -24,6 +24,9 @@ import com.gucodero.kore.successResource
 import com.gucodero.kore.toLoadMoreOrLoading
 import com.gucodero.kore.transform
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Las notas: las carga del servidor, agrega, filtra y borra. Cada intent lo atiende una `@Action`, y el despacho y el
@@ -39,6 +42,7 @@ class NotesViewModel(
     defaultUiState = { NotesUiState() },
 ) {
     private val applyFilter = singleJobHandler()
+    private var latestLoad = 0L
 
     init {
         // Un substate que solo refleja el estado: el aviso de error de carga está abierto mientras el recurso falló.
@@ -51,17 +55,21 @@ class NotesViewModel(
 
     @Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
     suspend fun load() {
+        val loadId = ++latestLoad
         setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
         isLoading = true
         try {
             val loaded = repository.notes()
-            setUiState { copy(notes = successResource(loaded)) }
-        } catch (e: CancellationException) {
-            throw e
+            currentCoroutineContext().ensureActive()
+            if (loadId == latestLoad) setUiState { copy(notes = successResource(loaded)) }
         } catch (e: Exception) {
-            setUiState { copy(notes = errorResource(error = "No se pudieron cargar las notas", cause = e)) }
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
+            currentCoroutineContext().ensureActive()
+            if (loadId == latestLoad) {
+                setUiState { copy(notes = errorResource(error = "No se pudieron cargar las notas", cause = e)) }
+            }
         } finally {
-            isLoading = false
+            if (loadId == latestLoad) isLoading = false
         }
     }
 

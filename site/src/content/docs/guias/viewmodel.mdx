@@ -1,0 +1,46 @@
+---
+title: ViewModel y acciones
+description: 'Declara el contrato, conecta intents con acciones y controla el trabajo de un filtro.'
+---
+
+## El contrato y el despacho
+
+`NotesViewModel` extiende `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. El constructor recibe
+`SavedStateHandle`, el caso de uso de alta y el repositorio. `defaultUiState` construye el primer estado.
+`@KoreModel` hace que Kore genere el registro de Koin y conecte el dispatcher al crear el ViewModel.
+
+Declara los intents en una raíz sellada. Cada intent concreto queda cubierto por una sola acción, directamente
+o a través de un subtipo sellado que lo contiene. Una `@Action` es una función miembro pública, sin genéricos
+ni receptor de extensión. Puede suspender. Puede recibir el intent o prescindir del parámetro. Si atiende varios
+intents con un parámetro, el tipo del parámetro debe ser un supertipo común de esos intents.
+`load()` atiende tanto a `Initialization` como a `Reload` y elige la variante sin parámetro.
+
+## Reducir el estado y esperar al último gesto
+
+```kotlin title="NotesViewModel.kt"
+private val applyFilter = singleJobHandler()
+```
+
+```kotlin title="NotesViewModel.kt"
+/** El filtro se escribe al instante, pero se aplica cuando el usuario deja de teclear. */
+@Action(NotesUiIntent.UpdateFilter::class)
+fun updateFilter(intent: NotesUiIntent.UpdateFilter) {
+    setUiState { copy(filter = intent.text) }
+    applyFilter { setUiState { copy(appliedFilter = filter.trim()) } }
+}
+```
+
+Estos fragmentos pertenecen al cuerpo de `NotesViewModel`. La escritura actualiza `filter` enseguida. La
+extensión `singleJobHandler()` crea un `SingleJobHandler` ligado al `viewModelScope`. Cada llamada cancela
+el trabajo anterior, incluso si sigue en su espera de 350 ms. Cuando pasa el plazo se actualiza `appliedFilter`
+y la lista se vuelve a calcular.
+
+`setUiState { }` lee el estado actual como receptor y devuelve el siguiente. El reductor puede evaluarse más de
+una vez. Déjalo puro y calcula antes las llamadas que suspenden. Los intents se pueden enviar desde cualquier
+hilo con `execUiIntent`. Las mutaciones de estado y las llamadas al handler se hacen desde el `main` del
+ViewModel. Una acción suspendida puede intercalarse con otra: por eso, tras guardar una nota, la demo limpia el
+campo solo si aún tiene el texto enviado.
+
+Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt).
+
+Conecta la pantalla en [Compose](/kore/guias/compose/) o revisa las [reglas del procesador](/kore/referencia/errores/).

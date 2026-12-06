@@ -1,0 +1,66 @@
+---
+title: Compose
+description: 'Observa estado, envía intents y prepara una vista previa de la pantalla.'
+---
+
+Activa `compose()` en el [plugin de Kore](/kore/referencia/plugin/) en el módulo de la pantalla. Configura
+también los plugins y dependencias de Compose que use esa pantalla. Inicia Koin con los módulos generados
+antes de entrar en `Stateful<NotesViewModel>`. `Stateful` llama a `koinViewModel()`, que guarda el ViewModel
+en el `ViewModelStoreOwner` actual. En la demo, el owner es la ventana, así que `NotesViewModel` sigue vivo
+al ir a «Acerca de» y puede recibir la señal del reinicio. Con un destino de navegación que proporciona
+su propio owner, el ViewModel queda asociado a ese destino.
+
+## Dentro de Stateful
+
+Los interactores usan el receptor que ofrece `Stateful`. `uiState()` e `isLoading()` exponen
+`State` de Compose, de modo que puedes leerlos con `by`. Para enviar un intent, llama a
+`execUiIntent` desde el callback del gesto.
+
+```kotlin title="NotesScreen.kt"
+val state by uiState()
+val loading by isLoading()
+
+OnInit { execUiIntent(NotesUiIntent.Initialization) }
+OnUiEffect { effect ->
+    when (effect) {
+        NotesUiEffect.OpenAbout -> onOpenAbout()
+    }
+}
+```
+
+`OnInit` ejecuta su bloque la primera vez que la pantalla entra en composición con ese ViewModel.
+La marca se guarda cuando termina el bloque. Si la composición sale antes de que termine, puede volver
+a ejecutarse. Si el bloque envía un intent, la marca corresponde al envío y el intent termina por su cuenta.
+
+`OnUiEffect` recibe los efectos mientras el colector está en composición. Usa un solo colector por
+ViewModel. En el ejemplo, la pantalla delega la navegación a `onOpenAbout`. Los efectos pendientes pueden
+entregarse al montar el colector.
+
+## Vista previa
+
+```kotlin title="NotesScreen.kt"
+@Preview
+@Composable
+fun NotesScreenPreview() = MaterialTheme {
+    ScreenPreview(
+        uiState = NotesUiState(
+            notes = successResource(listOf(Note(1, "Comprar pan"), Note(2, "Llamar a Ana"))),
+            draft = "Regar las plantas",
+        ),
+        intents = {
+            on<NotesUiIntent.UpdateDraft> { intent -> setUiState { copy(draft = intent.text) } }
+            on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
+        },
+    ) {
+        NotesScreen(onOpenAbout = {})
+    }
+}
+```
+
+`ScreenPreview` da a la pantalla un estado inicial en memoria y, opcionalmente, substates e intents simulados.
+En la preview de notas puedes editar el borrador y pedir el diálogo de borrado, con los handlers del ejemplo.
+En la preview se omite `OnInit` y `OnUiEffect` no recibe efectos.
+
+Código de la demo en [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt).
+
+Sigue con [Substates](/kore/guias/substates/).

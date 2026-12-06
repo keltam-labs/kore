@@ -149,8 +149,9 @@ explica cómo migrar.
 | @Kore lista `<X>`, pero no se encuentra su manifiesto (`<X>Manifest`): su módulo Gradle tiene que ser una dependencia de la app y correr el procesador de Kore | Agregar el módulo de la feature a las dependencias de la app y `kore-compiler` a su KSP |
 | `<X>` usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para validar sus instancias de Ktorfit | Agregar `kore-ktorfit` a la app |
 
-Una definición de alias de `@Api` o de una anotación propia con `@DataSource` puede vivir en un módulo sin
-id ni punto de entrada. Usarla para registrar una interfaz de API o una clase de fuente activa el requisito.
+El módulo que define un alias de `@Api` necesita `kore.moduleId` o un punto de entrada. El plugin de Kore
+asigna el id automáticamente. Una anotación propia con `@DataSource` puede definirse en un módulo sin id
+ni punto de entrada. El requisito se aplica al módulo que la usa para registrar una clase de fuente.
 
 ### ViewModels
 
