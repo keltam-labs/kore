@@ -6,6 +6,8 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-06
+
 ### Añadido
 
 - `kore`: `@UseCase`, `@Repository`, `@RemoteDS`, `@LocalDS` y `@DataSource` para declarar las capas, y
@@ -59,6 +61,7 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.1.1...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/gucodero/kore/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/gucodero/kore/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/gucodero/kore/releases/tag/v0.1.0
