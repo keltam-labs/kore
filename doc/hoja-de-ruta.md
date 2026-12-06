@@ -11,8 +11,8 @@ Esto es una dirección, no un compromiso: las versiones son tentativas, y cada e
 ## 1. Las capas, con anotaciones (`0.2.0`)
 
 Anotaciones nuevas para las clases de dominio y de datos, que el procesador registra en Koin como hoy registra los
-`@KoreModel` y las `@Api`. Cada anotación dice la capa, y la capa dice el ciclo de vida: nadie elige entre `single` y
-`factory` a mano.
+`@KoreModel` y las `@Api`. Cada anotación de capa dice la capa, y la capa dice el ciclo de vida: nadie elige entre
+`single` y `factory` a mano. Lo que no tiene capa lleva `@Single` o `@Factory`, también de Kore.
 
 | Anotación | Qué marca | Ciclo de vida en Koin | Por qué |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Anotaciones nuevas para las clases de dominio y de datos, que el procesador regi
 | `@Repository` | La implementación, en datos, `<Nombre>RepositoryImpl`, de la interfaz `<Nombre>Repository` del dominio | `factory<Interfaz> { Implementación(…) }` | No guarda estado: lo compartido (una caché, los cerrojos) va en una clase propia `single`. Kore registra la interfaz, no la implementación |
 | `@RemoteDS`, `@LocalDS` y las propias (con `@DataSource`) | Una fuente de datos, `…RemoteDS`, `…LocalDS` o como termine su anotación | `factory { }` | Tampoco guarda estado: el recurso que envuelve (una base de datos, un cliente) es lo `single` |
 | `@Api` (ya existe) | Una interfaz de Ktorfit | `single { }` | Envuelve el cliente HTTP, que se crea una vez |
+| `@Single` y `@Factory` | Lo que no es de una capa: el estado compartido y los objetos de terceros (el `HttpClient`, el `Json`), en una clase o una función de primer nivel | El que dice la anotación | Son las de Kore: con ellas y `@Named`, un proyecto no necesita Koin Annotations |
 
 Los constructores se llenan con las mismas reglas que los de un `@KoreModel`: `get()`, `@Named`, `getOrNull()` para
 los tipos que admiten null y los parámetros con valor por defecto sin pedir. Las reglas de cada anotación, con sus
