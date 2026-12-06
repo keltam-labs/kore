@@ -17,10 +17,14 @@
  * - lines?: [number, number]  rango inclusivo del archivo, empezando en 1.
  * - excerpt?: { from: string; through?: string }  primera línea que contiene
  *                           from y, si se indica, hasta la que contiene through.
+ *   Con lines o excerpt, los números de collapse, ins, mark y del se refieren al
+ *   archivo completo. Solo se aplica la parte que cae dentro del extracto.
+ *   Los textos y expresiones regulares se buscan en el código mostrado.
  * - source?: boolean        enlace al archivo en GitHub debajo (por defecto, true).
  */
 import { Code } from '@astrojs/starlight/components';
 import {
+	excerptCollapse,
 	githubUrl,
 	sourcePath,
 	langFor,
@@ -63,6 +67,7 @@ const {
 const href = source ? githubUrl(step, file) : undefined;
 const fullCode = trimFinalNewline(readFile(step, file, 'TutorialCode'));
 let code = fullCode;
+let selectedLines: [number, number] | undefined;
 if (lines || excerpt) {
 	const sourceLines = fullCode.split('\n');
 	const { from, through } = excerpt ?? {};
@@ -74,6 +79,7 @@ if (lines || excerpt) {
 	if (start < 0 || end < start || end >= sourceLines.length) {
 		throw new Error(`[TutorialCode] Extracto inválido en ${step}/${file}`);
 	}
+	selectedLines = [start + 1, end + 1];
 	const selected = sourceLines.slice(start, end + 1);
 	const indent = Math.min(...selected.filter((line) => line.trim()).map((line) => line.search(/\S/)));
 	code = selected.map((line) => line.trim() ? line.slice(indent) : '').join('\n');
@@ -85,11 +91,11 @@ if (lines || excerpt) {
 		code={code}
 		lang={lang ?? langFor(file)}
 		title={title ?? file}
-		ins={toMarkers(ins)}
-		mark={toMarkers(mark)}
-		del={toMarkers(del)}
+		ins={toMarkers(ins, selectedLines)}
+		mark={toMarkers(mark, selectedLines)}
+		del={toMarkers(del, selectedLines)}
 		showLineNumbers={lineNumbers && !lines && !excerpt}
-		collapse={collapse}
+		collapse={excerptCollapse(collapse, selectedLines)}
 	/>
 	{
 		href && (

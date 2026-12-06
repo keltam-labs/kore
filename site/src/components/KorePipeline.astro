@@ -71,13 +71,13 @@ const stages = multi ? [
 	},
 	{
 		name: 'Kore genera koreModules y startKore',
-		text: 'La lista incluye el módulo de la app y el de tasks. Koin recibe network mediante el includes de tasks.',
+		text: 'La lista carga el módulo de la app y el de tasks. El módulo tasks incluye network.',
 		phase: 'Compilación',
 		files: [tutorial(step13, generated(step13, 'KoreModules.kt'))],
 	},
 	{
 		name: 'La app arranca Koin',
-		text: 'La app llama a startKore() para cargar los módulos generados antes de abrir Compose.',
+		text: 'La app llama a startKore con el motor HTTP y la URL antes de abrir Compose.',
 		phase: 'Ejecución',
 		files: [tutorial(step13, 'app/src/main/kotlin/Main.kt', 'fun main()')],
 	},

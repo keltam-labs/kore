@@ -4,9 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.cancel
 import org.koin.core.Koin
-import org.koin.core.context.loadKoinModules
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
@@ -15,9 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
-import tutorial.network.TaskEndpoint
 import tutorial.network.TaskResponses
-import tutorial.network.taskClient
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
 import tutorial.tasks.Task
@@ -32,13 +31,14 @@ class DiscoveryTest {
     @Test
     fun resolvesLayersAndDispatchesThroughDiscoveredModules() = runKoreTest {
         val engine = TaskResponses().engine()
-        val client = taskClient(engine)
-        try {
-            val app = startKore()
-            loadKoinModules(module {
-                single { client }
-                single { TaskEndpoint("https://tareas.example/") }
+        val app = startKore {
+            modules(module {
+                single<HttpClientEngine> { engine }
+                single(named("tasks-base-url")) { "https://tareas.example/" }
             })
+        }
+        val client = app.koin.get<HttpClient>()
+        try {
             val koin = app.koin
             assertLayers(koin)
             val vm = koin.get<TasksViewModel> { parametersOf(SavedStateHandle()) }

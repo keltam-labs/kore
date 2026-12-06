@@ -80,18 +80,8 @@ class TasksViewModel(
     suspend fun add() {
         val title = uiState.draft.trim()
         if (title.isEmpty()) return
-        setUiState { copy(draft = "") }
-        disableUiSubstate<Failure>()
-        val task = try {
-            saveTask(title)?.task ?: return
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            setUiState { if (draft.isEmpty()) copy(draft = title) else this }
-            Failure("No se pudo completar la petición").enableOrReplace()
-            return
-        }
-        setUiState { copy(tasks = tasks + task) }
+        val task = saveTask(title)?.task ?: return
+        setUiState { copy(tasks = tasks + task, draft = "") }
         TasksEffect.FocusDraft.send()
         Notice("Tarea agregada").enable(3.seconds)
     }

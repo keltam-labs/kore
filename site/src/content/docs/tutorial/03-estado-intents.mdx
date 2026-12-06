@@ -26,7 +26,7 @@ export const step = '03-estado-intents';
 En `Add`, la lista y el borrador cambian juntos. La tarea ya tiene un identificador al entrar
 en `setUiState`, cuyo reductor debe ser puro porque puede volver a ejecutarse.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: 'setUiState { copy(tasks = tasks + task' }} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[47, 48]} />
 
 ## Pruébalo
 

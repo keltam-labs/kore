@@ -115,6 +115,57 @@ class TasksTest {
     }
 
     @Test
+    fun httpMutationFailureKeepsTheTaskListAndShowsFailure() = runKoreTest {
+        val engine = MockEngine { request ->
+            if (request.method == HttpMethod.Get) {
+                respond(
+                    """[{"id":1,"title":"Comprar pan"}]""",
+                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            } else {
+                respond("", HttpStatusCode.ServiceUnavailable)
+            }
+        }
+        val client = taskClient(engine)
+        val api = taskKtorfit(client, TaskEndpoint("https://tareas.example/")).createTasksApi()
+        val repository = TasksRepositoryImpl(TasksRemoteDS(api))
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+
+        try {
+            val task = Task(1, "Comprar pan")
+            vm.execUiIntent(TasksIntent.Init)
+            awaitIdle(vm)
+
+            vm.execUiIntent(TasksIntent.Edit(task))
+            vm.execUiIntent(TasksIntent.Save(task.id, "Comprar leche"))
+            awaitIdle(vm)
+            assertNotNull(vm.getUiSubstate<Failure>())
+            assertNotNull(vm.getUiSubstate<EditTask>())
+            assertEquals(listOf(task), vm.uiState.tasks)
+
+            vm.execUiIntent(TasksIntent.Reload)
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<Failure>())
+
+            vm.execUiIntent(TasksIntent.AskDelete(task))
+            vm.execUiIntent(TasksIntent.Delete(task.id))
+            awaitIdle(vm)
+            assertNotNull(vm.getUiSubstate<Failure>())
+            assertNotNull(vm.getUiSubstate<ConfirmDelete>())
+            assertEquals(listOf(task), vm.uiState.tasks)
+            assertEquals(
+                listOf(HttpMethod.Get, HttpMethod.Put, HttpMethod.Get, HttpMethod.Delete),
+                engine.requestHistory.map { it.method },
+            )
+        } finally {
+            vm.viewModelScope.cancel()
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
     fun networkErrorShowsRetryAndReloadRecovers() = runKoreTest {
         val fail = AtomicBoolean(true)
         val engine = TaskResponses().engine {

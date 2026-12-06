@@ -20,12 +20,13 @@ kore {
 
 dependencies {
     implementation(project("${project.path.substringBeforeLast(':')}:tasks"))
+    implementation(project("${project.path.substringBeforeLast(':')}:network"))
+    implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.kotlinx.coroutines.swing)
-    testImplementation(project("${project.path.substringBeforeLast(':')}:network"))
     testImplementation(libs.ktor.client.mock)
-    testImplementation(libs.ktor.serialization.kotlinx.json)
     testImplementation(libs.kotlin.test.junit)
 }
 

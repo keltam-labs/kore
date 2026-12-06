@@ -91,6 +91,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
         Surface {
             Column(Modifier.padding(20.dp)) {
                 Text("¿Borrar «${confirm.task.title}»?")
+                UiSubstateIsEnabled<Failure> { Text(it.message) }
                 Button(onClick = ::dismiss) { Text("Cancelar") }
                 Button(onClick = { execUiIntent(TasksIntent.Delete(confirm.task.id)) }) {
                     Text("Borrar")
@@ -104,6 +105,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
                 var title by remember { mutableStateOf(edit.task.title) }
                 Column(Modifier.padding(20.dp)) {
                     OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
+                    UiSubstateIsEnabled<Failure> { Text(it.message) }
                     Button(onClick = ::dismiss) { Text("Cancelar") }
                     Button(
                         enabled = title.isNotBlank(),

@@ -19,7 +19,7 @@ Sigue una edición desde el ViewModel hasta el origen de datos.
 
 La acción `Save` llama a `SaveTaskUC` y reemplaza por id la tarea editada en el estado.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[104, 110]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[94, 100]} />
 
 El caso de uso valida el título y delega en `TasksRepository`. Kore exige el nombre
 `SaveTaskResult` para el tipo de resultado del mismo paquete que `SaveTaskUC`.
@@ -30,13 +30,12 @@ El caso de uso valida el título y delega en `TasksRepository`. Kore exige el no
 delega en `TasksRemoteDS` y devuelve la tarea editada. En este paso, la fuente
 mantiene las tareas en memoria.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[46, 46]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[40, 46]} />
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[22, 26]} />
 
-Al agregar, la acción toma el título y vacía el borrador antes de guardar. Si el
-guardado falla, recupera el título si el campo sigue vacío. Al borrar, quita del
-estado la tarea con el id solicitado.
+Al agregar, la acción llama a `SaveTaskUC` y actualiza la lista y el borrador juntos
+cuando recibe la tarea guardada. Al borrar, quita del estado la tarea con el id solicitado.
 
 ## Pruébalo
 

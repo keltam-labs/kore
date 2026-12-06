@@ -81,14 +81,10 @@ class TasksViewModel(
         val title = uiState.draft.trim()
         if (title.isEmpty()) return
         setUiState { copy(draft = "") }
-        disableUiSubstate<Failure>()
-        val task = try {
-            saveTask(title)?.task ?: return
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
+        val task = request {
+            saveTask(title)?.task
+        } ?: run {
             setUiState { if (draft.isEmpty()) copy(draft = title) else this }
-            Failure("No se pudo completar la petición").enableOrReplace()
             return
         }
         setUiState { copy(tasks = tasks + task) }
@@ -103,7 +99,7 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        val task = saveTask(intent.title, intent.id)?.task ?: return
+        val task = request { saveTask(intent.title, intent.id)?.task } ?: return
         setUiState { copy(tasks = tasks.map { if (it.id == task.id) task else it }) }
         disableUiSubstate<EditTask>()
         Notice("Tarea editada").enable(3.seconds)
@@ -116,10 +112,22 @@ class TasksViewModel(
 
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
-        repository.delete(intent.id)
+        request { repository.delete(intent.id) } ?: return
         setUiState { copy(tasks = tasks.filterNot { it.id == intent.id }) }
         disableUiSubstate<ConfirmDelete>()
         Notice("Tarea borrada").enable(3.seconds)
+    }
+
+    private suspend fun <T> request(send: suspend () -> T): T? {
+        disableUiSubstate<Failure>()
+        return try {
+            send()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            Failure("No se pudo completar la petición").enableOrReplace()
+            null
+        }
     }
 }
 

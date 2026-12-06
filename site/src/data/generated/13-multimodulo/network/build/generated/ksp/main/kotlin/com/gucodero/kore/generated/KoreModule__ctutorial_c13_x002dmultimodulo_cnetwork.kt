@@ -9,10 +9,11 @@ import de.jensklingenberg.ktorfit.Ktorfit
 import io.ktor.client.HttpClient
 import kotlin.OptIn
 import org.koin.core.module.Module
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import tutorial.network.TaskEndpoint
-import tutorial.network.devClient
-import tutorial.network.devEndpoint
+import tutorial.network.taskClient
+import tutorial.network.taskEndpoint
 import tutorial.network.taskKtorfit
 
 @KoreModuleHint(
@@ -30,7 +31,11 @@ public object KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork {
             client = get(),
             endpoint = get(),
         ) }
-        single<HttpClient> { devClient() }
-        single<TaskEndpoint> { devEndpoint() }
+        single<HttpClient> { taskClient(
+            engine = get(),
+        ) }
+        single<TaskEndpoint> { taskEndpoint(
+            url = get(named("tasks-base-url")),
+        ) }
       }
 }

@@ -108,6 +108,29 @@ export function trimFinalNewline(s: string): string {
 export type MarkerInput = string | number | RegExp | (string | number | RegExp)[] | undefined;
 type Marker = string | RegExp | number | { range: string };
 
+/** Recorta un rango al extracto y lo convierte en líneas relativas a él. */
+function excerptRange(range: string, excerpt: [number, number]): string | undefined {
+	const [start, end = start] = range.split('-').map(Number);
+	const first = Math.max(start, excerpt[0]);
+	const last = Math.min(end, excerpt[1]);
+	if (first > last) return undefined;
+	const offset = excerpt[0] - 1;
+	return `${first - offset}-${last - offset}`;
+}
+
+export function excerptCollapse(
+	input: string | string[] | undefined,
+	excerpt?: [number, number],
+): string | string[] | undefined {
+	if (!input || !excerpt) return input;
+	const ranges = Array.isArray(input) ? input : [input];
+	return ranges.flatMap((group) => group.split(',').flatMap((range) => {
+		if (!/^\s*\d+\s*-\s*\d+\s*$/.test(range)) return [];
+		const relative = excerptRange(range, excerpt);
+		return relative === undefined ? [] : [relative];
+	}));
+}
+
 /**
  * Convierte rangos de líneas al formato de expressive-code. Acepta:
  * - "{3-5,9}": líneas 3 a 5 y 9;
@@ -115,18 +138,27 @@ type Marker = string | RegExp | number | { range: string };
  * - "7", "validate:" o /regex/: texto a marcar;
  * - un arreglo que combine esos valores.
  */
-export function toMarkers(input: MarkerInput): Marker[] | undefined {
+export function toMarkers(input: MarkerInput, excerpt?: [number, number]): Marker[] | undefined {
 	if (input === undefined || input === null || input === '') return undefined;
 	const items = Array.isArray(input) ? input : [input];
 	const out: Marker[] = [];
 	for (const item of items) {
-		if (typeof item === 'number' || item instanceof RegExp) {
+		if (typeof item === 'number') {
+			if (!excerpt) out.push(item);
+			else if (item >= excerpt[0] && item <= excerpt[1]) out.push(item - excerpt[0] + 1);
+			continue;
+		}
+		if (item instanceof RegExp) {
 			out.push(item);
 			continue;
 		}
 		const ranges = item.trim().match(/^\{(\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*)\}$/)?.[1];
 		if (ranges) {
-			for (const r of ranges.split(',')) out.push({ range: r.replace(/\s+/g, '') });
+			for (const value of ranges.split(',')) {
+				const range = value.replace(/\s+/g, '');
+				const relative = excerpt ? excerptRange(range, excerpt) : range;
+				if (relative !== undefined) out.push({ range: relative });
+			}
 		} else {
 			out.push(item);
 		}
