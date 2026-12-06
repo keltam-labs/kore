@@ -1,14 +1,6 @@
 pluginManagement {
     includeBuild("../../../kore-gradle-plugin")
 
-    // Mantén estas versiones alineadas con gradle/libs.versions.toml.
-    plugins {
-        id("org.jetbrains.kotlin.jvm") version "2.5.0"
-        id("org.jetbrains.compose") version "1.13.0"
-        id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
-        id("com.google.devtools.ksp") version "2.3.15"
-    }
-
     repositories {
         google()
         mavenCentral()

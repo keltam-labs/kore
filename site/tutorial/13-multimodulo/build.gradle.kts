@@ -1,7 +1,8 @@
 plugins {
-    id("org.jetbrains.kotlin.jvm") apply false
-    id("org.jetbrains.compose") apply false
-    id("org.jetbrains.kotlin.plugin.compose") apply false
-    id("com.google.devtools.ksp") apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.compose.multiplatform) apply false
+    alias(libs.plugins.compose.compiler) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
     id("com.gucodero.kore") apply false
 }

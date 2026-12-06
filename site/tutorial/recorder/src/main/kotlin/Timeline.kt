@@ -1,6 +1,15 @@
 package tutorial.recorder
 
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.handler.UiEffectHandler
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 internal typealias Snapshot = Map<String, Any?>
 
@@ -25,30 +34,34 @@ internal class Timeline(private val step: String) {
 internal class Observer<I, E>(
     private val viewModel: String,
     private val state: () -> Snapshot,
-    private val effects: List<E>,
+    private val effects: CopyOnWriteArrayList<E>,
     private val effectJson: (E) -> Snapshot,
     private val substates: () -> Snapshot = { emptyMap() },
     private val actions: Map<String, String>,
     private val intentName: (I) -> String,
+    private val intentParameters: (I) -> Snapshot = { emptyMap() },
 ) {
     private var before = state()
     private var slots = substates()
     private var effectCount = 0
-    @Volatile
-    private var dispatch: Snapshot? = null
-    private var failure = false
+    private class Dispatch(val name: String, val action: String, val parameters: Snapshot) {
+        val failed = AtomicBoolean()
+    }
+
+    private val dispatch = AtomicReference<Dispatch?>()
     val events = mutableListOf<Snapshot>()
 
-    val lastIntent: String? get() = dispatch?.get("type") as String?
-    fun effectsSeen(): List<E> = effects.toList()
+    val lastIntent: String? get() = dispatch.get()?.name
+    fun effectsSeen(): List<E> = effects.iterator().asSequence().toList()
 
     suspend fun dispatch(intent: I, generated: suspend (I) -> Unit) {
         val name = intentName(intent)
-        dispatch = mapOf("type" to name, "action" to actions.getValue(name))
+        val current = Dispatch(name, actions.getValue(name), intentParameters(intent))
+        dispatch.set(current)
         try {
             generated(intent)
         } catch (error: Throwable) {
-            failure = true
+            current.failed.set(true)
             throw error
         }
     }
@@ -57,13 +70,13 @@ internal class Observer<I, E>(
         id: String,
         origin: String,
         callback: String? = null,
-        parameters: Snapshot = emptyMap(),
         related: String? = null,
     ) {
         val after = state()
         val nextSlots = substates()
-        val currentDispatch = dispatch
-        val intent = currentDispatch?.get("type")?.let { mapOf("type" to it, "parameters" to parameters) }
+        val currentDispatch = dispatch.getAndSet(null)
+        val intent = currentDispatch?.let { mapOf("type" to it.name, "parameters" to it.parameters) }
+        val currentEffects = effectsSeen()
         events += mapOf(
             "id" to id,
             "origin" to origin,
@@ -71,20 +84,27 @@ internal class Observer<I, E>(
             "callback" to callback,
             "viewModel" to viewModel,
             "intent" to intent,
-            "action" to currentDispatch?.get("action"),
-            "dispatchFailed" to failure,
+            "action" to currentDispatch?.action,
+            "dispatchFailed" to (currentDispatch?.failed?.get() ?: false),
             "before" to before,
             "after" to after,
             "diff" to changes(before, after, "added", "removed", "changed"),
-            "effects" to effects.drop(effectCount).map(effectJson),
+            "effects" to currentEffects.drop(effectCount).map(effectJson),
             "substates" to changes(slots, nextSlots, "opened", "closed", "replaced"),
         )
         before = after
         slots = nextSlots
-        effectCount = effects.size
-        dispatch = null
-        failure = false
+        effectCount = currentEffects.size
     }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun <E : UiEffect> TestScope.recordEffects(handler: UiEffectHandler<E>): CopyOnWriteArrayList<E> {
+    val effects = CopyOnWriteArrayList<E>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        handler.collectUiEffects { effects.add(it) }
+    }
+    return effects
 }
 
 private fun changes(before: Snapshot, after: Snapshot, added: String, removed: String, changed: String) =

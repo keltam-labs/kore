@@ -64,8 +64,8 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 		</div>
 		<p class="sr-only" data-status aria-live="polite"></p>
 	</div>
-	{selected.map(({ event, label }, index) => (
-		<section data-event hidden={index !== 0} aria-label={event.id}>
+	{selected.map(({ event, label }) => (
+		<section data-event aria-label={event.id}>
 			<p class="event-title">{label} · <code>{event.id}</code></p>
 			<p>{origins[event.origin]} · <code>{event.viewModel}</code>
 				{event.callback && <> · <code>{event.callback}</code></>}

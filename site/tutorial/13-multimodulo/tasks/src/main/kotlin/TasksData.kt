@@ -11,25 +11,30 @@ import com.gucodero.kore.ktorfit.Api
 import de.jensklingenberg.ktorfit.http.Body
 import de.jensklingenberg.ktorfit.http.DELETE
 import de.jensklingenberg.ktorfit.http.GET
+import de.jensklingenberg.ktorfit.http.Headers
 import de.jensklingenberg.ktorfit.http.POST
 import de.jensklingenberg.ktorfit.http.PUT
 import de.jensklingenberg.ktorfit.http.Path
+import tutorial.network.TaskPayload
+import tutorial.network.TaskTitle
 
 data class Task(val id: Int, val title: String)
 
 @Api
 interface TasksApi {
     @GET("tasks")
-    suspend fun list(): String
+    suspend fun list(): List<TaskPayload>
 
+    @Headers("Content-Type: application/json")
     @POST("tasks")
-    suspend fun add(@Body title: String): String
+    suspend fun add(@Body title: TaskTitle): TaskPayload
 
+    @Headers("Content-Type: application/json")
     @PUT("tasks/{id}")
-    suspend fun edit(@Path("id") id: Int, @Body title: String): String
+    suspend fun edit(@Path("id") id: Int, @Body title: TaskTitle): TaskPayload
 
     @DELETE("tasks/{id}")
-    suspend fun delete(@Path("id") id: Int): String
+    suspend fun delete(@Path("id") id: Int)
 }
 
 @Single
@@ -48,14 +53,14 @@ class TasksLocalDS(private val store: TaskStore) {
 
 @RemoteDS
 class TasksRemoteDS(private val api: TasksApi) {
-    suspend fun list(): List<Task> = api.list().lineSequence().filter(String::isNotBlank).map { it.task() }.toList()
-    suspend fun add(title: String): Task = api.add(title).task()
-    suspend fun edit(id: Int, title: String): Task = api.edit(id, title).task()
+    suspend fun list(): List<Task> = api.list().map { it.task() }
+    suspend fun add(title: String): Task = api.add(TaskTitle(title)).task()
+    suspend fun edit(id: Int, title: String): Task = api.edit(id, TaskTitle(title)).task()
     suspend fun delete(id: Int) {
         api.delete(id)
     }
 
-    private fun String.task() = Task(substringBefore('|').toInt(), substringAfter('|'))
+    private fun TaskPayload.task() = Task(id, title)
 }
 
 interface TasksRepository {
@@ -80,7 +85,7 @@ class TasksRepositoryImpl(private val remote: TasksRemoteDS, private val cache: 
 }
 
 class TitlePolicy {
-    fun normalize(title: String): String = title.trim().replace('|', ' ').replace('\n', ' ').trim()
+    fun normalize(title: String): String = title.trim()
 }
 
 @Factory(name = "task-title")

@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.collectUiEffects
 import com.gucodero.kore.test.runKoreTest
 import io.ktor.http.HttpStatusCode
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
@@ -26,6 +28,7 @@ import tutorial.network.taskClient
 import tutorial.network.taskKtorfit
 import tutorial.recorder.Observer
 import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -36,6 +39,88 @@ class TasksTest {
             http(this)
             editing(this)
             write()
+        }
+    }
+
+    @Test
+    fun titlesRoundTripThroughJson() = runTest {
+        val engine = TaskServer().engine()
+        val client = taskClient(engine)
+        try {
+            val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client).createTasksApi()), TasksLocalDS(TaskStore()))
+            val save = SaveTaskUC(repository, TitlePolicy())
+            repository.reload()
+            val added = Task(3, "a\rb")
+            val edited = added.copy(title = "a\nb")
+            assertEquals(initial + added, save(added.title)?.tasks)
+            assertEquals(initial + added, repository.reload())
+            assertEquals(initial + edited, save(edited.title, edited.id)?.tasks)
+            assertEquals(initial + edited, repository.reload())
+        } finally {
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
+    fun networkErrorShowsRetryAndReloadRecovers() = runKoreTest {
+        val fail = AtomicBoolean(true)
+        val engine = TaskServer().engine {
+            if (fail.get()) throw IOException("Sin conexión")
+            HttpStatusCode.OK
+        }
+        val client = taskClient(engine)
+        val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client).createTasksApi()), TasksLocalDS(TaskStore()))
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            awaitIdle(vm)
+            assertNotNull(vm.getUiSubstate<Failure>())
+            assertFalse(vm.isLoading)
+
+            fail.set(false)
+            vm.execUiIntent(TasksIntent.Reload)
+            awaitIdle(vm)
+            assertNull(vm.getUiSubstate<Failure>())
+            assertEquals(initial, vm.uiState.tasks)
+        } finally {
+            vm.viewModelScope.cancel()
+            client.close()
+            engine.close()
+        }
+    }
+
+    @Test
+    fun refreshSignalWaitsForActiveRequest() = runKoreTest {
+        val response = CompletableDeferred<List<Task>>()
+        var requests = 0
+        val repository = object : TasksRepository by MemoryTasks() {
+            override suspend fun reload(): List<Task> =
+                if (++requests == 1) response.await() else initial
+        }
+        val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
+        val sync = RefreshViewModel(SavedStateHandle())
+        val observer = observe(vm)
+        sync.bindKoreIntents { dispatchRefreshViewModelIntent(sync, it) }
+        try {
+            vm.execUiIntent(TasksIntent.Init)
+            runCurrent()
+            assertTrue(vm.isLoading)
+
+            sync.execUiIntent(RefreshIntent.Request)
+            awaitIdle(sync)
+            awaitCondition { observer.lastIntent == "Reload" }
+            assertEquals(1, sync.uiState.requests)
+            assertEquals(1, requests)
+
+            response.complete(emptyList())
+            awaitIdle(vm)
+            assertEquals(2, requests)
+            assertEquals(initial, vm.uiState.tasks)
+        } finally {
+            vm.viewModelScope.cancel()
+            sync.viewModelScope.cancel()
         }
     }
 
@@ -54,7 +139,7 @@ class TasksTest {
         val sender = Observer(
             viewModel = "RefreshViewModel",
             state = { mapOf("requests" to sync.uiState.requests) },
-            effects = collectUiEffects(sync),
+            effects = recordEffects(sync),
             effectJson = { error("La sincronización no emite efectos") },
             actions = mapOf("Request" to "refresh"),
             intentName = { intent: RefreshIntent -> when (intent) { RefreshIntent.Request -> "Request" } },
@@ -114,7 +199,7 @@ class TasksTest {
             observer.capture("local-init", "initialization", "OnInit")
             vm.execUiIntent(TasksIntent.Draft("Ordenar el escritorio"))
             awaitIdle(vm)
-            observer.capture("draft", "ui", parameters = mapOf("title" to vm.uiState.draft))
+            observer.capture("draft", "ui")
             vm.execUiIntent(TasksIntent.Add)
             awaitIdle(vm)
             assertEquals(Task(3, "Ordenar el escritorio"), vm.uiState.tasks.last())
@@ -130,26 +215,26 @@ class TasksTest {
             vm.execUiIntent(TasksIntent.Edit(initial[0]))
             awaitIdle(vm)
             assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
-            observer.capture("edit", "ui", parameters = mapOf("task" to initial[0].json()))
+            observer.capture("edit", "ui")
             vm.execUiIntent(TasksIntent.Edit(initial[1]))
             awaitIdle(vm)
             assertEquals(EditTask(initial[1]), vm.getUiSubstate<EditTask>())
-            observer.capture("replace-edit", "ui", parameters = mapOf("task" to initial[1].json()))
+            observer.capture("replace-edit", "ui")
             vm.execUiIntent(TasksIntent.Save(2, "Regar el jardín"))
             awaitIdle(vm)
             assertNull(vm.getUiSubstate<EditTask>())
             assertEquals(Task(2, "Regar el jardín"), vm.uiState.tasks[1])
-            observer.capture("save", "ui", parameters = mapOf("id" to 2, "title" to "Regar el jardín"))
+            observer.capture("save", "ui")
 
             vm.execUiIntent(TasksIntent.AskDelete(initial[0]))
             awaitIdle(vm)
             assertEquals(ConfirmDelete(initial[0]), vm.getUiSubstate<ConfirmDelete>())
-            observer.capture("ask-delete", "ui", parameters = mapOf("task" to initial[0].json()))
+            observer.capture("ask-delete", "ui")
             vm.execUiIntent(TasksIntent.Delete(1))
             awaitIdle(vm)
             assertNull(vm.getUiSubstate<ConfirmDelete>())
             assertEquals(listOf(2, 3), vm.uiState.tasks.map { it.id })
-            observer.capture("delete", "ui", parameters = mapOf("id" to 1))
+            observer.capture("delete", "ui")
             timeline.scenario("editing", "Agregar, editar y borrar tareas", observer.events)
         } finally {
             vm.viewModelScope.cancel()
@@ -160,7 +245,7 @@ class TasksTest {
         val observer = Observer(
             viewModel = "TasksViewModel",
             state = { mapOf("draft" to vm.uiState.draft, "loading" to vm.isLoading, "tasks" to vm.uiState.tasks.map(Task::json)) },
-            effects = collectUiEffects(vm),
+            effects = recordEffects(vm),
             effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
             substates = {
                 buildMap {
@@ -184,6 +269,16 @@ class TasksTest {
                     is TasksIntent.Save -> "Save"
                     is TasksIntent.AskDelete -> "AskDelete"
                     is TasksIntent.Delete -> "Delete"
+                }
+            },
+            intentParameters = { intent ->
+                when (intent) {
+                    is TasksIntent.Draft -> mapOf("title" to intent.title)
+                    is TasksIntent.Edit -> mapOf("task" to intent.task.json())
+                    is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
+                    is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
+                    is TasksIntent.Delete -> mapOf("id" to intent.id)
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.Add -> emptyMap()
                 }
             },
         )

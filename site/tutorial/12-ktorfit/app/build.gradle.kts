@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
     id("com.gucodero.kore")
 }
 
@@ -26,6 +27,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(libs.kotlin.test.junit)
     implementation(libs.ktor.client.mock)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
 }
 
 compose.desktop {

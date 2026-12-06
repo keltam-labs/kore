@@ -39,6 +39,11 @@ jobs:
       - name: Verificar grabaciones y KSP
         working-directory: site
         run: npm run verify
+      - name: Probar cada paso como proyecto independiente
+        run: |
+          for settings in site/tutorial/*/settings.gradle.kts; do
+            ./gradlew -p "${settings%/settings.gradle.kts}" -Pkore.ios=false --build-cache --console=plain test
+          done
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

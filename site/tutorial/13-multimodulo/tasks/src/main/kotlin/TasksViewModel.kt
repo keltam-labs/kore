@@ -11,7 +11,9 @@ import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.handler.disableUiSubstate
 import com.gucodero.kore.onSignal
-import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Duration.Companion.seconds
 
 data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "") : UiState
@@ -44,12 +46,14 @@ class TasksViewModel(
     private val repository: TasksRepository,
     private val saveTask: SaveTaskUC,
 ) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(handle, defaultUiState = { TasksState() }) {
+    private val requests = Mutex()
+
     init {
         onSignal(REFRESH) { TasksIntent.Reload.exec() }
     }
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
-    suspend fun reload() = request {
+    suspend fun reload() = request(waitForTurn = true) {
         val tasks = repository.reload()
         setUiState { copy(tasks = tasks) }
     }
@@ -96,16 +100,18 @@ class TasksViewModel(
         Notice("Tarea borrada").enable(3.seconds)
     }
 
-    private suspend fun request(block: suspend () -> Unit) {
-        if (isLoading) return
-        disableUiSubstate<Failure>()
-        isLoading = true
+    private suspend fun request(waitForTurn: Boolean = false, block: suspend () -> Unit) {
+        if (waitForTurn) requests.lock() else if (!requests.tryLock()) return
         try {
+            disableUiSubstate<Failure>()
+            isLoading = true
             block()
-        } catch (_: ResponseException) {
+        } catch (error: Exception) {
+            if (error is CancellationException && error !is TimeoutCancellationException) throw error
             Failure("No se pudo completar la petición").enable()
         } finally {
             isLoading = false
+            requests.unlock()
         }
     }
 }

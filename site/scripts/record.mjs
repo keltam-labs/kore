@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,10 +30,15 @@ async function entries(path) {
 }
 
 async function files(path) {
-	const nested = await Promise.all((await entries(path)).map(async (entry) => entry.isDirectory()
-		? (await files(join(path, entry.name))).map((name) => `${entry.name}/${name}`)
-		: [entry.name]));
-	return nested.flat().sort();
+	const result = [];
+	for (const entry of await entries(path)) {
+		if (entry.isDirectory()) {
+			for (const name of await files(join(path, entry.name))) result.push(`${entry.name}/${name}`);
+		} else {
+			result.push(entry.name);
+		}
+	}
+	return result.sort();
 }
 
 async function write(path, content) {
@@ -115,6 +120,27 @@ async function verify(step, staged) {
 	return !changed;
 }
 
+async function pruneEmptyDirectories(path) {
+	for (const entry of await entries(path)) {
+		if (entry.isDirectory()) await pruneEmptyDirectories(join(path, entry.name));
+	}
+	try {
+		await rmdir(path);
+	} catch (error) {
+		if (error.code !== 'ENOTEMPTY' && error.code !== 'ENOENT') throw error;
+	}
+}
+
+async function undeclaredOutputs(steps) {
+	const recordings = (await entries(join(data, 'recordings')))
+		.filter((entry) => entry.name.endsWith('.json') && !steps.includes(entry.name.slice(0, -5)))
+		.map((entry) => `recordings/${entry.name}`);
+	const generated = (await entries(join(data, 'generated')))
+		.filter((entry) => entry.isDirectory() && !steps.includes(entry.name))
+		.map((entry) => `generated/${entry.name}`);
+	return [...recordings, ...generated];
+}
+
 async function record(step, staged) {
 	const relative = `recordings/${step}.json`;
 	await write(join(data, relative), await read(join(staged, relative)));
@@ -125,6 +151,7 @@ async function record(step, staged) {
 	for (const file of await files(oldDir)) {
 		if (!current.includes(file)) await rm(join(oldDir, file));
 	}
+	await pruneEmptyDirectories(oldDir);
 }
 
 async function main() {
@@ -149,19 +176,16 @@ async function main() {
 
 	const staged = await mkdtemp(join(tmpdir(), 'kore-tutorial-'));
 	try {
-		await Promise.all(steps.map((step) => stage(step, staged)));
+		for (const step of steps) await stage(step, staged);
+		const extras = selection ? [] : await undeclaredOutputs(all);
 		if (check) {
-			const results = await Promise.all(steps.map((step) => verify(step, staged)));
-			const extras = selection ? [] : [
-				...(await entries(join(data, 'recordings'))).filter((entry) =>
-					entry.name.endsWith('.json') && !all.includes(entry.name.slice(0, -5))),
-				...(await entries(join(data, 'generated'))).filter((entry) =>
-					entry.isDirectory() && !all.includes(entry.name)),
-			];
-			for (const entry of extras) console.error(`${entry.name}: datos de un paso no declarado`);
+			const results = [];
+			for (const step of steps) results.push(await verify(step, staged));
+			for (const path of extras) console.error(`${path}: datos de un paso no declarado`);
 			if (results.includes(false) || extras.length) throw new Error('Revisa las diferencias y ejecuta npm run record');
 		} else {
-			await Promise.all(steps.map((step) => record(step, staged)));
+			for (const step of steps) await record(step, staged);
+			for (const path of extras) await rm(join(data, path), { recursive: true, force: true });
 		}
 		console.log(`${steps.join(', ')}: ${check ? 'verificado' : 'grabado'}`);
 	} finally {

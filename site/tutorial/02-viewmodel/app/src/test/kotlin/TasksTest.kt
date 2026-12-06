@@ -5,13 +5,13 @@ package tutorial
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.collectUiEffects
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import tutorial.recorder.Observer
 import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
 
 class TasksTest {
     @Test
@@ -24,7 +24,7 @@ class TasksTest {
                     "ready" to vm.uiState.ready,
                     "tasks" to vm.uiState.tasks.map { mapOf("id" to it.id, "label" to it.label) },
                 ) },
-                effects = collectUiEffects(vm),
+                effects = recordEffects(vm),
                 effectJson = { error("Este paso no tiene efectos") },
                 actions = mapOf("Init" to "initialize"),
                 intentName = { intent: TasksIntent -> check(intent == TasksIntent.Init); "Init" },
