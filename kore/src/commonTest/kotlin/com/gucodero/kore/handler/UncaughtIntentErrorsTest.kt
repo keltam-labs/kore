@@ -51,6 +51,20 @@ class UncaughtIntentErrorsTest {
     }
 
     @Test
+    fun givenRecorderInstalled_whenErrorReportedAgainAfterAnother_thenRecordedEachTime() {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val first = IllegalStateException("uno")
+        val second = IllegalArgumentException("dos")
+
+        UncaughtIntentErrors.report(first)
+        UncaughtIntentErrors.report(second)
+        UncaughtIntentErrors.report(first)
+
+        assertEquals(listOf<Throwable>(first, second, first), recorded)
+    }
+
+    @Test
     fun givenRecorderInstalled_whenErrorReported_thenDefaultRecorderNotCalled() {
         UncaughtIntentErrors.install {}
 
@@ -89,6 +103,17 @@ class UncaughtIntentErrorsTest {
         UncaughtIntentErrors.report(error)
 
         assertEquals(listOf<Throwable>(error), received)
+    }
+
+    @Test
+    fun givenTwoCollectors_whenErrorReported_thenOnlyOneReceivesIt() = runTest {
+        val first = collectErrors()
+        val second = collectErrors()
+        val error = IllegalStateException("falló")
+
+        UncaughtIntentErrors.report(error)
+
+        assertEquals(listOf<Throwable>(error), first + second)
     }
 
     @Test

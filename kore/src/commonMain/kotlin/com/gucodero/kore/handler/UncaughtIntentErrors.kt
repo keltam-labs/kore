@@ -16,9 +16,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * - El registro: cada error se registra una vez. Mientras la app no llame a [install], el registro por defecto
  *   imprime la traza (`printStackTrace()`), así que un error nunca desaparece sin dejar rastro. [install] lo
  *   reemplaza por una función propia (un reporte de fallos, un log) y se llama una vez, al arrancar; [uninstall]
- *   vuelve al registro por defecto. Un error que llega dos veces seguidas por dos caminos se registra una sola vez.
+ *   vuelve al registro por defecto. Un error que llega dos veces seguidas se registra una sola vez: si falla el
+ *   despacho de un intent a `main` (por ejemplo, porque falta `Dispatchers.Main`), coroutines entrega el mismo error a
+ *   la corrutina del intent y al lector de la cola, y los dos llegan aquí. Por eso también la misma instancia lanzada
+ *   dos veces seguidas (un `object`, una excepción guardada) se registra una vez; si entre las dos llega otro error,
+ *   se registra cada vez.
  * - [collect]: para mostrarlos en la UI. El canal es *conflated* a propósito: sin red fallan varias pantallas a la
- *   vez y solo interesa el último error. Un `collect` tardío recibe solo el último error pendiente.
+ *   vez y solo interesa el último error. Un `collect` tardío recibe solo el último error pendiente. Cada error llega
+ *   a un solo colector (ver [collect]).
  *
  * Se usa desde cualquier hilo (es una de las excepciones a la regla de hilos de `KoreViewModel`): los errores llegan
  * de los intents, del `viewModelScope` y de las señales, cada uno desde su hilo. Por eso el registro instalado puede
@@ -40,9 +45,11 @@ public object UncaughtIntentErrors {
     private var installedRecorder: ((Throwable) -> Unit)? = null
 
     /**
-     * La huella del último registrado. Es una huella y no el error para no retener su objeto (con su traza y lo que
-     * esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`. Es un `MutableStateFlow` por su
-     * `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
+     * La huella del último registrado, para no registrar dos veces el error que coroutines entrega dos veces (ver el
+     * KDoc del objeto). Es una huella y no el error para que la deduplicación no retenga su objeto (con su traza y lo
+     * que esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`. El canal de [collect] sí
+     * guarda el último error pendiente hasta que alguien lo colecta o se llama a [uninstall]. Es un `MutableStateFlow`
+     * por su `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
      */
     private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(null)
 
@@ -71,6 +78,9 @@ public object UncaughtIntentErrors {
     /**
      * Entrega a [onError] cada error pendiente hasta que se cancele quien llama. Lo llama la app (o su capa de UI)
      * para mostrar los errores; el registro ([install]) los recibe igual, se llame o no.
+     *
+     * Hay un solo flujo de errores: con dos colectores activos, cada error llega a uno solo. La app colecta en un solo
+     * lugar (la raíz de su UI) y, si tiene varias ventanas, reparte el error desde ahí.
      */
     public suspend fun collect(onError: suspend (Throwable) -> Unit) {
         errors.receiveAsFlow().collect { onError(it) }
