@@ -8,15 +8,15 @@ La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 
 | Fase | Estado |
 |---|---|
-| 1. Esqueleto y Pages | Hecha (PR pendiente) |
-| 2. Guías y referencia | Hecha (PR pendiente) |
-| 3. Tutorial verificable y línea de tiempo | Hecha (PR pendiente) |
-| 4. Pipeline, diagnósticos y publicación | Hecha (PR pendiente) |
+| 1. Esqueleto y Pages | Hecha (#32) |
+| 2. Guías y referencia | Hecha (#33) |
+| 3. Tutorial verificable y línea de tiempo | Hecha (#34 y #35) |
+| 4. Pipeline, diagnósticos y publicación | Hecha (#36) |
 
 La fase 1 deja la portada, el índice con los 13 pasos marcados como próximos y una muestra local en borrador.
 El tema toma el azul marino y el coral del isotipo y usa sus variantes clara y oscura. El workflow de Pages
-construye en cada PR sin filtro de rutas y despliega desde `main`, por push o ejecución manual, cuando
-`KORE_PAGES` vale `true`. El lockfile `site/package-lock.json` está versionado y `npm run build` pasa con
+construye en cada PR sin filtro de rutas y despliega desde `main`, por push o ejecución manual. El lockfile
+`site/package-lock.json` está versionado y `npm run build` pasa con
 el validador de enlaces y anclas. Quedan pendientes la revisión local de la página de muestra y la
 verificación del proyecto `00-muestra` con Gradle.
 
@@ -183,7 +183,7 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    La fase termina cuando el build comprueba enlaces y anclas y la muestra se puede recorrer localmente.
 2. **Guías y referencia.** Escribir el contenido según el índice anterior. Revisar ejemplos, nombres de opciones,
    límites y migración contra el código y docs de Kore. Enlazar el catálogo de diagnósticos cuando esté listo.
-3. **Tutorial verificable y línea de tiempo.** Hecha (PR pendiente). El piloto implementó 01, 02, 12 y 13 con MDX, tests
+3. **Tutorial verificable y línea de tiempo.** Hecha (#34 y #35). El piloto implementó 01, 02, 12 y 13 con MDX, tests
    JVM, grabador, `record`, `verify` y `MviTimeline`. Los proyectos independientes usan un build compuesto
    y los mismos módulos también se incluyen bajo `:tutorial:<paso>` en la raíz con `-Pkore.tutorial=true`.
    El agregado `tutorialTest` reutiliza la sustitución de dependencias de Kore y es la fuente canónica de
@@ -197,14 +197,13 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    Se compilaron los 13 MDX con Satteri y se cotejaron 60 pares intent/acción de los pasos nuevos contra sus
    tests narrativos. `npm run record` ejecutó Gradle y exportó las grabaciones y las muestras KSP de los pasos nuevos.
    Queda verificar el sitio completo con las nuevas grabaciones y medir los tiempos de CI con y sin caché.
-4. **Pulido y publicación.** Hecha (PR pendiente). La portada y la guía de conceptos muestran el pipeline de
+4. **Pulido y publicación.** Hecha (#36). La portada y la guía de conceptos muestran el pipeline de
    anotaciones y descubrimiento multimódulo. La referencia consulta el catálogo generado, que el job de build
    comprueba antes de construir. Queda revisar en el build la navegación, búsqueda, anclas, teclado, contraste,
    modo móvil, movimiento reducido y 404.
 
-   Para publicar, Pablo elige **GitHub Actions** como fuente en *Settings → Pages → Build and deployment* y crea
-   la variable de repositorio `KORE_PAGES` con valor `true` en *Settings → Secrets and variables → Actions →
-   Variables*. Tras integrar el PR en `main`, el workflow despliega en el push o mediante *Run workflow*.
+   Para publicar, Pablo elige **GitHub Actions** como fuente en *Settings → Pages → Build and deployment*. El
+   workflow despliega en cada push a `main` o mediante *Run workflow*.
    En la URL pública, comprobar la portada, la búsqueda y un paso completo del tutorial.
 
 ## Pendiente de decidir

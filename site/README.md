@@ -87,8 +87,5 @@ inexistente debe mostrar el 404 de Starlight.
 ## Despliegue
 
 El [workflow de Pages](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio en cada PR, en cada push a `main` y
-en ejecuciones manuales. Sube `site/dist` como artefacto de Pages. En `main` despliega al entorno `github-pages`
-solo si la variable del repo `KORE_PAGES` vale `true`. Para activarlo, en *Settings → Pages → Build and
-deployment* la fuente tiene que ser **GitHub Actions**, y en *Settings → Secrets and variables → Actions →
-Variables* se crea `KORE_PAGES` con `true`.
-El plan reserva esa activación para el cierre de la fase 4.
+en ejecuciones manuales. Sube `site/dist` como artefacto de Pages. En `main` despliega al entorno `github-pages`, para
+lo que la fuente de Pages del repo (*Settings → Pages → Build and deployment*) tiene que ser **GitHub Actions**.
