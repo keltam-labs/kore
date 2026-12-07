@@ -9,8 +9,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"text/template"
 	"unicode"
 )
@@ -64,10 +67,11 @@ type plan struct {
 	changes map[string]*change
 	paths   []string
 	err     error
+	link    func(string, string) error
 }
 
 func makePlan(root string) plan {
-	return plan{root: root, changes: make(map[string]*change)}
+	return plan{root: root, changes: make(map[string]*change), link: os.Link}
 }
 
 func (p *plan) add(path string, data []byte, mode fs.FileMode) {
@@ -112,6 +116,11 @@ func (p *plan) copy(path, asset string, mode fs.FileMode) {
 
 // insert conserva el marcador para futuras inserciones y exige que aparezca en una sola línea.
 func (p *plan) insert(path, marker, content string) {
+	p.insertInBlock(path, marker, content, nil)
+}
+
+// peers permite reutilizar declaraciones dentro del mismo bloque contiguo.
+func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp) {
 	if p.err != nil {
 		return
 	}
@@ -163,10 +172,13 @@ func (p *plan) insert(path, marker, content string) {
 	for i, line := range block {
 		block[i] = indent + line
 	}
-	// Una repetición con --force conserva las inserciones ya hechas.
-	for i := 0; i+len(block) <= len(lines); i++ {
-		if strings.Join(lines[i:i+len(block)], "\n") == strings.Join(block, "\n") {
+	for end := index; end >= len(block); end-- {
+		if slices.Equal(lines[end-len(block):end], block) {
 			return
+		}
+		line, sameIndent := strings.CutPrefix(lines[end-1], indent)
+		if peers == nil || !sameIndent || !peers.MatchString(line) {
+			break
 		}
 	}
 	lines = append(lines[:index:index], append(block, lines[index:]...)...)
@@ -291,12 +303,36 @@ func (p *plan) write(r *report) (err error) {
 			if err := os.Rename(staged[path], absolute); err != nil {
 				return fmt.Errorf("no se pudo reemplazar %s: %w", path, err)
 			}
-		} else if err := os.Link(staged[path], absolute); err != nil {
+		} else if err := p.create(staged[path], absolute, entry); err != nil {
 			return fmt.Errorf("no se pudo crear %s: %w", path, err)
 		}
 		written = append(written, path)
 	}
 	return nil
+}
+
+func (p *plan) create(staged, absolute string, entry *change) error {
+	err := p.link(staged, absolute)
+	if !errors.Is(err, errors.ErrUnsupported) && !errors.Is(err, syscall.ENOTSUP) &&
+		!errors.Is(err, syscall.EPERM) &&
+		!errors.Is(err, syscall.EXDEV) && !errors.Is(err, syscall.ENOSYS) {
+		return err
+	}
+
+	file, err := os.OpenFile(absolute, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(entry.data)
+	info, statErr := file.Stat()
+	err = errors.Join(writeErr, file.Chmod(entry.mode), statErr, file.Close())
+	if err != nil && statErr == nil {
+		current, lookupErr := os.Lstat(absolute)
+		if lookupErr == nil && os.SameFile(info, current) {
+			err = errors.Join(err, os.Remove(absolute))
+		}
+	}
+	return err
 }
 
 func (p *plan) rollback(written []string, r *report) error {

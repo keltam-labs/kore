@@ -25,6 +25,7 @@ type generator struct {
 type model struct {
 	config
 	Project, Feature, FeaturePackage, Function, Name, Package, Layer, Description string
+	IOSBundleID                                                                   string
 	Web, MavenLocal, Example, Params, Result                                      bool
 }
 
@@ -97,12 +98,15 @@ func initProject(o options, cwd string) (generator, error) {
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
+	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
+	if !m.MavenLocal {
+		g.render(".github/workflows/ci.yml", "ci", m)
+	}
 	for _, file := range []struct{ path, template string }{
 		{settings, "settings"}, {"build.gradle.kts", "root-build"},
 		{"gradle/libs.versions.toml", "versions"},
 		{"gradle.properties", "properties"}, {".gitignore", "gitignore"},
 		{"README.md", "project-readme"}, {"AGENTS.md", "agents"},
-		{".github/workflows/ci.yml", "ci"},
 		{app + "/androidApp/build.gradle.kts", "android-build"},
 		{app + "/androidApp/src/main/AndroidManifest.xml", "android-manifest"},
 		{app + "/iosApp/iosApp.xcodeproj/project.pbxproj", "xcode-project"},
@@ -136,7 +140,6 @@ func initProject(o options, cwd string) (generator, error) {
 	g.kotlin("core/network", "commonMain", "Network", "network", m)
 	g.feature("notes")
 	g.repository(g.model("notes", "data", "Notes"))
-	g.insert("features/notes/ui/build.gradle.kts", "// kore:test-dependencies", `implementation(project(":features:notes:fixture"))`)
 	example := g.model("notes", "domain", "AddNote")
 	example.Example, example.Params, example.Result = true, true, true
 	g.usecase(example)
@@ -348,6 +351,9 @@ func (g *generator) usecase(m model) {
 	g.component(m, "usecase")
 }
 
+var featureIncludes = regexp.MustCompile(`^include\(":features:[^"]+"(?:, ":features:[^"]+")*\)$`)
+var dataTestDependencies = regexp.MustCompile(`^implementation\((?:project\(":features:[^"]+:fixture"\)|libs\.ktor\.client\.mock)\)$`)
+
 func (g *generator) repository(m model) {
 	dir := "features/" + m.Feature
 	domain := g.model(m.Feature, "domain", m.Name)
@@ -364,8 +370,10 @@ func (g *generator) repository(m model) {
 		}
 	}
 	id := ":features:" + m.Feature + ":fixture"
-	g.insert(settings, "// kore:features", fmt.Sprintf("include(%q)", id))
-	g.insert(dir+"/data/build.gradle.kts", "// kore:test-dependencies", fmt.Sprintf("implementation(project(%q))", id))
+	g.insertInBlock(settings, "// kore:features", fmt.Sprintf("include(%q)", id), featureIncludes)
+	dependency := fmt.Sprintf("implementation(project(%q))", id)
+	g.insertInBlock(dir+"/data/build.gradle.kts", "// kore:test-dependencies", dependency, dataTestDependencies)
+	g.insert(dir+"/ui/build.gradle.kts", "// kore:test-dependencies", dependency)
 	g.kotlin(dir+"/fixture", "commonMain", "Fake"+m.Name+"Repository", "fake-repository", fixture)
 	m.Package += ".repository"
 	g.kotlin(dir+"/data", "commonMain", m.Name+"RepositoryImpl", "repository-impl", m)
@@ -384,10 +392,10 @@ func (g *generator) api(m model) {
 		g.insert(build, "// kore:ktorfit", "ktorfit()")
 	}
 	g.insert(build, "// kore:plugins", "alias(libs.plugins.kotlin.serialization)")
-	g.insert(build, "// kore:dependencies", "implementation(libs.ktor.client.content.negotiation)")
-	g.insert(build, "// kore:dependencies", "implementation(libs.kotlinx.serialization.json)")
-	g.insert(build, "// kore:dependencies", "implementation(libs.ktor.serialization.kotlinx.json)")
-	g.insert(build, "// kore:test-dependencies", "implementation(libs.ktor.client.mock)")
+	g.insert(build, "// kore:dependencies", `implementation(libs.ktor.client.content.negotiation)
+implementation(libs.kotlinx.serialization.json)
+implementation(libs.ktor.serialization.kotlinx.json)`)
+	g.insertInBlock(build, "// kore:test-dependencies", "implementation(libs.ktor.client.mock)", dataTestDependencies)
 	m.Package += ".api"
 	g.kotlin(dir, "commonMain", m.Name+"Dto", "dto", m)
 	m.Name += "Api"

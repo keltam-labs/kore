@@ -16,8 +16,9 @@ kore new test perfil DetalleViewModel --force
 ```
 
 `init` usa el nombre del proyecto como directorio. `--dir` permite indicar la ruta exacta de destino.
+`kore init` usa la versión de la CLI como versión de Kore, salvo que indiques `--kore-version`.
 `--web` agrega JS y Wasm. Para probar un Kore publicado con `./gradlew publishToMavenLocal`, usa
-`kore init … --kore-version 0.0.0-local --maven-local`.
+`kore init … --kore-version 0.0.0-local --maven-local`. Con `--maven-local` se omite el workflow de CI.
 
 `--dry-run` muestra el plan. `--json` devuelve `created`, `modified` y `next`, y envía los errores
 a stderr como `{"error":"…"}`. `--force` autoriza reemplazar archivos generados, así que revisa el

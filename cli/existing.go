@@ -60,7 +60,7 @@ func (g *generator) existingTest(feature, name string) {
 				return nil
 			}
 			flags := strings.Fields(string(recipeMatch[1]))
-			if flags[0] != kind {
+			if len(flags) == 0 || flags[0] != kind {
 				m.Description = kind
 				g.test(m, name, "existing-test")
 				return nil

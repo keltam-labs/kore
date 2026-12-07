@@ -69,14 +69,14 @@ plugins {
 }
 
 android {
-    namespace = "com.ejemplo.notas.android"
+    namespace = "com.mi_empresa.app.android"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
         }
     }
     defaultConfig {
-        applicationId = "com.ejemplo.notas"
+        applicationId = "com.mi_empresa.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.compileSdk.get().toInt()
     }
@@ -96,10 +96,10 @@ dependencies {
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:name="com.ejemplo.notas.KoreApplication"
+        android:name="com.mi_empresa.app.KoreApplication"
         android:label="Notas"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="com.ejemplo.notas.MainActivity" android:exported="true">
+        <activity android:name="com.mi_empresa.app.MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -107,8 +107,8 @@ dependencies {
         </activity>
     </application>
 </manifest>
-=== apps/main/androidApp/src/main/kotlin/com/ejemplo/notas/MainActivity.kt ===
-package com.ejemplo.notas
+=== apps/main/androidApp/src/main/kotlin/com/mi_empresa/app/MainActivity.kt ===
+package com.mi_empresa.app
 
 import android.app.Application
 import android.os.Bundle
@@ -140,7 +140,7 @@ plugins {
 }
 
 kore {
-    packageName.set("com.ejemplo.notas")
+    packageName.set("com.mi_empresa.app")
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -149,7 +149,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas"
+        namespace = "com.mi_empresa.app"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -192,7 +192,7 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.ejemplo.notas.MainKt"
+        mainClass = "com.mi_empresa.app.MainKt"
     }
 }
 === apps/main/iosApp/iosApp.swift ===
@@ -338,7 +338,7 @@ private struct KotlinView: UIViewControllerRepresentable {
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 MARKETING_VERSION = 1.0;
                 OTHER_LDFLAGS = ("$(inherited)", "-framework", KoreApp);
-                PRODUCT_BUNDLE_IDENTIFIER = "com.ejemplo.notas";
+                PRODUCT_BUNDLE_IDENTIFIER = "com.mi-empresa.app";
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
                 SWIFT_VERSION = 5.0;
@@ -360,7 +360,7 @@ private struct KotlinView: UIViewControllerRepresentable {
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 MARKETING_VERSION = 1.0;
                 OTHER_LDFLAGS = ("$(inherited)", "-framework", KoreApp);
-                PRODUCT_BUNDLE_IDENTIFIER = "com.ejemplo.notas";
+                PRODUCT_BUNDLE_IDENTIFIER = "com.mi-empresa.app";
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
                 SWIFT_VERSION = 5.0;
@@ -405,15 +405,15 @@ private struct KotlinView: UIViewControllerRepresentable {
     <AnalyzeAction buildConfiguration="Debug"/>
     <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>
-=== apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt ===
-package com.ejemplo.notas
+=== apps/main/src/commonMain/kotlin/com/mi_empresa/app/App.kt ===
+package com.mi_empresa.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
-import com.ejemplo.notas.features.notes.ui.notesDestinations
+import com.mi_empresa.app.navigation.routes.notes.NotesRoute
+import com.mi_empresa.app.features.notes.ui.notesDestinations
 // kore:imports
 
 @Composable
@@ -426,8 +426,8 @@ fun App() {
         }
     }
 }
-=== apps/main/src/desktopMain/kotlin/com/ejemplo/notas/Main.kt ===
-package com.ejemplo.notas
+=== apps/main/src/desktopMain/kotlin/com/mi_empresa/app/Main.kt ===
+package com.mi_empresa.app
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -440,8 +440,8 @@ fun main() {
         }
     }
 }
-=== apps/main/src/iosMain/kotlin/com/ejemplo/notas/MainViewController.kt ===
-package com.ejemplo.notas
+=== apps/main/src/iosMain/kotlin/com/mi_empresa/app/MainViewController.kt ===
+package com.mi_empresa.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import platform.UIKit.UIViewController
@@ -480,7 +480,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.core.network"
+        namespace = "com.mi_empresa.app.core.network"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -517,8 +517,8 @@ kotlin {
         }
     }
 }
-=== core/network/src/commonMain/kotlin/com/ejemplo/notas/core/network/Network.kt ===
-package com.ejemplo.notas.core.network
+=== core/network/src/commonMain/kotlin/com/mi_empresa/app/core/network/Network.kt ===
+package com.mi_empresa.app.core.network
 
 import com.gucodero.kore.Single
 import com.gucodero.kore.ktorfit.KtorfitInstance
@@ -557,7 +557,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.data"
+        namespace = "com.mi_empresa.app.features.notes.data"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -584,11 +584,11 @@ kotlin {
         }
     }
 }
-=== features/notes/data/src/commonMain/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImpl.kt ===
-package com.ejemplo.notas.features.notes.data.repository
+=== features/notes/data/src/commonMain/kotlin/com/mi_empresa/app/features/notes/data/repository/NotesRepositoryImpl.kt ===
+package com.mi_empresa.app.features.notes.data.repository
 
 import com.gucodero.kore.Repository
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.mi_empresa.app.features.notes.domain.repository.NotesRepository
 
 // kore:test repository
 @Repository
@@ -601,8 +601,8 @@ class NotesRepositoryImpl : NotesRepository {
         items.add(text)
     }
 }
-=== features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImplTest.kt ===
-package com.ejemplo.notas.features.notes.data.repository
+=== features/notes/data/src/commonTest/kotlin/com/mi_empresa/app/features/notes/data/repository/NotesRepositoryImplTest.kt ===
+package com.mi_empresa.app.features.notes.data.repository
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -632,7 +632,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.domain"
+        namespace = "com.mi_empresa.app.features.notes.domain"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -654,15 +654,15 @@ kotlin {
         }
     }
 }
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/repository/NotesRepository.kt ===
-package com.ejemplo.notas.features.notes.domain.repository
+=== features/notes/domain/src/commonMain/kotlin/com/mi_empresa/app/features/notes/domain/repository/NotesRepository.kt ===
+package com.mi_empresa.app.features.notes.domain.repository
 
 interface NotesRepository {
     fun list(): List<String>
     fun add(text: String)
 }
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUC.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonMain/kotlin/com/mi_empresa/app/features/notes/domain/usecase/AddNoteUC.kt ===
+package com.mi_empresa.app.features.notes.domain.usecase
 
 import com.gucodero.kore.UseCase
 
@@ -674,8 +674,8 @@ class AddNoteUC {
     operator fun invoke(params: Params): Result =
         Result(params.text.trim().takeIf { it.isNotEmpty() })
 }
-=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUCTest.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonTest/kotlin/com/mi_empresa/app/features/notes/domain/usecase/AddNoteUCTest.kt ===
+package com.mi_empresa.app.features.notes.domain.usecase
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -703,7 +703,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.fixture"
+        namespace = "com.mi_empresa.app.features.notes.fixture"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -722,10 +722,10 @@ kotlin {
         }
     }
 }
-=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/FakeNotesRepository.kt ===
-package com.ejemplo.notas.features.notes.fixture
+=== features/notes/fixture/src/commonMain/kotlin/com/mi_empresa/app/features/notes/fixture/FakeNotesRepository.kt ===
+package com.mi_empresa.app.features.notes.fixture
 
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.mi_empresa.app.features.notes.domain.repository.NotesRepository
 
 class FakeNotesRepository(initial: List<String> = emptyList()) : NotesRepository {
     private var items = initial.toList()
@@ -757,7 +757,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.ui"
+        namespace = "com.mi_empresa.app.features.notes.ui"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -788,22 +788,22 @@ kotlin {
         }
     }
 }
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/Navigation.kt ===
-package com.ejemplo.notas.features.notes.ui
+=== features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/Navigation.kt ===
+package com.mi_empresa.app.features.notes.ui
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
-import com.ejemplo.notas.features.notes.ui.notes.NotesScreen
+import com.mi_empresa.app.navigation.routes.notes.NotesRoute
+import com.mi_empresa.app.features.notes.ui.notes.NotesScreen
 // kore:imports
 
 fun NavGraphBuilder.notesDestinations(nav: NavHostController) {
     composable<NotesRoute> { NotesScreen() }
     // kore:destinations
 }
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesContract.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/notes/NotesContract.kt ===
+package com.mi_empresa.app.features.notes.ui.notes
 
 import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
@@ -828,8 +828,8 @@ sealed interface NotesUiIntent : UiIntent {
 }
 
 sealed interface NotesUiEffect : UiEffect
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesScreen.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/notes/NotesScreen.kt ===
+package com.mi_empresa.app.features.notes.ui.notes
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -878,15 +878,15 @@ private fun NotesPreview() {
         }
     }
 }
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModel.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/notes/NotesViewModel.kt ===
+package com.mi_empresa.app.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.Action
 import com.gucodero.kore.KoreModel
 import com.gucodero.kore.KoreViewModel
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
-import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
+import com.mi_empresa.app.features.notes.domain.repository.NotesRepository
+import com.mi_empresa.app.features.notes.domain.usecase.AddNoteUC
 
 // kore:test viewmodel example
 @KoreModel(description = "Muestra las notas y permite agregar una nueva")
@@ -917,16 +917,16 @@ class NotesViewModel(
         setUiState { copy(notes = notes, draft = "") }
     }
 }
-=== features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModelTest.kt ===
+=== features/notes/ui/src/commonTest/kotlin/com/mi_empresa/app/features/notes/ui/notes/NotesViewModelTest.kt ===
 @file:OptIn(com.gucodero.kore.KoreInternalApi::class)
 
-package com.ejemplo.notas.features.notes.ui.notes
+package com.mi_empresa.app.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
-import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
-import com.ejemplo.notas.features.notes.fixture.FakeNotesRepository
+import com.mi_empresa.app.features.notes.domain.usecase.AddNoteUC
+import com.mi_empresa.app.features.notes.fixture.FakeNotesRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -1043,7 +1043,7 @@ SHA-256 a5a5c199ba02189ae8c46a334223371a20599d9c298ef65e7540ede4a3f72d59
 SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
-  "basePackage": "com.ejemplo.notas",
+  "basePackage": "com.mi_empresa.app",
   "koreVersion": "0.5.0",
   "targets": [
     "android",
@@ -1064,7 +1064,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.ejemplo.notas.navigation.routes"
+        namespace = "com.mi_empresa.app.navigation.routes"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -1083,8 +1083,8 @@ kotlin {
         }
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/NotesRoute.kt ===
-package com.ejemplo.notas.navigation.routes.notes
+=== navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/notes/NotesRoute.kt ===
+package com.mi_empresa.app.navigation.routes.notes
 
 import kotlinx.serialization.Serializable
 

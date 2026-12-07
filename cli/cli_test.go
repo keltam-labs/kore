@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -12,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -139,12 +141,12 @@ func TestInitGolden(t *testing.T) {
 		name  string
 		flags []string
 	}{
-		{"init", nil},
-		{"init-web", []string{"--web", "--maven-local", "--kore-version=0.0.0-local"}},
+		{"init", []string{"--package", "com.mi_empresa.app"}},
+		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
-			result := initForTest(t, root, tc.flags...)
+			result := invoke(t, root, append([]string{"init", "Notas", "--dir", "."}, tc.flags...)...)
 			golden(t, tc.name, root, result)
 			if got := pathsIn(t, root); !slices.Equal(result.Created, got) || len(result.Modified) != 0 {
 				t.Fatalf("el informe no concuerda con los archivos: %v", result)
@@ -373,8 +375,87 @@ func TestAPIReusesKtorfitAndFixture(t *testing.T) {
 	if len(next.Modified) != 0 || len(next.Created) != 3 {
 		t.Fatalf("la segunda API reconfiguró el módulo: %v", next)
 	}
+	invoke(t, root, "new", "feature", "perfil")
 	next = invoke(t, root, "new", "repository", "notes", "Usuarios")
 	if len(next.Modified) != 0 || len(next.Created) != 4 {
 		t.Fatalf("el segundo repositorio reconfiguró fixture: %v", next)
+	}
+}
+
+func TestEmptyTestRecipe(t *testing.T) {
+	for _, suffix := range []string{"   \n", " \r\n"} {
+		root := tempProject(t)
+		initForTest(t, root)
+		put(t, root, "features/notes/domain/src/commonMain/kotlin/Caso.kt",
+			"package otro.paquete\n// kore:test"+suffix+"@UseCase\nclass Caso\n")
+		result := invoke(t, root, "new", "test", "notes", "Caso")
+		if len(result.Created) != 1 || !bytes.Contains(read(t, root, result.Created[0]), []byte("@Ignore")) {
+			t.Fatalf("se esperaba un test ignorado: %v", result)
+		}
+	}
+}
+
+func TestInsertRequiresAdjacentBlock(t *testing.T) {
+	root := tempProject(t)
+	const path = "build.gradle.kts"
+	const original = "otraSeccion {\r\n    implementation(dep)\r\n}\r\ncommonTest.dependencies {\r\n    // kore:test-dependencies\r\n}\r\n"
+	put(t, root, path, original)
+	p := makePlan(root)
+	p.insert(path, "// kore:test-dependencies", "implementation(dep)")
+	p.insert(path, "// kore:test-dependencies", "implementation(dep)")
+	var r report
+	if err := p.prepare(false, &r); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.write(&r); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(original, "    // kore:test-dependencies", "    implementation(dep)\r\n    // kore:test-dependencies", 1)
+	if got := string(read(t, root, path)); got != want {
+		t.Fatalf("inserción inesperada: %q", got)
+	}
+}
+
+func TestCreateWithoutHardLinks(t *testing.T) {
+	for _, collision := range []bool{false, true} {
+		root := tempProject(t)
+		p := makePlan(root)
+		p.link = func(_, target string) error {
+			if collision && filepath.Base(target) == "segundo" {
+				put(t, root, "segundo", "archivo ajeno")
+			}
+			return &os.LinkError{Op: "link", New: target, Err: syscall.ENOTSUP}
+		}
+		p.add("primero", []byte("contenido"), 0755)
+		p.add("segundo", []byte("contenido"), 0644)
+		var r report
+		if err := p.prepare(false, &r); err != nil {
+			t.Fatal(err)
+		}
+		err := p.write(&r)
+		if collision {
+			if !errors.Is(err, os.ErrExist) {
+				t.Fatalf("se esperaba una colisión: %v", err)
+			}
+			if got := string(read(t, root, "segundo")); got != "archivo ajeno" {
+				t.Fatalf("se sobrescribió el archivo ajeno: %q", got)
+			}
+			if got := pathsIn(t, root); !slices.Equal(got, []string{"segundo"}) {
+				t.Fatalf("quedaron archivos después de revertir: %v", got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(read(t, root, "primero")); got != "contenido" {
+			t.Fatalf("contenido inesperado: %q", got)
+		}
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(filepath.Join(root, "primero"))
+			if err != nil || info.Mode().Perm() != 0755 {
+				t.Fatalf("permisos inesperados: %v, %v", info, err)
+			}
+		}
 	}
 }
