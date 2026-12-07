@@ -281,6 +281,182 @@ class KorePluginTest {
         assertFalse("fun startKore" in modules.readText())
     }
 
+    @Test
+    fun `JVM compila domain con kore-annotations y arranca la app por capas`() {
+        val fixture = fixture("", withKoreBuild = true)
+        val domain = ":features:notes:domain"
+        val data = ":features:notes:data"
+        val ui = ":features:notes:ui"
+        val app = ":apps:main"
+        val modules = mapOf(
+            domain to emptyList(),
+            data to listOf(domain),
+            ui to listOf(domain),
+            app to listOf(data, ui),
+        )
+        fixture.resolve("settings.gradle.kts").appendText(modules.keys.joinToString("") { "\ninclude(\"$it\")" })
+        modules.forEach { (module, dependencies) ->
+            fixture.moduleScript(module).apply {
+                parentFile.mkdirs()
+                writeText(
+                    """
+                    plugins {
+                        id("org.jetbrains.kotlin.jvm") version "$kotlinVersion"
+                        id("com.google.devtools.ksp") version "$kspVersion"
+                        id("com.gucodero.kore") version "$koreVersion"
+                        ${if (module == app) """id("application")""" else ""}
+                    }
+                    repositories {
+                        google()
+                        mavenCentral()
+                    }
+                    group = "com.ejemplo.capas"
+                    """.trimIndent() + "\n",
+                )
+                dependencies.forEach { appendText("dependencies { implementation(project(\"$it\")) }\n") }
+            }
+        }
+        fixture.moduleScript(domain).appendText(
+            """
+            val resolvedCompileClasspath = configurations.named("compileClasspath")
+            val checkDomainClasspath by tasks.registering {
+                doLast {
+                    val components = resolvedCompileClasspath.get().incoming.resolutionResult.allComponents
+                    val projects = components.map { it.id }.filterIsInstance<
+                        org.gradle.api.artifacts.component.ProjectComponentIdentifier
+                    >()
+                    check(projects.any { it.projectPath == ":kore-annotations" }) {
+                        "compileClasspath debe resolver kore-annotations del checkout: ${'$'}components"
+                    }
+                    val runtimes = setOf("kore", "kore-desktop", "kore-jvm")
+                    check(projects.none { it.projectPath == ":kore" } && components.none {
+                        val module = it.moduleVersion
+                        module != null && module.group == "com.gucodero.kore" && module.name in runtimes
+                    }) {
+                        "compileClasspath de domain contiene el runtime de Kore: ${'$'}components"
+                    }
+                }
+            }
+            tasks.named("check") { dependsOn(checkDomainClasspath) }
+            """.trimIndent() + "\n",
+        )
+        fixture.moduleScript(app).appendText("application { mainClass.set(\"com.ejemplo.capas.MainKt\") }\n")
+
+        fixture.writeJvmSource(
+            domain,
+            "NotesDomain.kt",
+            """
+            package com.ejemplo.capas.domain
+
+            import com.gucodero.kore.UseCase
+
+            interface NotesRepository {
+                fun firstNote(): String
+            }
+
+            @UseCase
+            class ReadNoteUC(private val repository: NotesRepository) {
+                operator fun invoke(): String = "Nota: " + repository.firstNote()
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            data,
+            "NotesRepositoryImpl.kt",
+            """
+            package com.ejemplo.capas.data
+
+            import com.ejemplo.capas.domain.NotesRepository
+            import com.gucodero.kore.Repository
+
+            @Repository
+            class NotesRepositoryImpl : NotesRepository {
+                override fun firstNote(): String = "desde data"
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            ui,
+            "NotesViewModel.kt",
+            """
+            package com.ejemplo.capas.ui
+
+            import androidx.lifecycle.SavedStateHandle
+            import com.ejemplo.capas.domain.ReadNoteUC
+            import com.gucodero.kore.Action
+            import com.gucodero.kore.KoreModel
+            import com.gucodero.kore.KoreViewModel
+            import com.gucodero.kore.UiEffect
+            import com.gucodero.kore.UiIntent
+            import com.gucodero.kore.UiState
+
+            data class NotesState(val note: String = "") : UiState
+            sealed interface NotesIntent : UiIntent {
+                data object Refresh : NotesIntent
+            }
+            sealed interface NotesEffect : UiEffect
+
+            @KoreModel
+            class NotesViewModel(handle: SavedStateHandle, private val readNote: ReadNoteUC) :
+                KoreViewModel<NotesState, NotesIntent, NotesEffect>(handle, { NotesState() }) {
+
+                @Action(NotesIntent.Refresh::class)
+                fun refresh() {
+                    val note = firstNote()
+                    setUiState { copy(note = note) }
+                }
+
+                fun firstNote(): String = readNote()
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            app,
+            "Main.kt",
+            """
+            package com.ejemplo.capas
+
+            import androidx.lifecycle.SavedStateHandle
+            import androidx.lifecycle.viewModelScope
+            import com.ejemplo.capas.ui.NotesViewModel
+            import kotlinx.coroutines.cancel
+            import org.koin.core.context.stopKoin
+            import org.koin.core.parameter.parametersOf
+
+            fun main() {
+                val app = startKore()
+                try {
+                    val model = app.koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }
+                    try {
+                        println(model.firstNote())
+                    } finally {
+                        model.viewModelScope.cancel()
+                    }
+                } finally {
+                    stopKoin()
+                }
+            }
+            """,
+        )
+
+        val result = runner(fixture, "$app:run", "check", "--no-configuration-cache").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task("$domain:compileKotlin")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task("$domain:checkDomainClasspath")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task("$app:run")?.outcome)
+        assertContains(result.output, "Nota: desde data")
+        modules.keys.forEach { module ->
+            assertEquals(TaskOutcome.SUCCESS, result.task("$module:koreCheckModules")?.outcome, module)
+            assertEquals(TaskOutcome.SUCCESS, result.task("$module:check")?.outcome, module)
+        }
+    }
+
+    private fun File.writeJvmSource(module: String, name: String, source: String) {
+        moduleScript(module).parentFile.resolve("src/main/kotlin/$name").apply {
+            parentFile.mkdirs()
+            writeText(source.trimIndent())
+        }
+    }
+
     private fun jvmAppFixture(withKoreBuild: Boolean = false): File = fixture(
         """
         plugins {
@@ -608,6 +784,10 @@ class KorePluginTest {
         temporaryFolder.newFolder().apply {
             val modules = if (withKoreProject) """include(":kore")""" else ""
             val repository = System.getProperty("testPluginRepository")
+            // Los fixtures con withKoreBuild compilan Kore y corren KSP en el daemon de TestKit.
+            resolve("gradle.properties").writeText(
+                "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n",
+            )
             resolve("settings.gradle.kts").writeText(
                 """
                 pluginManagement {
@@ -638,6 +818,8 @@ class KorePluginTest {
                     includeBuild(uri("$koreBuild")) {
                         dependencySubstitution {
                             substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
+                            substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
+                            substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
                             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
                         }
                     }
