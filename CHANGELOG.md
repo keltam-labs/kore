@@ -11,8 +11,10 @@ puede romper la API.
 - `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
 - `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
 - Los ViewModels con una jerarquía de intents `@Serializable` admiten `dispatch(type, json)`. El Kore spec publica
-  `dispatchable` por ViewModel y el nombre serial `type` por intent. Los fallos de decodificación llegan a
-  `UncaughtIntentErrors` como `KoreIntentDecodingException`.
+  `dispatchable` por ViewModel y el `type` de cada variante concreta. Las acciones agrupadas conservan el tipo
+  sellado en `action.handles`. Los campos de los intents serializables usan las claves de JSON, respetan
+  `@SerialName`, omiten `@Transient` e indican con `required` si se pueden omitir. Los fallos de decodificación
+  llegan a `UncaughtIntentErrors` como `KoreIntentDecodingException`.
 
 ## [0.4.0] - 2026-12-06
 

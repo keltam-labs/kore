@@ -22,6 +22,7 @@ internal fun compile(
     classpath: List<File> = emptyList(),
     inheritClassPath: Boolean = true,
     options: Map<String, String> = emptyMap(),
+    configure: KotlinCompilation.() -> Unit = {},
 ): JvmCompilationResult =
     KotlinCompilation().apply {
         this.sources = sources.toList()
@@ -34,6 +35,7 @@ internal fun compile(
             symbolProcessorProviders += KoreProcessorProvider()
             processorOptions.putAll(options)
         }
+        configure()
     }.compile()
 
 /** Que compilar [sources] falla con el error de Kore [expected]. */

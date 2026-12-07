@@ -194,7 +194,9 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * Envía un intent serializado por la misma cola que [execUiIntent]. Koin conecta el decodificador al crear
      * el ViewModel si la raíz sellada y sus subtipos llevan `@Serializable`. Ese módulo usa el plugin de
      * serialización de Kotlin y `kotlinx-serialization-json`. El Kore spec publica la capacidad en
-     * `dispatchable` y el nombre serial de cada intent en `type`.
+     * `dispatchable`, el nombre serial de cada variante concreta en `type` y el tipo que atiende la acción
+     * en `action.handles`. Para armar el JSON, usa las claves de `fields`, que respetan `@SerialName`
+     * y excluyen las propiedades `@Transient`. Puedes omitir los campos con `required: false`.
      *
      * Si falta el decodificador, el tipo es desconocido o el JSON no corresponde, [UncaughtIntentErrors] recibe
      * una [KoreIntentDecodingException].

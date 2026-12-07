@@ -123,6 +123,7 @@
     },
     "intent": {
       "type": "object",
+      "description": "Variante concreta de un intent. La acción puede atender un supertipo sellado.",
       "properties": {
         "name": {
           "type": "string"
@@ -134,7 +135,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/field"
+            "$ref": "#/$defs/intentField"
           }
         },
         "action": {
@@ -203,6 +204,29 @@
       "required": [
         "name",
         "type"
+      ],
+      "additionalProperties": false
+    },
+    "intentField": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Clave JSON para un intent serializable, incluido @SerialName. Las propiedades @Transient se omiten. Para un intent sin @Serializable, es el nombre del parámetro Kotlin."
+        },
+        "type": {
+          "type": "string",
+          "description": "Tipo Kotlin del campo."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Indica si el campo debe enviarse. Un valor por defecto permite omitirlo salvo con @Required."
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "required"
       ],
       "additionalProperties": false
     },

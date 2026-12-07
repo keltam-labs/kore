@@ -16,6 +16,7 @@ dependencies {
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kctfork.ksp)
+    testImplementation(libs.kotlin.serialization.compiler)
     testImplementation(project(":kore"))
     testImplementation(project(":kore-ktorfit"))
 }

@@ -144,7 +144,9 @@ documentación, las herramientas y el puente con agentes ejecutan acciones sin c
   que sigue el mismo camino que `dispatch(intent)`. Solo el código generado en el módulo del usuario usa
   kotlinx.serialization.
 - **El `type` es el nombre serial:** `@SerialName` si existe, el nombre calificado si no, igual que en Navigation. El
-  spec lista ese nombre y los campos de cada intent.
+  spec lista el `type` de cada variante concreta y conserva el tipo de la acción en `action.handles`.
+  Los campos de los intents serializables usan los nombres de JSON, omiten las propiedades `@Transient`
+  e indican con `required: false` cuáles pueden omitirse. Consulta el [esquema](kore-spec.schema.json).
 - **Errores.** Un `type` desconocido o un JSON que no corresponde llega por el canal de errores de intents.
 
 ### La CLI y los tests generados

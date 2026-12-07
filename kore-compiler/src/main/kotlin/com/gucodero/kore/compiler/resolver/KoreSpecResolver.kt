@@ -1,7 +1,9 @@
 package com.gucodero.kore.compiler.resolver
 
 import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.getDeclaredProperties
 import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSValueParameter
@@ -103,24 +105,61 @@ internal object KoreSpecResolver {
         actions: Map<String, ActionSpec>,
         inherited: ActionSpec? = null,
     ): List<JsonObject> {
-        val ownAction = actions[declaration.displayName()]
-        val action = ownAction ?: inherited
-        val children = sealedChildren(declaration)
-        val current = if (action != null && (children.isEmpty() || ownAction != null)) {
-            listOf(buildJsonObject {
-                shape(declaration).forEach { (name, value) -> put(name, value) }
-                val serialName = declaration.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
-                put("type", serialName ?: declaration.displayName())
-                putJsonObject("action") {
-                    put("name", action.functionName)
-                    put("description", action.description)
-                    put("handles", action.intent.canonicalName)
-                }
-            })
-        } else {
-            emptyList()
+        val action = actions[declaration.displayName()] ?: inherited
+        if (Modifier.SEALED in declaration.modifiers) {
+            return sealedChildren(declaration).flatMap { intents(it, actions, action) }
         }
-        return current + children.flatMap { intents(it, actions, action) }
+        if (action == null || Modifier.ABSTRACT in declaration.modifiers || declaration.classKind == ClassKind.INTERFACE) {
+            return emptyList()
+        }
+        return listOf(buildJsonObject {
+            put("name", declaration.displayName())
+            val serialName = declaration.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
+            put("type", serialName ?: declaration.displayName())
+            putJsonArray("fields") { intentFields(declaration).forEach { add(it) } }
+            putJsonObject("action") {
+                put("name", action.functionName)
+                put("description", action.description)
+                put("handles", action.intent.canonicalName)
+            }
+        })
+    }
+
+    private fun intentFields(declaration: KSClassDeclaration): List<JsonObject> {
+        val parameters = declaration.primaryConstructor?.parameters.orEmpty()
+        if (declaration.findAnnotation("kotlinx.serialization.Serializable") == null) {
+            return parameters.map { parameter ->
+                intentField(parameter.name?.asString().orEmpty(), parameter.type.resolve(), !parameter.hasDefault)
+            }
+        }
+
+        val constructorProperties = parameters.filter { it.isVal || it.isVar }.associateBy { it.name?.asString().orEmpty() }
+        val properties = declaration.getDeclaredProperties().associateBy { it.simpleName.asString() }
+        val names = constructorProperties.keys.toList() + (properties.keys - constructorProperties.keys).sorted()
+        val inherited = declaration.superTypes.mapNotNull {
+            it.resolve().declaration.expandedDeclaration() as? KSClassDeclaration
+        }.firstOrNull {
+            it.classKind == ClassKind.CLASS && it.findAnnotation("kotlinx.serialization.Serializable") != null
+        }?.let(::intentFields).orEmpty()
+
+        return inherited + names.mapNotNull { name ->
+            val property = properties[name] ?: return@mapNotNull null
+            if (!property.hasBackingField || property.isDelegated() ||
+                property.findAnnotation("kotlinx.serialization.Transient") != null
+            ) {
+                return@mapNotNull null
+            }
+            val serialName = property.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
+            val required = property.findAnnotation("kotlinx.serialization.Required") != null ||
+                (constructorProperties[name]?.let { !it.hasDefault } ?: (Modifier.LATEINIT in property.modifiers))
+            intentField(serialName ?: name, property.type.resolve(), required)
+        }
+    }
+
+    private fun intentField(name: String, type: KSType, required: Boolean): JsonObject = buildJsonObject {
+        put("name", name)
+        put("type", typeName(type))
+        put("required", required)
     }
 
     private fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> =
