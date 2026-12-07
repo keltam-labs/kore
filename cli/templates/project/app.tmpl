@@ -2,17 +2,12 @@ package {{.BasePackage}}
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.rememberNavController
+import com.gucodero.kore.navigation.KoreNavHost
 import {{.BasePackage}}.navigation.routes.notes.NotesRoute
-// kore:imports
 
 @Composable
 fun App() {
     MaterialTheme {
-        val nav = rememberNavController()
-        NavHost(navController = nav, startDestination = NotesRoute) {
-            // kore:destinations
-        }
+        KoreNavHost(start = NotesRoute)
     }
 }

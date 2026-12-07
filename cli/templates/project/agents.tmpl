@@ -1,8 +1,16 @@
 # Trabajar en {{.Project}}
 
 - Usa `./gradlew build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
-- `apps/main` aloja la app KMP y el NavHost. Las rutas tipadas viven en `navigation/routes`.
+- `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
+- Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
+- Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
+  Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Usa `--shell <Clave>` para agregar `@InShell`.
+- Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
+- Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
+- Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
+  y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin Kore infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe los ViewModels y las acciones con `@KoreModel` y `@Action`. Declara intents serializables.
+- Describe las acciones en `@Action`. Declara intents serializables.
 - Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.

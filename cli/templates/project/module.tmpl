@@ -77,10 +77,10 @@ kotlin {
         {{if not $domain}}commonMain.dependencies {
             {{if or $data $ui $fixture}}implementation(project(":features:{{.Feature}}:domain"))
             {{end}}{{if or $ui $app}}implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             {{end}}{{if $ui}}implementation(libs.compose.ui.tooling.preview)
+            {{end}}{{if $nav}}api(libs.kore.annotations)
             {{end}}{{if or $app $ui $nav $network}}implementation(libs.kotlinx.serialization.json)
             {{end}}{{if $app}}implementation(project(":core:network"))
             // kore:features
@@ -96,6 +96,10 @@ kotlin {
         }
         {{end}}{{if $app}}getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
+        }
+        getByName("desktopTest").dependencies {
+            implementation(libs.compose.ui.test)
+            implementation(libs.kotlin.test.junit)
         }
         {{end}}{{if $network}}getByName("desktopMain").dependencies {
             implementation(libs.ktor.client.cio)
@@ -118,6 +122,9 @@ compose.desktop {
     }
 }
 {{end}}{{if and .Web (or $ui $app)}}
-// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+{{if $app}}// Los tests de UI de la app corren solo en escritorio.
+{{else}}// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+{{end -}}
+
 tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 {{end}}

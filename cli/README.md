@@ -7,7 +7,9 @@ y el wrapper de Gradle se incluyen en el binario.
 kore init Notas --package com.ejemplo.notas
 cd Notas
 kore new feature perfil
-kore new screen perfil Detalle --description "Muestra el perfil"
+kore new shell Perfil
+kore new graph Cuenta --shell SessionShell
+kore new screen perfil Detalle --graph Cuenta --shell PerfilShell --description "Muestra el perfil"
 kore new usecase perfil Guardar --params --result
 kore new repository perfil Perfil
 kore new datasource perfil Cache --local
@@ -17,7 +19,25 @@ kore new test perfil DetalleViewModel --force
 
 `init` usa el nombre del proyecto como directorio. `--dir` permite indicar la ruta exacta de destino.
 `kore init` usa la versión de la CLI como versión de Kore, salvo que indiques `--kore-version`.
-`--web` agrega JS y Wasm. Para probar un Kore publicado con `./gradlew publishToMavenLocal`, usa
+`--web` agrega JS y Wasm. La app abre Notas con `KoreNavHost`. Por defecto genera los grafos `Public` y
+`Session`, con Notas y `SessionShell` en `Session`. Con `--no-shell`, Notas usa el grafo `com.gucodero.kore.navigation.Main`.
+La prueba de escritorio de la app comprueba que se muestra Notas al iniciar y corre con `./gradlew build`.
+
+`new screen` agrega una ruta tipada, un composable con `@KoreScreen` y su ViewModel. Sin `--graph`, usa el
+grafo común de las pantallas de la feature. Una pantalla que omite el grafo cuenta como el `Main` de Kore.
+Si la feature está vacía o mezcla grafos, usa el `Main` de Kore. `--shell` permite
+sobrescribir la Shell del grafo en una pantalla y `--description` documenta el destino.
+
+`new graph` declara un grafo en `navigation/routes`. Sus opciones `--shell` y `--host` reciben claves existentes
+en ese módulo. Para objetos anidados, indica el nombre con sus objetos contenedores, como `Graphs.Cuenta`.
+Puedes indicar `MainHost` para el host predeterminado. `new shell` crea una clave con el sufijo
+`Shell` y un composable con `@KoreShell` en `apps/main`. Para usar un host propio, móntalo en la app con
+`KoreNavHost(host = …)`.
+
+`init`, `new feature`, `new screen`, `new graph` y `new shell` requieren Kore 0.6.0 o posterior.
+Los comandos `new` consultan `koreVersion` en `kore.json`. Para actualizar, cambia la versión en
+`gradle/libs.versions.toml` y en `kore.json` y migra `NavHost` a `KoreNavHost`.
+Las versiones `0.0.0-*` también son compatibles. Para probar un Kore publicado con `./gradlew publishToMavenLocal`, usa
 `kore init … --kore-version 0.0.0-local --maven-local`. Con `--maven-local` se omite el workflow de CI.
 
 `--dry-run` muestra el plan. `--json` devuelve `created`, `modified` y `next`, y envía los errores

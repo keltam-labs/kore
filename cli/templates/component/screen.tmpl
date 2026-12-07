@@ -13,14 +13,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
 {{if .Example}}import com.gucodero.kore.compose.OnInit
 {{end}}import com.gucodero.kore.compose.ScreenPreview
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
+{{if .Shell}}import com.gucodero.kore.navigation.InShell
+{{end}}import {{.BasePackage}}.navigation.routes.{{featurePackageName .Feature}}.{{.Name}}Route
+
+@KoreScreen(route = {{.Name}}Route::class, graph = {{.Graph}}::class, description = {{quote .Description}})
+{{if .Shell}}@InShell({{.Shell}}::class)
+{{end}}@Composable
+fun {{.Name}}Screen(viewModel: {{.Name}}ViewModel) = {{.Name}}Content { viewModel }
 
 @Composable
-fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
+private fun {{.Name}}Content(viewModel: @Composable () -> {{.Name}}ViewModel) = Stateful(handlerFactory = viewModel) {
     val state by uiState()
     {{if .Example}}OnInit { execUiIntent({{.Name}}UiIntent.Load) }
     {{end}}
@@ -47,7 +55,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
 private fun {{.Name}}Preview() {
     MaterialTheme {
         ScreenPreview({{.Name}}UiState({{if .Example}}notes = listOf("Comprar pan"){{end}})) {
-            {{.Name}}Screen()
+            {{.Name}}Content { error("La preview usa sus propios handlers") }
         }
     }
 }

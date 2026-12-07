@@ -1,5 +1,5 @@
 Creados: 5
-Modificados: 1
+Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleContract.kt ===
 package com.ejemplo.notas.features.mi_perfil.ui.detalle
 
@@ -32,13 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
 import com.gucodero.kore.compose.ScreenPreview
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
+import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
+
+@KoreScreen(route = DetalleRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Línea 1\nLínea \"2\" y \$valor")
+@Composable
+fun DetalleScreen(viewModel: DetalleViewModel) = DetalleContent { viewModel }
 
 @Composable
-fun DetalleScreen() = Stateful<DetalleViewModel> {
+private fun DetalleContent(viewModel: @Composable () -> DetalleViewModel) = Stateful(handlerFactory = viewModel) {
     val state by uiState()
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Contador: ${state.count}")
@@ -51,7 +57,7 @@ fun DetalleScreen() = Stateful<DetalleViewModel> {
 private fun DetallePreview() {
     MaterialTheme {
         ScreenPreview(DetalleUiState()) {
-            DetalleScreen()
+            DetalleContent { error("La preview usa sus propios handlers") }
         }
     }
 }
@@ -64,7 +70,7 @@ import com.gucodero.kore.KoreModel
 import com.gucodero.kore.KoreViewModel
 
 // kore:test viewmodel
-@KoreModel(description = "Línea 1\nLínea \"2\" y \$valor")
+@KoreModel
 class DetalleViewModel(
     savedStateHandle: SavedStateHandle,
 ) : KoreViewModel<DetalleUiState, DetalleUiIntent, DetalleUiEffect>(
@@ -105,17 +111,3 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data object DetalleRoute
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/Navigation.kt ===
-package com.ejemplo.notas.features.mi_perfil.ui
-
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
-import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleScreen
-// kore:imports
-
-fun NavGraphBuilder.miPerfilDestinations(nav: NavHostController) {
-    composable<DetalleRoute> { DetalleScreen() }
-    // kore:destinations
-}

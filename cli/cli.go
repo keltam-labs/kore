@@ -12,12 +12,14 @@ import (
 	"strings"
 )
 
-var version = "0.5.0"
+var version = "0.6.0"
 
 const usage = `Uso:
-  kore init <nombre> --package <com.ejemplo.app> [--web] [--dir <ruta>] [--kore-version <v>] [--maven-local]
+  kore init <nombre> --package <com.ejemplo.app> [--web] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local]
   kore new feature <nombre>
-  kore new screen <feature> <Nombre> [--description <texto>]
+  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>]
+  kore new graph <Nombre> [--shell <Clave>] [--host <Clave>]
+  kore new shell <Nombre>
   kore new usecase <feature> <Nombre> [--params] [--result]
   kore new repository <feature> <Nombre>
   kore new datasource <feature> <Nombre> --remote|--local
@@ -54,11 +56,11 @@ func parse(args []string) (options, error) {
 			return o, fmt.Errorf("opción repetida --%s", flag)
 		}
 		switch flag {
-		case "dry-run", "json", "force", "web", "maven-local", "params", "result", "local", "remote", "help":
+		case "dry-run", "json", "force", "web", "no-shell", "maven-local", "params", "result", "local", "remote", "help":
 			if inline {
 				return o, fmt.Errorf("--%s no recibe un valor", flag)
 			}
-		case "package", "dir", "kore-version", "description":
+		case "package", "dir", "kore-version", "description", "graph", "shell", "host":
 			if !inline {
 				i++
 				if i == len(args) || strings.HasPrefix(args[i], "--") {

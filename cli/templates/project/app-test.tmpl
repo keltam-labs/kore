@@ -1,0 +1,24 @@
+package {{.BasePackage}}
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runComposeUiTest
+import org.koin.core.context.stopKoin
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class AppTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `la app abre la pantalla de Notas`() = runComposeUiTest {
+        startKore()
+        setContent { App() }
+        onNodeWithText("Notas").assertIsDisplayed()
+    }
+}
