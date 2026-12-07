@@ -24,8 +24,11 @@ puede romper la API.
   `koreCheckModules` al ejecutar `check`. El modo por módulo puede ser `Strict`, `Warn` u `Off`.
 
 - `@Description` documenta variantes y campos de intents y propiedades de `UiState`. Cada variante publica
-  `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida el intent decodificado
-  dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si falla.
+  `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida los campos presentes
+  en el JSON recibido dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si
+  falla. Los campos omitidos toman los valores por defecto del código. Kore omite `@Pattern` si falla
+  `@Length` o `@NotBlank` en el mismo campo, y KSP rechaza grupos cuantificados con riesgo de backtracking
+  catastrófico.
 
 ### Cambiado
 

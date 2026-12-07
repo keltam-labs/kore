@@ -7,7 +7,7 @@ public data class KoreIntentViolation(
     public val message: String,
 )
 
-/** Las restricciones que incumple un intent externo decodificado con el nombre serial [type]. */
+/** Las restricciones que incumple el JSON recibido para el intent de nombre serial [type]. */
 public class KoreIntentValidationException(
     public val type: String,
     public val violations: List<KoreIntentViolation>,

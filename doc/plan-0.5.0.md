@@ -162,11 +162,16 @@ explícita de espacios del esquema. `@Pattern` busca una coincidencia y KSP comp
 Kotlin Regex y ECMA-262. Admite clases simples, alternancia, grupos y cuantificadores. Usa `\d`, `\w`, `\s` y sus negaciones fuera
 de las clases de caracteres. Los flags, lookaround,
 referencias a grupos, cuantificadores posesivos y extensiones de motor quedan fuera del subconjunto.
+KSP rechaza grupos cuantificados que contienen cuantificadores o alternativas con prefijos literales
+que pueden solaparse. La heurística también considera ambiguas las alternativas sin prefijo literal,
+como las que empiezan con una clase de caracteres o un escape. Se recomienda acompañar `@Pattern`
+de `@Length(max = …)`. Si falla `@Length` o `@NotBlank` en el mismo campo, Kore omite `@Pattern`.
 
-Dentro de la cola compartida, `dispatch(type, json)` valida después de decodificar y antes de llamar a la
-acción. Lee la representación serializada del intent decodificado, incluidos los valores por defecto que
-emite el serializer. Así valida también propiedades privadas y objetos anidados, y mide los sets después de
-eliminar duplicados. Un valor nulo permitido por el tipo omite las restricciones. Ante un fallo,
+Dentro de la cola compartida, `dispatch(type, json)` valida el JSON recibido después de decodificar
+y antes de llamar a la acción. Recorre los campos presentes por sus claves JSON, incluidos los objetos
+anidados y los elementos de listas y mapas. Para `@Size`, cuenta los elementos del array recibido,
+incluidos los duplicados de un set. Los campos omitidos toman los valores por defecto del código,
+que se consideran confiables. Un valor nulo permitido por el tipo omite las restricciones. Ante un fallo,
 `UncaughtIntentErrors` recibe una `KoreIntentValidationException` con el tipo y las violaciones, cuyas rutas
 usan JSON Pointer. `exec()` y `execUiIntent` siguen enviando valores Kotlin directamente.
 

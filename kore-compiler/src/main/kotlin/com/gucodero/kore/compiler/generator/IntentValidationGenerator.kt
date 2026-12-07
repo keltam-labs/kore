@@ -69,7 +69,10 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
             }
             beginControlFlow("if (actual != null)")
             if (shape.rules.any { it.keyword.endsWith("Length") }) addStatement("val length = %N(actual)", lengthFunction.name)
-            shape.rules.forEach { rule ->
+            val (patterns, checks) = shape.rules.partition { it.keyword == "pattern" }
+            val guardPattern = patterns.isNotEmpty() && checks.isNotEmpty()
+            if (guardPattern) addStatement("val previousViolations = violations.size")
+            (checks + patterns).forEach { rule ->
                 val bound = when (shape.type) {
                     "integer" -> if (rule.value.long == Long.MIN_VALUE) CodeBlock.of("%T.MIN_VALUE", Long::class)
                         else CodeBlock.of("%L", "${rule.value.long}L")
@@ -88,7 +91,11 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
                     "pattern", "notBlank" -> CodeBlock.of("!%T(%L).containsMatchIn(actual)", Regex::class, bound)
                     else -> error("Restricción desconocida: ${rule.keyword}")
                 }
-                beginControlFlow("if (%L)", fails)
+                if (rule.keyword == "pattern" && guardPattern) {
+                    beginControlFlow("if (violations.size == previousViolations && %L)", fails)
+                } else {
+                    beginControlFlow("if (%L)", fails)
+                }
                 addStatement("violations += %T(%N, %S, %S)", violation, path, rule.keyword, rule.message)
                 endControlFlow()
             }

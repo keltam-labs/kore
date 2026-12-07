@@ -77,12 +77,6 @@ internal object DispatchGenerator {
             .initializer(
                 CodeBlock.builder()
                     .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
-                    .apply {
-                        if (validators.isNotEmpty()) {
-                            // El serializer da acceso a los campos privados y a los valores por defecto serializados.
-                            addStatement("val snapshotFormat = %T(format) { encodeDefaults = true }", json)
-                        }
-                    }
                     .add("%T { type, payload ->\n", decoder).indent()
                     .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
@@ -98,11 +92,7 @@ internal object DispatchGenerator {
                             addStatement("else -> null")
                             unindent().addStatement("}")
                             beginControlFlow("if (validate != null)")
-                            addStatement(
-                                "val snapshot = snapshotFormat.encodeToJsonElement(intentSerializer, intent) as %T",
-                                jsonArray,
-                            )
-                            addStatement("val violations = validate(snapshot[1])")
+                            addStatement("val violations = validate(fields)")
                             addStatement("if (violations.isNotEmpty()) throw %T(type, violations)", validationException)
                             endControlFlow()
                         }

@@ -505,6 +505,45 @@ class KoreSpecProcessorTest {
         ).forEach { assertContains(feature.messages, it) }
     }
 
+    @Test
+    fun givenRiskyPatterns_whenCompiled_thenKspRejectsEachPattern() {
+        val result = compile(patternSource("""
+            @Pattern("(a+)+") val nested: String,
+            @Pattern("(\\w*)*") val escapedClass: String,
+            @Pattern("(a|aa)+") val overlapping: String,
+            @Pattern("(?:(a{2})){2,}") val nestedBounded: String,
+            @Pattern("((ab|ab.)c)+") val nestedAlternatives: String,
+            @Pattern("([ab]|a)+") val ambiguousClass: String,
+        """.trimIndent()))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        listOf("nested", "escapedClass", "overlapping", "nestedBounded", "nestedAlternatives", "ambiguousClass")
+            .forEach {
+                assertContains(result.messages, "[Kore] $it: @Pattern contiene una regex con riesgo de backtracking catastrófico")
+            }
+    }
+
+    @Test
+    fun givenPortablePatternsWithoutRiskyGroups_whenCompiled_thenKspAcceptsThem() {
+        val result = compile(patternSource("""
+            @Pattern("(?:ab|ac)+") val disjoint: String,
+            @Pattern("(a+|b+)") val unquantified: String,
+            @Pattern("([+*?()|]|x)") val literalClass: String,
+            @Pattern("([+*?()|]){2}") val repeatedClass: String,
+            @Pattern("(a\\+)+?") val escapedQuantifier: String,
+        """.trimIndent()))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+    }
+
+    private fun patternSource(fields: String) = SourceFile.kotlin("Patterns.kt", """
+        package limits
+
+        import com.gucodero.kore.Pattern
+
+        class Patterns(
+            $fields
+        )
+    """.trimIndent())
+
     private fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin("Limits.kt", """
         package limits
 
@@ -532,6 +571,7 @@ class KoreSpecProcessorTest {
             @Serializable
             @SerialName("save")
             @Description("Guarda el formulario")
+            @OptIn(ExperimentalSerializationApi::class)
             data class Save(
                 ${if (invalid) "@Length @Min(2) @Max(1)" else "@Min(9007199254740993L) @Max(9007199254740994L)"}
                 val id: Long,
@@ -545,7 +585,8 @@ class KoreSpecProcessorTest {
                 val enabled: Boolean,
                 val odd: Odd,
                 @DecimalMax(1.0) val ratio: Float? = null,
-                @Pattern("^[A-Z]\\d+$") val code: String = "A0",
+                @EncodeDefault(EncodeDefault.Mode.NEVER)
+                @Pattern("^[A-Z]\\d+$") val code: String = "inválido",
                 @Transient val ignored: String = "",
             ) : Intent
         }
@@ -592,12 +633,12 @@ class KoreSpecProcessorTest {
                         fun dispatch(
                             id: Long = 9007199254740993L, rating: Double = -1.5, title: String = "aX",
                             labels: String = "[\"a\"]", parts: String = "[{}]", lookup: String = "{}",
-                            ratio: String = "null", code: String = "A0",
+                            ratio: String = "null", code: String? = null,
                         ) {
                             vm.dispatch("save", "{\"id\":" + id + ",\"rating\":" + rating +
                                 ",\"title\":\"" + title + "\",\"labels\":" + labels + ",\"parts\":" + parts +
                                 ",\"lookup\":" + lookup + ",\"mode\":\"quick\",\"enabled\":true,\"odd\":0" +
-                                ",\"ratio\":" + ratio + ",\"code\":\"" + code + "\"}")
+                                ",\"ratio\":" + ratio + (code?.let { ",\"code\":\"" + it + "\"" } ?: "") + "}")
                         }
 
                         fun reject(vararg expected: Pair<String, String>) {
@@ -615,14 +656,19 @@ class KoreSpecProcessorTest {
                         check(vm.uiState.handled == 2)
                         dispatch(9007199254740992L, -1.6, "", "[]")
                         reject("/id" to "minimum", "/rating" to "minimum", "/title" to "minLength",
-                            "/title" to "pattern", "/title" to "notBlank", "/labels" to "minItems")
-                        dispatch(9007199254740995L, 2.6, "abcX", "[\"a\",\"b\",\"c\"]", "[{},null]")
+                            "/title" to "notBlank", "/labels" to "minItems")
+                        dispatch(9007199254740995L, 2.6, "abcd", "[\"a\",\"b\",\"c\"]", "[{},null]")
                         reject("/id" to "maximum", "/rating" to "maximum", "/title" to "maxLength",
                             "/labels" to "maxItems", "/parts" to "maxItems")
                         dispatch(title = "\u0085\u00a0", parts = "[{\"child\":{\"part~/name\":\"a\"}}]",
                             lookup = "{\"~k/\":{\"part~/name\":\"abcd\"}}")
-                        reject("/title" to "notBlank", "/title" to "pattern", "/parts/0/child/part~0~1name" to "minLength",
+                        reject("/title" to "notBlank", "/parts/0/child/part~0~1name" to "minLength",
                             "/lookup/~0k~1/part~0~1name" to "maxLength")
+
+                        dispatch(code = "inválido")
+                        reject("/code" to "pattern")
+                        dispatch(labels = "[\"a\",\"a\",\"a\"]")
+                        reject("/labels" to "maxItems")
 
                         dispatch(ratio = "1.25", code = "A0\\n")
                         reject("/ratio" to "maximum", "/code" to "pattern")

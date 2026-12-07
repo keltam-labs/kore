@@ -103,10 +103,13 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
     val pattern = annotation("Pattern", strings, "un String")?.argument("regex") as? String
     if (pattern != null) {
         val portable = portablePattern(pattern)
-        if (portable == null) {
+        if (portable?.risky == true) {
+            error("@Pattern contiene una regex con riesgo de backtracking catastrófico: " +
+                "grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse")
+        } else if (portable == null) {
             error("@Pattern contiene una regex inválida o fuera del subconjunto común de Kotlin Regex y ECMA-262")
         } else {
-            add(IntentRule("pattern", JsonPrimitive(pattern), "Debe contener una coincidencia con $pattern", portable))
+            add(IntentRule("pattern", JsonPrimitive(pattern), "Debe contener una coincidencia con $pattern", portable.regex))
         }
     }
     if (notBlank) {
@@ -115,15 +118,42 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
     }
 }
 
+private data class PortablePattern(val regex: String, val risky: Boolean)
+
+private class PatternGroup(var branchStart: Int) {
+    var hasQuantifier = false
+    var hasOverlappingAlternatives = false
+    private val prefixes = mutableListOf<String>()
+
+    fun endAlternative(pattern: String, end: Int) {
+        prefixes += pattern.substring(branchStart, end).takeWhile { it !in "\\.^$|?*+()[]{}" }
+        branchStart = end + 1
+    }
+
+    // Compara los prefijos literales. Un prefijo vacío (p. ej. una clase o un escape inicial)
+    // se considera ambiguo, igual que un prefijo que puede iniciar otra alternativa.
+    fun finish(pattern: String, end: Int) {
+        if (prefixes.isEmpty()) return
+        endAlternative(pattern, end)
+        hasOverlappingAlternatives = hasOverlappingAlternatives ||
+            prefixes.sorted().zipWithNext().any { (first, second) -> second.startsWith(first) }
+    }
+}
+
 // Valida la sintaxis y explicita las clases y anclas cuyo significado varía entre motores.
-private fun portablePattern(pattern: String): String? {
+private fun portablePattern(pattern: String): PortablePattern? {
     val portable = StringBuilder()
     var index = 0
     var inClass = false
     var canQuantify = false
     var quantified = false
+    val groups = mutableListOf<PatternGroup>()
+    var closedGroup: PatternGroup? = null
+    var risky = false
     while (index < pattern.length) {
         val char = pattern[index++]
+        val previousGroup = closedGroup
+        closedGroup = null
         when {
             char == '\\' -> {
                 val escape = pattern.getOrNull(index++) ?: return null
@@ -175,10 +205,26 @@ private fun portablePattern(pattern: String): String? {
                     portable.append("?:")
                     index += 2
                 }
+                groups.add(PatternGroup(index))
                 canQuantify = false
                 quantified = false
             }
+            char == ')' -> {
+                if (groups.isEmpty()) return null
+                val group = groups.removeAt(groups.lastIndex)
+                group.finish(pattern, index - 1)
+                groups.lastOrNull()?.let { parent ->
+                    parent.hasQuantifier = parent.hasQuantifier || group.hasQuantifier
+                    parent.hasOverlappingAlternatives =
+                        parent.hasOverlappingAlternatives || group.hasOverlappingAlternatives
+                }
+                closedGroup = group
+                portable.append(char)
+                canQuantify = true
+                quantified = false
+            }
             char in "^$|" -> {
+                if (char == '|') groups.lastOrNull()?.endAlternative(pattern, index - 1)
                 portable.append(if (char == '$') "(?![\\s\\S])" else char.toString())
                 canQuantify = false
                 quantified = false
@@ -191,6 +237,10 @@ private fun portablePattern(pattern: String): String? {
                     continue
                 }
                 if (!canQuantify || quantified) return null
+                if (previousGroup?.hasQuantifier == true || previousGroup?.hasOverlappingAlternatives == true) {
+                    risky = true
+                }
+                groups.lastOrNull()?.hasQuantifier = true
                 if (char == '{') {
                     val end = pattern.indexOf('}', index)
                     if (end < 0 || !Regex("[0-9]+(,[0-9]*)?").matches(pattern.substring(index, end))) return null
@@ -208,5 +258,6 @@ private fun portablePattern(pattern: String): String? {
         }
     }
     val result = portable.toString()
-    return result.takeIf { !inClass && runCatching { Regex(it) }.isSuccess }
+    if (inClass || groups.isNotEmpty() || runCatching { Regex(result) }.isFailure) return null
+    return PortablePattern(result, risky)
 }

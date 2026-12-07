@@ -33,6 +33,9 @@ public annotation class Length(val min: Int = 0, val max: Int = Int.MAX_VALUE)
 /**
  * Busca una coincidencia en el String. Usa el subconjunto común de Kotlin Regex y ECMA-262
  * que comprueba Kore al compilar, sin extensiones de motor como flags, referencias ni lookaround.
+ * KSP rechaza grupos cuantificados con cuantificadores internos o alternativas que pueden solaparse.
+ * Se recomienda acompañarla de `@Length(max = …)` para acotar la entrada. Si falla [Length] o
+ * [NotBlank] en el mismo campo, Kore omite la búsqueda.
  */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
