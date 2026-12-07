@@ -277,9 +277,4 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
 
 ## Después de la 0.6.0
 
-- **Puente `kore-agent` (MCP).** En la 0.7.0, usar el spec y las navegaciones observadas para
-  consultar la pantalla activa, despachar intents y navegar por texto. Se habilita por opt-in en
-  builds de desarrollo y queda deshabilitado por defecto en release.
-- **`kore docs`.** Generar documentación de pantallas, acciones y flujos.
-- **Índice JSONL.** Exportar fragmentos por pantalla y acción para su indexación.
-- **Deep links.** Resolver enlaces externos a rutas registradas.
+El driver, el agente, la documentación y los deep links continúan en el [plan de la 0.7.0](plan-0.7.0.md).
