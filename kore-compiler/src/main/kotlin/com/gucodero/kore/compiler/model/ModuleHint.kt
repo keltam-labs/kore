@@ -14,6 +14,8 @@ internal data class ModuleHint(
     val hasSpec: Boolean = false,
     val hasDestinations: Boolean = false,
     val destinations: List<DestinationHint> = emptyList(),
+    val navigationBindings: List<NavigationBindingHint> = emptyList(),
+    val requiredNavigationKeys: List<String> = emptyList(),
     val navigationKeys: List<String> = emptyList(),
 ) {
     val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
@@ -46,3 +48,5 @@ internal data class ModuleHint(
 internal data class RequiredInstance(val requirement: KtorfitRequirement, val origin: String?)
 
 internal data class DestinationHint(val module: String, val route: String, val serialName: String)
+
+internal data class NavigationBindingHint(val key: String, val implementation: String, val module: String)

@@ -219,6 +219,27 @@ class AppTest {
         }
     }
 
+    @Test
+    fun `el menú lateral restaura la subpágina de cada sección`() = runComposeUiTest {
+        startApp()
+        setContent { App() }
+
+        onNodeWithText("Ayuda").performClick()
+        awaitText("Ayuda de notas")
+        onNodeWithText("Acerca de").performClick()
+        onNodeWithText("Detalles del servidor").performClick()
+        awaitText("Servidor del ejemplo")
+
+        onNodeWithText("Inicio").performClick()
+        awaitText("Ayuda de notas")
+        onNodeWithText("Acerca de").performClick()
+        awaitText("Servidor del ejemplo")
+        onNodeWithText("← Volver").performClick()
+        awaitText("Detalles del servidor")
+        onNodeWithText("← Volver").performClick()
+        awaitText("Ayuda")
+    }
+
     /** Comprueba la forma de cada inputSchema contra su definición en el esquema del Kore spec. */
     private fun validateInputSchema(definition: JsonObject, value: JsonObject) {
         val properties = definition.getValue("properties").jsonObject

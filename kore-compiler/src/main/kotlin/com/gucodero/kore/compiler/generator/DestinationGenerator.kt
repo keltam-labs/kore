@@ -3,6 +3,8 @@ package com.gucodero.kore.compiler.generator
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.resolver.ResolvedScreen
+import com.gucodero.kore.compiler.resolver.ResolvedNavigationBinding
+import com.squareup.kotlinpoet.ANY
 import com.gucodero.kore.compiler.resolver.expandedDeclaration
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
@@ -26,8 +28,14 @@ internal object DestinationGenerator {
     private val json = ClassName("kotlinx.serialization.json", "Json")
     private val install = MemberName(NAVIGATION, "koreDestination")
     private val list = LIST.parameterizedBy(destination)
+    private val shell = ClassName(NAVIGATION, "KoreShellEntry")
+    private val transition = ClassName(NAVIGATION, "KoreTransitionEntry")
 
-    fun generate(hint: ModuleHint, screens: List<ResolvedScreen>): FileSpec {
+    fun generate(
+        hint: ModuleHint,
+        screens: List<ResolvedScreen>,
+        bindings: List<ResolvedNavigationBinding>,
+    ): FileSpec {
         val validators = screens.mapIndexed { index, screen -> IntentValidationGenerator(screen.payload, index) }
         val used = validators.filter { it.needed }
         val regexNames = used.flatMap { it.patterns }.distinct().withIndex()
@@ -56,6 +64,26 @@ internal object DestinationGenerator {
                         .endControlFlow()
                         .build())
                     .build())
+                .addProperty(PropertySpec.builder("bindings", LIST.parameterizedBy(ANY))
+                    .delegate(CodeBlock.builder()
+                        .beginControlFlow("lazy")
+                        .add("listOf(\n").indent()
+                        .apply {
+                            bindings.forEach { binding ->
+                                val key = binding.key.toClassName()
+                                val implementation = binding.implementation
+                                if (implementation is KSClassDeclaration) {
+                                    addStatement("%T(%T::class, %T),", transition, key, implementation.toClassName())
+                                } else {
+                                    val function = MemberName(implementation.packageName.asString(), implementation.simpleName.asString())
+                                    addStatement("%T(%T::class) { %M(content = it) },", shell, key, function)
+                                }
+                            }
+                        }
+                        .unindent().add(")\n")
+                        .endControlFlow()
+                        .build())
+                    .build())
                 .build())
             .build()
     }
@@ -63,9 +91,9 @@ internal object DestinationGenerator {
     fun appRegistry(hint: ModuleHint): CodeBlock = if (!hint.hasDestinations) {
         CodeBlock.of("%T(emptyList())", registry)
     } else CodeBlock.of(
-        "%T(%T.moduleDestinationProviders.entries.sortedBy { it.key }" +
-            ".flatMap { entry -> entry.value().map { it as %T } })",
-        registry, hint.specType, destination,
+        "%T.moduleDestinationProviders.entries.sortedBy { it.key }.flatMap { it.value() }.let { entries -> " +
+            "%T(entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>()) }",
+        hint.specType, registry, destination, shell, transition,
     )
 
     private fun entry(screen: ResolvedScreen, validator: IntentValidationGenerator): CodeBlock =
@@ -83,6 +111,9 @@ internal object DestinationGenerator {
             addStatement("kind = %T.%N,", kind, screen.kind)
             addStatement("description = %S,", screen.description)
             addStatement("viewModel = %T::class,", modelClass.toClassName())
+            if (screen.noShell) addStatement("shell = null,")
+            screen.shell?.let { addStatement("shell = %T::class,", it.toClassName()) }
+            screen.transition?.let { addStatement("transition = %T::class,", it.toClassName()) }
             add("decode = decode@{ json ->\n").indent()
             addStatement("val fields = routeJson.parseToJsonElement(json)")
             addStatement("val route = routeJson.decodeFromJsonElement(%T.serializer(), fields)", route)
@@ -92,8 +123,8 @@ internal object DestinationGenerator {
             }
             addStatement("%T.Navigated(route)", result)
             unindent().add("},\n")
-            add("install = { controller ->\n").indent()
-            addStatement("%M<%T, %T>(%T.%N, controller) { %M(%N = it) }",
+            add("install = { controller, transition ->\n").indent()
+            addStatement("%M<%T, %T>(%T.%N, controller, transition) { %M(%N = it) }",
                 install, route, model, kind, screen.kind, function, screen.parameter)
             unindent().add("},\n")
             unindent().add("),\n")

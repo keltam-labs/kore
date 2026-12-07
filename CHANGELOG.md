@@ -17,9 +17,14 @@ puede romper la API.
 - `KoreGraph` y las claves de guards y Shell viven en `kore-annotations`. La app de escritorio usa
   el registro generado para sus dos pantallas.
 
+- Los grafos pueden asignarse a distintos hosts y declarar un host alternativo para tamaño compacto.
+  La Shell envuelve al host, las pantallas pueden cambiarla o quitarla, y el menú puede guardar y
+  restaurar la pila de cada entrada. Las transiciones se resuelven por pantalla, grafo y host.
+
 ### Cambiado
 
-- El Kore spec v2 publica pantallas, grafos y el esquema de argumentos de cada ruta.
+- El Kore spec v2 publica pantallas, grafos y el esquema de argumentos de cada ruta. Incluye los hosts,
+  las Shells y las transiciones declaradas.
 - El Kore spec v2 publica las rutas y los resultados declarados por cada acción e indica si recibe un
   `Navigator`.
 

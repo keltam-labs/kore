@@ -11,7 +11,10 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 - **`core:network`** registra el `HttpClient`, las dos instancias de Ktorfit y la API de estado.
 - **`feature:notes`** contiene el dominio, los datos y la pantalla de notas, con sus pruebas.
 - **`feature:about`** contiene la pantalla «Acerca de» y su ViewModel, que publica la señal al terminar el reinicio.
-- **`app`** compone las pantallas y aporta el motor de `FakeServer` a Koin.
+- **`navigation:routes`** declara las rutas, el grafo `NotesGraph` y la clave de su Shell.
+- **`app`** implementa con `@KoreShell` el menú lateral y aporta el motor de `FakeServer` a Koin.
+  «Inicio» y «Acerca de» usan `navigate(R) { restoreStack() }`. Abre «Ayuda» en Inicio y
+  «Detalles del servidor» en Acerca de para comprobar cómo se restaura cada pila al cambiar de sección.
 
 El plugin `com.gucodero.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
 Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paquete de la app. Las features declaran la red con

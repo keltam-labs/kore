@@ -19,6 +19,9 @@ internal data class ResolvedScreen(
     val kind: String,
     val description: String,
     val payload: IntentPayload,
+    val shell: KSClassDeclaration?,
+    val noShell: Boolean,
+    val transition: KSClassDeclaration?,
 )
 
 /** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
@@ -87,10 +90,31 @@ internal object ScreenResolver {
             is KSDeclaration -> value.simpleName.asString()
             else -> value?.toString()?.substringAfterLast('.') ?: "Screen"
         }
+        val shell = navigationKey(function, "InShell", logger)
+        if (kind != "Screen" && function.findAnnotation("$NAVIGATION_PACKAGE.WithTransition") != null) {
+            logger.error("@WithTransition solo se admite en destinos de tipo Screen", function)
+            return null
+        }
+        val transition = navigationKey(function, "WithTransition", logger)
+        val noShell = function.findAnnotation("$NAVIGATION_PACKAGE.NoShell") != null
+        if (noShell && function.findAnnotation("$NAVIGATION_PACKAGE.InShell") != null) {
+            logger.error("@InShell y @NoShell no se pueden usar en la misma pantalla", function)
+        }
         return ResolvedScreen(
             function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
             (annotation.argument("description") as? String).orEmpty(), IntentPayloadResolver(constraints).resolve(route),
+            shell, noShell, transition,
         )
+    }
+
+    private fun navigationKey(function: KSFunctionDeclaration, name: String, logger: TrackingLogger): KSClassDeclaration? {
+        val annotation = function.findAnnotation("$NAVIGATION_PACKAGE.$name") ?: return null
+        val key = annotation.navigationKey()
+        if (key == null || !key.isAccessibleNavigationKey()) {
+            logger.error("@$name necesita una clave de navegación accesible declarada como objeto", function)
+            return null
+        }
+        return key
     }
 
     private fun accessible(declaration: KSDeclaration): Boolean =

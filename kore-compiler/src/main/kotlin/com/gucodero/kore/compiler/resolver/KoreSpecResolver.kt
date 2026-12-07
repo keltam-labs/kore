@@ -4,6 +4,7 @@ import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
@@ -34,6 +35,7 @@ internal object KoreSpecResolver {
         substates: List<KSClassDeclaration>,
         payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
         screens: List<ResolvedScreen>,
+        navigationBindings: List<ResolvedNavigationBinding>,
     ): JsonObject = buildJsonObject {
         put("id", id)
         val descriptions = screens.filter { it.description.isNotEmpty() }.sortedBy { it.route.displayName() }
@@ -47,11 +49,22 @@ internal object KoreSpecResolver {
                     }
                     put("graph", screen.graph.displayName())
                     put("kind", screen.kind)
+                    screen.shell?.let { put("shell", checkNotNull(it.qualifiedName).asString()) }
+                    screen.transition?.let { put("transition", checkNotNull(it.qualifiedName).asString()) }
                     put("description", screen.description)
                     put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
                     put("inputSchema", screen.payload.schema())
                 })
             }
+        }
+        putJsonArray("shells") {
+            navigationBindings.filter { it.implementation is KSFunctionDeclaration }
+                .sortedBy { it.key.displayName() }.forEach { shell ->
+                    add(buildJsonObject {
+                        put("key", checkNotNull(shell.key.qualifiedName).asString())
+                        put("function", checkNotNull(shell.implementation.qualifiedName).asString())
+                    })
+                }
         }
         putJsonArray("graphs") {
             screens.map { it.graph.displayName() }.distinct().sorted().forEach { name ->

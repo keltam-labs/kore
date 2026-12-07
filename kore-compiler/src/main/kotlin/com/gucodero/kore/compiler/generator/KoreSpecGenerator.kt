@@ -30,6 +30,7 @@ internal object KoreSpecGenerator {
         graphs: List<KSClassDeclaration>,
         navigationKeys: List<KSClassDeclaration>,
         hasLocalDestinations: Boolean,
+        noShellRoutes: List<String>,
     ): FileSpec {
         val dependencies = included.filter { it.hasSpec }
         val type = TypeSpec.objectBuilder(hint.specType)
@@ -48,6 +49,9 @@ internal object KoreSpecGenerator {
                         navigationKeys.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
                             addStatement("%T::class to %S,", it, it.canonicalName)
                         }
+                        unindent().add("), setOf(\n")
+                        indent()
+                        noShellRoutes.sorted().forEach { addStatement("%S,", it) }
                         unindent().add("))\n")
                     }
                 }.endControlFlow().build())
@@ -94,7 +98,7 @@ internal object KoreSpecGenerator {
                 included.filter { it.hasDestinations }.forEach {
                     addStatement("putAll(%T.moduleDestinationProviders)", it.specType)
                 }
-                if (hasLocalDestinations) addStatement("put(%S) { %T.destinations }", hint.id, hint.destinationType)
+                if (hasLocalDestinations) addStatement("put(%S) { %T.destinations + %T.bindings }", hint.id, hint.destinationType, hint.destinationType)
             }
             .endControlFlow()
             .endControlFlow()

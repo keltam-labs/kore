@@ -7,7 +7,7 @@ package com.gucodero.kore
  * nombre que pide. El nombre vacío representa la instancia por defecto. Los arrays de origen conservan
  * el id que declaró cada instancia o API. [includes] reúne los ids de las dependencias directas e indirectas.
  * [featureEntry] es el nombre calificado del @KoreModule, si hay uno. [hasSpec] indica que este módulo publica su Kore spec.
- * [hasDestinations] indica que el módulo ofrece destinos propios o transitivos. [destinationModules], [destinationRoutes] y
+ * [hasDestinations] indica que el módulo ofrece destinos o implementaciones de navegación, propios o transitivos. [destinationModules], [destinationRoutes] y
  * [destinationTypes] conservan el origen, nombre calificado y nombre serial de cada ruta.
  * [navigationKeys] reúne los nombres calificados de las claves de navegación públicas.
  */
@@ -27,5 +27,9 @@ public annotation class KoreModuleHint(
     val destinationModules: Array<String> = [],
     val destinationRoutes: Array<String> = [],
     val destinationTypes: Array<String> = [],
+    val navigationBindingKeys: Array<String> = [],
+    val navigationImplementations: Array<String> = [],
+    val navigationBindingModules: Array<String> = [],
+    val requiredNavigationKeys: Array<String> = [],
     val navigationKeys: Array<String> = [],
 )

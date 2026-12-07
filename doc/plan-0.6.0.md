@@ -8,9 +8,9 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 
 | Fase | Estado |
 |---|---|
-| 1. Navigator en las acciones | En curso |
-| 2. Destinos y grafos | Pendiente |
-| 3. Hosts, Shell, guards y transiciones | Pendiente |
+| 1. Navigator en las acciones | Hecha |
+| 2. Destinos y grafos | Hecha |
+| 3. Hosts, Shell, guards y transiciones | En curso |
 | 4. CLI, documentación y release | Pendiente |
 
 ## Decisiones tomadas
@@ -101,13 +101,15 @@ navegar y al armar el spec de la app.
 y la implementación en un módulo `ui`, porque las animaciones son tipos de Compose. La implementación
 es un objeto con `@KoreTransition(clave)` que implementa `NavTransition` (`enter`, `exit`, `popEnter`
 y `popExit`, con valores por defecto) y sobrescribe solo lo que cambia. `kore-navigation` trae las
-claves `Fade`, `SlideHorizontal`, `SlideVertical` y `None` con su implementación.
+claves `Fade`, `SlideHorizontal`, `SlideVertical` y `None` con su implementación. Las transiciones
+se aplican a destinos `Screen`. KSP rechaza `@WithTransition` en un diálogo o una hoja.
 
 **Hosts.** Un host es una clave `KoreHostKey`; Kore trae `MainHost`, el host por defecto de todo
 grafo. La app coloca cada host donde quiere: `KoreNavHost(start = LoginRoute)` es el principal y
-`KoreNavHost(host = PanelHost)` el panel. El navegador resuelve el host a partir del grafo de la ruta,
-y en tamaño compacto usa `compactHost` si el grafo lo declara. KSP y el registro comprueban que el
-destino inicial exista.
+`KoreNavHost(host = PanelHost, start = PanelInicio)` es el panel. Los hosts hermanos de una ventana
+comparten un `KoreNavigationScope`. La raíz lee `LocalKoreCompact` y el router usa `compactHost` en
+ese modo si el grafo lo declara. Cada host instala los destinos que pueden llegarle en ambos tamaños,
+de modo que un cambio de tamaño conserva su pila. En compacto la app suele ocultar el panel.
 
 La clave `object SessionShell : KoreShellKey` vive en `navigation/routes`. Así una feature puede
 pedirla con `@InShell(SessionShell::class)` sin depender de `apps/main`. La app aporta la implementación.
@@ -123,17 +125,27 @@ fun MainShell(
     content: @Composable () -> Unit,
     viewModel: ShellViewModel = koinViewModel(),
 ) {
+    viewModel.NavigateWithKore()
     // El menú rodea el contenido del host.
     content()
 }
 ```
 
-Al reunir los módulos, KSP enlaza la clave con su implementación y falla si falta una implementación.
-El destino activo decide si el `NavHost` se muestra dentro de una Shell y cuál usa. El host se mueve
-con `movableContentOf` y conserva su estado. Dos destinos seguidos con la misma clave comparten una
+Al reunir los módulos, KSP enlaza las claves anotadas con sus implementaciones y comprueba que no haya duplicados.
+Las claves declaradas en el constructor del grafo se comprueban al construir el registro de la app.
+La pantalla más alta de la pila decide qué Shell envuelve el `NavHost`. Los diálogos y hojas conservan
+esa Shell. El host se mueve con `movableContentOf` y conserva su estado. Dos destinos seguidos con la misma clave comparten una
 instancia de la Shell, de modo que el menú permanece en su sitio durante la transición. Un host
-propio usa `KoreShellHost { NavHost(…) }`. Al cambiar de entrada del menú con
-`navigate(R) { restoreStack() }`, el host guarda la pila anterior y restaura la de la entrada nueva.
+propio usa `KoreShellHost(navController) { NavHost(…) }`.
+
+La Shell obtiene su ViewModel con `koinViewModel()` y el dueño por defecto de la composición.
+`viewModel.NavigateWithKore()` consume sus órdenes a través de `LocalKoreNavigation`, disponible
+también en el contenido del host. El router elige el host según el grafo de la ruta. Conecta cada
+ViewModel una sola vez. Los destinos generados ya se conectan al crearse.
+
+Al cambiar de entrada del menú con `navigate(R) { restoreStack() }`, el host guarda la pila anterior
+y restaura la de la entrada nueva.
+El destino inicial queda debajo de la entrada restaurada, por lo que Atrás puede volver al inicio.
 
 ### Resultados, guards y navegación entre features (N7–N9)
 
@@ -158,9 +170,12 @@ este patrón con las dependencias existentes.
 ## Diseño del spec y de las herramientas
 
 El esquema pasa a `schemaVersion: 2` y conserva el inventario por módulos. El spec suma `graphs` con
-el host de cada grafo, `shells` y `screens`. Cada pantalla publica ruta,
-grafo, Shell si corresponde, descripción, argumentos con JSON Schema 2020-12 y ViewModel. En el
-spec de un módulo, el host se completa en ejecución, al armar el spec de la app. Cada acción suma
+el host de cada grafo, `shells` y `screens`. Cada módulo publica sus implementaciones de Shell
+como pares de clave y función. La app reúne esos inventarios con los fragmentos de cada módulo.
+Cada pantalla publica ruta, grafo, descripción, argumentos con JSON Schema 2020-12 y ViewModel.
+La Shell y la transición de pantalla se publican cuando cambian el valor del grafo. `shell: null`
+representa `@NoShell` en un grafo con Shell. Los valores de cada grafo se completan en ejecución.
+Cada acción suma
 `navigatesTo` y `returnsResult`. KSP no lee el cuerpo de la acción, así que el resultado se declara
 como las rutas: `@Action(Save::class, returnsResult = [NotesIntent.NoteSaved::class])`.
 `back(result = …)` con un tipo no declarado falla siempre. Cada ruta se identifica por su nombre
@@ -189,7 +204,8 @@ pantallas con un `if` usa rutas.
 
 ## Fases
 
-Cada fase se entrega en un PR.
+La fase 3 se entrega en dos PRs. La 3a cubre hosts, Shell, transiciones y pilas por entrada de menú.
+La 3b incorpora guards, resultados como intents, navegación por texto en el host e historial web.
 
 ### 1. Navigator en las acciones — Hecha
 
@@ -202,7 +218,7 @@ Cada fase se entrega en un PR.
 - **Hecho cuando.** Una acción navega desde una pantalla existente, su test verifica las órdenes
   sin Compose y el spec publica sus destinos declarados.
 
-### 2. Destinos y grafos — En curso
+### 2. Destinos y grafos — Hecha
 
 - **Entregable.** `@KoreScreen`, `KoreGraph`, deprecación de `KoreModel.description`, registros
   por módulo y app, `kore-navigation` con `koreDestinations` y `KoreNavHost`, y `route<R>()`.

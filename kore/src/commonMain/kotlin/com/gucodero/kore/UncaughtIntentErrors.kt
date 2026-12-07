@@ -69,7 +69,10 @@ public object UncaughtIntentErrors {
         errors.tryReceive()
     }
 
-    /** Registra [error] y lo deja pendiente para [collect]. Lo llama el runtime, no la app. */
+    /** Reporta un error del host al mismo canal que usan los intents. */
+    @KoreInternalApi
+    public fun reportNavigationError(error: Throwable): Unit = report(error)
+
     internal fun report(error: Throwable) {
         record(error)
         errors.trySend(error)

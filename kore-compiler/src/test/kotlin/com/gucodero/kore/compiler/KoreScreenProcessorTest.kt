@@ -11,6 +11,7 @@ import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,15 +42,38 @@ class KoreScreenProcessorTest {
                 object Sesion : KoreGuardKey
                 object Marco : KoreShellKey
             }
-            object Secundario : KoreGraph(listOf(Sesion, Otro.Sesion), Marco)
+            @KoreShell(Marco::class)
+            @Composable fun marco(content: @Composable () -> Unit, title: String = "") { content() }
+            @KoreShell(Otro.Marco::class)
+            @Composable fun otroMarco(content: @Composable () -> Unit) { content() }
+            object Panel : KoreHostKey
+            object Giro : KoreTransitionKey
+            @KoreTransition(Giro::class)
+            object AnimacionGiro : NavTransition
+            object Secundario : KoreGraph(
+                listOf(Sesion, Otro.Sesion), Marco, transition = Fade, host = Panel, compactHost = MainHost,
+            )
+            @Serializable object Redundante
+            @InShell(Marco::class)
+            @WithTransition(Fade::class)
+            @KoreScreen(Redundante::class, Secundario::class)
+            @Composable fun redundante(model: Modelo) {}
             object Tercero : KoreGraph(shell = Otro.Marco)
             @Serializable object Respaldo
+            @NoShell
+            @WithTransition(Giro::class)
             @KoreScreen(Respaldo::class, Tercero::class)
             @Composable fun respaldo(model: SinPantalla) {}
 
             object Consulta {
                 fun run(): String {
-                    val registry = KoreDestinationRegistry(com.gucodero.kore.generated.KoreDestinations_pantallas.destinations)
+                    val fragment = com.gucodero.kore.generated.KoreDestinations_pantallas
+                    val registry = KoreDestinationRegistry(
+                        fragment.destinations,
+                        fragment.bindings.filterIsInstance<KoreShellEntry>(),
+                        fragment.bindings.filterIsInstance<KoreTransitionEntry>(),
+                    )
+                    check(registry.destinations.single { it.route == Respaldo::class }.shell == null)
                     check(registry.resolveRoute("demo.Ruta", "{}") == KoreNavigationResult.Navigated(Ruta()))
                     val error = registry.resolveRoute("demo.Ruta", "{\"id\":0}") as KoreNavigationResult.InvalidArguments
                     check(error.violations.single().field == "/id")
@@ -75,9 +99,24 @@ class KoreScreenProcessorTest {
             .associateBy { it.getValue("name").jsonPrimitive.content }
         val graph = graphs.getValue("demo.Secundario")
         assertEquals("demo.Marco", graph.getValue("shell").jsonPrimitive.content)
+        assertEquals("demo.Panel", graph.getValue("host").jsonPrimitive.content)
+        assertEquals("com.gucodero.kore.navigation.MainHost", graph.getValue("compactHost").jsonPrimitive.content)
+        assertEquals("com.gucodero.kore.navigation.Fade", graph.getValue("transition").jsonPrimitive.content)
+        assertFalse("shell" in dialog)
+        assertFalse("transition" in dialog)
+        val redundant = screens.single { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content == "demo.Redundante" }
+        assertFalse("shell" in redundant)
+        assertFalse("transition" in redundant)
+        val noShell = screens.single { it.getValue("graph").jsonPrimitive.content == "demo.Tercero" }
+        assertEquals(JsonNull, noShell["shell"])
+        assertEquals("demo.Giro", noShell.getValue("transition").jsonPrimitive.content)
         assertEquals(listOf("demo.Sesion", "demo.Otro.Sesion"),
             graph.getValue("guards").jsonArray.map { it.jsonPrimitive.content })
         assertEquals("demo.Otro.Marco", graphs.getValue("demo.Tercero").getValue("shell").jsonPrimitive.content)
+        val shells = spec.getValue("shells").jsonArray.map { it.jsonObject }.associate {
+            it.getValue("key").jsonPrimitive.content to it.getValue("function").jsonPrimitive.content
+        }
+        assertEquals(mapOf("demo.Marco" to "demo.marco", "demo.Otro.Marco" to "demo.otroMarco"), shells)
         assertContains(result.generatedFiles().getValue("KoreDestinations_pantallas.kt"), "koreDestination<Ruta, Modelo>")
     }
 
@@ -155,6 +194,7 @@ class KoreScreenProcessorTest {
         val base = module("base", source("base", """
             object Sesion : KoreGuardKey
             object Marco : KoreShellKey
+            @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             @KoreModel(description = "Descripción del modelo")
             class OtroModelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, description = "Pantalla de base")
@@ -162,6 +202,7 @@ class KoreScreenProcessorTest {
         """))
         val bridge = module("puente", source("puente", """
             object Secundario : KoreGraph(listOf(base.Sesion), base.Marco)
+            @InShell(base.Marco::class)
             @KoreScreen(Ruta::class, Secundario::class, description = "Pantalla indirecta")
             @Composable fun inicio(model: base.SinPantalla) {}
             @Serializable object Vacia
@@ -223,6 +264,102 @@ class KoreScreenProcessorTest {
             listOf(first.outputDirectory, second.outputDirectory, base.outputDirectory), app = true)
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "La ruta base.Ruta se registra más de una vez: primero, segundo")
+    }
+
+    @Test
+    fun `rechaza la Shell sin un content composable y con parámetros adicionales obligatorios`() {
+        errorEnPantalla("@KoreShell requiere", """
+            object Marco : KoreShellKey
+            @KoreShell(Marco::class) @Composable fun marco(content: () -> Unit) {}
+        """)
+        errorEnPantalla("@KoreShell requiere", """
+            object Marco : KoreShellKey
+            @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit, title: String) {}
+        """)
+    }
+
+    @Test
+    fun `rechaza WithTransition en diálogos y hojas`() {
+        listOf("Dialog", "BottomSheet").forEach { kind ->
+            errorEnPantalla("@WithTransition solo se admite en destinos de tipo Screen", """
+                @WithTransition(Fade::class)
+                @KoreScreen(Ruta::class, kind = DestinationKind.$kind)
+                @Composable fun flotar(model: Modelo) {}
+            """)
+        }
+    }
+
+    @Test
+    fun `rechaza InShell junto con NoShell`() = errorEnPantalla("@InShell y @NoShell", """
+        object Marco : KoreShellKey
+        @InShell(Marco::class) @NoShell
+        @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+    """)
+
+    @Test
+    fun `el spec califica la Shell de un grafo de un módulo de rutas sin pista`() {
+        val routes = compile(SourceFile.kotlin("Rutas.kt", """
+            package rutas
+            import com.gucodero.kore.navigation.*
+            object Marco : KoreShellKey
+            object Grafo : KoreGraph(shell = Marco)
+        """.trimIndent()))
+        assertEquals(ExitCode.OK, routes.exitCode, routes.messages)
+        val feature = module("feature", source("feature", """
+            @KoreScreen(Ruta::class, rutas.Grafo::class)
+            @Composable fun inicio(model: Modelo) {}
+        """), listOf(routes.outputDirectory))
+        val app = module("app", source("app", """
+            @KoreShell(rutas.Marco::class)
+            @Composable fun marco(content: @Composable () -> Unit) { content() }
+
+            object Consulta {
+                fun run(): String {
+                    check(koreDestinationRegistry.destinations.single().shell == rutas.Marco::class)
+                    return koreSpec
+                }
+            }
+        """), listOf(feature.outputDirectory, routes.outputDirectory), app = true)
+        assertEquals(ExitCode.OK, app.exitCode, app.messages)
+        val modules = KoreSpecProcessorTest().modules(app.run("app.Consulta"))
+        val fragment = modules.single { it.getValue("id").jsonPrimitive.content == "feature" }
+        val shell = modules.single { it.getValue("id").jsonPrimitive.content == "app" }
+            .getValue("shells").jsonArray.single().jsonObject
+        assertEquals("rutas.Marco", shell.getValue("key").jsonPrimitive.content)
+        assertEquals("app.marco", shell.getValue("function").jsonPrimitive.content)
+        val graph = fragment.getValue("graphs").jsonArray.single().jsonObject
+        val screen = fragment.getValue("screens").jsonArray.single().jsonObject
+        assertEquals("rutas.Marco", graph.getValue("shell").jsonPrimitive.content)
+        assertFalse("shell" in screen)
+    }
+
+    @Test
+    fun `la app rechaza una clave de pantalla sin implementación en los módulos reunidos`() {
+        val feature = module("feature", source("feature", """
+            object Marco : KoreShellKey
+            @InShell(Marco::class)
+            @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+        """))
+        val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
+        assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
+        assertContains(app.messages, "Falta la implementación de la clave de navegación feature.Marco")
+    }
+
+    @Test
+    fun `la app rechaza implementaciones de Shell duplicadas entre módulos`() {
+        val routes = module("rutas", source("rutas", "object Marco : KoreShellKey"))
+        val classpath = listOf(routes.outputDirectory)
+        val first = module("primero", source("primero", """
+            @KoreShell(rutas.Marco::class)
+            @Composable fun marco(content: @Composable () -> Unit) { content() }
+        """), classpath)
+        val second = module("segundo", source("segundo", """
+            @KoreShell(rutas.Marco::class)
+            @Composable fun otro(content: @Composable () -> Unit) { content() }
+        """), classpath)
+        val app = module("app", source("app", ""), listOf(first.outputDirectory, second.outputDirectory) + classpath, app = true)
+        assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
+        assertContains(app.messages, "rutas.Marco tiene más de una implementación")
     }
 
     private fun errorEnPantalla(message: String, extra: String) {
