@@ -36,7 +36,7 @@ internal object KoreSpecResolver {
         screens: List<ResolvedScreen>,
     ): JsonObject = buildJsonObject {
         put("id", id)
-        val descriptions = screens.sortedBy { it.route.displayName() }
+        val descriptions = screens.filter { it.description.isNotEmpty() }.sortedBy { it.route.displayName() }
             .groupBy { it.viewModel.declaration.expandedDeclaration().displayName() }
         putJsonArray("screens") {
             screens.sortedBy { it.route.displayName() }.forEach { screen ->

@@ -1,10 +1,14 @@
 package com.gucodero.kore.navigation
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -18,8 +22,8 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.gucodero.kore.DestinationKind
+import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.compose.OnNavigation
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.mp.KoinPlatform
 
@@ -52,31 +56,16 @@ public fun KoreNavHost(
 }
 
 /** Lee los argumentos tipados de la entrada que creó este ViewModel. */
-public inline fun <reified R : Any> KoreViewModel<*, *, *>.route(): R = savedStateHandle.toRoute()
+@OptIn(KoreInternalApi::class)
+public inline fun <reified R : Any> KoreViewModel<*, *, *>.route(): R = koreSavedStateHandle.toRoute()
 
 /** Aplica una orden del ViewModel al controlador del host. */
 public fun NavController.apply(command: NavCommand): Unit {
     when (command) {
-        is NavCommand.Navigate -> navigate(command.route) {
-            val options = command.options
-            launchSingleTop = options.singleTop
-            val pop = options.popUpTo
-            restoreState = options.restoreStack
-            if (pop != null) {
-                popUpTo(pop.route) {
-                    inclusive = pop.inclusive
-                    saveState = options.restoreStack
-                }
-            } else if (options.restoreStack) {
-                val start = graph.findStartDestination()
-                popUpTo(start.id) { saveState = true }
-                // Navigation también indexa la pila retirada con el id inicial. Volver al inicio no la consume.
-                restoreState = !start.hasRoute(command.route::class)
-            }
-        }
+        is NavCommand.Navigate -> navigateKore(command.route, command.options)
         is NavCommand.Back -> {
             // TODO(fase 3): entregar command.result al ViewModel de la entrada anterior.
-            popBackStack()
+            if (previousBackStackEntry != null) popBackStack()
         }
         is NavCommand.BackTo -> popBackStack(command.route, command.inclusive)
         is NavCommand.ReplaceAll -> navigate(command.route) {
@@ -85,7 +74,40 @@ public fun NavController.apply(command: NavCommand): Unit {
     }
 }
 
+private fun NavController.navigateKore(route: Any, options: NavOptions) {
+    val pop = options.popUpTo
+    val start = if (pop == null && options.restoreStack) graph.findStartDestination() else null
+    val opensStart = start?.hasRoute(route::class) == true
+    val singleTop = options.singleTop || start != null
+
+    if (singleTop && pop != null) popBackStack(pop.route, pop.inclusive, options.restoreStack)
+    if (start != null) popBackStack(start.id, inclusive = false, saveState = true)
+
+    val top = currentBackStackEntry
+    val replaceTop = singleTop && top != null && top.destination.hasRoute(route::class) && try {
+        getBackStackEntry(route) != top
+    } catch (_: IllegalArgumentException) {
+        true
+    }
+
+    navigate(route) {
+        // La entrada anterior puede tener el mismo tipo de ruta. Al reemplazar, siempre se crea una nueva.
+        launchSingleTop = singleTop && !replaceTop
+        // Navigation también indexa la pila retirada con el id inicial. Volver al inicio no la consume.
+        restoreState = options.restoreStack && !opensStart
+        if (replaceTop) {
+            popUpTo(checkNotNull(top).destination.id) { inclusive = true }
+        } else if (pop != null && !singleTop) {
+            popUpTo(pop.route) {
+                inclusive = pop.inclusive
+                saveState = options.restoreStack
+            }
+        }
+    }
+}
+
 /** Instala el composable generado y resuelve su ViewModel con los argumentos de la entrada. */
+@OptIn(KoreInternalApi::class)
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
     navController: NavController,
@@ -96,7 +118,10 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
             viewModelStoreOwner = entry,
             extras = entry.defaultViewModelCreationExtras,
         )
-        viewModel.OnNavigation(navController::apply)
+        viewModel.navigationHandledByHost = true
+        LaunchedEffect(viewModel, navController) {
+            viewModel.navigationCommands.collect { navController.apply(it) }
+        }
         screen(viewModel)
     }
     when (kind) {
@@ -105,7 +130,12 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
         DestinationKind.BottomSheet -> dialog<R>(
             dialogProperties = DialogProperties(usePlatformDefaultWidth = false),
         ) { entry ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { content(entry) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxSize().clickable {
+                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                })
+                Box(Modifier.pointerInput(Unit) { detectTapGestures(onTap = {}) }) { content(entry) }
+            }
         }
     }
 }

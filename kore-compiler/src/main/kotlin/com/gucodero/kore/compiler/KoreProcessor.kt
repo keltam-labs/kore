@@ -1,11 +1,14 @@
 package com.gucodero.kore.compiler
 
+import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.isDefault
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -45,6 +48,8 @@ import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
 import com.gucodero.kore.compiler.resolver.findAnnotation
 import com.gucodero.kore.compiler.resolver.hasKoinViewModel
+import com.gucodero.kore.compiler.resolver.isOrExtends
+import com.gucodero.kore.compiler.resolver.isVisibleInModule
 import com.gucodero.kore.compiler.resolver.preferActualDeclarations
 import com.gucodero.kore.compiler.resolver.registrationAnnotations
 import com.gucodero.kore.compiler.resolver.reportRegistrationConflicts
@@ -235,10 +240,23 @@ internal class KoreProcessor(
         if (logger.hasErrors) return emptyList()
 
         val hasLocalDestinations = navigationAvailable && screens.isNotEmpty()
+        val localKeys = localClasses.preferActualDeclarations().filter { declaration ->
+            declaration.classKind == ClassKind.OBJECT && declaration.qualifiedName != null &&
+                generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() } &&
+                (declaration.isOrExtends("com.gucodero.kore.navigation.KoreGuardKey") ||
+                    declaration.isOrExtends("com.gucodero.kore.navigation.KoreShellKey"))
+        }
+        val exportedKeys = localKeys.filter { declaration ->
+            generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all {
+                it.getVisibility() == Visibility.PUBLIC
+            }
+        }.map { it.qualifiedName!!.asString() }
+        val dependencyKeys = visibleHints.flatMap { it.navigationKeys }.distinct()
         val hint = ModuleHint(
             id = id,
             type = type,
             hasSpec = true,
+            navigationKeys = (exportedKeys + dependencyKeys).distinct().sorted(),
             hasDestinations = hasLocalDestinations || dependenciesWithSpec.any { it.hasDestinations },
             destinations = destinations.distinct(),
             featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
@@ -283,6 +301,9 @@ internal class KoreProcessor(
             KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads, screens),
             dependenciesWithSpec,
             if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
+            localKeys + if (hasLocalDestinations) dependencyKeys.mapNotNull {
+                resolver.getClassDeclarationByName(resolver.getKSNameFromString(it))
+            } else emptyList(),
             hasLocalDestinations,
         ).writeTo(codeGenerator, Dependencies.ALL_FILES)
         if (hasLocalDestinations) {

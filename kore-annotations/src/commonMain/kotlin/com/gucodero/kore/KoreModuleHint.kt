@@ -9,6 +9,7 @@ package com.gucodero.kore
  * [featureEntry] es el nombre calificado del @KoreModule, si hay uno. [hasSpec] indica que este módulo publica su Kore spec.
  * [hasDestinations] indica que el módulo ofrece destinos propios o transitivos. [destinationModules], [destinationRoutes] y
  * [destinationTypes] conservan el origen, nombre calificado y nombre serial de cada ruta.
+ * [navigationKeys] reúne los nombres calificados de las claves de navegación públicas.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
@@ -26,4 +27,5 @@ public annotation class KoreModuleHint(
     val destinationModules: Array<String> = [],
     val destinationRoutes: Array<String> = [],
     val destinationTypes: Array<String> = [],
+    val navigationKeys: Array<String> = [],
 )

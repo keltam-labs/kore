@@ -43,6 +43,7 @@ internal object ModuleHintResolver {
             hasDestinations = hint.argument("hasDestinations") == true,
             destinations = hint.strings("destinationModules").zip(hint.strings("destinationRoutes"))
                 .zip(hint.strings("destinationTypes")) { (module, route), type -> DestinationHint(module, route, type) },
+            navigationKeys = hint.strings("navigationKeys"),
             hasSpec = hint.argument("hasSpec") == true,
             featureEntry = (hint.argument("featureEntry") as? String)?.ifEmpty { null },
         )

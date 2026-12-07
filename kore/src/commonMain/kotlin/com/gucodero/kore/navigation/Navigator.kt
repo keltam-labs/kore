@@ -21,7 +21,7 @@ public class Navigator internal constructor(
         send(NavCommand.Navigate(viewModel, action, route, resolved))
     }
 
-    /** Vuelve una entrada. Si lleva [result], su clase debe estar en `returnsResult`. */
+    /** Vuelve una entrada si hay una anterior. Si lleva [result], su clase debe estar en `returnsResult`. */
     public fun back(result: Any? = null): Unit {
         if (result != null) requireDeclared(result::class, returnsResult, "tipo de resultado", "returnsResult")
         send(NavCommand.Back(viewModel, action, result))

@@ -5,6 +5,7 @@ import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -47,6 +48,16 @@ class SavedStateHandleTest {
         assertEquals(setOf(ID_ARGUMENT), handle.keys())
     }
 
+    @OptIn(KoreInternalApi::class)
+    @Test
+    fun givenSubclassWithPrivateSavedStateHandle_whenCreated_thenKoreUsesTheSameHandle() = runKoreTest {
+        val handle = SavedStateHandle()
+        val viewModel = DetailViewModel(handle)
+
+        assertSame(handle, viewModel.koreSavedStateHandle)
+        assertSame(handle, viewModel.handleForTest())
+    }
+
     private data class DetailState(val id: String?, val title: String? = null) : UiState
 
     private sealed interface DetailIntent : UiIntent
@@ -54,7 +65,7 @@ class SavedStateHandleTest {
     private sealed interface DetailEffect : UiEffect
 
     private class DetailViewModel(
-        savedStateHandle: SavedStateHandle,
+        private val savedStateHandle: SavedStateHandle,
     ) : KoreViewModel<DetailState, DetailIntent, DetailEffect>(
         savedStateHandle = savedStateHandle,
         defaultUiState = { DetailState(id = get<String>(ID_ARGUMENT)) },
@@ -62,6 +73,8 @@ class SavedStateHandleTest {
         init {
             bindKoreIntents { }
         }
+
+        fun handleForTest(): SavedStateHandle = savedStateHandle
     }
 
     private companion object {

@@ -8,9 +8,21 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.reflect.KClass
 
 /** Incorpora al fragmento del spec las claves declaradas en los objetos de grafo. */
-public fun koreGraphSpec(moduleJson: String, graphs: Map<String, KoreGraph>): String {
+public fun koreGraphSpec(
+    moduleJson: String,
+    graphs: Map<String, KoreGraph>,
+    keyNames: Map<KClass<*>, String> = emptyMap(),
+): String {
+    val typesByName = mutableMapOf<String, KClass<*>>()
+    fun nameOf(type: KClass<*>): String? {
+        val name = keyNames[type] ?: type.simpleName ?: return null
+        val previous = typesByName.getOrPut(name) { type }
+        check(previous == type) { "Hay claves de navegación distintas con el mismo nombre: $name" }
+        return name
+    }
     val module = Json.parseToJsonElement(moduleJson).jsonObject
     val graphList = module["graphs"] as JsonArray
     return buildJsonObject {
@@ -21,8 +33,8 @@ public fun koreGraphSpec(moduleJson: String, graphs: Map<String, KoreGraph>): St
                 val graph = graphs.getValue(name)
                 add(buildJsonObject {
                     put("name", name)
-                    graph.shell?.let { put("shell", it::class.simpleName) }
-                    putJsonArray("guards") { graph.guards.mapNotNull { it::class.simpleName }.forEach { add(it) } }
+                    graph.shell?.let { nameOf(it::class) }?.let { put("shell", it) }
+                    putJsonArray("guards") { graph.guards.mapNotNull { nameOf(it::class) }.forEach { add(it) } }
                 })
             }
         }
@@ -38,7 +50,8 @@ public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
             .sortedBy { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content }
             .forEach { screen ->
                 val model = screen.getValue("viewModel").jsonPrimitive.content
-                if (model !in this) put(model, screen.getValue("description"))
+                val description = screen.getValue("description")
+                if (model !in this && description.jsonPrimitive.content.isNotEmpty()) put(model, description)
             }
     }
     return buildJsonObject {

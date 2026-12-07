@@ -28,6 +28,7 @@ internal object KoreSpecGenerator {
         local: JsonObject,
         included: List<ModuleHint>,
         graphs: List<KSClassDeclaration>,
+        navigationKeys: List<KSClassDeclaration>,
         hasLocalDestinations: Boolean,
     ): FileSpec {
         val dependencies = included.filter { it.hasSpec }
@@ -41,6 +42,11 @@ internal object KoreSpecGenerator {
                         indent()
                         graphs.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
                             addStatement("%S to %T,", it.canonicalName, it)
+                        }
+                        unindent().add("), mapOf(\n")
+                        indent()
+                        navigationKeys.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
+                            addStatement("%T::class to %S,", it, it.canonicalName)
                         }
                         unindent().add("))\n")
                     }

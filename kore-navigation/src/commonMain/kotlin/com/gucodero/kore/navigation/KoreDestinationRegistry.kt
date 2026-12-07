@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreIntentViolation
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
 
 /** Un destino generado y los metadatos que identifican su ruta y su ViewModel. */
@@ -47,7 +48,8 @@ public class KoreDestinationRegistry(destinations: List<KoreDestination>) {
         val destination = bySerialName[type] ?: return KoreNavigationResult.UnknownRoute
         return try {
             destination.decode(json)
-        } catch (error: IllegalArgumentException) {
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
             KoreNavigationResult.InvalidArguments(
                 listOf(KoreIntentViolation("", "json", error.message ?: "Argumentos inválidos")),
             )

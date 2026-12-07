@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
 import org.koin.core.module.Module
+import org.koin.viewmodel.factory.KoinViewModelFactory
 import java.io.File
 import java.net.URLClassLoader
 import kotlin.test.Test
@@ -36,7 +37,15 @@ class KoreScreenProcessorTest {
             @Serializable @SerialName("otra") object ZOtra
             object Sesion : KoreGuardKey
             object Marco : KoreShellKey
-            object Secundario : KoreGraph(listOf(Sesion), Marco)
+            object Otro {
+                object Sesion : KoreGuardKey
+                object Marco : KoreShellKey
+            }
+            object Secundario : KoreGraph(listOf(Sesion, Otro.Sesion), Marco)
+            object Tercero : KoreGraph(shell = Otro.Marco)
+            @Serializable object Respaldo
+            @KoreScreen(Respaldo::class, Tercero::class)
+            @Composable fun respaldo(model: SinPantalla) {}
 
             object Consulta {
                 fun run(): String {
@@ -54,7 +63,7 @@ class KoreScreenProcessorTest {
             .getValue("modules").jsonArray.single().jsonObject
         val screens = spec.getValue("screens").jsonArray.map { it.jsonObject }
         val dialog = screens.single { it.getValue("kind").jsonPrimitive.content == "Dialog" }
-        val normal = screens.single { it.getValue("kind").jsonPrimitive.content == "Screen" }
+        val normal = screens.single { it.getValue("graph").jsonPrimitive.content == "com.gucodero.kore.navigation.Main" }
         assertEquals("demo.Secundario", dialog.getValue("graph").jsonPrimitive.content)
         assertEquals("otra", dialog.getValue("route").jsonObject.getValue("type").jsonPrimitive.content)
         assertEquals("com.gucodero.kore.navigation.Main", normal.getValue("graph").jsonPrimitive.content)
@@ -62,10 +71,13 @@ class KoreScreenProcessorTest {
             .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
         assertEquals("Descripción de la pantalla", models["demo.Modelo"])
         assertEquals("Respaldo", models["demo.SinPantalla"])
-        val graph = spec.getValue("graphs").jsonArray.map { it.jsonObject }
-            .single { it.getValue("name").jsonPrimitive.content == "demo.Secundario" }
-        assertEquals("Marco", graph.getValue("shell").jsonPrimitive.content)
-        assertEquals("Sesion", graph.getValue("guards").jsonArray.single().jsonPrimitive.content)
+        val graphs = spec.getValue("graphs").jsonArray.map { it.jsonObject }
+            .associateBy { it.getValue("name").jsonPrimitive.content }
+        val graph = graphs.getValue("demo.Secundario")
+        assertEquals("demo.Marco", graph.getValue("shell").jsonPrimitive.content)
+        assertEquals(listOf("demo.Sesion", "demo.Otro.Sesion"),
+            graph.getValue("guards").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("demo.Otro.Marco", graphs.getValue("demo.Tercero").getValue("shell").jsonPrimitive.content)
         assertContains(result.generatedFiles().getValue("KoreDestinations_pantallas.kt"), "koreDestination<Ruta, Modelo>")
     }
 
@@ -82,12 +94,14 @@ class KoreScreenProcessorTest {
                 @Serializable object Ruta
                 object Estado : UiState
                 sealed interface Intent : UiIntent
+                @KoreModel
                 class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
                 @KoreScreen(Ruta::class) @Composable fun pantalla(model: Modelo) {}
             """.trimIndent()),
             classpath = listOf(
                 KoreModuleHint::class.java, Module::class.java, KoreViewModel::class.java,
                 SavedStateHandle::class.java, ViewModel::class.java, Composable::class.java, Serializable::class.java,
+                KoinViewModelFactory::class.java, Json::class.java, kotlinx.coroutines.flow.Flow::class.java,
             ).map { File(it.protectionDomain.codeSource.location.toURI()) }.distinct(),
             inheritClassPath = false,
             options = mapOf("kore.moduleId" to "simple"),
@@ -109,6 +123,18 @@ class KoreScreenProcessorTest {
         errorEnPantalla("Se encontraron 2", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: Modelo) {}")
 
     @Test
+    fun `rechaza un ViewModel sin KoreModel`() = errorEnPantalla("clase concreta con @KoreModel", """
+        class SinRegistro(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+        @KoreScreen(Ruta::class) @Composable fun pantalla(model: SinRegistro) {}
+    """)
+
+    @Test
+    fun `rechaza un parámetro ViewModel abstracto`() = errorEnPantalla("clase concreta con @KoreModel", """
+        abstract class Abstracto(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+        @KoreScreen(Ruta::class) @Composable fun pantalla(model: Abstracto) {}
+    """)
+
+    @Test
     fun `rechaza un parámetro adicional obligatorio`() =
         errorEnPantalla("necesita un valor por defecto", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: String) {}")
 
@@ -127,12 +153,20 @@ class KoreScreenProcessorTest {
     @Test
     fun `reúne destinos directos e indirectos y mantiene la descripción de la pantalla`() {
         val base = module("base", source("base", """
+            object Sesion : KoreGuardKey
+            object Marco : KoreShellKey
+            @KoreModel(description = "Descripción del modelo")
+            class OtroModelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, description = "Pantalla de base")
             @Composable fun inicio(model: Modelo) {}
         """))
         val bridge = module("puente", source("puente", """
-            @KoreScreen(Ruta::class, description = "Pantalla indirecta")
+            object Secundario : KoreGraph(listOf(base.Sesion), base.Marco)
+            @KoreScreen(Ruta::class, Secundario::class, description = "Pantalla indirecta")
             @Composable fun inicio(model: base.SinPantalla) {}
+            @Serializable object Vacia
+            @KoreScreen(Vacia::class)
+            @Composable fun vacia(model: base.OtroModelo) {}
         """), classpath = listOf(base.outputDirectory))
         val intermediary = compile(
             SourceFile.kotlin("Intermedio.kt", "package intermedio"),
@@ -161,14 +195,19 @@ class KoreScreenProcessorTest {
         }
         val modules = KoreSpecProcessorTest().modules(spec)
         val screens = modules.flatMap { it.getValue("screens").jsonArray }.map { it.jsonObject }
-        assertEquals(listOf("app.Ruta", "base.Ruta", "puente.Ruta"),
+        assertEquals(listOf("app.Ruta", "base.Ruta", "puente.Ruta", "puente.Vacia"),
             Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content })
         assertEquals(Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
             screens.map { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content })
         val models = modules.flatMap { it.getValue("viewModels").jsonArray }.map { it.jsonObject }
             .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
         assertEquals("Pantalla indirecta", models["base.SinPantalla"])
+        assertEquals("Descripción del modelo", models["base.OtroModelo"])
         assertEquals("Pantalla directa", models["app.Modelo"])
+        val graph = modules.flatMap { it.getValue("graphs").jsonArray }.map { it.jsonObject }
+            .single { it.getValue("name").jsonPrimitive.content == "puente.Secundario" }
+        assertEquals("base.Marco", graph.getValue("shell").jsonPrimitive.content)
+        assertEquals("base.Sesion", graph.getValue("guards").jsonArray.single().jsonPrimitive.content)
     }
 
     @Test

@@ -14,6 +14,7 @@ internal data class ModuleHint(
     val hasSpec: Boolean = false,
     val hasDestinations: Boolean = false,
     val destinations: List<DestinationHint> = emptyList(),
+    val navigationKeys: List<String> = emptyList(),
 ) {
     val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
 

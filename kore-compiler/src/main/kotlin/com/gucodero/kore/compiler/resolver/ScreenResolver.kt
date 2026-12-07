@@ -50,9 +50,13 @@ internal object ScreenResolver {
             logger.error("@KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron ${viewModels.size}", function)
             return null
         }
-        val model = viewModel.declaration.expandedDeclaration()
+        val model = viewModel.declaration.expandedDeclaration() as KSClassDeclaration
         if (viewModel.isMarkedNullable || parameter.isVararg || !accessible(model)) {
             logger.error("El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable", parameter)
+            return null
+        }
+        if (!model.isConcreteClass() || model.findAnnotation(KoreNames.KORE_MODEL) == null) {
+            logger.error("El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel", parameter)
             return null
         }
         function.parameters.filter { it != parameter && !it.hasDefault }.forEach {

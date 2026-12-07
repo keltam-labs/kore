@@ -180,6 +180,9 @@ internal object KoinModuleGenerator {
             .apply {
                 hint.featureEntry?.let { addMember("featureEntry = %S", it) }
                 if (hint.hasSpec) addMember("hasSpec = true")
+                if (hint.navigationKeys.isNotEmpty()) {
+                    addMember("navigationKeys = %L", annotationArray(hint.navigationKeys))
+                }
                 if (hint.hasDestinations) addMember("hasDestinations = true")
                 if (hint.destinations.isNotEmpty()) {
                     addMember("destinationModules = %L", annotationArray(hint.destinations.map { it.module }))
