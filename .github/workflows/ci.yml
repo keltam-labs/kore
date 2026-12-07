@@ -91,7 +91,9 @@ jobs:
           kore="$temporal/kore"
           (cd cli && go build -o "$kore" ./cmd/kore)
           "$kore" init Notas --dir "$temporal/sin-web" --package com.ejemplo.notas --kore-version "$version" --maven-local
-          (cd "$temporal/sin-web" && ./gradlew build -Pkore.ios=false --console=plain)
+          # Cada proyecto levanta su propio daemon. Se detiene antes del segundo build para no agotar la memoria
+          # del runner durante el webpack de la variante Web.
+          (cd "$temporal/sin-web" && ./gradlew build -Pkore.ios=false --console=plain && ./gradlew --stop)
           cd "$temporal"
           "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
           cd Notas
