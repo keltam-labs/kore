@@ -1,5 +1,6 @@
 package com.gucodero.kore.gradle
 
+import com.google.devtools.ksp.gradle.KspAATask
 import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
@@ -7,8 +8,13 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.UnknownPluginException
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.util.GradleVersion
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.util.Properties
 
@@ -63,11 +69,13 @@ class KorePlugin : Plugin<Project> {
                     "kspCommonMainMetadata",
                     sourceSets.getByName("commonTest").implementationConfigurationName,
                 ).also { project.addKoreDependency(it.processor, "kore-compiler") }
+                val metadataTasks = project.tasks.withType(KspAATask::class.java)
+                    .matching { it.name == KSP_METADATA_TASK }
                 project.tasks.configureEach { task ->
                     if (task.name != KSP_METADATA_TASK &&
                         (task is KotlinCompilationTask<*> || task.name.startsWith("ksp"))
                     ) {
-                        task.dependsOn(KSP_METADATA_TASK)
+                        task.dependsOn(metadataTasks)
                     }
                 }
             }
@@ -76,7 +84,46 @@ class KorePlugin : Plugin<Project> {
         project.afterEvaluate { evaluated ->
             evaluated.configureOptions(kore, compilation, androidStart)
         }
+        project.gradle.projectsEvaluated {
+            if (plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) project.configureJvmBackedKsp()
+        }
         project.configureModuleCheck(kore, androidClasspaths)
+    }
+
+    private fun Project.configureJvmBackedKsp() {
+        val targets = extensions.getByType(KotlinMultiplatformExtension::class.java).targets
+            .filter { it.platformType != KotlinPlatformType.common }
+        val hasAndroidKmp = pluginManager.hasPlugin("com.android.kotlin.multiplatform.library")
+        val (android, others) = targets.partition {
+            it.platformType == KotlinPlatformType.androidJvm || (hasAndroidKmp && it.isMultiplatformAndroidTarget())
+        }
+        if (android.isEmpty() || others.isEmpty() || others.any { it.platformType != KotlinPlatformType.jvm }) return
+
+        // K2 necesita las declaraciones generadas en el fragmento de commonMain.
+        val jvm = others.first().compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
+        val classpath = jvm.compileDependencyFiles
+        // Consultar las opciones desde la tarea de compilación introduciría una dependencia circular.
+        @Suppress("DEPRECATION")
+        val options = jvm.compilerOptions.options as KotlinJvmCompilerOptions
+        val javaHome = file(System.getProperty("java.home"))
+        val javaVersion = Runtime.version().feature()
+        // KGP puede omitir la compilación de metadatos si todos los targets son del mismo tipo.
+        tasks.withType(KspAATask::class.java).matching { it.name == KSP_METADATA_TASK }.configureEach { task ->
+            task.kspConfig.apply {
+                platformType.set(KotlinPlatformType.jvm)
+                libraries.setFrom(classpath)
+                // sourceRoots ya contiene commonMain y excluye la salida de la tarea.
+                commonSourceRoots.setFrom()
+                jdkHome.set(javaHome)
+                jdkVersion.set(javaVersion)
+                jvmTarget.set(options.jvmTarget.map { it.target }.orElse(JvmTarget.JVM_1_8.target))
+                jvmDefaultMode.set(
+                    options.jvmDefault.map { it.compilerArgument }.orElse(JvmDefaultMode.ENABLE.compilerArgument),
+                )
+                // KSP solo configura snapshots de clases para sus compilaciones JVM originales.
+                incremental.set(false)
+            }
+        }
     }
 
     private fun Project.configureOptions(

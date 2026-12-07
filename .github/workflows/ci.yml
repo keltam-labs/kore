@@ -79,7 +79,7 @@ jobs:
           go vet ./...
           go test ./...
       # El proyecto generado resuelve Kore desde ~/.m2 y usa su propio wrapper de Gradle.
-      - name: Compilar el proyecto generado por la CLI
+      - name: Compilar los proyectos generados por la CLI con y sin Web
         shell: bash
         run: |
           version=$(sed -n 's/^kore\.version=//p' gradle.properties)
@@ -90,6 +90,8 @@ jobs:
           temporal=$(mktemp -d)
           kore="$temporal/kore"
           (cd cli && go build -o "$kore" ./cmd/kore)
+          "$kore" init Notas --dir "$temporal/sin-web" --package com.ejemplo.notas --kore-version "$version" --maven-local
+          (cd "$temporal/sin-web" && ./gradlew build -Pkore.ios=false --console=plain)
           cd "$temporal"
           "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
           cd Notas
