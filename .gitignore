@@ -13,3 +13,6 @@ xcuserdata/
 
 # Las muestras KSP conservan la ruta build/generated al versionarse.
 !/site/src/data/generated/**/build/
+
+# Volcados de memoria de la JVM
+*.hprof

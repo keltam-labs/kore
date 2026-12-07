@@ -73,6 +73,7 @@ class KorePluginTest {
         assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") || it.startsWith("kore.start=") })
         val tasks = runner(fixture, ":consumer:tasks", "--all").build()
         assertFalse("generateKoreStart" in tasks.output)
+        assertFalse("koreCheckModules" in tasks.output)
     }
 
     @Test
@@ -280,6 +281,182 @@ class KorePluginTest {
         assertFalse("fun startKore" in modules.readText())
     }
 
+    @Test
+    fun `JVM compila domain con kore-annotations y arranca la app por capas`() {
+        val fixture = fixture("", withKoreBuild = true)
+        val domain = ":features:notes:domain"
+        val data = ":features:notes:data"
+        val ui = ":features:notes:ui"
+        val app = ":apps:main"
+        val modules = mapOf(
+            domain to emptyList(),
+            data to listOf(domain),
+            ui to listOf(domain),
+            app to listOf(data, ui),
+        )
+        fixture.resolve("settings.gradle.kts").appendText(modules.keys.joinToString("") { "\ninclude(\"$it\")" })
+        modules.forEach { (module, dependencies) ->
+            fixture.moduleScript(module).apply {
+                parentFile.mkdirs()
+                writeText(
+                    """
+                    plugins {
+                        id("org.jetbrains.kotlin.jvm") version "$kotlinVersion"
+                        id("com.google.devtools.ksp") version "$kspVersion"
+                        id("com.gucodero.kore") version "$koreVersion"
+                        ${if (module == app) """id("application")""" else ""}
+                    }
+                    repositories {
+                        google()
+                        mavenCentral()
+                    }
+                    group = "com.ejemplo.capas"
+                    """.trimIndent() + "\n",
+                )
+                dependencies.forEach { appendText("dependencies { implementation(project(\"$it\")) }\n") }
+            }
+        }
+        fixture.moduleScript(domain).appendText(
+            """
+            val resolvedCompileClasspath = configurations.named("compileClasspath")
+            val checkDomainClasspath by tasks.registering {
+                doLast {
+                    val components = resolvedCompileClasspath.get().incoming.resolutionResult.allComponents
+                    val projects = components.map { it.id }.filterIsInstance<
+                        org.gradle.api.artifacts.component.ProjectComponentIdentifier
+                    >()
+                    check(projects.any { it.projectPath == ":kore-annotations" }) {
+                        "compileClasspath debe resolver kore-annotations del checkout: ${'$'}components"
+                    }
+                    val runtimes = setOf("kore", "kore-desktop", "kore-jvm")
+                    check(projects.none { it.projectPath == ":kore" } && components.none {
+                        val module = it.moduleVersion
+                        module != null && module.group == "com.gucodero.kore" && module.name in runtimes
+                    }) {
+                        "compileClasspath de domain contiene el runtime de Kore: ${'$'}components"
+                    }
+                }
+            }
+            tasks.named("check") { dependsOn(checkDomainClasspath) }
+            """.trimIndent() + "\n",
+        )
+        fixture.moduleScript(app).appendText("application { mainClass.set(\"com.ejemplo.capas.MainKt\") }\n")
+
+        fixture.writeJvmSource(
+            domain,
+            "NotesDomain.kt",
+            """
+            package com.ejemplo.capas.domain
+
+            import com.gucodero.kore.UseCase
+
+            interface NotesRepository {
+                fun firstNote(): String
+            }
+
+            @UseCase
+            class ReadNoteUC(private val repository: NotesRepository) {
+                operator fun invoke(): String = "Nota: " + repository.firstNote()
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            data,
+            "NotesRepositoryImpl.kt",
+            """
+            package com.ejemplo.capas.data
+
+            import com.ejemplo.capas.domain.NotesRepository
+            import com.gucodero.kore.Repository
+
+            @Repository
+            class NotesRepositoryImpl : NotesRepository {
+                override fun firstNote(): String = "desde data"
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            ui,
+            "NotesViewModel.kt",
+            """
+            package com.ejemplo.capas.ui
+
+            import androidx.lifecycle.SavedStateHandle
+            import com.ejemplo.capas.domain.ReadNoteUC
+            import com.gucodero.kore.Action
+            import com.gucodero.kore.KoreModel
+            import com.gucodero.kore.KoreViewModel
+            import com.gucodero.kore.UiEffect
+            import com.gucodero.kore.UiIntent
+            import com.gucodero.kore.UiState
+
+            data class NotesState(val note: String = "") : UiState
+            sealed interface NotesIntent : UiIntent {
+                data object Refresh : NotesIntent
+            }
+            sealed interface NotesEffect : UiEffect
+
+            @KoreModel
+            class NotesViewModel(handle: SavedStateHandle, private val readNote: ReadNoteUC) :
+                KoreViewModel<NotesState, NotesIntent, NotesEffect>(handle, { NotesState() }) {
+
+                @Action(NotesIntent.Refresh::class)
+                fun refresh() {
+                    val note = firstNote()
+                    setUiState { copy(note = note) }
+                }
+
+                fun firstNote(): String = readNote()
+            }
+            """,
+        )
+        fixture.writeJvmSource(
+            app,
+            "Main.kt",
+            """
+            package com.ejemplo.capas
+
+            import androidx.lifecycle.SavedStateHandle
+            import androidx.lifecycle.viewModelScope
+            import com.ejemplo.capas.ui.NotesViewModel
+            import kotlinx.coroutines.cancel
+            import org.koin.core.context.stopKoin
+            import org.koin.core.parameter.parametersOf
+
+            fun main() {
+                val app = startKore()
+                try {
+                    val model = app.koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }
+                    try {
+                        println(model.firstNote())
+                    } finally {
+                        model.viewModelScope.cancel()
+                    }
+                } finally {
+                    stopKoin()
+                }
+            }
+            """,
+        )
+
+        val result = runner(fixture, "$app:run", "check", "--no-configuration-cache").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task("$domain:compileKotlin")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task("$domain:checkDomainClasspath")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task("$app:run")?.outcome)
+        assertContains(result.output, "Nota: desde data")
+        modules.keys.forEach { module ->
+            assertEquals(TaskOutcome.SUCCESS, result.task("$module:koreCheckModules")?.outcome, module)
+            assertEquals(TaskOutcome.SUCCESS, result.task("$module:check")?.outcome, module)
+        }
+    }
+
+    private fun File.writeJvmSource(module: String, name: String, source: String) {
+        moduleScript(module).parentFile.resolve("src/main/kotlin/$name").apply {
+            parentFile.mkdirs()
+            writeText(source.trimIndent())
+        }
+    }
+
     private fun jvmAppFixture(withKoreBuild: Boolean = false): File = fixture(
         """
         plugins {
@@ -372,6 +549,326 @@ class KorePluginTest {
         assertContains(result.output, "kore.exclude=:feature:notes,:feature:about")
     }
 
+    @Test
+    fun `las capas permiten el grafo y el chequeo reutiliza el configuration cache`() {
+        val fixture = layeredFixture()
+        val first = runner(fixture, "check", "--configuration-cache").build()
+        val task = ":features:notes:ui:koreCheckModules"
+        assertEquals(TaskOutcome.SUCCESS, first.task(task)?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, first.task(":apps:desktop:koreCheckModules")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, first.task(":features:notes:fixture:koreCheckModules")?.outcome)
+
+        val second = runner(fixture, "check", "--configuration-cache").build()
+        assertEquals(TaskOutcome.UP_TO_DATE, second.task(task)?.outcome)
+        assertContains(second.output, "Reusing configuration cache.")
+    }
+
+    @Test
+    fun `las capas rechazan dependencias entre modulos y fixtures en produccion`() {
+        val cases = listOf(
+            Triple(":features:notes:ui", ":features:about:ui", "Una feature no puede depender de ui ni de data"),
+            Triple(":features:notes:data", ":features:about:data", "Una feature no puede depender de ui ni de data"),
+            Triple(":features:notes:domain", ":features:notes:data", "domain solo puede depender del domain"),
+            Triple(":apps:desktop", ":features:notes:fixture", "fixture solo se admite en configuraciones de test"),
+            Triple(":core:http", ":features:notes:domain", "core no puede depender de features"),
+            Triple(":navigation:routes", ":features:notes:domain", "navigation no puede depender de features"),
+            Triple(":features:notes:fixture", ":features:about:domain", "fixture solo puede depender del domain de su feature"),
+        )
+        val fixture = layeredFixture()
+        cases.forEach { (source, target, _) ->
+            fixture.moduleScript(source).appendText("\ndependencies { implementation(project(\"$target\")) }\n")
+        }
+        cases.forEach { (source, target, rule) ->
+            val result = runner(fixture, "$source:koreCheckModules").buildAndFail()
+            val configuration = if (target.endsWith(":fixture")) "compileClasspath" else "implementation"
+            assertContains(result.output, "Kore ($source): $configuration → $target. $rule")
+        }
+    }
+
+    @Test
+    fun `produccion tampoco puede heredar un fixture de test`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":apps:desktop" to """
+                    val desktopTestImplementation by configurations.creating
+                    dependencies { add(desktopTestImplementation.name, project(":features:notes:fixture")) }
+                    configurations.named("implementation") { extendsFrom(desktopTestImplementation) }
+                """,
+            ),
+        )
+        val result = runner(fixture, ":apps:desktop:koreCheckModules").buildAndFail()
+        assertContains(result.output, "Kore (:apps:desktop): compileClasspath → :features:notes:fixture.")
+        assertFalse("desktopTestImplementation →" in result.output)
+    }
+
+    @Test
+    fun `produccion no puede heredar un fixture a traves de una configuracion intermedia`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":apps:desktop" to """
+                    dependencies { testImplementation(project(":features:notes:fixture")) }
+                    val sharedDependencies by configurations.creating {
+                        extendsFrom(configurations.getByName("testImplementation"))
+                    }
+                    configurations.named("compileClasspath") { extendsFrom(sharedDependencies) }
+                """,
+            ),
+        )
+        val task = ":apps:desktop:koreCheckModules"
+        val diagnostic = "Kore (:apps:desktop): compileClasspath → :features:notes:fixture."
+        val first = runner(fixture, task, "--configuration-cache").buildAndFail()
+        assertContains(first.output, diagnostic)
+        val second = runner(fixture, task, "--configuration-cache").buildAndFail()
+        assertContains(second.output, "Reusing configuration cache.")
+        assertContains(second.output, diagnostic)
+    }
+
+    @Test
+    fun `la compilacion main de un target con Test en el nombre rechaza fixtures`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            group = "com.ejemplo.capas"
+            kore { layer(com.gucodero.kore.gradle.KoreLayer.App) }
+            kotlin {
+                jvm("desktopTestTarget")
+                sourceSets.named("desktopTestTargetMain") {
+                    dependencies { implementation(project(":features:notes:fixture")) }
+                }
+            }
+            """,
+        )
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":features:notes:fixture\")\n")
+        fixture.resolve("features/notes/fixture").mkdirs()
+        val result = runner(fixture, ":consumer:koreCheckModules").buildAndFail()
+        assertContains(
+            result.output,
+            "Kore (:consumer): desktopTestTargetCompileClasspath → :features:notes:fixture. " +
+                "fixture solo se admite en configuraciones de test.",
+        )
+    }
+
+    @Test
+    fun `Warn avisa y Off desactiva el chequeo`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:ui" to """
+                    kore { moduleCheck = com.gucodero.kore.gradle.KoreModuleCheck.Warn }
+                    dependencies { testImplementation(project(":features:about:ui")) }
+                """,
+                ":features:notes:data" to """
+                    kore { moduleCheck = com.gucodero.kore.gradle.KoreModuleCheck.Off }
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+            ),
+        )
+        val warnTask = ":features:notes:ui:koreCheckModules"
+        val result = runner(
+            fixture, warnTask, ":features:notes:data:koreCheckModules", "--configuration-cache",
+        ).build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(warnTask)?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":features:notes:data:koreCheckModules")?.outcome)
+        assertContains(result.output, "testImplementation → :features:about:ui. Una feature no puede")
+        assertFalse("implementation → :features:about:data" in result.output)
+    }
+
+    @Test
+    fun `la capa configura dependencias KSP y Compose y los overrides resuelven el destino`() {
+        val diagnostics = diagnostics("implementation", "ksp", "testImplementation")
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:domain" to diagnostics,
+                ":features:notes:data" to "kore { ktorfit() }\n$diagnostics",
+                ":features:notes:ui" to diagnostics,
+                ":apps:desktop" to diagnostics,
+                ":features:about:data" to """
+                    kore {
+                        layer(com.gucodero.kore.gradle.KoreLayer.Domain)
+                        feature("notes")
+                    }
+                    $diagnostics
+                """,
+                ":features:notes:fixture" to """
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+                ":core:http" to "kore { compose(); testing() }\n$diagnostics",
+            ),
+            omitDependencies = setOf(":features:about:data"),
+        )
+        val domain = runner(fixture, ":features:notes:domain:diagnose").build()
+        assertContains(domain.output, "runtime=${coordinate("kore-annotations")},io.insert-koin:koin-core:")
+        assertFalse(domain.output.lineSequence().any { it.startsWith("runtime=") && coordinate("kore") in it })
+        assertContains(domain.output, "processors=${coordinate("kore-compiler")}")
+        assertContains(domain.output, "kore.app=false")
+
+        val data = runner(fixture, ":features:notes:data:diagnose").build()
+        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore")}")
+        assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
+
+        val ui = runner(fixture, ":features:notes:ui:diagnose").build()
+        assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(ui.output, "kore.app=false")
+
+        val app = runner(fixture, ":apps:desktop:diagnose", ":apps:desktop:generateKoreStart").build()
+        assertContains(app.output, "${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(app.output, "kore.app=true")
+        assertContains(app.output, "kore.start=false")
+        assertEquals(TaskOutcome.SUCCESS, app.task(":apps:desktop:generateKoreStart")?.outcome)
+
+        val override = runner(fixture, ":features:about:data:diagnose", ":features:notes:fixture:koreCheckModules").build()
+        assertContains(override.output, "runtime=${coordinate("kore-annotations")},io.insert-koin:koin-core:")
+        assertEquals(TaskOutcome.SUCCESS, override.task(":features:notes:fixture:koreCheckModules")?.outcome)
+
+        val core = runner(fixture, ":core:http:diagnose").build()
+        assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(core.output, "tests=${coordinate("kore-test")}")
+    }
+
+    @Test
+    fun `un fixture JVM usa la capa y la feature declaradas por un destino KMP`() {
+        val target = ":features:about:data"
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:fixture" to """
+                    dependencies { implementation(project("$target")) }
+                """,
+            ),
+        )
+        val targetScript = fixture.moduleScript(target)
+        targetScript.writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin { jvm() }
+            kore { layer(com.gucodero.kore.gradle.KoreLayer.Domain) }
+            """.trimIndent(),
+        )
+        val task = ":features:notes:fixture:koreCheckModules"
+        val failure = runner(fixture, task).buildAndFail()
+        assertContains(failure.output, "implementation → $target. fixture solo puede depender")
+
+        targetScript.appendText("\nkore { feature(\"notes\") }\n")
+        val success = runner(fixture, task).build()
+        assertEquals(TaskOutcome.SUCCESS, success.task(task)?.outcome)
+    }
+
+    @Test
+    fun `check valida el modulo con configuracion bajo demanda`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:ui" to """
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+            ),
+        )
+        fixture.resolve("gradle.properties").appendText("org.gradle.configureondemand=true\n")
+
+        val result = runner(fixture, ":features:notes:ui:check").buildAndFail()
+        assertEquals(TaskOutcome.FAILED, result.task(":features:notes:ui:koreCheckModules")?.outcome)
+        val report = fixture.resolve("features/notes/ui/build/reports/kore/modules.txt")
+        assertContains(report.readText(), "implementation → :features:about:data. Una feature no puede")
+    }
+
+    @Test
+    fun `app explicita fuera de apps rechaza fixtures en produccion`() {
+        val fixture = layeredFixture()
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":composeApp\")\n")
+        fixture.moduleScript(":composeApp").apply {
+            parentFile.mkdirs()
+            writeText(fixture.moduleScript(":features:notes:domain").readText())
+            appendText(
+                """
+                kore { app() }
+                dependencies { implementation(project(":features:notes:fixture")) }
+                """.trimIndent(),
+            )
+        }
+
+        val result = runner(fixture, ":composeApp:check").buildAndFail()
+        assertEquals(TaskOutcome.FAILED, result.task(":composeApp:koreCheckModules")?.outcome)
+        assertContains(
+            result.output,
+            "Kore (:composeApp): compileClasspath → :features:notes:fixture. " +
+                "fixture solo se admite en configuraciones de test.",
+        )
+    }
+
+    @Test
+    fun `feature en una ruta propia avisa si falta la capa`() {
+        val fixture = jvmAppFixture()
+        fixture.moduleScript(":consumer").appendText("\nkore { feature(\"notes\") }\n")
+
+        val result = runner(fixture, ":consumer:tasks", "--all").build()
+        assertContains(result.output, "Kore (:consumer): feature(...) requiere layer(...)")
+        assertFalse("koreCheckModules" in result.output)
+    }
+
+    @Test
+    fun `application en una ruta de feature requiere una capa app`() {
+        val fixture = layeredFixture()
+        val script = fixture.moduleScript(":features:notes:ui")
+        script.writeText(script.readText().replace("plugins {", "plugins {\n    application"))
+
+        val failure = runner(fixture, ":features:notes:ui:help").buildAndFail()
+        assertContains(failure.output, "Declara kore { app() } o mueve el módulo a :apps:<nombre>.")
+
+        script.appendText("\nkore { app() }\n")
+        val success = runner(fixture, ":features:notes:ui:check").build()
+        assertEquals(TaskOutcome.SUCCESS, success.task(":features:notes:ui:koreCheckModules")?.outcome)
+    }
+
+    private fun layeredFixture(
+        extra: Map<String, String> = emptyMap(),
+        omitDependencies: Set<String> = emptySet(),
+    ): File = fixture("").apply {
+        val modules = linkedMapOf(
+            ":features:notes:domain" to emptyList(),
+            ":features:about:domain" to listOf(":features:notes:domain"),
+            ":features:notes:data" to listOf(":features:notes:domain", ":core:http"),
+            ":features:about:data" to listOf(":features:about:domain", ":features:notes:domain"),
+            ":features:notes:ui" to listOf(":features:notes:domain", ":navigation:routes", ":core:http"),
+            ":features:about:ui" to listOf(":features:about:domain", ":features:notes:domain"),
+            ":features:notes:fixture" to listOf(":features:notes:domain"),
+            ":apps:desktop" to listOf(":features:notes:data", ":features:notes:ui", ":features:about:ui"),
+            ":core:http" to emptyList(),
+            ":navigation:routes" to listOf(":core:http"),
+        )
+        resolve("settings.gradle.kts").appendText(modules.keys.joinToString("") { "\ninclude(\"$it\")" })
+        modules.forEach { (module, dependencies) ->
+            val script = moduleScript(module)
+            script.parentFile.mkdirs()
+            script.writeText(
+                """
+                plugins {
+                    id("org.jetbrains.kotlin.jvm") version "$kotlinVersion"
+                    id("com.google.devtools.ksp") version "$kspVersion"
+                    id("com.gucodero.kore") version "$koreVersion"
+                }
+                group = "com.ejemplo.capas"
+                // Comprueba el enganche a check sin compilar ni resolver artefactos de la fase 1.
+                tasks.named("check") { setDependsOn(emptyList<Any>()) }
+                """.trimIndent() + "\n",
+            )
+            if (module !in omitDependencies) {
+                script.appendText(dependencies.joinToString("") { "dependencies { implementation(project(\"$it\")) }\n" })
+            }
+            script.appendText(extra[module].orEmpty().trimIndent() + "\n")
+        }
+        moduleScript(":features:notes:ui").appendText(
+            "dependencies { testImplementation(project(\":features:notes:fixture\")) }\n",
+        )
+    }
+
+    private fun File.moduleScript(path: String): File =
+        resolve(path.removePrefix(":").replace(':', '/')).resolve("build.gradle.kts")
+
     private fun coordinate(artifact: String) = "com.gucodero.kore:$artifact:$koreVersion"
 
     private fun fixture(
@@ -383,6 +880,10 @@ class KorePluginTest {
         temporaryFolder.newFolder().apply {
             val modules = if (withKoreProject) """include(":kore")""" else ""
             val repository = System.getProperty("testPluginRepository")
+            // Los fixtures con withKoreBuild compilan Kore y corren KSP en el daemon de TestKit.
+            resolve("gradle.properties").writeText(
+                "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n",
+            )
             resolve("settings.gradle.kts").writeText(
                 """
                 pluginManagement {
@@ -413,6 +914,8 @@ class KorePluginTest {
                     includeBuild(uri("$koreBuild")) {
                         dependencySubstitution {
                             substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
+                            substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
+                            substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
                             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
                         }
                     }

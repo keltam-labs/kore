@@ -32,6 +32,7 @@ import tutorial.tasks.taskTitlePolicy
   required = [""],
   requiredFrom = [":tutorial:13-multimodulo:tasks"],
   includes = [":tutorial:13-multimodulo:network"],
+  hasSpec = true,
 )
 public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
   public val module: Module = module {

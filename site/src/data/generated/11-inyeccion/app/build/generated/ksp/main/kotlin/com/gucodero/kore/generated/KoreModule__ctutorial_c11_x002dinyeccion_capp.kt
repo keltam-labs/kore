@@ -30,6 +30,7 @@ import tutorial.tasks.taskTitlePolicy
   required = [],
   requiredFrom = [],
   includes = [],
+  hasSpec = true,
 )
 public object KoreModule__ctutorial_c11_x002dinyeccion_capp {
   public val module: Module = module {

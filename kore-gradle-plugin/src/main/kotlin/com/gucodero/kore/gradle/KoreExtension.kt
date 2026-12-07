@@ -13,7 +13,40 @@ abstract class KoreExtension {
         private set
     internal var withTesting = false
         private set
+    /** Modo de validación para módulos con capa reconocida o declarada. */
+    var moduleCheck: KoreModuleCheck = KoreModuleCheck.Strict
+
+    private var declaredLayer: KoreLayer? = null
+    private var declaredFeature: String? = null
+    internal val hasDeclaredFeature: Boolean get() = declaredFeature != null
     internal val excludedIds = linkedSetOf<String>()
+
+    /** Declara la capa del proyecto y tiene precedencia sobre la ruta, salvo si se llama a [app]. */
+    fun layer(layer: KoreLayer) {
+        declaredLayer = layer
+    }
+
+    /**
+     * Identifica la feature de un proyecto. Si la ruta no identifica una capa, declara también
+     * [layer] o usa [app] para una aplicación.
+     */
+    fun feature(name: String) {
+        require(name.isNotBlank()) { "El nombre de la feature de Kore no puede estar vacío." }
+        declaredFeature = name.trim()
+    }
+
+    internal fun module(path: String): KoreModule {
+        val inferred = KoreModule.infer(path)
+        val layer = if (isApp) KoreLayer.App else declaredLayer ?: inferred.layer
+        return KoreModule(layer, declaredFeature ?: inferred.feature)
+    }
+
+    /**
+     * Si la capa sale de la ruta o de [layer]. Con solo [app] en una ruta propia, la capa App cuenta para el
+     * chequeo del grafo, pero Kore no agrega la configuración de la capa.
+     */
+    internal fun hasStructuredLayer(path: String): Boolean =
+        declaredLayer != null || KoreModule.infer(path).layer != null
 
     fun app() {
         isApp = true

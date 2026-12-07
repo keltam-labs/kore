@@ -51,6 +51,7 @@ tasks.processResources {
     val versions = mapOf(
         "koreVersion" to koreVersion,
         "ktorfitVersion" to ktorfitVersion,
+        "koinVersion" to libs.versions.koin.get(),
     )
     inputs.properties(versions)
     filesMatching("kore-plugin.properties") { expand(versions) }
