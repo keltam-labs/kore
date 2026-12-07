@@ -90,6 +90,7 @@ import kotlin.time.Duration.Companion.seconds
  * preparen el estado que necesitan. La pantalla no los llama: lee el estado y manda intents.
  */
 public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> private constructor(
+    savedStateHandle: SavedStateHandle,
     private val stateHandler: UiStateHandler<S>,
     private val scope: CoroutineScope,
     pendingWork: PendingWork,
@@ -122,11 +123,20 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         dispatchers: DispatcherProvider,
         pendingWork: PendingWork = PendingWork(),
     ) : this(
+        savedStateHandle,
         uiStateHandler(savedStateHandle, defaultUiState),
         newViewModelScope(dispatchers),
         pendingWork,
         DefaultIntentHandler(pendingWork, dispatchers),
     )
+
+    /** El handle recibido al crear el ViewModel, que puede contener los argumentos de su entrada. */
+    @KoreInternalApi
+    public val koreSavedStateHandle: SavedStateHandle = savedStateHandle
+
+    /** El destino generado se encarga de consumir las órdenes de esta entrada. */
+    @KoreInternalApi
+    public var navigationHandledByHost: Boolean = false
 
     private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
     private val navigationReady = Channel<Unit>(Channel.UNLIMITED, onUndeliveredElement = { signalNavigation() })

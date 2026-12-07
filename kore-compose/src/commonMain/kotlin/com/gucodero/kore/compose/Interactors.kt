@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
@@ -53,14 +54,22 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
 /**
  * Recibe las órdenes del ViewModel mientras la pantalla está en la composición. Usa un solo [OnNavigation]
  * por pantalla: cada orden se aplica una vez y en orden. La espera es cancelable y conserva las órdenes pendientes.
- * Una vez retirada de la cola, la orden se aplica con [handle] sin suspender.
+ * Una vez retirada de la cola, la orden se aplica con [handle] sin suspender. KoreNavHost instala su propio consumidor.
  */
 @Composable
 public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
     val viewModel = handler as? KoreViewModel<*, *, *> ?: return
+    viewModel.OnNavigation(handle)
+}
+
+/** Recibe las órdenes de este ViewModel en un destino que ya lo obtuvo. */
+@OptIn(KoreInternalApi::class)
+@Composable
+public fun KoreViewModel<*, *, *>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
+    check(!navigationHandledByHost) { "KoreNavHost ya aplica la navegación de este ViewModel" }
     val latestHandle by rememberUpdatedState(handle)
-    LaunchedEffect(viewModel) {
-        viewModel.navigationCommands.collect { latestHandle(it) }
+    LaunchedEffect(this) {
+        navigationCommands.collect { latestHandle(it) }
     }
 }
 

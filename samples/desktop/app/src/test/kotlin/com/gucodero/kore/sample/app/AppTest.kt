@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.gucodero.kore.KoreIntentDecodingException
 import com.gucodero.kore.KoreIntentValidationException
 import com.gucodero.kore.KoreViewModel
@@ -66,7 +68,7 @@ class AppTest {
     }
 
     @Test
-    fun givenDiscoveredModules_whenResolvingDependencies_thenBothFeaturesAndNetworkAreLoaded() = runComposeUiTest {
+    fun `carga las dos features y la red desde los registros descubiertos`() = runComposeUiTest {
         startApp()
         runOnUiThread {
             assertNotNull(koin.getOrNull<HttpClient>())
@@ -81,7 +83,7 @@ class AppTest {
     }
 
     @Test
-    fun givenNotesSpec_whenDispatchingSerializedIntents_thenTheGeneratedBindingRunsTheirActions() = runComposeUiTest {
+    fun `despacha intents serializados al ViewModel de la entrada de Notas`() = runComposeUiTest {
         startApp()
         val spec = Json.parseToJsonElement(koreSpec).jsonObject
         val notesModel = spec.getValue("modules").jsonArray
@@ -97,8 +99,7 @@ class AppTest {
         fun typeOf(intent: String): String = intentNamed(intent).getValue("type").jsonPrimitive.content
 
         val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
-        val schemaDefinition = schema.getValue("\$defs").jsonObject.getValue("intent").jsonObject
-            .getValue("properties").jsonObject.getValue("inputSchema").jsonObject
+        val schemaDefinition = schema.getValue("\$defs").jsonObject.getValue("inputSchema").jsonObject
         intents.forEach { validateInputSchema(schemaDefinition, it.getValue("inputSchema").jsonObject) }
         val draftSchema = intentNamed("UpdateDraft").getValue("inputSchema").jsonObject
         val text = draftSchema.getValue("properties").jsonObject.getValue("text").jsonObject
@@ -110,10 +111,13 @@ class AppTest {
         runOnUiThread { UncaughtIntentErrors.install { errors += it } }
         lateinit var bridgeViewModel: KoreViewModel<*, *, *>
         setContent {
-            // App y el puente piden la misma instancia al ViewModelStore de Compose.
-            val viewModel = koinViewModel<NotesViewModel>()
-            SideEffect { bridgeViewModel = viewModel }
-            App()
+            val navController = rememberNavController()
+            App(navController)
+            navController.currentBackStackEntryAsState().value?.let { entry ->
+                // El puente comparte el ViewModel del destino.
+                val viewModel = koinViewModel<NotesViewModel>(viewModelStoreOwner = entry)
+                SideEffect { bridgeViewModel = viewModel }
+            }
         }
         awaitText("Comprar pan")
 
@@ -144,7 +148,7 @@ class AppTest {
     }
 
     @Test
-    fun givenApp_whenUsingNotesAndAbout_thenEveryFlowWorks() = runComposeUiTest {
+    fun `navega entre Notas y Acerca de y conserva sus flujos`() = runComposeUiTest {
         startApp()
         setContent { App() }
 
@@ -173,7 +177,7 @@ class AppTest {
         awaitGone("¿Borrar la nota?")
         awaitGone("Comprar pan")
 
-        // Acerca de: el efecto navega, la otra instancia de Ktorfit responde, y reiniciar avisa a la pantalla de notas.
+        // Acerca de: el Navigator abre el destino y reiniciar avisa a la pantalla de notas.
         onNodeWithText("Acerca de").performClick()
         awaitText("Servidor de prueba · 3 notas")
         onNodeWithText("Reiniciar las notas").performClick()
@@ -184,7 +188,7 @@ class AppTest {
     }
 
     @Test
-    fun givenPendingReset_whenReturningToNotes_thenNotesReloadAfterReset() = runComposeUiTest {
+    fun `Notas se actualiza si el reinicio termina después de volver`() = runComposeUiTest {
         val resetRequested = CompletableDeferred<Unit>()
         val allowReset = CompletableDeferred<Unit>()
         val server = FakeServer(latency = Duration.ZERO) {

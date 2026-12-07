@@ -17,6 +17,8 @@ dependencies {
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kctfork.ksp)
     testImplementation(libs.kotlin.serialization.compiler)
+    testImplementation(libs.kotlin.compose.compiler)
+    testImplementation(project(":kore-navigation"))
     testImplementation(project(":kore"))
     testImplementation(project(":kore-ktorfit"))
 }

@@ -12,20 +12,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.compose.OnInit
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.UiSubstateIsEnabled
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
+import com.gucodero.kore.sample.notes.AboutRoute
 
+@KoreScreen(route = AboutRoute::class, description = "Consulta el estado del servidor y reinicia las notas.")
 @Composable
-fun AboutScreen(onBack: () -> Unit) = Stateful<AboutViewModel> {
+fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     val state by uiState()
     OnInit { execUiIntent(AboutUiIntent.Initialization) }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onBack) { Text("← Volver") }
+        TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) { Text("← Volver") }
         Text("Notas, un ejemplo de Kore", style = MaterialTheme.typography.headlineSmall)
         Text(
             when (val status = state.status) {

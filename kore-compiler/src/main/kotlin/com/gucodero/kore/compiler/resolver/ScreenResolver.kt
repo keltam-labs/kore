@@ -1,0 +1,101 @@
+package com.gucodero.kore.compiler.resolver
+
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.symbol.KSAnnotation
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSType
+import com.gucodero.kore.compiler.KoreNames
+
+internal data class ResolvedScreen(
+    val function: KSFunctionDeclaration,
+    val parameter: String,
+    val viewModel: KSType,
+    val route: KSClassDeclaration,
+    val graph: KSClassDeclaration,
+    val kind: String,
+    val description: String,
+    val payload: IntentPayload,
+)
+
+/** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
+internal object ScreenResolver {
+    const val ANNOTATION = "com.gucodero.kore.KoreScreen"
+    const val MAIN_GRAPH = "com.gucodero.kore.navigation.Main"
+
+    fun resolve(
+        symbol: KSAnnotated,
+        resolver: Resolver,
+        constraints: IntentConstraints,
+        logger: TrackingLogger,
+    ): ResolvedScreen? {
+        val function = symbol as? KSFunctionDeclaration
+        if (function == null || function.findAnnotation("androidx.compose.runtime.Composable") == null) {
+            logger.error("@KoreScreen requiere una función @Composable", symbol)
+            return null
+        }
+        if (function.parentDeclaration != null || function.extensionReceiver != null ||
+            function.typeParameters.isNotEmpty() || !function.isVisibleInModule()
+        ) {
+            logger.error("@KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo", function)
+            return null
+        }
+        val viewModels = function.parameters.map { it to it.type.resolve() }.filter { (_, type) ->
+            (type.declaration.expandedDeclaration() as? KSClassDeclaration)?.isOrExtends(KoreNames.KORE_VIEW_MODEL) == true
+        }
+        val (parameter, viewModel) = viewModels.singleOrNull() ?: run {
+            logger.error("@KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron ${viewModels.size}", function)
+            return null
+        }
+        val model = viewModel.declaration.expandedDeclaration() as KSClassDeclaration
+        if (viewModel.isMarkedNullable || parameter.isVararg || !accessible(model)) {
+            logger.error("El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable", parameter)
+            return null
+        }
+        if (!model.isConcreteClass() || model.findAnnotation(KoreNames.KORE_MODEL) == null) {
+            logger.error("El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel", parameter)
+            return null
+        }
+        function.parameters.filter { it != parameter && !it.hasDefault }.forEach {
+            logger.error("El parámetro ${it.name?.asString()} de @KoreScreen necesita un valor por defecto", it)
+        }
+        val annotation = checkNotNull(function.findAnnotation(ANNOTATION))
+        val route = annotation.classArgument("route")
+        if (route == null || !accessible(route)) {
+            logger.error("La ruta de @KoreScreen debe ser accesible desde el registro generado", function)
+            return null
+        }
+        if (route.findAnnotation("kotlinx.serialization.Serializable") == null) {
+            logger.error("La ruta ${route.displayName()} de @KoreScreen debe ser @Serializable", function)
+            return null
+        }
+        if ((route.classKind != ClassKind.OBJECT && !route.isConcreteClass()) || route.isGenericOrInner()) {
+            logger.error("La ruta ${route.displayName()} de @KoreScreen debe ser una clase concreta sin genéricos o un objeto", function)
+            return null
+        }
+        val graph = annotation.classArgument("graph")
+            ?: resolver.getClassDeclarationByName(resolver.getKSNameFromString(MAIN_GRAPH))
+        if (graph == null || graph.classKind != ClassKind.OBJECT || !accessible(graph)) {
+            logger.error("El grafo de @KoreScreen debe ser un objeto KoreGraph accesible", function)
+            return null
+        }
+        val kind = when (val value = annotation.argument("kind")) {
+            is KSType -> value.declaration.simpleName.asString()
+            is KSDeclaration -> value.simpleName.asString()
+            else -> value?.toString()?.substringAfterLast('.') ?: "Screen"
+        }
+        return ResolvedScreen(
+            function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
+            (annotation.argument("description") as? String).orEmpty(), IntentPayloadResolver(constraints).resolve(route),
+        )
+    }
+
+    private fun accessible(declaration: KSDeclaration): Boolean =
+        generateSequence(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() }
+
+    private fun KSAnnotation.classArgument(name: String): KSClassDeclaration? =
+        (argument(name) as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration
+}

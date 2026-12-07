@@ -26,6 +26,14 @@
         "id": {
           "type": "string"
         },
+        "screens": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/screen" }
+        },
+        "graphs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/graph" }
+        },
         "viewModels": {
           "type": "array",
           "items": {
@@ -72,6 +80,52 @@
         "apis",
         "substates"
       ],
+      "additionalProperties": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto. Los campos sellados serializables describen sus variantes en oneOf, con prefixItems para el nombre serial y el objeto de la variante.",
+      "properties": {
+        "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+        "type": { "const": "object" },
+        "description": { "type": "string" },
+        "properties": { "type": "object" },
+        "required": { "type": "array", "items": { "type": "string" } },
+        "additionalProperties": { "const": false },
+        "$defs": { "type": "object" }
+      },
+      "required": ["$schema", "type", "properties", "required", "additionalProperties"],
+      "additionalProperties": false
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "type": { "type": "string" }
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false
+        },
+        "graph": { "type": "string" },
+        "kind": { "enum": ["Screen", "Dialog", "BottomSheet"] },
+        "description": { "type": "string" },
+        "viewModel": { "type": "string" },
+        "inputSchema": { "$ref": "#/$defs/inputSchema" }
+      },
+      "required": ["route", "graph", "kind", "description", "viewModel", "inputSchema"],
+      "additionalProperties": false
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "guards": { "type": "array", "items": { "type": "string" } },
+        "shell": { "type": "string" }
+      },
+      "required": ["name"],
       "additionalProperties": false
     },
     "viewModel": {
@@ -137,21 +191,7 @@
         "description": {
           "type": "string"
         },
-        "inputSchema": {
-          "type": "object",
-          "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto. Los campos sellados serializables describen sus variantes en oneOf, con prefixItems para el nombre serial y el objeto de la variante.",
-          "properties": {
-            "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
-            "type": { "const": "object" },
-            "description": { "type": "string" },
-            "properties": { "type": "object" },
-            "required": { "type": "array", "items": { "type": "string" } },
-            "additionalProperties": { "const": false },
-            "$defs": { "type": "object" }
-          },
-          "required": ["$schema", "type", "properties", "required", "additionalProperties"],
-          "additionalProperties": false
-        },
+        "inputSchema": { "$ref": "#/$defs/inputSchema" },
         "fields": {
           "type": "array",
           "items": {

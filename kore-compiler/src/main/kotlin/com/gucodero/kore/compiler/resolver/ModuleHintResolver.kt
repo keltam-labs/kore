@@ -5,6 +5,7 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.gucodero.kore.compiler.KoreNames
+import com.gucodero.kore.compiler.model.DestinationHint
 import com.gucodero.kore.compiler.model.KtorfitRequirement
 import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ProvidedInstance
@@ -39,6 +40,10 @@ internal object ModuleHintResolver {
                 RequiredInstance(KtorfitRequirement(api, name.ifEmpty { null }), requiredFrom.getOrElse(index) { id })
             },
             includes = hint.strings("includes"),
+            hasDestinations = hint.argument("hasDestinations") == true,
+            destinations = hint.strings("destinationModules").zip(hint.strings("destinationRoutes"))
+                .zip(hint.strings("destinationTypes")) { (module, route), type -> DestinationHint(module, route, type) },
+            navigationKeys = hint.strings("navigationKeys"),
             hasSpec = hint.argument("hasSpec") == true,
             featureEntry = (hint.argument("featureEntry") as? String)?.ifEmpty { null },
         )

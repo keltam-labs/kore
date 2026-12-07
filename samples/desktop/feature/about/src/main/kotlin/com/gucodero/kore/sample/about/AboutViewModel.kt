@@ -11,11 +11,16 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.loadingResource
+import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.noneResource
 import com.gucodero.kore.sample.network.NOTES_CHANGED
 import com.gucodero.kore.sample.network.StatusApi
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Consulta el estado del servidor y permite reiniciar las notas. */
 @KoreModel
@@ -33,13 +38,25 @@ class AboutViewModel(
         setUiState { copy(status = successResource(text)) }
     }
 
+    @Action(AboutUiIntent.Back::class)
+    fun back(navigator: Navigator) {
+        navigator.back()
+    }
+
+    private var resetJob: Job? = null
+
     @Action(AboutUiIntent.ResetNotes::class)
-    suspend fun resetNotes() {
-        status.reset()
-        AppSignal.send(NOTES_CHANGED)
-        // Un aviso que se cierra solo.
-        AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
-        AboutUiIntent.Initialization.exec()
+    fun resetNotes() {
+        if (resetJob?.isActive == true) return
+        resetJob = viewModelScope.launch {
+            // El usuario puede volver mientras termina el reinicio. Notas recibe la señal incluso al cerrar esta entrada.
+            withContext(NonCancellable) {
+                status.reset()
+                AppSignal.send(NOTES_CHANGED)
+            }
+            AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+            AboutUiIntent.Initialization.exec()
+        }
     }
 }
 
@@ -48,6 +65,7 @@ data class AboutUiState(val status: ResourceState<String> = noneResource()) : Ui
 sealed interface AboutUiIntent : UiIntent {
     data object Initialization : AboutUiIntent
     data object ResetNotes : AboutUiIntent
+    data object Back : AboutUiIntent
 }
 
 internal sealed interface AboutUiSubstate : UiSubstate {

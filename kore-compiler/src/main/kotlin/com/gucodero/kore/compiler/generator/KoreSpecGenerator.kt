@@ -1,28 +1,56 @@
 package com.gucodero.kore.compiler.generator
 
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.gucodero.kore.compiler.model.ModuleHint
+import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.LIST
+import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.MAP
+import com.squareup.kotlinpoet.MemberName
+import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 import kotlinx.serialization.json.JsonObject
 
-/** Escribe el JSON del módulo y las referencias transitivas, sin serialización en el código generado. */
+/** Escribe el JSON del módulo y las referencias a los fragmentos transitivos. */
 internal object KoreSpecGenerator {
     private const val PREFIX = "{\"schemaVersion\":2,\"modules\":["
     private const val SUFFIX = "]}"
 
-    fun generate(hint: ModuleHint, local: JsonObject, included: List<ModuleHint>): FileSpec {
+    fun generate(
+        hint: ModuleHint,
+        local: JsonObject,
+        included: List<ModuleHint>,
+        graphs: List<KSClassDeclaration>,
+        navigationKeys: List<KSClassDeclaration>,
+        hasLocalDestinations: Boolean,
+    ): FileSpec {
         val dependencies = included.filter { it.hasSpec }
         val type = TypeSpec.objectBuilder(hint.specType)
             .addProperty(PropertySpec.builder("localJson", STRING)
                 .addModifiers(KModifier.PRIVATE)
-                .initializer(jsonLiteral(local.toString()))
+                .delegate(CodeBlock.builder().beginControlFlow("lazy").apply {
+                    val raw = jsonLiteral(local.toString())
+                    if (graphs.isEmpty()) addStatement("%L", raw) else {
+                        add("%M(%L, mapOf(\n", MemberName("com.gucodero.kore.navigation", "koreGraphSpec"), raw)
+                        indent()
+                        graphs.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
+                            addStatement("%S to %T,", it.canonicalName, it)
+                        }
+                        unindent().add("), mapOf(\n")
+                        indent()
+                        navigationKeys.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
+                            addStatement("%T::class to %S,", it, it.canonicalName)
+                        }
+                        unindent().add("))\n")
+                    }
+                }.endControlFlow().build())
                 .build())
             .addProperty(PropertySpec.builder("json", STRING)
                 .addKdoc("Kore spec de este módulo en JSON, con su versión de esquema.")
@@ -41,6 +69,9 @@ internal object KoreSpecGenerator {
                     .endControlFlow()
                     .build())
                 .build())
+            .apply {
+                if (hint.hasDestinations) addProperty(destinationProviders(hint, included, hasLocalDestinations))
+            }
             .build()
         return FileSpec.builder(hint.specType)
             .addFileComment(GENERATED_FILE_COMMENT)
@@ -48,7 +79,31 @@ internal object KoreSpecGenerator {
             .build()
     }
 
-    fun appJson(hint: ModuleHint): CodeBlock = CodeBlock.of(
+    private fun destinationProviders(
+        hint: ModuleHint,
+        included: List<ModuleHint>,
+        hasLocalDestinations: Boolean,
+    ): PropertySpec = PropertySpec.builder(
+        "moduleDestinationProviders",
+        MAP.parameterizedBy(STRING, LambdaTypeName.get(returnType = LIST.parameterizedBy(ANY))),
+    ).addKdoc("Proveedores por módulo, transitivos incluso en capas sin kore-navigation.")
+        .delegate(CodeBlock.builder()
+            .beginControlFlow("lazy")
+            .beginControlFlow("buildMap")
+            .apply {
+                included.filter { it.hasDestinations }.forEach {
+                    addStatement("putAll(%T.moduleDestinationProviders)", it.specType)
+                }
+                if (hasLocalDestinations) addStatement("put(%S) { %T.destinations }", hint.id, hint.destinationType)
+            }
+            .endControlFlow()
+            .endControlFlow()
+            .build())
+        .build()
+
+    fun appJson(hint: ModuleHint, navigationAvailable: Boolean): CodeBlock = if (navigationAvailable) CodeBlock.of(
+        "%M(%T.moduleSpecs)", MemberName("com.gucodero.kore.navigation", "koreAppSpec"), hint.specType,
+    ) else CodeBlock.of(
         "%T.moduleSpecs.entries.sortedBy { it.key }.joinToString(prefix = %S, postfix = %S) { it.value }",
         hint.specType, PREFIX, SUFFIX,
     )

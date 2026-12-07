@@ -12,8 +12,14 @@ internal data class ModuleHint(
     val includes: List<String>,
     val featureEntry: String? = null,
     val hasSpec: Boolean = false,
+    val hasDestinations: Boolean = false,
+    val destinations: List<DestinationHint> = emptyList(),
+    val navigationKeys: List<String> = emptyList(),
 ) {
     val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
+
+    val destinationType: ClassName
+        get() = ClassName(type.packageName, "KoreDestinations_" + type.simpleName.removePrefix("KoreModule_"))
 
     companion object {
         /**
@@ -38,3 +44,5 @@ internal data class ModuleHint(
 }
 
 internal data class RequiredInstance(val requirement: KtorfitRequirement, val origin: String?)
+
+internal data class DestinationHint(val module: String, val route: String, val serialName: String)

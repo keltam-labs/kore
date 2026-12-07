@@ -1,20 +1,26 @@
 package com.gucodero.kore.compiler
 
+import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.isDefault
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
+import com.gucodero.kore.compiler.generator.DestinationGenerator
 import com.gucodero.kore.compiler.generator.DispatchGenerator
 import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.KoreSpecGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
+import com.gucodero.kore.compiler.model.DestinationHint
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitManifestSpec
@@ -36,11 +42,14 @@ import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
 import com.gucodero.kore.compiler.resolver.ResolvedEntryPoint
 import com.gucodero.kore.compiler.resolver.ResolvedKtorfitInstance
+import com.gucodero.kore.compiler.resolver.ScreenResolver
 import com.gucodero.kore.compiler.resolver.TrackingLogger
 import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
 import com.gucodero.kore.compiler.resolver.findAnnotation
 import com.gucodero.kore.compiler.resolver.hasKoinViewModel
+import com.gucodero.kore.compiler.resolver.isOrExtends
+import com.gucodero.kore.compiler.resolver.isVisibleInModule
 import com.gucodero.kore.compiler.resolver.preferActualDeclarations
 import com.gucodero.kore.compiler.resolver.registrationAnnotations
 import com.gucodero.kore.compiler.resolver.reportRegistrationConflicts
@@ -67,6 +76,7 @@ internal class KoreProcessor(
         val entryPointInvalid = logger.hasErrors
         val entry = entryPoint?.spec
         val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
+        val screenDeclarations = resolver.getSymbolsWithAnnotation(ScreenResolver.ANNOTATION).toList().preferActualDeclarations()
         val useCaseDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.USE_CASE).filterIsInstance<KSClassDeclaration>().toList()
         val repositoryDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.REPOSITORY).filterIsInstance<KSClassDeclaration>().toList()
         val definitionDeclarations = (resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
@@ -110,6 +120,12 @@ internal class KoreProcessor(
                 ViewModelResolver.resolve(declaration, resolver, logger)
             }
         }
+        viewModels.forEach { model ->
+            val annotation = model.declaration.findAnnotation(KoreNames.KORE_MODEL)
+            if (annotation?.arguments.orEmpty().any { it.name?.asString() == "description" && !it.isDefault() }) {
+                logger.warn("[Kore] KoreModel.description está obsoleto. Usa @KoreScreen(description = …).", annotation)
+            }
+        }
         val instances = KtorfitResolver.instances(annotated, resolver, logger)
         val apis = KtorfitResolver.apis(annotated, logger)
         val registrations = apis.map { RegistrationKey(it.spec.api.canonicalName) to it.declaration } +
@@ -142,7 +158,7 @@ internal class KoreProcessor(
         }
         val id = options["kore.moduleId"] ?: entry?.entry?.canonicalName ?: appPackage?.takeIf { isApp }
         val koreDeclaration = annotated.firstOrNull() ?: actionFunctions.firstOrNull()
-            ?: resolver.getSymbolsWithAnnotation(KoreNames.API).firstOrNull()
+            ?: screenDeclarations.firstOrNull() ?: resolver.getSymbolsWithAnnotation(KoreNames.API).firstOrNull()
         if (id == null && !entryPointInvalid && !isApp && koreDeclaration != null) {
             logger.error(
                 "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
@@ -172,7 +188,17 @@ internal class KoreProcessor(
         val node = entryPoint?.declaration
         if (!isApp) report(KtorfitWiring.checkFeature(provided), node, instances, apis)
         val constraints = IntentConstraints(logger, resolver).also { it.validateLocal(resolver) }
+        val navigationAvailable = resolver.getClassDeclarationByName(
+            resolver.getKSNameFromString(DestinationGenerator.registry.canonicalName),
+        ) != null
+        if (!navigationAvailable && screenDeclarations.isNotEmpty()) {
+            logger.warn("[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.", screenDeclarations.first())
+        }
+        val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }
         if (logger.hasErrors || id == null) return emptyList()
+        val localDestinations = screens.map {
+            DestinationHint(id, it.route.qualifiedName!!.asString(), it.payload.serialName)
+        }
 
         val type = ModuleHint.typeOf(id)
         val visibleHints = ModuleHintResolver.discover(resolver)
@@ -180,15 +206,6 @@ internal class KoreProcessor(
         if (logger.hasErrors) return emptyList()
 
         val included = if (explicitApp == null) discover(visibleHints, node) else emptyList()
-        val hint = ModuleHint(
-            id = id,
-            type = type,
-            hasSpec = true,
-            featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
-            provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
-            required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
-            includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
-        )
         val explicitHints = mutableListOf<ModuleHint>()
         if (explicitApp != null) {
             val resolvedApp = requireNotNull(entryPoint)
@@ -217,6 +234,36 @@ internal class KoreProcessor(
 
         if (logger.hasErrors) return emptyList()
 
+        val dependenciesWithSpec = included + explicitHints
+        val destinations = localDestinations + dependenciesWithSpec.flatMap { it.destinations }.distinct()
+        reportDestinationDuplicates(if (isApp) destinations else localDestinations, node)
+        if (logger.hasErrors) return emptyList()
+
+        val hasLocalDestinations = navigationAvailable && screens.isNotEmpty()
+        val localKeys = localClasses.preferActualDeclarations().filter { declaration ->
+            declaration.classKind == ClassKind.OBJECT && declaration.qualifiedName != null &&
+                generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() } &&
+                (declaration.isOrExtends("com.gucodero.kore.navigation.KoreGuardKey") ||
+                    declaration.isOrExtends("com.gucodero.kore.navigation.KoreShellKey"))
+        }
+        val exportedKeys = localKeys.filter { declaration ->
+            generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all {
+                it.getVisibility() == Visibility.PUBLIC
+            }
+        }.map { it.qualifiedName!!.asString() }
+        val dependencyKeys = visibleHints.flatMap { it.navigationKeys }.distinct()
+        val hint = ModuleHint(
+            id = id,
+            type = type,
+            hasSpec = true,
+            navigationKeys = (exportedKeys + dependencyKeys).distinct().sorted(),
+            hasDestinations = hasLocalDestinations || dependenciesWithSpec.any { it.hasDestinations },
+            destinations = destinations.distinct(),
+            featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
+            provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
+            required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
+            includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
+        )
         val payloads = viewModels.associateWith { KoreSpecResolver.payloads(it, constraints) }
         if (logger.hasErrors) return emptyList()
 
@@ -239,6 +286,7 @@ internal class KoreProcessor(
         val dependencies = Dependencies(aggregating = true, *sources.toTypedArray())
         KoinModuleGenerator.generate(
             hint = hint,
+            registerDestinations = isApp && navigationAvailable,
             included = included,
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
@@ -250,17 +298,30 @@ internal class KoreProcessor(
         ).writeTo(codeGenerator, dependencies)
         KoreSpecGenerator.generate(
             hint,
-            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads),
-            included + explicitHints,
+            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads, screens),
+            dependenciesWithSpec,
+            if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
+            localKeys + if (hasLocalDestinations) dependencyKeys.mapNotNull {
+                resolver.getClassDeclarationByName(resolver.getKSNameFromString(it))
+            } else emptyList(),
+            hasLocalDestinations,
         ).writeTo(codeGenerator, Dependencies.ALL_FILES)
+        if (hasLocalDestinations) {
+            DestinationGenerator.generate(hint, screens)
+                .writeTo(codeGenerator, Dependencies.ALL_FILES)
+        }
         if (entry != null || isApp) {
-            KoinModuleGenerator.export(entry, appPackage, hint, included, generateStart = startOption != "false")
-                .writeTo(codeGenerator, dependencies)
+            KoinModuleGenerator.export(
+                entry, appPackage, hint, included, generateStart = startOption != "false",
+                navigationAvailable = navigationAvailable,
+            ).writeTo(codeGenerator, dependencies)
         }
         if (entry is EntryPointSpec.App && appOption == "true" && startOption == "false" && appPackage != null) {
             // La entrada anotada conserva su extensión y comparte la lista con el arranque del plugin.
-            KoinModuleGenerator.export(null, appPackage, hint, included, generateStart = false, legacyApp = entry)
-                .writeTo(codeGenerator, dependencies)
+            KoinModuleGenerator.export(
+                null, appPackage, hint, included, generateStart = false,
+                navigationAvailable = navigationAvailable, legacyApp = entry,
+            ).writeTo(codeGenerator, dependencies)
         }
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +
@@ -271,6 +332,17 @@ internal class KoreProcessor(
         }
 
         return emptyList()
+    }
+
+    private fun reportDestinationDuplicates(destinations: List<DestinationHint>, node: KSNode?) {
+        val routes = destinations.groupBy { it.route }
+        routes.filterValues { it.size > 1 }.forEach { (route, matches) ->
+            logger.error("La ruta $route se registra más de una vez: ${matches.joinToString { it.module }}", node)
+        }
+        destinations.groupBy { it.serialName }.filterValues { matches -> matches.distinctBy { it.route }.size > 1 }
+            .forEach { (type, matches) ->
+                logger.error("El nombre serial de ruta '$type' es ambiguo: ${matches.joinToString { it.route }}", node)
+            }
     }
 
     private fun reportHintConflicts(hints: List<ModuleHint>, id: String, type: ClassName, node: KSNode?) {
