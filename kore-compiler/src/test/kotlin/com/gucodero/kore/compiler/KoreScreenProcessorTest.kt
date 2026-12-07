@@ -42,6 +42,14 @@ class KoreScreenProcessorTest {
                 object Sesion : KoreGuardKey
                 object Marco : KoreShellKey
             }
+            @KoreGuard(Sesion::class)
+            class GuardPrincipal : Guard {
+                override suspend fun check(route: Any): GuardResult = GuardResult.Allow
+            }
+            @KoreGuard(Otro.Sesion::class)
+            class OtroGuard : Guard {
+                override suspend fun check(route: Any): GuardResult = GuardResult.Allow
+            }
             @KoreShell(Marco::class)
             @Composable fun marco(content: @Composable () -> Unit, title: String = "") { content() }
             @KoreShell(Otro.Marco::class)
@@ -72,6 +80,7 @@ class KoreScreenProcessorTest {
                         fragment.destinations,
                         fragment.bindings.filterIsInstance<KoreShellEntry>(),
                         fragment.bindings.filterIsInstance<KoreTransitionEntry>(),
+                        fragment.bindings.filterIsInstance<KoreGuardEntry>(),
                     )
                     check(registry.destinations.single { it.route == Respaldo::class }.shell == null)
                     check(registry.resolveRoute("demo.Ruta", "{}") == KoreNavigationResult.Navigated(Ruta()))
@@ -193,6 +202,10 @@ class KoreScreenProcessorTest {
     fun `reúne destinos directos e indirectos y mantiene la descripción de la pantalla`() {
         val base = module("base", source("base", """
             object Sesion : KoreGuardKey
+            @KoreGuard(Sesion::class)
+            class SesionGuard : Guard {
+                override suspend fun check(route: Any): GuardResult = GuardResult.Allow
+            }
             object Marco : KoreShellKey
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             @KoreModel(description = "Descripción del modelo")
@@ -360,6 +373,83 @@ class KoreScreenProcessorTest {
         val app = module("app", source("app", ""), listOf(first.outputDirectory, second.outputDirectory) + classpath, app = true)
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "rutas.Marco tiene más de una implementación")
+    }
+
+    @Test
+    fun `la app rechaza un Guarded sin implementación`() {
+        val feature = module("feature", source("feature", """
+            object Sesion : KoreGuardKey
+            @Guarded(Sesion::class)
+            @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+        """))
+        val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
+        assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
+        assertContains(app.messages, "Falta la implementación de la clave de navegación feature.Sesion")
+    }
+
+    @Test
+    fun `KSP rechaza la misma clave Guarded dos veces en una pantalla`() = errorEnPantalla(
+        "@Guarded repite la clave demo.Sesion", """
+        object Sesion : KoreGuardKey
+        @Guarded(Sesion::class)
+        @Guarded(Sesion::class)
+        @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+    """)
+
+    @Test
+    fun `la app rechaza guards duplicados entre módulos`() {
+        val routes = module("rutas", source("rutas", "object Sesion : KoreGuardKey"))
+        val classpath = listOf(routes.outputDirectory)
+        fun guard(id: String) = module(id, source(id, """
+            @KoreGuard(rutas.Sesion::class)
+            class SesionGuard : Guard {
+                override suspend fun check(route: Any): GuardResult = GuardResult.Allow
+            }
+        """), classpath)
+        val app = module("app", source("app", ""), classpath + listOf(
+            guard("primero").outputDirectory, guard("segundo").outputDirectory,
+        ), app = true)
+        assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
+        assertContains(app.messages, "rutas.Sesion tiene más de una implementación")
+    }
+
+    @Test
+    fun `KoreGuard requiere implementar Guard`() = errorEnPantalla("@KoreGuard requiere una clase que implemente Guard", """
+        object Sesion : KoreGuardKey
+        @KoreGuard(Sesion::class) class Invalido
+    """)
+
+    @Test
+    fun `el spec conserva el orden de guards de grafo y anotaciones repetidas`() {
+        val result = module("pantallas", source("demo", """
+            object Primero : KoreGuardKey
+            object Segundo : KoreGuardKey
+            object Tercero : KoreGuardKey
+            object Grafo : KoreGraph(guards = listOf(Primero))
+
+            @KoreGuard(Primero::class)
+            class Implementacion : Guard {
+                override suspend fun check(route: Any): GuardResult = GuardResult.Allow
+            }
+
+            @Guarded(Segundo::class)
+            @Guarded(Primero::class)
+            @Guarded(Tercero::class)
+            @KoreScreen(route = Ruta::class, graph = Grafo::class)
+            @Composable fun inicio(model: Modelo) {}
+
+            object Probe {
+                fun run(): String = com.gucodero.kore.generated.KoreSpec_pantallas.json
+            }
+        """))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val spec = Json.parseToJsonElement(result.run("demo.Probe")).jsonObject
+        val fragment = spec.getValue("modules").jsonArray.single().jsonObject
+        val screen = fragment.getValue("screens").jsonArray.single().jsonObject
+        assertEquals(listOf("demo.Primero", "demo.Segundo", "demo.Tercero"),
+            screen.getValue("guards").jsonArray.map { it.jsonPrimitive.content })
+        val guard = fragment.getValue("guards").jsonArray.single().jsonObject
+        assertEquals("demo.Implementacion", guard.getValue("implementation").jsonPrimitive.content)
     }
 
     private fun errorEnPantalla(message: String, extra: String) {

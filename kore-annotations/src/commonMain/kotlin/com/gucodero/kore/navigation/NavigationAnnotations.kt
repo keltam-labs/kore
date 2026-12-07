@@ -26,3 +26,14 @@ public annotation class KoreShell(val key: KClass<out KoreShellKey>)
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)
 public annotation class KoreTransition(val key: KClass<out KoreTransitionKey>)
+
+/** Agrega un guard después de los guards del grafo. */
+@Repeatable
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.SOURCE)
+public annotation class Guarded(val key: KClass<out KoreGuardKey>)
+
+/** Registra en Koin la implementación de una clave de guard. */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.SOURCE)
+public annotation class KoreGuard(val key: KClass<out KoreGuardKey>)

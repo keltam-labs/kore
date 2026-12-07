@@ -51,9 +51,18 @@ internal object KoreSpecResolver {
                     put("kind", screen.kind)
                     screen.shell?.let { put("shell", checkNotNull(it.qualifiedName).asString()) }
                     screen.transition?.let { put("transition", checkNotNull(it.qualifiedName).asString()) }
+                    putJsonArray("guards") { screen.guards.forEach { add(it.displayName()) } }
                     put("description", screen.description)
                     put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
                     put("inputSchema", screen.payload.schema())
+                })
+            }
+        }
+        if (navigationBindings.any { it.guard != null }) putJsonArray("guards") {
+            navigationBindings.filter { it.guard != null }.sortedBy { it.key.displayName() }.forEach {
+                add(buildJsonObject {
+                    put("key", it.key.displayName())
+                    put("implementation", it.implementation.displayName())
                 })
             }
         }

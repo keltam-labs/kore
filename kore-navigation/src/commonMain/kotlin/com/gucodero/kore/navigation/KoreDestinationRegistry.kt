@@ -1,11 +1,16 @@
 package com.gucodero.kore.navigation
 
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreIntentViolation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
 
@@ -19,15 +24,22 @@ public class KoreDestination(
     public val description: String,
     public val viewModel: KClass<*>,
     internal val decode: (String) -> KoreNavigationResult,
-    internal val install: NavGraphBuilder.(NavController, NavTransition?) -> Unit,
+    internal val install: NavGraphBuilder.(NavController, NavTransition?, KoreDestinationRegistry) -> Unit,
     public val shell: KClass<out KoreShellKey>? = graph.shell?.let { it::class },
     public val transition: KClass<out KoreTransitionKey>? = null,
-)
+    screenGuards: List<KClass<out KoreGuardKey>> = emptyList(),
+    internal val readRoute: ((NavBackStackEntry) -> Any)? = null,
+) {
+    public val guards: List<KClass<out KoreGuardKey>> = (graph.guards.map { it::class } + screenGuards).distinct()
+}
 
-/** Resultado de resolver una ruta por su nombre serial y sus argumentos JSON. */
+/** Resultado de resolver o abrir una ruta por su nombre serial y sus argumentos JSON. */
 public sealed interface KoreNavigationResult {
     public data class Navigated(public val route: Any) : KoreNavigationResult
     public data object UnknownRoute : KoreNavigationResult
+    /** Otra orden o el sistema cambiaron el host antes de que se pudiera aplicar esta orden. */
+    public data object Cancelled : KoreNavigationResult
+    public data class Failed(public val error: Throwable) : KoreNavigationResult
     public data class InvalidArguments(public val violations: List<KoreIntentViolation>) : KoreNavigationResult
 }
 
@@ -36,7 +48,36 @@ public class KoreDestinationRegistry(
     destinations: List<KoreDestination>,
     shells: List<KoreShellEntry> = emptyList(),
     transitions: List<KoreTransitionEntry> = emptyList(),
+    guards: List<KoreGuardEntry> = emptyList(),
 ) {
+    private val standaloneRouters = mutableMapOf<NavController, StandaloneRouter>()
+
+    private class StandaloneRouter(val scope: CoroutineScope, val router: KoreHostRouter) {
+        var users = 0
+    }
+
+    internal fun attachStandalone(
+        controller: NavController,
+        context: CoroutineContext,
+        isCompact: () -> Boolean,
+    ): Pair<KoreHostRouter, () -> Unit> {
+        val standalone = standaloneRouters.getOrPut(controller) {
+            val scope = CoroutineScope(context.minusKey(Job))
+            StandaloneRouter(scope, KoreHostRouter(this, scope, isCompact))
+        }
+        standalone.users++
+        val unobserve = standalone.router.observe(controller)
+        return standalone.router to {
+            unobserve()
+            standalone.users--
+            if (standalone.users == 0) {
+                standaloneRouters.remove(controller)
+                standalone.scope.cancel()
+            }
+        }
+    }
+
+    internal val guardsByKey = guards.associateBy { it.key }
     internal val shellsByKey = shells.associateBy { it.key }
     private val transitionsByKey = builtinTransitions + transitions.associate { it.key to it.transition }
     /** Inventario de destinos, en el orden en que los reúne la app. */
@@ -59,6 +100,19 @@ public class KoreDestinationRegistry(
         } else null
 
     init {
+        require(guardsByKey.size == guards.size) { "Hay implementaciones de guard duplicadas" }
+        graphs.forEach { graph ->
+            graph.guards.forEach { key ->
+                require(key::class in guardsByKey) {
+                    "El grafo ${graph::class} requiere el guard ${key::class}, que no tiene implementación"
+                }
+            }
+        }
+        this.destinations.forEach { destination ->
+            destination.guards.forEach { key ->
+                require(key in guardsByKey) { "La ruta ${destination.name} requiere el guard $key, que no tiene implementación" }
+            }
+        }
         require(shellsByKey.size == shells.size) { "Hay implementaciones de Shell duplicadas" }
         require(transitionsByKey.size == transitions.size + builtinTransitions.size) {
             "Hay implementaciones de transición duplicadas"

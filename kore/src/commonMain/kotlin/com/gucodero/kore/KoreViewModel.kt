@@ -199,6 +199,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private class IntentBinding<I : UiIntent>(
         val dispatcher: suspend (I) -> Unit,
         val decoder: KoreIntentDecoder<I>?,
+        val acceptsResult: (Any) -> Boolean,
     )
 
     /**
@@ -237,9 +238,29 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     /** Conecta en una sola operación el decodificador y el despacho que genera Kore. */
     @KoreInternalApi
     public fun bindKoreIntents(decoder: KoreIntentDecoder<I>?, dispatcher: suspend (I) -> Unit) {
-        check(koreIntentBinding.complete(IntentBinding(dispatcher, decoder))) {
+        bindKoreIntents(decoder, { false }, dispatcher)
+    }
+
+    /** Conecta también la comprobación generada para resultados de navegación. */
+    @KoreInternalApi
+    public fun bindKoreIntents(
+        decoder: KoreIntentDecoder<I>?,
+        acceptsResult: (Any) -> Boolean,
+        dispatcher: suspend (I) -> Unit,
+    ) {
+        check(koreIntentBinding.complete(IntentBinding(dispatcher, decoder, acceptsResult))) {
             "Kore ya conectó los intents de ${this::class.simpleName}"
         }
+    }
+
+    /** Comprueba el contrato generado antes de enviar un resultado por la cola de intents. */
+    @KoreInternalApi
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    public fun enqueueKoreResult(result: Any): Boolean {
+        if (!koreIntentBinding.isCompleted || !koreIntentBinding.getCompleted().acceptsResult(result)) return false
+        @Suppress("UNCHECKED_CAST")
+        execUiIntent(result as I)
+        return true
     }
 
     override fun I.exec(): Unit = execUiIntent(this)

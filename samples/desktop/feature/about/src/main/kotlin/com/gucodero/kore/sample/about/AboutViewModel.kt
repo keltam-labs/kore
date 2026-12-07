@@ -49,6 +49,16 @@ class AboutViewModel(
         nav.navigate(ServerInfoRoute)
     }
 
+    @Action(AboutUiIntent.ConfirmServerInfo::class, returnsResult = [AboutUiIntent.ServerInfoRead::class])
+    fun confirmServerInfo(nav: Navigator) {
+        nav.back(result = AboutUiIntent.ServerInfoRead("Detalles del servidor leídos"))
+    }
+
+    @Action(AboutUiIntent.ServerInfoRead::class)
+    fun showServerInfoResult(intent: AboutUiIntent.ServerInfoRead) {
+        setUiState { copy(serverInfo = intent.message) }
+    }
+
     private var resetJob: Job? = null
 
     @Action(AboutUiIntent.ResetNotes::class)
@@ -66,13 +76,18 @@ class AboutViewModel(
     }
 }
 
-data class AboutUiState(val status: ResourceState<String> = noneResource()) : UiState
+data class AboutUiState(
+    val status: ResourceState<String> = noneResource(),
+    val serverInfo: String? = null,
+) : UiState
 
 sealed interface AboutUiIntent : UiIntent {
     data object Initialization : AboutUiIntent
     data object ResetNotes : AboutUiIntent
     data object Back : AboutUiIntent
     data object OpenServerInfo : AboutUiIntent
+    data object ConfirmServerInfo : AboutUiIntent
+    data class ServerInfoRead(val message: String) : AboutUiIntent
 }
 
 internal sealed interface AboutUiSubstate : UiSubstate {

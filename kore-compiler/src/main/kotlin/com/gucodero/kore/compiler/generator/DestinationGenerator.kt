@@ -29,6 +29,8 @@ internal object DestinationGenerator {
     private val install = MemberName(NAVIGATION, "koreDestination")
     private val list = LIST.parameterizedBy(destination)
     private val shell = ClassName(NAVIGATION, "KoreShellEntry")
+    private val guard = ClassName(NAVIGATION, "KoreGuardEntry")
+    private val koin = ClassName("org.koin.mp", "KoinPlatform")
     private val transition = ClassName(NAVIGATION, "KoreTransitionEntry")
 
     fun generate(
@@ -72,7 +74,9 @@ internal object DestinationGenerator {
                             bindings.forEach { binding ->
                                 val key = binding.key.toClassName()
                                 val implementation = binding.implementation
-                                if (implementation is KSClassDeclaration) {
+                                if (binding.guard != null) {
+                                    addStatement("%T(%T::class) { %T.getKoin().get<%T>() },", guard, key, koin, binding.guard.type)
+                                } else if (implementation is KSClassDeclaration) {
                                     addStatement("%T(%T::class, %T),", transition, key, implementation.toClassName())
                                 } else {
                                     val function = MemberName(implementation.packageName.asString(), implementation.simpleName.asString())
@@ -92,8 +96,8 @@ internal object DestinationGenerator {
         CodeBlock.of("%T(emptyList())", registry)
     } else CodeBlock.of(
         "%T.moduleDestinationProviders.entries.sortedBy { it.key }.flatMap { it.value() }.let { entries -> " +
-            "%T(entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>()) }",
-        hint.specType, registry, destination, shell, transition,
+            "%T(entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>()) }",
+        hint.specType, registry, destination, shell, transition, guard,
     )
 
     private fun entry(screen: ResolvedScreen, validator: IntentValidationGenerator): CodeBlock =
@@ -114,6 +118,12 @@ internal object DestinationGenerator {
             if (screen.noShell) addStatement("shell = null,")
             screen.shell?.let { addStatement("shell = %T::class,", it.toClassName()) }
             screen.transition?.let { addStatement("transition = %T::class,", it.toClassName()) }
+            if (screen.guards.isNotEmpty()) {
+                add("screenGuards = listOf(")
+                screen.guards.forEach { add("%T::class, ", it.toClassName()) }
+                add("),\n")
+            }
+            addStatement("readRoute = { %M<%T>(it) },", MemberName(NAVIGATION, "koreEntryRoute"), route)
             add("decode = decode@{ json ->\n").indent()
             addStatement("val fields = routeJson.parseToJsonElement(json)")
             addStatement("val route = routeJson.decodeFromJsonElement(%T.serializer(), fields)", route)
@@ -123,8 +133,8 @@ internal object DestinationGenerator {
             }
             addStatement("%T.Navigated(route)", result)
             unindent().add("},\n")
-            add("install = { controller, transition ->\n").indent()
-            addStatement("%M<%T, %T>(%T.%N, controller, transition) { %M(%N = it) }",
+            add("install = { controller, transition, registry ->\n").indent()
+            addStatement("%M<%T, %T>(%T.%N, controller, transition, registry) { %M(%N = it) }",
                 install, route, model, kind, screen.kind, function, screen.parameter)
             unindent().add("},\n")
             unindent().add("),\n")

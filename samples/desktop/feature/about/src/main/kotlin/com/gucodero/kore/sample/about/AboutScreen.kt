@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.KoreScreen
+import com.gucodero.kore.navigation.Guarded
+import com.gucodero.kore.sample.notes.ServerAvailable
 import com.gucodero.kore.sample.notes.NotesGraph
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.compose.OnInit
@@ -38,6 +40,7 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
                 else -> "Consultando el servidor…"
             },
         )
+        state.serverInfo?.let { Text(it) }
         TextButton(onClick = { execUiIntent(AboutUiIntent.OpenServerInfo) }) { Text("Detalles del servidor") }
         Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) { Text("Reiniciar las notas") }
         UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
@@ -46,12 +49,14 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
     }
 }
 
+@Guarded(ServerAvailable::class)
 @KoreScreen(route = ServerInfoRoute::class, graph = NotesGraph::class, description = "Explica el servidor del ejemplo de escritorio.")
 @Composable
 internal fun ServerInfoScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Servidor del ejemplo", style = MaterialTheme.typography.headlineSmall)
         Text("El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
+        Button(onClick = { execUiIntent(AboutUiIntent.ConfirmServerInfo) }) { Text("Marcar como leído") }
         TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) { Text("← Volver") }
     }
 }

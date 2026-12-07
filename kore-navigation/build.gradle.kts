@@ -15,6 +15,12 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             implementation(libs.compose.foundation)
         }
+        val jsMain by getting {
+            dependencies { implementation(libs.kotlinx.browser) }
+        }
+        val wasmJsMain by getting {
+            dependencies { implementation(libs.kotlinx.browser) }
+        }
         val desktopTest by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)

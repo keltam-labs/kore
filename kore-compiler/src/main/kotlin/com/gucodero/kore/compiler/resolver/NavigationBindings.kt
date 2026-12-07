@@ -13,6 +13,8 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 import com.gucodero.kore.compiler.model.NavigationBindingHint
+import com.gucodero.kore.compiler.model.DefinitionSpec
+import com.squareup.kotlinpoet.ksp.toClassName
 
 internal const val NAVIGATION_PACKAGE = "com.gucodero.kore.navigation"
 
@@ -23,7 +25,7 @@ internal fun KSClassDeclaration.isAccessibleNavigationKey(): Boolean =
     classKind == ClassKind.OBJECT && qualifiedName != null &&
         generateSequence<KSDeclaration>(this) { it.parentDeclaration }.all { it.isVisibleInModule() }
 
-internal data class ResolvedNavigationBinding(val key: KSClassDeclaration, val implementation: KSDeclaration) {
+internal data class ResolvedNavigationBinding(val key: KSClassDeclaration, val implementation: KSDeclaration, val guard: DefinitionSpec? = null) {
     fun hint(module: String) = NavigationBindingHint(key.displayName(), implementation.displayName(), module)
 }
 
@@ -32,7 +34,7 @@ internal object NavigationBindings {
     private val builtins = listOf("Fade", "SlideHorizontal", "SlideVertical", "None").map { "$NAVIGATION_PACKAGE.$it" }
 
     fun resolve(resolver: Resolver, logger: TrackingLogger): List<ResolvedNavigationBinding> =
-        listOf("KoreShell", "KoreTransition").flatMap { annotation ->
+        listOf("KoreShell", "KoreTransition", "KoreGuard").flatMap { annotation ->
             val name = "$NAVIGATION_PACKAGE.$annotation"
             resolver.getSymbolsWithAnnotation(name).toList().preferActualDeclarations().mapNotNull { symbol ->
                 val declaration = symbol as? KSDeclaration ?: return@mapNotNull null
@@ -40,6 +42,17 @@ internal object NavigationBindings {
                 if (key == null || !key.isAccessibleNavigationKey()) {
                     logger.error("@$annotation necesita una clave de navegación accesible declarada como objeto", symbol)
                     return@mapNotNull null
+                }
+                if (annotation == "KoreGuard") {
+                    val guard = declaration as? KSClassDeclaration
+                    if (guard == null || !guard.isOrExtends("$NAVIGATION_PACKAGE.Guard")) {
+                        logger.error("@KoreGuard requiere una clase que implemente Guard", symbol)
+                        return@mapNotNull null
+                    }
+                    val params = guard.constructorParams("@KoreGuard", logger) ?: return@mapNotNull null
+                    val type = guard.toClassName()
+                    val definition = DefinitionSpec(DefinitionSpec.Kind.SINGLE, type, DefinitionSpec.Creation.Constructor(type), params)
+                    return@mapNotNull ResolvedNavigationBinding(key, guard, definition)
                 }
                 val valid = if (annotation == "KoreShell") {
                     val function = declaration as? KSFunctionDeclaration

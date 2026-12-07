@@ -22,6 +22,7 @@ internal data class ResolvedScreen(
     val shell: KSClassDeclaration?,
     val noShell: Boolean,
     val transition: KSClassDeclaration?,
+    val guards: List<KSClassDeclaration>,
 )
 
 /** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
@@ -100,10 +101,22 @@ internal object ScreenResolver {
         if (noShell && function.findAnnotation("$NAVIGATION_PACKAGE.InShell") != null) {
             logger.error("@InShell y @NoShell no se pueden usar en la misma pantalla", function)
         }
+        val guards = function.annotations.filter {
+            it.annotationType.resolve().declaration.qualifiedName?.asString() == "$NAVIGATION_PACKAGE.Guarded"
+        }.mapNotNull { guarded ->
+            val key = guarded.navigationKey()
+            if (key == null || !key.isAccessibleNavigationKey()) {
+                logger.error("@Guarded necesita una clave de guard accesible declarada como objeto", function)
+                null
+            } else key
+        }.toList()
+        guards.groupBy { it.qualifiedName?.asString() }.filterValues { it.size > 1 }.keys.forEach {
+            logger.error("@Guarded repite la clave $it en la misma pantalla", function)
+        }
         return ResolvedScreen(
             function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
             (annotation.argument("description") as? String).orEmpty(), IntentPayloadResolver(constraints).resolve(route),
-            shell, noShell, transition,
+            shell, noShell, transition, guards,
         )
     }
 
