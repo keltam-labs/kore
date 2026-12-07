@@ -20,7 +20,7 @@ public val koreModules: List<Module>
  * Kore spec en JSON de la app y los módulos que carga.
  */
 public val koreSpec: String
-  get() = KoreSpec__ctutorial_c13_x002dmultimodulo_capp.moduleSpecs.entries.sortedBy { it.key }.joinToString(prefix = "{\"schemaVersion\":1,\"modules\":[", postfix = "]}") { it.value }
+  get() = KoreSpec__ctutorial_c13_x002dmultimodulo_capp.moduleSpecs.entries.sortedBy { it.key }.joinToString(prefix = "{\"schemaVersion\":2,\"modules\":[", postfix = "]}") { it.value }
 
 /**
  * Devuelve el JSON del Kore spec para guardarlo o compartirlo.

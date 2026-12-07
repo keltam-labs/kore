@@ -771,6 +771,52 @@ class KoreSpecProcessorTest {
         }
     """.trimIndent())
 
+    @Test
+    fun `exporta los contratos de navegación en el spec v2`() {
+        val result = compile(SourceFile.kotlin("Navigation.kt", """
+            package nav
+            import androidx.lifecycle.SavedStateHandle
+            import com.gucodero.kore.*
+            import com.gucodero.kore.navigation.Navigator
+            import kotlinx.serialization.SerialName
+            import kotlinx.serialization.Serializable
+
+            @KoreModule class NavModule
+            @Serializable @SerialName("about") object About
+            object State : UiState
+            sealed interface Intent : UiIntent {
+                object Open : Intent
+                object Other : Intent
+            }
+            @KoreModel class Model(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, UiEffect>(handle, { State }) {
+                @Action(Intent.Open::class, navigatesTo = [About::class], returnsResult = [String::class])
+                fun open(nav: Navigator) { nav.navigate(About) }
+
+                @Action(Intent.Other::class, navigatesTo = [About::class])
+                fun other() {}
+            }
+            object Check {
+                fun run(): String = com.gucodero.kore.generated.KoreSpec_nav.json
+            }
+        """.trimIndent()), options = mapOf("kore.moduleId" to "nav"))
+
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val json = result.run("nav.Check")
+        assertEquals(JsonPrimitive(2), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
+        val intents = modules(json).single().objects("viewModels").single().objects("intents")
+        val actions = intents.associate { it.string("name") to it.getValue("action").jsonObject }
+        val open = actions.getValue("nav.Intent.Open")
+        val route = open.objects("navigatesTo").single()
+        assertEquals("nav.About", route.string("name"))
+        assertEquals("about", route.string("type"))
+        assertEquals(JsonArray(listOf(JsonPrimitive("kotlin.String"))), open.getValue("returnsResult"))
+        assertEquals(JsonPrimitive(true), open.getValue("navigates"))
+        val other = actions.getValue("nav.Intent.Other")
+        assertEquals(listOf(route), other.objects("navigatesTo"))
+        assertFalse("navigates" in other)
+    }
+
     private fun featureSource(pkg: String, model: String = "@KoreModel", description: String = "") =
         SourceFile.kotlin("Feature.kt", """
             package $pkg

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** Escribe el JSON del módulo y las referencias transitivas, sin serialización en el código generado. */
 internal object KoreSpecGenerator {
-    private const val PREFIX = "{\"schemaVersion\":1,\"modules\":["
+    private const val PREFIX = "{\"schemaVersion\":2,\"modules\":["
     private const val SUFFIX = "]}"
 
     fun generate(hint: ModuleHint, local: JsonObject, included: List<ModuleHint>): FileSpec {

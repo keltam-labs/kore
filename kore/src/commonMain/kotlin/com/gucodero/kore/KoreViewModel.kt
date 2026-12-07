@@ -12,12 +12,17 @@ import com.gucodero.kore.handler.loaderHandler
 import com.gucodero.kore.handler.uiEffectHandler
 import com.gucodero.kore.handler.uiStateHandler
 import com.gucodero.kore.handler.uiSubstateHandler
+import com.gucodero.kore.navigation.NavCommand
+import com.gucodero.kore.navigation.Navigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
@@ -118,6 +123,23 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         pendingWork,
         DefaultIntentHandler(pendingWork, dispatchers),
     )
+
+    private val navigationChannel = Channel<NavCommand>(Channel.UNLIMITED)
+
+    /** Órdenes pendientes de la pantalla. Cada orden se entrega a un solo colector, en orden de emisión. */
+    public val navigationCommands: Flow<NavCommand> = navigationChannel.receiveAsFlow()
+
+    /** Crea el navegador con el contrato de una acción para el despacho generado. */
+    @KoreInternalApi
+    public fun navigatorForAction(
+        viewModel: String,
+        action: String,
+        navigatesTo: Set<KClass<*>>,
+        returnsResult: Set<KClass<*>>,
+    ): Navigator = Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
+        // El canal nunca se cierra y guarda las órdenes aunque aún no haya un colector.
+        navigationChannel.trySend(command).getOrThrow()
+    }
 
     /**
      * Los substates derivados del estado ([deriveUiSubstate]): cada uno se vuelve a evaluar con cada cambio del

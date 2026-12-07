@@ -133,6 +133,16 @@ internal object KoreSpecResolver {
                 put("name", action.functionName)
                 put("description", action.description)
                 put("handles", action.intent.canonicalName)
+                putJsonArray("navigatesTo") {
+                    action.navigatesTo.forEach { route ->
+                        add(buildJsonObject {
+                            put("name", route.type.canonicalName)
+                            put("type", route.serialName)
+                        })
+                    }
+                }
+                putJsonArray("returnsResult") { action.returnsResult.forEach { add(it.canonicalName) } }
+                if (action.takesNavigator) put("navigates", true)
             }
         }
 

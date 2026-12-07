@@ -238,6 +238,46 @@ class KoreProcessorTest {
             feature(entry = "@Kore(modules = [NotAFeature::class]) class AppKore", extra = "class NotAFeature"),
         )
 
+    @Test
+    fun `genera el despacho con Navigator para acciones con y sin intent`() {
+        val result = compile(feature(actions = """
+            @Action(I.A::class, I.B::class, returnsResult = [I.A::class, I.B::class])
+            fun ab(intent: I, nav: com.gucodero.kore.navigation.Navigator) { nav.back(intent) }
+            @Action(I.G::class)
+            fun g(nav: com.gucodero.kore.navigation.Navigator) { nav.back() }
+        """.trimIndent()))
+
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val dispatch = result.generatedFiles().getValue("VmDispatch.kt").replace(Regex("\\s+"), "")
+        assertContains(dispatch, "isI.A->viewModel.ab(intent,viewModel.navigatorForAction(")
+        assertContains(dispatch, "isI.B->viewModel.ab(intent,viewModel.navigatorForAction(")
+        assertContains(dispatch, "isI.G->viewModel.g(viewModel.navigatorForAction(")
+    }
+
+    @Test
+    fun `rechaza un Navigator anulable`() =
+        assertError("El Navigator de la @Action all no puede ser anulable",
+            feature(actions = "@Action(I::class) fun all(nav: com.gucodero.kore.navigation.Navigator?) {}"))
+
+    @Test
+    fun `rechaza dos parámetros Navigator`() =
+        assertError("La @Action all admite un solo Navigator", feature(actions = """
+            @Action(I::class)
+            fun all(nav: com.gucodero.kore.navigation.Navigator, other: com.gucodero.kore.navigation.Navigator) {}
+        """.trimIndent()))
+
+    @Test
+    fun `rechaza un Navigator antes del intent`() =
+        assertError("El Navigator de la @Action all debe ir después del intent", feature(actions = """
+            @Action(I::class)
+            fun all(nav: com.gucodero.kore.navigation.Navigator, intent: I) {}
+        """.trimIndent()))
+
+    @Test
+    fun `rechaza una ruta declarada sin Serializable`() =
+        assertError("La ruta app.f.Route de navigatesTo en la @Action all debe ser @Serializable",
+            feature(actions = "@Action(I::class, navigatesTo = [Route::class]) fun all() {}", extra = "class Route"))
+
     private companion object {
         /** Las `@Action` que cubren todo el intent `I` de [feature]. */
         const val FULL_COVERAGE = "@Action(I.A::class, I.B::class) fun ab() {}\n@Action(I.G::class) fun g(intent: I.G) {}"

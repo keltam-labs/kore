@@ -16,13 +16,18 @@ internal data class ViewModelSpec(
     val dispatchFunctionName: String get() = "dispatch${viewModel.simpleNames.joinToString("")}Intent"
 }
 
-/** Una función `@Action`: atiende [intent] llamando a [functionName], con el intent o sin él. */
+/** Una función `@Action`: atiende [intent] llamando a [functionName], con los parámetros de la acción. */
 internal data class ActionSpec(
     val intent: ClassName,
     val functionName: String,
     val takesIntent: Boolean,
     val description: String = "",
+    val takesNavigator: Boolean = false,
+    val navigatesTo: List<NavigationRouteSpec> = emptyList(),
+    val returnsResult: List<ClassName> = emptyList(),
 )
+
+internal data class NavigationRouteSpec(val type: ClassName, val serialName: String)
 
 /**
  * Un parámetro que se pide a Koin para un ViewModel, caso de uso, repositorio, fuente de datos o definición con

@@ -2,10 +2,12 @@ package com.gucodero.kore.test
 
 import com.gucodero.kore.DispatcherProvider
 import com.gucodero.kore.KoreDispatchers
+import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.PendingWork
 import com.gucodero.kore.PendingWorkOwner
 import com.gucodero.kore.UiEffect
 import com.gucodero.kore.handler.UiEffectHandler
+import com.gucodero.kore.navigation.NavCommand
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +19,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -137,6 +140,52 @@ public fun <E : UiEffect> TestScope.collectUiEffects(handler: UiEffectHandler<E>
         handler.collectUiEffects { effect -> effects += effect }
     }
     return effects
+}
+
+/** Recibe las órdenes en el ámbito de fondo del test, incluidas las que ya estaban pendientes. */
+@OptIn(ExperimentalCoroutinesApi::class)
+public fun TestScope.collectNavigation(viewModel: KoreViewModel<*, *, *>): NavigationAssertions {
+    val pending = ArrayDeque<NavCommand>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        viewModel.navigationCommands.collect { pending.addLast(it) }
+    }
+    return NavigationAssertions(pending)
+}
+
+/** Comprueba las órdenes en orden de emisión. Cada acierto consume la primera orden pendiente. */
+public class NavigationAssertions internal constructor(private val pending: ArrayDeque<NavCommand>) {
+    /** Comprueba que la siguiente orden abre [route]. */
+    public fun assertNavigated(route: Any): Unit =
+        assertNext("Navigate($route)") { it is NavCommand.Navigate && it.route == route }
+
+    /** Comprueba que la siguiente orden vuelve con [result]. */
+    public fun assertBack(result: Any? = null): Unit =
+        assertNext("Back($result)") { it is NavCommand.Back && it.result == result }
+
+    /** Comprueba que la siguiente orden vuelve a [route] con el valor de [inclusive] indicado. */
+    public fun assertBackTo(route: KClass<*>, inclusive: Boolean = false): Unit =
+        assertNext("BackTo(${route.simpleName}, inclusive=$inclusive)") {
+            it is NavCommand.BackTo && it.route == route && it.inclusive == inclusive
+        }
+
+    /** Comprueba que la siguiente orden vuelve a [R] con el valor de [inclusive] indicado. */
+    public inline fun <reified R : Any> assertBackTo(inclusive: Boolean = false): Unit = assertBackTo(R::class, inclusive)
+
+    /** Comprueba que la siguiente orden sustituye la pila por [route]. */
+    public fun assertReplacedAll(route: Any): Unit =
+        assertNext("ReplaceAll($route)") { it is NavCommand.ReplaceAll && it.route == route }
+
+    /** Comprueba que no quedan órdenes pendientes de verificar. */
+    public fun assertNoNavigation(): Unit {
+        val actual = pending.firstOrNull() ?: return
+        throw AssertionError("No se esperaba navegación, pero llegó $actual")
+    }
+
+    private fun assertNext(expected: String, matches: (NavCommand) -> Boolean) {
+        val actual = pending.firstOrNull() ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
+        if (!matches(actual)) throw AssertionError("Se esperaba $expected, pero llegó $actual")
+        pending.removeFirst()
+    }
 }
 
 private class TestDispatchers(dispatcher: CoroutineDispatcher) : DispatcherProvider {

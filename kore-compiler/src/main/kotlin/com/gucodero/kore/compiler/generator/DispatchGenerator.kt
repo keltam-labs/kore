@@ -1,7 +1,9 @@
 package com.gucodero.kore.compiler.generator
 
+import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.gucodero.kore.compiler.resolver.IntentPayload
+import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -46,10 +48,27 @@ internal object DispatchGenerator {
                     addComment("%T no tiene subtipos: no hay intents que despachar.", spec.intent)
                     return@apply
                 }
+                if (spec.actions.any { it.takesNavigator }) {
+                    addAnnotation(AnnotationSpec.builder(KoreNames.OPT_IN)
+                        .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
+                        .build())
+                }
                 beginControlFlow("when (intent)")
                 spec.actions.forEach { action ->
-                    val argument = if (action.takesIntent) "intent" else ""
-                    addStatement("is %T -> viewModel.%N($argument)", action.intent, action.functionName)
+                    val arguments = buildList {
+                        if (action.takesIntent) add(CodeBlock.of("intent"))
+                        if (action.takesNavigator) {
+                            add(CodeBlock.of(
+                                "viewModel.navigatorForAction(%S, %S, %L, %L)",
+                                spec.viewModel.canonicalName,
+                                action.functionName,
+                                classSet(action.navigatesTo.map { it.type }),
+                                classSet(action.returnsResult),
+                            ))
+                        }
+                    }
+                    addStatement("is %T -> viewModel.%N(%L)", action.intent, action.functionName,
+                        joinArguments(arguments))
                 }
                 endControlFlow()
             }
@@ -70,6 +89,17 @@ internal object DispatchGenerator {
             }
             .build()
     }
+
+    private fun classSet(types: List<ClassName>): CodeBlock =
+        if (types.isEmpty()) CodeBlock.of("emptySet()")
+        else CodeBlock.of("setOf(%L)", joinArguments(types.map { CodeBlock.of("%T::class", it) }))
+
+    private fun joinArguments(arguments: List<CodeBlock>): CodeBlock = CodeBlock.builder().apply {
+        arguments.forEachIndexed { index, argument ->
+            if (index > 0) add(", ")
+            add(argument)
+        }
+    }.build()
 
     private fun decoder(spec: ViewModelSpec, validators: List<IntentValidationGenerator>): PropertySpec {
         val decoder = ClassName("com.gucodero.kore", "KoreIntentDecoder")

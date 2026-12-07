@@ -4,7 +4,7 @@ import kotlin.reflect.KClass
 
 /**
  * La función de un [KoreModel] que atiende los intents [intents]. Puede ser `suspend`, debe ser pública (ni
- * `internal` ni `private`) y recibe el intent o nada:
+ * `internal` ni `private`) y puede recibir el intent, un `Navigator` al final, o nada:
  *
  * ```kotlin
  * @Action(UiIntent.Delete::class)
@@ -27,4 +27,8 @@ public annotation class Action(
     vararg val intents: KClass<out UiIntent>,
     /** Qué hace la acción, para el Kore spec. */
     val description: String = "",
+    /** Las rutas serializables a las que puede navegar la acción. */
+    val navigatesTo: Array<KClass<*>> = [],
+    /** Los tipos de resultado que puede enviar al volver. */
+    val returnsResult: Array<KClass<*>> = [],
 )

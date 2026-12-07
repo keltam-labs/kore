@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
@@ -16,6 +17,7 @@ import com.gucodero.kore.handler.LoaderHandler
 import com.gucodero.kore.handler.UiEffectHandler
 import com.gucodero.kore.handler.UiIntentHandler
 import com.gucodero.kore.handler.UiStateHandler
+import com.gucodero.kore.navigation.NavCommand
 import kotlin.reflect.KClass
 import kotlin.time.Duration
 
@@ -45,6 +47,19 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
     val latestHandle by rememberUpdatedState(handle)
     LaunchedEffect(effectHandler) {
         effectHandler.collectUiEffects { latestHandle(it) }
+    }
+}
+
+/**
+ * Recibe las órdenes del ViewModel mientras la pantalla está en la composición. Usa un solo [OnNavigation]
+ * por pantalla: cada orden se entrega una vez y espera a que [handle] termine con la anterior.
+ */
+@Composable
+public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: suspend (NavCommand) -> Unit): Unit {
+    val viewModel = handler as? KoreViewModel<*, *, *> ?: return
+    val latestHandle by rememberUpdatedState(handle)
+    LaunchedEffect(viewModel) {
+        viewModel.navigationCommands.collect { latestHandle(it) }
     }
 }
 

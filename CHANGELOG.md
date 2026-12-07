@@ -6,6 +6,17 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- Las acciones pueden recibir un `Navigator` y encolar órdenes para el host. Kore comprueba siempre
+  `navigatesTo` y `returnsResult`. `OnNavigation` recibe las órdenes en Compose y `kore-test` permite
+  verificarlas sin Compose. La app de escritorio abre «Acerca de» con esta API.
+
+### Cambiado
+
+- El Kore spec v2 publica las rutas y los resultados declarados por cada acción e indica si recibe un
+  `Navigator`.
+
 ## [0.5.0] - 2026-12-06
 
 ### Añadido

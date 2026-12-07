@@ -34,7 +34,7 @@ import com.gucodero.kore.ResourceState
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.FlexModalUiSubstate
 import com.gucodero.kore.compose.OnInit
-import com.gucodero.kore.compose.OnUiEffect
+import com.gucodero.kore.compose.OnNavigation
 import com.gucodero.kore.compose.ScreenPreview
 import com.gucodero.kore.compose.SnackbarHostUiSubstate
 import com.gucodero.kore.compose.Stateful
@@ -42,6 +42,7 @@ import com.gucodero.kore.compose.UiSubstateIsEnabled
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.isLoading
 import com.gucodero.kore.compose.uiState
+import com.gucodero.kore.navigation.NavCommand
 import com.gucodero.kore.sample.notes.domain.Note
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
@@ -53,16 +54,12 @@ import kotlin.time.Duration.Companion.seconds
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
+public fun NotesScreen(onNavigation: (NavCommand) -> Unit): Unit = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
 
     OnInit { execUiIntent(NotesUiIntent.Initialization) }
-    OnUiEffect { effect ->
-        when (effect) {
-            NotesUiEffect.OpenAbout -> onOpenAbout()
-        }
-    }
+    OnNavigation { command -> onNavigation(command) }
 
     // DialogUiSubstate abre la ventana del diálogo; el fondo y la forma los pinta el contenido.
     DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
@@ -179,6 +176,6 @@ fun NotesScreenPreview() = MaterialTheme {
             on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
         },
     ) {
-        NotesScreen(onOpenAbout = {})
+        NotesScreen(onNavigation = {})
     }
 }
