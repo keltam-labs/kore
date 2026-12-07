@@ -1,16 +1,16 @@
 name: Release
 
 # Un tag vX.Y.Z sobre un commit de main publica todos los artefactos con la versión X.Y.Z en GitHub Packages.
-# El disparador acepta cualquier tag v*.*.*; los dos primeros pasos rechazan, antes de compilar, los que no tienen
-# exactamente esa forma y los que apuntan a un commit que no está en main.
-# Corre en macOS para incluir los targets de iOS, que el job build-macos de ci.yml ya probó en cada PR y en main.
+# Primero, cli-build valida el formato y el commit del tag, comprueba la versión, prueba y empaqueta la CLI.
+# Luego, publish publica Kore en macOS para incluir iOS, que build-macos de ci.yml prueba en cada PR y en main.
+# Por último, cli-release descarga los paquetes, los adjunta al Release y publica el tag cli/vX.Y.Z.
+# Si cli-release falla, se puede relanzar solo ese job mientras esté disponible el artefacto.
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: read
-  packages: write
 
 # Un release a la vez y sin cancelar el que corre: cortarlo a mitad de la subida dejaría la versión publicada a medias
 # (por ejemplo, si se borra un tag y se vuelve a empujar mientras corre). GitHub deja uno solo en espera: si llega un
@@ -20,13 +20,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    runs-on: macos-latest
-    timeout-minutes: 90
+  cli-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       # Historia completa: el checkout por defecto baja solo el commit del tag y sin origin/main no hay con qué
-      # comparar. Sin credenciales guardadas: git merge-base trabaja sobre las referencias locales y ningún paso
-      # posterior usa git contra GitHub, así que el token del checkout no queda en disco mientras corre Gradle.
+      # comparar. git merge-base trabaja con referencias locales, sin guardar las credenciales del checkout.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -46,6 +46,67 @@ jobs:
             echo "::error::El tag $GITHUB_REF_NAME apunta a un commit que no está en main"
             exit 1
           fi
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - name: Comprobar la versión de la CLI
+        working-directory: cli
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          default_version=$(go run ./cmd/kore version)
+          if [[ "$default_version" != "kore $version" ]]; then
+            echo "::error::La CLI declara '$default_version' en cli/cli.go y el tag exige 'kore $version'"
+            exit 1
+          fi
+      - name: Revisar y probar la CLI
+        working-directory: cli
+        run: |
+          go vet ./...
+          go test ./...
+      # Cada archivo contiene el ejecutable con el mismo nombre en todas las plataformas.
+      - name: Compilar y empaquetar la CLI
+        working-directory: cli
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for os in darwin linux windows; do
+            for arch in amd64 arm64; do
+              name="kore_${version}_${os}_${arch}"
+              staging=$(mktemp -d)
+              binary=kore
+              if [[ "$os" == windows ]]; then binary=kore.exe; fi
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags "-s -w -X github.com/gucodero/kore/cli.version=$version" \
+                -o "$staging/$binary" ./cmd/kore
+              if [[ "$os" == windows ]]; then
+                zip -j "dist/$name.zip" "$staging/$binary"
+              else
+                tar -czf "dist/$name.tar.gz" -C "$staging" "$binary"
+              fi
+              rm -r "$staging"
+            done
+          done
+          cd dist
+          sha256sum *.tar.gz *.zip > checksums.txt
+      - name: Subir los paquetes de la CLI
+        uses: actions/upload-artifact@v7
+        with:
+          name: paquetes-cli
+          path: cli/dist/
+          if-no-files-found: error
+
+  publish:
+    needs: cli-build
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -100,51 +161,18 @@ jobs:
             **/build/test-results/
           retention-days: 7
 
-  cli:
-    needs: publish
+  cli-release:
+    needs: [cli-build, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
+      - name: Descargar los paquetes de la CLI
+        uses: actions/download-artifact@v7
         with:
-          go-version-file: cli/go.mod
-          cache: false
-      - name: Comprobar la versión de la CLI
-        working-directory: cli
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          default_version=$(go run ./cmd/kore version)
-          if [[ "$default_version" != "kore $version" ]]; then
-            echo "::error::La CLI declara '$default_version' en cli/cli.go y el tag exige 'kore $version'"
-            exit 1
-          fi
-      # Cada archivo contiene el ejecutable con el mismo nombre en todas las plataformas.
-      - name: Compilar y empaquetar la CLI
-        working-directory: cli
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p dist
-          for os in darwin linux windows; do
-            for arch in amd64 arm64; do
-              name="kore_${version}_${os}_${arch}"
-              staging=$(mktemp -d)
-              binary=kore
-              if [[ "$os" == windows ]]; then binary=kore.exe; fi
-              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -ldflags "-s -w -X github.com/gucodero/kore/cli.version=$version" \
-                -o "$staging/$binary" ./cmd/kore
-              if [[ "$os" == windows ]]; then
-                zip -j "dist/$name.zip" "$staging/$binary"
-              else
-                tar -czf "dist/$name.tar.gz" -C "$staging" "$binary"
-              fi
-              rm -r "$staging"
-            done
-          done
-          cd dist
-          sha256sum *.tar.gz *.zip > checksums.txt
+          name: paquetes-cli
+          path: cli/dist
       - name: Adjuntar los binarios al release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
