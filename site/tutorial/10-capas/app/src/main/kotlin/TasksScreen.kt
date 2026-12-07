@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
+import com.gucodero.kore.navigation.KoreNavHost
 import com.gucodero.kore.compose.BottomSheetUiSubstate
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.OnInit
@@ -35,53 +37,50 @@ import com.gucodero.kore.compose.isLoading
 import com.gucodero.kore.compose.uiState
 
 @Composable
-fun TasksApp() = Stateful<TasksViewModel> {
+fun TasksApp() = KoreNavHost(start = TasksRoute)
+
+@KoreScreen(route = TasksRoute::class, description = "Consulta y edita las tareas.")
+@Composable
+internal fun TasksScreen(viewModel: TasksViewModel) = Stateful(handlerFactory = { viewModel }) {
     val state by uiState()
     val loading by isLoading()
     val draftFocus = remember { FocusRequester() }
-    var showRefresh by remember { mutableStateOf(false) }
 
     OnInit { execUiIntent(TasksIntent.Init) }
     OnUiEffect { effect ->
         when (effect) {
-            TasksEffect.FocusDraft -> if (!showRefresh) draftFocus.requestFocus()
+            TasksEffect.FocusDraft -> draftFocus.requestFocus()
         }
     }
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { showRefresh = !showRefresh }) {
-            Text(if (showRefresh) "Volver a tareas" else "Abrir sincronización")
+        Button(onClick = { execUiIntent(TasksIntent.OpenRefresh) }) { Text("Abrir sincronización") }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        UiSubstateIsEnabled<Failure> { failure ->
+            Text(failure.message)
+            Button(onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
+            Button(onClick = { disableUiSubstate<Failure>() }) { Text("Cerrar") }
         }
-        if (showRefresh) {
-            RefreshScreen()
-        } else {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            UiSubstateIsEnabled<Failure> { failure ->
-                Text(failure.message)
-                Button(onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
-                Button(onClick = { disableUiSubstate<Failure>() }) { Text("Cerrar") }
-            }
-            UiSubstateIsEnabled<Notice> { notice -> Snackbar { Text(notice.message) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = state.draft,
-                    onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
-                    label = { Text("Nueva tarea") },
-                    singleLine = true,
-                    modifier = Modifier.focusRequester(draftFocus),
-                )
-                Button(
-                    enabled = state.draft.isNotBlank(),
-                    onClick = { execUiIntent(TasksIntent.Add) },
-                ) { Text("Agregar") }
-            }
-            LazyColumn {
-                items(state.tasks, key = { it.id }) { task ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(task.title, Modifier.weight(1f))
-                        Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) { Text("Editar") }
-                        Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) { Text("Borrar") }
-                    }
+        UiSubstateIsEnabled<Notice> { notice -> Snackbar { Text(notice.message) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.draft,
+                onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
+                label = { Text("Nueva tarea") },
+                singleLine = true,
+                modifier = Modifier.focusRequester(draftFocus),
+            )
+            Button(
+                enabled = state.draft.isNotBlank(),
+                onClick = { execUiIntent(TasksIntent.Add) },
+            ) { Text("Agregar") }
+        }
+        LazyColumn {
+            items(state.tasks, key = { it.id }) { task ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(task.title, Modifier.weight(1f))
+                    Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) { Text("Editar") }
+                    Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) { Text("Borrar") }
                 }
             }
         }
@@ -115,7 +114,11 @@ fun TasksApp() = Stateful<TasksViewModel> {
     }
 }
 
+@KoreScreen(route = RefreshRoute::class, description = "Solicita una recarga de tareas.")
 @Composable
-private fun RefreshScreen() = Stateful<RefreshViewModel> {
-    Button(onClick = { execUiIntent(RefreshIntent.Request) }) { Text("Recargar tareas") }
+internal fun RefreshScreen(viewModel: RefreshViewModel) = Stateful(handlerFactory = { viewModel }) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = { execUiIntent(RefreshIntent.Request) }) { Text("Recargar tareas") }
+        Button(onClick = { execUiIntent(RefreshIntent.Back) }) { Text("Volver a tareas") }
+    }
 }

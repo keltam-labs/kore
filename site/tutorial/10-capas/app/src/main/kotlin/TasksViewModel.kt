@@ -2,6 +2,7 @@ package tutorial.tasks
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.Action
+import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.AppSignal
 import com.gucodero.kore.KoreModel
 import com.gucodero.kore.KoreViewModel
@@ -19,6 +20,7 @@ data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "
 sealed interface TasksIntent : UiIntent {
     data object Init : TasksIntent
     data object Reload : TasksIntent
+    data object OpenRefresh : TasksIntent
     data object ReloadFromSignal : TasksIntent
     data class Draft(val title: String) : TasksIntent
     data object Add : TasksIntent
@@ -52,6 +54,11 @@ class TasksViewModel(
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
     suspend fun reload() = load()
+
+    @Action(TasksIntent.OpenRefresh::class, navigatesTo = [RefreshRoute::class])
+    fun openRefresh(nav: Navigator) {
+        nav.navigate(RefreshRoute)
+    }
 
     @Action(TasksIntent.ReloadFromSignal::class)
     suspend fun reloadFromSignal() = load()
@@ -117,6 +124,7 @@ object RefreshState : UiState
 
 sealed interface RefreshIntent : UiIntent {
     data object Request : RefreshIntent
+    data object Back : RefreshIntent
 }
 
 sealed interface RefreshEffect : UiEffect
@@ -124,6 +132,11 @@ sealed interface RefreshEffect : UiEffect
 @KoreModel
 class RefreshViewModel(handle: SavedStateHandle) :
     KoreViewModel<RefreshState, RefreshIntent, RefreshEffect>(handle, defaultUiState = { RefreshState }) {
+
+    @Action(RefreshIntent.Back::class)
+    fun back(nav: Navigator) {
+        nav.back()
+    }
 
     @Action(RefreshIntent.Request::class)
     fun refresh() {

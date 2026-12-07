@@ -917,6 +917,50 @@
           "viewModel": "TasksViewModel"
         },
         {
+          "action": "openRefresh",
+          "after": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "loading": false,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Comprar pan"
+              },
+              {
+                "id": 2,
+                "title": "Regar las plantas"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "open-refresh",
+          "intent": {
+            "parameters": {},
+            "type": "OpenRefresh"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
           "action": "refresh",
           "after": {},
           "before": {},
@@ -1010,6 +1054,24 @@
           "related": "send-refresh",
           "substates": [],
           "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "back",
+          "after": {},
+          "before": {},
+          "callback": null,
+          "diff": [],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "back-to-tasks",
+          "intent": {
+            "parameters": {},
+            "type": "Back"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "RefreshViewModel"
         }
       ],
       "id": "signal",

@@ -88,3 +88,14 @@ En la demo Desktop, la ruta `:samples:desktop:feature:notes` produce
 `KoreModules.kt` en `com.gucodero.kore.sample.app`.
 
 Sigue el arranque en [Multimódulo y plugin](/kore/guias/multimodulo/).
+
+## Registro de destinos
+
+Con `kore-navigation` en el classpath, KSP genera las entradas para los composables
+`@KoreScreen` del módulo. Cada entrada enlaza la ruta, el grafo y el tipo de destino con el
+composable y su ViewModel. El registro incluye los enlaces de Shells, transiciones y guards.
+
+Las pistas de módulo permiten a la app reunir los destinos de sus dependencias transitivas.
+`KoreModules.kt` de la app expone `koreDestinationRegistry`. Con `startKore()`, Koin carga el
+registro que consume `KoreNavHost`. Un host propio también puede usarlo con
+`koreDestinations`. Consulta [Navegación](/kore/guias/navegacion/).

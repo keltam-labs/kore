@@ -5,15 +5,33 @@ description: 'Consulta el inventario que genera Kore y los esquemas de entrada d
 
 ## Qué describe
 
-`@KoreModel(description = "…")` describe el ViewModel. `@Action(Intent::class, description = "…")`
-describe la acción que atiende un intent. Ambas descripciones son opcionales. `@Description("…")`
+`@KoreScreen(description = "…")` describe un destino. `@Action(Intent::class, description = "…")`
+describe la acción que atiende un intent. Para un ViewModel con varias pantallas descritas, la app
+usa la primera descripción no vacía en orden por nombre calificado de ruta. `@Description("…")`
 documenta variantes y campos de intents, objetos anidados y propiedades del estado.
 
 KSP genera un spec por módulo. La app reúne los specs descubiertos, incluidos los módulos
 indirectos, y expone `koreSpec` y `koreSpecToJson()` en su paquete. Ambos devuelven el mismo JSON.
-La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
+El spec de navegación usa `schemaVersion: 2`. La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
 repositorios, fuentes de datos, APIs y substates. Consulta el
 [esquema del Kore spec](https://github.com/gucodero/kore/blob/main/doc/kore-spec.schema.json).
+
+## Navegación
+
+| Campo en un módulo | Contenido |
+|---|---|
+| `screens` | Destinos con `route.name` (nombre calificado), `route.type` (nombre serial), `graph`, `kind`, `description`, `viewModel` e `inputSchema` para sus argumentos. |
+| `graphs` | Grafos con `name`, `host`, `guards` y, cuando se declaran, `compactHost`, `shell` y `transition`. |
+| `shells` | Pares de clave (`key`) y composable (`function`). |
+| `guards` | Pares de clave (`key`) e implementación (`implementation`). |
+
+En una pantalla, `guards` reúne las claves activas en orden. `shell` y `transition` indican
+sobrescrituras cuando corresponden. Un `shell: null` indica que la pantalla omite la Shell del grafo.
+Usa `route.type` e `inputSchema` con la [navegación por texto](/kore/guias/navegacion-avanzada/#navega-por-texto).
+
+Dentro de cada `action`, `navigatesTo` lista objetos con `name` y `type` de las rutas declaradas.
+`returnsResult` lista los nombres calificados de los tipos de resultado. `navigates: true` indica
+que la acción recibe un `Navigator`.
 
 ## Esquema de entrada de un intent
 
@@ -36,7 +54,9 @@ de `kore init Notas --package com.ejemplo.notas`:
   "action": {
     "name": "edit",
     "description": "Actualiza el texto del borrador",
-    "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit"
+    "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    "navigatesTo": [],
+    "returnsResult": []
   }
 }
 ```

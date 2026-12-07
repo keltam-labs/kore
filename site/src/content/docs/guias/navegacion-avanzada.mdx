@@ -1,0 +1,216 @@
+---
+title: Navegación avanzada
+description: Comparte una Shell, distribuye destinos entre hosts y controla el acceso y los resultados.
+---
+
+## Grafos
+
+Declara el grafo y sus claves como objetos en `navigation/routes`. Cada pantalla se incorpora
+con `@KoreScreen(graph = …)`. En la app de Notas, las dos secciones del menú comparten
+`SessionGraph`. El detalle de una nota usa `NoteDetailGraph` para abrirse en un panel lateral.
+
+```kotlin title="NotesRoutes.kt"
+object SessionShell : KoreShellKey
+object SignedIn : KoreGuardKey
+object SideHost : KoreHostKey
+
+object SessionGraph : KoreGraph(
+    guards = listOf(SignedIn),
+    shell = SessionShell,
+    transition = SlideHorizontal,
+)
+
+object NoteDetailGraph : KoreGraph(
+    guards = listOf(SignedIn),
+    host = SideHost,
+    compactHost = MainHost,
+)
+
+@Serializable
+data object NotesRoute
+
+@Serializable
+data object AboutRoute
+
+@Serializable
+@SerialName("note-detail")
+data class NoteDetailRoute(val id: Long)
+
+@Serializable
+data object SignInRoute
+```
+
+Registra `NotesRoute` y `AboutRoute` con `graph = SessionGraph::class`, y
+`NoteDetailRoute` con `graph = NoteDetailGraph::class`. Registra `SignInRoute` en el grafo
+predeterminado `Main`, que aloja el acceso en el host principal.
+
+`guards` se evalúa en orden. `shell` y `transition` definen la presentación.
+`host` indica dónde se abre la ruta y `compactHost` indica dónde se abre en modo compacto.
+Sin una clave compacta, se usa el mismo host en ambos modos.
+
+## Shell y pilas por entrada de menú
+
+Una Shell envuelve el host con UI compartida. Implementa su clave con `@KoreShell` y llama a
+`content()` donde se muestra el destino. Si el menú tiene ViewModel propio, conéctalo una vez
+con `NavigateWithKore()`. Los destinos generados ya conectan su ViewModel.
+
+```kotlin
+@KoreShell(SessionShell::class)
+@Composable
+fun SessionMenu(content: @Composable () -> Unit) {
+    val viewModel = koinViewModel<SessionMenuViewModel>()
+    viewModel.NavigateWithKore()
+    Column {
+        TextButton(onClick = { viewModel.execUiIntent(SessionMenuIntent.OpenNotes) }) { Text("Notas") }
+        TextButton(onClick = { viewModel.execUiIntent(SessionMenuIntent.OpenAbout) }) { Text("Acerca de") }
+        content()
+    }
+}
+```
+
+`@InShell(OtherShell::class)` selecciona la Shell de una pantalla y `@NoShell` la omite.
+Los destinos flotantes conservan la Shell de la pantalla debajo de ellos. `KoreNavHost`
+ya incorpora `KoreShellHost`. Con un `NavHost` propio, envuélvelo en
+`KoreShellHost(controller) { … }` para aplicar la Shell según la entrada activa.
+
+En cada acción del menú, navega a la ruta raíz de esa sección con `restoreStack()`. Al cambiar
+de sección el host guarda la pila activa y recupera la de la sección elegida, con su destino
+superior y estado guardado.
+
+Declara los intents del menú en `SessionMenuIntent` y sus acciones en `SessionMenuViewModel`.
+
+```kotlin
+sealed interface SessionMenuIntent : UiIntent {
+    data object OpenNotes : SessionMenuIntent
+    data object OpenAbout : SessionMenuIntent
+}
+```
+
+```kotlin
+@Action(SessionMenuIntent.OpenNotes::class, navigatesTo = [NotesRoute::class])
+fun openNotes(nav: Navigator) {
+    nav.navigate(NotesRoute) { restoreStack() }
+}
+
+@Action(SessionMenuIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
+fun openAbout(nav: Navigator) {
+    nav.navigate(AboutRoute) { restoreStack() }
+}
+```
+
+## Transiciones
+
+Selecciona `Fade`, `SlideHorizontal`, `SlideVertical` o `None` en el grafo. Para una pantalla
+con transición propia, usa `@WithTransition(Fade::class)`. Para definir otra transición,
+declara una `KoreTransitionKey` e implementa `NavTransition` en un objeto anotado con
+`@KoreTransition(MiClave::class)`. El host usa su transición por defecto cuando el destino
+carece de una asignación.
+
+## Hosts y modo compacto
+
+Comparte un `KoreNavigationScope` entre hosts hermanos. Proporciona `LocalKoreCompact` alrededor
+del ámbito con el valor que corresponda al tamaño de la ventana.
+
+```kotlin
+@Composable
+fun NotesWindow(compact: Boolean, initialNoteId: Long) {
+    CompositionLocalProvider(LocalKoreCompact provides compact) {
+        KoreNavigationScope {
+            Row {
+                Box(Modifier.weight(1f)) {
+                    KoreNavHost(start = NotesRoute)
+                }
+                if (!compact) {
+                    Box(Modifier.weight(1f)) {
+                        KoreNavHost(start = NoteDetailRoute(initialNoteId), host = SideHost)
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+Al seleccionar una nota, la lista envía `NotesIntent.OpenNote(val id: Long)`. Su ViewModel
+abre el detalle con esta acción.
+
+```kotlin
+@Action(NotesIntent.OpenNote::class, navigatesTo = [NoteDetailRoute::class])
+fun openNote(intent: NotesIntent.OpenNote, nav: Navigator) {
+    nav.navigate(NoteDetailRoute(intent.id))
+}
+```
+
+Las órdenes a `NoteDetailGraph` usan el panel lateral en modo amplio y el host principal
+en modo compacto. Cada host conserva su propia pila mientras está montado. El valor de
+`graphs` permite limitar qué grafos instala un host. La ruta inicial debe pertenecer al
+conjunto instalado.
+
+## Guards
+
+Declara la clave en rutas y vincúlala a una clase concreta con `@KoreGuard`. Koin inyecta sus
+dependencias de constructor. Puedes aplicar la clave a todo el grafo o agregarla a un destino
+con `@Guarded(SignedIn::class)`.
+
+```kotlin
+@KoreGuard(SignedIn::class)
+class SessionGuard(private val session: Session) : Guard {
+    override suspend fun check(route: Any): GuardResult =
+        if (session.isSignedIn()) GuardResult.Allow
+        else GuardResult.Redirect(SignInRoute)
+}
+```
+
+Kore comprueba los guards del grafo y después los de la pantalla, en el orden declarado y una
+vez por clave. Un redirect inicia la comprobación del destino alternativo y sustituye la pila
+del host al que se dirige. Usa una ruta de acceso que pueda abrirse sin la misma condición.
+
+Los guards también se comprueban cuando una entrada vuelve a activarse. Si cambia una condición
+mientras la pantalla sigue activa, llama a `navigation.revalidate()` para comprobar las entradas
+activas del ámbito o a `navigation.requestRevalidation()` desde el hilo de UI para encolar
+la comprobación.
+
+## Resultados
+
+En modo compacto, la lista y el detalle usan el host principal. Al abrir una nota desde
+`NotesRoute`, el detalle queda encima de la lista. Su acción de salida puede volver y
+enviar `NotesIntent.NoteRead` al ViewModel de la lista. Declara el tipo del resultado en
+`returnsResult`.
+
+```kotlin
+@Action(NoteDetailIntent.MarkRead::class, returnsResult = [NotesIntent.NoteRead::class])
+fun markRead(nav: Navigator) {
+    nav.back(result = NotesIntent.NoteRead(route<NoteDetailRoute>().id))
+}
+```
+
+`NoteDetailIntent.MarkRead` es el intent del botón «Marcar como leída» del detalle.
+`NotesIntent.NoteRead(val id: Long)` es un intent de la lista. Su ViewModel lo recibe
+en una `@Action(NotesIntent.NoteRead::class)` y actualiza la nota. El resultado se entrega
+a la entrada a la que se vuelve en la misma pila, si existe.
+
+## Navega por texto
+
+Conserva una instancia de `KoreNavigation` y conéctala al montar
+`KoreNavigationScope(navigation = navigation) { … }`. Desde una función suspendida llama a
+`navigate(type, json)` con el nombre serial de la ruta y sus argumentos. Para abrir
+`NoteDetailRoute(42)`, usa el nombre que declara `@SerialName("note-detail")`.
+
+```kotlin
+val result = navigation.navigate("note-detail", """{"id":42}""")
+```
+
+| Resultado de `KoreNavigationResult` | Qué indica |
+|---|---|
+| `Navigated(route)` | Ruta final, incluido el destino de un redirect. |
+| `UnknownRoute` | El nombre serial no está registrado. |
+| `InvalidArguments(violations)` | El JSON no se puede decodificar o los argumentos incumplen las restricciones de la ruta. |
+| `Cancelled` | Otra navegación o el sistema invalida la orden mientras se comprueba. |
+| `Failed(error)` | Fallo operativo del host o del guard, como un ámbito desmontado o un ciclo de redirects. |
+
+## Historial web
+
+En JS y Wasm, `KoreNavHost` conecta el host principal con el historial del navegador.
+Atrás y Adelante recorren sus entradas y los guards vuelven a comprobar las rutas al activarlas.
+Un fragmento escrito en la URL no abre destinos. Para una entrada externa, resuelve los argumentos
+en la app y usa `KoreNavigation.navigate`.

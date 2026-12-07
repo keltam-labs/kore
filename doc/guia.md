@@ -15,7 +15,7 @@ Cada pantalla declara cuatro tipos. Kore los reconoce por sus marcadores, que no
 |---|---|---|---|
 | Estado | `UiState` | Todo lo que la pantalla dibuja | Una `data class` inmutable, con valores por defecto |
 | Intent | `UiIntent` | Lo que el usuario hace, o lo que la pantalla pide | Una `sealed interface`, con un `data object` o una `data class` por caso |
-| Efecto | `UiEffect` | Un aviso de un solo disparo del ViewModel a la UI: navegar, abrir algo fuera de la app | Una `sealed interface` |
+| Efecto | `UiEffect` | Un aviso de un solo disparo del ViewModel a la UI, como pedir el foco | Una `sealed interface` |
 | Substate | `UiSubstate` | Lo que se abre y se cierra encima de la pantalla: un diálogo, un bottom sheet, un snackbar, un aviso | Una `sealed interface`, con un tipo por cada cosa que se abre |
 
 ```kotlin
@@ -29,11 +29,10 @@ sealed interface NotesUiIntent : UiIntent {
     data object Reload : NotesUiIntent
     data class UpdateDraft(val text: String) : NotesUiIntent
     data object Add : NotesUiIntent
+    data object OpenAbout : NotesUiIntent
 }
 
-sealed interface NotesUiEffect : UiEffect {
-    data object OpenAbout : NotesUiEffect
-}
+sealed interface NotesUiEffect : UiEffect
 
 sealed interface NotesUiSubstate : UiSubstate {
     data class ConfirmDelete(val note: Note) : NotesUiSubstate
@@ -74,6 +73,11 @@ class NotesViewModel(
     fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
         setUiState { copy(draft = intent.text) }
     }
+
+    @Action(NotesUiIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
+    fun openAbout(nav: Navigator) {
+        nav.navigate(AboutRoute)
+    }
 }
 ```
 
@@ -82,7 +86,7 @@ class NotesViewModel(
   defecto conserva ese valor (sirve de costura para los tests).
   `defaultUiState` recibe el `SavedStateHandle` como receptor, para armar el estado inicial con los argumentos de
   navegación.
-- **Una `@Action` es pública, puede ser `suspend` y recibe el intent o nada.** Puede atender varios intents (entonces
+- **Una `@Action` es pública, puede ser `suspend` y recibe el intent o nada, con un `Navigator` opcional al final.** Puede atender varios intents (entonces
   su parámetro, si lo tiene, es un supertipo común) o un sealed intermedio, que cubre a todos sus subtipos. Cada
   intent tiene exactamente una: si falta o sobra, la compilación falla.
 - **`setUiState { copy(…) }` cambia el estado.** El reductor puede correr más de una vez, así que es puro y no
@@ -108,19 +112,22 @@ Para dos casos especiales, `kore` trae dos ayudas más:
 
 ## 3. La pantalla
 
-`kore-compose` une la pantalla con su ViewModel. `Stateful<VM> { }` lo pide a Koin; dentro están los interactores:
+`kore-compose` une la pantalla con su ViewModel. El host resuelve el ViewModel de la entrada y la pantalla
+lo pasa a `Stateful` mediante `handlerFactory`. Dentro están los interactores.
 
 ```kotlin
+@KoreScreen(route = NotesRoute::class, description = "Consulta y edita las notas.")
 @Composable
-fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
+fun NotesScreen(viewModel: NotesViewModel) = NotesBody { viewModel }
+
+@Composable
+private fun NotesBody(viewModel: @Composable () -> NotesViewModel) = Stateful(handlerFactory = viewModel) {
     val state by uiState()
     val loading by isLoading()
 
     OnInit { execUiIntent(NotesUiIntent.Initialization) }
-    OnUiEffect { effect ->
-        when (effect) {
-            NotesUiEffect.OpenAbout -> onOpenAbout()
-        }
+    Button(onClick = { execUiIntent(NotesUiIntent.OpenAbout) }) {
+        Text("Acerca de")
     }
 
     DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
@@ -137,8 +144,8 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
 
 - **`OnInit { }`** corre una vez por ViewModel: ahí va el intent de inicialización. Tras recrear el proceso vuelve a
   correr, porque la marca vive en memoria igual que el estado.
-- **`OnUiEffect { }`** recibe los efectos de a uno y en orden. La navegación la hace quien conoce las pantallas: la
-  pantalla recibe callbacks (`onOpenAbout`) y la app decide.
+- **`OnUiEffect { }`** recibe los efectos de a uno y en orden. La pantalla puede usarlo para pedir el foco o abrir
+  algo fuera de la app.
 - **Cada substate tiene su componente.** `DialogUiSubstate`, `BottomSheetUiSubstate` y `FlexModalUiSubstate` (diálogo
   en una ventana ancha y bottom sheet en una angosta) abren su contenido mientras el substate está habilitado, y
   `dismiss()` lo cierra. `SnackbarHostUiSubstate` va en el `snackbarHost` del `Scaffold` y encola los snackbars.
@@ -148,8 +155,40 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
   ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
   dibuja con el suyo.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
-  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen(…) }`. El estado sale
-  de la preview y cada intent hace lo que la preview declara para su clase.
+  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesBody { error("Solo para el destino") } }`.
+  En la preview, `Stateful` usa el estado y los handlers simulados sin ejecutar la lambda del ViewModel.
+
+### Navegación
+
+Declara las rutas serializables en `navigation/routes`, conecta cada composable con
+`@KoreScreen` y monta el host en la raíz de la app. El botón «Acerca de» envía
+`NotesUiIntent.OpenAbout`. La acción abre `AboutRoute` con el `Navigator` y declara
+esa ruta en `navigatesTo`. El host mantiene la pila y provee el ViewModel de cada destino. Declara `AboutViewModel`
+con `@KoreModel`, igual que el ViewModel de Notas.
+
+```kotlin
+@Serializable
+data object NotesRoute
+
+@Serializable
+data object AboutRoute
+
+@KoreScreen(route = AboutRoute::class, description = "Muestra información sobre la app.")
+@Composable
+fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
+    Text("Acerca de Notas")
+}
+
+@Composable
+fun App() {
+    KoreNavHost(start = NotesRoute)
+}
+```
+
+Los grafos comparten Shell, transiciones, hosts y guards. Consulta la
+[guía de Navegación](https://gucodero.github.io/kore/guias/navegacion/) para montar el host
+y [Navegación avanzada](https://gucodero.github.io/kore/guias/navegacion-avanzada/) para
+configurar el grafo.
 
 ## 4. El registro en Koin
 
