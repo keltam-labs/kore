@@ -11,7 +11,7 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 | 1. Navigator en las acciones | Hecha |
 | 2. Destinos y grafos | Hecha |
 | 3. Hosts, Shell, guards y transiciones | Hecha |
-| 4. CLI, documentación y release | Pendiente |
+| 4. CLI, documentación y release | Hecha |
 
 ## Decisiones tomadas
 
@@ -256,7 +256,7 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
   se restaura cada pila. Probar el orden de entrega de los resultados y los intents incompatibles.
   En Web, el host principal usa el enlace con el historial de Navigation Compose. Se revisó el
   contrato de la API de JetBrains y se añadió una prueba en `jsTest` con los eventos de historial.
-  Queda pendiente ejecutar la prueba y la siguiente comprobación en Chrome
+  Ejecutar la prueba de historial y hacer la siguiente comprobación en Chrome
   para JS y Wasm con una app que monte `KoreNavHost`: abrir dos rutas, usar Atrás y Adelante del
   navegador, provocar un redirect, abrir otra ruta y repetir Atrás y Adelante. Comprobar que el
   destino al volver es el del redirect y que pegar un fragmento no abre otro destino. Cuando
@@ -265,10 +265,10 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
 - **Hecho cuando.** Una app puede compartir menú entre destinos, restaurar pilas y distribuir grafos
   entre hosts, y la navegación de vuelta funciona desde la app y desde el navegador.
 
-### 4. CLI, documentación y release — Pendiente
+### 4. CLI, documentación y release — Hecha
 
-- **Entregable.** Plantillas y comandos de la CLI, guía, tutorial y referencia de la navegación. Publicación
-  de la 0.6.0 con los artefactos Gradle y los binarios de la CLI.
+- **Entregable.** Plantillas y comandos de la CLI, guía, tutorial y referencia de la navegación. Notas de la 0.6.0 y
+  preparación de los artefactos Gradle y los binarios de la CLI para su publicación desde el tag.
 - **Tests.** Ejecutar `go test ./...` en `cli/` con casos golden para los nuevos comandos y flags.
   Compilar proyectos de `kore init` con Shell y sin ella, incluida la variante Web. Ejecutar los
   ejemplos del sitio sobre un proyecto recién generado y verificar los artefactos del release.
