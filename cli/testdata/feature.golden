@@ -1,0 +1,352 @@
+Creados: 6
+Modificados: 3
+=== features/mi-perfil/data/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kore)
+    // kore:plugins
+}
+
+kore {
+    // kore:ktorfit
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.data"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":features:mi-perfil:domain"))
+            // kore:dependencies
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            // kore:test-dependencies
+        }
+    }
+}
+=== features/mi-perfil/data/karma.config.d/import-meta.js ===
+// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
+// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
+// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+;(function (config) {
+    const webpack = require("webpack");
+    config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
+})(config);
+=== features/mi-perfil/domain/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kore)
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.domain"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            // kore:test-dependencies
+        }
+    }
+}
+=== features/mi-perfil/ui/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kore)
+}
+
+kore {
+    testing()
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.ui"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":navigation:routes"))
+            implementation(libs.navigation.compose)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            // kore:test-dependencies
+        }
+    }
+}
+
+// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+=== features/mi-perfil/ui/karma.config.d/import-meta.js ===
+// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
+// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
+// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+;(function (config) {
+    const webpack = require("webpack");
+    config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
+})(config);
+=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/Navigation.kt ===
+package com.ejemplo.notas.features.mi_perfil.ui
+
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+// kore:imports
+
+fun NavGraphBuilder.miPerfilDestinations(nav: NavHostController) {
+    // kore:destinations
+}
+=== apps/main/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kore)
+}
+
+kore {
+    packageName.set("com.ejemplo.notas")
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+            target.binaries.framework {
+                baseName = "KoreApp"
+                isStatic = true
+            }
+        }
+    }
+    jvm("desktop")
+    js {
+        browser {
+            commonWebpackConfig { outputFileName = "main.js" }
+        }
+        binaries.executable()
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            commonWebpackConfig { outputFileName = "main.js" }
+        }
+        binaries.executable()
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":navigation:routes"))
+            implementation(libs.navigation.compose)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.foundation)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(project(":core:network"))
+            implementation(project(":features:notes:domain"))
+            implementation(project(":features:notes:data"))
+            implementation(project(":features:notes:ui"))
+            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:mi-perfil:data"))
+            implementation(project(":features:mi-perfil:ui"))
+            // kore:features
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            // kore:test-dependencies
+        }
+        getByName("desktopMain").dependencies {
+            implementation(compose.desktop.currentOs)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.ejemplo.notas.MainKt"
+    }
+}
+
+// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+=== apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt ===
+package com.ejemplo.notas
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.rememberNavController
+import com.ejemplo.notas.navigation.routes.notes.NotesRoute
+import com.ejemplo.notas.features.notes.ui.notesDestinations
+import com.ejemplo.notas.features.mi_perfil.ui.miPerfilDestinations
+// kore:imports
+
+@Composable
+fun App() {
+    MaterialTheme {
+        val nav = rememberNavController()
+        NavHost(navController = nav, startDestination = NotesRoute) {
+            notesDestinations(nav)
+            miPerfilDestinations(nav)
+            // kore:destinations
+        }
+    }
+}
+=== settings.gradle.kts ===
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            content { includeGroup("com.gucodero.kore") }
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+        }
+    }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            content { includeGroup("com.gucodero.kore") }
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+        }
+    }
+}
+
+rootProject.name = "Notas"
+include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
+include(":features:notes:domain", ":features:notes:data", ":features:notes:ui")
+include(":features:notes:fixture")
+include(":features:mi-perfil:domain", ":features:mi-perfil:data", ":features:mi-perfil:ui")
+// kore:features

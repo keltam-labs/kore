@@ -1,0 +1,33 @@
+@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+
+package {{.Package}}
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.runKoreTest
+{{if .Example}}import {{.FeaturePackage}}.domain.usecase.AddNoteUC
+import {{.FeaturePackage}}.fixture.FakeNotesRepository
+{{end}}import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class {{.Name}}ViewModelTest {
+    @Test
+    {{if .Example}}fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
+        val repository = FakeNotesRepository()
+        val vm = {{.Name}}ViewModel(SavedStateHandle(), repository, AddNoteUC())
+    {{else}}fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
+        val vm = {{.Name}}ViewModel(SavedStateHandle())
+    {{end}}    vm.bindKoreIntents { dispatch{{.Name}}ViewModelIntent(vm, it) }
+        {{if .Example}}vm.execUiIntent({{.Name}}UiIntent.Edit("Comprar pan"))
+        awaitIdle(vm)
+        {{end}}
+        {{if .Example}}vm.execUiIntent({{.Name}}UiIntent.Add)
+        {{else}}vm.execUiIntent({{.Name}}UiIntent.Increment)
+        {{end}}awaitIdle(vm)
+
+        {{if .Example}}assertEquals(listOf("Comprar pan"), vm.uiState.notes)
+        assertEquals("", vm.uiState.draft)
+        {{else}}assertEquals(1, vm.uiState.count)
+        {{end}}
+    }
+}

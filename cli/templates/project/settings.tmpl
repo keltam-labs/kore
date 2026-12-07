@@ -1,0 +1,35 @@
+pluginManagement {
+    repositories {
+        {{if .MavenLocal}}mavenLocal()
+        {{end}}google()
+        mavenCentral()
+        gradlePluginPortal()
+        {{if not .MavenLocal}}{{template "github-packages" .}}{{end}}
+    }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    repositories {
+        {{if .MavenLocal}}mavenLocal()
+        {{end}}google()
+        mavenCentral()
+        {{if not .MavenLocal}}{{template "github-packages" .}}{{end}}
+    }
+}
+
+rootProject.name = {{quote .Project}}
+include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
+// kore:features
+{{define "github-packages"}}maven("https://maven.pkg.github.com/gucodero/kore") {
+            content { includeGroup("com.gucodero.kore") }
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+        }{{end}}

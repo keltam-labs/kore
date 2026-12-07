@@ -1,0 +1,28 @@
+Creados: 2
+Modificados: 0
+=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/PerfilRemoteDS.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.datasource
+
+import com.gucodero.kore.RemoteDS
+
+// kore:test datasource
+@RemoteDS
+class PerfilRemoteDS {
+    fun read(): List<String> = emptyList()
+}
+=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/PerfilRemoteDSTest.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.datasource
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class PerfilRemoteDSTest {
+    @Test
+    fun `Dada una fuente nueva cuando se consulta entonces empieza vacia`() {
+        val source = PerfilRemoteDS()
+
+        val items = source.read()
+
+        assertTrue(items.isEmpty())
+    }
+}

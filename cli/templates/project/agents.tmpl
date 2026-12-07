@@ -1,0 +1,8 @@
+# Trabajar en {{.Project}}
+
+- Usa `./gradlew build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
+- `apps/main` aloja la app KMP y el NavHost. Las rutas tipadas viven en `navigation/routes`.
+- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
+- El plugin Kore infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
+- Describe los ViewModels y las acciones con `@KoreModel` y `@Action`. Declara intents serializables.
+- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.

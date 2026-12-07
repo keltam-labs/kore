@@ -1,0 +1,24 @@
+Creados: 1
+Modificados: 0
+=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt ===
+@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+
+package com.ejemplo.notas.features.mi_perfil.ui.detalle
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.runKoreTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DetalleViewModelTest {
+    @Test
+    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
+        val vm = DetalleViewModel(SavedStateHandle())
+        vm.bindKoreIntents { dispatchDetalleViewModelIntent(vm, it) }
+        vm.execUiIntent(DetalleUiIntent.Increment)
+        awaitIdle(vm)
+
+        assertEquals(1, vm.uiState.count)
+    }
+}

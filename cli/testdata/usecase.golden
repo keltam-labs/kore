@@ -1,0 +1,31 @@
+Creados: 2
+Modificados: 0
+=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUC.kt ===
+package com.ejemplo.notas.features.mi_perfil.domain.usecase
+
+import com.gucodero.kore.UseCase
+
+// kore:test usecase params result
+@UseCase
+class GuardarUC {
+    data class Params(val text: String)
+    data class Result(val text: String)
+    operator fun invoke(params: Params): Result =
+        Result(params.text.trim())
+}
+=== features/mi-perfil/domain/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUCTest.kt ===
+package com.ejemplo.notas.features.mi_perfil.domain.usecase
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class GuardarUCTest {
+    @Test
+    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+        val useCase = GuardarUC()
+        val params = GuardarUC.Params(" Listo ")
+        val result = useCase(params)
+
+        assertEquals(GuardarUC.Result("Listo"), result)
+    }
+}

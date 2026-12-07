@@ -1,0 +1,16 @@
+package {{.Package}}
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class {{.Name}}RepositoryImplTest {
+    @Test
+    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
+        val repository = {{.Name}}RepositoryImpl()
+        val text = "Comprar pan"
+
+        repository.add(text)
+
+        assertEquals(listOf(text), repository.list())
+    }
+}

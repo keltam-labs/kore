@@ -1,0 +1,53 @@
+package {{.Package}}
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+{{if .Example}}import androidx.compose.material3.OutlinedTextField
+{{end}}import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+{{if .Example}}import com.gucodero.kore.compose.OnInit
+{{end}}import com.gucodero.kore.compose.ScreenPreview
+import com.gucodero.kore.compose.Stateful
+import com.gucodero.kore.compose.execUiIntent
+import com.gucodero.kore.compose.uiState
+
+@Composable
+fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
+    val state by uiState()
+    {{if .Example}}OnInit { execUiIntent({{.Name}}UiIntent.Load) }
+    {{end}}
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        {{if .Example}}Text("Notas", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(
+            value = state.draft,
+            onValueChange = { execUiIntent({{.Name}}UiIntent.Edit(it)) },
+            label = { Text("Nueva nota") },
+        )
+        Button(
+            onClick = { execUiIntent({{.Name}}UiIntent.Add) },
+            enabled = state.draft.isNotBlank(),
+        ) { Text("Agregar") }
+        state.notes.forEach { Text(it) }
+        {{else}}Text("Contador: ${state.count}")
+        Button(onClick = { execUiIntent({{.Name}}UiIntent.Increment) }) { Text("Incrementar") }
+        {{end}}
+    }
+}
+
+@Preview
+@Composable
+private fun {{.Name}}Preview() {
+    MaterialTheme {
+        ScreenPreview({{.Name}}UiState({{if .Example}}notes = listOf("Comprar pan"){{end}})) {
+            {{.Name}}Screen()
+        }
+    }
+}

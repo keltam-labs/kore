@@ -1,0 +1,20 @@
+package {{.Package}}
+
+import com.gucodero.kore.Single
+import com.gucodero.kore.ktorfit.KtorfitInstance
+import de.jensklingenberg.ktorfit.Ktorfit
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+
+private const val ApiBaseUrl = "https://api.example.com/"
+
+@Single
+fun apiClient(): HttpClient = HttpClient {
+    expectSuccess = true
+    install(ContentNegotiation) { json() }
+}
+
+@KtorfitInstance
+fun apiKtorfit(client: HttpClient): Ktorfit =
+    Ktorfit.Builder().baseUrl(ApiBaseUrl).httpClient(client).build()

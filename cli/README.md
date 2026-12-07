@@ -1,0 +1,30 @@
+# CLI de Kore
+
+Requiere Go 1.26. Desde `cli/`, ejecuta `go install .` o `go build -o kore .`. Las plantillas
+y el wrapper de Gradle se incluyen en el binario.
+
+```sh
+kore init Notas --package com.ejemplo.notas
+cd Notas
+kore new feature perfil
+kore new screen perfil Detalle --description "Muestra el perfil"
+kore new usecase perfil Guardar --params --result
+kore new repository perfil Perfil
+kore new datasource perfil Cache --local
+kore new api perfil Perfil
+kore new test perfil DetalleViewModel --force
+```
+
+`init` usa el nombre del proyecto como directorio. `--dir` permite indicar la ruta exacta de destino.
+`--web` agrega JS y Wasm. Para probar un Kore publicado con `./gradlew publishToMavenLocal`, usa
+`kore init … --kore-version 0.0.0-local --maven-local`.
+
+`--dry-run` muestra el plan. `--json` devuelve `created`, `modified` y `next`, y envía los errores
+a stderr como `{"error":"…"}`. `--force` autoriza reemplazar archivos generados, así que revisa el
+plan antes de usarlo en archivos que ya editaste. `kore new` localiza el proyecto desde cualquier
+subdirectorio mediante `kore.json`. Al repetir `new feature --force` para una feature registrada,
+Kore conserva sus archivos existentes y repone los que falten.
+
+`new test` regenera el test de un componente generado. Para una clase propia con una anotación
+compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario
+con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para ver todos los comandos.

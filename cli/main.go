@@ -1,0 +1,251 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+const version = "0.5.0"
+
+const usage = `Uso:
+  kore init <nombre> --package <com.ejemplo.app> [--web] [--dir <ruta>] [--kore-version <v>] [--maven-local]
+  kore new feature <nombre>
+  kore new screen <feature> <Nombre> [--description <texto>]
+  kore new usecase <feature> <Nombre> [--params] [--result]
+  kore new repository <feature> <Nombre>
+  kore new datasource <feature> <Nombre> --remote|--local
+  kore new api <feature> <Nombre>
+  kore new test <feature> <Clase>
+  kore version
+
+Opciones comunes: --dry-run, --json, --force
+`
+
+type options struct {
+	args  []string
+	flags map[string]string
+}
+
+func (o options) has(flag string) bool {
+	_, ok := o.flags[flag]
+	return ok
+}
+
+func parse(args []string) (options, error) {
+	o := options{flags: make(map[string]string)}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !strings.HasPrefix(arg, "-") {
+			o.args = append(o.args, arg)
+			continue
+		}
+		if !strings.HasPrefix(arg, "--") {
+			return o, fmt.Errorf("opción desconocida %q", arg)
+		}
+		flag, value, inline := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+		if o.has(flag) {
+			return o, fmt.Errorf("opción repetida --%s", flag)
+		}
+		switch flag {
+		case "dry-run", "json", "force", "web", "maven-local", "params", "result", "local", "remote", "help":
+			if inline {
+				return o, fmt.Errorf("--%s no recibe un valor", flag)
+			}
+		case "package", "dir", "kore-version", "description":
+			if !inline {
+				i++
+				if i == len(args) || strings.HasPrefix(args[i], "--") {
+					return o, fmt.Errorf("falta el valor de --%s", flag)
+				}
+				value = args[i]
+			}
+			if value == "" && flag != "description" {
+				return o, fmt.Errorf("falta el valor de --%s", flag)
+			}
+		default:
+			return o, fmt.Errorf("opción desconocida --%s", flag)
+		}
+		o.flags[flag] = value
+	}
+	return o, nil
+}
+
+func (o options) validate(count int, allowed ...string) error {
+	if len(o.args) != count {
+		return errors.New("cantidad de argumentos incorrecta, consulta kore --help")
+	}
+	for _, flag := range []string{"dry-run", "json", "force"} {
+		allowed = append(allowed, flag)
+	}
+	for flag := range o.flags {
+		if !slices.Contains(allowed, flag) {
+			return fmt.Errorf("--%s no corresponde a este comando", flag)
+		}
+	}
+	return nil
+}
+
+type config struct {
+	BasePackage string   `json:"basePackage"`
+	KoreVersion string   `json:"koreVersion"`
+	Targets     []string `json:"targets"`
+}
+
+var (
+	projectName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
+	featureName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$`)
+	className   = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	basePackage = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
+	versionName = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.+-]+)?$`)
+)
+
+func identifier(name string) string {
+	// Palabras reservadas de Kotlin y Java que no pueden formar parte de un paquete Android.
+	const reserved = " as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while abstract assert boolean byte case catch char const default double enum extends final finally float goto implements import instanceof int long native new private protected public record short static strictfp switch synchronized throws transient void volatile "
+	if strings.Contains(reserved, " "+name+" ") {
+		return name + "_"
+	}
+	return name
+}
+
+func (c config) validate() error {
+	if !basePackage.MatchString(c.BasePackage) {
+		return errors.New("paquete inválido, usa el formato --package com.ejemplo.app")
+	}
+	for _, part := range strings.Split(c.BasePackage, ".") {
+		if identifier(part) != part {
+			return fmt.Errorf("paquete inválido, %q es una palabra reservada", part)
+		}
+	}
+	if !versionName.MatchString(c.KoreVersion) {
+		return errors.New("versión inválida, usa --kore-version con el formato 0.5.0")
+	}
+	return nil
+}
+
+func findProject(dir string) (string, config, error) {
+	for {
+		file := filepath.Join(dir, "kore.json")
+		data, err := os.ReadFile(file)
+		if err == nil {
+			var c config
+			if err := json.Unmarshal(data, &c); err != nil {
+				return "", c, fmt.Errorf("kore.json inválido: %w", err)
+			}
+			return dir, c, c.validate()
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", config{}, fmt.Errorf("no se pudo leer kore.json: %w", err)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", config{}, errors.New("no se encontró kore.json, ejecuta kore init primero")
+		}
+		dir = parent
+	}
+}
+
+type report struct {
+	Created  []string `json:"created"`
+	Modified []string `json:"modified"`
+	Next     []string `json:"next"`
+	Version  string   `json:"version,omitempty"`
+	Help     string   `json:"help,omitempty"`
+}
+
+func run(args []string, cwd string, stdout, stderr io.Writer) int {
+	o, err := parse(args)
+	machine := o.has("json") || (err != nil && slices.Contains(args, "--json"))
+	var result report
+	if err == nil {
+		result, err = execute(o, cwd)
+	}
+	if err != nil {
+		if machine {
+			json.NewEncoder(stderr).Encode(struct {
+				Error string `json:"error"`
+			}{err.Error()})
+		} else {
+			fmt.Fprintln(stderr, "Error:", err)
+		}
+		return 1
+	}
+	if machine {
+		json.NewEncoder(stdout).Encode(result)
+		return 0
+	}
+	if result.Help != "" {
+		fmt.Fprint(stdout, result.Help)
+		return 0
+	}
+	if result.Version != "" {
+		fmt.Fprintln(stdout, "kore "+result.Version)
+		return 0
+	}
+	if o.has("dry-run") {
+		fmt.Fprintln(stdout, "Simulación")
+	}
+	for _, path := range result.Created {
+		fmt.Fprintln(stdout, "Crear:", path)
+	}
+	for _, path := range result.Modified {
+		fmt.Fprintln(stdout, "Modificar:", path)
+	}
+	for _, cmd := range result.Next {
+		fmt.Fprintln(stdout, "Siguiente:", cmd)
+	}
+	return 0
+}
+
+func execute(o options, cwd string) (report, error) {
+	r := report{Created: []string{}, Modified: []string{}, Next: []string{}}
+	if o.has("help") {
+		r.Help = usage
+		return r, nil
+	}
+	if len(o.args) == 0 {
+		return r, errors.New("falta un comando, consulta kore --help")
+	}
+	if o.args[0] == "version" {
+		r.Version = version
+		return r, o.validate(1)
+	}
+
+	var g generator
+	var err error
+	switch o.args[0] {
+	case "init":
+		g, err = initProject(o, cwd)
+	case "new":
+		g, err = newComponent(o, cwd)
+	default:
+		err = fmt.Errorf("comando desconocido %q, consulta kore --help", o.args[0])
+	}
+	if err != nil {
+		return r, err
+	}
+	if err := g.plan.prepare(o.has("force"), &r); err != nil {
+		return r, err
+	}
+	r.Next = g.next
+	if !o.has("dry-run") {
+		err = g.plan.write()
+	}
+	return r, err
+}
+
+func main() {
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error al obtener el directorio actual:", err)
+		os.Exit(1)
+	}
+	os.Exit(run(os.Args[1:], cwd, os.Stdout, os.Stderr))
+}

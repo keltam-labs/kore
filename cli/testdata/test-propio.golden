@@ -1,0 +1,19 @@
+Creados: 1
+Modificados: 0
+=== features/mi-perfil/domain/src/commonTest/kotlin/otro/paquete/CasoPropioUCTest.kt ===
+package otro.paquete
+
+import kotlin.test.Ignore
+import kotlin.test.Test
+import kotlin.test.fail
+
+class CasoPropioUCTest {
+    @Ignore
+    @Test
+    fun `Dado un componente cuando se ejecuta entonces cumple su contrato`() {
+        // Prepara el componente con las dependencias que necesita.
+        // Ejecuta la operación que quieres probar.
+        // Comprueba el resultado o el estado.
+        fail("Completa la prueba de CasoPropioUC y quita @Ignore")
+    }
+}
