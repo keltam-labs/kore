@@ -10,12 +10,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.koin.core.module.Module
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -57,11 +59,14 @@ class KoreSpecProcessorTest {
         val module = modules(feature.run("notes.Check")).single()
         val vm = module.objects("viewModels").single()
         assertEquals("notes.NotesViewModel", vm.string("name"))
+        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
+        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
         assertEquals("Edita \"notas\"\nSincrónicas", vm.string("description"))
         assertEquals("kotlin.String", vm.getValue("uiState").jsonObject.objects("fields").single().string("type"))
         val intent = vm.objects("intents").single { it.string("name").endsWith(".Save") }
         assertEquals(listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
             intent.objects("fields").map { it.string("name") to it.string("type") })
+        assertEquals("notes.Intent.Save", intent.string("type"))
         val action = intent.getValue("action").jsonObject
         assertEquals("save", action.string("name"))
         assertEquals("Guarda la nota", action.string("description"))
@@ -142,6 +147,63 @@ class KoreSpecProcessorTest {
         assertEquals("domain.CountUC", module.objects("useCases").single().string("name"))
     }
 
+    @Test
+    fun givenSerializableHierarchy_whenCompiled_thenGeneratesDecoderAndPublishesSerialNames() {
+        val feature = compile(serializableSource(), options = mapOf("kore.moduleId" to "serial"))
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
+
+        assertEquals(JsonPrimitive(true), vm.getValue("dispatchable"))
+        val intents = vm.objects("intents").associateBy { it.string("type") }
+        assertEquals(setOf("serial.Intent.Ping", "save-note"), intents.keys)
+        assertEquals(emptyList(), intents.getValue("serial.Intent.Ping").objects("fields"))
+        assertEquals("title", intents.getValue("save-note").objects("fields").single().string("name"))
+        assertContains(feature.generatedFiles().getValue("SerialViewModelDispatch.kt"), "serializer<Intent>()")
+        assertTrue(feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent)" in it })
+    }
+
+    @Test
+    fun givenPartiallySerializableHierarchy_whenCompiled_thenWarnsAndOmitsDecoder() {
+        val feature = compile(serializableSource(saveAnnotation = ""), options = mapOf("kore.moduleId" to "serial"))
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertContains(feature.messages, "Falta @Serializable en serial.Intent.Save")
+        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
+        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
+        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
+    }
+
+    private fun serializableSource(saveAnnotation: String = "@Serializable") =
+        SourceFile.kotlin("SerializableFeature.kt", """
+            package serial
+            import androidx.lifecycle.SavedStateHandle
+            import com.gucodero.kore.*
+            import kotlinx.serialization.Serializable
+            import kotlinx.serialization.SerialName
+
+            @Serializable
+            sealed interface Intent : UiIntent {
+                @Serializable
+                data object Ping : Intent
+
+                $saveAnnotation
+                @SerialName("save-note")
+                data class Save(val title: String) : Intent
+            }
+
+            data object State : UiState
+
+            @KoreModel
+            class SerialViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, UiEffect>(handle, { State }) {
+                @Action(Intent.Ping::class, Intent.Save::class)
+                fun handle() {}
+            }
+
+            object Check {
+                fun run(): String = com.gucodero.kore.generated.KoreSpec_serial.json
+            }
+        """.trimIndent())
+
     private fun featureSource(pkg: String, model: String = "@KoreModel", description: String = "") =
         SourceFile.kotlin("Feature.kt", """
             package $pkg
@@ -186,6 +248,7 @@ class KoreSpecProcessorTest {
                     "object" -> assertTrue(value is JsonObject, path)
                     "array" -> assertTrue(value is JsonArray, path)
                     "string" -> assertTrue(value is JsonPrimitive && value.isString, path)
+                    "boolean" -> assertTrue(value is JsonPrimitive && !value.isString && value.booleanOrNull != null, path)
                     else -> error("Tipo de esquema desconocido: $rule")
                 }
                 "items" -> value.jsonArray.forEachIndexed { index, item -> validate(root, rule.jsonObject, item, "$path[$index]") }

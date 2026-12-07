@@ -8,7 +8,10 @@ internal data class ViewModelSpec(
     val intent: ClassName,
     val actions: List<ActionSpec>,
     val constructorParams: List<InjectedParamSpec>,
+    val dispatchable: Boolean = false,
 ) {
+    val decoderName: String get() = "decode${viewModel.simpleNames.joinToString("")}Intent"
+
     /** La función generada que despacha los intents: una por ViewModel, con nombre propio. */
     val dispatchFunctionName: String get() = "dispatch${viewModel.simpleNames.joinToString("")}Intent"
 }

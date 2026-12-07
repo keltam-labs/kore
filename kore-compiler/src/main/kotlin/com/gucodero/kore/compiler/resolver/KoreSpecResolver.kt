@@ -74,6 +74,7 @@ internal object KoreSpecResolver {
         val actions = model.spec.actions.associateBy { it.intent.canonicalName }
 
         put("name", declaration.displayName())
+        put("dispatchable", model.spec.dispatchable)
         put("description", (declaration.findAnnotation(KoreNames.KORE_MODEL)?.argument("description") as? String).orEmpty())
         putJsonObject("uiState") {
             put("name", typeName(state))
@@ -108,6 +109,8 @@ internal object KoreSpecResolver {
         val current = if (action != null && (children.isEmpty() || ownAction != null)) {
             listOf(buildJsonObject {
                 shape(declaration).forEach { (name, value) -> put(name, value) }
+                val serialName = declaration.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
+                put("type", serialName ?: declaration.displayName())
                 putJsonObject("action") {
                     put("name", action.functionName)
                     put("description", action.description)

@@ -256,11 +256,13 @@ internal object KoinModuleGenerator {
                 }
             }
             .add(")")
-            .add(
-                ".also { viewModel -> viewModel.%N { intent -> %M(viewModel, intent) } }\n",
-                KoreNames.BIND_KORE_INTENTS,
-                dispatch,
-            )
+            .add(".also { viewModel -> viewModel.%N", KoreNames.BIND_KORE_INTENTS)
+            .apply {
+                if (viewModel.dispatchable) {
+                    add("(%M)", MemberName(viewModel.viewModel.packageName, viewModel.decoderName))
+                }
+            }
+            .add(" { intent -> %M(viewModel, intent) } }\n", dispatch)
             .endControlFlow()
             .build()
     }

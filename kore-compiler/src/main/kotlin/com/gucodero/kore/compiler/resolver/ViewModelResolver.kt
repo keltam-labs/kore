@@ -79,7 +79,8 @@ internal object ViewModelResolver {
         }
 
         val intentFiles = mutableListOf<KSFile>()
-        val intentTree = intentNode(intentDeclaration, intentFiles)
+        val intentDeclarations = mutableListOf<KSClassDeclaration>()
+        val intentTree = intentNode(intentDeclaration, intentFiles, intentDeclarations)
 
         val actionFunctions = declaration.getDeclaredFunctions()
             .filter { it.findAnnotation(KoreNames.ACTION) != null }
@@ -119,6 +120,7 @@ internal object ViewModelResolver {
                 viewModel = declaration.toClassName(),
                 intent = intentDeclaration.toClassName(),
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
+                dispatchable = serializableIntents(intentDeclaration, intentDeclarations.distinct(), logger),
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             declaration = declaration,
@@ -190,13 +192,36 @@ internal object ViewModelResolver {
     }
 
     /** La jerarquía sealed del intent; anota los archivos donde vive cada subtipo. */
-    private fun intentNode(declaration: KSClassDeclaration, files: MutableList<KSFile>): IntentNode {
+    private fun intentNode(
+        declaration: KSClassDeclaration,
+        files: MutableList<KSFile>,
+        declarations: MutableList<KSClassDeclaration>,
+    ): IntentNode {
+        declarations += declaration
         declaration.containingFile?.let { if (it !in files) files += it }
         val children = if (Modifier.SEALED in declaration.modifiers) {
-            declaration.getSealedSubclasses().map { intentNode(it, files) }.toList()
+            declaration.getSealedSubclasses().map { intentNode(it, files, declarations) }.toList()
         } else {
             emptyList()
         }
         return IntentNode(name = declaration.toClassName().canonicalName, children = children)
+    }
+
+    private fun serializableIntents(
+        root: KSClassDeclaration,
+        declarations: List<KSClassDeclaration>,
+        logger: TrackingLogger,
+    ): Boolean {
+        val missing = declarations.filter { it.findAnnotation("kotlinx.serialization.Serializable") == null }
+        if (missing.isEmpty()) return true
+        if (missing.size < declarations.size) {
+            logger.warn(
+                "[Kore] La jerarquía de intents ${root.displayName()} es parcialmente serializable. " +
+                    "Falta @Serializable en ${missing.joinToString { it.displayName() }}. " +
+                    "El despacho por type y JSON queda deshabilitado.",
+                root,
+            )
+        }
+        return false
     }
 }

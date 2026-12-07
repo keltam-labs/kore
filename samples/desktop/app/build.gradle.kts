@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.ktor.client.mock)
 
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.compose.ui.test)
 }
 

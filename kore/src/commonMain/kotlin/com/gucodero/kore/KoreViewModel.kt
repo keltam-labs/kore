@@ -2,6 +2,7 @@ package com.gucodero.kore
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.gucodero.kore.handler.DefaultIntentHandler
 import com.gucodero.kore.handler.LoaderHandler
 import com.gucodero.kore.handler.UiEffectHandler
 import com.gucodero.kore.handler.UiIntentHandler
@@ -9,9 +10,9 @@ import com.gucodero.kore.handler.UiStateHandler
 import com.gucodero.kore.handler.UiSubstateHandler
 import com.gucodero.kore.handler.loaderHandler
 import com.gucodero.kore.handler.uiEffectHandler
-import com.gucodero.kore.handler.uiIntentHandler
 import com.gucodero.kore.handler.uiStateHandler
 import com.gucodero.kore.handler.uiSubstateHandler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +56,7 @@ import kotlin.time.Duration.Companion.seconds
  * principal y en un test el dispatcher que instala `runKoreTest`. Ahí corren cada intent y lo que se lanza en el
  * [viewModelScope], así que una acción cumple la regla sin hacer nada. Desde cualquier hilo se puede:
  *
- * - enviar intents (`exec()`, [execUiIntent]);
+ * - enviar intents (`exec()`, [execUiIntent], [dispatch]);
  * - leer y observar: el estado ([uiState], [uiStateFlow]), los substates (`getUiSubstate`, `isUiSubstateEnabled`,
  *   `observeUiSubstate`), la carga ([isLoading], [isLoadingFlow]), los efectos ([collectUiEffects]) y [pendingWork];
  * - usar `AppSignal` (`send`, `receive`, `onSignal`) y [UncaughtIntentErrors].
@@ -83,12 +84,12 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private val stateHandler: UiStateHandler<S>,
     private val scope: CoroutineScope,
     pendingWork: PendingWork,
-    dispatchers: DispatcherProvider,
+    private val intentHandler: DefaultIntentHandler<I>,
     private val substateHandler: UiSubstateHandler = uiSubstateHandler(scope),
 ) : ViewModel(scope),
     PendingWorkOwner,
     UiStateHandler<S> by stateHandler,
-    UiIntentHandler<I> by uiIntentHandler(pendingWork, dispatchers),
+    UiIntentHandler<I> by intentHandler,
     UiEffectHandler<E> by uiEffectHandler(),
     LoaderHandler by loaderHandler(),
     UiSubstateHandler by substateHandler {
@@ -110,11 +111,12 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         savedStateHandle: SavedStateHandle,
         defaultUiState: SavedStateHandle.() -> S,
         dispatchers: DispatcherProvider,
+        pendingWork: PendingWork = PendingWork(),
     ) : this(
         uiStateHandler(savedStateHandle, defaultUiState),
         newViewModelScope(dispatchers),
-        PendingWork(),
-        dispatchers,
+        pendingWork,
+        DefaultIntentHandler(pendingWork, dispatchers),
     )
 
     /**
@@ -142,12 +144,16 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     protected val viewModelScope: CoroutineScope = scope
 
+    private class IntentBinding<I : UiIntent>(
+        val dispatcher: suspend (I) -> Unit,
+        val decoder: KoreIntentDecoder<I>?,
+    )
+
     /**
-     * El `when` que genera Kore para el [KoreModel]. Es un `CompletableDeferred` y no una variable porque el módulo
-     * de Koin lo conecta justo después del constructor: un intent que llegue antes (desde un `init`, por ejemplo)
-     * espera a que esté conectado en vez de perderse.
+     * El módulo de Koin conecta el despacho y el decodificador después del constructor. Los intents que llegan
+     * antes esperan a que se conecten.
      */
-    private val koreIntentDispatcher = CompletableDeferred<suspend (I) -> Unit>()
+    private val koreIntentBinding = CompletableDeferred<IntentBinding<I>>()
 
     /**
      * Si ya se programó el aviso de intents sin conectar ([warnIfNeverBound]). Es un `MutableStateFlow` por su
@@ -173,17 +179,53 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     @KoreInternalApi
     public fun bindKoreIntents(dispatcher: suspend (I) -> Unit) {
-        check(!koreIntentDispatcher.isCompleted) { "Kore ya conectó los intents de ${this::class.simpleName}" }
-        koreIntentDispatcher.complete(dispatcher)
+        bindKoreIntents(null, dispatcher)
+    }
+
+    /** Conecta en una sola operación el decodificador y el despacho que genera Kore. */
+    @KoreInternalApi
+    public fun bindKoreIntents(decoder: KoreIntentDecoder<I>?, dispatcher: suspend (I) -> Unit) {
+        check(koreIntentBinding.complete(IntentBinding(dispatcher, decoder))) {
+            "Kore ya conectó los intents de ${this::class.simpleName}"
+        }
     }
 
     /**
-     * Atiende un intent con el despacho conectado; si todavía no se conectó, espera a que se conecte y programa el
-     * aviso por si nunca se conecta ([warnIfNeverBound]).
+     * Envía un intent serializado por la misma cola que [execUiIntent]. Koin conecta el decodificador al crear
+     * el ViewModel si la raíz sellada y sus subtipos llevan `@Serializable`. Ese módulo usa el plugin de
+     * serialización de Kotlin y `kotlinx-serialization-json`. El Kore spec publica la capacidad en
+     * `dispatchable` y el nombre serial de cada intent en `type`.
+     *
+     * Si falta el decodificador, el tipo es desconocido o el JSON no corresponde, [UncaughtIntentErrors] recibe
+     * una [KoreIntentDecodingException].
+     *
+     * @param type nombre serial del intent concreto.
+     * @param json objeto JSON con los campos del intent. Para un objeto sin campos, usa `{}`. En el
+     *   decodificador generado, los campos polimórficos usan el formato de array de kotlinx.serialization.
      */
+    public fun dispatch(type: String, json: String) {
+        intentHandler.enqueue {
+            val decoder = awaitIntentBinding().decoder
+                ?: throw KoreIntentDecodingException(type, "El ViewModel no tiene decodificador de intents")
+            try {
+                decoder.decode(type, json)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: KoreIntentDecodingException) {
+                throw error
+            } catch (error: Exception) {
+                throw KoreIntentDecodingException(type, "No se pudo decodificar el intent", error)
+            }
+        }
+    }
+
     private suspend fun handleIntent(intent: I) {
-        if (!koreIntentDispatcher.isCompleted) warnIfNeverBound()
-        koreIntentDispatcher.await()(intent)
+        awaitIntentBinding().dispatcher(intent)
+    }
+
+    private suspend fun awaitIntentBinding(): IntentBinding<I> {
+        if (!koreIntentBinding.isCompleted) warnIfNeverBound()
+        return koreIntentBinding.await()
     }
 
     /**
@@ -196,7 +238,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     private fun warnIfNeverBound() {
         if (!unboundWarningScheduled.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            val bound = withTimeoutOrNull(UNBOUND_INTENTS_WARNING_DELAY) { koreIntentDispatcher.await() }
+            val bound = withTimeoutOrNull(UNBOUND_INTENTS_WARNING_DELAY) { koreIntentBinding.await() }
             if (bound == null) {
                 UncaughtIntentErrors.report(
                     IllegalStateException(

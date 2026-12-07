@@ -1,5 +1,8 @@
 package com.gucodero.kore.sample.notes.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class Note(val id: Int, val text: String)
 
 interface NotesRepository {

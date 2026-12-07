@@ -83,6 +83,10 @@
         "description": {
           "type": "string"
         },
+        "dispatchable": {
+          "type": "boolean",
+          "description": "Indica si el ViewModel admite el despacho de intents por nombre serial y JSON."
+        },
         "uiState": {
           "$ref": "#/$defs/shape"
         },
@@ -109,6 +113,7 @@
       "required": [
         "name",
         "description",
+        "dispatchable",
         "uiState",
         "intents",
         "effects",
@@ -122,6 +127,10 @@
         "name": {
           "type": "string"
         },
+        "type": {
+          "type": "string",
+          "description": "Nombre serial del intent, tomado de @SerialName o del nombre calificado."
+        },
         "fields": {
           "type": "array",
           "items": {
@@ -134,6 +143,7 @@
       },
       "required": [
         "name",
+        "type",
         "fields",
         "action"
       ],

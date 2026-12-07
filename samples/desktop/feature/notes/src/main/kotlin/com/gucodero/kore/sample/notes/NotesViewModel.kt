@@ -27,6 +27,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * Las notas: las carga del servidor, agrega, filtra y borra. Cada intent lo atiende una `@Action`, y el despacho y el
@@ -141,15 +143,26 @@ data class NotesUiState(
         get() = notes.transform { list -> list.filter { it.text.contains(appliedFilter, ignoreCase = true) } }
 }
 
+@Serializable
 sealed interface NotesUiIntent : UiIntent {
+    @Serializable
     data object Initialization : NotesUiIntent
+    @Serializable
     data object Reload : NotesUiIntent
+    @Serializable
+    @SerialName("update-draft")
     data class UpdateDraft(val text: String) : NotesUiIntent
+    @Serializable
     data object Add : NotesUiIntent
+    @Serializable
     data class UpdateFilter(val text: String) : NotesUiIntent
+    @Serializable
     data class ShowDetail(val note: Note) : NotesUiIntent
+    @Serializable
     data class RequestDelete(val note: Note) : NotesUiIntent
+    @Serializable
     data class ConfirmDelete(val note: Note) : NotesUiIntent
+    @Serializable
     data object OpenAbout : NotesUiIntent
 }
 

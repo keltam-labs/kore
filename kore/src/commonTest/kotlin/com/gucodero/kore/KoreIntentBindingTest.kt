@@ -45,6 +45,57 @@ class KoreIntentBindingTest {
     }
 
     @Test
+    fun givenSerializedIntentSentBeforeBinding_whenBound_thenSharesTheTypedDispatchPath() = runKoreTest {
+        val viewModel: KoreViewModel<*, *, *> = EchoViewModel().also {
+            it.dispatch("echo", """{"text":"serializado"}""")
+            it.bindKoreIntents(EchoDecoder) { intent -> dispatch(it, intent) }
+            it.execUiIntent(EchoIntent.Echo("tipado"))
+        }
+
+        awaitIdle(viewModel)
+        assertEquals(listOf("serializado", "tipado"), assertIs<EchoState>(viewModel.uiState).log)
+    }
+
+    @Test
+    fun givenInvalidSerializedIntents_whenDispatched_thenReportsTypedErrorsAndContinues() = runKoreTest {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val viewModel = EchoViewModel().also { it.bindKoreIntents(EchoDecoder) { intent -> dispatch(it, intent) } }
+
+        viewModel.dispatch("desconocido", "{}")
+        viewModel.dispatch("echo", "{")
+        viewModel.execUiIntent(EchoIntent.Ping)
+
+        awaitIdle(viewModel)
+        val errors = recorded.map { assertIs<KoreIntentDecodingException>(it) }
+        assertEquals(listOf("desconocido", "echo"), errors.map { it.type })
+        errors.forEach { assertIs<IllegalArgumentException>(it.cause) }
+        assertEquals(listOf("ping"), viewModel.uiState.log)
+    }
+
+    @Test
+    fun givenBindingWithoutDecoder_whenSerializedIntentDispatched_thenReportsTypedError() = runKoreTest {
+        val recorded = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { recorded += it }
+        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+
+        viewModel.dispatch("ping", "{}")
+        viewModel.execUiIntent(EchoIntent.Ping)
+
+        awaitIdle(viewModel)
+        assertEquals("ping", assertIs<KoreIntentDecodingException>(recorded.single()).type)
+        assertEquals(listOf("ping"), viewModel.uiState.log)
+    }
+
+    private object EchoDecoder : KoreIntentDecoder<EchoIntent> {
+        override fun decode(type: String, json: String): EchoIntent {
+            require(type == "echo")
+            require(json == """{"text":"serializado"}""")
+            return EchoIntent.Echo("serializado")
+        }
+    }
+
+    @Test
     fun givenIntentSentBeforeBinding_whenBound_thenReachesItsAction() = runKoreTest {
         val viewModel = EchoViewModel()
         viewModel.execUiIntent(EchoIntent.Echo("temprano"))
