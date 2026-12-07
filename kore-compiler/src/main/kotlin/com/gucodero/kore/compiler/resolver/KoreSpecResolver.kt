@@ -33,10 +33,33 @@ internal object KoreSpecResolver {
         apis: List<ResolvedApi>,
         substates: List<KSClassDeclaration>,
         payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
+        screens: List<ResolvedScreen>,
     ): JsonObject = buildJsonObject {
         put("id", id)
+        val descriptions = screens.sortedBy { it.route.displayName() }
+            .groupBy { it.viewModel.declaration.expandedDeclaration().displayName() }
+        putJsonArray("screens") {
+            screens.sortedBy { it.route.displayName() }.forEach { screen ->
+                add(buildJsonObject {
+                    putJsonObject("route") {
+                        put("name", screen.route.displayName())
+                        put("type", screen.payload.serialName)
+                    }
+                    put("graph", screen.graph.displayName())
+                    put("kind", screen.kind)
+                    put("description", screen.description)
+                    put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
+                    put("inputSchema", screen.payload.schema())
+                })
+            }
+        }
+        putJsonArray("graphs") {
+            screens.map { it.graph.displayName() }.distinct().sorted().forEach { name ->
+                add(buildJsonObject { put("name", name) })
+            }
+        }
         putJsonArray("viewModels") {
-            viewModels.sortedBy { it.declaration.displayName() }.forEach { add(viewModel(it, substates, payloads.getValue(it))) }
+            viewModels.sortedBy { it.declaration.displayName() }.forEach { add(viewModel(it, substates, payloads.getValue(it), descriptions[it.declaration.displayName()]?.first()?.description)) }
         }
         putJsonArray("useCases") {
             useCases.sortedBy { it.declaration.displayName() }.forEach { definition ->
@@ -72,6 +95,7 @@ internal object KoreSpecResolver {
         model: ResolvedViewModel,
         substates: List<KSClassDeclaration>,
         payloads: Map<KSClassDeclaration, IntentPayload>,
+        screenDescription: String?,
     ): JsonObject = buildJsonObject {
         val declaration = model.declaration
         val state = model.mviTypes.getOrNull(0)
@@ -79,7 +103,8 @@ internal object KoreSpecResolver {
 
         put("name", declaration.displayName())
         put("dispatchable", model.spec.dispatchable)
-        put("description", (declaration.findAnnotation(KoreNames.KORE_MODEL)?.argument("description") as? String).orEmpty())
+        put("description", screenDescription
+            ?: (declaration.findAnnotation(KoreNames.KORE_MODEL)?.argument("description") as? String).orEmpty())
         putJsonObject("uiState") {
             put("name", typeName(state))
             putJsonArray("fields") {

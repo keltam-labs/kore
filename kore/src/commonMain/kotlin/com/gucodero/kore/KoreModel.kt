@@ -17,5 +17,6 @@ package com.gucodero.kore
 @Retention(AnnotationRetention.SOURCE)
 public annotation class KoreModel(
     /** Qué hace la pantalla asociada, para el Kore spec. */
+    @Deprecated("Usa @KoreScreen(description = …) para describir la pantalla.")
     val description: String = "",
 )

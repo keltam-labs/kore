@@ -27,6 +27,7 @@ include(
     ":kore",
     ":kore-annotations",
     ":kore-compose",
+    ":kore-navigation",
     ":kore-ktorfit",
     ":kore-compiler",
     ":kore-test",
@@ -38,6 +39,7 @@ include(":fixtures:feature", ":fixtures:app")
 // La app de ejemplo, de escritorio; no se publica (samples/desktop/README.md).
 include(
     ":samples:desktop:core:network",
+    ":samples:desktop:navigation:routes",
     ":samples:desktop:feature:notes",
     ":samples:desktop:feature:about",
     ":samples:desktop:app",

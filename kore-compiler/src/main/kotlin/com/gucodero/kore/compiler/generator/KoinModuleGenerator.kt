@@ -30,6 +30,7 @@ internal object KoinModuleGenerator {
         hint: ModuleHint,
         included: List<ModuleHint> = emptyList(),
         viewModels: List<ViewModelSpec>,
+        registerDestinations: Boolean = false,
         ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
         apis: List<ApiSpec> = emptyList(),
         generalDefinitions: List<DefinitionSpec> = emptyList(),
@@ -44,7 +45,10 @@ internal object KoinModuleGenerator {
             definitionsOf(repositories) +
             definitionsOf(useCases) +
             viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
-        val chunks = definitions.chunked(DEFINITIONS_PER_MODULE)
+        val navigation = if (registerDestinations) listOf(
+            CodeBlock.of("single { %L }\n", DestinationGenerator.appRegistry(hint)),
+        ) else emptyList()
+        val chunks = (definitions + navigation).chunked(DEFINITIONS_PER_MODULE)
 
         // Un solo `module { }` con muchas definiciones puede pasar el límite de 64 KB por método de la JVM: con más de
         // un bloque, cada uno va en su propio módulo y el principal solo los incluye.
@@ -90,6 +94,7 @@ internal object KoinModuleGenerator {
         hint: ModuleHint,
         included: List<ModuleHint>,
         generateStart: Boolean = true,
+        navigationAvailable: Boolean = false,
         legacyApp: EntryPointSpec.App? = null,
     ): FileSpec {
         val entry = entryPoint?.entry
@@ -110,11 +115,19 @@ internal object KoinModuleGenerator {
             .addProperty(property.build())
             .apply {
                 if (entryPoint !is EntryPointSpec.Feature) {
+                    if (navigationAvailable) addProperty(
+                        PropertySpec.builder("koreDestinationRegistry", DestinationGenerator.registry, visibility)
+                            .apply { if (entry != null) receiver(entry) }
+                            .addKdoc("Registro de destinos de la app y sus módulos transitivos.")
+                            .getter(FunSpec.getterBuilder()
+                                .addStatement("return %L", DestinationGenerator.appRegistry(hint)).build())
+                            .build()
+                    )
                     addProperty(
                         PropertySpec.builder("koreSpec", STRING, visibility)
                             .apply { if (entry != null) receiver(entry) }
                             .addKdoc("Kore spec en JSON de la app y los módulos que carga.")
-                            .getter(FunSpec.getterBuilder().addStatement("return %L", KoreSpecGenerator.appJson(hint)).build())
+                            .getter(FunSpec.getterBuilder().addStatement("return %L", KoreSpecGenerator.appJson(hint, navigationAvailable)).build())
                             .build()
                     )
                     addFunction(
@@ -167,6 +180,12 @@ internal object KoinModuleGenerator {
             .apply {
                 hint.featureEntry?.let { addMember("featureEntry = %S", it) }
                 if (hint.hasSpec) addMember("hasSpec = true")
+                if (hint.hasDestinations) addMember("hasDestinations = true")
+                if (hint.destinations.isNotEmpty()) {
+                    addMember("destinationModules = %L", annotationArray(hint.destinations.map { it.module }))
+                    addMember("destinationRoutes = %L", annotationArray(hint.destinations.map { it.route }))
+                    addMember("destinationTypes = %L", annotationArray(hint.destinations.map { it.serialName }))
+                }
             }
             .build()
 

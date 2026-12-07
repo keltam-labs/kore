@@ -11,11 +11,21 @@ puede romper la API.
 - Las acciones pueden recibir un `Navigator` y encolar órdenes para el host. Kore comprueba siempre
   `navigatesTo` y `returnsResult`. `OnNavigation` recibe las órdenes en Compose y `kore-test` permite
   verificarlas sin Compose. La app de escritorio abre «Acerca de» con esta API.
+- `@KoreScreen` registra composables como destinos tipados. El artefacto `kore-navigation` reúne
+  los destinos de la app, los instala en `KoreNavHost` o en un `NavHost` propio y decodifica rutas
+  por nombre serial. Los ViewModels pueden leer sus argumentos con `route<R>()`.
+- `KoreGraph` y las claves de guards y Shell viven en `kore-annotations`. La app de escritorio usa
+  el registro generado para sus dos pantallas.
 
 ### Cambiado
 
+- El Kore spec v2 publica pantallas, grafos y el esquema de argumentos de cada ruta.
 - El Kore spec v2 publica las rutas y los resultados declarados por cada acción e indica si recibe un
   `Navigator`.
+
+### Obsoleto
+
+- `KoreModel.description`. Declara la descripción en `@KoreScreen(description = …)`.
 
 ### Corregido
 

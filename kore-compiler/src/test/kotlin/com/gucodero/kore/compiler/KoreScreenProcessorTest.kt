@@ -1,0 +1,230 @@
+package com.gucodero.kore.compiler
+
+import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import com.gucodero.kore.KoreModuleHint
+import com.gucodero.kore.KoreViewModel
+import com.tschuchort.compiletesting.JvmCompilationResult
+import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
+import com.tschuchort.compiletesting.SourceFile
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
+import org.koin.core.module.Module
+import java.io.File
+import java.net.URLClassLoader
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+@OptIn(ExperimentalCompilerApi::class)
+class KoreScreenProcessorTest {
+    @Test
+    fun `publica destinos con grafo predeterminado y explícito`() {
+        val result = module("pantallas", source("demo", """
+            @KoreScreen(route = Ruta::class, description = "Descripción de la pantalla")
+            @Composable fun inicio(model: Modelo, title: String = "") {}
+            @KoreScreen(ZOtra::class, Secundario::class, kind = DestinationKind.Dialog)
+            @Composable fun dialogo(model: Modelo) {}
+            @Serializable @SerialName("otra") object ZOtra
+            object Sesion : KoreGuardKey
+            object Marco : KoreShellKey
+            object Secundario : KoreGraph(listOf(Sesion), Marco)
+
+            object Consulta {
+                fun run(): String {
+                    val registry = KoreDestinationRegistry(com.gucodero.kore.generated.KoreDestinations_pantallas.destinations)
+                    check(registry.resolveRoute("demo.Ruta", "{}") == KoreNavigationResult.Navigated(Ruta()))
+                    val error = registry.resolveRoute("demo.Ruta", "{\"id\":0}") as KoreNavigationResult.InvalidArguments
+                    check(error.violations.single().field == "/id")
+                    return com.gucodero.kore.generated.KoreSpec_pantallas.json
+                }
+            }
+        """))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertContains(result.messages, "KoreModel.description está obsoleto")
+        val spec = Json.parseToJsonElement(result.run("demo.Consulta")).jsonObject
+            .getValue("modules").jsonArray.single().jsonObject
+        val screens = spec.getValue("screens").jsonArray.map { it.jsonObject }
+        val dialog = screens.single { it.getValue("kind").jsonPrimitive.content == "Dialog" }
+        val normal = screens.single { it.getValue("kind").jsonPrimitive.content == "Screen" }
+        assertEquals("demo.Secundario", dialog.getValue("graph").jsonPrimitive.content)
+        assertEquals("otra", dialog.getValue("route").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals("com.gucodero.kore.navigation.Main", normal.getValue("graph").jsonPrimitive.content)
+        val models = spec.getValue("viewModels").jsonArray.map { it.jsonObject }
+            .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
+        assertEquals("Descripción de la pantalla", models["demo.Modelo"])
+        assertEquals("Respaldo", models["demo.SinPantalla"])
+        val graph = spec.getValue("graphs").jsonArray.map { it.jsonObject }
+            .single { it.getValue("name").jsonPrimitive.content == "demo.Secundario" }
+        assertEquals("Marco", graph.getValue("shell").jsonPrimitive.content)
+        assertEquals("Sesion", graph.getValue("guards").jsonArray.single().jsonPrimitive.content)
+        assertContains(result.generatedFiles().getValue("KoreDestinations_pantallas.kt"), "koreDestination<Ruta, Modelo>")
+    }
+
+    @Test
+    fun `publica el spec y avisa cuando falta kore-navigation`() {
+        val result = compile(
+            SourceFile.kotlin("Pantalla.kt", """
+                package simple
+                import androidx.compose.runtime.Composable
+                import androidx.lifecycle.SavedStateHandle
+                import com.gucodero.kore.*
+                import kotlinx.serialization.Serializable
+
+                @Serializable object Ruta
+                object Estado : UiState
+                sealed interface Intent : UiIntent
+                class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+                @KoreScreen(Ruta::class) @Composable fun pantalla(model: Modelo) {}
+            """.trimIndent()),
+            classpath = listOf(
+                KoreModuleHint::class.java, Module::class.java, KoreViewModel::class.java,
+                SavedStateHandle::class.java, ViewModel::class.java, Composable::class.java, Serializable::class.java,
+            ).map { File(it.protectionDomain.codeSource.location.toURI()) }.distinct(),
+            inheritClassPath = false,
+            options = mapOf("kore.moduleId" to "simple"),
+        ) {
+            compilerPluginRegistrars = listOf(SerializationComponentRegistrar(), ComposePluginRegistrar())
+        }
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertContains(result.messages, "Falta kore-navigation")
+        assertContains(result.generatedFiles().getValue("KoreSpec_simple.kt"), "simple.Ruta")
+        assertFalse("KoreDestinations_simple.kt" in result.generatedFiles())
+    }
+
+    @Test
+    fun `rechaza un composable sin ViewModel`() =
+        errorEnPantalla("Se encontraron 0", "@KoreScreen(Ruta::class) @Composable fun pantalla() {}")
+
+    @Test
+    fun `rechaza un composable con dos ViewModels`() =
+        errorEnPantalla("Se encontraron 2", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: Modelo) {}")
+
+    @Test
+    fun `rechaza un parámetro adicional obligatorio`() =
+        errorEnPantalla("necesita un valor por defecto", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: String) {}")
+
+    @Test
+    fun `rechaza una ruta sin serialización`() = errorEnPantalla("debe ser @Serializable", """
+        class SinSerializar
+        @KoreScreen(SinSerializar::class) @Composable fun pantalla(a: Modelo) {}
+    """)
+
+    @Test
+    fun `rechaza una ruta privada`() = errorEnPantalla("debe ser accesible", """
+        @Serializable private object Oculta
+        @KoreScreen(Oculta::class) @Composable fun pantalla(a: Modelo) {}
+    """)
+
+    @Test
+    fun `reúne destinos directos e indirectos y mantiene la descripción de la pantalla`() {
+        val base = module("base", source("base", """
+            @KoreScreen(Ruta::class, description = "Pantalla de base")
+            @Composable fun inicio(model: Modelo) {}
+        """))
+        val bridge = module("puente", source("puente", """
+            @KoreScreen(Ruta::class, description = "Pantalla indirecta")
+            @Composable fun inicio(model: base.SinPantalla) {}
+        """), classpath = listOf(base.outputDirectory))
+        val intermediary = compile(
+            SourceFile.kotlin("Intermedio.kt", "package intermedio"),
+            classpath = listOf(bridge.outputDirectory) + listOf(KoreModuleHint::class.java, Module::class.java)
+                .map { File(it.protectionDomain.codeSource.location.toURI()) },
+            inheritClassPath = false,
+            options = mapOf("kore.moduleId" to "intermedio"),
+        )
+        assertEquals(ExitCode.OK, intermediary.exitCode, intermediary.messages)
+        val app = module("app", source("app", """
+            @KoreScreen(Ruta::class, description = "Pantalla directa")
+            @Composable fun inicio(model: Modelo) {}
+
+            object Consulta {
+                fun run(): String {
+                    val names = koreDestinationRegistry.destinations.map { it.name }
+                    return kotlinx.serialization.json.Json.encodeToString(names) + "\n" + koreSpec
+                }
+            }
+        """), listOf(intermediary.outputDirectory), app = true)
+        assertEquals(ExitCode.OK, app.exitCode, app.messages)
+        val urls = listOf(app, intermediary, bridge, base).map { it.outputDirectory.toURI().toURL() }
+        val (names, spec) = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
+            val query = loader.loadClass("app.Consulta")
+            (query.getMethod("run").invoke(query.getField("INSTANCE").get(null)) as String).split('\n', limit = 2)
+        }
+        val modules = KoreSpecProcessorTest().modules(spec)
+        val screens = modules.flatMap { it.getValue("screens").jsonArray }.map { it.jsonObject }
+        assertEquals(listOf("app.Ruta", "base.Ruta", "puente.Ruta"),
+            Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
+            screens.map { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content })
+        val models = modules.flatMap { it.getValue("viewModels").jsonArray }.map { it.jsonObject }
+            .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
+        assertEquals("Pantalla indirecta", models["base.SinPantalla"])
+        assertEquals("Pantalla directa", models["app.Modelo"])
+    }
+
+    @Test
+    fun `rechaza una ruta registrada por varios módulos`() {
+        val base = module("base", source("base", ""))
+        val first = module("primero", source("primero", """
+            @KoreScreen(base.Ruta::class) @Composable fun pantalla(model: Modelo) {}
+        """), classpath = listOf(base.outputDirectory))
+        val second = module("segundo", source("segundo", """
+            @KoreScreen(base.Ruta::class) @Composable fun pantalla(model: Modelo) {}
+        """), classpath = listOf(base.outputDirectory))
+        val app = module("app", source("app", ""),
+            listOf(first.outputDirectory, second.outputDirectory, base.outputDirectory), app = true)
+        assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
+        assertContains(app.messages, "La ruta base.Ruta se registra más de una vez: primero, segundo")
+    }
+
+    private fun errorEnPantalla(message: String, extra: String) {
+        val result = module("pantallas", source("demo", extra))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, message)
+    }
+
+    private fun module(
+        id: String,
+        source: SourceFile,
+        classpath: List<File> = emptyList(),
+        app: Boolean = false,
+    ): JvmCompilationResult = compile(
+        source,
+        options = mapOf("kore.moduleId" to id, "kore.app" to app.toString(), "kore.package" to id),
+        classpath = classpath,
+    ) {
+        compilerPluginRegistrars = listOf(SerializationComponentRegistrar(), ComposePluginRegistrar())
+    }.also { result ->
+        if (result.exitCode != ExitCode.OK && id != "pantallas" && !app) error(result.messages)
+    }
+
+    private fun source(pkg: String, extra: String) = SourceFile.kotlin("Pantalla.kt", """
+        package $pkg
+
+        import androidx.compose.runtime.Composable
+        import androidx.lifecycle.SavedStateHandle
+        import com.gucodero.kore.*
+        import com.gucodero.kore.navigation.*
+        import kotlinx.serialization.SerialName
+        import kotlinx.serialization.Serializable
+
+        @Serializable data class Ruta(@Min(1) val id: Int = 3)
+        object Estado : UiState
+        sealed interface Intent : UiIntent
+        @KoreModel(description = "Anterior")
+        class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+        @KoreModel(description = "Respaldo")
+        class SinPantalla(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+
+        $extra
+    """.trimIndent())
+}

@@ -156,7 +156,7 @@ class KorePlugin : Plugin<Project> {
                 "Kore ($path) requiere $KOTLIN_MULTIPLATFORM, $KOTLIN_JVM o $ANDROID_APP con Kotlin integrado.",
             )
         }
-        if (layer == KoreLayer.Domain) {
+        if (layer == KoreLayer.Domain || layer == KoreLayer.Navigation) {
             addKoreDependency(configurations.runtime, "kore-annotations")
             // El código de registro que escribe KSP usa Module y el DSL de Koin.
             dependencies.add(configurations.runtime, "io.insert-koin:koin-core:${versions.getProperty("koinVersion")}")
@@ -166,6 +166,9 @@ class KorePlugin : Plugin<Project> {
         val structured = kore.hasStructuredLayer(path)
         if (kore.withCompose || (structured && (layer == KoreLayer.Ui || layer == KoreLayer.App))) {
             addKoreDependency(configurations.runtime, "kore-compose")
+        }
+        if (structured && (layer == KoreLayer.Ui || layer == KoreLayer.App)) {
+            addKoreDependency(configurations.runtime, "kore-navigation")
         }
         if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
         if (kore.withKtorfit) {

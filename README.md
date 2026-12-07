@@ -36,6 +36,7 @@ La documentación:
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
+| `com.gucodero.kore:kore-navigation` | En curso | Los destinos de `@KoreScreen`, los grafos y el host sobre Navigation Compose. |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
@@ -317,7 +318,7 @@ coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
 El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
 jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
 targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
-`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los siete artefactos y el
+`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los ocho artefactos y el
 POM del marcador del plugin. Así detecta errores de publicación antes del tag. Ese paso también falla si un POM
 trae la descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su
 `build.gradle.kts`.

@@ -58,9 +58,15 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
 @Composable
 public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
     val viewModel = handler as? KoreViewModel<*, *, *> ?: return
+    viewModel.OnNavigation(handle)
+}
+
+/** Recibe las órdenes de este ViewModel en un destino que ya lo obtuvo. */
+@Composable
+public fun KoreViewModel<*, *, *>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
     val latestHandle by rememberUpdatedState(handle)
-    LaunchedEffect(viewModel) {
-        viewModel.navigationCommands.collect { latestHandle(it) }
+    LaunchedEffect(this) {
+        navigationCommands.collect { latestHandle(it) }
     }
 }
 

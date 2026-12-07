@@ -843,7 +843,7 @@ class KoreSpecProcessorTest {
             }
         """.trimIndent())
 
-    private fun modules(json: String): List<JsonObject> {
+    internal fun modules(json: String): List<JsonObject> {
         val document = Json.parseToJsonElement(json).jsonObject
         val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
         validate(schema, schema, document, "$")
@@ -861,6 +861,7 @@ class KoreSpecProcessorTest {
                     validate(root, root.getValue("\$defs").jsonObject.getValue(reference.substringAfterLast('/')).jsonObject, value, path)
                 }
                 "const" -> assertEquals(rule, value, path)
+                "enum" -> assertTrue(value in rule.jsonArray, path)
                 "type" -> when (rule.jsonPrimitive.content) {
                     "object" -> assertTrue(value is JsonObject, path)
                     "array" -> assertTrue(value is JsonArray, path)

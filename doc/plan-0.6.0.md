@@ -10,7 +10,7 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 |---|---|
 | 1. Navigator en las acciones | En curso |
 | 2. Destinos y grafos | Pendiente |
-| 3. El mapa | Pendiente |
+| 3. Hosts, Shell, guards y transiciones | Pendiente |
 | 4. CLI, documentación y release | Pendiente |
 
 ## Decisiones tomadas
@@ -32,8 +32,8 @@ La descripción del spec sale de `@KoreScreen` cuando la pantalla está anotada,
 tiene una descripción. Durante la 0.6.0, los ViewModels sin pantalla anotada conservan la descripción
 anterior como respaldo. **Ajuste de deprecación.** `KoreModel.description` es una propiedad del constructor
 de una anotación. Marcar esa propiedad con `@Deprecated` en la 0.6.0 mantiene disponible
-`@KoreModel`. Hay que verificar si Kotlin también avisa en el uso de `description = …` y documentar
-la migración en cualquier caso. El parámetro se quita en la 0.7.0.
+`@KoreModel`. Kotlin 2.5.0 no avisa en el uso de `description = …`. KSP publica el aviso al compilar.
+El parámetro se quita en la 0.7.0.
 
 ### Acciones y órdenes (N2, N3)
 
@@ -66,34 +66,48 @@ navegaciones efectivas como complemento de los flujos declarados para el futuro 
 
 KSP genera un registro por módulo y la app reúne los registros por el mismo mecanismo de descubrimiento
 que el Kore spec. El nuevo artefacto `kore-navigation` usa Navigation Compose de JetBrains y ofrece
-`koreDestinations(graph)` para instalar los destinos en el `NavHost` de la app. `KoreNavHost(navigation)`
-usa el mismo registro. La app puede seguir registrando composables sin `@KoreScreen` a mano.
+`koreDestinations(graph)` para instalar los destinos en el `NavHost` de la app. `KoreNavHost` usa el
+mismo registro. La app puede seguir registrando composables sin `@KoreScreen` a mano.
 
-Cada grafo se declara en `navigation/routes` como un objeto que extiende la clase abstracta
-`KoreGraph`. La clave del grafo lleva sus guards y su Shell por defecto:
-`object Session : KoreGraph(guards = listOf(RequiresSession), shell = SessionShell)`. Las pantallas del
-grafo van en esa Shell sin repetir `@InShell`. `@InShell` en una pantalla la sobrescribe y `@NoShell` la
-quita. KSP no lee los argumentos del constructor, así que los guards y la Shell del grafo se leen en
-ejecución, al navegar y al armar el spec de la app. El mapa solo asigna grafos a hosts. **Ajuste de nombres.** En los ejemplos, `MainHost` y `PanelHost` nombran los hosts para
-distinguirlos del grafo predeterminado `Main`. La notación del mapa es ilustrativa.
+### Todo con claves y anotaciones (N10)
+
+Lo que se configura al escribir un `NavHost` a mano se declara en la clave del grafo o en la pantalla.
+No hay un DSL de mapa. La pantalla gana sobre el grafo, y el grafo sobre el valor por defecto del host.
+
+| Qué | En el grafo (`KoreGraph(…)`) | En la pantalla |
+|---|---|---|
+| Guards | `guards = listOf(RequiresSession)` | `@Guarded(…)` suma los suyos |
+| Shell | `shell = SessionShell` | `@InShell(…)` la cambia, `@NoShell` la quita |
+| Transición | `transition = SlideHorizontal` | `@WithTransition(…)` la cambia |
+| Host | `host = PanelHost, compactHost = MainHost` | — |
+| Tipo de destino | — | `@KoreScreen(kind = Dialog)` |
+
+Cada grafo se declara en `navigation/routes` como un objeto que extiende la clase abstracta `KoreGraph`:
 
 ```kotlin
-koreNavigation(start = HomeRoute) {
-    host(MainHost) {
-        graph(Public)
-        graph(Session) {
-            transitions(/* … */)
-        }
-    }
-    host(PanelHost) {
-        graph(Assistant, onCompact = MainHost)
-    }
-}
+object Session : KoreGraph(
+    guards = listOf(RequiresSession),
+    shell = SessionShell,
+    transition = SlideHorizontal,
+)
+object Assistant : KoreGraph(host = PanelHost, compactHost = MainHost)
+object PanelHost : KoreHostKey
 ```
 
-El navegador resuelve el host a partir del grafo de la ruta. En tamaño compacto, `Assistant` se muestra
-en `MainHost`. El mapa comprueba que el destino inicial y los destinos registrados tengan un grafo
-asignado a un host. La plantilla de un solo grafo puede usar `Main`.
+KSP no lee los argumentos del constructor, así que los valores del grafo se leen en ejecución, al
+navegar y al armar el spec de la app.
+
+**Transiciones.** Siguen el patrón de la Shell: una clave `KoreTransitionKey` en `navigation/routes`
+y la implementación en un módulo `ui`, porque las animaciones son tipos de Compose. La implementación
+es un objeto con `@KoreTransition(clave)` que implementa `NavTransition` (`enter`, `exit`, `popEnter`
+y `popExit`, con valores por defecto) y sobrescribe solo lo que cambia. `kore-navigation` trae las
+claves `Fade`, `SlideHorizontal`, `SlideVertical` y `None` con su implementación.
+
+**Hosts.** Un host es una clave `KoreHostKey`; Kore trae `MainHost`, el host por defecto de todo
+grafo. La app coloca cada host donde quiere: `KoreNavHost(start = LoginRoute)` es el principal y
+`KoreNavHost(host = PanelHost)` el panel. El navegador resuelve el host a partir del grafo de la ruta,
+y en tamaño compacto usa `compactHost` si el grafo lo declara. KSP y el registro comprueban que el
+destino inicial exista.
 
 La clave `object SessionShell : KoreShellKey` vive en `navigation/routes`. Así una feature puede
 pedirla con `@InShell(SessionShell::class)` sin depender de `apps/main`. La app aporta la implementación.
@@ -144,14 +158,16 @@ este patrón con las dependencias existentes.
 ## Diseño del spec y de las herramientas
 
 El esquema pasa a `schemaVersion: 2` y conserva el inventario por módulos. El spec suma `graphs` con
-la asignación de host tomada del mapa de la app, `shells` y `screens`. Cada pantalla publica ruta,
+el host de cada grafo, `shells` y `screens`. Cada pantalla publica ruta,
 grafo, Shell si corresponde, descripción, argumentos con JSON Schema 2020-12 y ViewModel. En el
-spec de un módulo, el host queda pendiente de resolución hasta reunir el mapa. Cada acción suma
+spec de un módulo, el host se completa en ejecución, al armar el spec de la app. Cada acción suma
 `navigatesTo` y `returnsResult`. KSP no lee el cuerpo de la acción, así que el resultado se declara
 como las rutas: `@Action(Save::class, returnsResult = [NotesIntent.NoteSaved::class])`.
 `back(result = …)` con un tipo no declarado falla siempre. Cada ruta se identifica por su nombre
 calificado y su nombre serial, y la acción publica `navigates: true` si recibe un `Navigator`.
-Los grafos, Shells y pantallas llegan en la fase 2, dentro de esta misma versión del esquema.
+Los grafos y las pantallas llegan en la fase 2, dentro de esta misma versión del esquema. El spec de
+la app lee las claves de guards y Shell declaradas por cada grafo. Las implementaciones de Shell y
+guards y las asignaciones a hosts llegan en la fase 3.
 
 `navigate(type, json)` decodifica rutas del registro usando el nombre serial, igual que
 `dispatch(type, json)` identifica intents. Usa la misma cola de órdenes que la navegación tipada.
@@ -161,21 +177,21 @@ JSON Pointer como `dispatch`). La API de texto prepara el puente MCP de la 0.7.0
 
 | Comando | Qué genera |
 |---|---|
-| `kore init` | Grafos `Public` y `Session`, clave `SessionShell`, Shell mínima y mapa. |
-| `kore init --no-shell` | Un solo grafo y un mapa sin Shell. |
+| `kore init` | Grafos `Public` y `Session`, clave `SessionShell` y su Shell mínima. |
+| `kore init --no-shell` | Un solo grafo, sin Shell. |
 | `kore new screen` | Pantalla con `@KoreScreen` y su descripción. Con `--shell <clave>` agrega `@InShell`. |
 | `kore new graph` | Un grafo en `navigation/routes`. |
 | `kore new shell` | La clave en `navigation/routes` y su implementación en la app. |
 
 El registro generado sustituye la inserción de `composable<…>` por marcador en las plantillas.
-El sitio incorpora una guía de navegación y la referencia del mapa. El paso del tutorial que alterna
+El sitio incorpora una guía de navegación y la referencia de sus anotaciones. El paso del tutorial que alterna
 pantallas con un `if` usa rutas.
 
 ## Fases
 
 Cada fase se entrega en un PR.
 
-### 1. Navigator en las acciones
+### 1. Navigator en las acciones — Hecha
 
 - **Entregable.** `Navigator` en `kore`, despacho con `navigatesTo`, spec v2 con los flujos de las
   acciones, consumo con `OnNavigation { }` y navegador de prueba en `kore-test` con
@@ -186,11 +202,13 @@ Cada fase se entrega en un PR.
 - **Hecho cuando.** Una acción navega desde una pantalla existente, su test verifica las órdenes
   sin Compose y el spec publica sus destinos declarados.
 
-### 2. Destinos y grafos
+### 2. Destinos y grafos — En curso
 
 - **Entregable.** `@KoreScreen`, `KoreGraph`, deprecación de `KoreModel.description`, registros
   por módulo y app, `kore-navigation` con `koreDestinations` y `KoreNavHost`, y `route<R>()`.
-  El registro proporciona el decodificador de `navigate(type, json)`.
+  El registro proporciona `resolveRoute(type, json)`. La conexión de la navegación por texto al host
+  llega en la fase 3. Con Navigation Compose 2.9.2, `BottomSheet` se presenta como un diálogo con el
+  contenido anclado abajo.
 - **Tests.** Compilar anotaciones con y sin grafo explícito y probar precedencia de descripciones.
   Verificar agregación con módulos directos e indirectos, destinos duplicados, resolución del ViewModel
   por entrada, cada modalidad de destino, argumentos con valores por defecto y rutas de texto válidas
@@ -198,10 +216,10 @@ Cada fase se entrega en un PR.
 - **Hecho cuando.** El mismo registro abre una ruta en ambos tipos de host, su ViewModel puede leer
   los argumentos y los destinos manuales conviven con los generados.
 
-### 3. El mapa
+### 3. Hosts, Shell, guards y transiciones
 
 - **Entregable.** Hosts, Shell al nivel del host, pilas por entrada de menú, guards, transiciones,
-  resultados como intents e historial web. El spec de la app incorpora las asignaciones del mapa.
+  resultados como intents e historial web. El spec de la app incorpora el host, la Shell, los guards y la transición de cada grafo.
 - **Tests.** En `desktopTest`, montar `KoreNavHost` y comprobar el enrutamiento entre hosts, el
   fallback compacto, el orden de guards y la limpieza de pila en un redirect. Comprobar que la Shell
   conserva su instancia entre pantallas del mismo grupo, que mover el host conserva su estado y que
@@ -212,7 +230,7 @@ Cada fase se entrega en un PR.
 
 ### 4. CLI, documentación y release
 
-- **Entregable.** Plantillas y comandos de la CLI, guía, tutorial y referencia del mapa. Publicación
+- **Entregable.** Plantillas y comandos de la CLI, guía, tutorial y referencia de la navegación. Publicación
   de la 0.6.0 con los artefactos Gradle y los binarios de la CLI.
 - **Tests.** Ejecutar `go test ./...` en `cli/` con casos golden para los nuevos comandos y flags.
   Compilar proyectos de `kore init` con Shell y sin ella, incluida la variante Web. Ejecutar los
@@ -227,4 +245,4 @@ Cada fase se entrega en un PR.
   builds de desarrollo y queda deshabilitado por defecto en release.
 - **`kore docs`.** Generar documentación de pantallas, acciones y flujos.
 - **Índice JSONL.** Exportar fragmentos por pantalla y acción para su indexación.
-- **Deep links.** Resolver enlaces externos a rutas del mapa.
+- **Deep links.** Resolver enlaces externos a rutas registradas.

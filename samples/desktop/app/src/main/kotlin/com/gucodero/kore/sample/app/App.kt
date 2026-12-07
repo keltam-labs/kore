@@ -8,30 +8,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.GlobalUiSubstate
-import com.gucodero.kore.navigation.NavCommand
-import com.gucodero.kore.sample.about.AboutScreen
-import com.gucodero.kore.sample.notes.AboutRoute
+import com.gucodero.kore.navigation.KoreNavHost
 import com.gucodero.kore.sample.notes.ErrorNotice
-import com.gucodero.kore.sample.notes.NotesScreen
-
-private enum class Screen { Notes, About }
+import com.gucodero.kore.sample.notes.NotesRoute
 
 /**
  * La raíz de la UI: el tema, los substates globales (el diálogo de [ErrorNotice], que cualquier pantalla puede
  * mostrar) y la navegación entre las pantallas.
  */
 @Composable
-internal fun App() = MaterialTheme {
-    var screen by remember { mutableStateOf(Screen.Notes) }
+internal fun App(navController: NavHostController = rememberNavController()) = MaterialTheme {
     GlobalUiSubstate(
         substates = {
             DialogUiSubstate<ErrorNotice> { notice ->
@@ -46,12 +39,7 @@ internal fun App() = MaterialTheme {
         },
     ) {
         Surface {
-            when (screen) {
-                Screen.Notes -> NotesScreen { command ->
-                    if (command is NavCommand.Navigate && command.route == AboutRoute) screen = Screen.About
-                }
-                Screen.About -> AboutScreen(onBack = { screen = Screen.Notes })
-            }
+            KoreNavHost(NotesRoute, navController)
         }
     }
 }

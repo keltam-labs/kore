@@ -30,11 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import com.gucodero.kore.KoreScreen
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.FlexModalUiSubstate
 import com.gucodero.kore.compose.OnInit
-import com.gucodero.kore.compose.OnNavigation
 import com.gucodero.kore.compose.ScreenPreview
 import com.gucodero.kore.compose.SnackbarHostUiSubstate
 import com.gucodero.kore.compose.Stateful
@@ -42,24 +42,26 @@ import com.gucodero.kore.compose.UiSubstateIsEnabled
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.isLoading
 import com.gucodero.kore.compose.uiState
-import com.gucodero.kore.navigation.NavCommand
 import com.gucodero.kore.sample.notes.domain.Note
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * La pantalla de notas. `Stateful<NotesViewModel>` pide el ViewModel a Koin; dentro están los interactores: el
+ * La pantalla de notas recibe el ViewModel de su destino; dentro están los interactores: el
  * estado, los intents, los efectos, la carga y los substates (el diálogo de borrar, el detalle, el snackbar y el aviso
  * de error de carga).
  */
+@KoreScreen(route = NotesRoute::class, description = "Consulta y edita las notas.")
+@Composable
+public fun NotesScreen(viewModel: NotesViewModel): Unit = NotesContent { viewModel }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-public fun NotesScreen(onNavigation: (NavCommand) -> Unit): Unit = Stateful<NotesViewModel> {
+private fun NotesContent(viewModel: @Composable () -> NotesViewModel): Unit = Stateful(handlerFactory = viewModel) {
     val state by uiState()
     val loading by isLoading()
 
     OnInit { execUiIntent(NotesUiIntent.Initialization) }
-    OnNavigation { command -> onNavigation(command) }
 
     // DialogUiSubstate abre la ventana del diálogo; el fondo y la forma los pinta el contenido.
     DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
@@ -176,6 +178,6 @@ fun NotesScreenPreview() = MaterialTheme {
             on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
         },
     ) {
-        NotesScreen(onNavigation = {})
+        NotesContent { error("La preview usa sus propios handlers") }
     }
 }

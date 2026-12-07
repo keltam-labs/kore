@@ -14,6 +14,8 @@ kore {
 }
 
 dependencies {
+    implementation(project(":kore-navigation"))
+    implementation(project(":samples:desktop:navigation:routes"))
     implementation(project(":samples:desktop:core:network"))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
