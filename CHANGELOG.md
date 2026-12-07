@@ -6,45 +6,40 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-07
+
+Kore conecta las acciones del ViewModel con pantallas y grafos de navegación tipados en Compose Multiplatform.
+
 ### Añadido
 
-- La CLI genera navegación tipada con `KoreNavHost`, los grafos `Public` y `Session` y la Shell
-  `SessionShell`. Con `init --no-shell` genera un solo grafo. `new screen` registra el destino mediante
-  `@KoreScreen` y admite `--graph`, `--shell` y `--description`. `new graph` y `new shell` agregan
-  grafos y claves a `navigation/routes` e implementan las Shells en la app.
-
-- Las acciones pueden recibir un `Navigator` y encolar órdenes para el host. Kore comprueba siempre
-  `navigatesTo` y `returnsResult`. `OnNavigation` recibe las órdenes en Compose y `kore-test` permite
-  verificarlas sin Compose. La app de escritorio abre «Acerca de» con esta API.
-- `@KoreScreen` registra composables como destinos tipados. El artefacto `kore-navigation` reúne
-  los destinos de la app, los instala en `KoreNavHost` o en un `NavHost` propio y decodifica rutas
-  por nombre serial. Los ViewModels pueden leer sus argumentos con `route<R>()`.
-- `KoreGraph` y las claves de guards y Shell viven en `kore-annotations`. La app de escritorio usa
-  el registro generado para sus dos pantallas.
-
-- Los grafos pueden asignarse a distintos hosts y declarar un host alternativo para tamaño compacto.
-  La Shell envuelve al host, las pantallas pueden cambiarla o quitarla, y el menú puede guardar y
-  restaurar la pila de cada entrada. Las transiciones se resuelven por pantalla, grafo y host.
-
-- Guards de grafo y pantalla, con revalidación, redirects y publicación en el Kore spec.
-- Resultados de `back(result = …)` por la cola de intents de la pantalla anterior.
-- Navegación por nombre serial y JSON desde `KoreNavigation` e historial del navegador en el host principal de Web.
+- `@KoreScreen` registra pantallas como destinos tipados. `kore-navigation` reúne los destinos generados de la app
+  para instalarlos en `KoreNavHost` o en un `NavHost` propio. Los ViewModels leen los argumentos con `route<R>()`.
+- Las acciones pueden recibir un `Navigator` para encolar órdenes. Kore comprueba los destinos de `navigatesTo`
+  y los resultados de `returnsResult`. `OnNavigation` consume las órdenes en Compose y `kore-test` permite
+  verificarlas sin Compose. `back(result = …)` entrega el resultado como un intent a la pantalla anterior.
+- `KoreGraph` permite asignar grafos a distintos hosts y elegir un host alternativo para tamaños compactos.
+  Una Shell puede envolver el host y conservar una pila por entrada de menú. Las pantallas pueden sustituir
+  u omitir la Shell. Las transiciones se configuran por pantalla, grafo o host.
+- Los guards de grafo y pantalla pueden revalidar el acceso y redirigir a otro destino. `KoreNavigation`
+  admite navegar por nombre serial y argumentos JSON. En Web, el host principal se integra con el historial
+  del navegador.
+- `kore init` genera un proyecto con `KoreNavHost`, los grafos `Public` y `Session` y la Shell `SessionShell`.
+  Con `--no-shell` genera un solo grafo. `kore new screen` registra el destino con `@KoreScreen` y admite
+  `--graph`, `--shell` y `--description`. `kore new graph` y `kore new shell` amplían la navegación del proyecto.
 
 ### Cambiado
 
-- El Kore spec v2 publica pantallas, grafos y el esquema de argumentos de cada ruta. Incluye los hosts,
-  las Shells y las transiciones declaradas.
-- El Kore spec v2 publica las rutas y los resultados declarados por cada acción e indica si recibe un
-  `Navigator`.
+- El Kore spec pasa a la versión 2. Publica pantallas, grafos, esquemas de argumentos de ruta, hosts, Shells,
+  guards y transiciones. Para cada acción indica si recibe un `Navigator` y qué destinos y resultados declara.
 
 ### Obsoleto
 
-- `KoreModel.description`. Declara la descripción en `@KoreScreen(description = …)`.
+- `KoreModel.description`. Declara la descripción de la pantalla con `@KoreScreen(description = …)`.
 
 ### Corregido
 
-- Los proyectos Kotlin Multiplatform con Android y Desktop compilan con Kore cuando iOS y Web están desactivados.
-  KSP resuelve las dependencias entre módulos con el classpath de JVM y genera el código para `commonMain`.
+- KSP vuelve a resolver las dependencias entre módulos y a generar código para `commonMain` en proyectos
+  Kotlin Multiplatform con Android y Desktop cuando iOS y Web están desactivados.
 
 ## [0.5.0] - 2026-12-06
 
@@ -170,7 +165,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.5.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/gucodero/kore/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/gucodero/kore/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/gucodero/kore/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/gucodero/kore/compare/v0.2.0...v0.3.0
