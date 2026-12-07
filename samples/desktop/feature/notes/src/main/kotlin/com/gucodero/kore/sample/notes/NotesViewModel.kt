@@ -2,8 +2,11 @@ package com.gucodero.kore.sample.notes
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.Action
+import com.gucodero.kore.Description
 import com.gucodero.kore.KoreModel
 import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.Length
+import com.gucodero.kore.NotBlank
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
@@ -134,6 +137,7 @@ class NotesViewModel(
 
 data class NotesUiState(
     val notes: ResourceState<List<Note>> = noneResource(),
+    @Description("Texto de la nota que se está editando")
     val draft: String = "",
     val filter: String = "",
     val appliedFilter: String = "",
@@ -146,23 +150,34 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
+    @Description("Carga las notas al abrir la pantalla")
     data object Initialization : NotesUiIntent
     @Serializable
+    @Description("Vuelve a cargar las notas")
     data object Reload : NotesUiIntent
     @Serializable
     @SerialName("update-draft")
-    data class UpdateDraft(val text: String) : NotesUiIntent
+    @Description("Cambia el borrador de la nota")
+    data class UpdateDraft(
+        @Description("Texto de la nueva nota") @NotBlank @Length(max = 500) val text: String,
+    ) : NotesUiIntent
     @Serializable
+    @Description("Guarda el borrador como nota")
     data object Add : NotesUiIntent
     @Serializable
+    @Description("Cambia el texto de búsqueda")
     data class UpdateFilter(val text: String) : NotesUiIntent
     @Serializable
+    @Description("Abre el detalle de la nota")
     data class ShowDetail(val note: Note) : NotesUiIntent
     @Serializable
+    @Description("Pide confirmación para borrar la nota")
     data class RequestDelete(val note: Note) : NotesUiIntent
     @Serializable
+    @Description("Borra la nota confirmada")
     data class ConfirmDelete(val note: Note) : NotesUiIntent
     @Serializable
+    @Description("Abre la pantalla Acerca de")
     data object OpenAbout : NotesUiIntent
 }
 

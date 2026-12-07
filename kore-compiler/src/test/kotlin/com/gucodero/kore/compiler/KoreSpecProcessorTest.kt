@@ -446,6 +446,203 @@ class KoreSpecProcessorTest {
         }
     """.trimIndent())
 
+    @Test
+    fun givenConstrainedPayload_whenCompiledAndDispatched_thenSchemaAndValidationAgree() {
+        val feature = compile(constrainedSource(), constraintDispatchCheck(), options = mapOf("kore.moduleId" to "limits")) {
+            compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
+        }
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        val vm = modules(feature.run("limits.Check")).single().objects("viewModels").single()
+        assertEquals("Acciones recibidas", vm.getValue("uiState").jsonObject.objects("fields").single().string("description"))
+        val intent = vm.objects("intents").single()
+        assertEquals("Guarda el formulario", intent.string("description"))
+        val schema = intent.getValue("inputSchema").jsonObject
+        assertEquals("https://json-schema.org/draft/2020-12/schema", schema.string("\$schema"))
+        assertEquals(JsonPrimitive(false), schema.getValue("additionalProperties"))
+        assertEquals(listOf("id", "rating", "title", "labels", "parts", "lookup", "mode", "enabled", "odd"),
+            schema.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        val properties = schema.getValue("properties").jsonObject
+        assertFalse("ignored" in properties)
+        fun property(name: String) = properties.getValue(name).jsonObject
+        assertEquals(JsonPrimitive(9_007_199_254_740_993L), property("id").getValue("minimum"))
+        assertEquals(JsonPrimitive(9_007_199_254_740_994L), property("id").getValue("maximum"))
+        assertEquals(JsonPrimitive(-1.5), property("rating").getValue("minimum"))
+        assertEquals(JsonPrimitive(2.5), property("rating").getValue("maximum"))
+        assertEquals("Título visible", property("title").string("description"))
+        assertEquals(JsonPrimitive(1), property("title").getValue("minLength"))
+        assertEquals(JsonPrimitive(3), property("title").getValue("maxLength"))
+        assertEquals("X", property("title").objects("allOf").first().string("pattern"))
+        assertEquals(JsonPrimitive(1), property("labels").getValue("minItems"))
+        assertEquals(JsonPrimitive(2), property("labels").getValue("maxItems"))
+        assertEquals("string", property("labels").getValue("items").jsonObject.string("type"))
+        assertEquals(listOf("number", "null"), property("ratio").getValue("type").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("quick", "SLOW"), property("mode").getValue("enum").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("boolean", property("enabled").string("type"))
+        assertContains(property("odd").string("description"), "limits.Odd")
+        assertFalse("type" in property("odd"))
+        val itemTypes = property("parts").getValue("items").jsonObject.objects("anyOf")
+        assertEquals("#/\$defs/limits.Part", itemTypes.first().string("\$ref"))
+        assertEquals("null", itemTypes.last().string("type"))
+        assertEquals("#/\$defs/limits.Part", property("lookup").getValue("additionalProperties").jsonObject.string("\$ref"))
+        val part = schema.getValue("\$defs").jsonObject.getValue("limits.Part").jsonObject
+        assertEquals("Parte del formulario", part.string("description"))
+        assertEquals(JsonPrimitive(3), part.getValue("properties").jsonObject
+            .getValue("part~/name").jsonObject.getValue("minLength"))
+        assertEquals("ok", feature.run("limits.DispatchCheck"))
+    }
+
+    @Test
+    fun givenInvalidConstraints_whenCompiled_thenKspReportsEachInvalidAnnotation() {
+        val feature = compile(constrainedSource(invalid = true), options = mapOf("kore.moduleId" to "limits"))
+        assertEquals(ExitCode.COMPILATION_ERROR, feature.exitCode, feature.messages)
+        listOf(
+            "[Kore] id: @Length requiere un String",
+            "[Kore] id: @Min debe ser menor o igual que @Max",
+            "[Kore] rating: @DecimalMax requiere un límite finito",
+            "[Kore] title: @Pattern contiene una regex inválida",
+            "[Kore] labels: @Size requiere límites no negativos",
+            "[Kore] name: @Pattern contiene una regex inválida",
+        ).forEach { assertContains(feature.messages, it) }
+    }
+
+    private fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin("Limits.kt", """
+        package limits
+
+        import androidx.lifecycle.SavedStateHandle
+        import com.gucodero.kore.*
+        import kotlinx.serialization.*
+
+        @Serializable
+        enum class Mode { @SerialName("quick") FAST, SLOW }
+
+        @Serializable
+        @JvmInline
+        value class Odd(val value: Int)
+
+        @Serializable
+        @Description("Parte del formulario")
+        data class Part(
+            @SerialName("part~/name") @Length(min = 3, max = 3) ${if (invalid) """@Pattern("(?i)bad")""" else ""}
+            private val name: String = "abc",
+            val child: Part? = null,
+        )
+
+        @Serializable
+        sealed interface Intent : UiIntent {
+            @Serializable
+            @SerialName("save")
+            @Description("Guarda el formulario")
+            data class Save(
+                ${if (invalid) "@Length @Min(2) @Max(1)" else "@Min(9007199254740993L) @Max(9007199254740994L)"}
+                val id: Long,
+                @DecimalMin(-1.5) @DecimalMax(${if (invalid) "Double.POSITIVE_INFINITY" else "2.5"}) val rating: Double,
+                @Description("Título visible") @NotBlank @Length(max = 3) @Pattern("${if (invalid) "[" else "X"}")
+                val title: String,
+                @Size(min = ${if (invalid) -1 else 1}, max = 2) val labels: Set<String>,
+                @Size(max = 1) val parts: List<Part?>,
+                val lookup: Map<String, Part>,
+                val mode: Mode,
+                val enabled: Boolean,
+                val odd: Odd,
+                @DecimalMax(1.0) val ratio: Float? = null,
+                @Pattern("^[A-Z]\\d+$") val code: String = "A0",
+                @Transient val ignored: String = "",
+            ) : Intent
+        }
+
+        data class State(@Description("Acciones recibidas") val handled: Int = 0) : UiState
+        sealed interface Effect : UiEffect
+
+        @KoreModel
+        class FormViewModel(handle: SavedStateHandle) : KoreViewModel<State, Intent, Effect>(handle, { State() }) {
+            @Action(Intent.Save::class)
+            fun save() = setUiState { copy(handled = handled + 1) }
+        }
+
+        object Check {
+            fun run(): String = com.gucodero.kore.generated.KoreSpec_limits.json
+        }
+    """.trimIndent())
+
+    private fun constraintDispatchCheck() = SourceFile.kotlin("DispatchCheck.kt", """
+        package limits
+
+        import androidx.lifecycle.SavedStateHandle
+        import androidx.lifecycle.viewModelScope
+        import com.gucodero.kore.*
+        import kotlinx.coroutines.Dispatchers
+        import kotlinx.coroutines.cancel
+        import org.koin.dsl.koinApplication
+        import org.koin.dsl.module
+
+        object DispatchCheck {
+            fun run(): String {
+                val previous = KoreDispatchers.provider
+                KoreDispatchers.provider = object : DispatcherProvider {
+                    override val main = Dispatchers.Unconfined
+                }
+                val errors = mutableListOf<Throwable>()
+                UncaughtIntentErrors.install { errors += it }
+                val app = koinApplication {
+                    modules(module { factory { SavedStateHandle() } }, com.gucodero.kore.generated.KoreModule_limits.module)
+                }
+                try {
+                    val vm = app.koin.get<FormViewModel>()
+                    try {
+                        fun dispatch(
+                            id: Long = 9007199254740993L, rating: Double = -1.5, title: String = "aX",
+                            labels: String = "[\"a\"]", parts: String = "[{}]", lookup: String = "{}",
+                            ratio: String = "null", code: String = "A0",
+                        ) {
+                            vm.dispatch("save", "{\"id\":" + id + ",\"rating\":" + rating +
+                                ",\"title\":\"" + title + "\",\"labels\":" + labels + ",\"parts\":" + parts +
+                                ",\"lookup\":" + lookup + ",\"mode\":\"quick\",\"enabled\":true,\"odd\":0" +
+                                ",\"ratio\":" + ratio + ",\"code\":\"" + code + "\"}")
+                        }
+
+                        fun reject(vararg expected: Pair<String, String>) {
+                            val error = errors.removeAt(0) as KoreIntentValidationException
+                            check(error.type == "save")
+                            check(error.violations.map { it.field to it.rule }.toSet() == expected.toSet()) {
+                                error.violations.toString()
+                            }
+                            check(error.violations.all { it.message.startsWith("Debe") })
+                            check(vm.uiState.handled == 2)
+                        }
+
+                        dispatch(title = "X")
+                        dispatch(9007199254740994L, 2.5, "🙂aX", "[\"a\",\"b\"]", ratio = "1.0")
+                        check(vm.uiState.handled == 2)
+                        dispatch(9007199254740992L, -1.6, "", "[]")
+                        reject("/id" to "minimum", "/rating" to "minimum", "/title" to "minLength",
+                            "/title" to "pattern", "/title" to "notBlank", "/labels" to "minItems")
+                        dispatch(9007199254740995L, 2.6, "abcX", "[\"a\",\"b\",\"c\"]", "[{},null]")
+                        reject("/id" to "maximum", "/rating" to "maximum", "/title" to "maxLength",
+                            "/labels" to "maxItems", "/parts" to "maxItems")
+                        dispatch(title = "\u0085\u00a0", parts = "[{\"child\":{\"part~/name\":\"a\"}}]",
+                            lookup = "{\"~k/\":{\"part~/name\":\"abcd\"}}")
+                        reject("/title" to "notBlank", "/title" to "pattern", "/parts/0/child/part~0~1name" to "minLength",
+                            "/lookup/~0k~1/part~0~1name" to "maxLength")
+
+                        dispatch(ratio = "1.25", code = "A0\\n")
+                        reject("/ratio" to "maximum", "/code" to "pattern")
+
+                        with(vm) { Intent.Save(0, 0.0, "", emptySet(), emptyList(), emptyMap(), Mode.FAST, true, Odd(0)).exec() }
+                        check(vm.uiState.handled == 3)
+                        check(errors.isEmpty())
+                        return "ok"
+                    } finally {
+                        vm.viewModelScope.cancel()
+                    }
+                } finally {
+                    app.close()
+                    UncaughtIntentErrors.uninstall()
+                    KoreDispatchers.provider = previous
+                }
+            }
+        }
+    """.trimIndent())
+
     private fun featureSource(pkg: String, model: String = "@KoreModel", description: String = "") =
         SourceFile.kotlin("Feature.kt", """
             package $pkg

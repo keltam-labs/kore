@@ -1,6 +1,7 @@
 package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.model.ViewModelSpec
+import com.gucodero.kore.compiler.resolver.IntentPayload
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -27,7 +28,10 @@ import com.squareup.kotlinpoet.PropertySpec
  */
 internal object DispatchGenerator {
 
-    fun generate(spec: ViewModelSpec): FileSpec {
+    fun generate(spec: ViewModelSpec, payloads: Collection<IntentPayload> = emptyList()): FileSpec {
+        val validators = if (spec.dispatchable) {
+            payloads.mapIndexed { index, payload -> IntentValidationGenerator(payload, index) }.filter { it.needed }
+        } else emptyList()
         val function = FunSpec.builder(spec.dispatchFunctionName)
             .addModifiers(KModifier.INTERNAL, KModifier.SUSPEND)
             .addKdoc("Generado por Kore: despacha cada intent de [%T] a su `@Action`.", spec.viewModel)
@@ -52,12 +56,17 @@ internal object DispatchGenerator {
         return FileSpec.builder(spec.viewModel.packageName, "${spec.viewModel.simpleNames.joinToString("")}Dispatch")
             .addFileComment(GENERATED_FILE_COMMENT)
             .addFunction(function)
-            .apply { if (spec.dispatchable) addProperty(decoder(spec)) }
+            .apply {
+                if (spec.dispatchable) addProperty(decoder(spec, validators))
+                if (validators.any { it.needsLength }) addFunction(IntentValidationGenerator.lengthFunction)
+                validators.flatMap { it.functions() }.forEach { addFunction(it) }
+            }
             .build()
     }
 
-    private fun decoder(spec: ViewModelSpec): PropertySpec {
+    private fun decoder(spec: ViewModelSpec, validators: List<IntentValidationGenerator>): PropertySpec {
         val decoder = ClassName("com.gucodero.kore", "KoreIntentDecoder")
+        val validationException = ClassName("com.gucodero.kore", "KoreIntentValidationException")
         val json = ClassName("kotlinx.serialization.json", "Json")
         val jsonArray = ClassName("kotlinx.serialization.json", "JsonArray")
         val jsonPrimitive = MemberName("kotlinx.serialization.json", "JsonPrimitive")
@@ -68,14 +77,37 @@ internal object DispatchGenerator {
             .initializer(
                 CodeBlock.builder()
                     .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
+                    .apply {
+                        if (validators.isNotEmpty()) {
+                            // El serializer da acceso a los campos privados y a los valores por defecto serializados.
+                            addStatement("val snapshotFormat = %T(format) { encodeDefaults = true }", json)
+                        }
+                    }
                     .add("%T { type, payload ->\n", decoder).indent()
                     .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
                     .addStatement(
-                        "format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
+                        "val intent = format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
                         jsonArray,
                         jsonPrimitive,
                     )
+                    .apply {
+                        if (validators.isNotEmpty()) {
+                            addStatement("val validate = when (type) {").indent()
+                            validators.forEach { addStatement("%S -> ::%N", it.serialName, it.functionName) }
+                            addStatement("else -> null")
+                            unindent().addStatement("}")
+                            beginControlFlow("if (validate != null)")
+                            addStatement(
+                                "val snapshot = snapshotFormat.encodeToJsonElement(intentSerializer, intent) as %T",
+                                jsonArray,
+                            )
+                            addStatement("val violations = validate(snapshot[1])")
+                            addStatement("if (violations.isNotEmpty()) throw %T(type, violations)", validationException)
+                            endControlFlow()
+                        }
+                    }
+                    .addStatement("intent")
                     .unindent().add("}\n")
                     .unindent().add("}")
                     .build(),

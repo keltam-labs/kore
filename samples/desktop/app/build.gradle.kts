@@ -35,3 +35,9 @@ compose.desktop {
         mainClass = "com.gucodero.kore.sample.app.MainKt"
     }
 }
+
+val specSchema = rootProject.file("doc/kore-spec.schema.json")
+tasks.named<Test>("test") {
+    inputs.file(specSchema)
+    systemProperty("kore.spec.schema", specSchema.absolutePath)
+}

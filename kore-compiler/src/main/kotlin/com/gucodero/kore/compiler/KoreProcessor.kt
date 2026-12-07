@@ -25,6 +25,7 @@ import com.gucodero.kore.compiler.model.RequiredInstance
 import com.gucodero.kore.compiler.resolver.DataSourceResolver
 import com.gucodero.kore.compiler.resolver.DefinitionResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
+import com.gucodero.kore.compiler.resolver.IntentConstraints
 import com.gucodero.kore.compiler.resolver.KoreSpecResolver
 import com.gucodero.kore.compiler.resolver.KtorfitResolver
 import com.gucodero.kore.compiler.resolver.ManifestLookup
@@ -170,6 +171,7 @@ internal class KoreProcessor(
 
         val node = entryPoint?.declaration
         if (!isApp) report(KtorfitWiring.checkFeature(provided), node, instances, apis)
+        val constraints = IntentConstraints(logger).also { it.validateLocal(resolver) }
         if (logger.hasErrors || id == null) return emptyList()
 
         val type = ModuleHint.typeOf(id)
@@ -215,9 +217,14 @@ internal class KoreProcessor(
 
         if (logger.hasErrors) return emptyList()
 
+        val payloads = viewModels.associateWith { KoreSpecResolver.payloads(it, constraints) }
+        if (logger.hasErrors) return emptyList()
+
         viewModels.forEach { resolved ->
-            DispatchGenerator.generate(resolved.spec)
-                .writeTo(codeGenerator, Dependencies(aggregating = false, *resolved.files.distinct().toTypedArray()))
+            val intents = payloads.getValue(resolved).values
+            val files = (resolved.files + intents.flatMap { it.files }).distinct().toTypedArray()
+            DispatchGenerator.generate(resolved.spec, intents)
+                .writeTo(codeGenerator, Dependencies(aggregating = false, *files))
         }
 
         val substates = KoreSpecResolver.substates(localClasses)
@@ -243,7 +250,7 @@ internal class KoreProcessor(
         ).writeTo(codeGenerator, dependencies)
         KoreSpecGenerator.generate(
             hint,
-            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates),
+            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads),
             included + explicitHints,
         ).writeTo(codeGenerator, Dependencies.ALL_FILES)
         if (entry != null || isApp) {

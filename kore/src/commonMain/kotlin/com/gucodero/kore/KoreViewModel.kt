@@ -210,6 +210,11 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * Si falta el decodificador o el serializer, el tipo es desconocido o el JSON no corresponde,
      * [UncaughtIntentErrors] recibe una [KoreIntentDecodingException].
      *
+     * Después de decodificar, en el mismo turno de la cola y antes de llamar a la acción, Kore valida
+     * las restricciones publicadas en `inputSchema`. Si fallan, [UncaughtIntentErrors] recibe una
+     * [KoreIntentValidationException] con rutas JSON Pointer. [exec] y [execUiIntent] despachan valores
+     * Kotlin directamente y omiten esta validación.
+     *
      * @param type nombre serial del intent concreto.
      * @param json objeto JSON con los campos del intent. Para un objeto sin campos, usa `{}`. En el
      *   decodificador generado, los campos polimórficos usan el formato de array de kotlinx.serialization.
@@ -221,6 +226,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
             try {
                 decoder.decode(type, json)
             } catch (error: CancellationException) {
+                throw error
+            } catch (error: KoreIntentValidationException) {
                 throw error
             } catch (error: KoreIntentDecodingException) {
                 throw error

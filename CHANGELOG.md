@@ -23,6 +23,10 @@ puede romper la API.
   `feature(…)`. Configura las dependencias de Kore por capa y valida las dependencias entre proyectos con
   `koreCheckModules` al ejecutar `check`. El modo por módulo puede ser `Strict`, `Warn` u `Off`.
 
+- `@Description` documenta variantes y campos de intents y propiedades de `UiState`. Cada variante publica
+  `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida el intent decodificado
+  dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si falla.
+
 ### Cambiado
 
 - `kore-gradle-plugin` requiere Gradle 9.6.0 o posterior, el mínimo de AGP 9.5. KSP 2.3.15 requiere Gradle 8.13

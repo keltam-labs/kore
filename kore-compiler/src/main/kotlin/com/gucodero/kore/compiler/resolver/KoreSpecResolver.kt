@@ -1,7 +1,6 @@
 package com.gucodero.kore.compiler.resolver
 
 import com.google.devtools.ksp.getDeclaredFunctions
-import com.google.devtools.ksp.getDeclaredProperties
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -33,10 +32,11 @@ internal object KoreSpecResolver {
         dataSources: List<ResolvedDefinition>,
         apis: List<ResolvedApi>,
         substates: List<KSClassDeclaration>,
+        payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
     ): JsonObject = buildJsonObject {
         put("id", id)
         putJsonArray("viewModels") {
-            viewModels.sortedBy { it.declaration.displayName() }.forEach { add(viewModel(it, substates)) }
+            viewModels.sortedBy { it.declaration.displayName() }.forEach { add(viewModel(it, substates, payloads.getValue(it))) }
         }
         putJsonArray("useCases") {
             useCases.sortedBy { it.declaration.displayName() }.forEach { definition ->
@@ -68,10 +68,13 @@ internal object KoreSpecResolver {
             .filter { it.isOrExtends(SUBSTATE) }
             .sortedBy { it.displayName() }
 
-    private fun viewModel(model: ResolvedViewModel, substates: List<KSClassDeclaration>): JsonObject = buildJsonObject {
+    private fun viewModel(
+        model: ResolvedViewModel,
+        substates: List<KSClassDeclaration>,
+        payloads: Map<KSClassDeclaration, IntentPayload>,
+    ): JsonObject = buildJsonObject {
         val declaration = model.declaration
         val state = model.mviTypes.getOrNull(0)
-        val intent = model.mviTypes.getOrNull(1)?.declaration?.expandedDeclaration() as? KSClassDeclaration
         val effect = model.mviTypes.getOrNull(2)?.declaration?.expandedDeclaration() as? KSClassDeclaration
 
         put("name", declaration.displayName())
@@ -84,15 +87,11 @@ internal object KoreSpecResolver {
                 stateClass?.getAllProperties()
                     ?.filter { it.hasBackingField && !it.isDelegated() && it.getVisibility() != Visibility.PRIVATE }
                     ?.sortedBy { it.simpleName.asString() }
-                    ?.forEach { add(field(it.simpleName.asString(), it.type.resolve())) }
+                    ?.forEach { add(field(it.simpleName.asString(), it.type.resolve(), it.description())) }
             }
         }
         putJsonArray("intents") {
-            intent?.let { root ->
-                variants(root).distinctBy { it.displayName() }.sortedBy { it.displayName() }
-                    .mapNotNull { intent(it, model.spec.actions) }
-                    .forEach { add(it) }
-            }
+            payloads.forEach { (declaration, payload) -> add(intent(declaration, model.spec.actions, payload)) }
         }
         putJsonArray("effects") {
             effect?.let { variants(it).sortedBy { type -> type.displayName() }.forEach { type -> add(shape(type)) } }
@@ -102,59 +101,40 @@ internal object KoreSpecResolver {
         }
     }
 
-    private fun intent(declaration: KSClassDeclaration, actions: List<ActionSpec>): JsonObject? {
-        if (Modifier.ABSTRACT in declaration.modifiers || declaration.classKind == ClassKind.INTERFACE) return null
-        // El when generado ejecuta la primera rama compatible, incluso si la hoja pertenece a dos sellados.
-        val action = actions.firstOrNull { declaration.isOrExtends(it.intent.canonicalName) } ?: return null
-        return buildJsonObject {
+    fun payloads(model: ResolvedViewModel, constraints: IntentConstraints): Map<KSClassDeclaration, IntentPayload> {
+        val root = model.mviTypes.getOrNull(1)?.declaration?.expandedDeclaration() as? KSClassDeclaration
+            ?: return emptyMap()
+        return variants(root).distinctBy { it.displayName() }.sortedBy { it.displayName() }
+            .filter { declaration ->
+                Modifier.ABSTRACT !in declaration.modifiers && declaration.classKind != ClassKind.INTERFACE &&
+                    model.spec.actions.any { declaration.isOrExtends(it.intent.canonicalName) }
+            }
+            .associateWith { IntentPayloadResolver(constraints).resolve(it) }
+    }
+
+    private fun intent(declaration: KSClassDeclaration, actions: List<ActionSpec>, payload: IntentPayload): JsonObject =
+        buildJsonObject {
+            // El when generado ejecuta la primera rama compatible.
+            val action = actions.first { declaration.isOrExtends(it.intent.canonicalName) }
             put("name", declaration.displayName())
-            val serialName = declaration.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
-            put("type", serialName ?: declaration.displayName())
-            putJsonArray("fields") { intentFields(declaration).forEach { add(it) } }
+            put("type", payload.serialName)
+            put("description", payload.root.description)
+            put("inputSchema", payload.schema())
+            putJsonArray("fields") {
+                payload.root.fields.forEach { field ->
+                    add(buildJsonObject {
+                        put("name", field.name)
+                        put("type", typeName(field.kotlinType))
+                        put("required", field.required)
+                    })
+                }
+            }
             putJsonObject("action") {
                 put("name", action.functionName)
                 put("description", action.description)
                 put("handles", action.intent.canonicalName)
             }
         }
-    }
-
-    private fun intentFields(declaration: KSClassDeclaration): List<JsonObject> {
-        val parameters = declaration.primaryConstructor?.parameters.orEmpty()
-        if (declaration.findAnnotation("kotlinx.serialization.Serializable") == null) {
-            return parameters.map { parameter ->
-                intentField(parameter.name?.asString().orEmpty(), parameter.type.resolve(), !parameter.hasDefault)
-            }
-        }
-
-        val constructorProperties = parameters.filter { it.isVal || it.isVar }.associateBy { it.name?.asString().orEmpty() }
-        val properties = declaration.getDeclaredProperties().associateBy { it.simpleName.asString() }
-        val names = constructorProperties.keys.toList() + (properties.keys - constructorProperties.keys).sorted()
-        val inherited = declaration.superTypes.mapNotNull {
-            it.resolve().declaration.expandedDeclaration() as? KSClassDeclaration
-        }.firstOrNull {
-            it.classKind == ClassKind.CLASS && it.findAnnotation("kotlinx.serialization.Serializable") != null
-        }?.let(::intentFields).orEmpty()
-
-        return inherited + names.mapNotNull { name ->
-            val property = properties[name] ?: return@mapNotNull null
-            if (!property.hasBackingField || property.isDelegated() ||
-                property.findAnnotation("kotlinx.serialization.Transient") != null
-            ) {
-                return@mapNotNull null
-            }
-            val serialName = property.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
-            val required = property.findAnnotation("kotlinx.serialization.Required") != null ||
-                (constructorProperties[name]?.let { !it.hasDefault } ?: (Modifier.LATEINIT in property.modifiers))
-            intentField(serialName ?: name, property.type.resolve(), required)
-        }
-    }
-
-    private fun intentField(name: String, type: KSType, required: Boolean): JsonObject = buildJsonObject {
-        put("name", name)
-        put("type", typeName(type))
-        put("required", required)
-    }
 
     private fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> =
         if (Modifier.SEALED in declaration.modifiers) sealedChildren(declaration).flatMap(::variants) else listOf(declaration)
@@ -196,26 +176,27 @@ internal object KoreSpecResolver {
     private fun field(parameter: KSValueParameter): JsonObject =
         field(parameter.name?.asString().orEmpty(), parameter.type.resolve())
 
-    private fun field(name: String, type: KSType): JsonObject = buildJsonObject {
+    private fun field(name: String, type: KSType, description: String = ""): JsonObject = buildJsonObject {
         put("name", name)
         put("type", typeName(type))
+        if (description.isNotEmpty()) put("description", description)
     }
+}
 
-    private fun typeName(type: KSType?): String {
-        if (type == null || type.isError) return "?"
-        return buildString {
-            append(type.declaration.displayName())
-            if (type.arguments.isNotEmpty()) {
-                append(type.arguments.joinToString(prefix = "<", postfix = ">") { argument ->
-                    when (argument.variance) {
-                        Variance.STAR -> "*"
-                        Variance.COVARIANT -> "out " + typeName(argument.type?.resolve())
-                        Variance.CONTRAVARIANT -> "in " + typeName(argument.type?.resolve())
-                        Variance.INVARIANT -> typeName(argument.type?.resolve())
-                    }
-                })
-            }
-            if (type.isMarkedNullable) append('?')
+internal fun typeName(type: KSType?): String {
+    if (type == null || type.isError) return "?"
+    return buildString {
+        append(type.declaration.displayName())
+        if (type.arguments.isNotEmpty()) {
+            append(type.arguments.joinToString(prefix = "<", postfix = ">") { argument ->
+                when (argument.variance) {
+                    Variance.STAR -> "*"
+                    Variance.COVARIANT -> "out " + typeName(argument.type?.resolve())
+                    Variance.CONTRAVARIANT -> "in " + typeName(argument.type?.resolve())
+                    Variance.INVARIANT -> typeName(argument.type?.resolve())
+                }
+            })
         }
+        if (type.isMarkedNullable) append('?')
     }
 }

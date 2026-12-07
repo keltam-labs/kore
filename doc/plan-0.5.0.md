@@ -149,6 +149,27 @@ documentación, las herramientas y el puente con agentes ejecutan acciones sin c
   e indican con `required: false` cuáles pueden omitirse. Consulta el [esquema](kore-spec.schema.json).
 - **Errores.** Un `type` desconocido o un JSON que no corresponde llega por el canal de errores de intents.
 
+#### Descripciones y restricciones
+
+`@Description` documenta la variante y los campos de intents, objetos anidados y `UiState`. Cada variante
+publica un `inputSchema` JSON Schema 2020-12. Para resolver sus referencias locales, usa ese objeto como raíz
+del esquema. Los tipos sin traducción (por ejemplo, clases con serializer propio) se describen por su tipo Kotlin.
+
+`@Min` y `@Max` usan `Long` para conservar la precisión de los enteros con signo, y `@DecimalMin` y
+`@DecimalMax` usan `Double` finito para `Float` y `Double`. Los límites son inclusivos. `@Length` cuenta puntos
+de código Unicode, `@Size` cuenta elementos de listas y sets, y `@NotBlank` busca un carácter fuera de la clase
+explícita de espacios del esquema. `@Pattern` busca una coincidencia y KSP comprueba el subconjunto común de
+Kotlin Regex y ECMA-262. Admite clases simples, alternancia, grupos y cuantificadores. Usa `\d`, `\w`, `\s` y sus negaciones fuera
+de las clases de caracteres. Los flags, lookaround,
+referencias a grupos, cuantificadores posesivos y extensiones de motor quedan fuera del subconjunto.
+
+Dentro de la cola compartida, `dispatch(type, json)` valida después de decodificar y antes de llamar a la
+acción. Lee la representación serializada del intent decodificado, incluidos los valores por defecto que
+emite el serializer. Así valida también propiedades privadas y objetos anidados, y mide los sets después de
+eliminar duplicados. Un valor nulo permitido por el tipo omite las restricciones. Ante un fallo,
+`UncaughtIntentErrors` recibe una `KoreIntentValidationException` con el tipo y las violaciones, cuyas rutas
+usan JSON Pointer. `exec()` y `execUiIntent` siguen enviando valores Kotlin directamente.
+
 ### La CLI y los tests generados
 
 La CLI se escribe en Go en `cli/`, con el módulo `github.com/gucodero/kore/cli`. Las plantillas embebidas
