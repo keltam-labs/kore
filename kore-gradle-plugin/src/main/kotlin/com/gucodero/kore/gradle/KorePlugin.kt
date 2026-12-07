@@ -27,7 +27,10 @@ class KorePlugin : Plugin<Project> {
         var androidStart: TaskProvider<GenerateKoreStart>? = null
         plugins.withPlugin(ANDROID_APP) {
             val start = project.registerStart()
-            AndroidKoreStart.addGeneratedSources(project, start)
+            AndroidKoreStart.addGeneratedSources(project, start) {
+                val layer = kore.module(project.path).layer
+                layer == null || layer == KoreLayer.App
+            }
             androidStart = start
         }
 
@@ -35,7 +38,7 @@ class KorePlugin : Plugin<Project> {
         plugins.withPlugin(KSP) {
             plugins.withPlugin(KOTLIN_JVM) {
                 compilation = Configurations("implementation", "ksp", "testImplementation")
-                    .also { project.addCoreDependencies(it) }
+                    .also { project.addKoreDependency(it.processor, "kore-compiler") }
             }
             plugins.withPlugin(KOTLIN_MULTIPLATFORM) {
                 val sourceSets = project.extensions.getByType(KotlinMultiplatformExtension::class.java).sourceSets
@@ -45,7 +48,7 @@ class KorePlugin : Plugin<Project> {
                     commonMain.implementationConfigurationName,
                     "kspCommonMainMetadata",
                     sourceSets.getByName("commonTest").implementationConfigurationName,
-                ).also { project.addCoreDependencies(it) }
+                ).also { project.addKoreDependency(it.processor, "kore-compiler") }
                 project.tasks.configureEach { task ->
                     if (task.name != KSP_METADATA_TASK &&
                         (task is KotlinCompilationTask<*> || task.name.startsWith("ksp"))
@@ -58,6 +61,7 @@ class KorePlugin : Plugin<Project> {
 
         project.afterEvaluate { evaluated ->
             evaluated.configureOptions(kore, compilation, androidStart)
+            evaluated.registerModuleCheck(kore)
         }
     }
 
@@ -78,12 +82,22 @@ class KorePlugin : Plugin<Project> {
         }
         val configurations = when {
             androidStart != null -> Configurations("implementation", "ksp", "testImplementation")
-                .also { addCoreDependencies(it) }
+                .also { addKoreDependency(it.processor, "kore-compiler") }
             else -> compilation ?: throw GradleException(
                 "Kore ($path) requiere $KOTLIN_MULTIPLATFORM, $KOTLIN_JVM o $ANDROID_APP con Kotlin integrado.",
             )
         }
-        if (kore.withCompose) addKoreDependency(configurations.runtime, "kore-compose")
+        val layer = kore.module(path).layer
+        if (layer == KoreLayer.Domain) {
+            addKoreDependency(configurations.runtime, "kore-annotations")
+            // El código de registro que escribe KSP usa Module y el DSL de Koin.
+            dependencies.add(configurations.runtime, "io.insert-koin:koin-core:${versions.getProperty("koinVersion")}")
+        } else {
+            addKoreDependency(configurations.runtime, "kore")
+        }
+        if (kore.withCompose || layer == KoreLayer.Ui || layer == KoreLayer.App) {
+            addKoreDependency(configurations.runtime, "kore-compose")
+        }
         if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
         if (kore.withKtorfit) {
             addKoreDependency(configurations.runtime, "kore-ktorfit")
@@ -93,7 +107,8 @@ class KorePlugin : Plugin<Project> {
             )
         }
 
-        val app = kore.isApp || plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)
+        val app = layer == KoreLayer.App || (layer == null &&
+            (kore.isApp || plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)))
         val packageName = kore.packageName.orNull?.trim()?.takeIf { it.isNotEmpty() }
             ?: androidNamespace()?.takeIf { it.isNotBlank() }
             ?: group.toString().trim().takeIf { it.isNotEmpty() }
@@ -108,6 +123,8 @@ class KorePlugin : Plugin<Project> {
             if (app) {
                 arg("kore.app", "true")
                 arg("kore.start", "false")
+            } else if (layer != null) {
+                arg("kore.app", "false")
             }
             arg("kore.package", packageName.orEmpty())
             arg("kore.exclude", kore.excludedIds.joinToString(","))
@@ -116,6 +133,8 @@ class KorePlugin : Plugin<Project> {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
+        } else {
+            androidStart?.configure { it.enabled = false }
         }
     }
 
@@ -141,11 +160,6 @@ class KorePlugin : Plugin<Project> {
         val prepare = if (name in tasks.names) tasks.named(name) else tasks.register(name)
         prepare.configure { it.dependsOn(start) }
         return start
-    }
-
-    private fun Project.addCoreDependencies(configurations: Configurations) {
-        addKoreDependency(configurations.runtime, "kore")
-        addKoreDependency(configurations.processor, "kore-compiler")
     }
 
     private fun Project.addKoreDependency(configuration: String, artifact: String) {

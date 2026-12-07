@@ -12,8 +12,13 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 // La decoración de KorePlugin debe funcionar incluso cuando AGP no está en el classpath.
 internal object AndroidKoreStart {
-    fun addGeneratedSources(project: Project, start: TaskProvider<GenerateKoreStart>) {
+    fun addGeneratedSources(
+        project: Project,
+        start: TaskProvider<GenerateKoreStart>,
+        isApp: () -> Boolean,
+    ) {
         project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
+            if (!isApp()) return@onVariants
             val kotlin = variant.sources.kotlin ?: throw GradleException(
                 "Kore (${project.path}): la app Android requiere el Kotlin integrado de AGP.",
             )

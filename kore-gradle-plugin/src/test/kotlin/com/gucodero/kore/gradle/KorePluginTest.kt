@@ -73,6 +73,7 @@ class KorePluginTest {
         assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") || it.startsWith("kore.start=") })
         val tasks = runner(fixture, ":consumer:tasks", "--all").build()
         assertFalse("generateKoreStart" in tasks.output)
+        assertFalse("koreCheckModules" in tasks.output)
     }
 
     @Test
@@ -371,6 +372,178 @@ class KorePluginTest {
         assertContains(result.output, "kore.app=true")
         assertContains(result.output, "kore.exclude=:feature:notes,:feature:about")
     }
+
+    @Test
+    fun `las capas permiten el grafo y el chequeo reutiliza el configuration cache`() {
+        val fixture = layeredFixture()
+        val first = runner(fixture, "check", "--configuration-cache").build()
+        val task = ":features:notes:ui:koreCheckModules"
+        assertEquals(TaskOutcome.SUCCESS, first.task(task)?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, first.task(":apps:desktop:koreCheckModules")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, first.task(":features:notes:fixture:koreCheckModules")?.outcome)
+
+        val second = runner(fixture, "check", "--configuration-cache").build()
+        assertEquals(TaskOutcome.UP_TO_DATE, second.task(task)?.outcome)
+        assertContains(second.output, "Reusing configuration cache.")
+    }
+
+    @Test
+    fun `las capas rechazan dependencias entre modulos y fixtures en produccion`() {
+        val cases = listOf(
+            Triple(":features:notes:ui", ":features:about:ui", "Una feature no puede depender de ui ni de data"),
+            Triple(":features:notes:data", ":features:about:data", "Una feature no puede depender de ui ni de data"),
+            Triple(":features:notes:domain", ":features:notes:data", "domain solo puede depender del domain"),
+            Triple(":apps:desktop", ":features:notes:fixture", "fixture solo se admite en configuraciones de test"),
+            Triple(":core:http", ":features:notes:domain", "core no puede depender de features"),
+            Triple(":navigation:routes", ":features:notes:domain", "navigation no puede depender de features"),
+            Triple(":features:notes:fixture", ":features:about:domain", "fixture solo puede depender del domain de su feature"),
+        )
+        val fixture = layeredFixture()
+        cases.forEach { (source, target, _) ->
+            fixture.moduleScript(source).appendText("\ndependencies { implementation(project(\"$target\")) }\n")
+        }
+        cases.forEach { (source, target, rule) ->
+            val result = runner(fixture, "$source:koreCheckModules").buildAndFail()
+            assertContains(result.output, "Kore ($source): implementation → $target. $rule")
+        }
+    }
+
+    @Test
+    fun `produccion tampoco puede heredar un fixture de test`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":apps:desktop" to """
+                    val desktopTestImplementation by configurations.creating
+                    dependencies { add(desktopTestImplementation.name, project(":features:notes:fixture")) }
+                    configurations.named("implementation") { extendsFrom(desktopTestImplementation) }
+                """,
+            ),
+        )
+        val result = runner(fixture, ":apps:desktop:koreCheckModules").buildAndFail()
+        assertContains(result.output, "Kore (:apps:desktop): implementation → :features:notes:fixture.")
+        assertFalse("desktopTestImplementation →" in result.output)
+    }
+
+    @Test
+    fun `Warn avisa y Off desactiva el chequeo`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:ui" to """
+                    kore { moduleCheck = com.gucodero.kore.gradle.KoreModuleCheck.Warn }
+                    dependencies { testImplementation(project(":features:about:ui")) }
+                """,
+                ":features:notes:data" to """
+                    kore { moduleCheck = com.gucodero.kore.gradle.KoreModuleCheck.Off }
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+            ),
+        )
+        val warnTask = ":features:notes:ui:koreCheckModules"
+        val result = runner(
+            fixture, warnTask, ":features:notes:data:koreCheckModules", "--configuration-cache",
+        ).build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(warnTask)?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":features:notes:data:koreCheckModules")?.outcome)
+        assertContains(result.output, "testImplementation → :features:about:ui. Una feature no puede")
+        assertFalse("implementation → :features:about:data" in result.output)
+    }
+
+    @Test
+    fun `la capa configura dependencias KSP y Compose y los overrides resuelven el destino`() {
+        val diagnostics = diagnostics("implementation", "ksp", "testImplementation")
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:domain" to diagnostics,
+                ":features:notes:data" to "kore { ktorfit() }\n$diagnostics",
+                ":features:notes:ui" to diagnostics,
+                ":apps:desktop" to diagnostics,
+                ":features:about:data" to """
+                    kore {
+                        layer(com.gucodero.kore.gradle.KoreLayer.Domain)
+                        feature("notes")
+                    }
+                    $diagnostics
+                """,
+                ":features:notes:fixture" to """
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+                ":core:http" to "kore { compose(); testing() }\n$diagnostics",
+            ),
+            omitDependencies = setOf(":features:about:data"),
+        )
+        val domain = runner(fixture, ":features:notes:domain:diagnose").build()
+        assertContains(domain.output, "runtime=${coordinate("kore-annotations")},io.insert-koin:koin-core:")
+        assertFalse(domain.output.lineSequence().any { it.startsWith("runtime=") && coordinate("kore") in it })
+        assertContains(domain.output, "processors=${coordinate("kore-compiler")}")
+        assertContains(domain.output, "kore.app=false")
+
+        val data = runner(fixture, ":features:notes:data:diagnose").build()
+        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore")}")
+        assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
+
+        val ui = runner(fixture, ":features:notes:ui:diagnose").build()
+        assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(ui.output, "kore.app=false")
+
+        val app = runner(fixture, ":apps:desktop:diagnose", ":apps:desktop:generateKoreStart").build()
+        assertContains(app.output, "${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(app.output, "kore.app=true")
+        assertContains(app.output, "kore.start=false")
+        assertEquals(TaskOutcome.SUCCESS, app.task(":apps:desktop:generateKoreStart")?.outcome)
+
+        val override = runner(fixture, ":features:about:data:diagnose", ":features:notes:fixture:koreCheckModules").build()
+        assertContains(override.output, "runtime=${coordinate("kore-annotations")},io.insert-koin:koin-core:")
+        assertEquals(TaskOutcome.SUCCESS, override.task(":features:notes:fixture:koreCheckModules")?.outcome)
+
+        val core = runner(fixture, ":core:http:diagnose").build()
+        assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore")}")
+        assertContains(core.output, "tests=${coordinate("kore-test")}")
+    }
+
+    private fun layeredFixture(
+        extra: Map<String, String> = emptyMap(),
+        omitDependencies: Set<String> = emptySet(),
+    ): File = fixture("").apply {
+        val modules = linkedMapOf(
+            ":features:notes:domain" to emptyList(),
+            ":features:about:domain" to listOf(":features:notes:domain"),
+            ":features:notes:data" to listOf(":features:notes:domain", ":core:http"),
+            ":features:about:data" to listOf(":features:about:domain", ":features:notes:domain"),
+            ":features:notes:ui" to listOf(":features:notes:domain", ":navigation:routes", ":core:http"),
+            ":features:about:ui" to listOf(":features:about:domain", ":features:notes:domain"),
+            ":features:notes:fixture" to listOf(":features:notes:domain"),
+            ":apps:desktop" to listOf(":features:notes:data", ":features:notes:ui", ":features:about:ui"),
+            ":core:http" to emptyList(),
+            ":navigation:routes" to listOf(":core:http"),
+        )
+        resolve("settings.gradle.kts").appendText(modules.keys.joinToString("") { "\ninclude(\"$it\")" })
+        modules.forEach { (module, dependencies) ->
+            val script = moduleScript(module)
+            script.parentFile.mkdirs()
+            script.writeText(
+                """
+                plugins {
+                    id("org.jetbrains.kotlin.jvm") version "$kotlinVersion"
+                    id("com.google.devtools.ksp") version "$kspVersion"
+                    id("com.gucodero.kore") version "$koreVersion"
+                }
+                group = "com.ejemplo.capas"
+                // Comprueba el enganche a check sin compilar ni resolver artefactos de la fase 1.
+                tasks.named("check") { setDependsOn(emptyList<Any>()) }
+                """.trimIndent() + "\n",
+            )
+            if (module !in omitDependencies) {
+                script.appendText(dependencies.joinToString("") { "dependencies { implementation(project(\"$it\")) }\n" })
+            }
+            script.appendText(extra[module].orEmpty().trimIndent() + "\n")
+        }
+        moduleScript(":features:notes:ui").appendText(
+            "dependencies { testImplementation(project(\":features:notes:fixture\")) }\n",
+        )
+    }
+
+    private fun File.moduleScript(path: String): File =
+        resolve(path.removePrefix(":").replace(':', '/')).resolve("build.gradle.kts")
 
     private fun coordinate(artifact: String) = "com.gucodero.kore:$artifact:$koreVersion"
 

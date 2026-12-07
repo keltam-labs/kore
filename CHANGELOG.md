@@ -10,15 +10,18 @@ puede romper la API.
 
 - `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
 - `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
-- `dispatch(type, json)` usa la misma cola que `exec()` y `execUiIntent`.
-  Kore genera el decodificador cuando la raíz sellada y las hojas concretas llevan `@Serializable` y el módulo
-  incluye `kotlinx-serialization-json`. Si falta esa dependencia, KSP avisa y conserva el despacho tipado.
-  El serializer se busca al decodificar. Si falta o falla la decodificación, `UncaughtIntentErrors` recibe una
-  `KoreIntentDecodingException`.
+- Los ViewModels con una jerarquía de intents `@Serializable` admiten `dispatch(type, json)`, que usa la misma cola
+  que `exec()` y `execUiIntent`. Kore genera el decodificador cuando la raíz sellada y las hojas concretas llevan
+  `@Serializable` y el módulo incluye `kotlinx-serialization-json`. Si falta esa dependencia, KSP avisa y conserva
+  el despacho tipado. El serializer se busca al decodificar. Si falta o falla la decodificación,
+  `UncaughtIntentErrors` recibe una `KoreIntentDecodingException`.
 - El Kore spec publica `dispatchable` por ViewModel y el nombre serial en `type` de cada variante concreta,
   una sola vez. `action.handles` identifica el tipo de la primera acción compatible en el despacho generado.
   Los campos de los intents serializables respetan `@SerialName`, omiten `@Transient` e indican con `required`
   si se pueden omitir. `uiState.fields` incluye las propiedades con backing field, sin delegación y que no son privadas.
+- `kore-gradle-plugin`: infiere la capa y la feature por la ruta Gradle y permite declararlas con `layer(…)` y
+  `feature(…)`. Configura las dependencias de Kore por capa y valida las dependencias entre proyectos con
+  `koreCheckModules` al ejecutar `check`. El modo por módulo puede ser `Strict`, `Warn` u `Off`.
 
 ### Cambiado
 
