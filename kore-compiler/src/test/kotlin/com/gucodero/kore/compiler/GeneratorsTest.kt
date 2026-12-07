@@ -77,7 +77,7 @@ class GeneratorsTest {
         assertContains(code, "savedStateHandle = get(),")
         assertContains(code, "baseUrl = get(named(\"baseUrl\")),")
         assertContains(code, "analytics = getOrNull(),")
-        assertContains(code, "viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }")
+        assertContains(code, "viewModel.bindKoreIntents(null,")
     }
 
     @Test

@@ -21,6 +21,7 @@ internal fun KSDeclaration.registrationAnnotations(): List<String> =
     }.toList()
 
 private val directRegistrations = setOf(
+    "$NAVIGATION_PACKAGE.KoreGuard",
     KoreNames.KORE_MODEL, KoreNames.USE_CASE, KoreNames.REPOSITORY, KoreNames.SINGLE, KoreNames.FACTORY, KoreNames.KTORFIT_INSTANCE,
 )
 

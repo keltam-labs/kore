@@ -46,7 +46,7 @@ internal object KoinModuleGenerator {
             definitionsOf(useCases) +
             viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
         val navigation = if (registerDestinations) listOf(
-            CodeBlock.of("single { destinationRegistry }\n"),
+            CodeBlock.of("single(createdAtStart = true) { destinationRegistry }\n"),
         ) else emptyList()
         val chunks = (definitions + navigation).chunked(DEFINITIONS_PER_MODULE)
 
@@ -297,7 +297,20 @@ internal object KoinModuleGenerator {
             .add(".also { viewModel -> viewModel.%N", KoreNames.BIND_KORE_INTENTS)
             .apply {
                 if (viewModel.dispatchable) {
-                    add("(%M)", MemberName(viewModel.viewModel.packageName, viewModel.decoderName))
+                    add("(%M, ", MemberName(viewModel.viewModel.packageName, viewModel.decoderName))
+                } else {
+                    add("(null, ")
+                }
+                val intents = viewModel.actions.map { it.intent }.distinct()
+                if (intents.isEmpty()) {
+                    add("{ false })")
+                } else {
+                    add("{ result -> ")
+                    intents.forEachIndexed { index, intent ->
+                        if (index != 0) add(" || ")
+                        add("result is %T", intent)
+                    }
+                    add(" })")
                 }
             }
             .add(" { intent -> %M(viewModel, intent) } }\n", dispatch)

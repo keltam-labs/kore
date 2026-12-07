@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -28,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.savedstate.SavedState
 import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreViewModel
@@ -36,6 +40,12 @@ import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.compose.OnNavigation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -78,7 +88,7 @@ class KoreNavigationTest {
         onNodeWithText("7: Nueva").assertIsDisplayed()
         runOnIdle { nav.apply(abrir(Ficha(11, "Guardada"))) }
         onNodeWithText("11: Guardada").assertIsDisplayed()
-        runOnIdle { nav.apply(NavCommand.Back("Modelo", "cerrar", Unit)) }
+        runOnIdle { nav.apply(NavCommand.Back("Modelo", "cerrar", null)) }
         onNodeWithText("7: Nueva").assertIsDisplayed()
     }
 
@@ -355,30 +365,42 @@ class KoreNavigationTest {
             destino<Inicio>("inicio") { KoreNavHost(Seccion) },
             destino<Seccion>("seccion") { BasicText("Host anidado") },
         )))
-        setContent { KoreNavHost(Inicio) }
+        val bound = mutableListOf<NavController>()
+        lateinit var outer: NavHostController
+        val bindHistory: suspend (NavController) -> Unit = { bound.add(it) }
+        setContent {
+            outer = rememberNavController()
+            CompositionLocalProvider(LocalKoreBrowserHistoryBinder provides bindHistory) {
+                KoreNavHost(Inicio, outer)
+            }
+        }
         onNodeWithText("Host anidado").assertIsDisplayed()
+        runOnIdle { assertEquals(listOf<NavController>(outer), bound) }
     }
 
     @Test
-    fun `el router propaga errores del controlador y no los reporta`() = runComposeUiTest {
+    fun `el router reporta los errores del controlador`() = runComposeUiTest {
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors.add(it) }
         val registry = registroHosts {}
         iniciarKoin(registry)
         lateinit var nav: NavHostController
+        lateinit var router: KoreHostRouter
         setContent {
             nav = rememberNavController()
+            val scope = rememberCoroutineScope()
+            router = remember(registry, scope) { KoreHostRouter(registry, scope) { false } }
             KoreNavHost(Inicio, nav)
         }
+        lateinit var unmount: () -> Unit
         runOnIdle {
-            val router = KoreHostRouter(registry) { false }
-            val unmount = router.mount(MainHost, nav)
-            try {
-                assertFailsWith<IllegalArgumentException> { router.dispatch(nav, abrir(Manual)) }
-                assertTrue(errors.isEmpty())
-            } finally {
-                unmount()
-            }
+            unmount = router.mount(MainHost, nav)
+            router.dispatch(nav, abrir(Manual))
+        }
+        waitUntil { errors.isNotEmpty() }
+        runOnIdle {
+            assertIs<IllegalArgumentException>(errors.single())
+            unmount()
         }
     }
 
@@ -605,11 +627,447 @@ class KoreNavigationTest {
     private fun abrir(route: Any, options: NavOptions = NavOptions()) =
         NavCommand.Navigate("Modelo", "abrir", route, options)
 
-    private fun iniciarKoin(registry: KoreDestinationRegistry = registro()) {
+    @Test
+    fun `el start ejecuta guards de grafo y pantalla antes de dibujar`() = runComposeUiTest {
+        val checks = mutableListOf<String>()
+        val registry = KoreDestinationRegistry(
+            listOf(destino<Inicio>("inicio", graph = Protegido, guards = listOf(Pantalla::class, Grafo::class)) {
+                assertEquals(listOf("grafo", "pantalla"), checks)
+                BasicText("Inicio")
+            }),
+            guards = listOf(
+                KoreGuardEntry(Grafo::class) { Guard { checks.add("grafo"); GuardResult.Allow } },
+                KoreGuardEntry(Pantalla::class) { Guard { checks.add("pantalla"); GuardResult.Allow } },
+            ),
+        )
+        iniciarKoin(registry)
+        setContent { KoreNavHost(Inicio) }
+        onNodeWithText("Inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `el registro rechaza una clave de guard de grafo sin implementación`() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            KoreDestinationRegistry(listOf(destino<Inicio>("inicio", graph = Protegido) {}))
+        }
+        assertTrue("Protegido" in error.message.orEmpty())
+        assertTrue("Grafo" in error.message.orEmpty())
+    }
+
+    @Test
+    fun `navega por texto con guards suspendidos y redirige limpiando la pila`() = runComposeUiTest {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        val results = mutableListOf<KoreNavigationResult>()
+        var redirectChecks = 0
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio") { BasicText("Inicio") },
+                destino<Ficha>("ficha") { BasicText("Ficha") },
+                destino<Seccion>("seccion", graph = Protegido) { BasicText("Protegido") },
+                destino<Salida>("salida", guards = listOf(Pantalla::class)) { BasicText("Salida") },
+            ),
+            guards = listOf(
+                KoreGuardEntry(Grafo::class) { Guard {
+                    entered.complete(Unit)
+                    withContext(Dispatchers.Default) { gate.await() }
+                    GuardResult.Redirect(Salida)
+                } },
+                KoreGuardEntry(Pantalla::class) { Guard { redirectChecks++; GuardResult.Allow } },
+            ),
+        )
+        iniciarKoin(registry)
+        val navigation = KoreNavigation()
+        lateinit var scope: CoroutineScope
+        lateinit var nav: NavHostController
+        setContent {
+            scope = rememberCoroutineScope()
+            nav = rememberNavController()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio, nav) }
+        }
+        runOnIdle {
+            val uiThread = Thread.currentThread()
+            nav.addOnDestinationChangedListener { _, _, _ -> assertSame(uiThread, Thread.currentThread()) }
+            scope.launch {
+                results.add(navigation.navigate("inexistente", "{}"))
+                results.add(navigation.navigate("ficha", "{}"))
+                results.add(navigation.navigate("ficha", """{"id":1}"""))
+                results.add(withContext(Dispatchers.Default) { navigation.navigate("seccion", "{}") })
+            }
+        }
+        waitUntil { entered.isCompleted }
+        onNodeWithText("Ficha").assertIsDisplayed()
+        runOnIdle { gate.complete(Unit) }
+        waitUntil { results.size == 4 }
+        onNodeWithText("Salida").assertIsDisplayed()
+        runOnIdle {
+            assertNull(nav.previousBackStackEntry)
+            assertEquals(1, redirectChecks)
+            assertEquals(KoreNavigationResult.UnknownRoute, results[0])
+            assertIs<KoreNavigationResult.InvalidArguments>(results[1])
+            assertEquals(KoreNavigationResult.Navigated(Ficha(1)), results[2])
+            assertEquals(KoreNavigationResult.Navigated(Salida), results[3])
+        }
+    }
+
+    @Test
+    fun `revalida la entrada activa y detecta un ciclo de redirects`() = runComposeUiTest {
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        val navigation = KoreNavigation()
+        var redirect: GuardResult = GuardResult.Allow
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio", graph = Protegido) { BasicText("Inicio") },
+                destino<Salida>("salida", guards = listOf(Pantalla::class)) { BasicText("Salida") },
+            ),
+            guards = listOf(
+                KoreGuardEntry(Grafo::class) { Guard {
+                    if (redirect != GuardResult.Allow) navigation.revalidate()
+                    redirect
+                } },
+                KoreGuardEntry(Pantalla::class) { Guard {
+                    GuardResult.Allow
+                } },
+            ),
+        )
+        iniciarKoin(registry)
+        lateinit var scope: CoroutineScope
+        setContent {
+            scope = rememberCoroutineScope()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio) }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            redirect = GuardResult.Redirect(Inicio)
+            scope.launch { navigation.revalidate() }
+        }
+        waitUntil { errors.isNotEmpty() }
+        runOnIdle {
+            assertTrue("Ciclo de redirects" in errors.single().message.orEmpty())
+            redirect = GuardResult.Redirect(Salida)
+            scope.launch { navigation.revalidate() }
+        }
+        onNodeWithText("Salida").assertIsDisplayed()
+    }
+
+    @Test
+    @OptIn(KoreInternalApi::class)
+    fun `entrega el resultado en orden y reporta un intent incompatible`() = runComposeUiTest {
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        val received = mutableListOf<Intent>()
+        lateinit var receiver: Modelo
+        lateinit var nav: NavHostController
+        val registry = KoreDestinationRegistry(listOf(
+            destino<Inicio>("inicio") { receiver = it; BasicText("Inicio") },
+            destino<Seccion>("seccion") { BasicText("Sección") },
+        ))
+        iniciarKoin(registry) { model ->
+            model.bindKoreIntents(null, { it is Intent }) {
+                assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
+                received.add(it)
+            }
+        }
+        setContent {
+            nav = rememberNavController()
+            KoreNavHost(Inicio, nav)
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle { nav.apply(abrir(Seccion)) }
+        onNodeWithText("Sección").assertIsDisplayed()
+        runOnIdle {
+            nav.apply(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
+            receiver.execUiIntent(Intent.Posterior)
+        }
+        waitUntil { received.size == 2 }
+        runOnIdle {
+            assertEquals(listOf(Intent.Recibido, Intent.Posterior), received)
+            nav.apply(abrir(Seccion))
+        }
+        onNodeWithText("Sección").assertIsDisplayed()
+        runOnIdle {
+            nav.apply(NavCommand.Back("Productor", "cerrar", Unit))
+            assertTrue("Productor.cerrar" in errors.single().message.orEmpty())
+        }
+    }
+
+    @Test
+    fun `koreDestinations comprueba un guard de pantalla en un NavHost propio`() = runComposeUiTest {
+        val registry = registroProtegido { GuardResult.Redirect(Salida) }
+        iniciarKoin(registry)
+        setContent {
+            val nav = rememberNavController()
+            NavHost(nav, Seccion) { koreDestinations(Main, nav, registry) }
+        }
+        onNodeWithText("Salida").assertIsDisplayed()
+        onNodeWithText("Protegida").assertDoesNotExist()
+    }
+
+    @Test
+    fun `al cerrar un diálogo se revalida la pantalla que estaba debajo`() = runComposeUiTest {
+        var decision: GuardResult = GuardResult.Allow
+        var checks = 0
+        val registry = registroProtegido { checks++; decision }
+        iniciarKoin(registry)
+        lateinit var nav: NavHostController
+        setContent {
+            nav = rememberNavController()
+            KoreNavHost(Seccion, nav)
+        }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        runOnIdle { nav.navigate(Aviso) }
+        onNodeWithText("Aviso").assertIsDisplayed()
+        onNodeWithText("Protegida").assertExists()
+        runOnIdle {
+            assertEquals(1, checks)
+            decision = GuardResult.Redirect(Salida)
+            nav.popBackStack()
+        }
+        onNodeWithText("Salida").assertIsDisplayed()
+        runOnIdle { assertEquals(2, checks) }
+    }
+
+    @Test
+    fun `una pantalla autorizada se ve debajo de un diálogo restaurado`() = runComposeUiTest {
+        var checks = 0
+        val registry = registroProtegido { checks++; GuardResult.Allow }
+        iniciarKoin(registry)
+        lateinit var nav: NavHostController
+        val restored = mutableStateOf<SavedState?>(null)
+        setContent {
+            val state = restored.value
+            key(state != null) {
+                nav = rememberNavController()
+                remember(nav) { state?.let(nav::restoreState) }
+                KoreNavHost(Inicio, nav)
+            }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle { nav.navigate(Seccion) }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        runOnIdle { nav.navigate(Aviso) }
+        onNodeWithText("Aviso").assertIsDisplayed()
+        runOnIdle { restored.value = checkNotNull(nav.saveState()) }
+        onNodeWithText("Aviso").assertIsDisplayed()
+        onNodeWithText("Protegida").assertExists()
+        runOnIdle { assertEquals(1, checks) }
+    }
+
+    @Test
+    fun `espera la composición del receptor para entregar un resultado`() = runComposeUiTest {
+        val received = mutableListOf<Intent>()
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        iniciarKoin(registro()) { model -> bindResults(model, received) }
+        lateinit var nav: NavHostController
+        setContent {
+            nav = rememberNavController()
+            KoreNavHost(Inicio, nav)
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            nav.navigate(Seccion)
+            nav.navigate(Ficha(1))
+            nav.apply(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
+            assertTrue(errors.isEmpty())
+            assertTrue(received.isEmpty())
+        }
+        waitUntil { received.isNotEmpty() }
+        onNodeWithText("Sección").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(listOf<Intent>(Intent.Recibido), received)
+            assertTrue(errors.isEmpty())
+        }
+    }
+
+    @Test
+    fun `un redirect de atrás reporta el resultado descartado y usa el host de la ruta final`() = runComposeUiTest {
+        val received = mutableListOf<Intent>()
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        var decision: GuardResult = GuardResult.Allow
+        lateinit var navigate: (NavCommand) -> Unit
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
+                destino<Inicio>("inicio") { navigate = LocalKoreNavigation.current; BasicText("Inicio") },
+                destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
+                destino<DetallePanel>("detalle", graph = GrafoPanel) { BasicText("Detalle") },
+            ),
+            guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { decision } }),
+        )
+        iniciarKoin(registry) { model -> bindResults(model, received) }
+        lateinit var main: NavHostController
+        lateinit var panel: NavHostController
+        setContent {
+            main = rememberNavController()
+            panel = rememberNavController()
+            KoreNavigationScope(registry) {
+                Row {
+                    KoreNavHost(Seccion, main)
+                    KoreNavHost(PanelInicio, panel, host = Panel)
+                }
+            }
+        }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        runOnIdle { main.navigate(Inicio) }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            decision = GuardResult.Redirect(DetallePanel)
+            navigate(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
+        }
+        onNodeWithText("Detalle").assertIsDisplayed()
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            assertNull(panel.previousBackStackEntry)
+            assertTrue(main.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
+            assertTrue("descartó el resultado" in errors.single().message.orEmpty())
+            assertTrue(received.isEmpty())
+        }
+    }
+
+    @Test
+    fun `un guard reentrante navega y revalida sin bloquear y cancela la orden anterior`() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        val done = CompletableDeferred<KoreNavigationResult>()
+        val registry = registroProtegido {
+            navigation.revalidate()
+            assertEquals(KoreNavigationResult.Navigated(Salida), navigation.navigate("salida", "{}"))
+            GuardResult.Allow
+        }
+        iniciarKoin(registry)
+        lateinit var scope: CoroutineScope
+        setContent {
+            scope = rememberCoroutineScope()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio) }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle { scope.launch { done.complete(navigation.navigate("seccion", "{}")) } }
+        waitUntil { done.isCompleted }
+        onNodeWithText("Salida").assertIsDisplayed()
+        assertEquals(KoreNavigationResult.Cancelled, done.await())
+    }
+
+    @Test
+    fun `el redirect del inicio usa el host hermano`() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
+                destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
+                destino<DetallePanel>("detalle", graph = GrafoPanel) { BasicText("Detalle") },
+            ),
+            guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { GuardResult.Redirect(DetallePanel) } }),
+        )
+        iniciarKoin(registry)
+        setContent {
+            KoreNavigationScope(registry) {
+                Row {
+                    KoreNavHost(Seccion)
+                    KoreNavHost(PanelInicio, host = Panel)
+                }
+            }
+        }
+        onNodeWithText("Detalle").assertIsDisplayed()
+        onNodeWithText("Panel").assertDoesNotExist()
+        onNodeWithText("Protegida").assertDoesNotExist()
+    }
+
+    @Test
+    fun `un guard que lanza en el inicio reporta el error y monta el host`() = runComposeUiTest {
+        val failure = IllegalStateException("Fallo del guard inicial")
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        iniciarKoin(registroProtegido { throw failure })
+        setContent { KoreNavHost(Seccion) }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        runOnIdle { assertMismoError(failure, errors.single()) }
+    }
+
+    @Test
+    fun `un guard que lanza en el inicio de un NavHost propio deja ver el inicio`() = runComposeUiTest {
+        val failure = IllegalStateException("Fallo del guard inicial")
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        val registry = registroProtegido { throw failure }
+        iniciarKoin(registry)
+        setContent {
+            val nav = rememberNavController()
+            NavHost(nav, Seccion) { koreDestinations(Main, nav, registry) }
+        }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        runOnIdle { assertMismoError(failure, errors.single()) }
+    }
+
+    @Test
+    fun `un guard que lanza al navegar conserva la pantalla y devuelve Failed`() = runComposeUiTest {
+        val failure = IllegalStateException("Fallo del guard")
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        val navigation = KoreNavigation()
+        val registry = registroProtegido { throw failure }
+        iniciarKoin(registry)
+        lateinit var router: KoreHostRouter
+        lateinit var nav: NavHostController
+        setContent {
+            nav = rememberNavController()
+            KoreNavigationScope(registry, navigation) {
+                router = checkNotNull(LocalKoreHostRouter.current)
+                KoreNavHost(Inicio, nav)
+            }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle { router.dispatch(nav, abrir(Seccion)) }
+        waitUntil { errors.isNotEmpty() }
+        val result = navigation.navigate("seccion", "{}")
+        assertMismoError(failure, assertIs<KoreNavigationResult.Failed>(result).error)
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle { assertMismoError(failure, errors.single()) }
+    }
+
+    @Test
+    fun `navegar por texto distingue host sin montar ciclo y cancelación`() = runComposeUiTest {
+        var result: GuardResult = GuardResult.Redirect(Seccion)
+        var cancelled = false
+        val navigation = KoreNavigation()
+        val registry = registroProtegido {
+            if (cancelled) throw CancellationException("Guard cancelado")
+            result
+        }
+        iniciarKoin(registry)
+        assertIs<KoreNavigationResult.Failed>(navigation.navigate("seccion", "{}"))
+        setContent { KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio) } }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        val cycle = assertIs<KoreNavigationResult.Failed>(navigation.navigate("seccion", "{}"))
+        assertTrue("Ciclo de redirects" in cycle.error.message.orEmpty())
+        runOnIdle {
+            result = GuardResult.Allow
+            cancelled = true
+        }
+        assertFailsWith<CancellationException> { navigation.navigate("seccion", "{}") }
+        onNodeWithText("Inicio").assertIsDisplayed()
+    }
+
+    private fun registroProtegido(check: suspend () -> GuardResult) = KoreDestinationRegistry(
+        listOf(
+            destino<Inicio>("inicio") { BasicText("Inicio") },
+            destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
+            destino<Salida>("salida") { BasicText("Salida") },
+            destino<Aviso>("aviso", DestinationKind.Dialog) { BasicText("Aviso") },
+        ),
+        guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { check() } }),
+    )
+
+    @OptIn(KoreInternalApi::class)
+    private fun bindResults(model: Modelo, received: MutableList<Intent>) {
+        model.bindKoreIntents(null, { it is Intent }) { received.add(it) }
+    }
+
+    private fun iniciarKoin(registry: KoreDestinationRegistry = registro(), bind: (Modelo) -> Unit = {}) {
         startKoin {
             modules(module {
                 single { registry }
-                viewModel { Modelo(get()) }
+                viewModel { Modelo(get()).also(bind) }
             })
         }
     }
@@ -644,6 +1102,7 @@ class KoreNavigationTest {
         graph: KoreGraph = Main,
         shell: KClass<out KoreShellKey>? = graph.shell?.let { it::class },
         transition: KClass<out KoreTransitionKey>? = null,
+        guards: List<KClass<out KoreGuardKey>> = emptyList(),
         noinline screen: @Composable (Modelo) -> Unit,
     ): KoreDestination = KoreDestination(
         route = R::class,
@@ -654,9 +1113,11 @@ class KoreNavigationTest {
         description = "",
         viewModel = Modelo::class,
         decode = { KoreNavigationResult.Navigated(Json.decodeFromString<R>(it)) },
-        install = { nav, resolved -> koreDestination<R, Modelo>(kind, nav, resolved, screen) },
+        install = { nav, resolved, registry -> koreDestination<R, Modelo>(kind, nav, resolved, registry, screen) },
         shell = shell,
         transition = transition,
+        screenGuards = guards,
+        readRoute = { it.toRoute<R>() },
     )
 
     @Serializable internal data object Inicio
@@ -681,7 +1142,14 @@ class KoreNavigationTest {
     private object Primero { object Sesion : KoreGuardKey }
     private object Segundo { object Sesion : KoreGuardKey }
     private data object Estado : UiState
-    private sealed interface Intent : UiIntent
+    @Serializable internal data object Salida
+    private object Grafo : KoreGuardKey
+    private object Pantalla : KoreGuardKey
+    private object Protegido : KoreGraph(guards = listOf(Grafo))
+    private sealed interface Intent : UiIntent {
+        data object Recibido : Intent
+        data object Posterior : Intent
+    }
     private class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado }) {
         @OptIn(KoreInternalApi::class)
         fun abrirAviso() {
@@ -694,5 +1162,11 @@ class KoreNavigationTest {
                 "Modelo", "abrir", setOf(Aviso::class, DetallePanel::class, Seccion::class), emptySet(),
             ).navigate(route) { if (restaurarPila) restoreStack() }
         }
+    }
+
+    /** Las corrutinas pueden copiar la excepción al recuperar la traza: se compara tipo y mensaje. */
+    private fun assertMismoError(esperado: Throwable, actual: Throwable?) {
+        assertEquals(esperado::class, actual?.let { it::class })
+        assertEquals(esperado.message, actual?.message)
     }
 }

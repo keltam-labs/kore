@@ -21,3 +21,7 @@ Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paque
 `implementation`. La app depende de las dos features y sus módulos generados incluyen el de red. Las pruebas de
 la app llaman a `startKore { modules(serverModule(server)) }` con el servidor de mentira y controlan la respuesta del reinicio para probar que Notas
 recarga aun si se vuelve antes de que termine.
+
+En «Acerca de», el guard de «Detalles del servidor» comprueba que el servidor responda. Si falla,
+el host vuelve a Notas con la pila limpia. «Marcar como leído» vuelve a «Acerca de» y entrega un
+intent de resultado que muestra la confirmación en esa entrada.

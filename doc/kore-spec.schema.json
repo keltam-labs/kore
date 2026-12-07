@@ -30,6 +30,18 @@
           "type": "array",
           "items": { "$ref": "#/$defs/screen" }
         },
+        "guards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "implementation": { "type": "string" }
+            },
+            "required": ["key", "implementation"],
+            "additionalProperties": false
+          }
+        },
         "shells": {
           "type": "array",
           "items": { "$ref": "#/$defs/shell" }
@@ -124,6 +136,7 @@
         },
         "graph": { "type": "string" },
         "kind": { "enum": ["Screen", "Dialog", "BottomSheet"] },
+        "guards": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
         "shell": { "type": ["string", "null"] },
         "transition": { "type": "string" },
         "description": { "type": "string" },

@@ -171,7 +171,7 @@ class KoreSpecProcessorTest {
         )
         assertEquals("ping,Nota:general", feature.run("serial.DispatchCheck"))
         assertContains(feature.generatedFiles().getValue("SerialViewModelDispatch.kt"), "serializer<Intent>()")
-        assertTrue(feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent)" in it })
+        assertTrue(feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent," in it })
     }
 
     @Test
@@ -868,6 +868,10 @@ class KoreSpecProcessorTest {
                     "string" -> assertTrue(value is JsonPrimitive && value.isString, path)
                     "boolean" -> assertTrue(value is JsonPrimitive && !value.isString && value.booleanOrNull != null, path)
                     else -> error("Tipo de esquema desconocido: $rule")
+                }
+                "uniqueItems" -> {
+                    assertEquals(JsonPrimitive(true), rule)
+                    assertEquals(value.jsonArray.distinct().size, value.jsonArray.size, path)
                 }
                 "items" -> value.jsonArray.forEachIndexed { index, item -> validate(root, rule.jsonObject, item, "$path[$index]") }
                 "required" -> rule.jsonArray.forEach { assertTrue(it.jsonPrimitive.content in value.jsonObject, "$path: falta $it") }

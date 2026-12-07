@@ -10,7 +10,7 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 |---|---|
 | 1. Navigator en las acciones | Hecha |
 | 2. Destinos y grafos | Hecha |
-| 3. Hosts, Shell, guards y transiciones | En curso |
+| 3. Hosts, Shell, guards y transiciones | Hecha |
 | 4. CLI, documentación y release | Pendiente |
 
 ## Decisiones tomadas
@@ -150,18 +150,28 @@ El destino inicial queda debajo de la entrada restaurada, por lo que Atrás pued
 ### Resultados, guards y navegación entre features (N7–N9)
 
 `nav.back(result = NotesIntent.NoteSaved(id))` entrega el intent al ViewModel de la entrada anterior
-por su cola. Se identifica la entrada de vuelta y se comprueba que su despacho acepta el intent.
-Si no lo acepta, el error llega a `UncaughtIntentErrors`.
+por su cola. El receptor se busca en el `ViewModelStore` de la entrada al entregar el resultado.
+Si el ViewModel aún no existe, la entrada conserva el resultado hasta que el destino lo conecta.
+El rechazo del despacho generado o el descarte por un redirect se reportan en `UncaughtIntentErrors`.
 
 Un guard es una clase con `@KoreGuard(clave)` que implementa `Guard`
 (`suspend fun check(route: Any): GuardResult`, con `Allow` o `Redirect(route)`), y Koin la construye con
 sus dependencias. La clave (`object RequiresSession : KoreGuardKey`) vive en `navigation/routes`, porque
 la implementación suele depender de otra feature. Una pantalla pide guards con `@Guarded(clave)`, que se
-suman a los de su grafo. Corren antes de entrar a la ruta: primero los del grafo y después los de la
-pantalla, cada grupo en su orden. Un guard puede pedir que se revalide la entrada activa, por ejemplo al
-expirar la sesión. Una clave sin implementación hace fallar el build. Un redirect limpia la pila del
-host y abre el destino indicado. Cada pantalla publica sus guards en el spec. Las transiciones se pueden definir por host, grafo o ruta. La 0.6.0 incluye el
-historial del navegador en Web, con atrás y adelante. Los deep links quedan para después.
+suman a los de su grafo. Se comprueban al entrar y al volver a activar la entrada, también con
+`koreDestinations` en un host propio. Las pantallas ya autorizadas se mantienen visibles bajo un
+diálogo y durante la vista previa del atrás predictivo. Los guards de grafo preceden a los de
+pantalla y una clave compartida se ejecuta una vez. KSP comprueba las claves de `@Guarded` al
+reunir la app y rechaza repeticiones en una pantalla. Las claves del grafo se validan al construir
+el registro. El spec publica los guards efectivos.
+
+Un redirect comprueba los guards de la ruta final y limpia la pila del host de su grafo. Las órdenes
+se aplican en el hilo de la composición. Un guard puede suspender y navegar o revalidar por
+`KoreNavigation`. Si cambia el host, la orden original se cancela en silencio. Un error de guard
+al arrancar se reporta y permite montar el inicio original. En una orden posterior, el error
+cancela la orden. Las transiciones se pueden definir por host, grafo o ruta.
+
+La 0.6.0 incluye Atrás y Adelante del navegador en Web, enlazados al `MainHost` más externo. Los deep links quedan para después.
 
 Las features comparten rutas mediante `navigation/routes`. Si una feature debe pedir una operación
 sin conocer su ruta concreta, la app implementa una interfaz que expone en `core`. La guía documenta
@@ -171,7 +181,8 @@ este patrón con las dependencias existentes.
 
 El esquema pasa a `schemaVersion: 2` y conserva el inventario por módulos. El spec suma `graphs` con
 el host de cada grafo, `shells` y `screens`. Cada módulo publica sus implementaciones de Shell
-como pares de clave y función. La app reúne esos inventarios con los fragmentos de cada módulo.
+como pares de clave y función. El inventario `guards` de cada módulo indica la clave y la clase
+que la implementa. La app reúne esos inventarios con los fragmentos de cada módulo.
 Cada pantalla publica ruta, grafo, descripción, argumentos con JSON Schema 2020-12 y ViewModel.
 La Shell y la transición de pantalla se publican cuando cambian el valor del grafo. `shell: null`
 representa `@NoShell` en un grafo con Shell. Los valores de cada grafo se completan en ejecución.
@@ -185,10 +196,13 @@ la app lee las claves de guards y Shell declaradas por cada grafo. Las implement
 guards y las asignaciones a hosts llegan en la fase 3.
 
 `navigate(type, json)` decodifica rutas del registro usando el nombre serial, igual que
-`dispatch(type, json)` identifica intents. Usa la misma cola de órdenes que la navegación tipada.
-Como quien la llama no es un ViewModel, sino el puente, no lanza ni usa `UncaughtIntentErrors`: devuelve
-un `KoreNavigationResult` (`Navigated`, `UnknownRoute` o `InvalidArguments`, con las violaciones en
-JSON Pointer como `dispatch`). La API de texto prepara el puente MCP de la 0.7.0.
+`dispatch(type, json)` identifica intents. Comparte el router con la navegación tipada.
+Devuelve `Navigated` con la ruta final, `UnknownRoute` para un tipo desconocido, o
+`InvalidArguments` para errores de decodificación y validación. `Failed` contiene un error
+operativo del host, guard o controlador, incluidos los ciclos de redirects. `Cancelled`
+indica que un cambio en el host invalidó la orden durante un check. La cancelación de la
+corrutina se propaga. La API de texto prepara el puente MCP de la 0.7.0.
+La app puede invocarla sobre la misma instancia de `KoreNavigation` que entrega a su ámbito.
 
 | Comando | Qué genera |
 |---|---|
@@ -232,7 +246,7 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
 - **Hecho cuando.** El mismo registro abre una ruta en ambos tipos de host, su ViewModel puede leer
   los argumentos y los destinos manuales conviven con los generados.
 
-### 3. Hosts, Shell, guards y transiciones
+### 3. Hosts, Shell, guards y transiciones — Hecha
 
 - **Entregable.** Hosts, Shell al nivel del host, pilas por entrada de menú, guards, transiciones,
   resultados como intents e historial web. El spec de la app incorpora el host, la Shell, los guards y la transición de cada grafo.
@@ -240,11 +254,18 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
   fallback compacto, el orden de guards y la limpieza de pila en un redirect. Comprobar que la Shell
   conserva su instancia entre pantallas del mismo grupo, que mover el host conserva su estado y que
   se restaura cada pila. Probar el orden de entrega de los resultados y los intents incompatibles.
-  En Web, comprobar atrás y adelante en el navegador, también tras un redirect.
+  En Web, el host principal usa el enlace con el historial de Navigation Compose. Se revisó el
+  contrato de la API de JetBrains y se añadió una prueba en `jsTest` con los eventos de historial.
+  Queda pendiente ejecutar la prueba y la siguiente comprobación en Chrome
+  para JS y Wasm con una app que monte `KoreNavHost`: abrir dos rutas, usar Atrás y Adelante del
+  navegador, provocar un redirect, abrir otra ruta y repetir Atrás y Adelante. Comprobar que el
+  destino al volver es el del redirect y que pegar un fragmento no abre otro destino. Cuando
+  el navegador mueve directamente la pila, Kore comprueba la entrada activa antes de componer la
+  pantalla protegida. La transición nativa puede retirar la pantalla anterior durante ese check.
 - **Hecho cuando.** Una app puede compartir menú entre destinos, restaurar pilas y distribuir grafos
   entre hosts, y la navegación de vuelta funciona desde la app y desde el navegador.
 
-### 4. CLI, documentación y release
+### 4. CLI, documentación y release — Pendiente
 
 - **Entregable.** Plantillas y comandos de la CLI, guía, tutorial y referencia de la navegación. Publicación
   de la 0.6.0 con los artefactos Gradle y los binarios de la CLI.

@@ -11,9 +11,11 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import tutorial.tasks.RefreshIntent
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
 import tutorial.tasks.TasksApi
+import tutorial.tasks.TasksIntent
 import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksRepository
 import tutorial.tasks.TasksRepositoryImpl
@@ -52,14 +54,14 @@ public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
     viewModel {
       RefreshViewModel(
         handle = get(),
-      ).also { viewModel -> viewModel.bindKoreIntents { intent -> dispatchRefreshViewModelIntent(viewModel, intent) } }
+      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is RefreshIntent.Request }) { intent -> dispatchRefreshViewModelIntent(viewModel, intent) } }
     }
     viewModel {
       TasksViewModel(
         handle = get(),
         repository = get(),
         saveTask = get(),
-      ).also { viewModel -> viewModel.bindKoreIntents { intent -> dispatchTasksViewModelIntent(viewModel, intent) } }
+      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is TasksIntent.Add || result is TasksIntent.AskDelete || result is TasksIntent.Delete || result is TasksIntent.Draft || result is TasksIntent.Edit || result is TasksIntent.Init || result is TasksIntent.Reload || result is TasksIntent.ReloadFromSignal || result is TasksIntent.Save }) { intent -> dispatchTasksViewModelIntent(viewModel, intent) } }
     }
   }
 }

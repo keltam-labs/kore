@@ -1,0 +1,64 @@
+package com.gucodero.kore.navigation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
+import com.gucodero.kore.KoreInternalApi
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.UncaughtIntentErrors
+import kotlin.reflect.KClass
+
+private class ResultTarget : ViewModel() {
+    var type: KClass<out ViewModel>? = null
+    val pending = ArrayDeque<NavCommand.Back>()
+}
+
+private val resultTargetFactory = viewModelFactory { initializer { ResultTarget() } }
+
+private class ReceiverNotCreated : RuntimeException()
+
+private val lookupOnly = object : ViewModelProvider.Factory {
+    override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
+        throw ReceiverNotCreated()
+}
+
+private fun NavBackStackEntry.resultTarget(): ResultTarget =
+    ViewModelProvider.create(this, resultTargetFactory)["com.gucodero.kore.navigation.ResultTarget", ResultTarget::class]
+
+@PublishedApi
+internal fun NavBackStackEntry.bindKoreResultTarget(type: KClass<out ViewModel>) {
+    val target = resultTarget()
+    target.type = type
+    drainResults(target, type)
+}
+
+internal fun NavBackStackEntry.deliverKoreResult(command: NavCommand.Back, model: KClass<*>? = null) {
+    val target = resultTarget()
+    target.pending.addLast(command)
+    // El registro describe el mismo tipo con el que koinViewModel accede al ViewModelStore.
+    @Suppress("UNCHECKED_CAST")
+    val type = target.type ?: model as? KClass<out ViewModel>
+    if (type != null) drainResults(target, type)
+}
+
+@OptIn(KoreInternalApi::class)
+private fun NavBackStackEntry.drainResults(target: ResultTarget, type: KClass<out ViewModel>) {
+    if (target.pending.isEmpty()) return
+    val receiver = try {
+        ViewModelProvider.create(this, lookupOnly)[type] as KoreViewModel<*, *, *>
+    } catch (_: ReceiverNotCreated) {
+        return
+    }
+    while (target.pending.isNotEmpty()) {
+        val command = target.pending.removeFirst()
+        val result = checkNotNull(command.result)
+        if (!receiver.enqueueKoreResult(result)) {
+            UncaughtIntentErrors.reportNavigationError(IllegalArgumentException(
+                "${command.viewModel}.${command.action}: la entrada ${destination.route} no acepta el intent ${result::class}",
+            ))
+        }
+    }
+}

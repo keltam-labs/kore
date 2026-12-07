@@ -89,7 +89,8 @@ internal class KoreProcessor(
         }.toMap()
 
         val annotated = (viewModelDeclarations + KtorfitResolver.annotatedSymbols(resolver) +
-            useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys).preferActualDeclarations()
+            useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys +
+            navigationBindings.filter { it.guard != null }.map { it.implementation }).preferActualDeclarations()
         val selected = annotated.toSet()
         annotated.filterIsInstance<KSDeclaration>().forEach { declaration ->
             declaration.reportRegistrationConflicts(declaration.registrationAnnotations(), logger)
@@ -131,7 +132,10 @@ internal class KoreProcessor(
             (definitions + sourcesOfData + repositories + useCases).flatMap { definition ->
                 definition.registeredTypes.map { RegistrationKey(it, definition.spec.name) to definition.declaration }
             } +
-            viewModels.map { RegistrationKey(it.spec.viewModel.canonicalName) to it.declaration }
+            viewModels.map { RegistrationKey(it.spec.viewModel.canonicalName) to it.declaration } +
+            navigationBindings.mapNotNull { binding ->
+                binding.guard?.let { RegistrationKey(it.creation.qualifiedName) to binding.implementation }
+            }
         val ktorfitRegistrations = instances.map {
             RegistrationKey(KoreNames.KTORFIT.canonicalName, it.spec.name) to it.declaration
         }
@@ -194,7 +198,7 @@ internal class KoreProcessor(
             logger.warn("[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.", screenDeclarations.first())
         }
         if (!navigationAvailable && navigationBindings.isNotEmpty()) {
-            logger.error("Falta kore-navigation para generar el registro de Shells y transiciones", navigationBindings.first().implementation)
+            logger.error("Falta kore-navigation para generar el registro de Shells, transiciones y guards", navigationBindings.first().implementation)
         }
         val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }
         if (logger.hasErrors || id == null) return emptyList()
@@ -243,7 +247,7 @@ internal class KoreProcessor(
 
         val localBindings = navigationBindings.map { it.hint(id) }
         val allBindings = localBindings + dependenciesWithSpec.flatMap { it.navigationBindings }.distinct()
-        val requiredKeys = (screens.flatMap { listOfNotNull(it.shell, it.transition) }
+        val requiredKeys = (screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards }
             .map { it.qualifiedName!!.asString() } + dependenciesWithSpec.flatMap { it.requiredNavigationKeys }).distinct()
         NavigationBindings.validate(if (isApp) allBindings else localBindings, if (isApp) requiredKeys else emptyList(), logger, node)
         if (logger.hasErrors) return emptyList()
@@ -300,7 +304,7 @@ internal class KoreProcessor(
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
             apis = apis.map { it.spec },
-            generalDefinitions = definitions.map { it.spec },
+            generalDefinitions = definitions.map { it.spec } + navigationBindings.mapNotNull { it.guard },
             dataSources = sourcesOfData.map { it.spec },
             repositories = repositories.map { it.spec },
             useCases = useCases.map { it.spec },
@@ -312,7 +316,7 @@ internal class KoreProcessor(
             if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
             localKeys + bindingKeys + if (screens.isNotEmpty() && navigationAvailable) {
                 NavigationBindings.publicKeysInGraphPackages(resolver, screens) +
-                    screens.flatMap { listOfNotNull(it.shell, it.transition) } +
+                    screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards } +
                     dependencyKeys.mapNotNull { resolver.getClassDeclarationByName(resolver.getKSNameFromString(it)) }
             } else emptyList(),
             hasLocalDestinations,

@@ -21,6 +21,10 @@ puede romper la API.
   La Shell envuelve al host, las pantallas pueden cambiarla o quitarla, y el menú puede guardar y
   restaurar la pila de cada entrada. Las transiciones se resuelven por pantalla, grafo y host.
 
+- Guards de grafo y pantalla, con revalidación, redirects y publicación en el Kore spec.
+- Resultados de `back(result = …)` por la cola de intents de la pantalla anterior.
+- Navegación por nombre serial y JSON desde `KoreNavigation` e historial del navegador en el host principal de Web.
+
 ### Cambiado
 
 - El Kore spec v2 publica pantallas, grafos y el esquema de argumentos de cada ruta. Incluye los hosts,

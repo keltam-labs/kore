@@ -1,6 +1,8 @@
 package com.gucodero.kore.sample.app
 
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -178,11 +180,11 @@ class AppTest {
         awaitGone("Comprar pan")
 
         // Acerca de: el Navigator abre el destino y reiniciar avisa a la pantalla de notas.
-        onNodeWithText("Acerca de").performClick()
+        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Servidor de prueba · 3 notas")
         onNodeWithText("Reiniciar las notas").performClick()
         awaitText("Notas reiniciadas")
-        onNodeWithText("← Volver").performClick()
+        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Comprar pan")
         awaitGone("Regar las plantas")
     }
@@ -203,11 +205,11 @@ class AppTest {
             onNodeWithText("Agregar").performClick()
             awaitText("Regar las plantas")
 
-            onNodeWithText("Acerca de").performClick()
+            onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
             awaitText("Servidor de prueba · 4 notas")
             onNodeWithText("Reiniciar las notas").performClick()
             waitUntil(timeoutMillis = 5_000) { resetRequested.isCompleted }
-            onNodeWithText("← Volver").performClick()
+            onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
             awaitGone("Reiniciar las notas")
             awaitText("Regar las plantas")
 
@@ -224,20 +226,33 @@ class AppTest {
         startApp()
         setContent { App() }
 
-        onNodeWithText("Ayuda").performClick()
+        onNodeWithText("Ayuda").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Ayuda de notas")
-        onNodeWithText("Acerca de").performClick()
-        onNodeWithText("Detalles del servidor").performClick()
+        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
+        onNodeWithText("Detalles del servidor").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Servidor del ejemplo")
 
-        onNodeWithText("Inicio").performClick()
+        onNodeWithText("Inicio").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Ayuda de notas")
-        onNodeWithText("Acerca de").performClick()
+        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Servidor del ejemplo")
-        onNodeWithText("← Volver").performClick()
+        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Detalles del servidor")
-        onNodeWithText("← Volver").performClick()
+        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
         awaitText("Ayuda")
+    }
+
+    @Test
+    fun `el detalle devuelve un resultado a Acerca de`() = runComposeUiTest {
+        startApp()
+        setContent { App() }
+        awaitText("Acerca de")
+        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
+        awaitText("Detalles del servidor")
+        onNodeWithText("Detalles del servidor").performSemanticsAction(SemanticsActions.OnClick)
+        awaitText("Marcar como leído")
+        onNodeWithText("Marcar como leído").performSemanticsAction(SemanticsActions.OnClick)
+        awaitText("Detalles del servidor leídos")
     }
 
     /** Comprueba la forma de cada inputSchema contra su definición en el esquema del Kore spec. */
