@@ -11,7 +11,7 @@
     "record": "node scripts/record.mjs",
     "verify": "node scripts/record.mjs --check",
     "diagnostics": "node tools/diagnostics.mjs",
-    "test": "node --test tools/diagnostic-search.test.mjs"
+    "test": "npm run build && node --test tools/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -24,6 +24,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "astro": "^7.4.14",
     "diff": "^9.0.0",
+    "parse5": "^8.1.1",
     "sharp": "^0.35.6",
     "starlight-links-validator": "^0.27.1"
   }

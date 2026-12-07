@@ -1,4 +1,4 @@
-package main
+package kore
 
 import (
 	"encoding/json"
@@ -161,7 +161,8 @@ type report struct {
 	Help            string   `json:"help,omitempty"`
 }
 
-func run(args []string, cwd string, stdout, stderr io.Writer) int {
+// Run ejecuta un comando de la CLI y devuelve su código de salida.
+func Run(args []string, cwd string, stdout, stderr io.Writer) int {
 	o, err := parse(args)
 	machine := o.has("json") || (err != nil && slices.Contains(args, "--json"))
 	var result report
@@ -241,13 +242,4 @@ func execute(o options, cwd string) (report, error) {
 		err = g.plan.write(&r)
 	}
 	return r, err
-}
-
-func main() {
-	cwd, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error al obtener el directorio actual:", err)
-		os.Exit(1)
-	}
-	os.Exit(run(os.Args[1:], cwd, os.Stdout, os.Stderr))
 }

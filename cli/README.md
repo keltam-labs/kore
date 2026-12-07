@@ -1,6 +1,6 @@
 # CLI de Kore
 
-Requiere Go 1.26. Desde `cli/`, ejecuta `go install .` o `go build -o kore .`. Las plantillas
+Requiere Go 1.26. Desde `cli/`, ejecuta `go install ./cmd/kore` o `go build -o kore ./cmd/kore`. Las plantillas
 y el wrapper de Gradle se incluyen en el binario.
 
 ```sh

@@ -31,12 +31,25 @@ La documentación:
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.gucodero.kore:kore` | Con tests | Las anotaciones (de presentación, de capa y de registro sin capa) y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin y de campos del Kore spec |
+| `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
+
+## CLI
+
+Descarga `kore` desde [GitHub Releases](https://github.com/gucodero/kore/releases) o instálalo con Go
+1.26 o posterior. Sustituye `vX.Y.Z` por el tag del release.
+
+```sh
+go install github.com/gucodero/kore/cli/cmd/kore@vX.Y.Z
+kore init Notas --package com.ejemplo.notas
+```
+
+Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cli/).
 
 ## Requisitos
 
@@ -304,7 +317,7 @@ coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
 El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
 jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
 targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
-`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los seis artefactos y el
+`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los siete artefactos y el
 POM del marcador del plugin. Así detecta errores de publicación antes del tag. Ese paso también falla si un POM
 trae la descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su
 `build.gradle.kts`.
@@ -332,9 +345,9 @@ El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.
 si su commit no está en `main`; en ese caso no se publica nada y basta con borrar el tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
 
-Cuando el release termina, se crea a mano el GitHub Release del tag, con la sección del CHANGELOG como descripción
-(`release.yml` solo tiene permiso de lectura sobre el repo, así que no lo crea):
-`gh release create vX.Y.Z --title "Kore X.Y.Z" --notes-file <la sección>`.
+Cuando termina la publicación de los artefactos Gradle, el job de la CLI crea el GitHub Release si hace falta,
+adjunta los binarios y publica `cli/vX.Y.Z` para `go install`. Edita las notas del release con la sección
+correspondiente del CHANGELOG.
 
 Corre un release a la vez, y el que está subiendo no se cancela. GitHub deja uno solo en espera: si se empujan dos
 tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.

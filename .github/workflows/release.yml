@@ -99,3 +99,62 @@ jobs:
             **/build/reports/tests/
             **/build/test-results/
           retention-days: 7
+
+  cli:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - name: Comprobar la versión de la CLI
+        working-directory: cli
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          default_version=$(go run ./cmd/kore version)
+          if [[ "$default_version" != "kore $version" ]]; then
+            echo "::error::La CLI declara '$default_version' en cli/cli.go y el tag exige 'kore $version'"
+            exit 1
+          fi
+      # Cada archivo contiene el ejecutable con el mismo nombre en todas las plataformas.
+      - name: Compilar y empaquetar la CLI
+        working-directory: cli
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for os in darwin linux windows; do
+            for arch in amd64 arm64; do
+              name="kore_${version}_${os}_${arch}"
+              staging=$(mktemp -d)
+              binary=kore
+              if [[ "$os" == windows ]]; then binary=kore.exe; fi
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags "-s -w -X github.com/gucodero/kore/cli.version=$version" \
+                -o "$staging/$binary" ./cmd/kore
+              if [[ "$os" == windows ]]; then
+                zip -j "dist/$name.zip" "$staging/$binary"
+              else
+                tar -czf "dist/$name.tar.gz" -C "$staging" "$binary"
+              fi
+              rm -r "$staging"
+            done
+          done
+          cd dist
+          sha256sum *.tar.gz *.zip > checksums.txt
+      - name: Adjuntar los binarios al release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+              --notes "Binarios de la CLI de Kore. Consulta CHANGELOG.md para ver los cambios."
+          fi
+          gh release upload "$GITHUB_REF_NAME" cli/dist/*.tar.gz cli/dist/*.zip cli/dist/checksums.txt --clobber
+      # El prefijo cli/ identifica el módulo Go dentro del repositorio.
+      # Empujar el commit directamente permite reintentar si el tag ya apunta al mismo commit.
+      - name: Publicar el tag del módulo Go
+        run: git push origin "HEAD:refs/tags/cli/$GITHUB_REF_NAME"

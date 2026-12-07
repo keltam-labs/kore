@@ -11,3 +11,27 @@ procesador incorpora al mensaje. Si KSP encuentra errores, los reporta y omite l
 <DiagnosticsExplorer />
 
 Consulta el contexto de las comprobaciones en [El procesador](https://github.com/gucodero/kore/blob/main/doc/procesador.md#errores).
+
+## Plugin de Gradle
+
+| Mensaje | Qué hacer |
+|---|---|
+| Kore (`<proyecto>`) requiere Gradle 9.6.0 o posterior. | Actualizar el wrapper. |
+| Kore (`<proyecto>`): el plugin de aplicación no coincide con la capa `<capa>`. Declara `kore { app() }` o mueve el módulo a `:apps:<nombre>`. | Declarar `app()` o usar la ruta de una app. |
+| Kore (`<proyecto>`): feature(...) requiere layer(...) si la ruta no identifica una capa. | Declarar `layer(...)` o usar una ruta reconocida. |
+| El nombre de la feature de Kore no puede estar vacío. | Pasar un nombre a `feature(...)`. |
+
+Los diagnósticos de `koreCheckModules` comienzan con `Kore (<proyecto>): <configuración> → <dependencia>.`
+y añaden una regla y su corrección.
+
+| Regla | Qué hacer |
+|---|---|
+| fixture solo se admite en configuraciones de test. | Mover la dependencia a un source set de test. |
+| core no puede depender de features. / navigation no puede depender de features. | Mover el contrato compartido a `core`. |
+| fixture solo puede depender del domain de su feature. | Usar el contrato de su propio `domain`. |
+| Una feature no puede depender de ui ni de data de otra feature. | Depender de su `domain`. |
+| domain solo puede depender del domain de otras features. | Extraer el contrato a un `domain`. |
+| data solo puede depender de domain y core. | Usar un contrato en `domain` o un módulo de `core`. |
+| ui solo puede depender de domain, core y navigation. | Declarar el contrato en `domain` y conectarlo en `app`. |
+
+Consulta el [grafo de capas](/kore/guias/organizacion/#dependencias-de-proyecto).

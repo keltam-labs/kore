@@ -1,4 +1,4 @@
-package main
+package kore
 
 import (
 	"bytes"
@@ -31,7 +31,7 @@ func tempProject(t *testing.T) string {
 func invoke(t *testing.T, dir string, args ...string) report {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if code := run(append(args, "--json"), dir, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+	if code := Run(append(args, "--json"), dir, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
 		t.Fatalf("%v: código %d, stderr %s", args, code, stderr.String())
 	}
 	var r report
@@ -47,7 +47,7 @@ func invoke(t *testing.T, dir string, args ...string) report {
 func failCommand(t *testing.T, dir, want string, args ...string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(append(args, "--json"), dir, &stdout, &stderr)
+	code := Run(append(args, "--json"), dir, &stdout, &stderr)
 	var result struct{ Error string }
 	err := json.Unmarshal(stderr.Bytes(), &result)
 	if code == 0 || stdout.Len() != 0 || err != nil || !strings.Contains(result.Error, want) {

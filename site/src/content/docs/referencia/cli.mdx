@@ -1,0 +1,92 @@
+---
+title: CLI
+description: 'Instala kore y genera proyectos, features, componentes y pruebas desde la terminal.'
+---
+
+## Instalar
+
+Descarga desde [GitHub Releases](https://github.com/gucodero/kore/releases) el archivo para tu sistema
+y arquitectura. Hay binarios para macOS (darwin), Linux y Windows en amd64 y arm64. Puedes cotejar
+el SHA-256 del archivo con `checksums.txt`. Extrae `kore` (o `kore.exe` en Windows) y ponlo en tu `PATH`.
+
+Con Go 1.26 o posterior, sustituye `vX.Y.Z` por el tag del release y ejecuta:
+
+```sh
+go install github.com/gucodero/kore/cli/cmd/kore@vX.Y.Z
+```
+
+`kore version` muestra la versión instalada. `kore --help` muestra la ayuda.
+
+## Comandos
+
+```sh
+kore init Notas --package com.ejemplo.notas
+cd Notas
+kore new feature perfil
+kore new screen perfil Detalle --description "Muestra el perfil"
+```
+
+| Comando | Opciones propias | Qué genera |
+|---|---|---|
+| `kore init <nombre>` | `--package <paquete>` obligatorio. `--dir <ruta>` elige el directorio exacto. `--web` agrega JS y Wasm. `--kore-version <versión>` elige la versión de Kore. `--maven-local` habilita Maven Local y omite el workflow de CI generado. | Proyecto con wrapper de Gradle, Android, iOS, Desktop y una feature de notas. Por defecto usa el nombre del proyecto como directorio y la versión de la CLI como versión de Kore. |
+| `kore new feature <nombre>` | | Módulos `domain`, `data` y `ui`. Registra la feature en Gradle y en el grafo de navegación de la app. |
+| `kore new screen <feature> <Nombre>` | `--description <texto>` documenta el ViewModel. | Pantalla, contrato MVI, ViewModel, ruta, destino y test del ViewModel. |
+| `kore new usecase <feature> <Nombre>` | `--params` y `--result` agregan los tipos correspondientes. | Caso de uso con sufijo `UC` y test. |
+| `kore new repository <feature> <Nombre>` | | Contrato `Repository` en dominio, `RepositoryImpl` en datos, fake en `fixture` y test. |
+| `kore new datasource <feature> <Nombre>` | Exactamente uno de `--local` y `--remote`. | Fuente `LocalDS` o `RemoteDS` y test. |
+| `kore new api <feature> <Nombre>` | | Interfaz `Api`, DTO y test. Agrega la configuración de Ktorfit y serialización en datos. |
+| `kore new test <feature> <Clase>` | | Test para una clase existente. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
+| `kore version` | `--json` permite leer la versión desde un script. | La versión de la CLI. |
+
+Usa minúsculas o kebab-case para las features y PascalCase para los nombres de clase. Los comandos
+que generan archivos aceptan `--force` para autorizar reemplazos. Revisa el plan antes de usarlo.
+`new feature` exige un nombre libre en el directorio y en los registros del proyecto incluso con `--force`.
+
+## Simulación y salida JSON
+
+`--dry-run` muestra el plan sin escribir archivos. Con `--json` el informe va a stdout. Este es el
+resultado de `kore new feature perfil --dry-run --json` desde la raíz de `Notas`, formateado para leerlo:
+
+```json
+{
+  "created": [
+    "features/perfil/data/build.gradle.kts",
+    "features/perfil/domain/build.gradle.kts",
+    "features/perfil/ui/build.gradle.kts",
+    "features/perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/ui/Navigation.kt"
+  ],
+  "modified": [
+    "apps/main/build.gradle.kts",
+    "apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt",
+    "settings.gradle.kts"
+  ],
+  "next": ["./gradlew build"]
+}
+```
+
+Las rutas son relativas a la raíz del proyecto. Si un comando falla, sale con código 1 y escribe
+`{"error":"…"}` en stderr con `--json`. Si una escritura falla y durante la reversión se detectan
+cambios ajenos, el error JSON incluye las rutas correspondientes en `rollbackSkipped`.
+
+## Marcadores y configuración
+
+Los comentarios `// kore:…` anclan las inserciones. `// kore:features` señala los registros de Gradle.
+`// kore:imports` y `// kore:destinations` señalan las inserciones de navegación. Datos usa
+`// kore:ktorfit`, `// kore:plugins`, `// kore:dependencies` y `// kore:test-dependencies` para su
+configuración. Conserva los marcadores de cada bloque. Si un marcador que requiere la operación falta
+o es ambiguo, Kore indica el archivo y detiene el plan antes de escribir. `// kore:test …` identifica
+la plantilla de test de una clase generada.
+
+`kore.json` guarda `basePackage`, `koreVersion` y `targets`. `kore new` busca ese archivo desde el
+directorio actual hacia arriba para localizar el proyecto.
+
+## Para agentes
+
+Ejecuta `init`, cambia al directorio del proyecto y crea la feature antes de generar sus componentes.
+Simula cada paso con `--dry-run --json`, revisa `created` y `modified`, y repite sin `--dry-run`
+para aplicar el plan. Comprueba el código de salida antes de encadenar el siguiente comando y lee
+stderr si falla.
+
+`next` contiene comandos sugeridos, en orden. Puede incluir `cd` hacia la raíz antes de
+`./gradlew build`. La CLI los devuelve como texto para que los revises y los ejecutes desde el
+directorio indicado.

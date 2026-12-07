@@ -234,6 +234,114 @@
 			"anchor": "kore-56018a5c1652"
 		},
 		{
+			"message": "[Kore] Falta kotlinx-serialization-json en el módulo de `<raíz>`. El despacho por type y JSON queda deshabilitado.",
+			"correction": "Agregar `kotlinx-serialization-json` al módulo.",
+			"group": "Intents serializables",
+			"severity": "warning",
+			"anchor": "kore-a67c0a35533b",
+			"context": "La raíz y las variantes concretas son serializables, pero falta la dependencia JSON."
+		},
+		{
+			"message": "[Kore] La jerarquía de intents `<raíz>` es parcialmente serializable. Falta @Serializable en `<tipos>`. El despacho por type y JSON queda deshabilitado.",
+			"correction": "Anotar la raíz sellada y todas las variantes concretas con `@Serializable`.",
+			"group": "Intents serializables",
+			"severity": "warning",
+			"anchor": "kore-e9ffdbd83266",
+			"context": "Solo una parte de la jerarquía requerida está anotada."
+		},
+		{
+			"message": "[Kore] El polimorfismo abierto de `<tipo>` no valida las restricciones de `<subclase>`",
+			"correction": "Usar una jerarquía sellada serializable para validar las variantes.",
+			"group": "Intents serializables",
+			"severity": "warning",
+			"anchor": "kore-dc535be6807b",
+			"context": "KSP ve una subclase con restricciones en el módulo."
+		},
+		{
+			"message": "[Kore] `<campo>`: no se puede resolver el tipo del campo con restricciones",
+			"correction": "Corregir el tipo o sus imports.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-ff59801c1a0a"
+		},
+		{
+			"message": "[Kore] `<campo>`: @`<Min o Max>` requiere un entero con signo",
+			"correction": "Usar `Byte`, `Short`, `Int` o `Long`.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-733093fc57ab"
+		},
+		{
+			"message": "[Kore] `<campo>`: @Min debe ser menor o igual que @Max",
+			"correction": "Ordenar los límites.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-1d006049366b"
+		},
+		{
+			"message": "[Kore] `<campo>`: @`<DecimalMin o DecimalMax>` requiere un Float o Double",
+			"correction": "Usar `Float` o `Double`.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-8eb01ffa2555"
+		},
+		{
+			"message": "[Kore] `<campo>`: @`<DecimalMin o DecimalMax>` requiere un límite finito",
+			"correction": "Usar un valor finito.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-b11ac9be49e3"
+		},
+		{
+			"message": "[Kore] `<campo>`: @DecimalMin debe ser menor o igual que @DecimalMax",
+			"correction": "Ordenar los límites.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-e908b12cfa47"
+		},
+		{
+			"message": "[Kore] `<campo>`: @`<Length, Pattern o NotBlank>` requiere un String",
+			"correction": "Aplicar la anotación a un `String`.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-aeeac4d11d64"
+		},
+		{
+			"message": "[Kore] `<campo>`: @Size requiere una lista o set",
+			"correction": "Aplicar la anotación a una lista o un set.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-76667b22fb70"
+		},
+		{
+			"message": "[Kore] `<campo>`: @`<Length o Size>` requiere límites no negativos y min ≤ max",
+			"correction": "Usar límites no negativos y ordenados.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-3427048ba711"
+		},
+		{
+			"message": "[Kore] `<campo>`: @Pattern requiere @Length(max = …) en el mismo campo; por ejemplo, @Length(max = 100)",
+			"correction": "Agregar un máximo explícito.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-9372fe52b7ad"
+		},
+		{
+			"message": "[Kore] `<campo>`: @Pattern contiene una regex inválida o fuera del subconjunto común de Kotlin Regex y ECMA-262",
+			"correction": "Corregir la sintaxis y usar el subconjunto admitido.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-1a7c3f4bd1a1"
+		},
+		{
+			"message": "[Kore] `<campo>`: @Pattern contiene una regex con riesgo de backtracking catastrófico: grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse",
+			"correction": "Acotar la repetición externa o simplificar el grupo.",
+			"group": "Restricciones de campos",
+			"severity": "error",
+			"anchor": "kore-c3cf0b6bf667"
+		},
+		{
 			"message": "[Kore] @KtorfitInstance va sobre una función que devuelve Ktorfit",
 			"correction": "Ponerla sobre una función",
 			"group": "Ktorfit",

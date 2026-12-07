@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { llms } from './scripts/llms.mjs';
 import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const repo = 'https://github.com/gucodero/kore';
@@ -11,6 +12,46 @@ const errorsPath = `${base}/referencia/errores`;
 /** @type {{ diagnostics: { anchor: string }[] }} */
 const catalog = JSON.parse(readFileSync(new URL('./src/data/diagnostics.json', import.meta.url), 'utf8'));
 const diagnosticAnchors = new Set(catalog.diagnostics.map(({ anchor }) => anchor));
+
+const sidebar = [
+	{
+		label: 'Tutorial',
+		items: [
+			{ label: 'Qué vas a construir', slug: 'tutorial' },
+			...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
+		],
+	},
+	{
+		label: 'Guías',
+		items: [
+			{ slug: 'guias/conceptos' },
+			{ slug: 'guias/organizacion' },
+			{ slug: 'guias/viewmodel' },
+			{ slug: 'guias/compose' },
+			{ slug: 'guias/substates' },
+			{ slug: 'guias/carga-errores' },
+			{ slug: 'guias/senales' },
+			{ slug: 'guias/pruebas' },
+			{ slug: 'guias/capas' },
+			{ slug: 'guias/ktorfit' },
+			{ slug: 'guias/multimodulo' },
+		],
+	},
+	{
+		label: 'Referencia',
+		items: [
+			{ slug: 'referencia/anotaciones' },
+			{ slug: 'referencia/cli' },
+			{ slug: 'referencia/kore-spec' },
+			{ slug: 'referencia/plugin' },
+			{ slug: 'referencia/ksp' },
+			{ slug: 'referencia/archivos-generados' },
+			{ slug: 'referencia/errores' },
+			{ slug: 'referencia/versiones' },
+			{ slug: 'referencia/limites' },
+		],
+	},
+];
 
 export default defineConfig({
 	site: 'https://gucodero.github.io',
@@ -36,42 +77,7 @@ export default defineConfig({
 				'./src/styles/theme.css',
 			],
 			components: { Sidebar: './src/components/overrides/Sidebar.astro' },
-			sidebar: [
-				{
-					label: 'Tutorial',
-					items: [
-						{ label: 'Qué vas a construir', slug: 'tutorial' },
-						...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
-					],
-				},
-				{
-					label: 'Guías',
-					items: [
-						{ slug: 'guias/conceptos' },
-						{ slug: 'guias/viewmodel' },
-						{ slug: 'guias/compose' },
-						{ slug: 'guias/substates' },
-						{ slug: 'guias/carga-errores' },
-						{ slug: 'guias/senales' },
-						{ slug: 'guias/pruebas' },
-						{ slug: 'guias/capas' },
-						{ slug: 'guias/ktorfit' },
-						{ slug: 'guias/multimodulo' },
-					],
-				},
-				{
-					label: 'Referencia',
-					items: [
-						{ slug: 'referencia/anotaciones' },
-						{ slug: 'referencia/plugin' },
-						{ slug: 'referencia/ksp' },
-						{ slug: 'referencia/archivos-generados' },
-						{ slug: 'referencia/errores' },
-						{ slug: 'referencia/versiones' },
-						{ slug: 'referencia/limites' },
-					],
-				},
-			],
+			sidebar,
 			plugins: [
 				{
 					name: 'kore-scrollable-tables',
@@ -128,5 +134,6 @@ export default defineConfig({
 				}),
 			],
 		}),
+		llms(sidebar),
 	],
 });

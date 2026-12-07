@@ -65,11 +65,8 @@ jobs:
         run: npm ci
       - name: Verificar catálogo de diagnósticos
         run: npm run diagnostics -- --check
-      - name: Probar la búsqueda de diagnósticos
+      - name: Construir el sitio y ejecutar sus tests
         run: npm test
-      # Falla con un enlace interno roto (starlight-links-validator).
-      - name: npm run build
-        run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist

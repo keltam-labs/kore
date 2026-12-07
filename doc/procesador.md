@@ -162,6 +162,31 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | Falta la @Action del intent `<I>` en `<X>` | Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga |
 | La @Action de `<I>` nunca se llamaría: ya la atiende la @Action de un sealed que lo contiene | Quitar una de las dos |
 
+### Intents serializables
+
+| Mensaje | Qué hacer | Cuándo sale |
+|---|---|---|
+| Falta kotlinx-serialization-json en el módulo de `<raíz>`. El despacho por type y JSON queda deshabilitado. | Agregar `kotlinx-serialization-json` al módulo. | La raíz y las variantes concretas son serializables, pero falta la dependencia JSON. |
+| La jerarquía de intents `<raíz>` es parcialmente serializable. Falta @Serializable en `<tipos>`. El despacho por type y JSON queda deshabilitado. | Anotar la raíz sellada y todas las variantes concretas con `@Serializable`. | Solo una parte de la jerarquía requerida está anotada. |
+| El polimorfismo abierto de `<tipo>` no valida las restricciones de `<subclase>` | Usar una jerarquía sellada serializable para validar las variantes. | KSP ve una subclase con restricciones en el módulo. |
+
+### Restricciones de campos
+
+| Mensaje | Qué hacer |
+|---|---|
+| `<campo>`: no se puede resolver el tipo del campo con restricciones | Corregir el tipo o sus imports. |
+| `<campo>`: @`<Min o Max>` requiere un entero con signo | Usar `Byte`, `Short`, `Int` o `Long`. |
+| `<campo>`: @Min debe ser menor o igual que @Max | Ordenar los límites. |
+| `<campo>`: @`<DecimalMin o DecimalMax>` requiere un Float o Double | Usar `Float` o `Double`. |
+| `<campo>`: @`<DecimalMin o DecimalMax>` requiere un límite finito | Usar un valor finito. |
+| `<campo>`: @DecimalMin debe ser menor o igual que @DecimalMax | Ordenar los límites. |
+| `<campo>`: @`<Length, Pattern o NotBlank>` requiere un String | Aplicar la anotación a un `String`. |
+| `<campo>`: @Size requiere una lista o set | Aplicar la anotación a una lista o un set. |
+| `<campo>`: @`<Length o Size>` requiere límites no negativos y min ≤ max | Usar límites no negativos y ordenados. |
+| `<campo>`: @Pattern requiere @Length(max = …) en el mismo campo; por ejemplo, @Length(max = 100) | Agregar un máximo explícito. |
+| `<campo>`: @Pattern contiene una regex inválida o fuera del subconjunto común de Kotlin Regex y ECMA-262 | Corregir la sintaxis y usar el subconjunto admitido. |
+| `<campo>`: @Pattern contiene una regex con riesgo de backtracking catastrófico: grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse | Acotar la repetición externa o simplificar el grupo. |
+
 ### Ktorfit
 
 | Mensaje | Qué hacer |
