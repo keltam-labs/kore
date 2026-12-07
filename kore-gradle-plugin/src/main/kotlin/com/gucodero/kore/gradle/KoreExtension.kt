@@ -18,14 +18,18 @@ abstract class KoreExtension {
 
     private var declaredLayer: KoreLayer? = null
     private var declaredFeature: String? = null
+    internal val hasDeclaredFeature: Boolean get() = declaredFeature != null
     internal val excludedIds = linkedSetOf<String>()
 
-    /** Declara la capa del proyecto y tiene precedencia sobre la inferencia por ruta. */
+    /** Declara la capa del proyecto y tiene precedencia sobre la ruta, salvo si se llama a [app]. */
     fun layer(layer: KoreLayer) {
         declaredLayer = layer
     }
 
-    /** Identifica la feature de un proyecto, incluso si usa una ruta Gradle personalizada. */
+    /**
+     * Identifica la feature de un proyecto. Si la ruta no identifica una capa, declara también
+     * [layer] o usa [app] para una aplicación.
+     */
     fun feature(name: String) {
         require(name.isNotBlank()) { "El nombre de la feature de Kore no puede estar vacío." }
         declaredFeature = name.trim()
@@ -33,7 +37,7 @@ abstract class KoreExtension {
 
     internal fun module(path: String): KoreModule {
         val inferred = KoreModule.infer(path)
-        val layer = declaredLayer ?: inferred.layer?.let { if (isApp) KoreLayer.App else it }
+        val layer = if (isApp) KoreLayer.App else declaredLayer ?: inferred.layer
         return KoreModule(layer, declaredFeature ?: inferred.feature)
     }
 

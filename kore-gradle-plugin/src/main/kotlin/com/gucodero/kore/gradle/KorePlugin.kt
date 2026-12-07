@@ -6,13 +6,25 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.UnknownPluginException
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import java.util.Properties
 
+/**
+ * Configura Kore y valida las dependencias entre capas.
+ * Requiere Gradle 9.6.0 o posterior, el mínimo de AGP 9.5 usado en el catálogo.
+ */
 class KorePlugin : Plugin<Project> {
     override fun apply(project: Project) {
+        val currentGradle = GradleVersion.current()
+        if (currentGradle < GradleVersion.version(MINIMUM_GRADLE)) {
+            throw GradleException(
+                "Kore (${project.path}) requiere Gradle $MINIMUM_GRADLE o posterior. " +
+                    "Versión actual: ${currentGradle.version}. Actualiza el Gradle Wrapper.",
+            )
+        }
         val kore = project.extensions.create("kore", KoreExtension::class.java)
         val plugins = project.pluginManager
         val androidClasspaths = mutableSetOf<String>()
@@ -63,8 +75,8 @@ class KorePlugin : Plugin<Project> {
 
         project.afterEvaluate { evaluated ->
             evaluated.configureOptions(kore, compilation, androidStart)
-            evaluated.registerModuleCheck(kore, androidClasspaths)
         }
+        project.configureModuleCheck(kore, androidClasspaths)
     }
 
     private fun Project.configureOptions(
@@ -73,6 +85,14 @@ class KorePlugin : Plugin<Project> {
         androidStart: TaskProvider<GenerateKoreStart>?,
     ) {
         val plugins = pluginManager
+        val layer = kore.module(path).layer
+        val hasApplicationPlugin = plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)
+        if (hasApplicationPlugin && KoreModule.infer(path).layer != null && layer != KoreLayer.App) {
+            throw GradleException(
+                "Kore ($path): el plugin de aplicación no coincide con la capa $layer. " +
+                    "Declara kore { app() } o mueve el módulo a :apps:<nombre>.",
+            )
+        }
         if (plugins.hasPlugin("com.android.library") && !plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) {
             throw GradleException("Kore ($path): las bibliotecas Android requieren Kotlin Multiplatform.")
         }
@@ -89,7 +109,6 @@ class KorePlugin : Plugin<Project> {
                 "Kore ($path) requiere $KOTLIN_MULTIPLATFORM, $KOTLIN_JVM o $ANDROID_APP con Kotlin integrado.",
             )
         }
-        val layer = kore.module(path).layer
         if (layer == KoreLayer.Domain) {
             addKoreDependency(configurations.runtime, "kore-annotations")
             // El código de registro que escribe KSP usa Module y el DSL de Koin.
@@ -109,8 +128,7 @@ class KorePlugin : Plugin<Project> {
             )
         }
 
-        val app = layer == KoreLayer.App || (layer == null &&
-            (kore.isApp || plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)))
+        val app = layer == KoreLayer.App || (layer == null && hasApplicationPlugin)
         val packageName = kore.packageName.orNull?.trim()?.takeIf { it.isNotEmpty() }
             ?: androidNamespace()?.takeIf { it.isNotBlank() }
             ?: group.toString().trim().takeIf { it.isNotEmpty() }
@@ -179,6 +197,7 @@ class KorePlugin : Plugin<Project> {
     private data class Configurations(val runtime: String, val processor: String, val test: String)
 
     private companion object {
+        const val MINIMUM_GRADLE = "9.6.0"
         const val ANDROID_APP = "com.android.application"
         const val KSP = "com.google.devtools.ksp"
         const val KOTLIN_JVM = "org.jetbrains.kotlin.jvm"

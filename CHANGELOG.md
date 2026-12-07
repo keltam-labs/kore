@@ -25,6 +25,9 @@ puede romper la API.
 
 ### Cambiado
 
+- `kore-gradle-plugin` requiere Gradle 9.6.0 o posterior, el mínimo de AGP 9.5. KSP 2.3.15 requiere Gradle 8.13
+  y el chequeo de dependencias de proyecto usa una API disponible desde Gradle 8.11.
+
 - `KoreViewModel.execUiIntent` es final, para que `exec()` y `dispatch(type, json)` pasen por el mismo punto de
   entrada. Para observar los intents, hazlo en las acciones o en `UncaughtIntentErrors`.
 

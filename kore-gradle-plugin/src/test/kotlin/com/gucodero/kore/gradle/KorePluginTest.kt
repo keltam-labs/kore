@@ -728,6 +728,102 @@ class KorePluginTest {
         assertContains(core.output, "tests=${coordinate("kore-test")}")
     }
 
+    @Test
+    fun `un fixture JVM usa la capa y la feature declaradas por un destino KMP`() {
+        val target = ":features:about:data"
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:fixture" to """
+                    dependencies { implementation(project("$target")) }
+                """,
+            ),
+        )
+        val targetScript = fixture.moduleScript(target)
+        targetScript.writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin { jvm() }
+            kore { layer(com.gucodero.kore.gradle.KoreLayer.Domain) }
+            """.trimIndent(),
+        )
+        val task = ":features:notes:fixture:koreCheckModules"
+        val failure = runner(fixture, task).buildAndFail()
+        assertContains(failure.output, "implementation → $target. fixture solo puede depender")
+
+        targetScript.appendText("\nkore { feature(\"notes\") }\n")
+        val success = runner(fixture, task).build()
+        assertEquals(TaskOutcome.SUCCESS, success.task(task)?.outcome)
+    }
+
+    @Test
+    fun `check valida el modulo con configuracion bajo demanda`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":features:notes:ui" to """
+                    dependencies { implementation(project(":features:about:data")) }
+                """,
+            ),
+        )
+        fixture.resolve("gradle.properties").appendText("org.gradle.configureondemand=true\n")
+
+        val result = runner(fixture, ":features:notes:ui:check").buildAndFail()
+        assertEquals(TaskOutcome.FAILED, result.task(":features:notes:ui:koreCheckModules")?.outcome)
+        val report = fixture.resolve("features/notes/ui/build/reports/kore/modules.txt")
+        assertContains(report.readText(), "implementation → :features:about:data. Una feature no puede")
+    }
+
+    @Test
+    fun `app explicita fuera de apps rechaza fixtures en produccion`() {
+        val fixture = layeredFixture()
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":composeApp\")\n")
+        fixture.moduleScript(":composeApp").apply {
+            parentFile.mkdirs()
+            writeText(fixture.moduleScript(":features:notes:domain").readText())
+            appendText(
+                """
+                kore { app() }
+                dependencies { implementation(project(":features:notes:fixture")) }
+                """.trimIndent(),
+            )
+        }
+
+        val result = runner(fixture, ":composeApp:check").buildAndFail()
+        assertEquals(TaskOutcome.FAILED, result.task(":composeApp:koreCheckModules")?.outcome)
+        assertContains(
+            result.output,
+            "Kore (:composeApp): compileClasspath → :features:notes:fixture. " +
+                "fixture solo se admite en configuraciones de test.",
+        )
+    }
+
+    @Test
+    fun `feature en una ruta propia avisa si falta la capa`() {
+        val fixture = jvmAppFixture()
+        fixture.moduleScript(":consumer").appendText("\nkore { feature(\"notes\") }\n")
+
+        val result = runner(fixture, ":consumer:tasks", "--all").build()
+        assertContains(result.output, "Kore (:consumer): feature(...) requiere layer(...)")
+        assertFalse("koreCheckModules" in result.output)
+    }
+
+    @Test
+    fun `application en una ruta de feature requiere una capa app`() {
+        val fixture = layeredFixture()
+        val script = fixture.moduleScript(":features:notes:ui")
+        script.writeText(script.readText().replace("plugins {", "plugins {\n    application"))
+
+        val failure = runner(fixture, ":features:notes:ui:help").buildAndFail()
+        assertContains(failure.output, "Declara kore { app() } o mueve el módulo a :apps:<nombre>.")
+
+        script.appendText("\nkore { app() }\n")
+        val success = runner(fixture, ":features:notes:ui:check").build()
+        assertEquals(TaskOutcome.SUCCESS, success.task(":features:notes:ui:koreCheckModules")?.outcome)
+    }
+
     private fun layeredFixture(
         extra: Map<String, String> = emptyMap(),
         omitDependencies: Set<String> = emptySet(),

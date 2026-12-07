@@ -11,6 +11,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
@@ -44,28 +45,48 @@ abstract class KoreCheckModules : DefaultTask() {
     }
 }
 
-internal fun Project.registerModuleCheck(kore: KoreExtension, androidClasspaths: Set<String>) {
-    val source = kore.module(path)
-    if (source.layer == null) return
+private const val MODULE_LAYER = "com.gucodero.kore.module.layer"
+private const val MODULE_FEATURE = "com.gucodero.kore.module.feature"
 
-    val check = tasks.register("koreCheckModules", KoreCheckModules::class.java) { task ->
-        task.group = "verification"
-        task.description = "Valida las dependencias entre capas de Kore."
-    }
-    tasks.named("check").configure { it.dependsOn(check) }
-
-    // Espera a que todos los bloques kore {} se hayan leído. La tarea recibe solo valores,
-    // sin resolver artefactos ni conservar proyectos o configuraciones en el configuration cache.
-    gradle.projectsEvaluated {
-        val mode = kore.moduleCheck
-        val problems = if (mode == KoreModuleCheck.Off) emptyList() else {
-            moduleViolations(source, androidClasspaths + kotlinMainClasspaths())
+internal fun Project.configureModuleCheck(kore: KoreExtension, androidClasspaths: Set<String>) {
+    var check: TaskProvider<KoreCheckModules>? = null
+    var source = KoreModule(null, null)
+    val report = layout.buildDirectory.file("reports/kore/modules.txt")
+    afterEvaluate {
+        source = kore.module(path)
+        val layer = source.layer
+        if (layer == null) {
+            if (kore.hasDeclaredFeature) {
+                logger.warn("Kore ($path): feature(...) requiere layer(...) si la ruta no identifica una capa.")
+            }
+            return@afterEvaluate
         }
-        val report = layout.buildDirectory.file("reports/kore/modules.txt")
-        check.configure { task ->
-            task.mode.set(mode)
+
+        // Comparte solo strings, aunque cada módulo cargue el plugin en un classloader distinto.
+        extensions.extraProperties.set(MODULE_LAYER, layer.name)
+        source.feature?.let { extensions.extraProperties.set(MODULE_FEATURE, it) }
+
+        val mode = kore.moduleCheck
+        val taskProvider = tasks.register("koreCheckModules", KoreCheckModules::class.java) { task ->
+            task.group = "verification"
+            task.description = "Valida las dependencias entre capas de Kore."
+            task.mode.convention(mode)
+            task.violations.convention(emptyList())
+            task.report.convention(report)
+        }
+        check = taskProvider
+        tasks.named("check").configure { it.dependsOn(taskProvider) }
+    }
+
+    // Escucha desde apply y lee los metadatos al terminar la configuración.
+    // La tarea recibe solo valores, sin resolver artefactos ni conservar proyectos en la caché.
+    gradle.projectsEvaluated {
+        val taskProvider = check ?: return@projectsEvaluated
+        val mode = kore.moduleCheck
+        if (mode == KoreModuleCheck.Off) return@projectsEvaluated
+        val problems = moduleViolations(source, androidClasspaths + kotlinMainClasspaths())
+        taskProvider.configure { task ->
             task.violations.set(problems)
-            task.report.set(report)
             if (mode == KoreModuleCheck.Warn && problems.isNotEmpty()) {
                 task.doNotTrackState("Las advertencias de Kore se muestran en cada ejecución.")
             }
@@ -88,8 +109,14 @@ private fun Project.kotlinMainClasspaths(): List<String> {
 private fun Project.moduleViolations(source: KoreModule, productionClasspaths: Set<String>): List<String> {
     val targets = mutableMapOf<String, KoreModule>()
     fun target(path: String): KoreModule = targets.getOrPut(path) {
-        val extension = rootProject.findProject(path)?.extensions?.findByType(KoreExtension::class.java)
-        extension?.module(path) ?: KoreModule.infer(path)
+        val metadata = rootProject.findProject(path)?.extensions?.extraProperties
+        if (metadata != null && metadata.has(MODULE_LAYER)) {
+            val layer = KoreLayer.valueOf(metadata.get(MODULE_LAYER) as String)
+            val feature = if (metadata.has(MODULE_FEATURE)) metadata.get(MODULE_FEATURE) as String else null
+            KoreModule(layer, feature)
+        } else {
+            KoreModule.infer(path)
+        }
     }
 
     val layerViolations = configurations.flatMap { configuration ->
