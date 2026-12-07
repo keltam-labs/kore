@@ -8,7 +8,7 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 
 | Fase | Estado |
 |---|---|
-| 1. Navigator en las acciones | Pendiente |
+| 1. Navigator en las acciones | En curso |
 | 2. Destinos y grafos | Pendiente |
 | 3. El mapa | Pendiente |
 | 4. CLI, documentación y release | Pendiente |
@@ -52,12 +52,14 @@ El host conserva el controlador y consume las órdenes en orden. La pantalla pue
 
 **Ajuste del despacho.** `ViewModelResolver` admite hoy cero parámetros o un intent compatible y
 `DispatchGenerator` elige los argumentos con `takesIntent`. El resolutor acepta además la firma
-`(intent, Navigator)` y el generador pasa el navegador limitado a esa acción. `InjectedParams` sigue
+`(intent, Navigator)` o `(Navigator)`. El generador pasa el navegador limitado a esa acción. `InjectedParams` sigue
 describiendo dependencias para Koin. La validación de destinos usa el contexto de cada llamada, también
 cuando varias acciones comparten la cola.
 
-En debug y en `kore-test`, una orden dirigida a una ruta fuera de `navigatesTo` falla con un mensaje
-que identifica la acción y la ruta. `back()` prescinde de declaración. El runtime registra las
+Una orden que usa una ruta fuera de `navigatesTo` o un resultado cuyo tipo no figura en
+`returnsResult` siempre falla. El error identifica el ViewModel, la acción y la ruta o el tipo de
+resultado y sigue el mismo camino que cualquier excepción de una acción. `back()` prescinde de
+declaración. Una acción sin `Navigator` puede declarar `navigatesTo` para documentar otros flujos. El runtime registra las
 navegaciones efectivas como complemento de los flujos declarados para el futuro puente MCP.
 
 ### Registro, hosts y Shell (N4–N6)
@@ -67,8 +69,12 @@ que el Kore spec. El nuevo artefacto `kore-navigation` usa Navigation Compose de
 `koreDestinations(graph)` para instalar los destinos en el `NavHost` de la app. `KoreNavHost(navigation)`
 usa el mismo registro. La app puede seguir registrando composables sin `@KoreScreen` a mano.
 
-Cada grafo se declara como `object X : KoreGraph` en `navigation/routes`. El mapa asigna grafos
-a hosts. **Ajuste de nombres.** En los ejemplos, `MainHost` y `PanelHost` nombran los hosts para
+Cada grafo se declara en `navigation/routes` como un objeto que extiende la clase abstracta
+`KoreGraph`. La clave del grafo lleva sus guards y su Shell por defecto:
+`object Session : KoreGraph(guards = listOf(RequiresSession), shell = SessionShell)`. Las pantallas del
+grafo van en esa Shell sin repetir `@InShell`. `@InShell` en una pantalla la sobrescribe y `@NoShell` la
+quita. KSP no lee los argumentos del constructor, así que los guards y la Shell del grafo se leen en
+ejecución, al navegar y al armar el spec de la app. El mapa solo asigna grafos a hosts. **Ajuste de nombres.** En los ejemplos, `MainHost` y `PanelHost` nombran los hosts para
 distinguirlos del grafo predeterminado `Main`. La notación del mapa es ilustrativa.
 
 ```kotlin
@@ -76,7 +82,6 @@ koreNavigation(start = HomeRoute) {
     host(MainHost) {
         graph(Public)
         graph(Session) {
-            guard { /* permitir o redirigir */ }
             transitions(/* … */)
         }
     }
@@ -122,8 +127,14 @@ propio usa `KoreShellHost { NavHost(…) }`. Al cambiar de entrada del menú con
 por su cola. Se identifica la entrada de vuelta y se comprueba que su despacho acepta el intent.
 Si no lo acepta, el error llega a `UncaughtIntentErrors`.
 
-Los guards de un grafo se evalúan en el orden del mapa. Un redirect limpia la pila del host y abre
-el destino indicado. Las transiciones se pueden definir por host, grafo o ruta. La 0.6.0 incluye el
+Un guard es una clase con `@KoreGuard(clave)` que implementa `Guard`
+(`suspend fun check(route: Any): GuardResult`, con `Allow` o `Redirect(route)`), y Koin la construye con
+sus dependencias. La clave (`object RequiresSession : KoreGuardKey`) vive en `navigation/routes`, porque
+la implementación suele depender de otra feature. Una pantalla pide guards con `@Guarded(clave)`, que se
+suman a los de su grafo. Corren antes de entrar a la ruta: primero los del grafo y después los de la
+pantalla, cada grupo en su orden. Un guard puede pedir que se revalide la entrada activa, por ejemplo al
+expirar la sesión. Una clave sin implementación hace fallar el build. Un redirect limpia la pila del
+host y abre el destino indicado. Cada pantalla publica sus guards en el spec. Las transiciones se pueden definir por host, grafo o ruta. La 0.6.0 incluye el
 historial del navegador en Web, con atrás y adelante. Los deep links quedan para después.
 
 Las features comparten rutas mediante `navigation/routes`. Si una feature debe pedir una operación
@@ -137,8 +148,10 @@ la asignación de host tomada del mapa de la app, `shells` y `screens`. Cada pan
 grafo, Shell si corresponde, descripción, argumentos con JSON Schema 2020-12 y ViewModel. En el
 spec de un módulo, el host queda pendiente de resolución hasta reunir el mapa. Cada acción suma
 `navigatesTo` y `returnsResult`. KSP no lee el cuerpo de la acción, así que el resultado se declara
-como las rutas: `@Action(Save::class, returnsResult = [NotesIntent.NoteSaved::class])`. En debug y en
-`kore-test`, `back(result = …)` con un tipo no declarado falla con un mensaje claro.
+como las rutas: `@Action(Save::class, returnsResult = [NotesIntent.NoteSaved::class])`.
+`back(result = …)` con un tipo no declarado falla siempre. Cada ruta se identifica por su nombre
+calificado y su nombre serial, y la acción publica `navigates: true` si recibe un `Navigator`.
+Los grafos, Shells y pantallas llegan en la fase 2, dentro de esta misma versión del esquema.
 
 `navigate(type, json)` decodifica rutas del registro usando el nombre serial, igual que
 `dispatch(type, json)` identifica intents. Usa la misma cola de órdenes que la navegación tipada.
@@ -166,9 +179,9 @@ Cada fase se entrega en un PR.
 
 - **Entregable.** `Navigator` en `kore`, despacho con `navigatesTo`, spec v2 con los flujos de las
   acciones, consumo con `OnNavigation { }` y navegador de prueba en `kore-test` con
-  `assertNavigated`, `assertBack(result)` y `assertNoNavigation`.
+  `assertNavigated`, `assertBack(result)`, `assertBackTo<R>()`, `assertReplacedAll` y `assertNoNavigation`.
 - **Tests.** Compilar las firmas existentes y la nueva, incluidas acciones que reciben varios tipos de
-  intent. Comprobar los destinos permitidos, el diagnóstico en debug y tests, el orden de las órdenes,
+  intent. Comprobar los destinos permitidos, el diagnóstico ante rutas y resultados no declarados, el orden de las órdenes,
   `back()` sin declaración y el consumo sin un registro de destinos. Validar el spec exportado.
 - **Hecho cuando.** Una acción navega desde una pantalla existente, su test verifica las órdenes
   sin Compose y el spec publica sus destinos declarados.

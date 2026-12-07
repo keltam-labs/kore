@@ -21,7 +21,7 @@ import kotlinx.serialization.json.putJsonObject
 
 private const val SERIALIZATION = "kotlinx.serialization."
 private fun KSAnnotated.serialAnnotation(name: String) = findAnnotation(SERIALIZATION + name)
-private fun KSAnnotated.serialName() = serialAnnotation("SerialName")?.argument("value") as? String
+internal fun KSAnnotated.serialName() = serialAnnotation("SerialName")?.argument("value") as? String
 private fun KSAnnotated.hasCustomSerializer(): Boolean {
     val serializer = serialAnnotation("Serializable")?.argument("with") as? KSType ?: return false
     return serializer.declaration.displayName() != SERIALIZATION + "KSerializer"

@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "const": 2
     },
     "modules": {
       "type": "array",
@@ -181,6 +181,26 @@
         "description": {
           "type": "string"
         },
+        "navigatesTo": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "Nombre calificado de la ruta." },
+              "type": { "type": "string", "description": "Nombre serial de la ruta." }
+            },
+            "required": ["name", "type"],
+            "additionalProperties": false
+          }
+        },
+        "returnsResult": {
+          "type": "array",
+          "items": { "type": "string", "description": "Nombre calificado del tipo de resultado." }
+        },
+        "navigates": {
+          "const": true,
+          "description": "La acción recibe un Navigator."
+        },
         "handles": {
           "type": "string",
           "description": "Nombre calificado del intent que declara la acción, que puede ser un supertipo sealed."
@@ -189,7 +209,9 @@
       "required": [
         "name",
         "description",
-        "handles"
+        "handles",
+        "navigatesTo",
+        "returnsResult"
       ],
       "additionalProperties": false
     },

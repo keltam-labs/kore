@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.compose.DialogUiSubstate
 import com.gucodero.kore.compose.GlobalUiSubstate
+import com.gucodero.kore.navigation.NavCommand
 import com.gucodero.kore.sample.about.AboutScreen
+import com.gucodero.kore.sample.notes.AboutRoute
 import com.gucodero.kore.sample.notes.ErrorNotice
 import com.gucodero.kore.sample.notes.NotesScreen
 
@@ -45,7 +47,9 @@ internal fun App() = MaterialTheme {
     ) {
         Surface {
             when (screen) {
-                Screen.Notes -> NotesScreen(onOpenAbout = { screen = Screen.About })
+                Screen.Notes -> NotesScreen { command ->
+                    if (command is NavCommand.Navigate && command.route == AboutRoute) screen = Screen.About
+                }
                 Screen.About -> AboutScreen(onBack = { screen = Screen.Notes })
             }
         }

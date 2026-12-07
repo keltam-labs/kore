@@ -5,7 +5,9 @@ import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -15,6 +17,7 @@ import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ActionSpec
 import com.gucodero.kore.compiler.model.IntentCoverage
 import com.gucodero.kore.compiler.model.IntentNode
+import com.gucodero.kore.compiler.model.NavigationRouteSpec
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 
@@ -87,7 +90,8 @@ internal object ViewModelResolver {
         val actionFunctions = declaration.getDeclaredFunctions()
             .filter { it.findAnnotation(KoreNames.ACTION) != null }
             .toList()
-        val resolvedActions = actionFunctions.map { function -> resolveAction(function, intentDeclaration, logger) }
+        val navigationFiles = mutableListOf<KSFile>()
+        val resolvedActions = actionFunctions.map { function -> resolveAction(function, intentDeclaration, navigationFiles, logger) }
         if (resolvedActions.any { it == null }) valid = false
         val actions = resolvedActions.filterNotNull().flatten()
 
@@ -127,21 +131,26 @@ internal object ViewModelResolver {
             ),
             declaration = declaration,
             mviTypes = koreViewModel.arguments.map { it.type?.resolve() },
-            files = (listOfNotNull(declaration.containingFile) + intentFiles).distinct(),
+            files = (listOfNotNull(declaration.containingFile) + intentFiles + navigationFiles).distinct(),
         )
     }
 
     /** Los intents que nombra la `@Action` de [this]: uno o varios (`vararg`). */
     private fun KSFunctionDeclaration.actionIntents(): List<KSClassDeclaration> {
-        val value = findAnnotation(KoreNames.ACTION)?.argument("intents")
+        return findAnnotation(KoreNames.ACTION)?.classArguments("intents").orEmpty()
+    }
+
+    private fun KSAnnotation.classArguments(name: String): List<KSClassDeclaration> {
+        val value = argument(name)
         val types = (value as? List<*>) ?: listOfNotNull(value)
-        return types.mapNotNull { (it as? KSType)?.declaration as? KSClassDeclaration }
+        return types.mapNotNull { (it as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration }
     }
 
     /** Una `@Action` da una [ActionSpec] por cada intent que nombra. */
     private fun resolveAction(
         function: KSFunctionDeclaration,
         intentDeclaration: KSClassDeclaration,
+        navigationFiles: MutableList<KSFile>,
         logger: TrackingLogger,
     ): List<Pair<ActionSpec, KSFunctionDeclaration>>? {
         val name = function.simpleName.asString()
@@ -169,11 +178,33 @@ internal object ViewModelResolver {
         }
 
         val parameters = function.parameters
-        if (parameters.size > 1) {
-            logger.error("La @Action $name recibe el intent o nada, pero tiene ${parameters.size} parámetros", function)
+        val navigatorParameters = parameters.filter {
+            it.type.resolve().declaration.expandedDeclaration().displayName() == "com.gucodero.kore.navigation.Navigator"
+        }
+        val intentParameters = parameters - navigatorParameters.toSet()
+        if (navigatorParameters.size > 1) {
+            logger.error("La @Action $name admite un solo Navigator", function)
             valid = false
         }
-        parameters.singleOrNull()?.let { parameter ->
+        navigatorParameters.singleOrNull()?.let { parameter ->
+            if (parameter.type.resolve().isMarkedNullable) {
+                logger.error("El Navigator de la @Action $name no puede ser anulable", parameter)
+                valid = false
+            }
+            if (parameter.isVararg) {
+                logger.error("El Navigator de la @Action $name no puede ser vararg", parameter)
+                valid = false
+            }
+            if (parameters.last() != parameter) {
+                logger.error("El Navigator de la @Action $name debe ir después del intent", parameter)
+                valid = false
+            }
+        }
+        if (intentParameters.size > 1) {
+            logger.error("La @Action $name recibe el intent o nada, con un Navigator opcional al final", function)
+            valid = false
+        }
+        intentParameters.singleOrNull()?.let { parameter ->
             val type = parameter.type.resolve()
             val typeName = type.declaration.qualifiedName?.asString()
             // El código generado pasa el intent con el tipo de la rama del `when`: el parámetro tiene que ser ese
@@ -186,10 +217,41 @@ internal object ViewModelResolver {
             }
         }
 
+        val annotation = checkNotNull(function.findAnnotation(KoreNames.ACTION))
+        val routes = annotation.classArguments("navigatesTo")
+        val results = annotation.classArguments("returnsResult")
+        for ((argument, classes) in listOf("navigatesTo" to routes, "returnsResult" to results)) {
+            for (type in classes) {
+                if (generateSequence<KSDeclaration>(type) { it.parentDeclaration }.any { !it.isVisibleInModule() }) {
+                    logger.error(
+                        "El tipo ${type.displayName()} de $argument en la @Action $name debe ser accesible desde el despacho generado",
+                        annotation,
+                    )
+                    valid = false
+                }
+                type.containingFile?.let { navigationFiles += it }
+            }
+        }
+        routes.forEach { route ->
+            if (route.findAnnotation("kotlinx.serialization.Serializable") == null) {
+                logger.error("La ruta ${route.displayName()} de navigatesTo en la @Action $name debe ser @Serializable", function)
+                valid = false
+            }
+        }
         if (!valid) return null
-        val description = (function.findAnnotation(KoreNames.ACTION)?.argument("description") as? String).orEmpty()
+        val description = (annotation.argument("description") as? String).orEmpty()
+        val navigatesTo = routes.map { NavigationRouteSpec(it.toClassName(), it.serialName() ?: it.displayName()) }
+        val returnsResult = results.map { it.toClassName() }
         return actionIntents.map { actionIntent ->
-            ActionSpec(actionIntent.toClassName(), name, parameters.size == 1, description) to function
+            ActionSpec(
+                intent = actionIntent.toClassName(),
+                functionName = name,
+                takesIntent = intentParameters.isNotEmpty(),
+                description = description,
+                takesNavigator = navigatorParameters.isNotEmpty(),
+                navigatesTo = navigatesTo,
+                returnsResult = returnsResult,
+            ) to function
         }
     }
 

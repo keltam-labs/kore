@@ -12,12 +12,21 @@ import com.gucodero.kore.handler.loaderHandler
 import com.gucodero.kore.handler.uiEffectHandler
 import com.gucodero.kore.handler.uiStateHandler
 import com.gucodero.kore.handler.uiSubstateHandler
+import com.gucodero.kore.navigation.NavCommand
+import com.gucodero.kore.navigation.Navigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
@@ -118,6 +127,39 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         pendingWork,
         DefaultIntentHandler(pendingWork, dispatchers),
     )
+
+    private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
+    private val navigationReady = Channel<Unit>(Channel.UNLIMITED, onUndeliveredElement = { signalNavigation() })
+
+    private fun signalNavigation() {
+        navigationReady.trySend(Unit).getOrThrow()
+    }
+
+    /**
+     * Cada orden se entrega a un solo colector, en orden de emisión. La recepción suspendida solo toma un aviso:
+     * si se cancela, se repone el aviso y la orden sigue en la cabeza de la cola. Con un consumidor síncrono,
+     * retirar la orden y aplicarla ocurren sin suspensión.
+     */
+    public val navigationCommands: Flow<NavCommand> = navigationReady.receiveAsFlow().map {
+        val context = currentCoroutineContext()
+        if (!context.isActive) {
+            signalNavigation()
+            context.ensureActive()
+        }
+        navigationQueue.tryReceive().getOrThrow()
+    }
+
+    /** Crea el navegador con el contrato de una acción para el despacho generado. */
+    @KoreInternalApi
+    public fun navigatorForAction(
+        viewModel: String,
+        action: String,
+        navigatesTo: Set<KClass<*>>,
+        returnsResult: Set<KClass<*>>,
+    ): Navigator = Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
+        navigationQueue.trySend(command).getOrThrow()
+        signalNavigation()
+    }
 
     /**
      * Los substates derivados del estado ([deriveUiSubstate]): cada uno se vuelve a evaluar con cada cambio del

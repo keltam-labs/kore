@@ -15,6 +15,7 @@ import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.errorResource
 import com.gucodero.kore.handler.disableUiSubstate
 import com.gucodero.kore.handler.singleJobHandler
+import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.noneResource
 import com.gucodero.kore.onSignal
 import com.gucodero.kore.sample.network.NOTES_CHANGED
@@ -42,7 +43,7 @@ class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val addNote: AddNoteUC,
     private val repository: NotesRepository,
-) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(
+) : KoreViewModel<NotesUiState, NotesUiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
     defaultUiState = { NotesUiState() },
 ) {
@@ -129,9 +130,9 @@ class NotesViewModel(
         setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
     }
 
-    @Action(NotesUiIntent.OpenAbout::class)
-    fun openAbout() {
-        NotesUiEffect.OpenAbout.send()
+    @Action(NotesUiIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
+    public fun openAbout(nav: Navigator): Unit {
+        nav.navigate(AboutRoute)
     }
 }
 
@@ -179,11 +180,6 @@ sealed interface NotesUiIntent : UiIntent {
     @Serializable
     @Description("Abre la pantalla Acerca de")
     data object OpenAbout : NotesUiIntent
-}
-
-sealed interface NotesUiEffect : UiEffect {
-    /** Navegar: lo hace la app, que sabe qué pantallas hay. */
-    data object OpenAbout : NotesUiEffect
 }
 
 sealed interface NotesUiSubstate : UiSubstate {

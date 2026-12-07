@@ -15,7 +15,7 @@ import com.gucodero.kore.sample.notes.domain.NoteAddLock
 import com.gucodero.kore.sample.notes.domain.NotesRepository
 import com.gucodero.kore.successResource
 import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.collectUiEffects
+import com.gucodero.kore.test.collectNavigation
 import com.gucodero.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -237,13 +237,14 @@ class NotesViewModelTest {
     }
 
     @Test
-    fun givenOpenAbout_whenRequested_thenSendsTheNavigationEffect() = runKoreTest {
+    fun `abre Acerca de con una orden de navegación`() = runKoreTest {
         val viewModel = viewModel(FakeNotesRepository())
-        val effects = collectUiEffects(viewModel)
+        val navigation = collectNavigation(viewModel)
 
         viewModel.execUiIntent(NotesUiIntent.OpenAbout)
         awaitIdle(viewModel)
 
-        assertEquals(listOf<NotesUiEffect>(NotesUiEffect.OpenAbout), effects)
+        navigation.assertNavigated(AboutRoute)
+        navigation.assertNoNavigation()
     }
 }
