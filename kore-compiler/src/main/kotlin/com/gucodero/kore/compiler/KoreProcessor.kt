@@ -13,6 +13,7 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.gucodero.kore.compiler.generator.DispatchGenerator
 import com.gucodero.kore.compiler.generator.KoinModuleGenerator
+import com.gucodero.kore.compiler.generator.KoreSpecGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
@@ -24,6 +25,7 @@ import com.gucodero.kore.compiler.model.RequiredInstance
 import com.gucodero.kore.compiler.resolver.DataSourceResolver
 import com.gucodero.kore.compiler.resolver.DefinitionResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
+import com.gucodero.kore.compiler.resolver.KoreSpecResolver
 import com.gucodero.kore.compiler.resolver.KtorfitResolver
 import com.gucodero.kore.compiler.resolver.ManifestLookup
 import com.gucodero.kore.compiler.resolver.ManifestResolver
@@ -69,7 +71,8 @@ internal class KoreProcessor(
         val definitionDeclarations = (resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
             resolver.getSymbolsWithAnnotation(KoreNames.FACTORY)).filterIsInstance<KSDeclaration>().toList()
 
-        val dataSources = resolver.sourceClasses().mapNotNull { declaration ->
+        val localClasses = resolver.sourceClasses().toList()
+        val dataSources = localClasses.mapNotNull { declaration ->
             DataSourceResolver.validateAnnotation(declaration, logger)
             val annotations = DataSourceResolver.annotationsOf(declaration)
             if (annotations.isEmpty()) null else declaration to annotations
@@ -103,7 +106,7 @@ internal class KoreProcessor(
                 ViewModelResolver.reportKoinViewModel(declaration, logger)
                 null
             } else {
-                ViewModelResolver.resolve(declaration, logger)
+                ViewModelResolver.resolve(declaration, resolver, logger)
             }
         }
         val instances = KtorfitResolver.instances(annotated, resolver, logger)
@@ -178,15 +181,16 @@ internal class KoreProcessor(
         val hint = ModuleHint(
             id = id,
             type = type,
+            hasSpec = true,
             featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
             provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
             required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
             includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
         )
+        val explicitHints = mutableListOf<ModuleHint>()
         if (explicitApp != null) {
             val resolvedApp = requireNotNull(entryPoint)
             val hintsByEntry = visibleHints.groupBy { it.featureEntry }
-            val explicitHints = mutableListOf<ModuleHint>()
             val manifests = explicitApp.subModules.mapNotNull { module ->
                 val matching = hintsByEntry[module.canonicalName].orEmpty()
                 when (matching.size) {
@@ -216,6 +220,7 @@ internal class KoreProcessor(
                 .writeTo(codeGenerator, Dependencies(aggregating = false, *resolved.files.distinct().toTypedArray()))
         }
 
+        val substates = KoreSpecResolver.substates(localClasses)
         val sources: List<KSFile> = (
             listOfNotNull(entryPoint?.declaration?.containingFile) +
                 viewModels.flatMap { it.files } +
@@ -236,6 +241,11 @@ internal class KoreProcessor(
             repositories = repositories.map { it.spec },
             useCases = useCases.map { it.spec },
         ).writeTo(codeGenerator, dependencies)
+        KoreSpecGenerator.generate(
+            hint,
+            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates),
+            included + explicitHints,
+        ).writeTo(codeGenerator, Dependencies.ALL_FILES)
         if (entry != null || isApp) {
             KoinModuleGenerator.export(entry, appPackage, hint, included, generateStart = startOption != "false")
                 .writeTo(codeGenerator, dependencies)

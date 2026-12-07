@@ -15,6 +15,7 @@ allprojects {
     configurations.configureEach {
         resolutionStrategy.dependencySubstitution {
             substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
+            substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
             substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
             substitute(module("com.gucodero.kore:kore-ktorfit")).using(project(":kore-ktorfit"))
             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))

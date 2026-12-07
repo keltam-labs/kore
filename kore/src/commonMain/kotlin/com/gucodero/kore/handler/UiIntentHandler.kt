@@ -52,18 +52,20 @@ public interface UiIntentHandler<I : UiIntent> {
  * @param pendingWork cuenta cada intent desde que se envía hasta que termina su corrutina o se descarta.
  * @param dispatchers lee la cola y ejecuta cada intent en `main`.
  */
-private class DefaultIntentHandler<I : UiIntent>(
+internal class DefaultIntentHandler<I : UiIntent>(
     private val pendingWork: PendingWork?,
     private val dispatchers: DispatcherProvider,
 ) : UiIntentHandler<I> {
 
     /** Un intent que la cola descarta sin entregar (al cancelarse) cierra aquí el `begin` de [execUiIntent]. */
-    private val _intent = Channel<I>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
+    private val _intent = Channel<suspend () -> I>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
 
     /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
     private val started = MutableStateFlow(false)
 
-    override fun execUiIntent(intent: I) {
+    override fun execUiIntent(intent: I) = enqueue { intent }
+
+    internal fun enqueue(intent: suspend () -> I) {
         pendingWork?.begin()
         // Sin tope, trySend solo falla con la cola cancelada, y entonces no llama a onUndeliveredElement: la cuenta
         // se cierra aquí.
@@ -83,7 +85,7 @@ private class DefaultIntentHandler<I : UiIntent>(
             for (intent in _intent) {
                 scope.launch(dispatchers.main) {
                     try {
-                        handle(intent)
+                        handle(intent())
                     } catch (cancellation: CancellationException) {
                         // Solo se relanza la cancelación de esta corrutina. Si sigue activa, la excepción vino de
                         // otra parte (un withTimeout que venció, un await sobre un Deferred cancelado): es un error

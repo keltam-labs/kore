@@ -17,6 +17,7 @@ import com.squareup.kotlinpoet.LIST
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 
 /** Genera la pista, su módulo de Koin y la API con la que el consumidor lo carga. */
@@ -63,12 +64,16 @@ internal object KoinModuleGenerator {
 
         return FileSpec.builder(hint.type)
             .addFileComment(GENERATED_FILE_COMMENT)
-            .addAnnotation(
-                AnnotationSpec.builder(KoreNames.OPT_IN)
-                    .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                    .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                    .build()
-            )
+            .apply {
+                if (viewModels.isNotEmpty()) {
+                    addAnnotation(
+                        AnnotationSpec.builder(KoreNames.OPT_IN)
+                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
+                            .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
+                            .build()
+                    )
+                }
+            }
             .addType(
                 TypeSpec.objectBuilder(hint.type)
                     .addAnnotation(hintAnnotation(hint))
@@ -104,6 +109,24 @@ internal object KoinModuleGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .addProperty(property.build())
             .apply {
+                if (entryPoint !is EntryPointSpec.Feature) {
+                    addProperty(
+                        PropertySpec.builder("koreSpec", STRING, visibility)
+                            .apply { if (entry != null) receiver(entry) }
+                            .addKdoc("Kore spec en JSON de la app y los módulos que carga.")
+                            .getter(FunSpec.getterBuilder().addStatement("return %L", KoreSpecGenerator.appJson(hint)).build())
+                            .build()
+                    )
+                    addFunction(
+                        FunSpec.builder("koreSpecToJson")
+                            .addModifiers(visibility)
+                            .apply { if (entry != null) receiver(entry) }
+                            .addKdoc("Devuelve el JSON del Kore spec para guardarlo o compartirlo.")
+                            .returns(STRING)
+                            .addStatement("return koreSpec")
+                            .build()
+                    )
+                }
                 if (entry == null && generateStart) {
                     addFunction(
                         FunSpec.builder("startKore")
@@ -141,7 +164,10 @@ internal object KoinModuleGenerator {
             .addMember("required = %L", annotationArray(hint.required.map { it.requirement.name.orEmpty() }))
             .addMember("requiredFrom = %L", annotationArray(hint.required.map { requireNotNull(it.origin) }))
             .addMember("includes = %L", annotationArray(hint.includes))
-            .apply { hint.featureEntry?.let { addMember("featureEntry = %S", it) } }
+            .apply {
+                hint.featureEntry?.let { addMember("featureEntry = %S", it) }
+                if (hint.hasSpec) addMember("hasSpec = true")
+            }
             .build()
 
     private fun moduleReference(hint: ModuleHint): CodeBlock = CodeBlock.of("%T.module", hint.type)
@@ -230,11 +256,13 @@ internal object KoinModuleGenerator {
                 }
             }
             .add(")")
-            .add(
-                ".also { viewModel -> viewModel.%N { intent -> %M(viewModel, intent) } }\n",
-                KoreNames.BIND_KORE_INTENTS,
-                dispatch,
-            )
+            .add(".also { viewModel -> viewModel.%N", KoreNames.BIND_KORE_INTENTS)
+            .apply {
+                if (viewModel.dispatchable) {
+                    add("(%M)", MemberName(viewModel.viewModel.packageName, viewModel.decoderName))
+                }
+            }
+            .add(" { intent -> %M(viewModel, intent) } }\n", dispatch)
             .endControlFlow()
             .build()
     }

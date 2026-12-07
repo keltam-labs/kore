@@ -11,7 +11,10 @@ internal data class ModuleHint(
     val required: List<RequiredInstance>,
     val includes: List<String>,
     val featureEntry: String? = null,
+    val hasSpec: Boolean = false,
 ) {
+    val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
+
     companion object {
         /**
          * Conserva los alfanuméricos ASCII y codifica cada unidad UTF-16 restante: `__` para `_`, `_c` para

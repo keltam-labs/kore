@@ -3,6 +3,8 @@ package com.gucodero.kore.compiler.resolver
 import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
@@ -21,6 +23,7 @@ internal data class ResolvedViewModel(
     val spec: ViewModelSpec,
     val declaration: KSClassDeclaration,
     val files: List<KSFile>,
+    val mviTypes: List<KSType?>,
 )
 
 /**
@@ -36,7 +39,7 @@ internal object ViewModelResolver {
         )
     }
 
-    fun resolve(declaration: KSClassDeclaration, logger: TrackingLogger): ResolvedViewModel? {
+    fun resolve(declaration: KSClassDeclaration, resolver: Resolver, logger: TrackingLogger): ResolvedViewModel? {
         val name = declaration.qualifiedName?.asString() ?: declaration.simpleName.asString()
         if (!declaration.isConcreteClass()) {
             logger.error("@KoreModel $name debe ser una clase concreta", declaration)
@@ -78,7 +81,8 @@ internal object ViewModelResolver {
         }
 
         val intentFiles = mutableListOf<KSFile>()
-        val intentTree = intentNode(intentDeclaration, intentFiles)
+        val intentDeclarations = mutableListOf<KSClassDeclaration>()
+        val intentTree = intentNode(intentDeclaration, intentFiles, intentDeclarations)
 
         val actionFunctions = declaration.getDeclaredFunctions()
             .filter { it.findAnnotation(KoreNames.ACTION) != null }
@@ -118,9 +122,11 @@ internal object ViewModelResolver {
                 viewModel = declaration.toClassName(),
                 intent = intentDeclaration.toClassName(),
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
+                dispatchable = serializableIntents(intentDeclaration, intentDeclarations, resolver, logger),
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             declaration = declaration,
+            mviTypes = koreViewModel.arguments.map { it.type?.resolve() },
             files = (listOfNotNull(declaration.containingFile) + intentFiles).distinct(),
         )
     }
@@ -181,23 +187,54 @@ internal object ViewModelResolver {
         }
 
         if (!valid) return null
+        val description = (function.findAnnotation(KoreNames.ACTION)?.argument("description") as? String).orEmpty()
         return actionIntents.map { actionIntent ->
-            ActionSpec(intent = actionIntent.toClassName(), functionName = name, takesIntent = parameters.size == 1) to function
+            ActionSpec(actionIntent.toClassName(), name, parameters.size == 1, description) to function
         }
     }
 
-    private fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
-        this.qualifiedName?.asString() == qualifiedName ||
-            getAllSuperTypes().any { it.declaration.qualifiedName?.asString() == qualifiedName }
-
     /** La jerarquía sealed del intent; anota los archivos donde vive cada subtipo. */
-    private fun intentNode(declaration: KSClassDeclaration, files: MutableList<KSFile>): IntentNode {
+    private fun intentNode(
+        declaration: KSClassDeclaration,
+        files: MutableList<KSFile>,
+        declarations: MutableList<KSClassDeclaration>,
+    ): IntentNode {
+        declarations += declaration
         declaration.containingFile?.let { if (it !in files) files += it }
         val children = if (Modifier.SEALED in declaration.modifiers) {
-            declaration.getSealedSubclasses().map { intentNode(it, files) }.toList()
+            declaration.getSealedSubclasses().map { intentNode(it, files, declarations) }.toList()
         } else {
             emptyList()
         }
         return IntentNode(name = declaration.toClassName().canonicalName, children = children)
+    }
+
+    private fun serializableIntents(
+        root: KSClassDeclaration,
+        declarations: List<KSClassDeclaration>,
+        resolver: Resolver,
+        logger: TrackingLogger,
+    ): Boolean {
+        val required = (listOf(root) + declarations.filter {
+            Modifier.SEALED !in it.modifiers && Modifier.ABSTRACT !in it.modifiers && it.classKind != ClassKind.INTERFACE
+        }).distinctBy { it.displayName() }
+        val missing = required.filter { it.findAnnotation("kotlinx.serialization.Serializable") == null }
+        if (missing.isEmpty()) {
+            val json = resolver.getKSNameFromString("kotlinx.serialization.json.Json")
+            if (resolver.getClassDeclarationByName(json) != null) return true
+            logger.warn(
+                "[Kore] Falta kotlinx-serialization-json en el módulo de ${root.displayName()}. " +
+                    "El despacho por type y JSON queda deshabilitado.",
+                root,
+            )
+        } else if (missing.size < required.size) {
+            logger.warn(
+                "[Kore] La jerarquía de intents ${root.displayName()} es parcialmente serializable. " +
+                    "Falta @Serializable en ${missing.joinToString { it.displayName() }}. " +
+                    "El despacho por type y JSON queda deshabilitado.",
+                root,
+            )
+        }
+        return false
     }
 }

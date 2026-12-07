@@ -1,9 +1,14 @@
 package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.model.ViewModelSpec
+import com.squareup.kotlinpoet.ClassName
+import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
+import com.squareup.kotlinpoet.MemberName
+import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import com.squareup.kotlinpoet.PropertySpec
 
 /**
  * Genera, en el paquete del ViewModel, la función que despacha sus intents:
@@ -47,6 +52,34 @@ internal object DispatchGenerator {
         return FileSpec.builder(spec.viewModel.packageName, "${spec.viewModel.simpleNames.joinToString("")}Dispatch")
             .addFileComment(GENERATED_FILE_COMMENT)
             .addFunction(function)
+            .apply { if (spec.dispatchable) addProperty(decoder(spec)) }
+            .build()
+    }
+
+    private fun decoder(spec: ViewModelSpec): PropertySpec {
+        val decoder = ClassName("com.gucodero.kore", "KoreIntentDecoder")
+        val json = ClassName("kotlinx.serialization.json", "Json")
+        val jsonArray = ClassName("kotlinx.serialization.json", "JsonArray")
+        val jsonPrimitive = MemberName("kotlinx.serialization.json", "JsonPrimitive")
+        val jsonObject = MemberName("kotlinx.serialization.json", "jsonObject")
+        val serializer = MemberName("kotlinx.serialization", "serializer")
+        // La representación polimórfica con array mantiene el nombre serial fuera de los campos del intent.
+        return PropertySpec.builder(spec.decoderName, decoder.parameterizedBy(spec.intent), KModifier.INTERNAL)
+            .initializer(
+                CodeBlock.builder()
+                    .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
+                    .add("%T { type, payload ->\n", decoder).indent()
+                    .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
+                    .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
+                    .addStatement(
+                        "format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
+                        jsonArray,
+                        jsonPrimitive,
+                    )
+                    .unindent().add("}\n")
+                    .unindent().add("}")
+                    .build(),
+            )
             .build()
     }
 }

@@ -12,9 +12,17 @@ dependencies {
     implementation(libs.ksp.symbol.processing.api)
     implementation(libs.kotlinpoet)
     implementation(libs.kotlinpoet.ksp)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kctfork.ksp)
+    testImplementation(libs.kotlin.serialization.compiler)
     testImplementation(project(":kore"))
     testImplementation(project(":kore-ktorfit"))
+}
+
+val specSchema = rootProject.file("doc/kore-spec.schema.json")
+tasks.named<Test>("test") {
+    inputs.file(specSchema)
+    systemProperty("kore.spec.schema", specSchema.absolutePath)
 }

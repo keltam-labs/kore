@@ -39,6 +39,7 @@ internal object ModuleHintResolver {
                 RequiredInstance(KtorfitRequirement(api, name.ifEmpty { null }), requiredFrom.getOrElse(index) { id })
             },
             includes = hint.strings("includes"),
+            hasSpec = hint.argument("hasSpec") == true,
             featureEntry = (hint.argument("featureEntry") as? String)?.ifEmpty { null },
         )
     }
