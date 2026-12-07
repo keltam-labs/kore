@@ -31,6 +31,11 @@ puede romper la API.
 - `KoreViewModel.execUiIntent` es final, para que `exec()` y `dispatch(type, json)` pasen por el mismo punto de
   entrada. Para observar los intents, hazlo en las acciones o en `UncaughtIntentErrors`.
 
+### Corregido
+
+- `koreCheckModules` ignora la dependencia de un proyecto hacia sí mismo, que el plugin KMP de Android agrega a los
+  tests de host. Antes, cada módulo con capa fallaba `check`.
+
 ## [0.4.0] - 2026-12-06
 
 ### Añadido
