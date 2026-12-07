@@ -205,14 +205,23 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * decodificar. El Kore spec publica la disponibilidad del decodificador generado en
      * `dispatchable`, el nombre serial de cada variante concreta en `type` y el tipo que atiende la acción
      * en `action.handles`. Para armar el JSON, usa las claves de `fields`, que respetan `@SerialName`
-     * y excluyen las propiedades `@Transient`. Puedes omitir los campos con `required: false`.
+     * y excluyen las propiedades `@Transient`. El decodificador generado desactiva los alias de `@JsonNames`.
+     * Puedes omitir los campos con `required: false`.
      *
      * Si falta el decodificador o el serializer, el tipo es desconocido o el JSON no corresponde,
      * [UncaughtIntentErrors] recibe una [KoreIntentDecodingException].
      *
+     * Después de decodificar, en el mismo turno de la cola y antes de llamar a la acción, Kore valida
+     * los campos del JSON recibido con las restricciones de `inputSchema`. Los campos omitidos toman
+     * los valores por defecto del código, que se consideran confiables y quedan fuera de la validación.
+     * Si falla alguna restricción, [UncaughtIntentErrors] recibe una [KoreIntentValidationException]
+     * con rutas JSON Pointer. [exec] y [execUiIntent] despachan valores Kotlin directamente.
+     *
      * @param type nombre serial del intent concreto.
      * @param json objeto JSON con los campos del intent. Para un objeto sin campos, usa `{}`. En el
-     *   decodificador generado, los campos polimórficos usan el formato de array de kotlinx.serialization.
+     *   decodificador generado, los campos polimórficos usan `["nombreSerial", {…}]`. Kore valida las
+     *   variantes de los tipos sellados serializables. Las variantes del polimorfismo abierto quedan
+     *   fuera de la validación y KSP avisa si encuentra una subclase con restricciones en el módulo.
      */
     public fun dispatch(type: String, json: String) {
         intentHandler.enqueue {
@@ -221,6 +230,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
             try {
                 decoder.decode(type, json)
             } catch (error: CancellationException) {
+                throw error
+            } catch (error: KoreIntentValidationException) {
                 throw error
             } catch (error: KoreIntentDecodingException) {
                 throw error

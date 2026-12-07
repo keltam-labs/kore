@@ -1,6 +1,7 @@
 package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.model.ViewModelSpec
+import com.gucodero.kore.compiler.resolver.IntentPayload
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -27,7 +28,12 @@ import com.squareup.kotlinpoet.PropertySpec
  */
 internal object DispatchGenerator {
 
-    fun generate(spec: ViewModelSpec): FileSpec {
+    fun generate(spec: ViewModelSpec, payloads: Collection<IntentPayload> = emptyList()): FileSpec {
+        val validators = if (spec.dispatchable) {
+            payloads.mapIndexed { index, payload -> IntentValidationGenerator(payload, index) }.filter { it.needed }
+        } else emptyList()
+        val regexNames = validators.flatMap { it.patterns }.distinct().withIndex()
+            .associate { (index, pattern) -> pattern to "intentRegex$index" }
         val function = FunSpec.builder(spec.dispatchFunctionName)
             .addModifiers(KModifier.INTERNAL, KModifier.SUSPEND)
             .addKdoc("Generado por Kore: despacha cada intent de [%T] a su `@Action`.", spec.viewModel)
@@ -52,12 +58,22 @@ internal object DispatchGenerator {
         return FileSpec.builder(spec.viewModel.packageName, "${spec.viewModel.simpleNames.joinToString("")}Dispatch")
             .addFileComment(GENERATED_FILE_COMMENT)
             .addFunction(function)
-            .apply { if (spec.dispatchable) addProperty(decoder(spec)) }
+            .apply {
+                if (spec.dispatchable) addProperty(decoder(spec, validators))
+                if (validators.any { it.needsLength }) addFunction(IntentValidationGenerator.lengthFunction)
+                regexNames.forEach { (pattern, name) ->
+                    addProperty(PropertySpec.builder(name, Regex::class, KModifier.PRIVATE)
+                        .initializer("%T(%S)", Regex::class, pattern)
+                        .build())
+                }
+                validators.flatMap { it.functions(regexNames) }.forEach { addFunction(it) }
+            }
             .build()
     }
 
-    private fun decoder(spec: ViewModelSpec): PropertySpec {
+    private fun decoder(spec: ViewModelSpec, validators: List<IntentValidationGenerator>): PropertySpec {
         val decoder = ClassName("com.gucodero.kore", "KoreIntentDecoder")
+        val validationException = ClassName("com.gucodero.kore", "KoreIntentValidationException")
         val json = ClassName("kotlinx.serialization.json", "Json")
         val jsonArray = ClassName("kotlinx.serialization.json", "JsonArray")
         val jsonPrimitive = MemberName("kotlinx.serialization.json", "JsonPrimitive")
@@ -67,15 +83,28 @@ internal object DispatchGenerator {
         return PropertySpec.builder(spec.decoderName, decoder.parameterizedBy(spec.intent), KModifier.INTERNAL)
             .initializer(
                 CodeBlock.builder()
-                    .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
+                    .add("%T { useArrayPolymorphism = true; useAlternativeNames = false }.let { format ->\n", json).indent()
                     .add("%T { type, payload ->\n", decoder).indent()
                     .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
                     .addStatement(
-                        "format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
+                        "val intent = format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
                         jsonArray,
                         jsonPrimitive,
                     )
+                    .apply {
+                        if (validators.isNotEmpty()) {
+                            addStatement("val validate = when (type) {").indent()
+                            validators.forEach { addStatement("%S -> ::%N", it.serialName, it.functionName) }
+                            addStatement("else -> null")
+                            unindent().addStatement("}")
+                            beginControlFlow("if (validate != null)")
+                            addStatement("val violations = validate(fields)")
+                            addStatement("if (violations.isNotEmpty()) throw %T(type, violations)", validationException)
+                            endControlFlow()
+                        }
+                    }
+                    .addStatement("intent")
                     .unindent().add("}\n")
                     .unindent().add("}")
                     .build(),

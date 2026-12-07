@@ -134,6 +134,24 @@
           "type": "string",
           "description": "Nombre serial del intent, tomado de @SerialName o del nombre calificado."
         },
+        "description": {
+          "type": "string"
+        },
+        "inputSchema": {
+          "type": "object",
+          "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto. Los campos sellados serializables describen sus variantes en oneOf, con prefixItems para el nombre serial y el objeto de la variante.",
+          "properties": {
+            "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+            "type": { "const": "object" },
+            "description": { "type": "string" },
+            "properties": { "type": "object" },
+            "required": { "type": "array", "items": { "type": "string" } },
+            "additionalProperties": { "const": false },
+            "$defs": { "type": "object" }
+          },
+          "required": ["$schema", "type", "properties", "required", "additionalProperties"],
+          "additionalProperties": false
+        },
         "fields": {
           "type": "array",
           "items": {
@@ -147,6 +165,8 @@
       "required": [
         "name",
         "type",
+        "description",
+        "inputSchema",
         "fields",
         "action"
       ],
@@ -201,6 +221,9 @@
         "type": {
           "type": "string",
           "description": "Tipo Kotlin legible por KSP, con argumentos y nulabilidad cuando están disponibles. ? indica un tipo sin resolver."
+        },
+        "description": {
+          "type": "string"
         }
       },
       "required": [

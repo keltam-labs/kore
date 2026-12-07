@@ -13,6 +13,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.KoreIntentDecodingException
+import com.gucodero.kore.KoreIntentValidationException
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.UncaughtIntentErrors
 import com.gucodero.kore.sample.about.AboutViewModel
@@ -21,6 +22,7 @@ import com.gucodero.kore.sample.notes.data.NotesRemoteDS
 import com.gucodero.kore.sample.notes.domain.AddNoteUC
 import com.gucodero.kore.sample.notes.domain.NotesRepository
 import io.ktor.client.HttpClient
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +33,9 @@ import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -88,9 +93,18 @@ class AppTest {
             .map { it.jsonObject.getValue("name").jsonPrimitive.content }
         assertTrue("visibleNotes" !in stateFields)
         val intents = notesModel.getValue("intents").jsonArray.map { it.jsonObject }
-        fun typeOf(intent: String): String = intents
-            .single { it.getValue("name").jsonPrimitive.content.endsWith(".$intent") }
-            .getValue("type").jsonPrimitive.content
+        fun intentNamed(name: String) = intents.single { it.getValue("name").jsonPrimitive.content.endsWith(".$name") }
+        fun typeOf(intent: String): String = intentNamed(intent).getValue("type").jsonPrimitive.content
+
+        val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
+        val schemaDefinition = schema.getValue("\$defs").jsonObject.getValue("intent").jsonObject
+            .getValue("properties").jsonObject.getValue("inputSchema").jsonObject
+        intents.forEach { validateInputSchema(schemaDefinition, it.getValue("inputSchema").jsonObject) }
+        val draftSchema = intentNamed("UpdateDraft").getValue("inputSchema").jsonObject
+        val text = draftSchema.getValue("properties").jsonObject.getValue("text").jsonObject
+        assertEquals(JsonPrimitive("Texto de la nueva nota"), text["description"])
+        assertEquals(JsonPrimitive(1), text["minLength"])
+        assertEquals(JsonPrimitive(500), text["maxLength"])
 
         val errors = mutableListOf<Throwable>()
         runOnUiThread { UncaughtIntentErrors.install { errors += it } }
@@ -114,6 +128,18 @@ class AppTest {
         runOnUiThread {
             val types = errors.map { assertIs<KoreIntentDecodingException>(it).type }.toSet()
             assertEquals(setOf("desconocido", "update-draft"), types)
+            errors.clear()
+        }
+
+        bridgeViewModel.dispatch(typeOf("UpdateDraft"), """{"text":"   "}""")
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { errors.size == 1 } }
+        runOnUiThread {
+            val failure = assertIs<KoreIntentValidationException>(errors.single())
+            assertEquals("update-draft", failure.type)
+            val violation = failure.violations.single()
+            assertEquals("/text", violation.field)
+            assertEquals("notBlank", violation.rule)
+            assertEquals("", (bridgeViewModel as NotesViewModel).uiState.draft)
         }
     }
 
@@ -186,6 +212,27 @@ class AppTest {
             awaitText("Comprar pan")
         } finally {
             allowReset.complete(Unit)
+        }
+    }
+
+    /** Comprueba la forma de cada inputSchema contra su definición en el esquema del Kore spec. */
+    private fun validateInputSchema(definition: JsonObject, value: JsonObject) {
+        val properties = definition.getValue("properties").jsonObject
+        definition.getValue("required").jsonArray.forEach { assertTrue(it.jsonPrimitive.content in value) }
+        assertEquals(emptySet(), value.keys - properties.keys)
+        value.forEach { (name, item) ->
+            val rule = properties.getValue(name).jsonObject
+            rule["const"]?.let { assertEquals(it, item, name) }
+            when (val type = rule["type"]?.jsonPrimitive?.content) {
+                null -> Unit
+                "object" -> assertIs<JsonObject>(item, name)
+                "string" -> assertTrue(item is JsonPrimitive && item.isString, name)
+                "array" -> {
+                    assertEquals(JsonPrimitive("string"), rule.getValue("items").jsonObject["type"])
+                    assertIs<JsonArray>(item, name).forEach { assertTrue(it is JsonPrimitive && it.isString, name) }
+                }
+                else -> error("Tipo inesperado en el esquema del spec: $type")
+            }
         }
     }
 

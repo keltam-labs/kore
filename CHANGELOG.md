@@ -23,6 +23,19 @@ puede romper la API.
   `feature(…)`. Configura las dependencias de Kore por capa y valida las dependencias entre proyectos con
   `koreCheckModules` al ejecutar `check`. El modo por módulo puede ser `Strict`, `Warn` u `Off`.
 
+- `@Description` documenta variantes y campos de intents y propiedades de `UiState`. Cada variante publica
+  `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida los campos presentes
+  en el JSON recibido dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si
+  falla. Los campos omitidos toman los valores por defecto del código. El decodificador generado desactiva
+  los alias de `@JsonNames` y valida campos sellados anidados en el formato `["nombreSerial", {…}]`.
+  KSP avisa sobre restricciones visibles en subclases del polimorfismo abierto y emite un error si el
+  tipo de un campo con restricciones queda sin resolver.
+- `@Pattern` requiere `@Length(max = …)`. Kore omite su evaluación si falla `@Length` o `@NotBlank` en
+  el mismo campo. KSP rechaza repeticiones sin cota superior de grupos con cuantificadores internos o
+  alternativas que pueden solaparse. El esquema y el despacho usan los mismos patrones normalizados.
+  `@NotBlank` y `\s` comparten la clase de espacios de `Char.isWhitespace()`. Cada regex distinta se
+  compila una vez por archivo de despacho generado.
+
 ### Cambiado
 
 - `kore-gradle-plugin` requiere Gradle 9.6.0 o posterior, el mínimo de AGP 9.5. KSP 2.3.15 requiere Gradle 8.13

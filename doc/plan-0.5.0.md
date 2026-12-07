@@ -149,6 +149,47 @@ documentación, las herramientas y el puente con agentes ejecutan acciones sin c
   e indican con `required: false` cuáles pueden omitirse. Consulta el [esquema](kore-spec.schema.json).
 - **Errores.** Un `type` desconocido o un JSON que no corresponde llega por el canal de errores de intents.
 
+#### Descripciones y restricciones
+
+`@Description` documenta la variante y los campos de intents, objetos anidados y `UiState`. Cada variante
+publica un `inputSchema` JSON Schema 2020-12. Para resolver sus referencias locales, usa ese objeto como raíz
+del esquema. El decodificador generado desactiva `@JsonNames` con `useAlternativeNames = false`. Con la
+configuración estricta del despacho, un alias se rechaza como clave desconocida. Usa el nombre publicado,
+que respeta `@SerialName`.
+
+Los campos de tipo sellado serializable publican un `oneOf` con una opción por variante concreta. Cada opción
+describe un array de dos elementos mediante `prefixItems`. El primero fija el nombre serial con `const`
+y el segundo referencia el objeto de la variante con `$ref`. Por ejemplo, `["texto", {"valor":"hola"}]`. El validador selecciona la
+variante por su nombre serial y añade `/1` al JSON Pointer antes de recorrer el objeto. El polimorfismo abierto
+de interfaces y clases abstractas queda fuera de la validación de variantes. Si KSP ve una subclase con
+restricciones en el código fuente del módulo, emite un aviso. Los tipos sin traducción (por ejemplo, clases
+con serializer propio) se describen por su tipo Kotlin.
+
+`@Min` y `@Max` usan `Long` para conservar la precisión de los enteros con signo, y `@DecimalMin` y
+`@DecimalMax` usan `Double` finito para `Float` y `Double`. Los límites son inclusivos. `@Length` cuenta puntos
+de código Unicode, `@Size` cuenta elementos de listas y sets, y `@NotBlank` busca un carácter fuera de la clase
+explícita de espacios del esquema. Esa clase coincide con `Char.isWhitespace()` y también se usa para
+expandir `\s` y `\S`. Incluye U+0009–U+000D, U+001C–U+0020, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029,
+U+202F, U+205F y U+3000. `@Pattern` busca una coincidencia y KSP comprueba el subconjunto común de
+Kotlin Regex y ECMA-262. Admite clases simples, alternancia, grupos y cuantificadores. Usa `\d`, `\w`, `\s` y sus negaciones fuera
+de las clases de caracteres. Los flags, lookaround,
+referencias a grupos, cuantificadores posesivos y extensiones de motor quedan fuera del subconjunto.
+KSP rechaza repeticiones externas sin cota superior (`*`, `+` y `{n,}`) de grupos con cuantificadores
+internos o alternativas con prefijos que pueden solaparse. La heurística también considera ambiguas las
+alternativas sin prefijo literal, como las que empiezan con una clase de caracteres o un escape.
+`@Pattern` requiere `@Length(max = …)` en el mismo campo para acotar la entrada. Si falla `@Length`
+o `@NotBlank`, Kore omite `@Pattern`. Cada patrón normalizado se publica en el esquema y se compila
+una vez por archivo de despacho generado. KSP emite un error si el tipo de un campo con restricciones
+queda sin resolver.
+
+Dentro de la cola compartida, `dispatch(type, json)` valida el JSON recibido después de decodificar
+y antes de llamar a la acción. Recorre los campos presentes por sus claves JSON, incluidos los objetos
+anidados y los elementos de listas y mapas. Para `@Size`, cuenta los elementos del array recibido,
+incluidos los duplicados de un set. Los campos omitidos toman los valores por defecto del código,
+que se consideran confiables. Un valor nulo permitido por el tipo omite las restricciones. Ante un fallo,
+`UncaughtIntentErrors` recibe una `KoreIntentValidationException` con el tipo y las violaciones, cuyas rutas
+usan JSON Pointer. `exec()` y `execUiIntent` siguen enviando valores Kotlin directamente.
+
 ### La CLI y los tests generados
 
 La CLI se escribe en Go en `cli/`, con el módulo `github.com/gucodero/kore/cli`. Las plantillas embebidas
