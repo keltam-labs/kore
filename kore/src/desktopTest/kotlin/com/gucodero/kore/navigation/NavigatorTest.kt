@@ -7,10 +7,16 @@ import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UncaughtIntentErrors
+import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -45,6 +51,52 @@ class NavigatorTest {
         )
         vm.navigatorForAction("Model", "volver", emptySet(), emptySet()).back()
         assertEquals(NavCommand.Back("Model", "volver", null), vm.navigationCommands.first())
+    }
+
+    @Test
+    fun `al cancelar entre órdenes el siguiente colector recibe solo la pendiente`() = runKoreTest {
+        val vm = Model()
+        val nav = vm.navigatorForAction("Model", "volver", emptySet(), setOf(String::class))
+        nav.back("primera")
+        nav.back("segunda")
+
+        val received = mutableListOf<NavCommand>()
+        launch {
+            vm.navigationCommands.collect {
+                received += it
+                currentCoroutineContext().cancel()
+            }
+        }.join()
+
+        assertEquals(listOf<NavCommand>(NavCommand.Back("Model", "volver", "primera")), received)
+        nav.back("tercera")
+        assertEquals(
+            listOf("segunda", "tercera").map { NavCommand.Back("Model", "volver", it) },
+            vm.navigationCommands.take(2).toList(),
+        )
+    }
+
+    @Test
+    fun `al cancelar justo al recibir el siguiente colector conserva la cabeza de la cola`() = runKoreTest {
+        val vm = Model()
+        val nav = vm.navigatorForAction("Model", "volver", emptySet(), setOf(String::class))
+        val received = mutableListOf<NavCommand>()
+        val collector = launch(StandardTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+            vm.navigationCommands.collect { received += it }
+        }
+
+        // El primer envío despierta al colector suspendido y queda en el dispatcher hasta que ceda el test.
+        nav.back("primera")
+        nav.back("segunda")
+        collector.cancelAndJoin()
+
+        assertEquals(emptyList(), received)
+        assertEquals(
+            listOf("primera", "segunda").map { NavCommand.Back("Model", "volver", it) },
+            vm.navigationCommands.take(2).toList(),
+        )
+        nav.back("tercera")
+        assertEquals(NavCommand.Back("Model", "volver", "tercera"), vm.navigationCommands.first())
     }
 
     @Test

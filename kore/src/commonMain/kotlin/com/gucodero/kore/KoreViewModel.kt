@@ -20,9 +20,13 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.reflect.KClass
@@ -124,10 +128,26 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         DefaultIntentHandler(pendingWork, dispatchers),
     )
 
-    private val navigationChannel = Channel<NavCommand>(Channel.UNLIMITED)
+    private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
+    private val navigationReady = Channel<Unit>(Channel.UNLIMITED, onUndeliveredElement = { signalNavigation() })
 
-    /** Órdenes pendientes de la pantalla. Cada orden se entrega a un solo colector, en orden de emisión. */
-    public val navigationCommands: Flow<NavCommand> = navigationChannel.receiveAsFlow()
+    private fun signalNavigation() {
+        navigationReady.trySend(Unit).getOrThrow()
+    }
+
+    /**
+     * Cada orden se entrega a un solo colector, en orden de emisión. La recepción suspendida solo toma un aviso:
+     * si se cancela, se repone el aviso y la orden sigue en la cabeza de la cola. Con un consumidor síncrono,
+     * retirar la orden y aplicarla ocurren sin suspensión.
+     */
+    public val navigationCommands: Flow<NavCommand> = navigationReady.receiveAsFlow().map {
+        val context = currentCoroutineContext()
+        if (!context.isActive) {
+            signalNavigation()
+            context.ensureActive()
+        }
+        navigationQueue.tryReceive().getOrThrow()
+    }
 
     /** Crea el navegador con el contrato de una acción para el despacho generado. */
     @KoreInternalApi
@@ -137,8 +157,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         navigatesTo: Set<KClass<*>>,
         returnsResult: Set<KClass<*>>,
     ): Navigator = Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
-        // El canal nunca se cierra y guarda las órdenes aunque aún no haya un colector.
-        navigationChannel.trySend(command).getOrThrow()
+        navigationQueue.trySend(command).getOrThrow()
+        signalNavigation()
     }
 
     /**

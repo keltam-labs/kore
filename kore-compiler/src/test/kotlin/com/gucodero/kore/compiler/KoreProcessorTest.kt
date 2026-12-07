@@ -278,6 +278,46 @@ class KoreProcessorTest {
         assertError("La ruta app.f.Route de navigatesTo en la @Action all debe ser @Serializable",
             feature(actions = "@Action(I::class, navigatesTo = [Route::class]) fun all() {}", extra = "class Route"))
 
+    @Test
+    fun `rechaza una ruta privada de archivo`() =
+        assertError(
+            "El tipo app.f.Route de navigatesTo en la @Action all debe ser accesible desde el despacho generado",
+            feature(
+                actions = "@Action(I::class, navigatesTo = [Route::class]) fun all() {}",
+                extra = "@kotlinx.serialization.Serializable private class Route",
+            ),
+        )
+
+    @Test
+    fun `rechaza un resultado privado de archivo`() =
+        assertError(
+            "El tipo app.f.Result de returnsResult en la @Action all debe ser accesible desde el despacho generado",
+            feature(
+                actions = "@Action(I::class, returnsResult = [Result::class]) fun all() {}",
+                extra = "private class Result",
+            ),
+        )
+
+    @Test
+    fun `rechaza una ruta pública dentro de una declaración privada`() =
+        assertError(
+            "El tipo app.f.Routes.Route de navigatesTo en la @Action all debe ser accesible desde el despacho generado",
+            feature(
+                actions = "@Action(I::class, navigatesTo = [Routes.Route::class]) fun all() {}",
+                extra = "private object Routes { @kotlinx.serialization.Serializable class Route }",
+            ),
+        )
+
+    @Test
+    fun `rechaza un resultado público dentro de una declaración protegida`() =
+        assertError(
+            "El tipo app.f.Vm.Results.Result de returnsResult en la @Action all debe ser accesible desde el despacho generado",
+            feature(actions = """
+                protected class Results { class Result }
+                @Action(I::class, returnsResult = [Results.Result::class]) fun all() {}
+            """.trimIndent()),
+        )
+
     private companion object {
         /** Las `@Action` que cubren todo el intent `I` de [feature]. */
         const val FULL_COVERAGE = "@Action(I.A::class, I.B::class) fun ab() {}\n@Action(I.G::class) fun g(intent: I.G) {}"

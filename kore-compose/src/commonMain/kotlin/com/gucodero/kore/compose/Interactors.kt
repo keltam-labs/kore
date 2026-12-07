@@ -52,10 +52,11 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
 
 /**
  * Recibe las órdenes del ViewModel mientras la pantalla está en la composición. Usa un solo [OnNavigation]
- * por pantalla: cada orden se entrega una vez y espera a que [handle] termine con la anterior.
+ * por pantalla: cada orden se aplica una vez y en orden. La espera es cancelable y conserva las órdenes pendientes.
+ * Una vez retirada de la cola, la orden se aplica con [handle] sin suspender.
  */
 @Composable
-public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: suspend (NavCommand) -> Unit): Unit {
+public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
     val viewModel = handler as? KoreViewModel<*, *, *> ?: return
     val latestHandle by rememberUpdatedState(handle)
     LaunchedEffect(viewModel) {

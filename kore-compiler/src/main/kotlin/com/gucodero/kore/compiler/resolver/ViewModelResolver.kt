@@ -7,6 +7,7 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -89,8 +90,8 @@ internal object ViewModelResolver {
         val actionFunctions = declaration.getDeclaredFunctions()
             .filter { it.findAnnotation(KoreNames.ACTION) != null }
             .toList()
-        val routeFiles = mutableListOf<KSFile>()
-        val resolvedActions = actionFunctions.map { function -> resolveAction(function, intentDeclaration, routeFiles, logger) }
+        val navigationFiles = mutableListOf<KSFile>()
+        val resolvedActions = actionFunctions.map { function -> resolveAction(function, intentDeclaration, navigationFiles, logger) }
         if (resolvedActions.any { it == null }) valid = false
         val actions = resolvedActions.filterNotNull().flatten()
 
@@ -130,7 +131,7 @@ internal object ViewModelResolver {
             ),
             declaration = declaration,
             mviTypes = koreViewModel.arguments.map { it.type?.resolve() },
-            files = (listOfNotNull(declaration.containingFile) + intentFiles + routeFiles).distinct(),
+            files = (listOfNotNull(declaration.containingFile) + intentFiles + navigationFiles).distinct(),
         )
     }
 
@@ -149,7 +150,7 @@ internal object ViewModelResolver {
     private fun resolveAction(
         function: KSFunctionDeclaration,
         intentDeclaration: KSClassDeclaration,
-        routeFiles: MutableList<KSFile>,
+        navigationFiles: MutableList<KSFile>,
         logger: TrackingLogger,
     ): List<Pair<ActionSpec, KSFunctionDeclaration>>? {
         val name = function.simpleName.asString()
@@ -218,17 +219,29 @@ internal object ViewModelResolver {
 
         val annotation = checkNotNull(function.findAnnotation(KoreNames.ACTION))
         val routes = annotation.classArguments("navigatesTo")
+        val results = annotation.classArguments("returnsResult")
+        for ((argument, classes) in listOf("navigatesTo" to routes, "returnsResult" to results)) {
+            for (type in classes) {
+                if (generateSequence<KSDeclaration>(type) { it.parentDeclaration }.any { !it.isVisibleInModule() }) {
+                    logger.error(
+                        "El tipo ${type.displayName()} de $argument en la @Action $name debe ser accesible desde el despacho generado",
+                        annotation,
+                    )
+                    valid = false
+                }
+                type.containingFile?.let { navigationFiles += it }
+            }
+        }
         routes.forEach { route ->
             if (route.findAnnotation("kotlinx.serialization.Serializable") == null) {
                 logger.error("La ruta ${route.displayName()} de navigatesTo en la @Action $name debe ser @Serializable", function)
                 valid = false
             }
-            route.containingFile?.let { routeFiles += it }
         }
         if (!valid) return null
         val description = (annotation.argument("description") as? String).orEmpty()
         val navigatesTo = routes.map { NavigationRouteSpec(it.toClassName(), it.serialName() ?: it.displayName()) }
-        val returnsResult = annotation.classArguments("returnsResult").map { it.toClassName() }
+        val returnsResult = results.map { it.toClassName() }
         return actionIntents.map { actionIntent ->
             ActionSpec(
                 intent = actionIntent.toClassName(),
