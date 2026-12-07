@@ -153,11 +153,12 @@ func findProject(dir string) (string, config, error) {
 }
 
 type report struct {
-	Created  []string `json:"created"`
-	Modified []string `json:"modified"`
-	Next     []string `json:"next"`
-	Version  string   `json:"version,omitempty"`
-	Help     string   `json:"help,omitempty"`
+	RollbackSkipped []string `json:"-"`
+	Created         []string `json:"created"`
+	Modified        []string `json:"modified"`
+	Next            []string `json:"next"`
+	Version         string   `json:"version,omitempty"`
+	Help            string   `json:"help,omitempty"`
 }
 
 func run(args []string, cwd string, stdout, stderr io.Writer) int {
@@ -170,8 +171,9 @@ func run(args []string, cwd string, stdout, stderr io.Writer) int {
 	if err != nil {
 		if machine {
 			json.NewEncoder(stderr).Encode(struct {
-				Error string `json:"error"`
-			}{err.Error()})
+				Error           string   `json:"error"`
+				RollbackSkipped []string `json:"rollbackSkipped,omitempty"`
+			}{err.Error(), result.RollbackSkipped})
 		} else {
 			fmt.Fprintln(stderr, "Error:", err)
 		}
@@ -236,7 +238,7 @@ func execute(o options, cwd string) (report, error) {
 	}
 	r.Next = g.next
 	if !o.has("dry-run") {
-		err = g.plan.write()
+		err = g.plan.write(&r)
 	}
 	return r, err
 }

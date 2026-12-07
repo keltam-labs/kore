@@ -134,7 +134,7 @@ func initProject(o options, cwd string) (generator, error) {
 	m.Package = m.BasePackage + ".core.network"
 	g.module("core/network", "network", m)
 	g.kotlin("core/network", "commonMain", "Network", "network", m)
-	g.feature("notes", false)
+	g.feature("notes")
 	g.repository(g.model("notes", "data", "Notes"))
 	g.insert("features/notes/ui/build.gradle.kts", "// kore:test-dependencies", `implementation(project(":features:notes:fixture"))`)
 	example := g.model("notes", "domain", "AddNote")
@@ -218,7 +218,10 @@ func newComponent(o options, cwd string) (generator, error) {
 		g.next = append([]string{"cd " + shellQuote(root)}, g.next...)
 	}
 	if kind == "feature" {
-		g.feature(feature, o.has("force"))
+		if err := g.checkNewFeature(feature); err != nil {
+			return g, err
+		}
+		g.feature(feature)
 		return g, g.err
 	}
 	for _, layer := range []string{"domain", "data", "ui"} {
@@ -267,7 +270,37 @@ func (g *generator) module(dir, layer string, m model) {
 	}
 }
 
-func (g *generator) feature(name string, force bool) {
+func (g *generator) checkNewFeature(name string) error {
+	dir := "features/" + name
+	if _, err := os.Lstat(filepath.Join(g.root, dir)); err == nil {
+		return fmt.Errorf("la feature %q ya existe en %s", name, dir)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("no se pudo revisar %s: %w", dir, err)
+	}
+
+	m := g.model(name, "ui", "")
+	module := regexp.MustCompile(`"` + regexp.QuoteMeta(":features:"+name) + `[":]`)
+	navigation := regexp.MustCompile(regexp.QuoteMeta(m.FeaturePackage) + `\.|\b` + regexp.QuoteMeta(m.Function) + `\s*\(`)
+	for _, registration := range []struct {
+		path    string
+		pattern *regexp.Regexp
+	}{
+		{settings, module},
+		{app + "/build.gradle.kts", module},
+		{source(app, "commonMain", g.cfg.BasePackage) + "/App.kt", navigation},
+	} {
+		body, err := os.ReadFile(filepath.Join(g.root, registration.path))
+		if err != nil {
+			return fmt.Errorf("no se pudo revisar %s: %w", registration.path, err)
+		}
+		if registration.pattern.Match(body) {
+			return fmt.Errorf("la feature %q ya está registrada en %s", name, registration.path)
+		}
+	}
+	return nil
+}
+
+func (g *generator) feature(name string) {
 	dir := "features/" + name
 	for _, layer := range []string{"domain", "data", "ui"} {
 		g.module(dir+"/"+layer, layer, g.model(name, layer, ""))
@@ -276,19 +309,6 @@ func (g *generator) feature(name string, force bool) {
 	g.kotlin(dir+"/ui", "commonMain", "Navigation", "navigation", m)
 	id := ":features:" + name + ":"
 	g.insert(settings, "// kore:features", fmt.Sprintf("include(%q, %q, %q)", id+"domain", id+"data", id+"ui"))
-	if _, changed := g.changes[settings]; force && !changed && g.err == nil {
-		// Una feature registrada puede tener pantallas, APIs y fakes agregados
-		// después de su creación. Conserva su configuración al reparar un archivo.
-		for file := range g.changes {
-			if !strings.HasPrefix(file, dir+"/") {
-				continue
-			}
-			info, err := os.Lstat(filepath.Join(g.root, file))
-			if err == nil && info.Mode().IsRegular() {
-				delete(g.changes, file)
-			}
-		}
-	}
 	g.insert(app+"/build.gradle.kts", "// kore:features", fmt.Sprintf("implementation(project(%q))\nimplementation(project(%q))\nimplementation(project(%q))", id+"domain", id+"data", id+"ui"))
 	appSource := source(app, "commonMain", g.cfg.BasePackage) + "/App.kt"
 	g.insert(appSource, "// kore:imports", "import "+m.Package+"."+m.Function)

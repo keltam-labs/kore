@@ -22,8 +22,11 @@ kore new test perfil DetalleViewModel --force
 `--dry-run` muestra el plan. `--json` devuelve `created`, `modified` y `next`, y envía los errores
 a stderr como `{"error":"…"}`. `--force` autoriza reemplazar archivos generados, así que revisa el
 plan antes de usarlo en archivos que ya editaste. `kore new` localiza el proyecto desde cualquier
-subdirectorio mediante `kore.json`. Al repetir `new feature --force` para una feature registrada,
-Kore conserva sus archivos existentes y repone los que falten.
+subdirectorio mediante `kore.json`. `new feature` exige un nombre que todavía no tenga directorio
+ni registros en el proyecto, incluso con `--force`.
+
+Si falla una escritura y Kore detecta cambios ajenos al intentar revertirla, el error enumera las
+rutas que dejó intactas. Con `--json`, también aparecen en la lista `rollbackSkipped`.
 
 `new test` regenera el test de un componente generado. Para una clase propia con una anotación
 compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
@@ -247,7 +248,7 @@ func (p *plan) prepare(force bool, r *report) error {
 	return nil
 }
 
-func (p *plan) write() (err error) {
+func (p *plan) write(r *report) (err error) {
 	var dirs, written []string
 	staged := make(map[string]string)
 	defer func() {
@@ -257,16 +258,7 @@ func (p *plan) write() (err error) {
 		if err == nil {
 			return
 		}
-		for i := len(written) - 1; i >= 0; i-- {
-			path := written[i]
-			entry := p.changes[path]
-			absolute := filepath.Join(p.root, path)
-			if entry.exists {
-				err = errors.Join(err, os.WriteFile(absolute, entry.old, entry.oldMode), os.Chmod(absolute, entry.oldMode))
-			} else {
-				err = errors.Join(err, os.Remove(absolute))
-			}
-		}
+		err = errors.Join(err, p.rollback(written, r))
 		for i := len(dirs) - 1; i >= 0; i-- {
 			os.Remove(dirs[i])
 		}
@@ -305,6 +297,46 @@ func (p *plan) write() (err error) {
 		written = append(written, path)
 	}
 	return nil
+}
+
+func (p *plan) rollback(written []string, r *report) error {
+	var err error
+	for i := len(written) - 1; i >= 0; i-- {
+		path := written[i]
+		entry := p.changes[path]
+		absolute := filepath.Join(p.root, path)
+		if checkErr := checkParents(filepath.Dir(absolute)); checkErr != nil {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, checkErr))
+			continue
+		}
+		info, statErr := os.Lstat(absolute)
+		if statErr != nil || !info.Mode().IsRegular() {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			err = errors.Join(err, fmt.Errorf("no se revirtió %s: ya no es un archivo regular accesible", path))
+			continue
+		}
+		current, readErr := os.ReadFile(absolute)
+		if readErr != nil || sha256.Sum256(current) != sha256.Sum256(entry.data) {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			if readErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, readErr))
+			} else {
+				err = errors.Join(err, fmt.Errorf("no se revirtió %s: su contenido cambió después de la escritura", path))
+			}
+			continue
+		}
+		if entry.exists {
+			if writeErr := os.WriteFile(absolute, entry.old, entry.oldMode); writeErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se pudo restaurar %s: %w", path, writeErr))
+			} else if chmodErr := os.Chmod(absolute, entry.oldMode); chmodErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se pudieron restaurar los permisos de %s: %w", path, chmodErr))
+			}
+		} else if removeErr := os.Remove(absolute); removeErr != nil {
+			err = errors.Join(err, fmt.Errorf("no se pudo eliminar %s: %w", path, removeErr))
+		}
+	}
+	return err
 }
 
 func makeDirs(dir string, created *[]string) error {

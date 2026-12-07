@@ -24,7 +24,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # La CLI genera otro proyecto y su primer build descarga el wrapper y compila también para Web.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -68,6 +69,39 @@ jobs:
             fallo=1
           fi
           exit "$fallo"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache: false
+      - name: Revisar y probar la CLI
+        working-directory: cli
+        run: |
+          go vet ./...
+          go test ./...
+      # El proyecto generado resuelve Kore desde ~/.m2 y usa su propio wrapper de Gradle.
+      - name: Compilar el proyecto generado por la CLI
+        shell: bash
+        run: |
+          version=$(sed -n 's/^kore\.version=//p' gradle.properties)
+          if [[ -z "$version" ]]; then
+            echo "::error::No encontré kore.version en gradle.properties"
+            exit 1
+          fi
+          temporal=$(mktemp -d)
+          kore="$temporal/kore"
+          (cd cli && go build -o "$kore" .)
+          cd "$temporal"
+          "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
+          cd Notas
+          "$kore" new feature perfil
+          "$kore" new screen perfil Detalle
+          "$kore" new usecase perfil Guardar --params --result
+          "$kore" new repository perfil Perfil
+          "$kore" new datasource perfil Cache --local
+          "$kore" new datasource perfil Perfil --remote
+          "$kore" new api perfil Perfil
+          "$kore" new test perfil DetalleViewModel --force
+          ./gradlew build -Pkore.ios=false --console=plain
       # Un fallo propio del runner (navegador headless, simulador de iOS) solo deja la consola: los reportes HTML y
       # los XML de los tests quedan como artefacto. El nombre lleva el job para que no choquen.
       - name: Subir los reportes de tests

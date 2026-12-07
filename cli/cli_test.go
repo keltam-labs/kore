@@ -235,27 +235,95 @@ func TestDryRunAndVersion(t *testing.T) {
 	}
 }
 
+func TestNewFeatureRejectsExistingDirectoryOrRegistration(t *testing.T) {
+	const dir = "features/perfil"
+	for _, tc := range []struct {
+		name, file, registration string
+	}{
+		{"directorio vacío", "", ""},
+		{"settings", settings, `include(":features:perfil:domain")`},
+		{"dependencia en app", app + "/build.gradle.kts", `implementation(project(":features:perfil:ui"))`},
+		{"import en app", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
+			"import com.ejemplo.notas.features.perfil.ui.perfilDestinations"},
+		{"destino en app", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
+			"perfilDestinations (nav)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			want := "ya existe en " + dir
+			if tc.file == "" {
+				if err := os.Mkdir(filepath.Join(root, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				put(t, root, tc.file, string(read(t, root, tc.file))+"\n"+tc.registration+"\n")
+				want = "ya está registrada en " + tc.file
+			}
+			before := snapshot(t, root, pathsIn(t, root))
+			failCommand(t, root, want, "new", "feature", "perfil")
+			failCommand(t, root, want, "new", "feature", "perfil", "--force")
+			if got := snapshot(t, root, pathsIn(t, root)); got != before {
+				t.Fatal("se escribió pese a la feature existente")
+			}
+			if tc.file != "" {
+				if _, err := os.Lstat(filepath.Join(root, dir)); !os.IsNotExist(err) {
+					t.Fatalf("se esperaba que %s siguiera sin existir: %v", dir, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRollbackPreservesExternalEdits(t *testing.T) {
+	root := tempProject(t)
+	p := makePlan(root)
+	written := []string{"editado.kt", "nuevo.kt", "intacto.kt", "nuevo-intacto.kt"}
+	for _, path := range written {
+		p.add(path, []byte("generado"), 0644)
+	}
+	for _, path := range []string{"editado.kt", "intacto.kt"} {
+		put(t, root, path, "original")
+	}
+	var r report
+	if err := p.prepare(true, &r); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.write(&r); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"editado.kt", "nuevo.kt"} {
+		put(t, root, path, "edición ajena")
+	}
+	err := p.rollback(written, &r)
+	if err == nil || !strings.Contains(err.Error(), "editado.kt") || !strings.Contains(err.Error(), "nuevo.kt") {
+		t.Fatalf("error de rollback: %v", err)
+	}
+	if !slices.Equal(r.RollbackSkipped, []string{"nuevo.kt", "editado.kt"}) {
+		t.Fatalf("rutas omitidas: %v", r.RollbackSkipped)
+	}
+	for _, path := range []string{"editado.kt", "nuevo.kt"} {
+		if got := string(read(t, root, path)); got != "edición ajena" {
+			t.Errorf("%s perdió la edición ajena: %q", path, got)
+		}
+	}
+	if got := string(read(t, root, "intacto.kt")); got != "original" {
+		t.Errorf("no se restauró el contenido original: %q", got)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "nuevo-intacto.kt")); !os.IsNotExist(err) {
+		t.Errorf("no se eliminó el archivo nuevo intacto: %v", err)
+	}
+}
+
 func TestCollisionsAndMarkers(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	featurePath := "features/perfil/ui/build.gradle.kts"
-	put(t, root, featurePath, "// archivo del usuario\n")
-	args := []string{"new", "feature", "perfil"}
-	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "--force", args...)
-	if got := snapshot(t, root, pathsIn(t, root)); got != before {
-		t.Fatal("se escribió pese a la colisión")
-	}
-	invoke(t, root, append(args, "--force")...)
-	invoke(t, root, append(args, "--force")...)
-	if count := strings.Count(string(read(t, root, settings)), `include(":features:perfil:domain"`); count != 1 {
-		t.Fatalf("se esperaban includes únicos, hay %d", count)
-	}
+	invoke(t, root, "new", "feature", "perfil")
 
 	nav := "features/perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/ui/Navigation.kt"
 	data := string(read(t, root, nav))
 	put(t, root, nav, strings.ReplaceAll(data, "// kore:destinations", "// destinos"))
-	before = snapshot(t, root, pathsIn(t, root))
+	before := snapshot(t, root, pathsIn(t, root))
 	failCommand(t, root, "// kore:destinations", "new", "screen", "perfil", "Detalle", "--force")
 	if got := snapshot(t, root, pathsIn(t, root)); got != before {
 		t.Fatal("se escribió pese al marcador ausente")
@@ -267,10 +335,7 @@ func TestCollisionsAndMarkers(t *testing.T) {
 	if got := snapshot(t, root, pathsIn(t, root)); got != before {
 		t.Fatal("se escribió pese a la pantalla existente")
 	}
-	invoke(t, root, "new", "feature", "perfil", "--force")
-	if got := snapshot(t, root, pathsIn(t, root)); got != before {
-		t.Fatal("se perdieron registros de la feature")
-	}
+	invoke(t, root, "new", "screen", "perfil", "Detalle", "--force")
 }
 
 func TestInvalidArguments(t *testing.T) {
