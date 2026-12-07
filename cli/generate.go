@@ -1,4 +1,4 @@
-package main
+package kore
 
 import (
 	"encoding/json"

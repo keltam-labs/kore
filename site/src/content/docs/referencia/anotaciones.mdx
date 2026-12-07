@@ -8,12 +8,14 @@ adicionales, como exigir que una clase sea concreta o que una función sea de pr
 
 ## Runtime y registro en Koin
 
-Estas anotaciones se importan desde `com.gucodero.kore`.
+Estas anotaciones se importan desde `com.gucodero.kore`. `kore-annotations` contiene las de capa,
+registro en Koin y campos del Kore spec. El artefacto `kore` lo expone como dependencia de API
+y contiene `@KoreModel`, `@Action` y el runtime MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. |
-| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. |
+| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. `description` explica el ViewModel en el spec. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. |
 | `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
 | `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
 | `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
@@ -24,6 +26,20 @@ Estas anotaciones se importan desde `com.gucodero.kore`.
 | `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. |
 | `@KoreModuleHint` | `CLASS` | `BINARY` | Identifica una pista generada para el descubrimiento entre módulos. |
 | `@KoreInternalApi` | `CLASS`, `FUNCTION`, `PROPERTY` | `BINARY` | Marca API interna con opt-in, como `bindKoreIntents`. |
+
+## Campos del Kore spec
+
+| Anotación | Target | Retención | Para qué se usa |
+|---|---|---|---|
+| `@Description` | `CLASS`, `PROPERTY` | `BINARY` | Describe variantes y campos de intents y propiedades del estado. |
+| `@Min`, `@Max` | `PROPERTY` | `BINARY` | Límites inclusivos para enteros con signo. |
+| `@DecimalMin`, `@DecimalMax` | `PROPERTY` | `BINARY` | Límites inclusivos y finitos para `Float` y `Double`. |
+| `@Length` | `PROPERTY` | `BINARY` | Longitud de un `String` en puntos de código Unicode. |
+| `@Size` | `PROPERTY` | `BINARY` | Cantidad de elementos de una lista o set. |
+| `@Pattern` | `PROPERTY` | `BINARY` | Busca una coincidencia en un `String` y requiere `@Length(max = …)`. |
+| `@NotBlank` | `PROPERTY` | `BINARY` | Exige al menos un carácter que no sea un espacio. |
+
+Consulta el [Kore spec](/kore/referencia/kore-spec/) para ver cómo se publican y validan.
 
 ## Ktorfit
 

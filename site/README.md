@@ -24,7 +24,7 @@ en desarrollo. El build de producción la excluye.
 | `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
 | `npm run diagnostics` | Regenera el catálogo a partir de la sección «Errores» de [doc/procesador.md](../doc/procesador.md). |
 | `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de la documentación. |
-| `npm test` | Prueba la búsqueda del catálogo con mensajes del procesador. |
+| `npm test` | Construye el sitio y prueba la búsqueda del catálogo y los índices `llms.txt` y `llms-full.txt`. |
 | `npm run preview` | Sirve el build de producción en local, bajo `/kore/`. |
 
 Versiona `package-lock.json` al generarlo o actualizar dependencias. Con el lockfile presente, usa `npm ci`

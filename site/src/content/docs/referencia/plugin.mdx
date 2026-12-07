@@ -3,7 +3,7 @@ title: Plugin de Gradle
 description: 'Configura la extensión kore y consulta las dependencias y argumentos que añade el plugin.'
 ---
 
-Aplica `com.gucodero.kore` en módulos Kotlin JVM, Kotlin Multiplatform o apps Android con Kotlin integrado de AGP 9. Declara antes una versión
+Usa Gradle 9.6.0 o posterior. Aplica `com.gucodero.kore` en módulos Kotlin JVM, Kotlin Multiplatform o apps Android con Kotlin integrado de AGP 9. Declara antes una versión
 compatible de `com.google.devtools.ksp`, directamente o con `apply false` para que Kore lo pueda aplicar.
 
 ```kotlin
@@ -26,11 +26,42 @@ kore {
 | `exclude(vararg ids)` | Acumula ids únicos que se excluyen del descubrimiento. | `kore.exclude` con los ids separados por comas, o una cadena vacía. |
 | Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
+## Capas y comprobación de módulos
+
+Kore infiere la feature y la capa de `:features:<nombre>:domain`, `:features:<nombre>:data`,
+`:features:<nombre>:ui` y `:features:<nombre>:fixture`. También reconoce `:apps:<nombre>` como
+`App`, `:core:<nombre>` como `Core` y `:navigation:<nombre>` como `Navigation`.
+
+```kotlin
+import com.gucodero.kore.gradle.KoreLayer
+import com.gucodero.kore.gradle.KoreModuleCheck
+
+kore {
+    layer(KoreLayer.Ui)
+    feature("notes")
+    moduleCheck = KoreModuleCheck.Warn
+}
+```
+
+`app()` establece la capa `App` y tiene precedencia sobre `layer()` y la ruta.
+`layer()` y `feature()` prevalecen sobre sus valores inferidos de la ruta.
+Si la ruta no identifica la capa, acompaña `feature()` de `layer()` o `app()`.
+
+En `Domain`, el plugin agrega `kore-annotations` y `koin-core`. Las demás capas reciben `kore`.
+Si la capa `Ui` o `App` está en la ruta o se declara con `layer()`, Kore incluye `kore-compose`
+para la integración con Compose. Las plantillas de la [CLI](/kore/referencia/cli/) configuran
+el plugin de serialización de Kotlin donde lo requieren los intents y las rutas.
+
+Para módulos con capa, `check` ejecuta `koreCheckModules`, que revisa las dependencias de proyecto
+y escribe `build/reports/kore/modules.txt`. `moduleCheck` admite `Strict` (falla ante infracciones,
+por defecto), `Warn` (avisa) y `Off` (omite la validación). Puedes ejecutar la tarea directamente.
+Consulta el [grafo permitido](/kore/guias/organizacion/#dependencias-de-proyecto).
+
 ## Dependencias y tareas
 
 | Configuración | Kotlin JVM y app Android | Kotlin Multiplatform |
 |---|---|---|
-| `kore` y las integraciones opcionales de runtime | `implementation` | `commonMainImplementation` |
+| Runtime o anotaciones según la capa e integraciones opcionales | `implementation` | `commonMainImplementation` |
 | `kore-compiler` y, con `ktorfit()`, `ktorfit-ksp` | `ksp` | `kspCommonMainMetadata` |
 | `kore-test` con `testing()` | `testImplementation` | `commonTestImplementation` |
 

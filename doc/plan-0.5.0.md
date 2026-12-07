@@ -249,7 +249,8 @@ con Maestro queda para después de la 0.5.0 (D9), para mantener los E2E fuera de
 ### 3. CLI y plantillas
 
 - **Entregable.** Comandos de la CLI, plantillas embebidas con tests, job de integración y
-  configuración de GoReleaser para darwin, linux y windows, además de la instalación con `go install`.
+  un `go build` por plataforma (darwin, linux y windows, en amd64 y arm64), además de la
+  instalación con `go install`.
 - **Tests.** `go test ./...` en `cli/` con archivos golden para `init` y cada generador. Cubrir
   `--web`, simulación, salida JSON, ejecución por flags y colisiones sin escrituras parciales. En CI,
   correr `kore init` seguido de `./gradlew build` en el proyecto generado. Compilar y ejecutar los
@@ -262,7 +263,7 @@ con Maestro queda para después de la 0.5.0 (D9), para mantener los E2E fuera de
 
 - **Entregable.** El sitio explica la organización del proyecto, los comandos y el Kore spec. El
   proyecto generado lleva un `AGENTS.md` con la estructura y los comandos. El sitio publica
-  `llms.txt` y se prepara la release 0.5.0.
+  `llms.txt` y `llms-full.txt`. El workflow adjunta los binarios al release y publica el tag del módulo Go.
 - **Tests.** Verificar los ejemplos sobre un proyecto recién generado, cotejar las opciones
   documentadas con la ayuda de la CLI, validar el JSON de ejemplo definitivo contra el esquema y
   comprobar que el sitio generado entrega `llms.txt`. Ejecutar los checks de release, incluida la
