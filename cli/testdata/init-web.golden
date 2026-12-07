@@ -594,7 +594,7 @@ kotlin {
             implementation(libs.ktor.client.cio)
         }
         if (iosEnabled) {
-            getByName("iosMain").dependencies {
+            iosMain.dependencies {
                 implementation(libs.ktor.client.darwin)
             }
         }
