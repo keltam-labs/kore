@@ -9,16 +9,13 @@ El comentario inicial identifica si el archivo lo generó el procesador KSP o el
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
 | `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
-| `KoreModules.kt`, en la app sin `@Kore` | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
+| `KoreModules.kt`, en la app | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 | `KoreStart.kt`, en la app con el plugin | `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication`. | Público, en el paquete configurado en Gradle. |
-| `AppKoreKoin.kt`, en la app con `@Kore` | `val AppKore.koinModules: List<Module>`: el módulo de la app seguido de las entradas explícitas o, si la lista está vacía, de los módulos descubiertos | En el paquete y con la visibilidad de la clase `@Kore`. |
-| `NotesKoreKoin.kt`, en una feature con `@KoreModule` | `val NotesKore.koinModule: Module`, que devuelve la misma instancia que el `object` de la pista | Público, en el paquete de la entrada. |
-| `NotesKoreManifest.kt`, en una feature con `@KoreModule` | `class NotesKoreManifest` con `@KoreManifest` y, si declara APIs o instancias, `@KtorfitManifest` | Público, en el paquete de la entrada. |
 
 La tarea `generateKoreStart` del plugin escribe `build/generated/kore/start/kotlin/<paquete>/KoreStart.kt`.
 Las muestras de `KoreModules.kt` del tutorial vienen de KSP. En Java y en Swift con un framework Kotlin/Native
 importado mediante Objective-C, llama a `KoreStartKt.startKore()`. Con KSP configurado a mano, las funciones
-generadas siguen en `KoreModulesKt`.
+generadas se declaran en `KoreModulesKt`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
@@ -27,12 +24,11 @@ arranque falla con `allowOverride(false)`. Para reemplazar una definición de Ko
 `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 La sobrecarga sin argumentos se emite por separado para poder llamarla desde Swift, que no recibe los valores por defecto
-de Kotlin. Las apps con `@Kore`, incluida la lista explícita obsoleta, conservan la extensión
-`AppKore.koinModules` como API de arranque.
+de Kotlin.
 
 El nombre de la pista conserva los alfanuméricos ASCII del id, escribe `_` como `__`, `:` como `_c` y cada
 otra unidad UTF-16 como `_x` seguido de cuatro dígitos hexadecimales. Por ejemplo, `:feature:notes` genera
-`KoreModule__cfeature_cnotes`. Si el módulo carece de declaraciones de Kore, entrada anotada, id y marca de app,
+`KoreModule__cfeature_cnotes`. Si el módulo carece de declaraciones de Kore, id y marca de app,
 el procesador termina sin generar archivos.
 
 El módulo de Koin tiene, en este orden:
@@ -46,7 +42,7 @@ El módulo de Koin tiene, en este orden:
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
 - **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
 - **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
-- **Cada `@UseCase`** como `factory { AddNoteUC(repository = get(), lock = get()) }`.
+- **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo.
 
@@ -62,7 +58,7 @@ single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
 
 Los constructores y las funciones registradas reciben sus argumentos por nombre. Kore emite `get()` o
 `getOrNull()` según si el parámetro admite null. Con `@Named("x")` de Kore, emite `get(named("x"))` o
-`getOrNull(named("x"))`. Por compatibilidad, lee la primera anotación de nombre corto `Named`, toma su argumento
+`getOrNull(named("x"))`. Kore también reconoce la primera anotación de nombre corto `Named`, toma su argumento
 `value` o el primero disponible y usa el valor si es un texto que contiene algún carácter distinto de un espacio
 en blanco. Los parámetros con valor por defecto se omiten. Las funciones se llaman por su nombre y deben carecer
 de sobrecargas de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
@@ -81,22 +77,14 @@ classpath de compilación. El módulo generado usa `includes(…)` con sus módu
 - `provided` enumera las instancias de Ktorfit declaradas; `providedBy` conserva sus ids de origen.
 - `requiredBy` y `required` enumeran las APIs que necesitan una instancia que su módulo no declara y el nombre de
   esa instancia. `requiredFrom` conserva el id del módulo que declara cada API. `""` indica la instancia por defecto.
-- `featureEntry` guarda el nombre calificado de la clase `@KoreModule` si existe.
 
 La app valida sus registros de Ktorfit junto con los de todo lo que carga, incluidas las dependencias indirectas.
 Cada API debe encontrar su instancia y solo puede haber una por nombre y una por defecto. Los registros de Ktorfit
 que llegan en varias pistas se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
 validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
 
-Con `@Kore(modules = …)`, la app valida las pistas de esas entradas y sus inclusiones. Para una feature compilada
-sin pista con una versión anterior, busca su clase `<Entrada>Manifest` con `@KoreManifest` y lee, si existe, el
-`@KtorfitManifest` con `provided`, `requiredBy` y `required`. En este modo la pista de la app describe solo su
-módulo de Koin, sin las entradas de su lista.
-
-
 En la demo Desktop, la ruta `:samples:desktop:feature:notes` produce
 `KoreModule__csamples_cdesktop_cfeature_cnotes.kt`. La app genera su propia pista y
 `KoreModules.kt` en `com.gucodero.kore.sample.app`.
 
-Sigue el arranque en [Multimódulo y plugin](/kore/guias/multimodulo/) o consulta
-[Migrar desde las entradas anotadas](/kore/guias/migracion/).
+Sigue el arranque en [Multimódulo y plugin](/kore/guias/multimodulo/).

@@ -1,8 +1,7 @@
 # Usar Kore
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
-registro en Koin, las capas y las APIs de Ktorfit. Cada paso tiene su ejemplo en la app de
-[`samples/desktop`](../samples/desktop/README.md), que compila y corre en el CI. La configuración de Gradle está en
+registro en Koin, las capas y las APIs de Ktorfit. La configuración de Gradle está en
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
@@ -95,8 +94,8 @@ class NotesViewModel(
   reemplazan sin cerrarse con `enableOrReplace()` y se cierran con `disableUiSubstate<T>()`. Un substate que solo
   refleja el estado se declara una vez en el `init` con `deriveUiSubstate(T::class) { state -> … }`: está abierto
   mientras la función devuelve un valor.
-- **Los intents se atienden de a uno**, en orden. Un error que se escapa de una `@Action` no tumba la app: va a
-  `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.md#usarlo)).
+- **Los intents empiezan en orden y pueden ejecutarse a la vez.** Kore lanza una corrutina por intent. Un error
+  que se escapa de una `@Action` va a `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.md#usarlo)).
 
 Para dos casos especiales, `kore` trae dos ayudas más:
 
@@ -147,7 +146,7 @@ fun NotesScreen(onOpenAbout: () -> Unit) = Stateful<NotesViewModel> {
   componentes visuales: el contenido lo pone la app.
 - **Los substates globales** se dibujan una sola vez, en la raíz: `GlobalUiSubstate(substates = { … }) { … }`. Cada
   ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
-  dibuja con el suyo. En el ejemplo, el aviso de nota repetida.
+  dibuja con el suyo.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
   `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen(…) }`. El estado sale
   de la preview y cada intent hace lo que la preview declara para su clase.
@@ -166,13 +165,10 @@ Llama a la sobrecarga sin argumentos si solo necesitas los módulos generados.
 
 ```kotlin
 fun main() {
-    startKore { modules(serverModule(FakeServer())) }
+    startKore()
     application { Window(onCloseRequest = ::exitApplication) { App() } }
 }
 ```
-
-En el ejemplo, `serverModule` aporta el motor de `FakeServer`, que el arranque y el test configuran con distinta
-latencia. Kore genera el registro del repositorio y del `HttpClient`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
@@ -182,9 +178,8 @@ arranque falla con `allowOverride(false)`. Para reemplazar una definición de Ko
 
 ### Android
 
-Kore no arranca automáticamente: en Android también se llama a `startKore()` en `Application.onCreate`,
-y `startKoin { modules(koreModules) }` sigue funcionando. Para pasar el contexto de Android, agrega
-`io.insert-koin:koin-android`:
+En Android llama a `startKore()` en `Application.onCreate`. Para pasar el contexto de Android, agrega
+`io.insert-koin:koin-android` y usa `androidContext`.
 
 ```kotlin
 import android.app.Application
@@ -204,68 +199,43 @@ class App : Application() {
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
    Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
-   En la demo de Compose Desktop se declara explícitamente.
-3. Importa `startKore` desde el paquete generado y llama a `startKore()`.
+3. Si la app usa Ktorfit, registra el motor HTTP junto al cliente en el módulo de red, como en
+   [Las APIs de Ktorfit](#6-las-apis-de-ktorfit).
+4. Importa `startKore` desde el paquete generado y llama a `startKore()`.
    El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
    de Gradle, en ese orden.
 
-Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. En la
-[demo de escritorio](../samples/desktop/README.md), la app depende de notas y de «Acerca de», y las dos features
-dependen de la red con `implementation`. Las features incluyen el módulo de red y la app lo carga con ellas.
+Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. Si dos
+features dependen de la red con `implementation`, las dos incluyen el módulo de red y la app lo carga con ellas.
 Koin carga una sola vez el mismo módulo aunque llegue por los dos caminos.
+
+La [demo de escritorio](../samples/desktop/README.md) usa un motor HTTP simulado en memoria que registra con `serverModule`.
 
 Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
 el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
 módulo, excluye también esa pista o recompila el módulo que la publica sin esa inclusión. La exclusión se aplica
 al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de Gradle siguen en el classpath.
 
-#### Migrar desde las entradas anotadas
-
-- Aplica el plugin en todos los módulos que aportan registros y quita la configuración de KSP y las dependencias
-  de Kore que ahora agrega el plugin. Conserva las dependencias Gradle entre los módulos.
-- Quita las clases con `@KoreModule` y la lista de `@Kore(modules = …)`. Con `@Kore` sin lista, Kore descubre los
-  módulos y conserva `AppKore().koinModules`. Para completar la migración a la app sin anotaciones, quita también `@Kore`,
-  marca la app con `app()` e importa la función generada.
-- Migra las features junto con la app. Mientras la app tenga una lista explícita, las entradas de esa lista
-  siguen siendo necesarias. Al pasar al descubrimiento, recompila con Kore 0.3.0 los módulos que quieras cargar
-  para que publiquen sus pistas.
-
 ## 5. Las capas
 
 El ViewModel pide un caso de uso cuando una operación tiene reglas o coordina varios pasos. Para una lectura o una
-escritura directa, puede pedir la interfaz del repositorio. En el ejemplo, `NotesViewModel` agrega con `AddNoteUC` y
+escritura directa, puede pedir la interfaz del repositorio. En este ejemplo simplificado, `NotesViewModel` agrega con `AddNoteUC` y
 lee y borra con `NotesRepository`. Kore comprueba las declaraciones y sus nombres. La dirección de las dependencias
 entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
 
 ### El dominio
 
 `@UseCase` marca una operación del dominio y Kore la registra como `factory { }`, con una instancia nueva por
-petición. En el ejemplo, agregar una nota combina una consulta y un alta bajo el mismo cerrojo:
+petición. Aquí limpia el texto y delega el alta en el repositorio.
 
 ```kotlin
-@Single
-class NoteAddLock {
-    internal val mutex = Mutex()
-}
-
 @UseCase
-class AddNoteUC(private val repository: NotesRepository, private val lock: NoteAddLock) {
-    suspend operator fun invoke(params: AddNoteParams): AddNoteResult = lock.mutex.withLock {
-        val text = params.text.trim()
-        if (repository.notes().any { it.text.trim().equals(text, ignoreCase = true) }) {
-            AddNoteResult.Duplicate(text)
-        } else {
-            AddNoteResult.Added(repository.add(text))
-        }
-    }
+class AddNoteUC(private val repository: NotesRepository) {
+    suspend operator fun invoke(text: String): AddNoteResult =
+        AddNoteResult(repository.add(text.trim()))
 }
 
-data class AddNoteParams(val text: String)
-
-sealed interface AddNoteResult {
-    data class Added(val note: Note) : AddNoteResult
-    data class Duplicate(val text: String) : AddNoteResult
-}
+data class AddNoteResult(val note: Note)
 ```
 
 - **El nombre es `<Base>UC`**, con una base como `AddNote`. Declara un solo `operator fun invoke` público, que puede
@@ -313,10 +283,7 @@ Los casos de uso, repositorios y fuentes son clases concretas, públicas o `inte
 
 ### Lo que se inyecta sin capa
 
-- **`@Single`** comparte una instancia, creada la primera vez que se pide. Ahí van una caché, la sesión o los
-  cerrojos. El repositorio se mantiene sin estado compartido para que sus instancias se puedan cambiar en pruebas
-  y la duración de la caché o la sesión se maneje en un solo lugar. En el ejemplo, todas las instancias de
-  `AddNoteUC` piden el mismo `NoteAddLock`, que coordina la consulta y el alta entre ellas.
+- **`@Single`** comparte una instancia, creada la primera vez que se pide. Sirve para una caché o una sesión.
 - **`@Factory`** crea una instancia cada vez que se pide. Sirve para objetos sin capa que deben crearse por separado.
 - **`@Named("x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
   `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Con un valor vacío
@@ -328,65 +295,71 @@ registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no n
 En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
 anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
 
-El ejemplo registra el cliente HTTP de la app con una función. Koin le pasa el motor que aporta `serverModule`:
+## 6. Las APIs de Ktorfit
+
+Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias. En el módulo de red, agrega un
+motor de Ktor para cada plataforma de la app. El ejemplo JVM usa `io.ktor:ktor-client-cio` con la misma
+versión que el resto de Ktor. Registra el motor y el cliente con `@Single`. Koin pasa el motor al cliente.
 
 ```kotlin
+import com.gucodero.kore.Single
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.cio.CIO
+
+@Single
+internal fun engine(): HttpClientEngine = CIO.create {}
+
 @Single
 internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
 ```
 
-## 6. Las APIs de Ktorfit
-
-Con `kore-ktorfit`, una interfaz de Ktorfit con `@Api` queda registrada en Koin, creada por la instancia de Ktorfit que
-le toca. Las instancias son funciones con `@KtorfitInstance`, de primer nivel, cuyos parámetros se piden a Koin:
+Configura la URL base de tu API con la barra final. Koin pasa el cliente HTTP a `notesKtorfit` y Kore
+registra `NotesApi` llamando a `createNotesApi()`, que genera Ktorfit.
 
 ```kotlin
-@Api
-interface NotesApi { @GET("notes") suspend fun notes(): String }      // en la feature
-
-@KtorfitInstance                                                       // en la app: la instancia por defecto
+@KtorfitInstance
 internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
     Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
 
-@KtorfitInstance(name = STATUS_KTORFIT)                                // otra, con nombre
-internal fun statusKtorfit(httpClient: HttpClient): Ktorfit = …
+@Api
+interface NotesApi {
+    @GET("notes")
+    suspend fun notes(): String
 
-@Api(ktorfit = STATUS_KTORFIT)
-internal annotation class StatusServerApi                              // un alias de @Api con su instancia
+    @POST("notes")
+    suspend fun add(@Body text: String): String
 
-@StatusServerApi
-internal interface StatusApi { @GET("status") suspend fun status(): String }
+    @DELETE("notes/{id}")
+    suspend fun delete(@Path("id") id: Int): String
+}
 ```
 
-La API y su instancia pueden estar en módulos distintos: la pista de cada módulo registra lo que pide y lo que
-declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Activa
-`kore { ktorfit() }` en los módulos que declaren APIs o instancias (ver
-[«Ktorfit» en el README](../README.md#ktorfit)).
+La API y su instancia pueden estar en módulos distintos. Cada pista registra lo que el módulo pide y lo que
+declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Consulta
+[«Ktorfit» en el README](../README.md#ktorfit) para registrar instancias con nombre.
 
 ## 7. Los tests
 
-Un ViewModel se prueba sin Koin ni Compose, con `kore-test`: se crea a mano, se conecta su despacho con
-`bindKoreIntents` y se le mandan intents dentro de `runKoreTest { }`. `awaitIdle(viewModel)` espera a que termine lo
-que esos intents empezaron, y el tiempo virtual hace que un debounce no demore el test:
+En este ejemplo de prueba, crea el ViewModel dentro de `runKoreTest { }`, conecta el despacho que genera Kore y envía un intent.
+`awaitIdle(viewModel)` espera a que el despacho termine. Agrega `@file:OptIn(KoreInternalApi::class)`
+al archivo de prueba para usar `bindKoreIntents`.
 
 ```kotlin
 @Test
-fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
+fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
     val repository = FakeNotesRepository()
-    val addNote = AddNoteUC(repository, NoteAddLock())
-    val viewModel = NotesViewModel(SavedStateHandle(), addNote, repository).also { viewModel ->
+    val viewModel = NotesViewModel(SavedStateHandle(), AddNoteUC(repository), repository).also { viewModel ->
         viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
     }
-    viewModel.execUiIntent(NotesUiIntent.Initialization)
+
+    viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Llamar a Ana"))
     awaitIdle(viewModel)
 
-    viewModel.execUiIntent(NotesUiIntent.UpdateFilter("ana"))
-    advanceTimeBy(400)
-
-    assertEquals(listOf(Note(2, "Llamar a Ana")), (viewModel.uiState.visibleNotes as ResourceState.Success).data)
+    assertEquals("Llamar a Ana", viewModel.uiState.draft)
 }
 ```
 
 Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Testear un ViewModel](testear.md).
-La app de ejemplo también tiene un test de Compose de la app entera, con Koin y el servidor de mentira:
+La demo prueba la app entera con Compose, Koin y el motor simulado en
 [`AppTest`](../samples/desktop/app/src/test/kotlin/com/gucodero/kore/sample/app/AppTest.kt).

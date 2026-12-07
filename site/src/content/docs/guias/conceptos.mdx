@@ -28,6 +28,8 @@ estado.
 
 </Steps>
 
+Los intents empiezan en orden y pueden ejecutarse a la vez, cada uno en su propia corrutina.
+
 ```kotlin title="NotesViewModel.kt"
 @Action(NotesUiIntent.UpdateDraft::class)
 fun updateDraft(intent: NotesUiIntent.UpdateDraft) {

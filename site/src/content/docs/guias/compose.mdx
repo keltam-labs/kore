@@ -5,26 +5,30 @@ description: 'Observa estado, envía intents y prepara una vista previa de la pa
 
 Activa `compose()` en el [plugin de Kore](/kore/referencia/plugin/) en el módulo de la pantalla. Configura
 también los plugins y dependencias de Compose que use esa pantalla. Inicia Koin con los módulos generados
-antes de entrar en `Stateful<NotesViewModel>`. `Stateful` llama a `koinViewModel()`, que guarda el ViewModel
-en el `ViewModelStoreOwner` actual. En la demo, el owner es la ventana, así que `NotesViewModel` sigue vivo
-al ir a «Acerca de» y puede recibir la señal del reinicio. Con un destino de navegación que proporciona
-su propio owner, el ViewModel queda asociado a ese destino.
+antes de entrar en `Stateful<NotesViewModel>`.
 
 ## Dentro de Stateful
 
-Los interactores usan el receptor que ofrece `Stateful`. `uiState()` e `isLoading()` exponen
-`State` de Compose, de modo que puedes leerlos con `by`. Para enviar un intent, llama a
-`execUiIntent` desde el callback del gesto.
+```kotlin
+@Composable
+fun NotesDraft() = Stateful<NotesViewModel> {
+    val state by uiState()
+    TextField(
+        value = state.draft,
+        onValueChange = { execUiIntent(NotesUiIntent.UpdateDraft(it)) },
+    )
+}
+```
 
-```kotlin title="NotesScreen.kt"
-val state by uiState()
-val loading by isLoading()
+`Stateful` obtiene el ViewModel de Koin. `uiState()` expone el estado para que Compose vuelva a dibujar
+el campo cuando cambia el borrador.
 
+## Inicialización y efectos
+
+```kotlin
 OnInit { execUiIntent(NotesUiIntent.Initialization) }
 OnUiEffect { effect ->
-    when (effect) {
-        NotesUiEffect.OpenAbout -> onOpenAbout()
-    }
+    if (effect == NotesUiEffect.OpenAbout) onOpenAbout()
 }
 ```
 

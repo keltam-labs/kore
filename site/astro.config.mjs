@@ -57,7 +57,6 @@ export default defineConfig({
 						{ slug: 'guias/capas' },
 						{ slug: 'guias/ktorfit' },
 						{ slug: 'guias/multimodulo' },
-						{ slug: 'guias/migracion' },
 					],
 				},
 				{
