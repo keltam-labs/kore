@@ -1,0 +1,11 @@
+package {{.Package}}
+
+import com.gucodero.kore.ktorfit.Api
+import de.jensklingenberg.ktorfit.http.GET
+
+// kore:test api
+@Api
+interface {{.Name}} {
+    @GET("items")
+    suspend fun items(): List<{{apiBase .Name}}Dto>
+}

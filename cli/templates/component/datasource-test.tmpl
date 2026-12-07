@@ -1,0 +1,15 @@
+package {{.Package}}
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class {{.Name}}Test {
+    @Test
+    fun `Dada una fuente nueva cuando se consulta entonces empieza vacia`() {
+        val source = {{.Name}}()
+
+        val items = source.read()
+
+        assertTrue(items.isEmpty())
+    }
+}

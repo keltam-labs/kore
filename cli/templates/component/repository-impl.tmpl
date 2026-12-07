@@ -1,0 +1,16 @@
+package {{.Package}}
+
+import com.gucodero.kore.Repository
+import {{.FeaturePackage}}.domain.repository.{{.Name}}Repository
+
+// kore:test repository
+@Repository
+class {{.Name}}RepositoryImpl : {{.Name}}Repository {
+    private val items = mutableListOf<String>()
+
+    override fun list(): List<String> = items.toList()
+
+    override fun add(text: String) {
+        items.add(text)
+    }
+}

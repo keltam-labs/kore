@@ -1,0 +1,24 @@
+import KoreApp
+import SwiftUI
+import UIKit
+
+@main
+struct KoreIOSApp: App {
+    init() {
+        MainViewControllerKt.startApp()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            KotlinView().ignoresSafeArea(.keyboard)
+        }
+    }
+}
+
+private struct KotlinView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        MainViewControllerKt.MainViewController()
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}

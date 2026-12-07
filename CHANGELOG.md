@@ -8,6 +8,7 @@ puede romper la API.
 
 ### Añadido
 
+- CLI `kore` para iniciar proyectos multiplataforma y generar features, pantallas, casos de uso, repositorios, fuentes de datos, APIs y tests. Incluye simulación, salida JSON y soporte para Maven Local.
 - `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
 - `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
 - Los ViewModels con una jerarquía de intents `@Serializable` admiten `dispatch(type, json)`, que usa la misma cola

@@ -1,0 +1,267 @@
+Creados: 5
+Modificados: 3
+=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImpl.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.repository
+
+import com.gucodero.kore.Repository
+import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
+
+// kore:test repository
+@Repository
+class PerfilRepositoryImpl : PerfilRepository {
+    private val items = mutableListOf<String>()
+
+    override fun list(): List<String> = items.toList()
+
+    override fun add(text: String) {
+        items.add(text)
+    }
+}
+=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImplTest.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.repository
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PerfilRepositoryImplTest {
+    @Test
+    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
+        val repository = PerfilRepositoryImpl()
+        val text = "Comprar pan"
+
+        repository.add(text)
+
+        assertEquals(listOf(text), repository.list())
+    }
+}
+=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/repository/PerfilRepository.kt ===
+package com.ejemplo.notas.features.mi_perfil.domain.repository
+
+interface PerfilRepository {
+    fun list(): List<String>
+    fun add(text: String)
+}
+=== features/mi-perfil/fixture/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.fixture"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":features:mi-perfil:domain"))
+        }
+    }
+}
+=== features/mi-perfil/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/fixture/FakePerfilRepository.kt ===
+package com.ejemplo.notas.features.mi_perfil.fixture
+
+import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
+
+class FakePerfilRepository(initial: List<String> = emptyList()) : PerfilRepository {
+    private var items = initial.toList()
+
+    override fun list(): List<String> = items
+
+    override fun add(text: String) {
+        items = items + text
+    }
+}
+=== features/mi-perfil/data/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kore)
+    // kore:plugins
+}
+
+kore {
+    // kore:ktorfit
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.data"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":features:mi-perfil:domain"))
+            // kore:dependencies
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":features:mi-perfil:fixture"))
+            // kore:test-dependencies
+        }
+    }
+}
+=== features/mi-perfil/ui/build.gradle.kts ===
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kore)
+}
+
+kore {
+    testing()
+}
+
+val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
+
+kotlin {
+    jvmToolchain(17)
+
+    android {
+        namespace = "com.ejemplo.notas.features.mi_perfil.ui"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+    }
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
+    jvm("desktop")
+    js {
+        browser {
+        }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":navigation:routes"))
+            implementation(libs.navigation.compose)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(project(":features:mi-perfil:fixture"))
+            // kore:test-dependencies
+        }
+    }
+}
+
+// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+=== settings.gradle.kts ===
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            content { includeGroup("com.gucodero.kore") }
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+        }
+    }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            content { includeGroup("com.gucodero.kore") }
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
+                password = providers.environmentVariable("GITHUB_TOKEN").orNull
+                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+            }
+        }
+    }
+}
+
+rootProject.name = "Notas"
+include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
+include(":features:notes:domain", ":features:notes:data", ":features:notes:ui")
+include(":features:notes:fixture")
+include(":features:mi-perfil:domain", ":features:mi-perfil:data", ":features:mi-perfil:ui")
+include(":features:mi-perfil:fixture")
+// kore:features

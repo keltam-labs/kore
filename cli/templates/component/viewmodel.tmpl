@@ -1,0 +1,45 @@
+package {{.Package}}
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+{{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
+import {{.FeaturePackage}}.domain.usecase.AddNoteUC
+{{end}}
+{{if .Example}}// kore:test viewmodel example
+{{else}}// kore:test viewmodel
+{{end}}@KoreModel(description = {{quote .Description}})
+class {{.Name}}ViewModel(
+    savedStateHandle: SavedStateHandle,
+    {{if .Example}}private val repository: NotesRepository,
+    private val addNote: AddNoteUC,
+    {{end}}
+) : KoreViewModel<{{.Name}}UiState, {{.Name}}UiIntent, {{.Name}}UiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { {{.Name}}UiState() },
+) {
+    {{if .Example}}@Action({{.Name}}UiIntent.Load::class, description = "Carga las notas guardadas")
+    fun load() {
+        val notes = repository.list()
+        setUiState { copy(notes = notes) }
+    }
+
+    @Action({{.Name}}UiIntent.Edit::class, description = "Actualiza el texto del borrador")
+    fun edit(intent: {{.Name}}UiIntent.Edit) {
+        setUiState { copy(draft = intent.text) }
+    }
+
+    @Action({{.Name}}UiIntent.Add::class, description = "Guarda el borrador y actualiza la lista")
+    fun add() {
+        val text = addNote(AddNoteUC.Params(uiState.draft)).text ?: return
+        repository.add(text)
+        val notes = repository.list()
+        setUiState { copy(notes = notes, draft = "") }
+    }
+    {{else}}@Action({{.Name}}UiIntent.Increment::class, description = "Incrementa el contador")
+    fun increment() {
+        setUiState { copy(count = count + 1) }
+    }
+    {{end}}
+}

@@ -1,0 +1,24 @@
+package {{.Package}}
+
+import kotlin.test.Ignore
+import kotlin.test.Test
+import kotlin.test.fail
+{{if eq .Description "viewmodel"}}import com.gucodero.kore.test.runKoreTest
+{{else if eq .Description "api"}}import kotlinx.coroutines.test.runTest
+{{end}}
+class {{.Name}}Test {
+    @Ignore
+    @Test
+    fun `Dado un componente cuando se ejecuta entonces cumple su contrato`(){{if eq .Description "viewmodel"}} = runKoreTest{{else if eq .Description "api"}} = runTest{{end}} {
+        {{if eq .Description "viewmodel"}}// Prepara el ViewModel y vincula el despacho generado.
+        // Envía un intent y espera a que el ViewModel quede inactivo.
+        // Comprueba el estado o los efectos.
+        {{else if eq .Description "api"}}// Prepara un MockEngine y crea la API con el cliente de prueba.
+        // Ejecuta la petición.
+        // Comprueba la ruta de la petición y la respuesta decodificada.
+        {{else}}// Prepara el componente con las dependencias que necesita.
+        // Ejecuta la operación que quieres probar.
+        // Comprueba el resultado o el estado.
+        {{end}}fail("Completa la prueba de {{.Name}} y quita @Ignore")
+    }
+}

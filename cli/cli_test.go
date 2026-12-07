@@ -1,0 +1,461 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "actualizar archivos golden")
+
+func tempProject(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func invoke(t *testing.T, dir string, args ...string) report {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := run(append(args, "--json"), dir, &stdout, &stderr); code != 0 || stderr.Len() != 0 {
+		t.Fatalf("%v: código %d, stderr %s", args, code, stderr.String())
+	}
+	var r report
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("salida JSON inválida %q: %v", stdout.String(), err)
+	}
+	if r.Created == nil || r.Modified == nil || r.Next == nil {
+		t.Fatalf("faltan listas en la salida: %s", stdout.String())
+	}
+	return r
+}
+
+func failCommand(t *testing.T, dir, want string, args ...string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(append(args, "--json"), dir, &stdout, &stderr)
+	var result struct{ Error string }
+	err := json.Unmarshal(stderr.Bytes(), &result)
+	if code == 0 || stdout.Len() != 0 || err != nil || !strings.Contains(result.Error, want) {
+		t.Fatalf("%v: código %d, stdout %q, stderr %q, esperado %q", args, code, stdout.String(), stderr.String(), want)
+	}
+}
+
+func read(t *testing.T, dir, file string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func pathsIn(t *testing.T, dir string) []string {
+	t.Helper()
+	var paths []string
+	if err := filepath.WalkDir(dir, func(file string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() {
+			relative, err := filepath.Rel(dir, file)
+			if err != nil {
+				return err
+			}
+			paths = append(paths, filepath.ToSlash(relative))
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func snapshot(t *testing.T, dir string, paths []string) string {
+	t.Helper()
+	var result strings.Builder
+	for _, file := range paths {
+		fmt.Fprintf(&result, "=== %s ===\n", file)
+		data := read(t, dir, file)
+		switch file {
+		case "gradlew", "gradlew.bat", "gradle/wrapper/gradle-wrapper.jar":
+			fmt.Fprintf(&result, "SHA-256 %x\n", sha256.Sum256(data))
+		default:
+			result.Write(data)
+		}
+	}
+	return result.String()
+}
+
+func golden(t *testing.T, name, dir string, result report) {
+	t.Helper()
+	var got strings.Builder
+	fmt.Fprintf(&got, "Creados: %d\nModificados: %d\n", len(result.Created), len(result.Modified))
+	got.WriteString(snapshot(t, dir, result.Created))
+	got.WriteString(snapshot(t, dir, result.Modified))
+
+	file := filepath.Join("testdata", name+".golden")
+	if *update {
+		if err := os.MkdirAll("testdata", 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(got.String()), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want := string(read(t, ".", file))
+	if want != got.String() {
+		lines := strings.Split(want, "\n")
+		for i, line := range strings.Split(got.String(), "\n") {
+			if i >= len(lines) || line != lines[i] {
+				t.Fatalf("%s difiere desde la línea %d: %q", file, i+1, line)
+			}
+		}
+		t.Fatalf("%s difiere en longitud", file)
+	}
+}
+
+func initForTest(t *testing.T, root string, extra ...string) report {
+	t.Helper()
+	return invoke(t, root, append([]string{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", "."}, extra...)...)
+}
+
+func TestInitGolden(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		flags []string
+	}{
+		{"init", []string{"--package", "com.mi_empresa.app"}},
+		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			result := invoke(t, root, append([]string{"init", "Notas", "--dir", "."}, tc.flags...)...)
+			golden(t, tc.name, root, result)
+			if got := pathsIn(t, root); !slices.Equal(result.Created, got) || len(result.Modified) != 0 {
+				t.Fatalf("el informe no concuerda con los archivos: %v", result)
+			}
+			if runtime.GOOS != "windows" {
+				info, err := os.Stat(filepath.Join(root, "gradlew"))
+				if err != nil || info.Mode().Perm()&0100 == 0 {
+					t.Fatalf("gradlew debe ser ejecutable: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestNewGolden(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root, "--web")
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"feature", []string{"feature", "mi-perfil"}},
+		{"screen", []string{"screen", "mi-perfil", "Detalle", "--description", "Línea 1\nLínea \"2\" y $valor"}},
+		{"usecase", []string{"usecase", "mi-perfil", "Guardar", "--params", "--result"}},
+		{"repository", []string{"repository", "mi-perfil", "Perfil"}},
+		{"datasource-local", []string{"datasource", "mi-perfil", "Cache", "--local"}},
+		{"datasource-remote", []string{"datasource", "mi-perfil", "Perfil", "--remote"}},
+		{"api", []string{"api", "mi-perfil", "Perfil"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := invoke(t, root, append([]string{"new"}, tc.args...)...)
+			golden(t, tc.name, root, result)
+		})
+	}
+	t.Run("test", func(t *testing.T) {
+		file := "features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt"
+		original := read(t, root, file)
+		if err := os.Remove(filepath.Join(root, file)); err != nil {
+			t.Fatal(err)
+		}
+		nested := filepath.Join(root, "apps", "main")
+		result := invoke(t, nested, "new", "test", "mi-perfil", "DetalleViewModel")
+		golden(t, "test", root, result)
+		if !bytes.Equal(read(t, root, file), original) {
+			t.Fatal("new test no reprodujo el test")
+		}
+	})
+	t.Run("test propio", func(t *testing.T) {
+		file := "features/mi-perfil/domain/src/commonMain/kotlin/CasoPropio.kt"
+		put(t, root, file, "package otro.paquete\n\n@com.gucodero.kore.UseCase\nclass CasoPropioUC(private val input: String)\n")
+		result := invoke(t, root, "new", "test", "mi-perfil", "CasoPropioUC")
+		golden(t, "test-propio", root, result)
+	})
+}
+
+func put(t *testing.T, root, path, data string) {
+	t.Helper()
+	file := filepath.Join(root, path)
+	if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(data), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDryRunAndVersion(t *testing.T) {
+	root := tempProject(t)
+	result := invoke(t, root, "init", "Notas", "--package=com.ejemplo.notas", "--dry-run", "--web")
+	if len(result.Created) == 0 || len(result.Next) == 0 || len(pathsIn(t, root)) != 0 {
+		t.Fatalf("plan inesperado: %v", result)
+	}
+	invoke(t, root, "init", "Notas", "--package=com.ejemplo.notas", "--web")
+	dir := filepath.Join(root, "Notas")
+	if got := pathsIn(t, dir); !slices.Equal(result.Created, got) {
+		t.Fatalf("el plan difiere de la ejecución: %v", got)
+	}
+	before := snapshot(t, dir, pathsIn(t, dir))
+	feature := invoke(t, dir, "new", "feature", "mi-perfil", "--dry-run")
+	if !slices.Contains(feature.Modified, settings) || len(feature.Created) == 0 {
+		t.Fatalf("plan incompleto: %v", feature)
+	}
+	if got := snapshot(t, dir, pathsIn(t, dir)); got != before {
+		t.Fatal("new --dry-run modificó el proyecto")
+	}
+	if got := invoke(t, root, "version").Version; got != version {
+		t.Fatalf("versión inesperada: %s", got)
+	}
+}
+
+func TestNewFeatureRejectsExistingDirectoryOrRegistration(t *testing.T) {
+	const dir = "features/perfil"
+	for _, tc := range []struct {
+		name, file, registration string
+	}{
+		{"directorio vacío", "", ""},
+		{"settings", settings, `include(":features:perfil:domain")`},
+		{"dependencia en app", app + "/build.gradle.kts", `implementation(project(":features:perfil:ui"))`},
+		{"import en app", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
+			"import com.ejemplo.notas.features.perfil.ui.perfilDestinations"},
+		{"destino en app", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
+			"perfilDestinations (nav)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			want := "ya existe en " + dir
+			if tc.file == "" {
+				if err := os.Mkdir(filepath.Join(root, dir), 0755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				put(t, root, tc.file, string(read(t, root, tc.file))+"\n"+tc.registration+"\n")
+				want = "ya está registrada en " + tc.file
+			}
+			before := snapshot(t, root, pathsIn(t, root))
+			failCommand(t, root, want, "new", "feature", "perfil")
+			failCommand(t, root, want, "new", "feature", "perfil", "--force")
+			if got := snapshot(t, root, pathsIn(t, root)); got != before {
+				t.Fatal("se escribió pese a la feature existente")
+			}
+			if tc.file != "" {
+				if _, err := os.Lstat(filepath.Join(root, dir)); !os.IsNotExist(err) {
+					t.Fatalf("se esperaba que %s siguiera sin existir: %v", dir, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRollbackPreservesExternalEdits(t *testing.T) {
+	root := tempProject(t)
+	p := makePlan(root)
+	written := []string{"editado.kt", "nuevo.kt", "intacto.kt", "nuevo-intacto.kt"}
+	for _, path := range written {
+		p.add(path, []byte("generado"), 0644)
+	}
+	for _, path := range []string{"editado.kt", "intacto.kt"} {
+		put(t, root, path, "original")
+	}
+	var r report
+	if err := p.prepare(true, &r); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.write(&r); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"editado.kt", "nuevo.kt"} {
+		put(t, root, path, "edición ajena")
+	}
+	err := p.rollback(written, &r)
+	if err == nil || !strings.Contains(err.Error(), "editado.kt") || !strings.Contains(err.Error(), "nuevo.kt") {
+		t.Fatalf("error de rollback: %v", err)
+	}
+	if !slices.Equal(r.RollbackSkipped, []string{"nuevo.kt", "editado.kt"}) {
+		t.Fatalf("rutas omitidas: %v", r.RollbackSkipped)
+	}
+	for _, path := range []string{"editado.kt", "nuevo.kt"} {
+		if got := string(read(t, root, path)); got != "edición ajena" {
+			t.Errorf("%s perdió la edición ajena: %q", path, got)
+		}
+	}
+	if got := string(read(t, root, "intacto.kt")); got != "original" {
+		t.Errorf("no se restauró el contenido original: %q", got)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "nuevo-intacto.kt")); !os.IsNotExist(err) {
+		t.Errorf("no se eliminó el archivo nuevo intacto: %v", err)
+	}
+}
+
+func TestCollisionsAndMarkers(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "feature", "perfil")
+
+	nav := "features/perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/ui/Navigation.kt"
+	data := string(read(t, root, nav))
+	put(t, root, nav, strings.ReplaceAll(data, "// kore:destinations", "// destinos"))
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "// kore:destinations", "new", "screen", "perfil", "Detalle", "--force")
+	if got := snapshot(t, root, pathsIn(t, root)); got != before {
+		t.Fatal("se escribió pese al marcador ausente")
+	}
+	put(t, root, nav, data)
+	invoke(t, root, "new", "screen", "perfil", "Detalle")
+	before = snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "ya existen", "new", "screen", "perfil", "Detalle")
+	if got := snapshot(t, root, pathsIn(t, root)); got != before {
+		t.Fatal("se escribió pese a la pantalla existente")
+	}
+	invoke(t, root, "new", "screen", "perfil", "Detalle", "--force")
+}
+
+func TestInvalidArguments(t *testing.T) {
+	root := tempProject(t)
+	for _, tc := range []struct {
+		want string
+		args []string
+	}{
+		{"falta --package", []string{"init", "Notas"}},
+		{"falta el valor de --package", []string{"init", "Notas", "--package"}},
+		{"paquete inválido", []string{"init", "Notas", "--package", "com.class.app"}},
+		{"versión inválida", []string{"init", "Notas", "--package", "com.ejemplo.app", "--kore-version", "a"}},
+		{"nombre de proyecto inválido", []string{"init", "../Notas", "--package", "com.ejemplo.app"}},
+		{"nombre de feature inválido", []string{"new", "feature", "Mi_Feature"}},
+		{"nombre de feature inválido", []string{"new", "feature", "mi--feature"}},
+		{"nombre de clase inválido", []string{"new", "screen", "notas", "detalle"}},
+		{"nombre de clase inválido", []string{"new", "screen", "notas", "../Detalle"}},
+		{"exactamente uno", []string{"new", "datasource", "notas", "Detalle"}},
+		{"exactamente uno", []string{"new", "datasource", "notas", "Detalle", "--remote", "--local"}},
+		{"no corresponde", []string{"new", "feature", "notas", "--params"}},
+		{"no se encontró kore.json", []string{"new", "feature", "notas"}},
+	} {
+		failCommand(t, root, tc.want, tc.args...)
+	}
+	if len(pathsIn(t, root)) != 0 {
+		t.Fatal("se escribieron archivos con argumentos inválidos")
+	}
+}
+
+func TestAPIReusesKtorfitAndFixture(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "api", "notes", "Catalogo")
+	next := invoke(t, root, "new", "api", "notes", "Usuarios")
+	if len(next.Modified) != 0 || len(next.Created) != 3 {
+		t.Fatalf("la segunda API reconfiguró el módulo: %v", next)
+	}
+	invoke(t, root, "new", "feature", "perfil")
+	next = invoke(t, root, "new", "repository", "notes", "Usuarios")
+	if len(next.Modified) != 0 || len(next.Created) != 4 {
+		t.Fatalf("el segundo repositorio reconfiguró fixture: %v", next)
+	}
+}
+
+func TestEmptyTestRecipe(t *testing.T) {
+	for _, suffix := range []string{"   \n", " \r\n"} {
+		root := tempProject(t)
+		initForTest(t, root)
+		put(t, root, "features/notes/domain/src/commonMain/kotlin/Caso.kt",
+			"package otro.paquete\n// kore:test"+suffix+"@UseCase\nclass Caso\n")
+		result := invoke(t, root, "new", "test", "notes", "Caso")
+		if len(result.Created) != 1 || !bytes.Contains(read(t, root, result.Created[0]), []byte("@Ignore")) {
+			t.Fatalf("se esperaba un test ignorado: %v", result)
+		}
+	}
+}
+
+func TestInsertRequiresAdjacentBlock(t *testing.T) {
+	root := tempProject(t)
+	const path = "build.gradle.kts"
+	const original = "otraSeccion {\r\n    implementation(dep)\r\n}\r\ncommonTest.dependencies {\r\n    // kore:test-dependencies\r\n}\r\n"
+	put(t, root, path, original)
+	p := makePlan(root)
+	p.insert(path, "// kore:test-dependencies", "implementation(dep)")
+	p.insert(path, "// kore:test-dependencies", "implementation(dep)")
+	var r report
+	if err := p.prepare(false, &r); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.write(&r); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(original, "    // kore:test-dependencies", "    implementation(dep)\r\n    // kore:test-dependencies", 1)
+	if got := string(read(t, root, path)); got != want {
+		t.Fatalf("inserción inesperada: %q", got)
+	}
+}
+
+func TestCreateWithoutHardLinks(t *testing.T) {
+	for _, collision := range []bool{false, true} {
+		root := tempProject(t)
+		p := makePlan(root)
+		p.link = func(_, target string) error {
+			if collision && filepath.Base(target) == "segundo" {
+				put(t, root, "segundo", "archivo ajeno")
+			}
+			return &os.LinkError{Op: "link", New: target, Err: syscall.ENOTSUP}
+		}
+		p.add("primero", []byte("contenido"), 0755)
+		p.add("segundo", []byte("contenido"), 0644)
+		var r report
+		if err := p.prepare(false, &r); err != nil {
+			t.Fatal(err)
+		}
+		err := p.write(&r)
+		if collision {
+			if !errors.Is(err, os.ErrExist) {
+				t.Fatalf("se esperaba una colisión: %v", err)
+			}
+			if got := string(read(t, root, "segundo")); got != "archivo ajeno" {
+				t.Fatalf("se sobrescribió el archivo ajeno: %q", got)
+			}
+			if got := pathsIn(t, root); !slices.Equal(got, []string{"segundo"}) {
+				t.Fatalf("quedaron archivos después de revertir: %v", got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(read(t, root, "primero")); got != "contenido" {
+			t.Fatalf("contenido inesperado: %q", got)
+		}
+		if runtime.GOOS != "windows" {
+			info, err := os.Stat(filepath.Join(root, "primero"))
+			if err != nil || info.Mode().Perm() != 0755 {
+				t.Fatalf("permisos inesperados: %v, %v", info, err)
+			}
+		}
+	}
+}

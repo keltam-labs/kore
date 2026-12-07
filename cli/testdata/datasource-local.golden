@@ -1,0 +1,28 @@
+Creados: 2
+Modificados: 0
+=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDS.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.datasource
+
+import com.gucodero.kore.LocalDS
+
+// kore:test datasource
+@LocalDS
+class CacheLocalDS {
+    fun read(): List<String> = emptyList()
+}
+=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDSTest.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.datasource
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class CacheLocalDSTest {
+    @Test
+    fun `Dada una fuente nueva cuando se consulta entonces empieza vacia`() {
+        val source = CacheLocalDS()
+
+        val items = source.read()
+
+        assertTrue(items.isEmpty())
+    }
+}

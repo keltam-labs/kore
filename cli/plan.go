@@ -1,0 +1,397 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"syscall"
+	"text/template"
+	"unicode"
+)
+
+//go:embed templates
+var files embed.FS
+
+var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"quote":   kotlinString,
+	"split":   strings.Fields,
+	"apiBase": func(name string) string { return strings.TrimSuffix(name, "Api") },
+}).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
+
+func kotlinString(value string) string {
+	var result strings.Builder
+	result.WriteByte('"')
+	for _, char := range value {
+		switch char {
+		case '"', '\\', '$':
+			result.WriteByte('\\')
+			result.WriteRune(char)
+		case '\n':
+			result.WriteString(`\n`)
+		case '\r':
+			result.WriteString(`\r`)
+		case '\t':
+			result.WriteString(`\t`)
+		default:
+			if unicode.IsControl(char) {
+				fmt.Fprintf(&result, `\u%04x`, char)
+			} else {
+				result.WriteRune(char)
+			}
+		}
+	}
+	result.WriteByte('"')
+	return result.String()
+}
+
+type change struct {
+	data    []byte
+	old     []byte
+	mode    fs.FileMode
+	oldMode fs.FileMode
+	exists  bool
+	edit    bool
+}
+
+type plan struct {
+	root    string
+	changes map[string]*change
+	paths   []string
+	err     error
+	link    func(string, string) error
+}
+
+func makePlan(root string) plan {
+	return plan{root: root, changes: make(map[string]*change), link: os.Link}
+}
+
+func (p *plan) add(path string, data []byte, mode fs.FileMode) {
+	if p.err != nil {
+		return
+	}
+	if _, ok := p.changes[path]; ok {
+		p.err = fmt.Errorf("ruta generada dos veces: %s", path)
+		return
+	}
+	p.changes[path] = &change{data: data, mode: mode}
+}
+
+func (p *plan) render(path, name string, data any) {
+	if p.err != nil {
+		return
+	}
+	var buf bytes.Buffer
+	if err := templates.ExecuteTemplate(&buf, name+".tmpl", data); err != nil {
+		p.err = fmt.Errorf("no se pudo generar %s: %w", path, err)
+		return
+	}
+	var lines []string
+	for line := range strings.SplitSeq(buf.String(), "\n") {
+		trimmed := strings.TrimRight(line, " \t")
+		if trimmed != "" || line == "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	body := strings.TrimRight(strings.Join(lines, "\n"), "\n") + "\n"
+	p.add(path, []byte(body), 0644)
+}
+
+func (p *plan) copy(path, asset string, mode fs.FileMode) {
+	data, err := files.ReadFile("templates/" + asset)
+	if err != nil {
+		p.err = fmt.Errorf("falta el recurso %s: %w", asset, err)
+		return
+	}
+	p.add(path, data, mode)
+}
+
+// insert conserva el marcador para futuras inserciones y exige que aparezca en una sola línea.
+func (p *plan) insert(path, marker, content string) {
+	p.insertInBlock(path, marker, content, nil)
+}
+
+// peers permite reutilizar declaraciones dentro del mismo bloque contiguo.
+func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp) {
+	if p.err != nil {
+		return
+	}
+	entry, pending := p.changes[path]
+	if !pending {
+		absolute := filepath.Join(p.root, path)
+		if err := checkParents(filepath.Dir(absolute)); err != nil {
+			p.err = err
+			return
+		}
+		info, err := os.Lstat(absolute)
+		if err != nil {
+			p.err = fmt.Errorf("agrega %s en %s: %w", marker, path, err)
+			return
+		}
+		if !info.Mode().IsRegular() {
+			p.err = fmt.Errorf("%s debe ser un archivo regular", path)
+			return
+		}
+		data, err := os.ReadFile(absolute)
+		if err != nil {
+			p.err = fmt.Errorf("no se pudo leer %s: %w", path, err)
+			return
+		}
+		entry = &change{data: data, old: data, mode: info.Mode().Perm(), edit: true}
+	}
+	original := string(entry.data)
+	newline := "\n"
+	if strings.Contains(original, "\r\n") {
+		newline = "\r\n"
+	}
+	lines := strings.Split(strings.ReplaceAll(original, "\r\n", "\n"), "\n")
+	index := -1
+	for i, line := range lines {
+		if strings.TrimSpace(line) == marker {
+			if index != -1 {
+				p.err = fmt.Errorf("deja un solo marcador %s en %s", marker, path)
+				return
+			}
+			index = i
+		}
+	}
+	if index == -1 {
+		p.err = fmt.Errorf("falta el marcador %s en %s, agrégalo donde debe ir la inserción", marker, path)
+		return
+	}
+	indent := lines[index][:len(lines[index])-len(strings.TrimLeft(lines[index], " \t"))]
+	block := strings.Split(content, "\n")
+	for i, line := range block {
+		block[i] = indent + line
+	}
+	for end := index; end >= len(block); end-- {
+		if slices.Equal(lines[end-len(block):end], block) {
+			return
+		}
+		line, sameIndent := strings.CutPrefix(lines[end-1], indent)
+		if peers == nil || !sameIndent || !peers.MatchString(line) {
+			break
+		}
+	}
+	lines = append(lines[:index:index], append(block, lines[index:]...)...)
+	entry.data = []byte(strings.Join(lines, newline))
+	if !entry.edit || !bytes.Equal(entry.data, entry.old) {
+		p.changes[path] = entry
+	}
+}
+
+func checkParents(dir string) error {
+	next := filepath.Dir(dir)
+	if next != dir {
+		if err := checkParents(next); err != nil {
+			return err
+		}
+	}
+	info, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("no se pudo revisar %s: %w", dir, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s debe ser un directorio real", dir)
+	}
+	return nil
+}
+
+func (p *plan) prepare(force bool, r *report) error {
+	if p.err != nil {
+		return p.err
+	}
+	for path := range p.changes {
+		p.paths = append(p.paths, path)
+	}
+	sort.Strings(p.paths)
+	writes := make([]string, 0, len(p.paths))
+	var conflicts []string
+	for _, path := range p.paths {
+		entry := p.changes[path]
+		absolute := filepath.Join(p.root, path)
+		if err := checkParents(filepath.Dir(absolute)); err != nil {
+			return err
+		}
+		info, err := os.Lstat(absolute)
+		if errors.Is(err, os.ErrNotExist) && !entry.edit {
+			r.Created = append(r.Created, path)
+			writes = append(writes, path)
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("no se pudo revisar %s: %w", path, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s debe ser un archivo regular", path)
+		}
+		if !entry.edit && !force {
+			conflicts = append(conflicts, path)
+			continue
+		}
+		old, err := os.ReadFile(absolute)
+		if err != nil {
+			return fmt.Errorf("no se pudo leer %s: %w", path, err)
+		}
+		if entry.edit && !bytes.Equal(old, entry.old) {
+			return fmt.Errorf("%s cambió durante la planificación", path)
+		}
+		entry.old, entry.exists, entry.oldMode = old, true, info.Mode().Perm()
+		if !bytes.Equal(old, entry.data) || entry.oldMode != entry.mode {
+			r.Modified = append(r.Modified, path)
+			writes = append(writes, path)
+		}
+	}
+	if len(conflicts) != 0 {
+		return fmt.Errorf("ya existen estos archivos: %s. Usa --force para sobrescribirlos", strings.Join(conflicts, ", "))
+	}
+	p.paths = writes
+	return nil
+}
+
+func (p *plan) write(r *report) (err error) {
+	var dirs, written []string
+	staged := make(map[string]string)
+	defer func() {
+		for _, path := range staged {
+			os.Remove(path)
+		}
+		if err == nil {
+			return
+		}
+		err = errors.Join(err, p.rollback(written, r))
+		for i := len(dirs) - 1; i >= 0; i-- {
+			os.Remove(dirs[i])
+		}
+	}()
+
+	for _, path := range p.paths {
+		entry := p.changes[path]
+		absolute := filepath.Join(p.root, path)
+		if err := makeDirs(filepath.Dir(absolute), &dirs); err != nil {
+			return fmt.Errorf("no se pudo crear el directorio para %s: %w", path, err)
+		}
+		file, err := os.CreateTemp(filepath.Dir(absolute), ".kore-*")
+		if err != nil {
+			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
+		}
+		staged[path] = file.Name()
+		_, writeErr := file.Write(entry.data)
+		if err := errors.Join(writeErr, file.Chmod(entry.mode), file.Close()); err != nil {
+			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
+		}
+	}
+	for _, path := range p.paths {
+		entry := p.changes[path]
+		absolute := filepath.Join(p.root, path)
+		if entry.exists {
+			current, err := os.ReadFile(absolute)
+			if err != nil || !bytes.Equal(current, entry.old) {
+				return fmt.Errorf("%s cambió durante la escritura", path)
+			}
+			if err := os.Rename(staged[path], absolute); err != nil {
+				return fmt.Errorf("no se pudo reemplazar %s: %w", path, err)
+			}
+		} else if err := p.create(staged[path], absolute, entry); err != nil {
+			return fmt.Errorf("no se pudo crear %s: %w", path, err)
+		}
+		written = append(written, path)
+	}
+	return nil
+}
+
+func (p *plan) create(staged, absolute string, entry *change) error {
+	err := p.link(staged, absolute)
+	if !errors.Is(err, errors.ErrUnsupported) && !errors.Is(err, syscall.ENOTSUP) &&
+		!errors.Is(err, syscall.EPERM) &&
+		!errors.Is(err, syscall.EXDEV) && !errors.Is(err, syscall.ENOSYS) {
+		return err
+	}
+
+	file, err := os.OpenFile(absolute, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(entry.data)
+	info, statErr := file.Stat()
+	err = errors.Join(writeErr, file.Chmod(entry.mode), statErr, file.Close())
+	if err != nil && statErr == nil {
+		current, lookupErr := os.Lstat(absolute)
+		if lookupErr == nil && os.SameFile(info, current) {
+			err = errors.Join(err, os.Remove(absolute))
+		}
+	}
+	return err
+}
+
+func (p *plan) rollback(written []string, r *report) error {
+	var err error
+	for i := len(written) - 1; i >= 0; i-- {
+		path := written[i]
+		entry := p.changes[path]
+		absolute := filepath.Join(p.root, path)
+		if checkErr := checkParents(filepath.Dir(absolute)); checkErr != nil {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, checkErr))
+			continue
+		}
+		info, statErr := os.Lstat(absolute)
+		if statErr != nil || !info.Mode().IsRegular() {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			err = errors.Join(err, fmt.Errorf("no se revirtió %s: ya no es un archivo regular accesible", path))
+			continue
+		}
+		current, readErr := os.ReadFile(absolute)
+		if readErr != nil || sha256.Sum256(current) != sha256.Sum256(entry.data) {
+			r.RollbackSkipped = append(r.RollbackSkipped, path)
+			if readErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, readErr))
+			} else {
+				err = errors.Join(err, fmt.Errorf("no se revirtió %s: su contenido cambió después de la escritura", path))
+			}
+			continue
+		}
+		if entry.exists {
+			if writeErr := os.WriteFile(absolute, entry.old, entry.oldMode); writeErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se pudo restaurar %s: %w", path, writeErr))
+			} else if chmodErr := os.Chmod(absolute, entry.oldMode); chmodErr != nil {
+				err = errors.Join(err, fmt.Errorf("no se pudieron restaurar los permisos de %s: %w", path, chmodErr))
+			}
+		} else if removeErr := os.Remove(absolute); removeErr != nil {
+			err = errors.Join(err, fmt.Errorf("no se pudo eliminar %s: %w", path, removeErr))
+		}
+	}
+	return err
+}
+
+func makeDirs(dir string, created *[]string) error {
+	info, err := os.Lstat(dir)
+	if err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("%s debe ser un directorio real", dir)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := makeDirs(filepath.Dir(dir), created); err != nil {
+		return err
+	}
+	if err := os.Mkdir(dir, 0755); err != nil {
+		return err
+	}
+	*created = append(*created, dir)
+	return nil
+}
