@@ -564,6 +564,18 @@ class KorePluginTest {
     }
 
     @Test
+    fun `un modulo puede depender de si mismo en sus tests`() {
+        val fixture = layeredFixture()
+        listOf(":features:notes:domain", ":features:notes:data", ":features:notes:ui").forEach { module ->
+            fixture.moduleScript(module).appendText("\ndependencies { testImplementation(project(\"$module\")) }\n")
+        }
+        val result = runner(fixture, "check").build()
+        listOf(":features:notes:domain", ":features:notes:data", ":features:notes:ui").forEach { module ->
+            assertEquals(TaskOutcome.SUCCESS, result.task("$module:koreCheckModules")?.outcome)
+        }
+    }
+
+    @Test
     fun `las capas rechazan dependencias entre modulos y fixtures en produccion`() {
         val cases = listOf(
             Triple(":features:notes:ui", ":features:about:ui", "Una feature no puede depender de ui ni de data"),

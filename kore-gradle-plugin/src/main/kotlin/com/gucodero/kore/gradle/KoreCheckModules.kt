@@ -120,14 +120,15 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
     }
 
     val layerViolations = configurations.flatMap { configuration ->
-        configuration.dependencies.withType(ProjectDependency::class.java).mapNotNull { dependency ->
+        // Un proyecto puede depender de sí mismo: los tests de host del plugin KMP de Android lo hacen.
+        configuration.dependencies.withType(ProjectDependency::class.java).filter { it.path != path }.mapNotNull { dependency ->
             val rule = violatedRule(source, target(dependency.path)) ?: return@mapNotNull null
             "Kore ($path): ${configuration.name} → ${dependency.path}. $rule"
         }
     }
     val fixtureViolations = productionClasspaths.mapNotNull(configurations::findByName).flatMap { classpath ->
         classpath.allDependencies.withType(ProjectDependency::class.java)
-            .filter { target(it.path).layer == KoreLayer.Fixture }
+            .filter { it.path != path && target(it.path).layer == KoreLayer.Fixture }
             .map { dependency ->
                 "Kore ($path): ${classpath.name} → ${dependency.path}. " +
                     "fixture solo se admite en configuraciones de test.\nMueve la dependencia a un source set de test."
