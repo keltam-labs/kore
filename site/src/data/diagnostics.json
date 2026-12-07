@@ -199,13 +199,6 @@
 			"anchor": "kore-cbee0e5ac020"
 		},
 		{
-			"message": "[Kore] La @Action `<X>` recibe el intent o nada, pero tiene N parámetros",
-			"correction": "Dejar uno (el intent) o ninguno; lo demás va en el constructor",
-			"group": "Acciones",
-			"severity": "error",
-			"anchor": "kore-1113554e71fd"
-		},
-		{
 			"message": "[Kore] El parámetro de la @Action `<X>` debe ser `<T>`",
 			"correction": "El tipo del intent, o un supertipo común si atiende varios",
 			"group": "Acciones",
@@ -232,6 +225,232 @@
 			"group": "Acciones",
 			"severity": "error",
 			"anchor": "kore-56018a5c1652"
+		},
+		{
+			"message": "[Kore] @KoreScreen requiere una función @Composable",
+			"correction": "Agregar `@Composable` a la función que registra el destino.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-f168c2e6cab7"
+		},
+		{
+			"message": "[Kore] @KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo",
+			"correction": "Declarar una función de nivel superior pública o internal, sin receptor ni genéricos.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-48282effe942"
+		},
+		{
+			"message": "[Kore] @KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron `<N>`",
+			"correction": "Declarar un solo parámetro de ViewModel.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-a522af989b66"
+		},
+		{
+			"message": "[Kore] El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable",
+			"correction": "Hacer visible el tipo y evitar parámetros anulables o vararg.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-cfcfca541d58"
+		},
+		{
+			"message": "[Kore] El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel",
+			"correction": "Usar el ViewModel concreto y anotarlo con `@KoreModel`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-5f14f7863ce0"
+		},
+		{
+			"message": "[Kore] El parámetro `<P>` de @KoreScreen necesita un valor por defecto",
+			"correction": "Agregar un valor por defecto al parámetro.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-e8e9d82bfa85"
+		},
+		{
+			"message": "[Kore] La ruta de @KoreScreen debe ser accesible desde el registro generado",
+			"correction": "Declarar un tipo que el registro pueda referenciar.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-3d719a0a257b"
+		},
+		{
+			"message": "[Kore] La ruta `<R>` de @KoreScreen debe ser @Serializable",
+			"correction": "Anotar la ruta y activar la serialización de Kotlin.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-573bf12d143e"
+		},
+		{
+			"message": "[Kore] La ruta `<R>` de @KoreScreen debe ser una clase concreta sin genéricos o un objeto",
+			"correction": "Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-f0b9f28c2b50"
+		},
+		{
+			"message": "[Kore] El grafo de @KoreScreen debe ser un objeto KoreGraph accesible",
+			"correction": "Declarar un objeto que extienda `KoreGraph`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-672b1ee68f58"
+		},
+		{
+			"message": "[Kore] @WithTransition solo se admite en destinos de tipo Screen",
+			"correction": "Aplicar la transición a una pantalla.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-84980f41af7a"
+		},
+		{
+			"message": "[Kore] @InShell y @NoShell no se pueden usar en la misma pantalla",
+			"correction": "Elegir una de las dos anotaciones.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-11cef38ac25f"
+		},
+		{
+			"message": "[Kore] @Guarded necesita una clave de guard accesible declarada como objeto",
+			"correction": "Declarar un objeto accesible que implemente `KoreGuardKey`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-3f1b54068c4d"
+		},
+		{
+			"message": "[Kore] @Guarded repite la clave `<X>` en la misma pantalla",
+			"correction": "Declarar esa clave una vez.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-88e6ac09fd9e"
+		},
+		{
+			"message": "[Kore] @`<Anotación>` necesita una clave de navegación accesible declarada como objeto",
+			"correction": "Declarar una clave visible del tipo que requiere la anotación.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-ceedb63c836e"
+		},
+		{
+			"message": "[Kore] @KoreGuard requiere una clase que implemente Guard",
+			"correction": "Implementar `Guard` en una clase que Koin pueda construir.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-76e0ec71c6b5"
+		},
+		{
+			"message": "[Kore] @KoreShell requiere una función @Composable de nivel superior con content: @Composable () -> Unit y valores por defecto en los otros parámetros",
+			"correction": "Ajustar la firma del composable de la Shell.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-6e9867bbab30"
+		},
+		{
+			"message": "[Kore] @KoreTransition requiere un objeto accesible que implemente NavTransition",
+			"correction": "Declarar la implementación como objeto visible.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-2e95a6af6978"
+		},
+		{
+			"message": "[Kore] La clave de navegación `<X>` tiene más de una implementación: `<implementaciones>`",
+			"correction": "Conservar una implementación por clave y reservar las claves incorporadas.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-c9b32951294c"
+		},
+		{
+			"message": "[Kore] Falta la implementación de la clave de navegación `<X>`",
+			"correction": "Registrar su implementación e incluir el módulo en la app.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-bd2d7c8a4107"
+		},
+		{
+			"message": "[Kore] La ruta `<R>` se registra más de una vez: `<módulos>`",
+			"correction": "Conservar un destino por clase de ruta.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-1ebe493b71bd"
+		},
+		{
+			"message": "[Kore] El nombre serial de ruta '`<X>`' es ambiguo: `<rutas>`",
+			"correction": "Asignar nombres seriales distintos con `@SerialName`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-183d8deef332"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` admite un solo Navigator",
+			"correction": "Declarar un único parámetro `Navigator`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-38e3d242f2e3"
+		},
+		{
+			"message": "[Kore] El Navigator de la @Action `<X>` no puede ser anulable",
+			"correction": "Declarar `Navigator` sin `?`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-907860e9acaa"
+		},
+		{
+			"message": "[Kore] El Navigator de la @Action `<X>` no puede ser vararg",
+			"correction": "Quitar `vararg`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-780c2e7db952"
+		},
+		{
+			"message": "[Kore] El Navigator de la @Action `<X>` debe ir después del intent",
+			"correction": "Colocarlo al final de la firma.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-8e4b122b5a6e"
+		},
+		{
+			"message": "[Kore] La @Action `<X>` recibe el intent o nada, con un Navigator opcional al final",
+			"correction": "Ajustar la firma de la acción a esos parámetros.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-e3e556f367d9"
+		},
+		{
+			"message": "[Kore] El tipo `<T>` de `<argumento>` en la @Action `<X>` debe ser accesible desde el despacho generado",
+			"correction": "Hacer visible el tipo declarado en `navigatesTo` o `returnsResult`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-992c75d82ffe"
+		},
+		{
+			"message": "[Kore] La ruta `<R>` de navigatesTo en la @Action `<X>` debe ser @Serializable",
+			"correction": "Anotar la clase de ruta con `@Serializable`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-15698878694e"
+		},
+		{
+			"message": "[Kore] Falta kore-navigation para generar el registro de Shells, transiciones y guards",
+			"correction": "Agregar `kore-navigation` al módulo.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-6d2f2d9a1152"
+		},
+		{
+			"message": "[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.",
+			"correction": "Agregar `kore-navigation` al módulo para generar destinos.",
+			"group": "Navegación",
+			"severity": "warning",
+			"anchor": "kore-77e747d291c8",
+			"context": "El módulo declara pantallas y carece del artefacto de navegación."
+		},
+		{
+			"message": "[Kore] KoreModel.description está obsoleto. Usa @KoreScreen(description = …).",
+			"correction": "Declarar la descripción en `@KoreScreen`.",
+			"group": "Navegación",
+			"severity": "warning",
+			"anchor": "kore-0ef82fce4720",
+			"context": "Un ViewModel declara `description` en `@KoreModel`."
 		},
 		{
 			"message": "[Kore] Falta kotlinx-serialization-json en el módulo de `<raíz>`. El despacho por type y JSON queda deshabilitado.",

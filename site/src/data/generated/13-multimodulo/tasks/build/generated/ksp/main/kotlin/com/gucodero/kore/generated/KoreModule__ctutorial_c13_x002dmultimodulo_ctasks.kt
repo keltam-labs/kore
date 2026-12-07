@@ -35,6 +35,10 @@ import tutorial.tasks.taskTitlePolicy
   requiredFrom = [":tutorial:13-multimodulo:tasks"],
   includes = [":tutorial:13-multimodulo:network"],
   hasSpec = true,
+  hasDestinations = true,
+  destinationModules = [":tutorial:13-multimodulo:tasks", ":tutorial:13-multimodulo:tasks"],
+  destinationRoutes = ["tutorial.tasks.TasksRoute", "tutorial.tasks.RefreshRoute"],
+  destinationTypes = ["tutorial.tasks.TasksRoute", "tutorial.tasks.RefreshRoute"],
 )
 public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
   public val module: Module = module {
@@ -54,14 +58,14 @@ public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
     viewModel {
       RefreshViewModel(
         handle = get(),
-      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is RefreshIntent.Request }) { intent -> dispatchRefreshViewModelIntent(viewModel, intent) } }
+      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is RefreshIntent.Back || result is RefreshIntent.Request }) { intent -> dispatchRefreshViewModelIntent(viewModel, intent) } }
     }
     viewModel {
       TasksViewModel(
         handle = get(),
         repository = get(),
         saveTask = get(),
-      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is TasksIntent.Add || result is TasksIntent.AskDelete || result is TasksIntent.Delete || result is TasksIntent.Draft || result is TasksIntent.Edit || result is TasksIntent.Init || result is TasksIntent.Reload || result is TasksIntent.ReloadFromSignal || result is TasksIntent.Save }) { intent -> dispatchTasksViewModelIntent(viewModel, intent) } }
+      ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is TasksIntent.Add || result is TasksIntent.AskDelete || result is TasksIntent.Delete || result is TasksIntent.Draft || result is TasksIntent.Edit || result is TasksIntent.Init || result is TasksIntent.OpenRefresh || result is TasksIntent.Reload || result is TasksIntent.ReloadFromSignal || result is TasksIntent.Save }) { intent -> dispatchTasksViewModelIntent(viewModel, intent) } }
     }
   }
 }

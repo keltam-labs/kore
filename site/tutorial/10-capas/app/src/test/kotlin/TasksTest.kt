@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.collectNavigation
 import com.gucodero.kore.test.runKoreTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -148,13 +149,20 @@ class TasksTest {
         })
         val sync = RefreshViewModel(SavedStateHandle())
         val receiver = observe(vm)
+        val tasksNavigation = collectNavigation(vm)
+        val refreshNavigation = collectNavigation(sync)
         val sender = Observer(
             viewModel = "RefreshViewModel",
             state = { emptyMap() },
             effects = recordEffects(sync),
             effectJson = { error("La sincronización no emite efectos") },
-            actions = mapOf("Request" to "refresh"),
-            intentName = { intent: RefreshIntent -> when (intent) { RefreshIntent.Request -> "Request" } },
+            actions = mapOf("Request" to "refresh", "Back" to "back"),
+            intentName = { intent: RefreshIntent ->
+                when (intent) {
+                    RefreshIntent.Request -> "Request"
+                    RefreshIntent.Back -> "Back"
+                }
+            },
         )
         sync.bindKoreIntents { intent -> sender.dispatch(intent) { dispatchRefreshViewModelIntent(sync, it) } }
 
@@ -163,6 +171,12 @@ class TasksTest {
             awaitIdle(vm)
             receiver.capture("signal-init", "initialization", "OnInit")
 
+            vm.execUiIntent(TasksIntent.OpenRefresh)
+            awaitIdle(vm)
+            tasksNavigation.assertNavigated(RefreshRoute)
+            receiver.capture("open-refresh", "ui")
+            val openRefresh = receiver.events.last()
+
             sync.execUiIntent(RefreshIntent.Request)
             awaitIdle(sync)
             sender.capture("send-refresh", "ui", "AppSignal.send", related = "receive-refresh")
@@ -170,7 +184,15 @@ class TasksTest {
             awaitIdle(vm)
             assertEquals(refreshed, vm.uiState.tasks)
             receiver.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
-            timeline.scenario("signal", "Recargar desde otra pantalla", receiver.events.take(1) + sender.events + receiver.events.last())
+            sync.execUiIntent(RefreshIntent.Back)
+            awaitIdle(sync)
+            refreshNavigation.assertBack()
+            sender.capture("back-to-tasks", "ui")
+            timeline.scenario(
+                "signal",
+                "Recargar desde otra pantalla",
+                receiver.events.take(1) + listOf(openRefresh, sender.events.first(), receiver.events.last(), sender.events.last()),
+            )
         } finally {
             vm.viewModelScope.cancel()
             sync.viewModelScope.cancel()
@@ -196,6 +218,7 @@ class TasksTest {
             },
             actions = mapOf(
                 "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
+                "OpenRefresh" to "openRefresh",
                 "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
@@ -205,6 +228,7 @@ class TasksTest {
                     TasksIntent.ReloadFromSignal -> "ReloadFromSignal"
                     is TasksIntent.Draft -> "Draft"
                     TasksIntent.Add -> "Add"
+                    TasksIntent.OpenRefresh -> "OpenRefresh"
                     is TasksIntent.Edit -> "Edit"
                     is TasksIntent.Save -> "Save"
                     is TasksIntent.AskDelete -> "AskDelete"
@@ -218,7 +242,7 @@ class TasksTest {
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
                     is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
                     is TasksIntent.Delete -> mapOf("id" to intent.id)
-                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add -> emptyMap()
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add, TasksIntent.OpenRefresh -> emptyMap()
                 }
             },
         )

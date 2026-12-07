@@ -15,7 +15,7 @@ estado.
 |---|---|---|
 | `UiState` | Lo que la pantalla dibuja ahora | `NotesUiState` guarda el borrador, el filtro y el recurso de notas. |
 | `UiIntent` | Una petición al ViewModel | `UpdateDraft` lleva el texto nuevo y `Add` pide guardar. |
-| `UiEffect` | Una instrucción de una sola entrega | `OpenAbout` pide que la app navegue. |
+| `UiEffect` | Una instrucción de una sola entrega | `FocusDraft` pide el foco del borrador en la app del tutorial. |
 | `UiSubstate` | El valor de un elemento que puede abrirse y cerrarse | `ConfirmDelete` guarda la nota que el diálogo muestra. |
 
 ## Del campo al estado
@@ -42,12 +42,13 @@ el filtro aplicado. Así, la lista visible siempre corresponde a esos dos valore
 
 ## Una entrega o un valor observable
 
-Cuando el usuario pulsa «Acerca de», la acción envía `NotesUiEffect.OpenAbout`. La raíz de la app decide qué
-pantalla abrir. Para confirmar el borrado, la pantalla observa el substate `ConfirmDelete` mientras está abierto.
+Un efecto de foco se entrega una vez a la UI. Para confirmar el borrado, la pantalla observa
+el substate `ConfirmDelete` mientras está abierto. Cuando el usuario pulsa «Acerca de», la acción
+abre la ruta con `Navigator`, como se muestra en la [guía de navegación](/kore/guias/navegacion/).
 
 <Quiz
   question="¿Dónde queda la nota que un diálogo de confirmación sigue mostrando?"
-  options={['En el intent que llega al ViewModel', 'En el substate del diálogo', 'En un efecto de navegación']}
+  options={['En el intent que llega al ViewModel', 'En el substate del diálogo', 'En un efecto de foco']}
   answer={1}
   explanation="El substate conserva el valor observable mientras el diálogo está abierto."
 />

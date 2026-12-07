@@ -12,6 +12,26 @@ procesador incorpora al mensaje. Si KSP encuentra errores, los reporta y omite l
 
 Consulta el contexto de las comprobaciones en [El procesador](https://github.com/gucodero/kore/blob/main/doc/procesador.md#errores).
 
+## Navegación al arrancar
+
+Al construir el registro, Kore comprueba las claves declaradas directamente en los objetos
+`KoreGraph` y las entradas que recibe de los módulos. Revisa estas condiciones si falla el arranque.
+
+| Diagnóstico | Qué hacer |
+|---|---|
+| Falta la implementación de Shell o transición, o una ruta o grafo requiere un guard sin implementación. | Incluye en la app el módulo que registra la clave con `@KoreShell`, `@KoreTransition` o `@KoreGuard`. |
+| Hay implementaciones duplicadas de Shell, transición o guard. | Conserva una implementación por clave. Las claves de transición incorporadas ya tienen implementación. |
+| Hay rutas o nombres seriales de ruta duplicados. | Registra cada clase de ruta una vez y usa un nombre serial único para cada una. |
+| El destino inicial no pertenece al host. | Usa un destino registrado cuyo grafo apunte al host y que esté en la selección de `graphs`, si se indica. |
+| Ya hay un controlador montado para el host en este ámbito. | Asigna claves distintas a los hosts hermanos o sepáralos en ámbitos. |
+
+Si el guard del destino inicial lanza una excepción, Kore la reporta a
+`UncaughtIntentErrors` y monta el inicio solicitado. Los ciclos de redirects y los redirects
+que exceden el límite también se reportan como fallos.
+
+Si una acción usa una ruta o un tipo de resultado fuera de su contrato, `Navigator` lanza
+`UndeclaredNavigationException` e identifica la acción y el parámetro de la anotación.
+
 ## Plugin de Gradle
 
 | Mensaje | Qué hacer |

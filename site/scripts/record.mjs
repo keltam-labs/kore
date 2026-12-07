@@ -48,7 +48,7 @@ async function write(path, content) {
 
 function checkDispatch(step, viewModel, source, recording) {
 	const branches = new Map();
-	for (const match of source.matchAll(/\bis\s+([\w.]+)\s*->\s*viewModel\.(\w+)\(\s*(?:intent)?\s*\)/g)) {
+	for (const match of source.matchAll(/\bis\s+([\w.]+)\s*->\s*viewModel\.(\w+)\(/g)) {
 		const name = match[1].split('.').at(-1);
 		if (branches.has(name)) throw new Error(`${step}/${viewModel}: rama duplicada para ${name}`);
 		branches.set(name, match[2]);

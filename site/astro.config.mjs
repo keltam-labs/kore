@@ -28,6 +28,8 @@ const sidebar = [
 			{ slug: 'guias/organizacion' },
 			{ slug: 'guias/viewmodel' },
 			{ slug: 'guias/compose' },
+			{ slug: 'guias/navegacion' },
+			{ slug: 'guias/navegacion-avanzada' },
 			{ slug: 'guias/substates' },
 			{ slug: 'guias/carga-errores' },
 			{ slug: 'guias/senales' },

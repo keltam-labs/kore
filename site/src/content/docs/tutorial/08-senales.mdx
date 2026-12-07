@@ -15,16 +15,37 @@ export const step = '08-senales';
 
 El botón Recargar tareas envía `RefreshIntent.Request` al ViewModel de Sincronización.
 
+## Abre Sincronización con una ruta
+
+`TasksRoute` y `RefreshRoute` identifican las pantallas. El host parte de Tareas y
+KSP registra los composables anotados con `@KoreScreen`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksRoutes.kt" />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: '@Composable', through: 'fun TasksApp()' }} />
+
+Sincronización recibe su ViewModel de la entrada del host y lo pasa a `Stateful`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[117, 124]} />
+
+El botón Abrir sincronización envía `OpenRefresh`. Su acción declara la ruta en
+`navigatesTo` y usa el `Navigator` que recibe del despacho.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.OpenRefresh', through: '    }' }} />
+
+En Sincronización, Volver a tareas envía `RefreshIntent.Back`. La acción llama a
+`nav.back()` y el host vuelve a la entrada de Tareas.
+
 ## Envía y recibe la señal
 
 `RefreshViewModel` publica la clave `tutorial.tasks.refresh` con `AppSignal.send`.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[139, 142]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(RefreshIntent.Request', through: '    }' }} />
 
 `TasksViewModel` escucha la misma clave con `onSignal` y despacha `ReloadFromSignal`,
 que llama a la carga del paso anterior.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[54, 62]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.ReloadFromSignal', through: 'suspend fun reloadFromSignal()' }} />
 
 ## Pruébalo
 
@@ -39,7 +60,7 @@ Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refres
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/08-senales -Pkore.ios=false :app:test">
-  La prueba construye ambos ViewModels, envía Request y observa el despacho de ReloadFromSignal en el receptor.
+  La prueba comprueba las órdenes de abrir y volver, y observa el despacho de ReloadFromSignal en el receptor.
 </Checkpoint>
 
 <Quiz

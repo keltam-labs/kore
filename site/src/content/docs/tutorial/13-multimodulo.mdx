@@ -13,7 +13,7 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '13-multimodulo';
 
-`:app` depende de `:tasks`, que depende de `:network`. La feature conserva la pantalla y las capas. Red proporciona el cliente y la instancia de Ktorfit. La app también usa `:network` para las clases que serializa el servidor de desarrollo.
+`:app` depende de `:tasks`, que depende de `:network`. La feature conserva las capas y registra los destinos de Tareas y Sincronización. Red proporciona el cliente y la instancia de Ktorfit. La app también usa `:network` para las clases que serializa el servidor de desarrollo.
 
 ## Sigue el descubrimiento desde la app
 
@@ -40,7 +40,7 @@ el proyecto trae un servidor de desarrollo.
 
 ## Pruébalo
 
-Selecciona el envío y la recepción de la señal. Los dos ViewModels siguen conectados
+Abre Sincronización y vuelve a Tareas para recorrer la pila. En la línea de tiempo, selecciona el envío y la recepción de la señal. Los dos ViewModels siguen conectados
 dentro de la feature. El test de `:app` comprueba que el arranque descubre las capas
 y que `Init` llega hasta la API.
 

@@ -17,9 +17,12 @@ el código repetitivo de la capa de presentación, el despacho de cada intent a 
 los ViewModels, las APIs de Ktorfit, los casos de uso, los repositorios, las fuentes de datos y las definiciones
 sin capa.
 
+Kore conecta rutas tipadas con pantallas y permite navegar desde las acciones del ViewModel.
+Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegacion/).
+
 ## Estado
 
-Instala Kore **0.5.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+Instala Kore **0.6.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -36,7 +39,7 @@ La documentación:
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
-| `com.gucodero.kore:kore-navigation` | En curso | Los destinos de `@KoreScreen`, los grafos y el host sobre Navigation Compose. |
+| `com.gucodero.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
@@ -96,7 +99,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.5.0"
+        id("com.gucodero.kore") version "0.6.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

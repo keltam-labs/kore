@@ -25,6 +25,10 @@ envía los intents y observa `FocusDraft` y `Notice`.
 `advanceTimeBy` mueve el reloj virtual. A los 2 999 ms el aviso sigue abierto.
 `runCurrent()` ejecuta el vencimiento al llegar a los 3 000 ms.
 
+La prueba del escenario de señales también recoge las órdenes del ViewModel.
+`assertNavigated(RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
+Consulta [Pruebas de ViewModel](/kore/guias/pruebas/#navegación).
+
 ## Pruébalo
 
 Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.

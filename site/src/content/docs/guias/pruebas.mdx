@@ -12,33 +12,45 @@ dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-te
 
 ```kotlin title="NotesViewModelTest.kt"
 private fun viewModel(repository: NotesRepository) =
-    NotesViewModel(SavedStateHandle(), AddNoteUC(repository), repository).also { viewModel ->
+    NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
         viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
     }
 ```
 
-```kotlin title="NotesViewModelTest.kt"
-@Test
-fun givenOpenAbout_whenRequested_thenSendsTheNavigationEffect() = runKoreTest {
-    val viewModel = viewModel(FakeNotesRepository())
-    val effects = collectUiEffects(viewModel)
-
-    viewModel.execUiIntent(NotesUiIntent.OpenAbout)
-    awaitIdle(viewModel)
-
-    assertEquals(listOf<NotesUiEffect>(NotesUiEffect.OpenAbout), effects)
-}
-```
-
-Coloca ambos fragmentos en tu clase de prueba. El archivo usa `@file:OptIn(KoreInternalApi::class)`.
-Crea el ViewModel dentro de `runKoreTest` para que capture el proveedor de dispatchers del test. El helper
-conecta una sola vez `bindKoreIntents` al despacho generado, que es `internal` y visible desde el test
-del mismo módulo. `collectUiEffects` mantiene una lista ordenada. Evita un segundo colector en el mismo ViewModel,
-porque cada efecto se entrega una vez.
+Crea el ViewModel dentro de `runKoreTest` y coloca el helper en tu clase de prueba.
+El archivo usa `@file:OptIn(KoreInternalApi::class)`. El helper conecta una sola vez
+`bindKoreIntents` al despacho generado, que es `internal` y visible desde el test del mismo módulo.
+`collectUiEffects` mantiene una lista ordenada. Usa un colector por ViewModel.
 
 `awaitIdle(viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
 lanzan. Después puedes leer `viewModel.uiState`, sus substates o la lista de efectos. Para observar una
 suscripción o trabajo lanzado por separado en `viewModelScope`, usa `awaitCondition { … }`.
+
+## Navegación
+
+Usa `collectNavigation` dentro de `runKoreTest`, con el despacho generado conectado.
+Inicia la colección, envía el intent y espera la acción con `awaitIdle`.
+
+```kotlin
+val navigation = collectNavigation(viewModel)
+
+viewModel.execUiIntent(NotesUiIntent.OpenAbout)
+awaitIdle(viewModel)
+
+navigation.assertNavigated(AboutRoute)
+navigation.assertNoNavigation()
+```
+
+| Aserción | Qué comprueba en la cola |
+|---|---|
+| `assertNavigated(AboutRoute)` | La siguiente orden abre esa instancia de la ruta. |
+| `assertBack(result)` | La siguiente orden vuelve una entrada con ese resultado. Usa `assertBack()` para una vuelta sin resultado. |
+| `assertBackTo<NotesRoute>()` | La siguiente orden vuelve hasta ese tipo de ruta. Acepta `inclusive = true`. |
+| `assertReplacedAll(NotesRoute)` | La siguiente orden sustituye la pila con esa ruta. |
+| `assertNoNavigation()` | La cola de órdenes pendientes está vacía. |
+
+Las primeras cuatro aserciones consumen la orden al comprobarla. Una prueba del host
+permite comprobar cómo se aplican las órdenes a la pila y a los guards.
 
 ## Reloj virtual
 

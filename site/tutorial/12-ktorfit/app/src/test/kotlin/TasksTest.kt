@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.collectNavigation
 import com.gucodero.kore.test.runKoreTest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -206,13 +207,20 @@ class TasksTest {
         val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
         val sync = RefreshViewModel(SavedStateHandle())
         val observer = observe(vm)
+        val tasksNavigation = collectNavigation(vm)
+        val refreshNavigation = collectNavigation(sync)
         val sender = Observer(
             viewModel = "RefreshViewModel",
             state = { emptyMap() },
             effects = recordEffects(sync),
             effectJson = { error("La sincronización no emite efectos") },
-            actions = mapOf("Request" to "refresh"),
-            intentName = { intent: RefreshIntent -> when (intent) { RefreshIntent.Request -> "Request" } },
+            actions = mapOf("Request" to "refresh", "Back" to "back"),
+            intentName = { intent: RefreshIntent ->
+                when (intent) {
+                    RefreshIntent.Request -> "Request"
+                    RefreshIntent.Back -> "Back"
+                }
+            },
         )
         sync.bindKoreIntents { intent -> sender.dispatch(intent) { dispatchRefreshViewModelIntent(sync, it) } }
 
@@ -233,6 +241,12 @@ class TasksTest {
             assertNull(vm.getUiSubstate<Failure>())
             observer.capture("http-retry", "ui")
 
+            vm.execUiIntent(TasksIntent.OpenRefresh)
+            awaitIdle(vm)
+            tasksNavigation.assertNavigated(RefreshRoute)
+            observer.capture("open-refresh", "ui")
+            val openRefresh = observer.events.last()
+
             sync.execUiIntent(RefreshIntent.Request)
             awaitIdle(sync)
             sender.capture("send-refresh", "ui", related = "receive-refresh")
@@ -241,7 +255,15 @@ class TasksTest {
             observer.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
             assertEquals(initial, vm.uiState.tasks)
             timeline.scenario("http", "Carga, error y reintento", observer.events.take(3))
-            timeline.scenario("signal", "Recargar desde otra pantalla", sender.events + observer.events.last())
+            sync.execUiIntent(RefreshIntent.Back)
+            awaitIdle(sync)
+            refreshNavigation.assertBack()
+            sender.capture("back-to-tasks", "ui")
+            timeline.scenario(
+                "signal",
+                "Recargar desde otra pantalla",
+                listOf(openRefresh, sender.events.first(), observer.events.last(), sender.events.last()),
+            )
 
             val added = Task(3, "Ordenar el escritorio")
             val edited = added.copy(title = "Ordenar la mesa")
@@ -334,6 +356,7 @@ class TasksTest {
             },
             actions = mapOf(
                 "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
+                "OpenRefresh" to "openRefresh",
                 "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
@@ -343,6 +366,7 @@ class TasksTest {
                     TasksIntent.ReloadFromSignal -> "ReloadFromSignal"
                     is TasksIntent.Draft -> "Draft"
                     TasksIntent.Add -> "Add"
+                    TasksIntent.OpenRefresh -> "OpenRefresh"
                     is TasksIntent.Edit -> "Edit"
                     is TasksIntent.Save -> "Save"
                     is TasksIntent.AskDelete -> "AskDelete"
@@ -356,7 +380,7 @@ class TasksTest {
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
                     is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
                     is TasksIntent.Delete -> mapOf("id" to intent.id)
-                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add -> emptyMap()
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add, TasksIntent.OpenRefresh -> emptyMap()
                 }
             },
         )

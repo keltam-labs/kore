@@ -1,5 +1,6 @@
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -18,6 +19,8 @@ kore {
 }
 
 dependencies {
+    implementation("com.gucodero.kore:kore-navigation")
+    implementation(libs.kotlinx.serialization.json)
     implementation(project("${project.path.substringBeforeLast(':')}:network"))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)

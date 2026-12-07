@@ -19,7 +19,7 @@ Sigue una edición desde el ViewModel hasta el origen de datos.
 
 La acción `Save` llama a `SaveTaskUC` y reemplaza por id la tarea editada en el estado.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[94, 100]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.Save', through: '    }' }} />
 
 El caso de uso valida el título y delega en `TasksRepository`. Kore exige el nombre
 `SaveTaskResult` para el tipo de resultado del mismo paquete que `SaveTaskUC`.

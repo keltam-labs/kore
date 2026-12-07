@@ -28,7 +28,7 @@ el campo cuando cambia el borrador.
 ```kotlin
 OnInit { execUiIntent(NotesUiIntent.Initialization) }
 OnUiEffect { effect ->
-    if (effect == NotesUiEffect.OpenAbout) onOpenAbout()
+    if (effect == NotesUiEffect.FocusDraft) draftFocus.requestFocus()
 }
 ```
 
@@ -37,8 +37,8 @@ La marca se guarda cuando termina el bloque. Si la composición sale antes de qu
 a ejecutarse. Si el bloque envía un intent, la marca corresponde al envío y el intent termina por su cuenta.
 
 `OnUiEffect` recibe los efectos mientras el colector está en composición. Usa un solo colector por
-ViewModel. En el ejemplo, la pantalla delega la navegación a `onOpenAbout`. Los efectos pendientes pueden
-entregarse al montar el colector.
+ViewModel. En este ejemplo, `FocusDraft` pide el foco al `FocusRequester` asociado al campo del
+borrador. Los efectos pendientes pueden entregarse al montar el colector.
 
 ## Vista previa
 
@@ -56,10 +56,14 @@ fun NotesScreenPreview() = MaterialTheme {
             on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
         },
     ) {
-        NotesScreen(onOpenAbout = {})
+        NotesContent { error("La preview usa sus propios handlers") }
     }
 }
 ```
+
+La demo usa `NotesContent` tanto en el destino como en la preview. Este composable pasa su
+lambda a `Stateful(handlerFactory = …)`. En la preview, `Stateful` usa los handlers simulados y
+la lambda no se ejecuta.
 
 `ScreenPreview` da a la pantalla un estado inicial en memoria y, opcionalmente, substates e intents simulados.
 En la preview de notas puedes editar el borrador y pedir el diálogo de borrado, con los handlers del ejemplo.

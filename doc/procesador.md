@@ -156,11 +156,50 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | La @Action `<X>` no puede ser de extensión ni genérica | Hacerla una función miembro común |
 | La @Action `<X>` no nombra ningún intent | `@Action(Intent::class)` |
 | `<I>` en la @Action `<X>` no es un intent de `<Raíz>` | Nombrar intents del sealed del ViewModel |
-| La @Action `<X>` recibe el intent o nada, pero tiene N parámetros | Dejar uno (el intent) o ninguno; lo demás va en el constructor |
 | El parámetro de la @Action `<X>` debe ser `<T>` | El tipo del intent, o un supertipo común si atiende varios |
 | El intent `<I>` tiene más de una @Action en `<X>` | Dejar una |
 | Falta la @Action del intent `<I>` en `<X>` | Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga |
 | La @Action de `<I>` nunca se llamaría: ya la atiende la @Action de un sealed que lo contiene | Quitar una de las dos |
+
+### Navegación
+
+| Mensaje | Qué hacer |
+|---|---|
+| @KoreScreen requiere una función @Composable | Agregar `@Composable` a la función que registra el destino. |
+| @KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo | Declarar una función de nivel superior pública o internal, sin receptor ni genéricos. |
+| @KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron `<N>` | Declarar un solo parámetro de ViewModel. |
+| El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable | Hacer visible el tipo y evitar parámetros anulables o vararg. |
+| El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel | Usar el ViewModel concreto y anotarlo con `@KoreModel`. |
+| El parámetro `<P>` de @KoreScreen necesita un valor por defecto | Agregar un valor por defecto al parámetro. |
+| La ruta de @KoreScreen debe ser accesible desde el registro generado | Declarar un tipo que el registro pueda referenciar. |
+| La ruta `<R>` de @KoreScreen debe ser @Serializable | Anotar la ruta y activar la serialización de Kotlin. |
+| La ruta `<R>` de @KoreScreen debe ser una clase concreta sin genéricos o un objeto | Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto. |
+| El grafo de @KoreScreen debe ser un objeto KoreGraph accesible | Declarar un objeto que extienda `KoreGraph`. |
+| @WithTransition solo se admite en destinos de tipo Screen | Aplicar la transición a una pantalla. |
+| @InShell y @NoShell no se pueden usar en la misma pantalla | Elegir una de las dos anotaciones. |
+| @Guarded necesita una clave de guard accesible declarada como objeto | Declarar un objeto accesible que implemente `KoreGuardKey`. |
+| @Guarded repite la clave `<X>` en la misma pantalla | Declarar esa clave una vez. |
+| @`<Anotación>` necesita una clave de navegación accesible declarada como objeto | Declarar una clave visible del tipo que requiere la anotación. |
+| @KoreGuard requiere una clase que implemente Guard | Implementar `Guard` en una clase que Koin pueda construir. |
+| @KoreShell requiere una función @Composable de nivel superior con content: @Composable () -> Unit y valores por defecto en los otros parámetros | Ajustar la firma del composable de la Shell. |
+| @KoreTransition requiere un objeto accesible que implemente NavTransition | Declarar la implementación como objeto visible. |
+| La clave de navegación `<X>` tiene más de una implementación: `<implementaciones>` | Conservar una implementación por clave y reservar las claves incorporadas. |
+| Falta la implementación de la clave de navegación `<X>` | Registrar su implementación e incluir el módulo en la app. |
+| La ruta `<R>` se registra más de una vez: `<módulos>` | Conservar un destino por clase de ruta. |
+| El nombre serial de ruta '`<X>`' es ambiguo: `<rutas>` | Asignar nombres seriales distintos con `@SerialName`. |
+| La @Action `<X>` admite un solo Navigator | Declarar un único parámetro `Navigator`. |
+| El Navigator de la @Action `<X>` no puede ser anulable | Declarar `Navigator` sin `?`. |
+| El Navigator de la @Action `<X>` no puede ser vararg | Quitar `vararg`. |
+| El Navigator de la @Action `<X>` debe ir después del intent | Colocarlo al final de la firma. |
+| La @Action `<X>` recibe el intent o nada, con un Navigator opcional al final | Ajustar la firma de la acción a esos parámetros. |
+| El tipo `<T>` de `<argumento>` en la @Action `<X>` debe ser accesible desde el despacho generado | Hacer visible el tipo declarado en `navigatesTo` o `returnsResult`. |
+| La ruta `<R>` de navigatesTo en la @Action `<X>` debe ser @Serializable | Anotar la clase de ruta con `@Serializable`. |
+| Falta kore-navigation para generar el registro de Shells, transiciones y guards | Agregar `kore-navigation` al módulo. |
+
+| Mensaje | Qué hacer | Cuándo sale |
+|---|---|---|
+| Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos. | Agregar `kore-navigation` al módulo para generar destinos. | El módulo declara pantallas y carece del artefacto de navegación. |
+| KoreModel.description está obsoleto. Usa @KoreScreen(description = …). | Declarar la descripción en `@KoreScreen`. | Un ViewModel declara `description` en `@KoreModel`. |
 
 ### Intents serializables
 

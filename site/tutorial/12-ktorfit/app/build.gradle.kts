@@ -1,9 +1,9 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.kotlin.serialization)
     id("com.gucodero.kore")
 }
 
@@ -21,6 +21,8 @@ kore {
 }
 
 dependencies {
+    implementation("com.gucodero.kore:kore-navigation")
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
