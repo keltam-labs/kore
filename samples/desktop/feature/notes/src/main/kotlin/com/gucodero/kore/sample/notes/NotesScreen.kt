@@ -51,7 +51,7 @@ import kotlin.time.Duration.Companion.seconds
  * estado, los intents, los efectos, la carga y los substates (el diálogo de borrar, el detalle, el snackbar y el aviso
  * de error de carga).
  */
-@KoreScreen(route = NotesRoute::class, description = "Consulta y edita las notas.")
+@KoreScreen(route = NotesRoute::class, graph = NotesGraph::class, description = "Consulta y edita las notas.")
 @Composable
 public fun NotesScreen(viewModel: NotesViewModel): Unit = NotesContent { viewModel }
 
@@ -91,7 +91,7 @@ private fun NotesContent(viewModel: @Composable () -> NotesViewModel): Unit = St
         topBar = {
             TopAppBar(
                 title = { Text("Notas") },
-                actions = { TextButton(onClick = { execUiIntent(NotesUiIntent.OpenAbout) }) { Text("Acerca de") } },
+                actions = { TextButton(onClick = { execUiIntent(NotesUiIntent.OpenHelp) }) { Text("Ayuda") } },
             )
         },
         snackbarHost = {
@@ -179,5 +179,15 @@ fun NotesScreenPreview() = MaterialTheme {
         },
     ) {
         NotesContent { error("La preview usa sus propios handlers") }
+    }
+}
+
+@KoreScreen(route = NotesHelpRoute::class, graph = NotesGraph::class)
+@Composable
+internal fun NotesHelpScreen(viewModel: NotesViewModel) = Stateful(handlerFactory = { viewModel }) {
+    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Ayuda de notas", style = MaterialTheme.typography.headlineSmall)
+        Text("Escribe una nota y pulsa Agregar. Puedes filtrar la lista por el texto de la nota.")
+        TextButton(onClick = { execUiIntent(NotesUiIntent.Back) }) { Text("← Volver") }
     }
 }

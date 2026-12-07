@@ -15,6 +15,7 @@ import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.noneResource
 import com.gucodero.kore.sample.network.NOTES_CHANGED
 import com.gucodero.kore.sample.network.StatusApi
+import com.gucodero.kore.sample.notes.ServerInfoRoute
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -43,6 +44,11 @@ class AboutViewModel(
         navigator.back()
     }
 
+    @Action(AboutUiIntent.OpenServerInfo::class, navigatesTo = [ServerInfoRoute::class])
+    fun openServerInfo(nav: Navigator) {
+        nav.navigate(ServerInfoRoute)
+    }
+
     private var resetJob: Job? = null
 
     @Action(AboutUiIntent.ResetNotes::class)
@@ -66,6 +72,7 @@ sealed interface AboutUiIntent : UiIntent {
     data object Initialization : AboutUiIntent
     data object ResetNotes : AboutUiIntent
     data object Back : AboutUiIntent
+    data object OpenServerInfo : AboutUiIntent
 }
 
 internal sealed interface AboutUiSubstate : UiSubstate {

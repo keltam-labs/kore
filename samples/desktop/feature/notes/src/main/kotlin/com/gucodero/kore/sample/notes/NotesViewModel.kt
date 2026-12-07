@@ -130,6 +130,16 @@ class NotesViewModel(
         setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
     }
 
+    @Action(NotesUiIntent.OpenHelp::class, navigatesTo = [NotesHelpRoute::class])
+    fun openHelp(nav: Navigator) {
+        nav.navigate(NotesHelpRoute)
+    }
+
+    @Action(NotesUiIntent.Back::class)
+    fun back(nav: Navigator) {
+        nav.back()
+    }
+
     @Action(NotesUiIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
     public fun openAbout(nav: Navigator): Unit {
         nav.navigate(AboutRoute)
@@ -177,6 +187,11 @@ sealed interface NotesUiIntent : UiIntent {
     @Serializable
     @Description("Borra la nota confirmada")
     data class ConfirmDelete(val note: Note) : NotesUiIntent
+    @Serializable
+    @Description("Abre la guía de notas")
+    data object OpenHelp : NotesUiIntent
+    @Serializable
+    data object Back : NotesUiIntent
     @Serializable
     @Description("Abre la pantalla Acerca de")
     data object OpenAbout : NotesUiIntent

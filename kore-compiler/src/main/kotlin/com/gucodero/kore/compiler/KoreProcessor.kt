@@ -7,7 +7,6 @@ import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
-import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -37,6 +36,7 @@ import com.gucodero.kore.compiler.resolver.KtorfitResolver
 import com.gucodero.kore.compiler.resolver.ManifestLookup
 import com.gucodero.kore.compiler.resolver.ManifestResolver
 import com.gucodero.kore.compiler.resolver.ModuleHintResolver
+import com.gucodero.kore.compiler.resolver.NavigationBindings
 import com.gucodero.kore.compiler.resolver.RegistrationKey
 import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
@@ -48,8 +48,6 @@ import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
 import com.gucodero.kore.compiler.resolver.findAnnotation
 import com.gucodero.kore.compiler.resolver.hasKoinViewModel
-import com.gucodero.kore.compiler.resolver.isOrExtends
-import com.gucodero.kore.compiler.resolver.isVisibleInModule
 import com.gucodero.kore.compiler.resolver.preferActualDeclarations
 import com.gucodero.kore.compiler.resolver.registrationAnnotations
 import com.gucodero.kore.compiler.resolver.reportRegistrationConflicts
@@ -82,6 +80,7 @@ internal class KoreProcessor(
         val definitionDeclarations = (resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
             resolver.getSymbolsWithAnnotation(KoreNames.FACTORY)).filterIsInstance<KSDeclaration>().toList()
 
+        val navigationBindings = NavigationBindings.resolve(resolver, logger)
         val localClasses = resolver.sourceClasses().toList()
         val dataSources = localClasses.mapNotNull { declaration ->
             DataSourceResolver.validateAnnotation(declaration, logger)
@@ -158,7 +157,7 @@ internal class KoreProcessor(
         }
         val id = options["kore.moduleId"] ?: entry?.entry?.canonicalName ?: appPackage?.takeIf { isApp }
         val koreDeclaration = annotated.firstOrNull() ?: actionFunctions.firstOrNull()
-            ?: screenDeclarations.firstOrNull() ?: resolver.getSymbolsWithAnnotation(KoreNames.API).firstOrNull()
+            ?: screenDeclarations.firstOrNull() ?: navigationBindings.firstOrNull()?.implementation ?: resolver.getSymbolsWithAnnotation(KoreNames.API).firstOrNull()
         if (id == null && !entryPointInvalid && !isApp && koreDeclaration != null) {
             logger.error(
                 "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
@@ -193,6 +192,9 @@ internal class KoreProcessor(
         ) != null
         if (!navigationAvailable && screenDeclarations.isNotEmpty()) {
             logger.warn("[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.", screenDeclarations.first())
+        }
+        if (!navigationAvailable && navigationBindings.isNotEmpty()) {
+            logger.error("Falta kore-navigation para generar el registro de Shells y transiciones", navigationBindings.first().implementation)
         }
         val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }
         if (logger.hasErrors || id == null) return emptyList()
@@ -239,13 +241,16 @@ internal class KoreProcessor(
         reportDestinationDuplicates(if (isApp) destinations else localDestinations, node)
         if (logger.hasErrors) return emptyList()
 
-        val hasLocalDestinations = navigationAvailable && screens.isNotEmpty()
-        val localKeys = localClasses.preferActualDeclarations().filter { declaration ->
-            declaration.classKind == ClassKind.OBJECT && declaration.qualifiedName != null &&
-                generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() } &&
-                (declaration.isOrExtends("com.gucodero.kore.navigation.KoreGuardKey") ||
-                    declaration.isOrExtends("com.gucodero.kore.navigation.KoreShellKey"))
-        }
+        val localBindings = navigationBindings.map { it.hint(id) }
+        val allBindings = localBindings + dependenciesWithSpec.flatMap { it.navigationBindings }.distinct()
+        val requiredKeys = (screens.flatMap { listOfNotNull(it.shell, it.transition) }
+            .map { it.qualifiedName!!.asString() } + dependenciesWithSpec.flatMap { it.requiredNavigationKeys }).distinct()
+        NavigationBindings.validate(if (isApp) allBindings else localBindings, if (isApp) requiredKeys else emptyList(), logger, node)
+        if (logger.hasErrors) return emptyList()
+
+        val hasLocalDestinations = navigationAvailable && (screens.isNotEmpty() || navigationBindings.isNotEmpty())
+        val localKeys = localClasses.preferActualDeclarations().filter(NavigationBindings::isKey)
+        val bindingKeys = navigationBindings.map { it.key }
         val exportedKeys = localKeys.filter { declaration ->
             generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all {
                 it.getVisibility() == Visibility.PUBLIC
@@ -256,6 +261,8 @@ internal class KoreProcessor(
             id = id,
             type = type,
             hasSpec = true,
+            navigationBindings = allBindings,
+            requiredNavigationKeys = requiredKeys,
             navigationKeys = (exportedKeys + dependencyKeys).distinct().sorted(),
             hasDestinations = hasLocalDestinations || dependenciesWithSpec.any { it.hasDestinations },
             destinations = destinations.distinct(),
@@ -278,6 +285,8 @@ internal class KoreProcessor(
         val sources: List<KSFile> = (
             listOfNotNull(entryPoint?.declaration?.containingFile) +
                 viewModels.flatMap { it.files } +
+                screens.mapNotNull { it.function.containingFile } +
+                navigationBindings.mapNotNull { it.implementation.containingFile } +
                 instances.mapNotNull { it.declaration.containingFile } +
                 apis.mapNotNull { it.declaration.containingFile } +
                 (useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys)
@@ -298,16 +307,19 @@ internal class KoreProcessor(
         ).writeTo(codeGenerator, dependencies)
         KoreSpecGenerator.generate(
             hint,
-            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads, screens),
+            KoreSpecResolver.module(id, viewModels, useCases, repositories, sourcesOfData, apis, substates, payloads, screens, navigationBindings),
             dependenciesWithSpec,
             if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
-            localKeys + if (hasLocalDestinations) dependencyKeys.mapNotNull {
-                resolver.getClassDeclarationByName(resolver.getKSNameFromString(it))
+            localKeys + bindingKeys + if (screens.isNotEmpty() && navigationAvailable) {
+                NavigationBindings.publicKeysInGraphPackages(resolver, screens) +
+                    screens.flatMap { listOfNotNull(it.shell, it.transition) } +
+                    dependencyKeys.mapNotNull { resolver.getClassDeclarationByName(resolver.getKSNameFromString(it)) }
             } else emptyList(),
             hasLocalDestinations,
+            screens.filter { it.noShell }.map { it.route.qualifiedName!!.asString() },
         ).writeTo(codeGenerator, Dependencies.ALL_FILES)
         if (hasLocalDestinations) {
-            DestinationGenerator.generate(hint, screens)
+            DestinationGenerator.generate(hint, screens, navigationBindings)
                 .writeTo(codeGenerator, Dependencies.ALL_FILES)
         }
         if (entry != null || isApp) {

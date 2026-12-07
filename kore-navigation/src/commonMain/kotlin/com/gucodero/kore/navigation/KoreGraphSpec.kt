@@ -2,6 +2,7 @@ package com.gucodero.kore.navigation
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -15,10 +16,20 @@ public fun koreGraphSpec(
     moduleJson: String,
     graphs: Map<String, KoreGraph>,
     keyNames: Map<KClass<*>, String> = emptyMap(),
+    noShellRoutes: Set<String> = emptySet(),
 ): String {
+    val builtins = mapOf(
+        MainHost::class to "com.gucodero.kore.navigation.MainHost",
+        Fade::class to "com.gucodero.kore.navigation.Fade",
+        SlideHorizontal::class to "com.gucodero.kore.navigation.SlideHorizontal",
+        SlideVertical::class to "com.gucodero.kore.navigation.SlideVertical",
+        None::class to "com.gucodero.kore.navigation.None",
+    )
     val typesByName = mutableMapOf<String, KClass<*>>()
-    fun nameOf(type: KClass<*>): String? {
-        val name = keyNames[type] ?: type.simpleName ?: return null
+    fun nameOf(type: KClass<*>): String {
+        val name = checkNotNull(keyNames[type] ?: builtins[type] ?: type.simpleName) {
+            "Falta el nombre de la clave de navegación $type"
+        }
         val previous = typesByName.getOrPut(name) { type }
         check(previous == type) { "Hay claves de navegación distintas con el mismo nombre: $name" }
         return name
@@ -33,9 +44,35 @@ public fun koreGraphSpec(
                 val graph = graphs.getValue(name)
                 add(buildJsonObject {
                     put("name", name)
+                    put("host", nameOf(graph.host::class))
+                    graph.compactHost?.let { nameOf(it::class) }?.let { put("compactHost", it) }
+                    graph.transition?.let { nameOf(it::class) }?.let { put("transition", it) }
                     graph.shell?.let { nameOf(it::class) }?.let { put("shell", it) }
-                    putJsonArray("guards") { graph.guards.mapNotNull { nameOf(it::class) }.forEach { add(it) } }
+                    putJsonArray("guards") { graph.guards.map { nameOf(it::class) }.forEach { add(it) } }
                 })
+            }
+        }
+        (module["screens"] as? JsonArray)?.let { screens ->
+            putJsonArray("screens") {
+                screens.forEach { element ->
+                    val screen = element.jsonObject
+                    val graph = graphs.getValue(screen.getValue("graph").jsonPrimitive.content)
+                    val route = screen.getValue("route").jsonObject.getValue("name").jsonPrimitive.content
+                    val graphShell = graph.shell?.let { nameOf(it::class) }
+                    val graphTransition = graph.transition?.let { nameOf(it::class) }
+                    val isScreen = screen.getValue("kind").jsonPrimitive.content == "Screen"
+                    add(buildJsonObject {
+                        screen.forEach { (key, value) ->
+                            val inherited = when (key) {
+                                "shell" -> value.jsonPrimitive.content == graphShell
+                                "transition" -> !isScreen || value.jsonPrimitive.content == graphTransition
+                                else -> false
+                            }
+                            if (!inherited) put(key, value)
+                        }
+                        if (route in noShellRoutes && graphShell != null) put("shell", JsonNull)
+                    })
+                }
             }
         }
     }.toString()

@@ -30,6 +30,10 @@
           "type": "array",
           "items": { "$ref": "#/$defs/screen" }
         },
+        "shells": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/shell" }
+        },
         "graphs": {
           "type": "array",
           "items": { "$ref": "#/$defs/graph" }
@@ -97,6 +101,15 @@
       "required": ["$schema", "type", "properties", "required", "additionalProperties"],
       "additionalProperties": false
     },
+    "shell": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "function": { "type": "string" }
+      },
+      "required": ["key", "function"],
+      "additionalProperties": false
+    },
     "screen": {
       "type": "object",
       "properties": {
@@ -111,6 +124,8 @@
         },
         "graph": { "type": "string" },
         "kind": { "enum": ["Screen", "Dialog", "BottomSheet"] },
+        "shell": { "type": ["string", "null"] },
+        "transition": { "type": "string" },
         "description": { "type": "string" },
         "viewModel": { "type": "string" },
         "inputSchema": { "$ref": "#/$defs/inputSchema" }
@@ -123,7 +138,10 @@
       "properties": {
         "name": { "type": "string" },
         "guards": { "type": "array", "items": { "type": "string" } },
-        "shell": { "type": "string" }
+        "shell": { "type": "string" },
+        "host": { "type": "string" },
+        "compactHost": { "type": "string" },
+        "transition": { "type": "string" }
       },
       "required": ["name"],
       "additionalProperties": false

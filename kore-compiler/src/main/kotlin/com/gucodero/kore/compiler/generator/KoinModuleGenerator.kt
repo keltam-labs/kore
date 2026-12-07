@@ -46,7 +46,7 @@ internal object KoinModuleGenerator {
             definitionsOf(useCases) +
             viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
         val navigation = if (registerDestinations) listOf(
-            CodeBlock.of("single { %L }\n", DestinationGenerator.appRegistry(hint)),
+            CodeBlock.of("single { destinationRegistry }\n"),
         ) else emptyList()
         val chunks = (definitions + navigation).chunked(DEFINITIONS_PER_MODULE)
 
@@ -81,7 +81,15 @@ internal object KoinModuleGenerator {
             .addType(
                 TypeSpec.objectBuilder(hint.type)
                     .addAnnotation(hintAnnotation(hint))
-                    .apply { parts.forEach(::addProperty) }
+                    .apply {
+                        if (registerDestinations) {
+                            addProperty(PropertySpec.builder("destinationRegistry", DestinationGenerator.registry)
+                                .addModifiers(KModifier.INTERNAL)
+                                .delegate(CodeBlock.of("lazy { %L }", DestinationGenerator.appRegistry(hint)))
+                                .build())
+                        }
+                        parts.forEach(::addProperty)
+                    }
                     .addProperty(localModule)
                     .build()
             )
@@ -120,7 +128,7 @@ internal object KoinModuleGenerator {
                             .apply { if (entry != null) receiver(entry) }
                             .addKdoc("Registro de destinos de la app y sus módulos transitivos.")
                             .getter(FunSpec.getterBuilder()
-                                .addStatement("return %L", DestinationGenerator.appRegistry(hint)).build())
+                                .addStatement("return %T.destinationRegistry", hint.type).build())
                             .build()
                     )
                     addProperty(
@@ -182,6 +190,14 @@ internal object KoinModuleGenerator {
                 if (hint.hasSpec) addMember("hasSpec = true")
                 if (hint.navigationKeys.isNotEmpty()) {
                     addMember("navigationKeys = %L", annotationArray(hint.navigationKeys))
+                }
+                if (hint.navigationBindings.isNotEmpty()) {
+                    addMember("navigationBindingKeys = %L", annotationArray(hint.navigationBindings.map { it.key }))
+                    addMember("navigationImplementations = %L", annotationArray(hint.navigationBindings.map { it.implementation }))
+                    addMember("navigationBindingModules = %L", annotationArray(hint.navigationBindings.map { it.module }))
+                }
+                if (hint.requiredNavigationKeys.isNotEmpty()) {
+                    addMember("requiredNavigationKeys = %L", annotationArray(hint.requiredNavigationKeys))
                 }
                 if (hint.hasDestinations) addMember("hasDestinations = true")
                 if (hint.destinations.isNotEmpty()) {
