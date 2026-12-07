@@ -208,6 +208,28 @@ val result = navigation.navigate("note-detail", """{"id":42}""")
 | `Cancelled` | Otra navegación o el sistema invalida la orden mientras se comprueba. |
 | `Failed(error)` | Fallo operativo del host o del guard, como un ámbito desmontado o un ciclo de redirects. |
 
+## Observa el historial
+
+`navigation.history` es un `StateFlow<List<KoreNavigationEvent>>` de los cambios efectivos de
+entrada en los hosts conectados mediante `KoreNavigationScope(navigation = navigation)`.
+Cada instancia de `KoreNavigation` conserva en memoria hasta 50 eventos, con el más reciente al
+final. Cada evento incluye el host, las rutas de origen y destino, el momento y la causa.
+
+- `Action` y `Back` corresponden a órdenes de avance o retroceso de una acción del ViewModel.
+- `GuardRedirect` indica que un guard desvió la navegación.
+- `SystemBack` indica que se volvió a una entrada de la pila previa, como con Atrás del sistema o
+  del navegador.
+- `External` indica un cambio a una entrada que no estaba en la pila previa, como Adelante del
+  navegador o una llamada directa a `NavController.navigate()`.
+- `Text` corresponde a `KoreNavigation.navigate()` y `DeepLink` identifica la causa reservada para enlaces.
+
+En Compose, observa el último destino con `collectAsState()`:
+
+```kotlin
+val history by navigation.history.collectAsState()
+history.lastOrNull()?.let { Text(it.to.type) }
+```
+
 ## Historial web
 
 En JS y Wasm, `KoreNavHost` conecta el host principal con el historial del navegador.

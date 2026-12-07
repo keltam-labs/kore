@@ -29,6 +29,17 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCompilerApi::class)
 class KoreScreenProcessorTest {
     @Test
+    fun givenRemovedModelDescription_whenCompiled_thenKotlinRejectsTheArgument() {
+        val result = module("pantallas", source("demo", """
+            @KoreModel(description = "Anterior")
+            class ModeloAntiguo(handle: SavedStateHandle) :
+                KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "'description'")
+    }
+
+    @Test
     fun `publica destinos con grafo predeterminado y explícito`() {
         val result = module("pantallas", source("demo", """
             @KoreScreen(route = Ruta::class, description = "Descripción de la pantalla")
@@ -91,7 +102,6 @@ class KoreScreenProcessorTest {
             }
         """))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.messages, "KoreModel.description está obsoleto")
         val spec = Json.parseToJsonElement(result.run("demo.Consulta")).jsonObject
             .getValue("modules").jsonArray.single().jsonObject
         val screens = spec.getValue("screens").jsonArray.map { it.jsonObject }
@@ -103,7 +113,7 @@ class KoreScreenProcessorTest {
         val models = spec.getValue("viewModels").jsonArray.map { it.jsonObject }
             .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
         assertEquals("Descripción de la pantalla", models["demo.Modelo"])
-        assertEquals("Respaldo", models["demo.SinPantalla"])
+        assertEquals("", models["demo.SinPantalla"])
         val graphs = spec.getValue("graphs").jsonArray.map { it.jsonObject }
             .associateBy { it.getValue("name").jsonPrimitive.content }
         val graph = graphs.getValue("demo.Secundario")
@@ -208,7 +218,7 @@ class KoreScreenProcessorTest {
             }
             object Marco : KoreShellKey
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
-            @KoreModel(description = "Descripción del modelo")
+            @KoreModel
             class OtroModelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, description = "Pantalla de base")
             @Composable fun inicio(model: Modelo) {}
@@ -256,7 +266,7 @@ class KoreScreenProcessorTest {
         val models = modules.flatMap { it.getValue("viewModels").jsonArray }.map { it.jsonObject }
             .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
         assertEquals("Pantalla indirecta", models["base.SinPantalla"])
-        assertEquals("Descripción del modelo", models["base.OtroModelo"])
+        assertEquals("", models["base.OtroModelo"])
         assertEquals("Pantalla directa", models["app.Modelo"])
         val graph = modules.flatMap { it.getValue("graphs").jsonArray }.map { it.jsonObject }
             .single { it.getValue("name").jsonPrimitive.content == "puente.Secundario" }
@@ -486,9 +496,9 @@ class KoreScreenProcessorTest {
         @Serializable data class Ruta(@Min(1) val id: Int = 3)
         object Estado : UiState
         sealed interface Intent : UiIntent
-        @KoreModel(description = "Anterior")
+        @KoreModel
         class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        @KoreModel(description = "Respaldo")
+        @KoreModel
         class SinPantalla(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
 
         $extra

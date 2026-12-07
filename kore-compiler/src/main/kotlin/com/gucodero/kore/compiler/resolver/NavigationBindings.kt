@@ -88,8 +88,9 @@ internal object NavigationBindings {
                 .flatMap(::publicClasses).filter(::isKey).toList()
         }
 
+    // KSP no resuelve la visibilidad de entradas enum compiladas. Las claves se declaran como objetos.
     private fun publicClasses(declaration: KSClassDeclaration): Sequence<KSClassDeclaration> =
-        if (declaration.getVisibility() != Visibility.PUBLIC) emptySequence()
+        if (declaration.classKind == ClassKind.ENUM_ENTRY || declaration.getVisibility() != Visibility.PUBLIC) emptySequence()
         else sequenceOf(declaration) + declaration.declarations.filterIsInstance<KSClassDeclaration>().flatMap(::publicClasses)
 
     private fun validShell(function: KSFunctionDeclaration): Boolean {
