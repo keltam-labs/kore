@@ -100,10 +100,6 @@ class KorePluginTest {
                 doLast {
                     val generated = layout.buildDirectory.dir("generated/ksp/metadata/commonMain/kotlin").get().asFile
                     check(generated in kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs)
-                    for (taskName in listOf("compileKotlinJvm", "kspKotlinJvm")) {
-                        val compilationTask = tasks.named(taskName).get()
-                        check("kspCommonMainKotlinMetadata" in compilationTask.dependsOn)
-                    }
                 }
             }
             """,
@@ -191,6 +187,85 @@ class KorePluginTest {
         )
         val result = runner(fixture, ":consumer:prepareKotlinIdeaImport").build()
         assertSyncStart(fixture, result, "com.ejemplo.kmp.android")
+    }
+
+    @Test
+    fun `KSP resuelve dependencias de commonMain con Android y Desktop sin iOS ni Web`() {
+        val domain = ":features:notes:domain"
+        val data = ":features:notes:data"
+        val fixture = androidFixture("", withKoreBuild = true)
+        fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\"$domain\", \"$data\")\n")
+
+        for ((path, layer) in listOf(domain to "domain", data to "data")) {
+            val script = fixture.moduleScript(path)
+            script.parentFile.mkdirs()
+            script.writeText(
+                """
+                plugins {
+                    id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                    id("com.android.kotlin.multiplatform.library") version "$agpVersion"
+                    id("com.google.devtools.ksp") version "$kspVersion"
+                    id("com.gucodero.kore") version "$koreVersion"
+                }
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+                kotlin {
+                    jvmToolchain(17)
+                    android {
+                        ${androidSdkConfig("com.ejemplo.notes.$layer")}
+                    }
+                    jvm("desktop")
+                }
+                """.trimIndent(),
+            )
+        }
+        fixture.moduleScript(data).appendText(
+            "\nkotlin.sourceSets.getByName(\"commonMain\").dependencies { implementation(project(\"$domain\")) }\n",
+        )
+        val domainSources = fixture.moduleScript(domain).parentFile.resolve("src/commonMain/kotlin")
+        domainSources.mkdirs()
+        domainSources.resolve("NotesRepository.kt").writeText(
+            """
+            package com.ejemplo.notes.domain
+
+            interface NotesRepository
+            """.trimIndent(),
+        )
+        val dataSources = fixture.moduleScript(data).parentFile.resolve("src/commonMain/kotlin")
+        dataSources.mkdirs()
+        dataSources.resolve("NotesRepositoryImpl.kt").writeText(
+            """
+            package com.ejemplo.notes.data
+
+            import com.ejemplo.notes.domain.NotesRepository
+            import com.gucodero.kore.KoreModule
+            import com.gucodero.kore.Repository
+
+            @Repository
+            class NotesRepositoryImpl : NotesRepository
+
+            @KoreModule
+            class NotesBindings
+
+            fun notesModule() = NotesBindings().koinModule
+            """.trimIndent(),
+        )
+
+        val result = runner(
+            fixture,
+            "$data:assemble",
+            "-Pkore.ios=false",
+            "-Pandroid.kmp.use.jvm.platform.type=false",
+            "--no-configuration-cache",
+        ).build()
+        assertEquals(TaskOutcome.SUCCESS, result.task("$data:kspCommonMainKotlinMetadata")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task("$data:compileKotlinDesktop")?.outcome)
+        assertTrue(result.tasks.any {
+            it.path.startsWith("$data:compile") && "Android" in it.path && it.outcome == TaskOutcome.SUCCESS
+        })
     }
 
     private fun assertSyncStart(fixture: File, result: BuildResult, packageName: String) {

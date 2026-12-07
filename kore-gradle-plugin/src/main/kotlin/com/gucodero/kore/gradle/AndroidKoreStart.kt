@@ -2,6 +2,7 @@ package com.gucodero.kore.gradle
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.LibraryExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.Component
@@ -11,6 +12,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 
 // La decoración de KorePlugin debe funcionar incluso cuando AGP no está en el classpath.
 internal object AndroidKoreStart {
@@ -61,3 +63,6 @@ internal fun Project.multiplatformAndroidNamespace(): String? {
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java) as ExtensionAware
     return kotlin.extensions.getByType(KotlinMultiplatformAndroidLibraryExtension::class.java).namespace
 }
+
+internal fun KotlinTarget.isMultiplatformAndroidTarget(): Boolean =
+    this is KotlinMultiplatformAndroidLibraryTarget

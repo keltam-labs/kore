@@ -17,6 +17,11 @@ puede romper la API.
 - El Kore spec v2 publica las rutas y los resultados declarados por cada acción e indica si recibe un
   `Navigator`.
 
+### Corregido
+
+- Los proyectos Kotlin Multiplatform con Android y Desktop compilan con Kore cuando iOS y Web están desactivados.
+  KSP resuelve las dependencias entre módulos con el classpath de JVM y genera el código para `commonMain`.
+
 ## [0.5.0] - 2026-12-06
 
 ### Añadido
