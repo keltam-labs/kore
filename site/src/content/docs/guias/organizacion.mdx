@@ -6,12 +6,23 @@ description: 'Distribuye las features, sus capas, la navegación y las pruebas d
 `kore init Notas --package com.ejemplo.notas` crea una app para Android, iOS y Desktop.
 Usa `--web` para agregar JS y Wasm.
 
+El árbol resume la configuración y los módulos del proyecto generado.
+
 ```text
 Notas/
 ├── settings.gradle.kts
-├── build-logic/
+├── build.gradle.kts
+├── gradle.properties
+├── gradle/
+│   ├── libs.versions.toml
+│   └── wrapper/
+├── gradlew
+├── gradlew.bat
+├── kore.json
 ├── apps/
 │   └── main/
+│       ├── build.gradle.kts
+│       ├── src/
 │       ├── androidApp/
 │       └── iosApp/
 ├── core/
@@ -26,9 +37,13 @@ Notas/
         └── fixture/
 ```
 
-`build-logic` configura los targets y las convenciones del proyecto. `apps/main` reúne las features,
-arranca Kore y aloja el `NavHost`. Cada capa de una feature es un proyecto Gradle. `fixture` es
-opcional y comparte datos y dobles entre tests.
+Cada módulo multiplataforma declara sus targets en su `build.gradle.kts`. `kore.json` guarda
+los targets y la versión de Kore que usa la CLI al generar módulos. Gradle toma las versiones
+del plugin de Kore y de las dependencias de `gradle/libs.versions.toml`. La versión de Gradle
+se fija en `gradle/wrapper/gradle-wrapper.properties`.
+
+`apps/main` reúne las features, arranca Kore y aloja el `NavHost`. Cada capa de una feature es
+un proyecto Gradle. `fixture` es opcional y comparte datos y dobles entre tests.
 
 ## Cuándo crear una feature
 

@@ -43,7 +43,8 @@ kore {
 }
 ```
 
-`layer()` y `feature()` tienen precedencia sobre la ruta. `app()` establece la capa `App`.
+`app()` establece la capa `App` y tiene precedencia sobre `layer()` y la ruta.
+`layer()` y `feature()` prevalecen sobre sus valores inferidos de la ruta.
 Si la ruta no identifica la capa, acompaña `feature()` de `layer()` o `app()`.
 
 En `Domain`, el plugin agrega `kore-annotations` y `koin-core`. Las demás capas reciben `kore`.

@@ -178,8 +178,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-              --notes "Binarios de la CLI de Kore. Consulta CHANGELOG.md para ver los cambios."
+            version="${GITHUB_REF_NAME#v}"
+            if ! notes=$(awk -v heading="## [$version]" '
+              /^## / {
+                if (found) exit
+                found = ($0 == heading || index($0, heading " - ") == 1)
+                next
+              }
+              found && /^\[[^]]+\]: / { exit }
+              found { print }
+              END { if (!found) exit 1 }
+            ' CHANGELOG.md); then
+              echo "::error::No se encontró la sección ## [$version] en CHANGELOG.md"
+              exit 1
+            fi
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Kore $version" --notes "$notes"
           fi
           gh release upload "$GITHUB_REF_NAME" cli/dist/*.tar.gz cli/dist/*.zip cli/dist/checksums.txt --clobber
       # El prefijo cli/ identifica el módulo Go dentro del repositorio.

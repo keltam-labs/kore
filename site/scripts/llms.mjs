@@ -13,17 +13,51 @@ function find(node, matches) {
 }
 
 const attr = (node, name) => node?.attrs?.find((attribute) => attribute.name === name)?.value;
+const hasClass = (node, name) => attr(node, 'class')?.split(/\s+/).includes(name);
 
-function plainText(node) {
+function rawText(node) {
 	if (node.nodeName === '#text') return node.value;
-	const classes = attr(node, 'class')?.split(/\s+/) ?? [];
-	if (['script', 'style', 'svg', 'button'].includes(node.tagName)
-		|| attr(node, 'aria-hidden') === 'true' || classes.includes('sl-anchor-link')) return '';
-	const content = (node.childNodes ?? []).map(plainText).join('');
-	if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'pre', 'section'].includes(node.tagName)) return `\n\n${content.trim()}\n\n`;
+	if (node.tagName === 'br') return '\n';
+	return (node.childNodes ?? []).map(rawText).join('');
+}
+
+function codeText(pre) {
+	function expressiveLines(node) {
+		if (hasClass(node, 'ec-line')) {
+			return [rawText(find(node, (child) => hasClass(child, 'code')) ?? node).replace(/\n/g, '')];
+		}
+		return (node.childNodes ?? []).flatMap(expressiveLines);
+	}
+	const lines = expressiveLines(pre);
+	return lines.length ? lines.join('\n') : rawText(pre);
+}
+
+function plainText(node, url, codeBlocks) {
+	if (node.nodeName === '#text') return node.value;
+	if (['script', 'style', 'svg', 'button', 'footer'].includes(node.tagName)
+		|| attr(node, 'aria-hidden') === 'true' || hasClass(node, 'sl-anchor-link')
+		|| (node.tagName === 'figcaption' && hasClass(node.parentNode?.parentNode, 'expressive-code'))) return '';
+	if (node.tagName === 'pre') {
+		// HTML no conserva caracteres nulos, así que el marcador no se confunde con el contenido.
+		const index = codeBlocks.push(codeText(node)) - 1;
+		return `\n\n\0${index}\0\n\n`;
+	}
+	const render = (child) => plainText(child, url, codeBlocks);
+	const children = node.childNodes ?? [];
+	if (node.tagName === 'tr') {
+		const cells = children.filter((child) => child.tagName === 'td' || child.tagName === 'th');
+		return cells.map((cell) => render(cell).trim()).join(' | ') + '\n';
+	}
+	if (['table', 'thead', 'tbody', 'tfoot'].includes(node.tagName)) {
+		const rows = children.filter((child) => child.tagName).map(render).join('');
+		return node.tagName === 'table' ? `\n\n${rows.trim()}\n\n` : rows;
+	}
+	const content = children.map(render).join('');
+	if (node.tagName === 'a' && attr(node, 'href') !== undefined && content.trim()) {
+		return `[${content.trim()}](${new URL(attr(node, 'href'), url).href})`;
+	}
+	if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'section'].includes(node.tagName)) return `\n\n${content.trim()}\n\n`;
 	if (node.tagName === 'li') return `\n- ${content.trim()}\n`;
-	if (node.tagName === 'tr') return `\n${content.trim()}\n`;
-	if (node.tagName === 'td' || node.tagName === 'th') return `${content.trim()} | `;
 	if (node.tagName === 'br') return '\n';
 	if (node.tagName === 'div') return `\n${content}\n`;
 	return content;
@@ -48,10 +82,13 @@ export function llms(sidebar) {
 					const heading = main && find(main, (node) => node.tagName === 'h1');
 					if (!heading) continue;
 					const meta = find(html, (node) => node.tagName === 'meta' && attr(node, 'name') === 'description');
-					const title = plainText(heading).trim();
 					const description = (attr(meta, 'content') ?? '').replace(/\s+/g, ' ').trim();
 					const url = new URL(`${config.base.replace(/\/$/, '')}/${slug ? slug + '/' : ''}`, config.site).href;
-					const body = plainText(main).replace(/\n(?:[ \t]*\n){2,}/g, '\n\n').trim();
+					const title = plainText(heading, url, []).trim();
+					const codeBlocks = [];
+					const body = plainText(main, url, codeBlocks)
+						.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n').trim()
+						.replace(/\0(\d+)\0/g, (_, index) => codeBlocks[index]);
 					pages.set(slug, { title, description, url, body });
 				}
 

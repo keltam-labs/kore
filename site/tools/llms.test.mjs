@@ -23,3 +23,25 @@ test('los índices para agentes incluyen todas las páginas publicadas', async (
 	assert.match(full, /fun dispatchTasksViewModelIntent/);
 	assert.doesNotMatch(index, /\/muestra\//);
 });
+
+test('llms-full conserva código, filas y enlaces de la documentación', async () => {
+	const full = await readFile(new URL('../dist/llms-full.txt', import.meta.url), 'utf8');
+	assert.ok(full.includes([
+		'import com.gucodero.kore.gradle.KoreLayer',
+		'import com.gucodero.kore.gradle.KoreModuleCheck',
+		'',
+		'kore {',
+		'    layer(KoreLayer.Ui)',
+	].join('\n')));
+	assert.ok(full.includes([
+		'Pieza | Dónde va | Motivo',
+		'Crear y listar notas | Feature notes | Es una capacidad completa, con reglas y datos propios.',
+		'Editar el título de una nota | Paquete de notes | Usa los mismos modelos y contratos de notas.',
+	].join('\n')));
+	assert.ok(full.includes(
+		'[credenciales de GitHub Packages](https://gucodero.github.io/kore/tutorial/01-instalacion/#credenciales-de-github-packages)',
+	));
+	assert.doesNotMatch(full, /Edita esta página|Ventana de terminal/);
+	const cli = full.split('URL: https://gucodero.github.io/kore/referencia/cli/\n\n')[1].split('\n\n---\n\n')[0];
+	assert.doesNotMatch(cli, /\]\(https:\/\/gucodero\.github\.io\/kore\/referencia\/(?:anotaciones|errores)\/\)/);
+});

@@ -22,8 +22,8 @@ de `kore init Notas --package com.ejemplo.notas`:
 
 ```json
 {
-  "name": "com.ejemplo.notas.features.notes.ui.NotesUiIntent.Edit",
-  "type": "com.ejemplo.notas.features.notes.ui.NotesUiIntent.Edit",
+  "name": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+  "type": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
   "description": "",
   "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -36,7 +36,7 @@ de `kore init Notas --package com.ejemplo.notas`:
   "action": {
     "name": "edit",
     "description": "Actualiza el texto del borrador",
-    "handles": "com.ejemplo.notas.features.notes.ui.NotesUiIntent.Edit"
+    "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit"
   }
 }
 ```
@@ -67,7 +67,7 @@ nombre calificado, y un objeto JSON con los argumentos.
 
 ```kotlin
 viewModel.dispatch(
-    "com.ejemplo.notas.features.notes.ui.NotesUiIntent.Edit",
+    "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
     """{"text":"Comprar pan"}""",
 )
 ```

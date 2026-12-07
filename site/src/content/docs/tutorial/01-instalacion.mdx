@@ -34,8 +34,14 @@ inicio de `main` para cargar los módulos que descubre KSP.
 
 `settings.gradle.kts` enlaza Kore desde el checkout y `testing()` habilita las pruebas del
 proyecto. El checkout también configura módulos Android, que usan el SDK indicado en la
-[referencia](/kore/referencia/versiones/). Si instalas Kore fuera del checkout, configura
-[GitHub Packages](/kore/referencia/plugin/) y aplica los plugins de Kore y KSP.
+[referencia](/kore/referencia/versiones/).
+
+## Credenciales de GitHub Packages
+
+Para descargar Kore desde GitHub Packages, configura `gucodero.gpr.user` y `gucodero.gpr.token`
+en `~/.gradle/gradle.properties`, con un token que tenga `read:packages`. Si configuras el
+proyecto a mano, agrega el [repositorio Maven](/kore/referencia/versiones/#resolver-desde-github-packages)
+y aplica los plugins de Kore y KSP.
 
 ## Pruébalo
 

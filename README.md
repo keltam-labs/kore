@@ -334,7 +334,8 @@ Mantén `gradle/actions/setup-gradle` fijado en la v5. Decide cualquier cambio d
 Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
 ([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Antes de cada tag se añade al
 [CHANGELOG](CHANGELOG.md) la sección `## [X.Y.Z] - AAAA-MM-DD` en un PR a `main`. Mueve los cambios de «Sin publicar» a esa sección,
-deja «Sin publicar» vacía y actualiza los enlaces del final.
+deja «Sin publicar» vacía y actualiza los enlaces del final. En el mismo PR, sube `var version` en
+`cli/cli.go` a `X.Y.Z`.
 Crea el tag anotado sobre `main` al día.
 
 ```bash
@@ -342,12 +343,14 @@ git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && gi
 ```
 
 El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.Y.Z` (sin sufijos como `-rc1`) o
-si su commit no está en `main`; en ese caso no se publica nada y basta con borrar el tag
+si su commit no está en `main` o si la versión de la CLI difiere de `X.Y.Z`. En esos casos no se
+publica nada. Borra el tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
 
 Cuando termina la publicación de los artefactos Gradle, el job de la CLI crea el GitHub Release si hace falta,
-adjunta los binarios y publica `cli/vX.Y.Z` para `go install`. Edita las notas del release con la sección
-correspondiente del CHANGELOG.
+adjunta los binarios y publica `cli/vX.Y.Z` para `go install`. Al crear el release usa el título
+`Kore X.Y.Z` y la sección correspondiente del CHANGELOG como notas. Si falta esa sección, el job falla
+al intentar crear el release.
 
 Corre un release a la vez, y el que está subiendo no se cancela. GitHub deja uno solo en espera: si se empujan dos
 tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.
