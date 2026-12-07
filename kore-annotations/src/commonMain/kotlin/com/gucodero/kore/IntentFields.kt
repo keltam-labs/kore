@@ -33,9 +33,10 @@ public annotation class Length(val min: Int = 0, val max: Int = Int.MAX_VALUE)
 /**
  * Busca una coincidencia en el String. Usa el subconjunto común de Kotlin Regex y ECMA-262
  * que comprueba Kore al compilar, sin extensiones de motor como flags, referencias ni lookaround.
- * KSP rechaza grupos cuantificados con cuantificadores internos o alternativas que pueden solaparse.
- * Se recomienda acompañarla de `@Length(max = …)` para acotar la entrada. Si falla [Length] o
- * [NotBlank] en el mismo campo, Kore omite la búsqueda.
+ * Requiere `@Length(max = …)` en el mismo campo, por ejemplo, `@Length(max = 100)`.
+ * KSP rechaza repeticiones sin cota superior de grupos con cuantificadores internos o alternativas
+ * que pueden solaparse. `\s` y `\S` usan la clase de espacios de [Char.isWhitespace].
+ * Si falla [Length] o [NotBlank] en el mismo campo, Kore omite la búsqueda.
  */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
@@ -46,7 +47,10 @@ public annotation class Pattern(val regex: String)
 @Retention(AnnotationRetention.BINARY)
 public annotation class Size(val min: Int = 0, val max: Int = Int.MAX_VALUE)
 
-/** Exige al menos un carácter fuera de la clase de espacios que publica el esquema. */
+/**
+ * Exige al menos un carácter para el que [Char.isWhitespace] devuelve `false`.
+ * El esquema enumera los mismos espacios que usa `\s` en [Pattern].
+ */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
 public annotation class NotBlank

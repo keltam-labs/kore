@@ -139,7 +139,7 @@
         },
         "inputSchema": {
           "type": "object",
-          "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto.",
+          "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto. Los campos sellados serializables describen sus variantes en oneOf, con prefixItems para el nombre serial y el objeto de la variante.",
           "properties": {
             "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
             "type": { "const": "object" },

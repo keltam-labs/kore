@@ -32,6 +32,8 @@ internal object DispatchGenerator {
         val validators = if (spec.dispatchable) {
             payloads.mapIndexed { index, payload -> IntentValidationGenerator(payload, index) }.filter { it.needed }
         } else emptyList()
+        val regexNames = validators.flatMap { it.patterns }.distinct().withIndex()
+            .associate { (index, pattern) -> pattern to "intentRegex$index" }
         val function = FunSpec.builder(spec.dispatchFunctionName)
             .addModifiers(KModifier.INTERNAL, KModifier.SUSPEND)
             .addKdoc("Generado por Kore: despacha cada intent de [%T] a su `@Action`.", spec.viewModel)
@@ -59,7 +61,12 @@ internal object DispatchGenerator {
             .apply {
                 if (spec.dispatchable) addProperty(decoder(spec, validators))
                 if (validators.any { it.needsLength }) addFunction(IntentValidationGenerator.lengthFunction)
-                validators.flatMap { it.functions() }.forEach { addFunction(it) }
+                regexNames.forEach { (pattern, name) ->
+                    addProperty(PropertySpec.builder(name, Regex::class, KModifier.PRIVATE)
+                        .initializer("%T(%S)", Regex::class, pattern)
+                        .build())
+                }
+                validators.flatMap { it.functions(regexNames) }.forEach { addFunction(it) }
             }
             .build()
     }
@@ -76,7 +83,7 @@ internal object DispatchGenerator {
         return PropertySpec.builder(spec.decoderName, decoder.parameterizedBy(spec.intent), KModifier.INTERNAL)
             .initializer(
                 CodeBlock.builder()
-                    .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
+                    .add("%T { useArrayPolymorphism = true; useAlternativeNames = false }.let { format ->\n", json).indent()
                     .add("%T { type, payload ->\n", decoder).indent()
                     .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)

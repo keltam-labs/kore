@@ -2,6 +2,7 @@ package com.gucodero.kore.compiler.resolver
 
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -14,9 +15,10 @@ internal val arrayTypes = setOf(
     "kotlin.collections.List", "kotlin.collections.MutableList", "kotlin.collections.Set", "kotlin.collections.MutableSet",
 )
 
-// La misma clase literal se publica en el esquema y se usa en el Regex generado.
-internal const val NOT_BLANK_PATTERN =
-    "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]"
+// Char.isWhitespace(): categorías Zs, Zl y Zp, más U+0009–U+000D y U+001C–U+001F.
+private const val WHITESPACE = "\\u0009-\\u000D\\u001C-\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000"
+private const val NOT_BLANK_PATTERN = "[^$WHITESPACE]"
+private val restrictionNames = listOf("Min", "Max", "DecimalMin", "DecimalMax", "Length", "Size", "Pattern", "NotBlank")
 
 internal data class IntentRule(
     val keyword: String,
@@ -25,12 +27,24 @@ internal data class IntentRule(
     val runtimePattern: String? = null,
 )
 
-internal class IntentConstraints(private val logger: TrackingLogger) {
+internal class IntentConstraints(private val logger: TrackingLogger, resolver: Resolver) {
+    private val sourceClasses by lazy { resolver.sourceClasses().toList() }
+    private val warnedOpenTypes = mutableSetOf<String>()
+
+    fun warnOpenPolymorphism(declaration: KSClassDeclaration) {
+        val name = declaration.qualifiedName?.asString() ?: return
+        if (!warnedOpenTypes.add(name)) return
+        val constrained = sourceClasses.firstOrNull { candidate ->
+            candidate != declaration && candidate.isOrExtends(name) &&
+                candidate.getAllProperties().any { it.hasConstraints() }
+        } ?: return
+        logger.warn("[Kore] El polimorfismo abierto de $name no valida las restricciones de ${constrained.displayName()}", declaration)
+    }
+
     private val resolved = mutableMapOf<KSPropertyDeclaration, List<IntentRule>>()
 
     fun validateLocal(resolver: Resolver) {
-        listOf("Min", "Max", "DecimalMin", "DecimalMax", "Length", "Size", "Pattern", "NotBlank")
-            .asSequence()
+        restrictionNames.asSequence()
             .flatMap { resolver.getSymbolsWithAnnotation("com.gucodero.kore.$it") }
             .filterIsInstance<KSPropertyDeclaration>()
             .toList()
@@ -42,12 +56,18 @@ internal class IntentConstraints(private val logger: TrackingLogger) {
         resolved.getOrPut(property) { constraints(property, logger) }
 }
 
+private fun KSPropertyDeclaration.hasConstraints(): Boolean =
+    restrictionNames.any { findAnnotation("com.gucodero.kore.$it") != null }
+
 private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger): List<IntentRule> = buildList {
     val type = property.type.resolve()
-    if (type.isError) return@buildList
+    fun error(message: String) = logger.error("${property.simpleName.asString()}: $message", property)
+    if (type.isError) {
+        if (property.hasConstraints()) error("no se puede resolver el tipo del campo con restricciones")
+        return@buildList
+    }
     val name = type.declaration.expandedDeclaration().displayName()
 
-    fun error(message: String) = logger.error("${property.simpleName.asString()}: $message", property)
     fun annotation(shortName: String, types: Set<String>, expected: String) =
         property.findAnnotation("com.gucodero.kore.$shortName")?.takeIf {
             (name in types).also { valid -> if (!valid) error("@$shortName requiere $expected") }
@@ -102,6 +122,9 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
 
     val pattern = annotation("Pattern", strings, "un String")?.argument("regex") as? String
     if (pattern != null) {
+        if (none { it.keyword == "maxLength" }) {
+            error("@Pattern requiere @Length(max = …) en el mismo campo; por ejemplo, @Length(max = 100)")
+        }
         val portable = portablePattern(pattern)
         if (portable?.risky == true) {
             error("@Pattern contiene una regex con riesgo de backtracking catastrófico: " +
@@ -109,7 +132,7 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
         } else if (portable == null) {
             error("@Pattern contiene una regex inválida o fuera del subconjunto común de Kotlin Regex y ECMA-262")
         } else {
-            add(IntentRule("pattern", JsonPrimitive(pattern), "Debe contener una coincidencia con $pattern", portable.regex))
+            add(IntentRule("pattern", JsonPrimitive(portable.regex), "Debe contener una coincidencia con $pattern", portable.regex))
         }
     }
     if (notBlank) {
@@ -168,7 +191,7 @@ private fun portablePattern(pattern: String): PortablePattern? {
                         val range = when (escape.lowercaseChar()) {
                             'd' -> "0-9"
                             'w' -> "A-Za-z0-9_"
-                            else -> "\\u0009-\\u000D\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
+                            else -> WHITESPACE
                         }
                         // En una clase se usan rangos explícitos, evitando escapes ambiguos junto a un guion.
                         if (inClass) return null
@@ -237,15 +260,17 @@ private fun portablePattern(pattern: String): PortablePattern? {
                     continue
                 }
                 if (!canQuantify || quantified) return null
-                if (previousGroup?.hasQuantifier == true || previousGroup?.hasOverlappingAlternatives == true) {
-                    risky = true
-                }
+                var unbounded = char in "*+"
                 groups.lastOrNull()?.hasQuantifier = true
                 if (char == '{') {
                     val end = pattern.indexOf('}', index)
                     if (end < 0 || !Regex("[0-9]+(,[0-9]*)?").matches(pattern.substring(index, end))) return null
+                    unbounded = pattern[end - 1] == ','
                     portable.append(pattern, index, end + 1)
                     index = end + 1
+                }
+                if (unbounded && (previousGroup?.hasQuantifier == true || previousGroup?.hasOverlappingAlternatives == true)) {
+                    risky = true
                 }
                 quantified = true
             }

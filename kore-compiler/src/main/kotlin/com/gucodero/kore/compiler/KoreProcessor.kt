@@ -171,7 +171,7 @@ internal class KoreProcessor(
 
         val node = entryPoint?.declaration
         if (!isApp) report(KtorfitWiring.checkFeature(provided), node, instances, apis)
-        val constraints = IntentConstraints(logger).also { it.validateLocal(resolver) }
+        val constraints = IntentConstraints(logger, resolver).also { it.validateLocal(resolver) }
         if (logger.hasErrors || id == null) return emptyList()
 
         val type = ModuleHint.typeOf(id)

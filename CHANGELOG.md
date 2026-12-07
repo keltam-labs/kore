@@ -26,9 +26,15 @@ puede romper la API.
 - `@Description` documenta variantes y campos de intents y propiedades de `UiState`. Cada variante publica
   `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida los campos presentes
   en el JSON recibido dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si
-  falla. Los campos omitidos toman los valores por defecto del código. Kore omite `@Pattern` si falla
-  `@Length` o `@NotBlank` en el mismo campo, y KSP rechaza grupos cuantificados con riesgo de backtracking
-  catastrófico.
+  falla. Los campos omitidos toman los valores por defecto del código. El decodificador generado desactiva
+  los alias de `@JsonNames` y valida campos sellados anidados en el formato `["nombreSerial", {…}]`.
+  KSP avisa sobre restricciones visibles en subclases del polimorfismo abierto y emite un error si el
+  tipo de un campo con restricciones queda sin resolver.
+- `@Pattern` requiere `@Length(max = …)`. Kore omite su evaluación si falla `@Length` o `@NotBlank` en
+  el mismo campo. KSP rechaza repeticiones sin cota superior de grupos con cuantificadores internos o
+  alternativas que pueden solaparse. El esquema y el despacho usan los mismos patrones normalizados.
+  `@NotBlank` y `\s` comparten la clase de espacios de `Char.isWhitespace()`. Cada regex distinta se
+  compila una vez por archivo de despacho generado.
 
 ### Cambiado
 

@@ -42,11 +42,13 @@ internal data class PayloadValue(
     val mapValue: PayloadValue? = null,
     val enumValues: List<String>? = null,
     val ref: String? = null,
+    val variants: Map<String, PayloadValue>? = null,
     val unknownType: String? = null,
     val rules: List<IntentRule> = emptyList(),
 ) {
     fun needsValidation(objects: Set<String>): Boolean =
         rules.isNotEmpty() || ref in objects ||
+            variants?.values?.any { it.needsValidation(objects) } == true ||
             items?.needsValidation(objects) == true || mapValue?.needsValidation(objects) == true
 
     fun needsLength(): Boolean =
@@ -78,6 +80,24 @@ internal data class PayloadValue(
                     add(buildJsonObject { put("type", "null") })
                 }
             } else put("\$ref", pointer)
+        }
+        variants?.let { branches ->
+            if (branches.isEmpty() && !nullable) {
+                put("not", buildJsonObject {})
+            } else putJsonArray("oneOf") {
+                branches.forEach { (serialName, variant) ->
+                    add(buildJsonObject {
+                        put("type", "array")
+                        put("minItems", 2)
+                        put("maxItems", 2)
+                        putJsonArray("prefixItems") {
+                            add(buildJsonObject { put("const", serialName) })
+                            add(variant.schema())
+                        }
+                    })
+                }
+                if (nullable) add(buildJsonObject { put("type", "null") })
+            }
         }
         val detail = listOfNotNull(description.takeIf { it.isNotEmpty() }, unknownType?.let { "Tipo Kotlin: $it." })
         if (detail.isNotEmpty()) put("description", detail.joinToString(" "))
@@ -202,6 +222,18 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
                     .map { it.serialName() ?: it.simpleName.asString() }.toList()
                 if (entries.isEmpty()) PayloadValue("string", nullable) else PayloadValue("string", nullable, enumValues = entries)
             }
+            declaration is KSClassDeclaration && Modifier.SEALED in declaration.modifiers &&
+                declaration.serialAnnotation("Serializable") != null -> {
+                val variants = sealedVariants(declaration).sortedBy { it.displayName() }.associate { variant ->
+                    (variant.serialName() ?: variant.displayName()) to value(variant.asStarProjectedType())
+                }
+                PayloadValue(nullable = nullable, variants = variants)
+            }
+            declaration is KSClassDeclaration && Modifier.SEALED !in declaration.modifiers &&
+                (declaration.classKind == ClassKind.INTERFACE || Modifier.ABSTRACT in declaration.modifiers) -> {
+                constraints.warnOpenPolymorphism(declaration)
+                PayloadValue(unknownType = typeName(type))
+            }
             declaration is KSClassDeclaration && (declaration.isConcreteClass() || declaration.classKind == ClassKind.OBJECT)
                 && Modifier.VALUE !in declaration.modifiers && declaration.serialAnnotation("Serializable") != null -> {
                 val key = typeName(type.makeNotNullable())
@@ -217,6 +249,20 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
                 }
             }
             else -> PayloadValue(unknownType = typeName(type))
+        }
+    }
+
+    private fun sealedVariants(declaration: KSClassDeclaration): Sequence<KSClassDeclaration> {
+        declaration.containingFile?.let(files::add)
+        return declaration.getSealedSubclasses().flatMap { child ->
+            when {
+                Modifier.SEALED in child.modifiers -> sealedVariants(child)
+                Modifier.ABSTRACT in child.modifiers || child.classKind == ClassKind.INTERFACE -> {
+                    constraints.warnOpenPolymorphism(child)
+                    emptySequence()
+                }
+                else -> sequenceOf(child)
+            }
         }
     }
 

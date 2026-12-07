@@ -26,7 +26,11 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
     val needed = root.fields.any { it.value.needsValidation(validated) }
     val needsLength = (objects.values + root).any { shape -> shape.fields.any { it.value.needsLength() } }
 
-    fun functions(): List<FunSpec> = listOf(
+    val patterns = (objects.values + root).flatMap { shape ->
+        shape.fields.flatMap { field -> field.value.rules.mapNotNull { it.runtimePattern } }
+    }
+
+    fun functions(regexNames: Map<String, String>): List<FunSpec> = listOf(
         FunSpec.builder(functionName)
             .addModifiers(KModifier.PRIVATE)
             .addParameter("payload", jsonElement)
@@ -34,12 +38,12 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
             .addCode("return buildList {\n").addCode(CodeBlock.of("⇥%N(payload, %S, this)\n⇤", rootFunction, ""))
             .addCode("}\n")
             .build(),
-        objectFunction(rootFunction, root),
-    ) + objects.map { (name, shape) -> objectFunction(names.getValue(name), shape) }
+        objectFunction(rootFunction, root, regexNames),
+    ) + objects.map { (name, shape) -> objectFunction(names.getValue(name), shape, regexNames) }
 
     private val rootFunction get() = "${functionName}Root"
 
-    private fun objectFunction(name: String, shape: PayloadObject): FunSpec =
+    private fun objectFunction(name: String, shape: PayloadObject, regexNames: Map<String, String>): FunSpec =
         FunSpec.builder(name)
             .addModifiers(KModifier.PRIVATE)
             .addParameter("payload", jsonElement)
@@ -50,13 +54,13 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
                 shape.fields.filter { it.value.needsValidation(validated) }.forEach { field ->
                     add("fields[%S]?.let { value0 ->\n", field.name).indent()
                     addStatement("val path0 = path + %S", "/" + escapePointer(field.name))
-                    validate(field.value, 0)
+                    validate(field.value, 0, regexNames)
                     unindent().add("}\n")
                 }
             }.build())
             .build()
 
-    private fun CodeBlock.Builder.validate(shape: PayloadValue, depth: Int) {
+    private fun CodeBlock.Builder.validate(shape: PayloadValue, depth: Int, regexNames: Map<String, String>) {
         val value = "value$depth"
         val path = "path$depth"
         if (shape.rules.isNotEmpty()) {
@@ -79,7 +83,7 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
                     "number" -> CodeBlock.of("%L", rule.value.double)
                     "array" -> CodeBlock.of("%L", rule.value.int)
                     else -> if (rule.keyword.endsWith("Length")) CodeBlock.of("%L", rule.value.int)
-                        else CodeBlock.of("%S", rule.runtimePattern)
+                        else CodeBlock.of("%N", regexNames.getValue(requireNotNull(rule.runtimePattern)))
                 }
                 val fails = when (rule.keyword) {
                     "minimum" -> CodeBlock.of("!(actual >= %L)", bound)
@@ -88,7 +92,7 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
                     "maxLength" -> CodeBlock.of("length > %L", bound)
                     "minItems" -> CodeBlock.of("actual < %L", bound)
                     "maxItems" -> CodeBlock.of("actual > %L", bound)
-                    "pattern", "notBlank" -> CodeBlock.of("!%T(%L).containsMatchIn(actual)", Regex::class, bound)
+                    "pattern", "notBlank" -> CodeBlock.of("!%L.containsMatchIn(actual)", bound)
                     else -> error("Restricción desconocida: ${rule.keyword}")
                 }
                 if (rule.keyword == "pattern" && guardPattern) {
@@ -103,17 +107,32 @@ internal class IntentValidationGenerator(payload: IntentPayload, index: Int) {
         }
         shape.ref?.let { names[it] }?.let { addStatement("%N(%N, %N, violations)", it, value, path) }
         val next = depth + 1
+        val variants = shape.variants.orEmpty().filterValues { it.needsValidation(validated) }
+        if (variants.isNotEmpty()) {
+            add("(%N as? %T)?.let { tuple%L ->\n", value, jsonArray, next).indent()
+            addStatement("val value%L = tuple%L[1]", next, next)
+            addStatement("val path%L = %N + %S", next, path, "/1")
+            beginControlFlow("when ((tuple%L[0] as? %T)?.%M)", next, jsonPrimitive, contentOrNull)
+            variants.forEach { (serialName, variant) ->
+                beginControlFlow("%S ->", serialName)
+                validate(variant, next, regexNames)
+                endControlFlow()
+            }
+            addStatement("else -> Unit")
+            endControlFlow()
+            unindent().add("}\n")
+        }
         shape.items?.takeIf { it.needsValidation(validated) }?.let { item ->
             add("(%N as? %T)?.forEachIndexed { index%L, value%L ->\n", value, jsonArray, next, next).indent()
             addStatement("val path%L = %N + %S + index%L", next, path, "/", next)
-            validate(item, next)
+            validate(item, next, regexNames)
             unindent().add("}\n")
         }
         shape.mapValue?.takeIf { it.needsValidation(validated) }?.let { entry ->
             add("(%N as? %T)?.forEach { (key%L, value%L) ->\n", value, jsonObject, next, next).indent()
             addStatement("val path%L = %N + %S + key%L.replace(%S, %S).replace(%S, %S)",
                 next, path, "/", next, "~", "~0", "/", "~1")
-            validate(entry, next)
+            validate(entry, next, regexNames)
             unindent().add("}\n")
         }
     }
