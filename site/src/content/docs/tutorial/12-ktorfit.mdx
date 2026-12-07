@@ -8,31 +8,42 @@ import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '12-ktorfit';
 
-La app ya puede agregar, editar y borrar tareas. La pantalla envía intents al ViewModel. `SaveTaskUC` normaliza
-el título con la política `@Named("task-title")`, y el repositorio combina la fuente remota con la lista que
-conserva la fuente local. La app también tiene una pantalla que emite una señal para pedir una recarga.
+La fuente de tareas pasa a consultar una API HTTP.
 
-## Declara la API y su instancia
+## Conecta la API a Ktorfit
 
-`ktorfit()` agrega la integración y su procesador. `@Api` registra `TasksApi` con la instancia que devuelve
-`@KtorfitInstance`. El cliente usa `ContentNegotiation` y kotlinx.serialization para intercambiar JSON. El motor
-responde en memoria, y el test decide cuándo liberar la primera respuesta y con qué código.
+`ktorfit()` activa la integración. Las funciones `@Single` registran el `HttpClient` y el
+`TaskEndpoint`. La app proporciona un motor `HttpClientEngine` y la URL base con el
+nombre `tasks-base-url`. La función `@KtorfitInstance` usa el cliente y el endpoint.
 
-<TutorialDiff step={step} file="app/build.gradle.kts" context={2} />
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksData.kt" context={2} />
-<TutorialCode step={step} file="app/src/main/kotlin/Network.kt" mark={['@KtorfitInstance', 'beforeGet']} />
+<TutorialCode step={step} file="app/src/main/kotlin/Network.kt" lines={[13, 26]} />
+
+`@Api` registra `TasksApi` para que Koin pueda inyectarla en `TasksRemoteDS`.
+La fuente convierte las respuestas de `GET`, `POST` y `PUT` en tareas de la app.
+El ViewModel incorpora la tarea de `SaveTaskResult` al agregar o editar, y la quita
+por id cuando termina `DELETE`. El `GET` queda para la carga y la recarga.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[21, 36]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[38, 46]} />
+
+`Add` vacía el borrador antes del `POST`. Un segundo `Add` con el campo vacío termina
+enseguida. Si falla la petición, aparece `Failure` y se recupera el título si el campo
+sigue vacío. Guardar y Borrar también abren `Failure` si falla su petición.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[79, 93]} />
+
+Para ejecutar sin backend, el servidor de desarrollo aporta un motor CIO y una URL local.
 
 ## Pruébalo
 
-Avanza desde `http-loading` hasta `http-error` para ver cómo el 503 abre el aviso. El reintento cierra
-el aviso y carga las tareas. El escenario de edición usa un repositorio en memoria y avanza el reloj virtual
-para vencer el snackbar. Las señales que llegan durante una petición comparten un único turno de recarga pendiente.
+Avanza desde `http-loading` hasta `http-error` para ver cómo el HTTP 503 abre el aviso.
+El reintento cierra el aviso y carga las tareas.
 
 <MviTimeline step={step} />
 
@@ -43,14 +54,14 @@ para vencer el snackbar. Las señales que llegan durante una petición comparten
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/12-ktorfit -Pkore.ios=false :app:test">
-  Las pruebas cubren el 503 y un fallo de conexión, el reintento, la recarga en espera y los títulos con saltos de línea.
+  Las pruebas comprueban el reintento tras un HTTP 503 y un fallo de conexión, verifican que los títulos se conservan al pasar por JSON y retienen el POST para comprobar que dos Add seguidos envían una sola petición.
 </Checkpoint>
 
 <Quiz
-  question="¿Quién decide cuándo llega el 503 durante la prueba?"
-  options={['El test que libera la respuesta del motor simulado', 'Un servidor externo', 'El temporizador del snackbar']}
+  question="¿Dónde llama la app a TasksApi.list()?"
+  options={['En TasksRemoteDS', 'En el ViewModel', 'En el punto de entrada']}
   answer={0}
-  explanation="El test completa la respuesta pendiente de `MockEngine`, que atiende la petición de Ktorfit en memoria."
+  explanation="La fuente remota llama a la API y convierte la respuesta en tareas."
 />
 
 <StepProgress step={step} />

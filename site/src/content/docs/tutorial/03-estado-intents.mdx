@@ -3,30 +3,30 @@ title: Estado e intents
 description: Edita el borrador y agrega tareas con dos intents.
 ---
 
+import TutorialCode from '../../../components/TutorialCode.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '03-estado-intents';
 
-`Init` sigue cargando las tareas de ejemplo. Ahora el estado guarda también `draft`, que alimenta el campo
-de texto. Cada cambio envía `Draft(title)`, y el botón envía `Add`. El texto de cada tarea se llama `title`
-en el contrato que usaremos en los siguientes pasos.
+`Draft(title)` lleva el texto del campo al estado y `Add` agrega la tarea.
 
 ## Actualiza el estado
 
-`draft` copia el texto recibido. Al agregar, la acción recorta los espacios, reserva un identificador y
-actualiza la lista y el borrador juntos. El identificador se reserva antes de `setUiState` porque el
-reductor puede volver a ejecutarse.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[12, 22]} />
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
-<TutorialDiff step={step} file="app/src/main/kotlin/Main.kt" context={2} />
+`Draft` actualiza `TasksState.draft`.
 
-La [guía de conceptos MVI](/kore/guias/conceptos/) explica el recorrido del intent y el estado.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[38, 41]} />
+
+En `Add`, la lista y el borrador cambian juntos. La tarea ya tiene un identificador al entrar
+en `setUiState`, cuyo reductor debe ser puro porque puede volver a ejecutarse.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[47, 48]} />
 
 ## Pruébalo
 

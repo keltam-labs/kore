@@ -1,6 +1,6 @@
 ---
 title: Capas
-description: Extrae el caso de uso, el repositorio y las fuentes de datos.
+description: Extrae el caso de uso, el repositorio y la fuente de datos.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -10,32 +10,32 @@ import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '10-capas';
 
-El ViewModel delega el acceso a datos en `TasksRepository`. `SaveTaskUC` decide si un título
-se puede guardar y usa el repositorio para agregar o editar. En este paso ambos comparten la
-misma instancia del repositorio, que el ViewModel recibe por el constructor.
+Sigue una edición desde el ViewModel hasta el origen de datos.
 
-## Declara las capas
+## Delega en cada capa
 
-`@Repository` registra `TasksRepositoryImpl` por su interfaz `TasksRepository`. El procesador
-comprueba el sufijo `Impl` y la interfaz correspondiente. `@RemoteDS` simula el servidor en
-memoria y `@LocalDS` conserva la última lista. Los sufijos `RemoteDS` y `LocalDS` corresponden
-a sus anotaciones. La caché empieza en `null`. Una lista vacía indica que la carga terminó y
-el servidor no tenía tareas. Agregar, Editar y Borrar cargan la lista primero si falta la caché.
-Si esa carga falla, la mutación se interrumpe antes de tocar el servidor. Después de la llamada
-remota, el repositorio lee la caché y aplica el cambio.
+La acción `Save` llama a `SaveTaskUC` y reemplaza por id la tarea editada en el estado.
 
-`@UseCase` exige el sufijo `UC` y un único `operator fun invoke` público. Este caso recibe un
-`String` y un `Int?`, y devuelve el tipo del dominio `SaveTaskResult` con el nombre que espera
-el procesador.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[94, 100]} />
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" mark={["@RemoteDS", "@LocalDS", "@Repository", "@UseCase"]} />
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+El caso de uso valida el título y delega en `TasksRepository`. Kore exige el nombre
+`SaveTaskResult` para el tipo de resultado del mismo paquete que `SaveTaskUC`.
 
-La [guía de capas e inyección](/kore/guias/capas/) detalla las reglas de nombres y los tipos que registra KSP.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[51, 61]} />
+
+`@Repository` registra la implementación por su interfaz. Para editar, el repositorio
+delega en `TasksRemoteDS` y devuelve la tarea editada. En este paso, la fuente
+mantiene las tareas en memoria.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[40, 46]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[22, 26]} />
+
+Al agregar, la acción llama a `SaveTaskUC` y actualiza la lista y el borrador juntos
+cuando recibe la tarea guardada. Al borrar, quita del estado la tarea con el id solicitado.
 
 ## Pruébalo
 

@@ -3,39 +3,32 @@ title: Carga y errores
 description: Muestra el indicador global y permite reintentar una carga fallida.
 ---
 
+import TutorialCode from '../../../components/TutorialCode.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '07-carga-errores';
 
-`Init` y `Reload` van a la misma acción. La carga en memoria suspende brevemente para que la
-ventana pueda dibujar el indicador. El test controla la primera respuesta para poder observar el fallo.
+`Init` y `Reload` ejecutan la misma carga.
 
-## Coordina la petición
+## Muestra el progreso y permite reintentar
 
-La pantalla ejecuta una operación a la vez. Si llega Agregar, Guardar o Borrar mientras hay
-una petición en curso, muestra un aviso y deja abierta la hoja o el diálogo para reintentar.
-Las recargas comparten una sola petición pendiente, que arranca al terminar la actual con
-`isLoading` todavía activo. Guardar y Borrar cierran su hoja o diálogo solo si el id coincide
-con el del intent. Si la tarea desapareció, también muestran un aviso.
+`load()` activa `isLoading`, obtiene las tareas y publica el resultado. Si falla, abre
+`Failure`. Si la corrutina se cancela, propaga la cancelación. `finally` apaga el
+indicador al salir.
 
-Si una mutación falla, su `Failure` sigue visible después de una recarga en espera. Una respuesta
-cancelada abre `Failure` si la corrutina sigue activa. Si la corrutina ya se canceló,
-`request` propaga la cancelación.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[49, 66]} />
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+Compose observa `isLoading()` para mostrar la barra. Reintentar envía `Reload` y Cerrar
+descarta el aviso.
 
-`isLoading` reemplaza el campo `ready` de `TasksState`. Compose lee la carga con `isLoading()`
-para dibujar la barra de progreso. Reintentar limpia el aviso y envía `Reload`. Cerrar descarta el aviso.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: 'val loading by isLoading()' }} />
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
-
-La [guía de carga y errores](/kore/guias/carga-errores/) describe la carga global y el estado de un recurso.
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[51, 56]} />
 
 ## Pruébalo
 
@@ -50,9 +43,7 @@ En `loading` la respuesta sigue pendiente. `error` apaga el indicador y abre `Fa
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/07-carga-errores -Pkore.ios=false :app:test">
-  Los tests comprueban que una ráfaga deja una sola recarga pendiente y mantiene la barra
-  activa, que las mutaciones rechazadas muestran un aviso y que Guardar y Borrar cierran
-  por id. También cubren el doble clic en Agregar y el reintento tras un fallo de carga.
+  La prueba retiene la primera respuesta, verifica el aviso tras el fallo y comprueba que el reintento recupera la lista.
 </Checkpoint>
 
 <Quiz

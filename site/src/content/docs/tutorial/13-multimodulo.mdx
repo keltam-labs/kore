@@ -10,36 +10,39 @@ import NextStep from '../../../components/NextStep.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '13-multimodulo';
 
-`:app` depende de `:tasks`, que depende de `:network` con `implementation`. La feature conserva sus Views,
-ViewModels y capas. La red crea el cliente, el motor y la instancia de Ktorfit. Desde la app solo necesitas
-llamar a `startKore()`, que genera el modo `app()` junto a `koreModules`.
+`:app` depende de `:tasks`, que depende de `:network`. La feature conserva la pantalla y las capas. Red proporciona el cliente y la instancia de Ktorfit. La app también usa `:network` para las clases que serializa el servidor de desarrollo.
 
-## Sigue las pistas de los módulos
+## Sigue el descubrimiento desde la app
 
-<TutorialDiff step={step} file="app/build.gradle.kts" from="12-ktorfit" context={2} />
-<TutorialCode step={step} file="tasks/build.gradle.kts" mark=':network' />
+<TutorialCode step={step} file="app/build.gradle.kts" excerpt={{ from: ':tasks"))' }} />
 
-KSP escribe una pista `@KoreModuleHint` en red con el id del proyecto y las instancias que aporta. La
-compilación de la feature descubre la pista de red y la incorpora a su módulo. La app descubre la
-pista de la feature y carga la red a través de ella.
+<TutorialCode step={step} file="tasks/build.gradle.kts" excerpt={{ from: ':network"))' }} />
 
-<TutorialCode step={step} file="network/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.kt" mark="KoreModuleHint" />
-<TutorialCode step={step} file="tasks/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_ctasks.kt" mark="includes" />
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/KoreModules.kt" />
+El punto de entrada llama a `startKore`, que carga los módulos generados. La app aporta el motor HTTP y la URL base.
 
-Las rutas de los módulos que ves en el código generado corresponden a la ejecución agregada desde la raíz.
-En el proyecto independiente, Gradle usa `:app`, `:tasks` y `:network`.
+<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" lines={[13, 19]} />
+
+La pista generada en `:network` usa `provided = [""]` para indicar que aporta la
+instancia de Ktorfit por defecto, sin nombre. El módulo de `:tasks` incluye el módulo
+de red, y `:app` carga la feature a través de `koreModules`.
+
+<TutorialCode step={step} file="network/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.kt" excerpt={{ from: '@KoreModuleHint(', through: 'includes = [],' }} />
+
+<TutorialCode step={step} file="tasks/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_ctasks.kt" excerpt={{ from: 'includes(KoreModule_' }} />
+
+<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/KoreModules.kt" excerpt={{ from: 'public val koreModules:', through: '  )' }} />
+
+Los ids que ves corresponden al build agregado desde la raíz. Para ejecutar sin backend,
+el proyecto trae un servidor de desarrollo.
 
 ## Pruébalo
 
-Selecciona el envío y la recepción de la señal. `RefreshViewModel` publica el aviso y `TasksViewModel`
-lo escucha y despacha `ReloadFromSignal`. Las señales que llegan durante una petición comparten un turno
-de recarga pendiente. El test de `:app` verifica además que `startKore()` carga los módulos con ambos ViewModels
-y resuelve las capas hasta la API.
+Selecciona el envío y la recepción de la señal. Los dos ViewModels siguen conectados
+dentro de la feature. El test de `:app` comprueba que el arranque descubre las capas
+y que `Init` llega hasta la API.
 
 <MviTimeline step={step} ids={['send-refresh', 'receive-refresh']} />
 
@@ -55,7 +58,7 @@ y resuelve las capas hasta la API.
 
 <Quiz
   question="¿Por qué puede cargarse la red desde la app?"
-  options={['KSP descubre su pista a través de la dependencia de la feature', 'La pantalla crea el cliente', 'Koin lee los nombres de los proyectos Gradle']}
+  options={['KSP descubre la pista del módulo de red', 'La pantalla crea el cliente', 'Koin lee los nombres de los proyectos Gradle']}
   answer={0}
   explanation="KSP reúne las pistas de los módulos y genera la lista que recibe Koin."
 />

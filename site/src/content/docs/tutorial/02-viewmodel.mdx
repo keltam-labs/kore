@@ -10,7 +10,6 @@ import NextStep from '../../../components/NextStep.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '02-viewmodel';
 
@@ -20,12 +19,11 @@ export const step = '02-viewmodel';
 
 ## Del intent a la acción
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" from="01-instalacion" context={2} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[20, 29]} />
 
-Este archivo es la salida de Kore en KSP. El `when` se genera al compilar. En ejecución, el registro de
-Koin vincula esa función al ViewModel y el test la vincula con `bindKoreIntents`.
+KSP genera la rama que llama a `initialize()` cuando recibe `Init`.
 
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/TasksViewModelDispatch.kt" mark="viewModel.initialize()" />
+<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/TasksViewModelDispatch.kt" excerpt={{ from: 'viewModel.initialize()' }} />
 
 ## Pruébalo
 

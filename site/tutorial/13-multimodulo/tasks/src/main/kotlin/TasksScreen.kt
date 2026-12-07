@@ -58,7 +58,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             UiSubstateIsEnabled<Failure> { failure ->
                 Text(failure.message)
-                Button(enabled = !loading, onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
+                Button(onClick = { execUiIntent(TasksIntent.Reload) }) { Text("Reintentar") }
                 Button(onClick = { disableUiSubstate<Failure>() }) { Text("Cerrar") }
             }
             UiSubstateIsEnabled<Notice> { notice -> Snackbar { Text(notice.message) } }
@@ -71,7 +71,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
                     modifier = Modifier.focusRequester(draftFocus),
                 )
                 Button(
-                    enabled = !loading && state.draft.isNotBlank(),
+                    enabled = state.draft.isNotBlank(),
                     onClick = { execUiIntent(TasksIntent.Add) },
                 ) { Text("Agregar") }
             }
@@ -79,8 +79,8 @@ fun TasksApp() = Stateful<TasksViewModel> {
                 items(state.tasks, key = { it.id }) { task ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(task.title, Modifier.weight(1f))
-                        Button(enabled = !loading, onClick = { execUiIntent(TasksIntent.Edit(task)) }) { Text("Editar") }
-                        Button(enabled = !loading, onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) { Text("Borrar") }
+                        Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) { Text("Editar") }
+                        Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) { Text("Borrar") }
                     }
                 }
             }
@@ -91,8 +91,9 @@ fun TasksApp() = Stateful<TasksViewModel> {
         Surface {
             Column(Modifier.padding(20.dp)) {
                 Text("¿Borrar «${confirm.task.title}»?")
+                UiSubstateIsEnabled<Failure> { Text(it.message) }
                 Button(onClick = ::dismiss) { Text("Cancelar") }
-                Button(enabled = !loading, onClick = { execUiIntent(TasksIntent.Delete(confirm.task.id)) }) {
+                Button(onClick = { execUiIntent(TasksIntent.Delete(confirm.task.id)) }) {
                     Text("Borrar")
                 }
             }
@@ -104,9 +105,10 @@ fun TasksApp() = Stateful<TasksViewModel> {
                 var title by remember { mutableStateOf(edit.task.title) }
                 Column(Modifier.padding(20.dp)) {
                     OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
+                    UiSubstateIsEnabled<Failure> { Text(it.message) }
                     Button(onClick = ::dismiss) { Text("Cancelar") }
                     Button(
-                        enabled = !loading && title.isNotBlank(),
+                        enabled = title.isNotBlank(),
                         onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
                     ) { Text("Guardar") }
                 }
@@ -117,7 +119,5 @@ fun TasksApp() = Stateful<TasksViewModel> {
 
 @Composable
 private fun RefreshScreen() = Stateful<RefreshViewModel> {
-    val state by uiState()
-    Text("Solicitudes de recarga: ${state.requests}")
     Button(onClick = { execUiIntent(RefreshIntent.Request) }) { Text("Recargar tareas") }
 }

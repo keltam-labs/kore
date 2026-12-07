@@ -3,13 +3,13 @@ title: Compose
 description: Conecta los gestos, el estado y el foco con Stateful.
 ---
 
+import TutorialCode from '../../../components/TutorialCode.astro';
 import Checkpoint from '../../../components/Checkpoint.astro';
 import Quiz from '../../../components/Quiz.astro';
 import StepProgress from '../../../components/StepProgress.astro';
 import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
-import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '05-compose';
 
@@ -22,8 +22,9 @@ conexión con el ViewModel en el paquete `tutorial.tasks`.
 `OnInit` envía `Init` una vez por ViewModel, y los gestos envían `Draft` y `Add` con `execUiIntent`.
 `OnUiEffect` recibe `FocusDraft` y usa el `FocusRequester` asociado al campo.
 
-<TutorialDiff step={step} file="app/src/main/kotlin/TasksScreen.kt" context={2} />
-<TutorialDiff step={step} file="app/src/main/kotlin/Main.kt" context={2} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[25, 35]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[39, 49]} />
 
 La [guía de Compose](/kore/guias/compose/) reúne los interactores de `Stateful`.
 

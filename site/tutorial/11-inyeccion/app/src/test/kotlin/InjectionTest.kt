@@ -15,7 +15,7 @@ import kotlin.test.assertSame
 import tutorial.tasks.Task
 import tutorial.tasks.TaskStore
 import tutorial.tasks.TasksIntent
-import tutorial.tasks.TasksLocalDS
+import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksViewModel
 import tutorial.tasks.TitlePolicy
 
@@ -27,7 +27,7 @@ class InjectionTest {
             val koin = app.koin
             val qualifier = named("task-title")
             assertSame(koin.get<TaskStore>(), koin.get<TaskStore>())
-            assertNotSame(koin.get<TasksLocalDS>(), koin.get<TasksLocalDS>())
+            assertNotSame(koin.get<TasksRemoteDS>(), koin.get<TasksRemoteDS>())
             assertNotSame(koin.get<TitlePolicy>(qualifier), koin.get<TitlePolicy>(qualifier))
 
             val vm = koin.get<TasksViewModel> { parametersOf(SavedStateHandle()) }
@@ -42,7 +42,7 @@ class InjectionTest {
                 awaitIdle(vm)
                 val updated = initial + Task(3, "Ordenar la mesa")
                 assertEquals(updated, vm.uiState.tasks)
-                assertEquals(updated, koin.get<TasksLocalDS>().tasks)
+                assertEquals(updated, koin.get<TasksRemoteDS>().list())
 
                 vm.execUiIntent(TasksIntent.Reload)
                 awaitIdle(vm)

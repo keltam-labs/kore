@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.compose.material3)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.ktor.serialization.kotlinx.json)
 }
 
 tasks.test {

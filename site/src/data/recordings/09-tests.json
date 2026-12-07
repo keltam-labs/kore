@@ -967,21 +967,10 @@
         },
         {
           "action": "refresh",
-          "after": {
-            "requests": 1
-          },
-          "before": {
-            "requests": 0
-          },
+          "after": {},
+          "before": {},
           "callback": "AppSignal.send",
-          "diff": [
-            {
-              "after": 1,
-              "before": 0,
-              "key": "requests",
-              "kind": "changed"
-            }
-          ],
+          "diff": [],
           "dispatchFailed": false,
           "effects": [],
           "id": "send-refresh",

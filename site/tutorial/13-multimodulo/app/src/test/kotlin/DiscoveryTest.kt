@@ -4,22 +4,24 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.cancel
 import org.koin.core.Koin
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import tutorial.network.TaskResponses
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
 import tutorial.tasks.Task
-import tutorial.tasks.TaskStore
 import tutorial.tasks.TasksApi
 import tutorial.tasks.TasksIntent
-import tutorial.tasks.TasksLocalDS
 import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksRepository
 import tutorial.tasks.TasksViewModel
@@ -28,7 +30,14 @@ import tutorial.tasks.TitlePolicy
 class DiscoveryTest {
     @Test
     fun resolvesLayersAndDispatchesThroughDiscoveredModules() = runKoreTest {
-        val app = startKore()
+        val engine = TaskResponses().engine()
+        val app = startKore {
+            modules(module {
+                single<HttpClientEngine> { engine }
+                single(named("tasks-base-url")) { "https://tareas.example/" }
+            })
+        }
+        val client = app.koin.get<HttpClient>()
         try {
             val koin = app.koin
             assertLayers(koin)
@@ -44,13 +53,13 @@ class DiscoveryTest {
             }
         } finally {
             stopKoin()
+            client.close()
+            engine.close()
         }
     }
 
     private fun assertLayers(koin: Koin) {
-        assertSame(koin.get<TaskStore>(), koin.get<TaskStore>())
         assertSame(koin.get<TasksApi>(), koin.get<TasksApi>())
-        assertNotSame(koin.get<TasksLocalDS>(), koin.get<TasksLocalDS>())
         assertNotSame(koin.get<TasksRemoteDS>(), koin.get<TasksRemoteDS>())
         assertNotSame(koin.get<TasksRepository>(), koin.get<TasksRepository>())
         assertNotSame(koin.get<SaveTaskUC>(), koin.get<SaveTaskUC>())
