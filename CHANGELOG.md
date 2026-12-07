@@ -6,49 +6,37 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-12-06
+
 ### Añadido
 
-- CLI `kore` para iniciar proyectos multiplataforma y generar features, pantallas, casos de uso, repositorios, fuentes de datos, APIs y tests. Incluye simulación, salida JSON y soporte para Maven Local.
-- `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
-- `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
-- Los ViewModels con una jerarquía de intents `@Serializable` admiten `dispatch(type, json)`, que usa la misma cola
-  que `exec()` y `execUiIntent`. Kore genera el decodificador cuando la raíz sellada y las hojas concretas llevan
-  `@Serializable` y el módulo incluye `kotlinx-serialization-json`. Si falta esa dependencia, KSP avisa y conserva
-  el despacho tipado. El serializer se busca al decodificar. Si falta o falla la decodificación,
-  `UncaughtIntentErrors` recibe una `KoreIntentDecodingException`.
-- El Kore spec publica `dispatchable` por ViewModel y el nombre serial en `type` de cada variante concreta,
-  una sola vez. `action.handles` identifica el tipo de la primera acción compatible en el despacho generado.
-  Los campos de los intents serializables respetan `@SerialName`, omiten `@Transient` e indican con `required`
-  si se pueden omitir. `uiState.fields` incluye las propiedades con backing field, sin delegación y que no son privadas.
-- `kore-gradle-plugin`: infiere la capa y la feature por la ruta Gradle y permite declararlas con `layer(…)` y
-  `feature(…)`. Configura las dependencias de Kore por capa y valida las dependencias entre proyectos con
-  `koreCheckModules` al ejecutar `check`. El modo por módulo puede ser `Strict`, `Warn` u `Off`.
-
-- `@Description` documenta variantes y campos de intents y propiedades de `UiState`. Cada variante publica
-  `inputSchema` con sus claves JSON, tipos y restricciones. El despacho externo valida los campos presentes
-  en el JSON recibido dentro de la cola y reporta `KoreIntentValidationException` con rutas JSON Pointer si
-  falla. Los campos omitidos toman los valores por defecto del código. El decodificador generado desactiva
-  los alias de `@JsonNames` y valida campos sellados anidados en el formato `["nombreSerial", {…}]`.
-  KSP avisa sobre restricciones visibles en subclases del polimorfismo abierto y emite un error si el
-  tipo de un campo con restricciones queda sin resolver.
-- `@Pattern` requiere `@Length(max = …)`. Kore omite su evaluación si falla `@Length` o `@NotBlank` en
-  el mismo campo. KSP rechaza repeticiones sin cota superior de grupos con cuantificadores internos o
-  alternativas que pueden solaparse. El esquema y el despacho usan los mismos patrones normalizados.
-  `@NotBlank` y `\s` comparten la clase de espacios de `Char.isWhitespace()`. Cada regex distinta se
-  compila una vez por archivo de despacho generado.
+- La CLI `kore`, en Go, crea un proyecto con la organización por defecto (`kore init`) y genera features,
+  pantallas, casos de uso, repositorios, fuentes de datos, APIs y tests (`kore new …`), cada componente con su
+  test. Tiene `--dry-run` y `--json` para agentes. Se instala con el binario del release o con
+  `go install github.com/gucodero/kore/cli/cmd/kore@v0.5.0`.
+- `kore-gradle-plugin` infiere la capa y la feature de cada módulo por su ruta
+  (`:features:<f>:{domain,data,ui,fixture}`, `:apps:…`, `:core:…` y `:navigation:…`), o las toma de
+  `kore { layer(…); feature(…) }`. Configura las dependencias de Kore de cada capa, y `koreCheckModules`, colgada de
+  `check`, rechaza las dependencias que rompen el grafo. Los modos son `Strict`, `Warn` y `Off`.
+- El artefacto `kore-annotations` reúne las anotaciones de `domain` y `data`, para que `domain` no dependa del
+  runtime MVI. `kore` lo expone con `api` y los imports no cambian.
+- `@KoreModel(description = …)` y `@Action(…, description = …)`. KSP genera el Kore spec de cada módulo, y la app
+  los reúne en `koreSpec` y `koreSpecToJson()`. El esquema está en `doc/kore-spec.schema.json`.
+- Los ViewModels con intents `@Serializable` admiten `dispatch(type, json)`, que pasa por la misma cola que
+  `exec()`. El spec publica el `type` de cada intent despachable y su `inputSchema` en JSON Schema 2020-12. Un
+  `type` desconocido o un JSON inválido llega a `UncaughtIntentErrors` como `KoreIntentDecodingException`.
+- `@Description` documenta intents y campos de intents y de `UiState`. `@Min`, `@Max`, `@DecimalMin`,
+  `@DecimalMax`, `@Length`, `@Pattern`, `@Size` y `@NotBlank` restringen los campos de los intents.
+  - KSP rechaza los usos inválidos.
+  - `dispatch(type, json)` valida el JSON recibido antes de la acción y, si falla, reporta
+    `KoreIntentValidationException` con cada violación y su JSON Pointer.
+  - `@Pattern` exige `@Length(max = …)`.
 
 ### Cambiado
 
-- `kore-gradle-plugin` requiere Gradle 9.6.0 o posterior, el mínimo de AGP 9.5. KSP 2.3.15 requiere Gradle 8.13
-  y el chequeo de dependencias de proyecto usa una API disponible desde Gradle 8.11.
-
+- `kore-gradle-plugin` requiere Gradle 9.6.0 o posterior.
 - `KoreViewModel.execUiIntent` es final, para que `exec()` y `dispatch(type, json)` pasen por el mismo punto de
   entrada. Para observar los intents, hazlo en las acciones o en `UncaughtIntentErrors`.
-
-### Corregido
-
-- `koreCheckModules` ignora la dependencia de un proyecto hacia sí mismo, que el plugin KMP de Android agrega a los
-  tests de host. Antes, cada módulo con capa fallaba `check`.
 
 ## [0.4.0] - 2026-12-06
 
@@ -142,7 +130,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.4.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/gucodero/kore/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/gucodero/kore/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/gucodero/kore/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gucodero/kore/compare/v0.1.1...v0.2.0

@@ -19,7 +19,7 @@ sin capa.
 
 ## Estado
 
-Instala Kore **0.4.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+Instala Kore **0.5.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -95,7 +95,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.4.0"
+        id("com.gucodero.kore") version "0.5.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
