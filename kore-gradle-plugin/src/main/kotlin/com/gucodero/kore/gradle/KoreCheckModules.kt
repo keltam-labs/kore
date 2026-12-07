@@ -11,6 +11,9 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 
 /** Comprueba las dependencias de proyecto declaradas y escribe el informe en `build/reports/kore/modules.txt`. */
 @CacheableTask
@@ -41,7 +44,7 @@ abstract class KoreCheckModules : DefaultTask() {
     }
 }
 
-internal fun Project.registerModuleCheck(kore: KoreExtension) {
+internal fun Project.registerModuleCheck(kore: KoreExtension, androidClasspaths: Set<String>) {
     val source = kore.module(path)
     if (source.layer == null) return
 
@@ -55,7 +58,9 @@ internal fun Project.registerModuleCheck(kore: KoreExtension) {
     // sin resolver artefactos ni conservar proyectos o configuraciones en el configuration cache.
     gradle.projectsEvaluated {
         val mode = kore.moduleCheck
-        val problems = if (mode == KoreModuleCheck.Off) emptyList() else moduleViolations(source)
+        val problems = if (mode == KoreModuleCheck.Off) emptyList() else {
+            moduleViolations(source, androidClasspaths + kotlinMainClasspaths())
+        }
         val report = layout.buildDirectory.file("reports/kore/modules.txt")
         check.configure { task ->
             task.mode.set(mode)
@@ -68,41 +73,47 @@ internal fun Project.registerModuleCheck(kore: KoreExtension) {
     }
 }
 
-private fun Project.moduleViolations(source: KoreModule): List<String> {
-    val targets = mutableMapOf<String, KoreModule>()
-    return configurations.flatMap { configuration ->
-        val test = configuration.name.isTestConfiguration()
-        val projectDependencies = configuration.dependencies.withType(ProjectDependency::class.java).toMutableSet()
-        if (!test) {
-            // También detecta las dependencias de test que llegan a producción por extendsFrom.
-            configuration.hierarchy.filter { it.name.isTestConfiguration() }.forEach { parent ->
-                projectDependencies.addAll(parent.dependencies.withType(ProjectDependency::class.java))
-            }
-        }
-        projectDependencies.mapNotNull { dependency ->
-            val target = targets.getOrPut(dependency.path) {
-                val extension = rootProject.findProject(dependency.path)
-                    ?.extensions?.findByType(KoreExtension::class.java)
-                extension?.module(dependency.path) ?: KoreModule.infer(dependency.path)
-            }
-            val rule = violatedRule(source, target, test) ?: return@mapNotNull null
-            "Kore ($path): ${configuration.name} → ${dependency.path}. $rule"
-        }
-    }.distinct().sorted()
+private fun Project.kotlinMainClasspaths(): List<String> {
+    val targets = when {
+        pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform") ->
+            extensions.getByType(KotlinMultiplatformExtension::class.java).targets.toList()
+        pluginManager.hasPlugin("org.jetbrains.kotlin.jvm") ->
+            listOf(extensions.getByType(KotlinJvmProjectExtension::class.java).target)
+        else -> emptyList()
+    }
+    return targets.mapNotNull { it.compilations.findByName(KotlinCompilation.MAIN_COMPILATION_NAME) }
+        .flatMap { listOfNotNull(it.compileDependencyConfigurationName, it.runtimeDependencyConfigurationName) }
 }
 
-private val configurationWords = Regex("(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z0-9]+")
+private fun Project.moduleViolations(source: KoreModule, productionClasspaths: Set<String>): List<String> {
+    val targets = mutableMapOf<String, KoreModule>()
+    fun target(path: String): KoreModule = targets.getOrPut(path) {
+        val extension = rootProject.findProject(path)?.extensions?.findByType(KoreExtension::class.java)
+        extension?.module(path) ?: KoreModule.infer(path)
+    }
 
-private fun String.isTestConfiguration(): Boolean =
-    split(configurationWords).any { it.equals("test", ignoreCase = true) }
+    val layerViolations = configurations.flatMap { configuration ->
+        configuration.dependencies.withType(ProjectDependency::class.java).mapNotNull { dependency ->
+            val rule = violatedRule(source, target(dependency.path)) ?: return@mapNotNull null
+            "Kore ($path): ${configuration.name} → ${dependency.path}. $rule"
+        }
+    }
+    val fixtureViolations = productionClasspaths.mapNotNull(configurations::findByName).flatMap { classpath ->
+        classpath.allDependencies.withType(ProjectDependency::class.java)
+            .filter { target(it.path).layer == KoreLayer.Fixture }
+            .map { dependency ->
+                "Kore ($path): ${classpath.name} → ${dependency.path}. " +
+                    "fixture solo se admite en configuraciones de test.\nMueve la dependencia a un source set de test."
+            }
+    }
+    return (layerViolations + fixtureViolations).distinct().sorted()
+}
 
-private fun violatedRule(source: KoreModule, target: KoreModule, test: Boolean): String? {
+private fun violatedRule(source: KoreModule, target: KoreModule): String? {
     val to = target.layer ?: return null
     val from = source.layer ?: return null
     val sameFeature = source.feature != null && source.feature == target.feature
     return when {
-        to == KoreLayer.Fixture && !test ->
-            "fixture solo se admite en configuraciones de test.\nMueve la dependencia a un source set de test."
         from == KoreLayer.App -> null
         from == KoreLayer.Core || from == KoreLayer.Navigation ->
             if (to in featureLayers) "${from.name.lowercase()} no puede depender de features.\nMueve el contrato compartido a core."
@@ -110,7 +121,7 @@ private fun violatedRule(source: KoreModule, target: KoreModule, test: Boolean):
         from == KoreLayer.Fixture ->
             if (to == KoreLayer.Domain && sameFeature) null
             else "fixture solo puede depender del domain de su feature.\nUsa el contrato de su propio domain."
-        to == KoreLayer.Fixture -> null // En los tests de las capas de feature.
+        to == KoreLayer.Fixture -> null // El acceso desde producción se valida en los classpaths.
         to in implementationLayers && !sameFeature ->
             "Una feature no puede depender de ui ni de data de otra feature.\nDepende de su domain."
         from == KoreLayer.Domain ->

@@ -15,6 +15,8 @@ class KorePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val kore = project.extensions.create("kore", KoreExtension::class.java)
         val plugins = project.pluginManager
+        val androidClasspaths = mutableSetOf<String>()
+        AndroidModuleClasspaths.register(project, androidClasspaths)
 
         if (!plugins.hasPlugin(KSP)) {
             try {
@@ -61,7 +63,7 @@ class KorePlugin : Plugin<Project> {
 
         project.afterEvaluate { evaluated ->
             evaluated.configureOptions(kore, compilation, androidStart)
-            evaluated.registerModuleCheck(kore)
+            evaluated.registerModuleCheck(kore, androidClasspaths)
         }
     }
 

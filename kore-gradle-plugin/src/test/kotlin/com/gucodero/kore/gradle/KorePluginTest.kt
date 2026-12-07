@@ -404,7 +404,8 @@ class KorePluginTest {
         }
         cases.forEach { (source, target, rule) ->
             val result = runner(fixture, "$source:koreCheckModules").buildAndFail()
-            assertContains(result.output, "Kore ($source): implementation → $target. $rule")
+            val configuration = if (target.endsWith(":fixture")) "compileClasspath" else "implementation"
+            assertContains(result.output, "Kore ($source): $configuration → $target. $rule")
         }
     }
 
@@ -420,8 +421,59 @@ class KorePluginTest {
             ),
         )
         val result = runner(fixture, ":apps:desktop:koreCheckModules").buildAndFail()
-        assertContains(result.output, "Kore (:apps:desktop): implementation → :features:notes:fixture.")
+        assertContains(result.output, "Kore (:apps:desktop): compileClasspath → :features:notes:fixture.")
         assertFalse("desktopTestImplementation →" in result.output)
+    }
+
+    @Test
+    fun `produccion no puede heredar un fixture a traves de una configuracion intermedia`() {
+        val fixture = layeredFixture(
+            extra = mapOf(
+                ":apps:desktop" to """
+                    dependencies { testImplementation(project(":features:notes:fixture")) }
+                    val sharedDependencies by configurations.creating {
+                        extendsFrom(configurations.getByName("testImplementation"))
+                    }
+                    configurations.named("compileClasspath") { extendsFrom(sharedDependencies) }
+                """,
+            ),
+        )
+        val task = ":apps:desktop:koreCheckModules"
+        val diagnostic = "Kore (:apps:desktop): compileClasspath → :features:notes:fixture."
+        val first = runner(fixture, task, "--configuration-cache").buildAndFail()
+        assertContains(first.output, diagnostic)
+        val second = runner(fixture, task, "--configuration-cache").buildAndFail()
+        assertContains(second.output, "Reusing configuration cache.")
+        assertContains(second.output, diagnostic)
+    }
+
+    @Test
+    fun `la compilacion main de un target con Test en el nombre rechaza fixtures`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            group = "com.ejemplo.capas"
+            kore { layer(com.gucodero.kore.gradle.KoreLayer.App) }
+            kotlin {
+                jvm("desktopTestTarget")
+                sourceSets.named("desktopTestTargetMain") {
+                    dependencies { implementation(project(":features:notes:fixture")) }
+                }
+            }
+            """,
+        )
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":features:notes:fixture\")\n")
+        fixture.resolve("features/notes/fixture").mkdirs()
+        val result = runner(fixture, ":consumer:koreCheckModules").buildAndFail()
+        assertContains(
+            result.output,
+            "Kore (:consumer): desktopTestTargetCompileClasspath → :features:notes:fixture. " +
+                "fixture solo se admite en configuraciones de test.",
+        )
     }
 
     @Test
