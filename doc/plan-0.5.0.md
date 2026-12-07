@@ -273,13 +273,4 @@ con Maestro queda para después de la 0.5.0 (D9), para mantener los E2E fuera de
 
 ## Después de la 0.5.0
 
-- **Pantallas y navegación en el spec.** Identificar qué destino muestra cada ViewModel y a qué ruta
-  lleva cada acción para reconstruir los flujos de una feature. **A decidir** si la relación se expresa
-  con una anotación en el destino, con `navigatesTo` en `@Action` o detectando efectos de navegación.
-- **`kore docs`.** Generar documentación visual de features, pantallas, acciones y flujos a partir
-  del spec.
-- **Índice para agentes.** Generar fragmentos por pantalla y acción, exportables a JSONL para una base
-  vectorial, junto con un `llms.txt` que permita recorrer la documentación.
-- **Puente `kore-agent`/MCP.** Usar el spec disponible en tiempo de ejecución para identificar la pantalla
-  activa y sus acciones, despachar intents con argumentos JSON y navegar por rutas. El servidor MCP
-  se habilita con opt-in explícito en builds de desarrollo y queda deshabilitado por defecto en release.
+Las pantallas, la navegación y los flujos del Kore spec continúan en el [plan de la 0.6.0](plan-0.6.0.md).
