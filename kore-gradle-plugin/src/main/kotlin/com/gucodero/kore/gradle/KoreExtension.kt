@@ -41,6 +41,13 @@ abstract class KoreExtension {
         return KoreModule(layer, declaredFeature ?: inferred.feature)
     }
 
+    /**
+     * Si la capa sale de la ruta o de [layer]. Con solo [app] en una ruta propia, la capa App cuenta para el
+     * chequeo del grafo, pero Kore no agrega la configuración de la capa.
+     */
+    internal fun hasStructuredLayer(path: String): Boolean =
+        declaredLayer != null || KoreModule.infer(path).layer != null
+
     fun app() {
         isApp = true
     }

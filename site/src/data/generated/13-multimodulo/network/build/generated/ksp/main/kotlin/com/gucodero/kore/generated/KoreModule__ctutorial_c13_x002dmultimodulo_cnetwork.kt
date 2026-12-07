@@ -1,13 +1,9 @@
 // Generado por Kore (kore-compiler). No editar.
-@file:OptIn(KoreInternalApi::class)
-
 package com.gucodero.kore.generated
 
-import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreModuleHint
 import de.jensklingenberg.ktorfit.Ktorfit
 import io.ktor.client.HttpClient
-import kotlin.OptIn
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -24,6 +20,7 @@ import tutorial.network.taskKtorfit
   required = [],
   requiredFrom = [],
   includes = [],
+  hasSpec = true,
 )
 public object KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork {
   public val module: Module = module {
