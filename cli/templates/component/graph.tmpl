@@ -1,0 +1,9 @@
+package {{.Package}}
+
+import com.gucodero.kore.navigation.KoreGraph
+
+object {{.Name}} : KoreGraph({{if or .Shell .Host}}
+    {{if .Shell}}shell = {{.Shell}},
+    {{end}}{{if .Host}}host = {{.Host}},
+    {{end}}
+{{end}})

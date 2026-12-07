@@ -90,7 +90,7 @@ jobs:
           temporal=$(mktemp -d)
           kore="$temporal/kore"
           (cd cli && go build -o "$kore" ./cmd/kore)
-          "$kore" init Notas --dir "$temporal/sin-web" --package com.ejemplo.notas --kore-version "$version" --maven-local
+          "$kore" init Notas --dir "$temporal/sin-web" --no-shell --package com.ejemplo.notas --kore-version "$version" --maven-local
           # Cada proyecto levanta su propio daemon. Se detiene antes del segundo build para no agotar la memoria
           # del runner durante el webpack de la variante Web.
           (cd "$temporal/sin-web" && ./gradlew build -Pkore.ios=false --console=plain && ./gradlew --stop)
@@ -98,7 +98,9 @@ jobs:
           "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
           cd Notas
           "$kore" new feature perfil
-          "$kore" new screen perfil Detalle
+          "$kore" new shell Perfil
+          "$kore" new graph Cuenta --shell SessionShell --host MainHost
+          "$kore" new screen perfil Detalle --graph Cuenta --shell PerfilShell
           "$kore" new usecase perfil Guardar --params --result
           "$kore" new repository perfil Perfil
           "$kore" new datasource perfil Cache --local

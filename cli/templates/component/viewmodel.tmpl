@@ -9,7 +9,7 @@ import {{.FeaturePackage}}.domain.usecase.AddNoteUC
 {{end}}
 {{if .Example}}// kore:test viewmodel example
 {{else}}// kore:test viewmodel
-{{end}}@KoreModel(description = {{quote .Description}})
+{{end}}@KoreModel
 class {{.Name}}ViewModel(
     savedStateHandle: SavedStateHandle,
     {{if .Example}}private val repository: NotesRepository,

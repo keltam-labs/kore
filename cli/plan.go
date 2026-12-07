@@ -22,9 +22,10 @@ import (
 var files embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
-	"quote":   kotlinString,
-	"split":   strings.Fields,
-	"apiBase": func(name string) string { return strings.TrimSuffix(name, "Api") },
+	"quote":              kotlinString,
+	"split":              strings.Fields,
+	"featurePackageName": featurePackageName,
+	"apiBase":            func(name string) string { return strings.TrimSuffix(name, "Api") },
 }).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
 
 func kotlinString(value string) string {

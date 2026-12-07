@@ -1,7 +1,6 @@
 [versions]
 kore = {{quote .KoreVersion}}
 androidx-activity = "1.13.0"
-jetbrains-navigation = "2.9.2"
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
 # foojay de settings.gradle.kts.
@@ -30,8 +29,8 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
+kore-annotations = { module = "com.gucodero.kore:kore-annotations", version.ref = "kore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "jetbrains-navigation" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 kotlin-serialization-compiler = { module = "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable", version.ref = "kotlin" }

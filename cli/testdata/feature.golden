@@ -1,5 +1,5 @@
-Creados: 6
-Modificados: 3
+Creados: 5
+Modificados: 2
 === features/mi-perfil/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -161,7 +161,6 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":features:mi-perfil:domain"))
             implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui.tooling.preview)
@@ -184,17 +183,6 @@ tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configu
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/Navigation.kt ===
-package com.ejemplo.notas.features.mi_perfil.ui
-
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
-// kore:imports
-
-fun NavGraphBuilder.miPerfilDestinations(nav: NavHostController) {
-    // kore:destinations
-}
 === apps/main/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -252,7 +240,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             implementation(libs.kotlinx.serialization.json)
@@ -272,6 +259,10 @@ kotlin {
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
         }
+        getByName("desktopTest").dependencies {
+            implementation(libs.compose.ui.test)
+            implementation(libs.kotlin.test.junit)
+        }
     }
 }
 
@@ -281,31 +272,8 @@ compose.desktop {
     }
 }
 
-// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+// Los tests de UI de la app corren solo en escritorio.
 tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
-=== apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt ===
-package com.ejemplo.notas
-
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.rememberNavController
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
-import com.ejemplo.notas.features.notes.ui.notesDestinations
-import com.ejemplo.notas.features.mi_perfil.ui.miPerfilDestinations
-// kore:imports
-
-@Composable
-fun App() {
-    MaterialTheme {
-        val nav = rememberNavController()
-        NavHost(navController = nav, startDestination = NotesRoute) {
-            notesDestinations(nav)
-            miPerfilDestinations(nav)
-            // kore:destinations
-        }
-    }
-}
 === settings.gradle.kts ===
 pluginManagement {
     repositories {

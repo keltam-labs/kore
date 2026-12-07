@@ -1,4 +1,4 @@
-Creados: 42
+Creados: 46
 Modificados: 0
 === .github/workflows/ci.yml ===
 name: Compilar
@@ -38,15 +38,23 @@ node_modules/
 # Trabajar en Notas
 
 - Usa `./gradlew build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
-- `apps/main` aloja la app KMP y el NavHost. Las rutas tipadas viven en `navigation/routes`.
+- `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
+- Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
+- Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
+  Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Usa `--shell <Clave>` para agregar `@InShell`.
+- Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
+- Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
+- Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
+  y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin Kore infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe los ViewModels y las acciones con `@KoreModel` y `@Action`. Declara intents serializables.
+- Describe las acciones en `@Action`. Declara intents serializables.
 - Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
 === README.md ===
 # Notas
 
-Proyecto Kotlin Multiplatform con Kore 0.5.0.
+Proyecto Kotlin Multiplatform con Kore 0.6.0.
 
 - Compilar y probar con `./gradlew build`. En Linux agrega `-Pkore.ios=false`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
@@ -170,7 +178,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             implementation(libs.kotlinx.serialization.json)
@@ -186,6 +193,10 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
+        }
+        getByName("desktopTest").dependencies {
+            implementation(libs.compose.ui.test)
+            implementation(libs.kotlin.test.junit)
         }
     }
 }
@@ -410,19 +421,34 @@ package com.mi_empresa.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.rememberNavController
+import com.gucodero.kore.navigation.KoreNavHost
 import com.mi_empresa.app.navigation.routes.notes.NotesRoute
-import com.mi_empresa.app.features.notes.ui.notesDestinations
-// kore:imports
 
 @Composable
 fun App() {
     MaterialTheme {
-        val nav = rememberNavController()
-        NavHost(navController = nav, startDestination = NotesRoute) {
-            notesDestinations(nav)
-            // kore:destinations
+        KoreNavHost(start = NotesRoute)
+    }
+}
+=== apps/main/src/commonMain/kotlin/com/mi_empresa/app/SessionShellFrame.kt ===
+package com.mi_empresa.app
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.gucodero.kore.navigation.KoreShell
+import com.mi_empresa.app.navigation.routes.SessionShell
+
+@KoreShell(SessionShell::class)
+@Composable
+internal fun SessionShellFrame(content: @Composable () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(8.dp)) {
+            content()
         }
     }
 }
@@ -438,6 +464,31 @@ fun main() {
         Window(onCloseRequest = ::exitApplication, title = "Notas") {
             App()
         }
+    }
+}
+=== apps/main/src/desktopTest/kotlin/com/mi_empresa/app/AppTest.kt ===
+package com.mi_empresa.app
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runComposeUiTest
+import org.koin.core.context.stopKoin
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class AppTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `la app abre la pantalla de Notas`() = runComposeUiTest {
+        startKore()
+        setContent { App() }
+        onNodeWithText("Notas").assertIsDisplayed()
     }
 }
 === apps/main/src/iosMain/kotlin/com/mi_empresa/app/MainViewController.kt ===
@@ -775,7 +826,6 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":features:notes:domain"))
             implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui.tooling.preview)
@@ -787,20 +837,6 @@ kotlin {
             // kore:test-dependencies
         }
     }
-}
-=== features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/Navigation.kt ===
-package com.mi_empresa.app.features.notes.ui
-
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.composable
-import com.mi_empresa.app.navigation.routes.notes.NotesRoute
-import com.mi_empresa.app.features.notes.ui.notes.NotesScreen
-// kore:imports
-
-fun NavGraphBuilder.notesDestinations(nav: NavHostController) {
-    composable<NotesRoute> { NotesScreen() }
-    // kore:destinations
 }
 === features/notes/ui/src/commonMain/kotlin/com/mi_empresa/app/features/notes/ui/notes/NotesContract.kt ===
 package com.mi_empresa.app.features.notes.ui.notes
@@ -844,14 +880,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
 import com.gucodero.kore.compose.OnInit
 import com.gucodero.kore.compose.ScreenPreview
 import com.gucodero.kore.compose.Stateful
 import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
+import com.mi_empresa.app.navigation.routes.notes.NotesRoute
+
+@KoreScreen(route = NotesRoute::class, graph = com.mi_empresa.app.navigation.routes.Session::class, description = "Muestra las notas y permite agregar una nueva")
+@Composable
+fun NotesScreen(viewModel: NotesViewModel) = NotesContent { viewModel }
 
 @Composable
-fun NotesScreen() = Stateful<NotesViewModel> {
+private fun NotesContent(viewModel: @Composable () -> NotesViewModel) = Stateful(handlerFactory = viewModel) {
     val state by uiState()
     OnInit { execUiIntent(NotesUiIntent.Load) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -874,7 +916,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 private fun NotesPreview() {
     MaterialTheme {
         ScreenPreview(NotesUiState(notes = listOf("Comprar pan"))) {
-            NotesScreen()
+            NotesContent { error("La preview usa sus propios handlers") }
         }
     }
 }
@@ -889,7 +931,7 @@ import com.mi_empresa.app.features.notes.domain.repository.NotesRepository
 import com.mi_empresa.app.features.notes.domain.usecase.AddNoteUC
 
 // kore:test viewmodel example
-@KoreModel(description = "Muestra las notas y permite agregar una nueva")
+@KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: NotesRepository,
@@ -951,9 +993,8 @@ android.useAndroidX=true
 kotlin.code.style=official
 === gradle/libs.versions.toml ===
 [versions]
-kore = "0.5.0"
+kore = "0.6.0"
 androidx-activity = "1.13.0"
-jetbrains-navigation = "2.9.2"
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
 # foojay de settings.gradle.kts.
@@ -982,8 +1023,8 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
+kore-annotations = { module = "com.gucodero.kore:kore-annotations", version.ref = "kore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "jetbrains-navigation" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 kotlin-serialization-compiler = { module = "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable", version.ref = "kotlin" }
@@ -1044,7 +1085,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
   "basePackage": "com.mi_empresa.app",
-  "koreVersion": "0.5.0",
+  "koreVersion": "0.6.0",
   "targets": [
     "android",
     "ios",
@@ -1079,10 +1120,31 @@ kotlin {
     jvm("desktop")
     sourceSets {
         commonMain.dependencies {
+            api(libs.kore.annotations)
             implementation(libs.kotlinx.serialization.json)
         }
     }
 }
+=== navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/Public.kt ===
+package com.mi_empresa.app.navigation.routes
+
+import com.gucodero.kore.navigation.KoreGraph
+
+object Public : KoreGraph()
+=== navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/Session.kt ===
+package com.mi_empresa.app.navigation.routes
+
+import com.gucodero.kore.navigation.KoreGraph
+
+object Session : KoreGraph(
+    shell = com.mi_empresa.app.navigation.routes.SessionShell,
+)
+=== navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/SessionShell.kt ===
+package com.mi_empresa.app.navigation.routes
+
+import com.gucodero.kore.navigation.KoreShellKey
+
+object SessionShell : KoreShellKey
 === navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/notes/NotesRoute.kt ===
 package com.mi_empresa.app.navigation.routes.notes
 

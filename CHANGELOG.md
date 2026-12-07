@@ -8,6 +8,11 @@ puede romper la API.
 
 ### Añadido
 
+- La CLI genera navegación tipada con `KoreNavHost`, los grafos `Public` y `Session` y la Shell
+  `SessionShell`. Con `init --no-shell` genera un solo grafo. `new screen` registra el destino mediante
+  `@KoreScreen` y admite `--graph`, `--shell` y `--description`. `new graph` y `new shell` agregan
+  grafos y claves a `navigation/routes` e implementan las Shells en la app.
+
 - Las acciones pueden recibir un `Navigator` y encolar órdenes para el host. Kore comprueba siempre
   `navigatesTo` y `returnsResult`. `OnNavigation` recibe las órdenes en Compose y `kore-test` permite
   verificarlas sin Compose. La app de escritorio abre «Acerca de» con esta API.

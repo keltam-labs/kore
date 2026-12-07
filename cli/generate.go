@@ -24,9 +24,9 @@ type generator struct {
 
 type model struct {
 	config
-	Project, Feature, FeaturePackage, Function, Name, Package, Layer, Description string
-	IOSBundleID                                                                   string
-	Web, MavenLocal, Example, Params, Result                                      bool
+	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
+	IOSBundleID, Graph, Shell, Host                                     string
+	Web, MavenLocal, Example, Params, Result                            bool
 }
 
 func (g *generator) model(feature, layer, name string) model {
@@ -38,15 +38,14 @@ func (g *generator) model(feature, layer, name string) model {
 		Name:    name,
 	}
 	if feature != "" {
-		parts := strings.Split(feature, "-")
-		for i := 1; i < len(parts); i++ {
-			parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
-		}
-		m.Function = identifier(strings.Join(parts, "")) + "Destinations"
-		m.FeaturePackage = g.cfg.BasePackage + ".features." + identifier(strings.ReplaceAll(feature, "-", "_"))
+		m.FeaturePackage = g.cfg.BasePackage + ".features." + featurePackageName(feature)
 		m.Package = m.FeaturePackage + "." + layer
 	}
 	return m
+}
+
+func featurePackageName(feature string) string {
+	return identifier(strings.ReplaceAll(feature, "-", "_"))
 }
 
 func source(module, set, pkg string) string {
@@ -59,7 +58,7 @@ func (g *generator) kotlin(module, set, name, template string, m model) {
 
 func initProject(o options, cwd string) (generator, error) {
 	var g generator
-	if err := o.validate(2, "package", "dir", "web", "maven-local", "kore-version"); err != nil {
+	if err := o.validate(2, "package", "dir", "web", "no-shell", "maven-local", "kore-version"); err != nil {
 		return g, err
 	}
 	name := o.args[1]
@@ -89,6 +88,9 @@ func initProject(o options, cwd string) (generator, error) {
 		g.cfg.Targets = append(g.cfg.Targets, "web")
 	}
 	if err := g.cfg.validate(); err != nil {
+		return g, err
+	}
+	if err := requireNavigationVersion(g.cfg.KoreVersion); err != nil {
 		return g, err
 	}
 	data, err := json.MarshalIndent(g.cfg, "", "  ")
@@ -125,6 +127,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.module(app, "app", m)
 	g.kotlin(app, "commonMain", "App", "app", m)
 	g.kotlin(app, "desktopMain", "Main", "desktop", m)
+	g.kotlin(app, "desktopTest", "AppTest", "app-test", m)
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
 	if m.Web {
@@ -133,8 +136,15 @@ func initProject(o options, cwd string) (generator, error) {
 			g.render(app+"/src/"+target+"/resources/index.html", "web-index", m)
 		}
 	}
-	m.Package = m.BasePackage + ".navigation.routes"
-	g.module("navigation/routes", "navigation", m)
+	m.Package = g.routesPackage()
+	g.module(routes, "navigation", m)
+	startGraph := navigationPackage + ".Main"
+	if !o.has("no-shell") {
+		g.shell("SessionShell")
+		g.graph("Public", "", "")
+		g.graph("Session", g.routesPackage()+".SessionShell", "")
+		startGraph = g.routesPackage() + ".Session"
+	}
 	m.Package = m.BasePackage + ".core.network"
 	g.module("core/network", "network", m)
 	g.kotlin("core/network", "commonMain", "Network", "network", m)
@@ -145,6 +155,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.usecase(example)
 	example = g.model("notes", "ui", "Notes")
 	example.Example, example.Description = true, "Muestra las notas y permite agregar una nueva"
+	example.Graph = startGraph
 	g.screen(example)
 	g.next = []string{"cd " + shellQuote(root), "./gradlew build"}
 	return g, g.err
@@ -181,7 +192,12 @@ func newComponent(o options, cwd string) (generator, error) {
 	case "feature":
 		count = 3
 	case "screen":
-		allowed = []string{"description"}
+		allowed = []string{"description", "graph", "shell"}
+	case "graph":
+		count = 3
+		allowed = []string{"shell", "host"}
+	case "shell":
+		count = 3
 	case "usecase":
 		allowed = []string{"params", "result"}
 	case "datasource":
@@ -193,16 +209,21 @@ func newComponent(o options, cwd string) (generator, error) {
 	if err := o.validate(count, allowed...); err != nil {
 		return g, err
 	}
-	feature := o.args[2]
-	if !featureName.MatchString(feature) {
-		return g, fmt.Errorf("nombre de feature inválido %q, usa minúsculas o kebab-case", feature)
-	}
-	var name string
-	if count == 4 {
-		name = o.args[3]
-		if !className.MatchString(name) {
-			return g, fmt.Errorf("nombre de clase inválido %q, usa PascalCase", name)
+	var feature, name string
+	switch kind {
+	case "graph", "shell":
+		name = o.args[2]
+	default:
+		feature = o.args[2]
+		if !featureName.MatchString(feature) {
+			return g, fmt.Errorf("nombre de feature inválido %q, usa minúsculas o kebab-case", feature)
 		}
+		if count == 4 {
+			name = o.args[3]
+		}
+	}
+	if kind != "feature" && !className.MatchString(name) {
+		return g, fmt.Errorf("nombre de clase inválido %q, usa PascalCase", name)
 	}
 	if kind == "datasource" && o.has("remote") == o.has("local") {
 		return g, errors.New("indica exactamente uno de --remote o --local")
@@ -215,7 +236,18 @@ func newComponent(o options, cwd string) (generator, error) {
 	if err != nil {
 		return g, err
 	}
+	switch kind {
+	case "feature", "screen", "graph", "shell":
+		if err := requireNavigationVersion(cfg.KoreVersion); err != nil {
+			return g, err
+		}
+	}
 	g.plan, g.cfg = makePlan(root), cfg
+	if kind == "graph" || kind == "shell" {
+		if err := g.checkNavigationName(name, kind); err != nil {
+			return g, err
+		}
+	}
 	g.next = []string{"./gradlew build"}
 	if cwd != root {
 		g.next = append([]string{"cd " + shellQuote(root)}, g.next...)
@@ -225,6 +257,19 @@ func newComponent(o options, cwd string) (generator, error) {
 			return g, err
 		}
 		g.feature(feature)
+		return g, g.err
+	}
+	if kind == "shell" {
+		if !strings.HasSuffix(name, "Shell") {
+			name += "Shell"
+		}
+		g.shell(name)
+		return g, g.err
+	}
+	if kind == "graph" {
+		shell := g.navigationRef(o.flags["shell"], "KoreShellKey")
+		host := g.navigationRef(o.flags["host"], "KoreHostKey")
+		g.graph(name, shell, host)
 		return g, g.err
 	}
 	for _, layer := range []string{"domain", "data", "ui"} {
@@ -237,9 +282,16 @@ func newComponent(o options, cwd string) (generator, error) {
 	case "screen":
 		m := g.model(feature, "ui", name)
 		m.Description = o.flags["description"]
-		if m.Description == "" {
+		if !o.has("description") {
 			m.Description = "Actualiza la pantalla " + name
 		}
+		graph := o.flags["graph"]
+		if graph == "" {
+			m.Graph = g.featureGraph(m.Feature)
+		} else {
+			m.Graph = g.navigationRef(graph, "KoreGraph")
+		}
+		m.Shell = g.navigationRef(o.flags["shell"], "KoreShellKey")
 		g.screen(m)
 	case "usecase":
 		m := g.model(feature, "domain", name)
@@ -283,7 +335,13 @@ func (g *generator) checkNewFeature(name string) error {
 
 	m := g.model(name, "ui", "")
 	module := regexp.MustCompile(`"` + regexp.QuoteMeta(":features:"+name) + `[":]`)
-	navigation := regexp.MustCompile(regexp.QuoteMeta(m.FeaturePackage) + `\.|\b` + regexp.QuoteMeta(m.Function) + `\s*\(`)
+	// También detecta registros que quedaron de un proyecto generado con una CLI anterior.
+	parts := strings.Split(name, "-")
+	for i := 1; i < len(parts); i++ {
+		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+	}
+	legacyFunction := identifier(strings.Join(parts, "")) + "Destinations"
+	navigation := regexp.MustCompile(regexp.QuoteMeta(m.FeaturePackage) + `\.|\b` + regexp.QuoteMeta(legacyFunction) + `\s*\(`)
 	for _, registration := range []struct {
 		path    string
 		pattern *regexp.Regexp
@@ -308,19 +366,13 @@ func (g *generator) feature(name string) {
 	for _, layer := range []string{"domain", "data", "ui"} {
 		g.module(dir+"/"+layer, layer, g.model(name, layer, ""))
 	}
-	m := g.model(name, "ui", "")
-	g.kotlin(dir+"/ui", "commonMain", "Navigation", "navigation", m)
 	id := ":features:" + name + ":"
 	g.insert(settings, "// kore:features", fmt.Sprintf("include(%q, %q, %q)", id+"domain", id+"data", id+"ui"))
 	g.insert(app+"/build.gradle.kts", "// kore:features", fmt.Sprintf("implementation(project(%q))\nimplementation(project(%q))\nimplementation(project(%q))", id+"domain", id+"data", id+"ui"))
-	appSource := source(app, "commonMain", g.cfg.BasePackage) + "/App.kt"
-	g.insert(appSource, "// kore:imports", "import "+m.Package+"."+m.Function)
-	g.insert(appSource, "// kore:destinations", m.Function+"(nav)")
 }
 
 func (g *generator) screen(m model) {
 	dir := "features/" + m.Feature + "/ui"
-	navPkg := m.Package
 	m.Package += "." + identifier(strings.ToLower(m.Name))
 	g.kotlin(dir, "commonMain", m.Name+"Screen", "screen", m)
 	g.kotlin(dir, "commonMain", m.Name+"ViewModel", "viewmodel", m)
@@ -328,11 +380,8 @@ func (g *generator) screen(m model) {
 	g.test(m, m.Name+"ViewModel", "viewmodel-test")
 
 	route := m
-	route.Package = m.BasePackage + ".navigation.routes." + identifier(strings.ReplaceAll(m.Feature, "-", "_"))
-	g.kotlin("navigation/routes", "commonMain", m.Name+"Route", "route", route)
-	navFile := source(dir, "commonMain", navPkg) + "/Navigation.kt"
-	g.insert(navFile, "// kore:imports", fmt.Sprintf("import %s.%sRoute\nimport %s.%sScreen", route.Package, m.Name, m.Package, m.Name))
-	g.insert(navFile, "// kore:destinations", fmt.Sprintf("composable<%sRoute> { %sScreen() }", m.Name, m.Name))
+	route.Package = m.BasePackage + ".navigation.routes." + featurePackageName(m.Feature)
+	g.kotlin(routes, "commonMain", m.Name+"Route", "route", route)
 }
 
 func (g *generator) component(m model, kind string) {

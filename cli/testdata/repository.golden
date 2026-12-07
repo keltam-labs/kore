@@ -204,7 +204,6 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":features:mi-perfil:domain"))
             implementation(project(":navigation:routes"))
-            implementation(libs.navigation.compose)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui.tooling.preview)

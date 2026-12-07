@@ -142,6 +142,7 @@ func TestInitGolden(t *testing.T) {
 		flags []string
 	}{
 		{"init", []string{"--package", "com.mi_empresa.app"}},
+		{"init-no-shell", []string{"--package", "com.ejemplo.notas", "--no-shell"}},
 		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -170,6 +171,10 @@ func TestNewGolden(t *testing.T) {
 	}{
 		{"feature", []string{"feature", "mi-perfil"}},
 		{"screen", []string{"screen", "mi-perfil", "Detalle", "--description", "Línea 1\nLínea \"2\" y $valor"}},
+		{"shell", []string{"shell", "Perfil"}},
+		{"graph", []string{"graph", "Cuenta", "--shell", "SessionShell", "--host", "MainHost"}},
+		{"screen-shell", []string{"screen", "mi-perfil", "Cuenta", "--graph", "Cuenta", "--shell", "PerfilShell"}},
+		{"screen-feature-graph", []string{"screen", "notes", "Historial"}},
 		{"usecase", []string{"usecase", "mi-perfil", "Guardar", "--params", "--result"}},
 		{"repository", []string{"repository", "mi-perfil", "Perfil"}},
 		{"datasource-local", []string{"datasource", "mi-perfil", "Cache", "--local"}},
@@ -317,27 +322,49 @@ func TestRollbackPreservesExternalEdits(t *testing.T) {
 	}
 }
 
-func TestCollisionsAndMarkers(t *testing.T) {
+func TestScreenCollision(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	invoke(t, root, "new", "feature", "perfil")
-
-	nav := "features/perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/ui/Navigation.kt"
-	data := string(read(t, root, nav))
-	put(t, root, nav, strings.ReplaceAll(data, "// kore:destinations", "// destinos"))
-	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "// kore:destinations", "new", "screen", "perfil", "Detalle", "--force")
-	if got := snapshot(t, root, pathsIn(t, root)); got != before {
-		t.Fatal("se escribió pese al marcador ausente")
-	}
-	put(t, root, nav, data)
 	invoke(t, root, "new", "screen", "perfil", "Detalle")
-	before = snapshot(t, root, pathsIn(t, root))
+	before := snapshot(t, root, pathsIn(t, root))
 	failCommand(t, root, "ya existen", "new", "screen", "perfil", "Detalle")
 	if got := snapshot(t, root, pathsIn(t, root)); got != before {
 		t.Fatal("se escribió pese a la pantalla existente")
 	}
 	invoke(t, root, "new", "screen", "perfil", "Detalle", "--force")
+}
+
+func TestNavigationPlansAndReferences(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root, "--no-shell")
+	const routeDir = "navigation/routes/src/commonMain/kotlin/"
+	put(t, root, routeDir+"otro/paquete/SideHost.kt",
+		"package otro.paquete\nimport com.gucodero.kore.navigation.KoreHostKey\nobject SideHost : KoreHostKey\n")
+	for _, args := range [][]string{
+		{"new", "shell", "Perfil"},
+		{"new", "graph", "Cuenta", "--shell", "PerfilShell", "--host", "SideHost"},
+		{"new", "screen", "notes", "Detalle", "--graph", "Cuenta", "--shell", "PerfilShell"},
+	} {
+		before := snapshot(t, root, pathsIn(t, root))
+		planned := invoke(t, root, append(slices.Clone(args), "--dry-run")...)
+		if got := snapshot(t, root, pathsIn(t, root)); got != before {
+			t.Fatalf("%v modificó el proyecto durante --dry-run", args)
+		}
+		written := invoke(t, root, args...)
+		if len(written.Created) == 0 || !slices.Equal(planned.Created, written.Created) ||
+			len(planned.Modified) != 0 || len(written.Modified) != 0 {
+			t.Fatalf("%v: plan %v, ejecución %v", args, planned, written)
+		}
+	}
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "KoreGraph", "new", "screen", "notes", "Error", "--graph", "Inexistente")
+	failCommand(t, root, "KoreShellKey", "new", "screen", "notes", "Error", "--shell", "Main")
+	failCommand(t, root, "KoreShellKey", "new", "graph", "Error", "--shell", "Inexistente")
+	failCommand(t, root, "KoreHostKey", "new", "graph", "Error", "--host", "Inexistente")
+	if got := snapshot(t, root, pathsIn(t, root)); got != before {
+		t.Fatal("se escribió pese a la referencia inválida")
+	}
 }
 
 func TestInvalidArguments(t *testing.T) {
@@ -457,5 +484,170 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 				t.Fatalf("permisos inesperados: %v, %v", info, err)
 			}
 		}
+	}
+}
+
+func TestNavigationRequiresCompatibleKore(t *testing.T) {
+	root := tempProject(t)
+	for _, version := range []string{"0.5.12", "0.6.0-rc1"} {
+		failCommand(t, root, "requiere 0.6.0 o posterior", "init", "Notas",
+			"--package", "com.ejemplo.notas", "--kore-version", version)
+		if len(pathsIn(t, root)) != 0 {
+			t.Fatal("init escribió con una versión incompatible")
+		}
+	}
+	initForTest(t, root)
+	config := string(read(t, root, "kore.json"))
+	put(t, root, "kore.json", strings.Replace(config, version, "0.5.12", 1))
+	before := snapshot(t, root, pathsIn(t, root))
+	for _, args := range [][]string{
+		{"new", "feature", "perfil"},
+		{"new", "screen", "notes", "Detalle"},
+		{"new", "graph", "Cuenta"},
+		{"new", "shell", "Panel"},
+	} {
+		failCommand(t, root, "el proyecto usa Kore 0.5.12", args...)
+		failCommand(t, root, "gradle/libs.versions.toml y en kore.json, y migra NavHost a KoreNavHost", args...)
+	}
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("se escribió con una versión incompatible")
+	}
+	for _, compatible := range []string{"0.0.0-local", "0.0.0-test", "0.6.0+build", "0.10.0", "1.0.0"} {
+		t.Run(compatible, func(t *testing.T) {
+			put(t, root, "kore.json", strings.Replace(config, version, compatible, 1))
+			invoke(t, root, "new", "graph", "Cuenta", "--dry-run")
+		})
+	}
+}
+
+func TestFeatureGraphInference(t *testing.T) {
+	const main = "com.gucodero.kore.navigation.Main"
+	const session = "com.ejemplo.notas.navigation.routes.Session"
+	for _, tc := range []struct {
+		name, annotations, graph string
+	}{
+		{"nombrados", `@KoreScreen(description = "una coma, y un cierre )", graph = Session::class, route = First::class)
+fun Primera() {}
+@KoreScreen(route = Second::class, graph = Sesion::class)
+fun Segunda() {}
+@KoreScreen(route = Third::class, graph = com.ejemplo.notas.navigation.routes.Session::class)
+fun Tercera() {}`, session},
+		{"posicionales", `@KoreScreen(First::class, Session::class)
+fun Primera() {}
+@com.gucodero.kore.KoreScreen(Second::class, graph = Sesion::class)
+fun Segunda() {}`, session},
+		{"predeterminado", `@KoreScreen(First::class)
+fun Primera() {}
+@KoreScreen(route = Second::class, description = "grafo omitido")
+fun Segunda() {}
+@KoreScreen(Third::class, com.gucodero.kore.navigation.Main::class)
+fun Tercera() {}`, main},
+		{"mezcla con Main implícito", `@KoreScreen(First::class, Session::class)
+fun Primera() {}
+@KoreScreen(Second::class)
+fun Segunda() {}`, main},
+		{"mismo nombre en dos paquetes", `@KoreScreen(First::class, Session::class)
+fun Primera() {}
+@KoreScreen(Second::class, OtroSession::class)
+fun Segunda() {}`, main},
+		{"anotación en comentario", `// @KoreScreen(First::class, OtroSession::class)
+@KoreScreen(Second::class, Session::class)
+fun Segunda() {}`, session},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "feature", "perfil")
+			put(t, root, routes+"/src/commonMain/kotlin/otro/Session.kt", "package otro\nobject Session : KoreGraph()\n")
+			put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existentes.kt", `package ejemplo
+
+import com.ejemplo.notas.navigation.routes.Session
+import com.ejemplo.notas.navigation.routes.Session as Sesion
+import otro.Session as OtroSession
+
+`+tc.annotations+"\n")
+			result := invoke(t, root, "new", "screen", "perfil", "Detalle")
+			checkScreenGraph(t, root, result, tc.graph)
+		})
+	}
+}
+
+func checkScreenGraph(t *testing.T, root string, result report, graph string) {
+	t.Helper()
+	for _, file := range result.Created {
+		if strings.HasSuffix(file, "Screen.kt") {
+			if !strings.Contains(string(read(t, root, file)), "graph = "+graph+"::class") {
+				t.Fatalf("%s debe usar el grafo %s", file, graph)
+			}
+			return
+		}
+	}
+	t.Fatal("falta la pantalla generada")
+}
+
+func TestNestedNavigationObjects(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
+
+object Contenedor {
+    object Graphs {
+        data object Cuenta : KoreGraph(
+            shell = Contenedor.PanelShell,
+        )
+    }
+    data object PanelShell : KoreShellKey
+}
+object Otro : KoreGraph()
+`)
+	result := invoke(t, root, "new", "screen", "notes", "Detalle",
+		"--graph", "Contenedor.Graphs.Cuenta", "--shell", "ejemplo.nav.Contenedor.PanelShell")
+	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
+	if !strings.Contains(snapshot(t, root, result.Created), "@InShell(ejemplo.nav.Contenedor.PanelShell::class)") {
+		t.Fatal("la pantalla debe usar el nombre calificado de la Shell anidada")
+	}
+	invoke(t, root, "new", "feature", "perfil")
+	put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existente.kt", `package ejemplo
+
+import ejemplo.nav.Contenedor.Graphs
+
+@KoreScreen(PrimeraRoute::class, Graphs.Cuenta::class)
+fun Primera() {}
+`)
+	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "perfil", "Otra"), "ejemplo.nav.Contenedor.Graphs.Cuenta")
+	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "notes", "Otra", "--graph", "Otro"), "ejemplo.nav.Otro")
+	failCommand(t, root, "usa el nombre calificado", "new", "screen", "notes", "Error", "--graph", "Cuenta")
+}
+
+func TestNavigationNameCollisions(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package otro.paquete
+object Cuenta
+data object PanelShell
+`)
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "ya existe", "new", "graph", "Cuenta", "--force")
+	failCommand(t, root, "ya existe", "new", "shell", "Panel", "--force")
+	for _, name := range []string{"KoreGraph", "KoreShellKey", "KoreHostKey", "KoreGuardKey",
+		"KoreTransitionKey", "Main", "MainHost", "Fade", "SlideHorizontal", "SlideVertical", "None"} {
+		for _, kind := range []string{"graph", "shell"} {
+			failCommand(t, root, "reservado por Kore", "new", kind, name)
+		}
+	}
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("se escribió pese a una colisión")
+	}
+}
+
+func TestNewFeatureWithoutSettingsMarker(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	body := strings.ReplaceAll(string(read(t, root, settings)), "// kore:features", "")
+	put(t, root, settings, body)
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "// kore:features", "new", "feature", "perfil")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("se escribió sin el marcador en settings.gradle.kts")
 	}
 }
