@@ -15,4 +15,7 @@ package com.gucodero.kore
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)
-public annotation class KoreModel
+public annotation class KoreModel(
+    /** Qué hace la pantalla asociada, para el Kore spec. */
+    val description: String = "",
+)

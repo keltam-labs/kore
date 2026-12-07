@@ -21,6 +21,7 @@ internal data class ResolvedViewModel(
     val spec: ViewModelSpec,
     val declaration: KSClassDeclaration,
     val files: List<KSFile>,
+    val mviTypes: List<KSType?>,
 )
 
 /**
@@ -121,6 +122,7 @@ internal object ViewModelResolver {
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             declaration = declaration,
+            mviTypes = koreViewModel.arguments.map { it.type?.resolve() },
             files = (listOfNotNull(declaration.containingFile) + intentFiles).distinct(),
         )
     }
@@ -181,14 +183,11 @@ internal object ViewModelResolver {
         }
 
         if (!valid) return null
+        val description = (function.findAnnotation(KoreNames.ACTION)?.argument("description") as? String).orEmpty()
         return actionIntents.map { actionIntent ->
-            ActionSpec(intent = actionIntent.toClassName(), functionName = name, takesIntent = parameters.size == 1) to function
+            ActionSpec(actionIntent.toClassName(), name, parameters.size == 1, description) to function
         }
     }
-
-    private fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
-        this.qualifiedName?.asString() == qualifiedName ||
-            getAllSuperTypes().any { it.declaration.qualifiedName?.asString() == qualifiedName }
 
     /** La jerarquía sealed del intent; anota los archivos donde vive cada subtipo. */
     private fun intentNode(declaration: KSClassDeclaration, files: MutableList<KSFile>): IntentNode {

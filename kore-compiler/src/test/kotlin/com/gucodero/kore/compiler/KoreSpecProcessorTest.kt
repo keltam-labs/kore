@@ -1,0 +1,208 @@
+package com.gucodero.kore.compiler
+
+import com.gucodero.kore.UseCase
+import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
+import com.tschuchort.compiletesting.SourceFile
+import java.io.File
+import java.net.URLClassLoader
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.koin.core.module.Module
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCompilerApi::class)
+class KoreSpecProcessorTest {
+    @Test
+    fun givenDescribedFeature_whenCompiled_thenItsJsonDescribesTheContract() {
+        val feature = compile(
+            featureSource(
+                "notes",
+                model = """@KoreModel(description = "Edita \"notas\"\nSincrónicas")""",
+                description = ", description = \"Guarda la nota\"",
+            ),
+            SourceFile.kotlin("Layers.kt", """
+                package notes
+                import com.gucodero.kore.*
+                import com.gucodero.kore.ktorfit.Api
+                import de.jensklingenberg.ktorfit.Ktorfit
+                import de.jensklingenberg.ktorfit.http.GET
+
+                data class ReadParams(val key: String)
+                data class ReadResult(val title: String)
+                @UseCase class ReadUC { operator fun invoke(params: ReadParams): ReadResult = ReadResult(params.key) }
+                interface NoteRepository
+                @Repository class NoteRepositoryImpl : NoteRepository
+                @LocalDS class MemoryLocalDS
+
+                @Api interface NotesApi { @GET("notes") suspend fun list(): List<String> }
+                fun Ktorfit.createNotesApi(): NotesApi = error("Solo se prueba el spec")
+
+                object Check {
+                    fun run(): String = com.gucodero.kore.generated.KoreSpec_notes.json
+                }
+            """.trimIndent()),
+            options = mapOf("kore.moduleId" to "notes"),
+        )
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        val module = modules(feature.run("notes.Check")).single()
+        val vm = module.objects("viewModels").single()
+        assertEquals("notes.NotesViewModel", vm.string("name"))
+        assertEquals("Edita \"notas\"\nSincrónicas", vm.string("description"))
+        assertEquals("kotlin.String", vm.getValue("uiState").jsonObject.objects("fields").single().string("type"))
+        val intent = vm.objects("intents").single { it.string("name").endsWith(".Save") }
+        assertEquals(listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
+            intent.objects("fields").map { it.string("name") to it.string("type") })
+        val action = intent.getValue("action").jsonObject
+        assertEquals("save", action.string("name"))
+        assertEquals("Guarda la nota", action.string("description"))
+        assertEquals("notes.Intent.Edit", action.string("handles"))
+        assertEquals("notes.Effect.Saved", vm.objects("effects").single().string("name"))
+        assertEquals("notes.NotesViewModel.Confirm", module.objects("substates").single().string("name"))
+        assertEquals("notes.ReadParams", module.objects("useCases").single().objects("params").single().string("type"))
+        assertEquals("notes.ReadResult", module.objects("useCases").single().string("result"))
+        assertEquals("notes.NoteRepositoryImpl", module.objects("repositories").single().string("name"))
+        assertEquals("notes.MemoryLocalDS", module.objects("dataSources").single().string("name"))
+        val endpoint = module.objects("apis").single().objects("endpoints").single()
+        assertEquals("GET", endpoint.string("method"))
+        assertEquals("notes", endpoint.string("path"))
+        assertEquals("kotlin.collections.List<kotlin.String>", endpoint.string("result"))
+    }
+
+    @Test
+    fun givenTwoFeatures_whenAppCompilesWithoutStart_thenSpecIncludesBothWithEmptyDescriptions() {
+        val notes = compile(featureSource("notes"), options = mapOf("kore.moduleId" to "notes"))
+        assertEquals(ExitCode.OK, notes.exitCode, notes.messages)
+        val profile = compile(
+            featureSource("profile"),
+            classpath = listOf(notes.outputDirectory),
+            options = mapOf("kore.moduleId" to "profile"),
+        )
+        assertEquals(ExitCode.OK, profile.exitCode, profile.messages)
+        val app = compile(
+            SourceFile.kotlin("App.kt", """
+                package app
+                object Check {
+                    fun run(): String {
+                        check(koreSpec == koreSpecToJson())
+                        return koreSpecToJson()
+                    }
+                }
+            """.trimIndent()),
+            classpath = listOf(profile.outputDirectory),
+            options = mapOf("kore.app" to "true", "kore.package" to "app", "kore.start" to "false"),
+        )
+        assertEquals(ExitCode.OK, app.exitCode, app.messages)
+        assertFalse(app.generatedFiles().values.any { "fun startKore" in it })
+        val urls = listOf(app, profile, notes).map { it.outputDirectory.toURI().toURL() }
+        val json = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
+            val check = loader.loadClass("app.Check")
+            check.getMethod("run").invoke(check.getField("INSTANCE").get(null)) as String
+        }
+        val modules = modules(json)
+        assertEquals(listOf("app", "notes", "profile"), modules.map { it.string("id") })
+        modules.drop(1).forEach { module ->
+            val vm = module.objects("viewModels").single()
+            assertEquals("", vm.string("description"))
+            vm.objects("intents").forEach { assertEquals("", it.getValue("action").jsonObject.string("description")) }
+        }
+    }
+
+    @Test
+    fun givenDomainWithoutMviRuntime_whenCompiled_thenItPublishesSpecAndHint() {
+        val classpath = listOf(UseCase::class.java, Module::class.java).map {
+            File(it.protectionDomain.codeSource.location.toURI())
+        }
+        val domain = compile(
+            SourceFile.kotlin("Domain.kt", """
+                package domain
+                import com.gucodero.kore.UseCase
+
+                @UseCase class CountUC { operator fun invoke(): Int = 1 }
+
+                object Check {
+                    fun run(): String = com.gucodero.kore.generated.KoreSpec_domain.json
+                }
+            """.trimIndent()),
+            classpath = classpath,
+            inheritClassPath = false,
+            options = mapOf("kore.moduleId" to "domain"),
+        )
+        assertEquals(ExitCode.OK, domain.exitCode, domain.messages)
+        val module = modules(domain.run("domain.Check")).single()
+        assertEquals("domain.CountUC", module.objects("useCases").single().string("name"))
+    }
+
+    private fun featureSource(pkg: String, model: String = "@KoreModel", description: String = "") =
+        SourceFile.kotlin("Feature.kt", """
+            package $pkg
+            import androidx.lifecycle.SavedStateHandle
+            import com.gucodero.kore.*
+
+            data class State(val title: String = "") : UiState
+            sealed interface Intent : UiIntent {
+                sealed interface Edit : Intent
+                data class Save(val title: String, val tags: List<String?>) : Edit
+            }
+            sealed interface Effect : UiEffect { data object Saved : Effect }
+
+            $model
+            class NotesViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Effect>(handle, { State() }) {
+                data object Confirm : UiSubstate
+                @Action(Intent.Edit::class$description)
+                fun save() {}
+            }
+        """.trimIndent())
+
+    private fun modules(json: String): List<JsonObject> {
+        val document = Json.parseToJsonElement(json).jsonObject
+        val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
+        validate(schema, schema, document, "$")
+        return document.objects("modules")
+    }
+
+    /** Evalúa el subconjunto de JSON Schema que usa el contrato, y falla si aparece una regla nueva. */
+    private fun validate(root: JsonObject, schema: JsonObject, value: JsonElement, path: String) {
+        schema.forEach { (keyword, rule) ->
+            when (keyword) {
+                "\$schema", "\$defs", "title", "description" -> Unit
+                "\$ref" -> {
+                    val reference = rule.jsonPrimitive.content
+                    assertTrue(reference.startsWith("#/\$defs/"), reference)
+                    validate(root, root.getValue("\$defs").jsonObject.getValue(reference.substringAfterLast('/')).jsonObject, value, path)
+                }
+                "const" -> assertEquals(rule, value, path)
+                "type" -> when (rule.jsonPrimitive.content) {
+                    "object" -> assertTrue(value is JsonObject, path)
+                    "array" -> assertTrue(value is JsonArray, path)
+                    "string" -> assertTrue(value is JsonPrimitive && value.isString, path)
+                    else -> error("Tipo de esquema desconocido: $rule")
+                }
+                "items" -> value.jsonArray.forEachIndexed { index, item -> validate(root, rule.jsonObject, item, "$path[$index]") }
+                "required" -> rule.jsonArray.forEach { assertTrue(it.jsonPrimitive.content in value.jsonObject, "$path: falta $it") }
+                "properties" -> rule.jsonObject.forEach { (name, property) ->
+                    value.jsonObject[name]?.let { validate(root, property.jsonObject, it, "$path.$name") }
+                }
+                "additionalProperties" -> {
+                    assertEquals(JsonPrimitive(false), rule)
+                    assertEquals(emptySet(), value.jsonObject.keys - schema.getValue("properties").jsonObject.keys, path)
+                }
+                else -> error("Regla de esquema desconocida: $keyword")
+            }
+        }
+    }
+
+    private fun JsonObject.objects(key: String) = getValue(key).jsonArray.map { it.jsonObject }
+
+    private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
+}

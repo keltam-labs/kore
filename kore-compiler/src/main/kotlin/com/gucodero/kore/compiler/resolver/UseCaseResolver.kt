@@ -67,10 +67,6 @@ internal object UseCaseResolver {
         return if (valid && params != null) declaration.factoryDefinition(params) else null
     }
 
-    private fun KSFunctionDeclaration.isOperatorInvoke(): Boolean =
-        Modifier.OPERATOR in modifiers ||
-            (Modifier.OVERRIDE in modifiers && (findOverridee() as? KSFunctionDeclaration)?.isOperatorInvoke() == true)
-
     private fun KSType.asUseCaseType(
         includeArguments: Boolean,
         substitutions: Map<KSTypeParameter, UseCaseType> = emptyMap(),
@@ -100,3 +96,7 @@ internal object UseCaseResolver {
         )
     }
 }
+
+internal fun KSFunctionDeclaration.isOperatorInvoke(): Boolean =
+    Modifier.OPERATOR in modifiers ||
+        (Modifier.OVERRIDE in modifiers && (findOverridee() as? KSFunctionDeclaration)?.isOperatorInvoke() == true)

@@ -24,7 +24,13 @@ class KoreProcessorTest {
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val generated = result.generatedFiles()
-        assertEquals(setOf("SessionViewModelDispatch.kt", "SessionsKoreKoin.kt", "SessionsKoreManifest.kt", "KoreModule_app_x002esessions_x002eSessionsKore.kt"), generated.keys)
+        assertEquals(
+            setOf(
+                "SessionViewModelDispatch.kt", "SessionsKoreKoin.kt", "SessionsKoreManifest.kt",
+                "KoreModule_app_x002esessions_x002eSessionsKore.kt", "KoreSpec_app_x002esessions_x002eSessionsKore.kt",
+            ),
+            generated.keys,
+        )
         assertContains(generated.getValue("SessionViewModelDispatch.kt"), "internal suspend fun dispatchSessionViewModelIntent(")
         assertContains(generated.getValue("SessionsKoreKoin.kt"), "public val SessionsKore.koinModule: Module")
         assertContains(generated.getValue("SessionsKoreManifest.kt"), "public class SessionsKoreManifest")

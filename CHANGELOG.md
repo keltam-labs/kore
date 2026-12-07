@@ -6,6 +6,11 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
+- `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
+
 ## [0.4.0] - 2026-12-06
 
 ### Añadido

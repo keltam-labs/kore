@@ -1,5 +1,6 @@
 package com.gucodero.kore.compiler.resolver
 
+import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
@@ -79,3 +80,7 @@ internal class TrackingLogger(private val delegate: KSPLogger) : KSPLogger by de
         delegate.error("[Kore] $message", symbol)
     }
 }
+
+internal fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
+    this.qualifiedName?.asString() == qualifiedName ||
+        getAllSuperTypes().any { it.declaration.qualifiedName?.asString() == qualifiedName }
