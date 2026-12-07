@@ -10,11 +10,20 @@ puede romper la API.
 
 - `kore-annotations` reúne las anotaciones de capa y de registro en Koin. `kore` lo expone como dependencia de API y los imports se conservan.
 - `@KoreModel` y `@Action` aceptan `description`. KSP genera el Kore spec de cada módulo y la app reúne los specs de sus dependencias en `koreSpec`, con un esquema JSON versionado.
-- Los ViewModels con una jerarquía de intents `@Serializable` admiten `dispatch(type, json)`. El Kore spec publica
-  `dispatchable` por ViewModel y el `type` de cada variante concreta. Las acciones agrupadas conservan el tipo
-  sellado en `action.handles`. Los campos de los intents serializables usan las claves de JSON, respetan
-  `@SerialName`, omiten `@Transient` e indican con `required` si se pueden omitir. Los fallos de decodificación
-  llegan a `UncaughtIntentErrors` como `KoreIntentDecodingException`.
+- `dispatch(type, json)` usa la misma cola que `exec()` y `execUiIntent`.
+  Kore genera el decodificador cuando la raíz sellada y las hojas concretas llevan `@Serializable` y el módulo
+  incluye `kotlinx-serialization-json`. Si falta esa dependencia, KSP avisa y conserva el despacho tipado.
+  El serializer se busca al decodificar. Si falta o falla la decodificación, `UncaughtIntentErrors` recibe una
+  `KoreIntentDecodingException`.
+- El Kore spec publica `dispatchable` por ViewModel y el nombre serial en `type` de cada variante concreta,
+  una sola vez. `action.handles` identifica el tipo de la primera acción compatible en el despacho generado.
+  Los campos de los intents serializables respetan `@SerialName`, omiten `@Transient` e indican con `required`
+  si se pueden omitir. `uiState.fields` incluye las propiedades con backing field, sin delegación y que no son privadas.
+
+### Cambiado
+
+- `KoreViewModel.execUiIntent` es final, para que `exec()` y `dispatch(type, json)` pasen por el mismo punto de
+  entrada. Para observar los intents, hazlo en las acciones o en `UncaughtIntentErrors`.
 
 ## [0.4.0] - 2026-12-06
 

@@ -26,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -83,6 +84,9 @@ class AppTest {
             .map { it.jsonObject }
             .single { it.getValue("name").jsonPrimitive.content == "com.gucodero.kore.sample.notes.NotesViewModel" }
         assertEquals(true, notesModel.getValue("dispatchable").jsonPrimitive.boolean)
+        val stateFields = notesModel.getValue("uiState").jsonObject.getValue("fields").jsonArray
+            .map { it.jsonObject.getValue("name").jsonPrimitive.content }
+        assertTrue("visibleNotes" !in stateFields)
         val intents = notesModel.getValue("intents").jsonArray.map { it.jsonObject }
         fun typeOf(intent: String): String = intents
             .single { it.getValue("name").jsonPrimitive.content.endsWith(".$intent") }

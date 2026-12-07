@@ -27,7 +27,6 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
-kore-annotations = { module = "com.gucodero.kore:kore-annotations", version = "0.0.0-local" }
 kotlin-serialization-compiler = { module = "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.11.0" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }

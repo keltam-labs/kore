@@ -3,6 +3,8 @@ package com.gucodero.kore.compiler.resolver
 import com.google.devtools.ksp.getAllSuperTypes
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
@@ -37,7 +39,7 @@ internal object ViewModelResolver {
         )
     }
 
-    fun resolve(declaration: KSClassDeclaration, logger: TrackingLogger): ResolvedViewModel? {
+    fun resolve(declaration: KSClassDeclaration, resolver: Resolver, logger: TrackingLogger): ResolvedViewModel? {
         val name = declaration.qualifiedName?.asString() ?: declaration.simpleName.asString()
         if (!declaration.isConcreteClass()) {
             logger.error("@KoreModel $name debe ser una clase concreta", declaration)
@@ -120,7 +122,7 @@ internal object ViewModelResolver {
                 viewModel = declaration.toClassName(),
                 intent = intentDeclaration.toClassName(),
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
-                dispatchable = serializableIntents(intentDeclaration, intentDeclarations.distinct(), logger),
+                dispatchable = serializableIntents(intentDeclaration, intentDeclarations, resolver, logger),
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             declaration = declaration,
@@ -210,11 +212,22 @@ internal object ViewModelResolver {
     private fun serializableIntents(
         root: KSClassDeclaration,
         declarations: List<KSClassDeclaration>,
+        resolver: Resolver,
         logger: TrackingLogger,
     ): Boolean {
-        val missing = declarations.filter { it.findAnnotation("kotlinx.serialization.Serializable") == null }
-        if (missing.isEmpty()) return true
-        if (missing.size < declarations.size) {
+        val required = (listOf(root) + declarations.filter {
+            Modifier.SEALED !in it.modifiers && Modifier.ABSTRACT !in it.modifiers && it.classKind != ClassKind.INTERFACE
+        }).distinctBy { it.displayName() }
+        val missing = required.filter { it.findAnnotation("kotlinx.serialization.Serializable") == null }
+        if (missing.isEmpty()) {
+            val json = resolver.getKSNameFromString("kotlinx.serialization.json.Json")
+            if (resolver.getClassDeclarationByName(json) != null) return true
+            logger.warn(
+                "[Kore] Falta kotlinx-serialization-json en el módulo de ${root.displayName()}. " +
+                    "El despacho por type y JSON queda deshabilitado.",
+                root,
+            )
+        } else if (missing.size < required.size) {
             logger.warn(
                 "[Kore] La jerarquía de intents ${root.displayName()} es parcialmente serializable. " +
                     "Falta @Serializable en ${missing.joinToString { it.displayName() }}. " +

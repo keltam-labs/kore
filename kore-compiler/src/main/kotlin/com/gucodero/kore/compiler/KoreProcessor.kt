@@ -106,7 +106,7 @@ internal class KoreProcessor(
                 ViewModelResolver.reportKoinViewModel(declaration, logger)
                 null
             } else {
-                ViewModelResolver.resolve(declaration, logger)
+                ViewModelResolver.resolve(declaration, resolver, logger)
             }
         }
         val instances = KtorfitResolver.instances(annotated, resolver, logger)

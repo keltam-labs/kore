@@ -190,16 +190,25 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         }
     }
 
+    override fun I.exec(): Unit = execUiIntent(this)
+
     /**
-     * Envía un intent serializado por la misma cola que [execUiIntent]. Koin conecta el decodificador al crear
-     * el ViewModel si la raíz sellada y sus subtipos llevan `@Serializable`. Ese módulo usa el plugin de
-     * serialización de Kotlin y `kotlinx-serialization-json`. El Kore spec publica la capacidad en
+     * Encola [intent] para el despacho de Kore. Es final para que el envío tipado y [dispatch] compartan
+     * el mismo handler y un solo turno de cola por intent.
+     */
+    final override fun execUiIntent(intent: I): Unit = intentHandler.execUiIntent(intent)
+
+    /**
+     * Envía un intent serializado por la misma cola que [exec] y [execUiIntent]. Koin conecta el decodificador al
+     * crear el ViewModel si la raíz sellada y las hojas concretas llevan `@Serializable` y el módulo incluye
+     * `kotlinx-serialization-json`. El plugin de serialización de Kotlin genera el serializer, que se busca al
+     * decodificar. El Kore spec publica la disponibilidad del decodificador generado en
      * `dispatchable`, el nombre serial de cada variante concreta en `type` y el tipo que atiende la acción
      * en `action.handles`. Para armar el JSON, usa las claves de `fields`, que respetan `@SerialName`
      * y excluyen las propiedades `@Transient`. Puedes omitir los campos con `required: false`.
      *
-     * Si falta el decodificador, el tipo es desconocido o el JSON no corresponde, [UncaughtIntentErrors] recibe
-     * una [KoreIntentDecodingException].
+     * Si falta el decodificador o el serializer, el tipo es desconocido o el JSON no corresponde,
+     * [UncaughtIntentErrors] recibe una [KoreIntentDecodingException].
      *
      * @param type nombre serial del intent concreto.
      * @param json objeto JSON con los campos del intent. Para un objeto sin campos, usa `{}`. En el

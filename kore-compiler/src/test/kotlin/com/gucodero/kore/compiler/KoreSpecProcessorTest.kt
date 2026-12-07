@@ -63,7 +63,9 @@ class KoreSpecProcessorTest {
         assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
         assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
         assertEquals("Edita \"notas\"\nSincrónicas", vm.string("description"))
-        assertEquals("kotlin.String", vm.getValue("uiState").jsonObject.objects("fields").single().string("type"))
+        val stateField = vm.getValue("uiState").jsonObject.objects("fields").single()
+        assertEquals("title", stateField.string("name"))
+        assertEquals("kotlin.String", stateField.string("type"))
         val intent = vm.objects("intents").single { it.string("name").endsWith(".Save") }
         assertEquals(listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
             intent.objects("fields").map { it.string("name") to it.string("type") })
@@ -149,7 +151,7 @@ class KoreSpecProcessorTest {
     }
 
     @Test
-    fun givenSerializableHierarchy_whenDispatchedFromSpec_thenEveryConcreteIntentReachesItsAction() {
+    fun givenUnannotatedIntermediateSealedIntent_whenDispatchedFromSpec_thenEveryLeafReachesItsAction() {
         val feature = compile(serializableSource(), dispatchCheck(), options = mapOf("kore.moduleId" to "serial")) {
             compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
         }
@@ -173,6 +175,159 @@ class KoreSpecProcessorTest {
     }
 
     @Test
+    fun givenSerializationCoreWithoutJson_whenCompiled_thenWarnsAndOmitsDecoder() {
+        val jsonJar = File(Json::class.java.protectionDomain.codeSource.location.toURI()).canonicalFile
+        val classpath = System.getProperty("java.class.path").split(File.pathSeparator)
+            .map { File(it).canonicalFile }
+            .filterNot { it == jsonJar }
+        val feature = compile(
+            serializableSource(),
+            classpath = classpath,
+            inheritClassPath = false,
+            options = mapOf("kore.moduleId" to "serial"),
+        )
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertContains(feature.messages, "Falta kotlinx-serialization-json")
+        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
+        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
+        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
+    }
+
+    @Test
+    fun givenJsonWithoutSerializationPlugin_whenKoinCreatesViewModel_thenOnlySerializedDispatchFails() {
+        val feature = compile(
+            serializableSource(),
+            SourceFile.kotlin("MissingPluginCheck.kt", """
+                package serial
+                import androidx.lifecycle.SavedStateHandle
+                import androidx.lifecycle.viewModelScope
+                import com.gucodero.kore.*
+                import com.gucodero.kore.generated.KoreModule_serial
+                import kotlinx.coroutines.Dispatchers
+                import kotlinx.coroutines.cancel
+                import kotlinx.serialization.SerializationException
+                import org.koin.dsl.koinApplication
+                import org.koin.dsl.module
+
+                object MissingPluginCheck {
+                    fun run(): String {
+                        val previous = KoreDispatchers.provider
+                        KoreDispatchers.provider = object : DispatcherProvider {
+                            override val main = Dispatchers.Unconfined
+                        }
+                        val errors = mutableListOf<Throwable>()
+                        UncaughtIntentErrors.install { errors += it }
+                        try {
+                            val app = koinApplication {
+                                modules(module { factory { SavedStateHandle() } }, KoreModule_serial.module)
+                            }
+                            try {
+                                val viewModel = app.koin.get<SerialViewModel>()
+                                try {
+                                    viewModel.dispatch("serial.Intent.Ping", "{}")
+                                    with(viewModel) { Intent.Ping.exec() }
+                                    val error = errors.single() as KoreIntentDecodingException
+                                    check(error.type == "serial.Intent.Ping")
+                                    check(error.cause is SerializationException)
+                                    return viewModel.uiState.handled.single()
+                                } finally {
+                                    viewModel.viewModelScope.cancel()
+                                }
+                            } finally {
+                                app.close()
+                            }
+                        } finally {
+                            UncaughtIntentErrors.uninstall()
+                            KoreDispatchers.provider = previous
+                        }
+                    }
+                }
+            """.trimIndent()),
+            options = mapOf("kore.moduleId" to "serial"),
+        )
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals("ping", feature.run("serial.MissingPluginCheck"))
+    }
+
+    @Test
+    fun givenViewModelWithExecUiIntentOverride_whenCompiled_thenTheOverrideIsRejected() {
+        val feature = compile(SourceFile.kotlin("Override.kt", """
+            import androidx.lifecycle.SavedStateHandle
+            import com.gucodero.kore.*
+
+            object State : UiState
+
+            class OverrideViewModel : KoreViewModel<State, UiIntent, UiEffect>(SavedStateHandle(), { State }) {
+                override fun execUiIntent(intent: UiIntent) = Unit
+            }
+        """.trimIndent()))
+        assertEquals(ExitCode.COMPILATION_ERROR, feature.exitCode, feature.messages)
+        assertContains(feature.messages, "cannot be overridden")
+    }
+
+    @Test
+    fun givenIntentWithTwoSealedParents_whenSpecIsGenerated_thenItListsTheActionThatRuns() {
+        val feature = compile(
+            SourceFile.kotlin("Diamond.kt", """
+                package diamond
+                import androidx.lifecycle.SavedStateHandle
+                import androidx.lifecycle.viewModelScope
+                import com.gucodero.kore.*
+                import kotlinx.coroutines.Dispatchers
+                import kotlinx.coroutines.cancel
+                import kotlinx.coroutines.runBlocking
+
+                sealed interface Intent : UiIntent {
+                    sealed interface First : Intent
+                    sealed interface Second : Intent
+                    data object Shared : First, Second
+                }
+
+                data class State(val action: String = "") : UiState
+
+                @KoreModel
+                class DiamondViewModel : KoreViewModel<State, Intent, UiEffect>(SavedStateHandle(), { State() }) {
+                    @Action(Intent.Second::class) fun second() = setUiState { copy(action = "second") }
+                    @Action(Intent.First::class) fun first() = setUiState { copy(action = "first") }
+                }
+
+                object Check {
+                    fun run(): String = com.gucodero.kore.generated.KoreSpec_diamond.json
+                }
+
+                object DispatchCheck {
+                    fun run(): String = runBlocking {
+                        val previous = KoreDispatchers.provider
+                        KoreDispatchers.provider = object : DispatcherProvider {
+                            override val main = Dispatchers.Unconfined
+                        }
+                        try {
+                            val viewModel = DiamondViewModel()
+                            try {
+                                dispatchDiamondViewModelIntent(viewModel, Intent.Shared)
+                                viewModel.uiState.action
+                            } finally {
+                                viewModel.viewModelScope.cancel()
+                            }
+                        } finally {
+                            KoreDispatchers.provider = previous
+                        }
+                    }
+                }
+            """.trimIndent()),
+            options = mapOf("kore.moduleId" to "diamond"),
+        )
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        val intent = modules(feature.run("diamond.Check")).single().objects("viewModels").single().objects("intents").single()
+        assertEquals("diamond.Intent.Shared", intent.string("name"))
+        val action = intent.getValue("action").jsonObject
+        val executed = feature.run("diamond.DispatchCheck")
+        assertEquals(executed, action.string("name"))
+        val parent = if (executed == "first") "First" else "Second"
+        assertEquals("diamond.Intent.$parent", action.string("handles"))
+    }
+
+    @Test
     fun givenPartiallySerializableHierarchy_whenCompiled_thenWarnsAndOmitsDecoder() {
         val feature = compile(serializableSource(saveAnnotation = ""), options = mapOf("kore.moduleId" to "serial"))
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
@@ -193,7 +348,6 @@ class KoreSpecProcessorTest {
 
             @Serializable
             sealed interface Intent : UiIntent {
-                @Serializable
                 sealed interface Edit : Intent
 
                 @Serializable
@@ -298,7 +452,11 @@ class KoreSpecProcessorTest {
             import androidx.lifecycle.SavedStateHandle
             import com.gucodero.kore.*
 
-            data class State(val title: String = "") : UiState
+            data class State(val title: String = "") : UiState {
+                val computed get() = title
+                val delegated by lazy { title }
+                private val hidden = title
+            }
             sealed interface Intent : UiIntent {
                 sealed interface Edit : Intent
                 data class Save(val title: String, val tags: List<String?>) : Edit

@@ -73,7 +73,6 @@ internal object KoreSpecResolver {
         val state = model.mviTypes.getOrNull(0)
         val intent = model.mviTypes.getOrNull(1)?.declaration?.expandedDeclaration() as? KSClassDeclaration
         val effect = model.mviTypes.getOrNull(2)?.declaration?.expandedDeclaration() as? KSClassDeclaration
-        val actions = model.spec.actions.associateBy { it.intent.canonicalName }
 
         put("name", declaration.displayName())
         put("dispatchable", model.spec.dispatchable)
@@ -82,14 +81,17 @@ internal object KoreSpecResolver {
             put("name", typeName(state))
             putJsonArray("fields") {
                 val stateClass = state?.declaration?.expandedDeclaration() as? KSClassDeclaration
-                stateClass?.getAllProperties()?.sortedBy { it.simpleName.asString() }?.forEach {
-                    add(field(it.simpleName.asString(), it.type.resolve()))
-                }
+                stateClass?.getAllProperties()
+                    ?.filter { it.hasBackingField && !it.isDelegated() && it.getVisibility() != Visibility.PRIVATE }
+                    ?.sortedBy { it.simpleName.asString() }
+                    ?.forEach { add(field(it.simpleName.asString(), it.type.resolve())) }
             }
         }
         putJsonArray("intents") {
             intent?.let { root ->
-                intents(root, actions).sortedBy { it.getValue("name").toString() }.forEach { add(it) }
+                variants(root).distinctBy { it.displayName() }.sortedBy { it.displayName() }
+                    .mapNotNull { intent(it, model.spec.actions) }
+                    .forEach { add(it) }
             }
         }
         putJsonArray("effects") {
@@ -100,19 +102,11 @@ internal object KoreSpecResolver {
         }
     }
 
-    private fun intents(
-        declaration: KSClassDeclaration,
-        actions: Map<String, ActionSpec>,
-        inherited: ActionSpec? = null,
-    ): List<JsonObject> {
-        val action = actions[declaration.displayName()] ?: inherited
-        if (Modifier.SEALED in declaration.modifiers) {
-            return sealedChildren(declaration).flatMap { intents(it, actions, action) }
-        }
-        if (action == null || Modifier.ABSTRACT in declaration.modifiers || declaration.classKind == ClassKind.INTERFACE) {
-            return emptyList()
-        }
-        return listOf(buildJsonObject {
+    private fun intent(declaration: KSClassDeclaration, actions: List<ActionSpec>): JsonObject? {
+        if (Modifier.ABSTRACT in declaration.modifiers || declaration.classKind == ClassKind.INTERFACE) return null
+        // El when generado ejecuta la primera rama compatible, incluso si la hoja pertenece a dos sellados.
+        val action = actions.firstOrNull { declaration.isOrExtends(it.intent.canonicalName) } ?: return null
+        return buildJsonObject {
             put("name", declaration.displayName())
             val serialName = declaration.findAnnotation("kotlinx.serialization.SerialName")?.argument("value") as? String
             put("type", serialName ?: declaration.displayName())
@@ -122,7 +116,7 @@ internal object KoreSpecResolver {
                 put("description", action.description)
                 put("handles", action.intent.canonicalName)
             }
-        })
+        }
     }
 
     private fun intentFields(declaration: KSClassDeclaration): List<JsonObject> {

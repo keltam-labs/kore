@@ -49,11 +49,12 @@ class KoreIntentBindingTest {
         val viewModel: KoreViewModel<*, *, *> = EchoViewModel().also {
             it.dispatch("echo", """{"text":"serializado"}""")
             it.bindKoreIntents(EchoDecoder) { intent -> dispatch(it, intent) }
+            with(it) { EchoIntent.Echo("exec").exec() }
             it.execUiIntent(EchoIntent.Echo("tipado"))
         }
 
         awaitIdle(viewModel)
-        assertEquals(listOf("serializado", "tipado"), assertIs<EchoState>(viewModel.uiState).log)
+        assertEquals(listOf("serializado", "exec", "tipado"), assertIs<EchoState>(viewModel.uiState).log)
     }
 
     @Test

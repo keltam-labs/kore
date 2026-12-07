@@ -68,8 +68,8 @@ internal object DispatchGenerator {
             .initializer(
                 CodeBlock.builder()
                     .add("%T { useArrayPolymorphism = true }.let { format ->\n", json).indent()
-                    .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .add("%T { type, payload ->\n", decoder).indent()
+                    .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
                     .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
                     .addStatement(
                         "format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",

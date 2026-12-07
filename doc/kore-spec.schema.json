@@ -85,12 +85,14 @@
         },
         "dispatchable": {
           "type": "boolean",
-          "description": "Indica si el ViewModel admite el despacho de intents por nombre serial y JSON."
+          "description": "Indica si Kore generó un decodificador. La raíz sellada y las hojas concretas requieren @Serializable y el módulo requiere kotlinx-serialization-json. El serializer del plugin de Kotlin se busca al decodificar."
         },
         "uiState": {
+          "description": "Sus fields son las propiedades con backing field, sin delegación y que no son privadas.",
           "$ref": "#/$defs/shape"
         },
         "intents": {
+          "description": "Cada variante concreta aparece una vez. Su action corresponde a la primera rama compatible del despacho generado.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/intent"
