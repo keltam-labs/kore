@@ -45,6 +45,7 @@ import com.gucodero.kore.compiler.resolver.ScreenResolver
 import com.gucodero.kore.compiler.resolver.TrackingLogger
 import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
+import com.gucodero.kore.compiler.resolver.expandedDeclaration
 import com.gucodero.kore.compiler.resolver.findAnnotation
 import com.gucodero.kore.compiler.resolver.hasKoinViewModel
 import com.gucodero.kore.compiler.resolver.preferActualDeclarations
@@ -193,6 +194,9 @@ internal class KoreProcessor(
         if (!navigationAvailable && navigationBindings.isNotEmpty()) {
             logger.error("Falta kore-navigation para generar el registro de Shells, transiciones y guards", navigationBindings.first().implementation)
         }
+        val driverAvailable = resolver.getClassDeclarationByName(
+            resolver.getKSNameFromString(KoreNames.KORE_DRIVER.canonicalName),
+        ) != null
         val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }
         if (logger.hasErrors || id == null) return emptyList()
         val localDestinations = screens.map {
@@ -278,6 +282,24 @@ internal class KoreProcessor(
                 .writeTo(codeGenerator, Dependencies(aggregating = false, *files))
         }
 
+        val stateEncoders = if (driverAvailable) {
+            val modelsByName = viewModels.associateBy { it.spec.viewModel.canonicalName }
+            screens.filter { it.driver }.forEach { screen ->
+                val model = screen.viewModel.declaration.expandedDeclaration() as? KSClassDeclaration
+                    ?: return@forEach
+                val local = modelsByName[model.qualifiedName?.asString()]
+                if (local == null && model.containingFile == null) {
+                    logger.warn(
+                        "[Kore] El ViewModel de la pantalla está en otro módulo. Ese módulo necesita kore-driver para publicar el estado.",
+                        screen.function,
+                    )
+                }
+                if (!(local?.serializableState ?: ViewModelResolver.hasSerializableState(model))) {
+                    logger.warn("[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.", screen.function)
+                }
+            }
+            viewModels.filter { it.serializableState }.map { it.spec.viewModel }.toSet()
+        } else emptySet()
         val substates = KoreSpecResolver.substates(localClasses)
         val sources: List<KSFile> = (
             listOfNotNull(entryPoint?.declaration?.containingFile) +
@@ -293,6 +315,8 @@ internal class KoreProcessor(
         KoinModuleGenerator.generate(
             hint = hint,
             registerDestinations = isApp && navigationAvailable,
+            stateEncoders = stateEncoders,
+            registerDriver = isApp && navigationAvailable && driverAvailable,
             included = included,
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
@@ -322,7 +346,7 @@ internal class KoreProcessor(
         if (entry != null || isApp) {
             KoinModuleGenerator.export(
                 entry, appPackage, hint, included, generateStart = startOption != "false",
-                navigationAvailable = navigationAvailable,
+                navigationAvailable = navigationAvailable, driverAvailable = navigationAvailable && driverAvailable,
             ).writeTo(codeGenerator, dependencies)
         }
         if (entry is EntryPointSpec.App && appOption == "true" && startOption == "false" && appPackage != null) {
@@ -330,6 +354,7 @@ internal class KoreProcessor(
             KoinModuleGenerator.export(
                 null, appPackage, hint, included, generateStart = false,
                 navigationAvailable = navigationAvailable, legacyApp = entry,
+                driverAvailable = navigationAvailable && driverAvailable,
             ).writeTo(codeGenerator, dependencies)
         }
         manifest?.let {

@@ -1,3 +1,5 @@
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
     id("kore.jvm-library")
 }
@@ -8,7 +10,12 @@ description = "Kore: el procesador KSP"
  * No depende de los otros artefactos de Kore: los nombra por su nombre calificado (KoreNames.kt). Los tests sí
  * compilan contra el `kore` real (su variante de escritorio), para que un nombre desfasado falle aquí.
  */
+val driverFixture by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
+    driverFixture(project(path = ":kore-driver", configuration = "desktopRuntimeElements"))
     implementation(libs.ksp.symbol.processing.api)
     implementation(libs.kotlinpoet)
     implementation(libs.kotlinpoet.ksp)
@@ -26,5 +33,10 @@ dependencies {
 val specSchema = rootProject.file("doc/kore-spec.schema.json")
 tasks.named<Test>("test") {
     inputs.file(specSchema)
+    val fixtureFiles = files(driverFixture)
+    inputs.files(fixtureFiles)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dkore.driver.fixture=${fixtureFiles.singleFile.absolutePath}")
+    })
     systemProperty("kore.spec.schema", specSchema.absolutePath)
 }

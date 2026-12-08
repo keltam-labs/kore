@@ -191,8 +191,12 @@ a la entrada a la que se vuelve en la misma pila, si existe.
 
 ## Navega por texto
 
-Conserva una instancia de `KoreNavigation` y conéctala al montar
-`KoreNavigationScope(navigation = navigation) { … }`. Desde una función suspendida llama a
+Obtén el acceso compartido con `koinInject<KoreNavigation>()`. Con `kore-driver`, KSP lo registra
+en Koin. Si usas la navegación por texto sin el driver, registra `singleOf(::KoreNavigation)`
+en el módulo de Koin de tu app. El host exterior lo conecta al montar. Si agrupas varios hosts
+con `KoreNavigationScope`, puedes omitir `navigation` o pasarle la instancia inyectada.
+
+Desde una función suspendida llama a
 `navigate(type, json)` con el nombre serial de la ruta y sus argumentos. Para abrir
 `NoteDetailRoute(42)`, usa el nombre que declara `@SerialName("note-detail")`.
 
@@ -211,7 +215,7 @@ val result = navigation.navigate("note-detail", """{"id":42}""")
 ## Observa el historial
 
 `navigation.history` es un `StateFlow<List<KoreNavigationEvent>>` de los cambios efectivos de
-entrada en los hosts conectados mediante `KoreNavigationScope(navigation = navigation)`.
+entrada en los hosts del ámbito conectado al acceso compartido.
 Cada instancia de `KoreNavigation` conserva en memoria hasta 50 eventos, con el más reciente al
 final. Cada evento incluye el host, las rutas de origen y destino, el momento y la causa.
 

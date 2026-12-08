@@ -30,6 +30,7 @@ const sidebar = [
 			{ slug: 'guias/compose' },
 			{ slug: 'guias/navegacion' },
 			{ slug: 'guias/navegacion-avanzada' },
+			{ slug: 'guias/driver' },
 			{ slug: 'guias/substates' },
 			{ slug: 'guias/carga-errores' },
 			{ slug: 'guias/senales' },

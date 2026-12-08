@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -226,6 +227,19 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         navigationQueue.tryReceive().getOrThrow()
     }
 
+    private var driverStateEncoder: ((S) -> String)? = null
+
+    /** Instala el encoder que KSP genera para el estado serializable. */
+    @KoreInternalApi
+    public fun bindDriverState(encode: (S) -> String) {
+        driverStateEncoder = encode
+    }
+
+    /** Codifica un estado de este ViewModel cuando su módulo compiló con el driver. */
+    @KoreInternalApi
+    @Suppress("UNCHECKED_CAST")
+    public fun driverStateJson(state: UiState = uiState): String? = driverStateEncoder?.invoke(state as S)
+
     /** Crea un navegador para encolar órdenes fuera del despacho generado. */
     @KoreInternalApi
     public fun navigatorForAction(
@@ -249,7 +263,10 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     ): Navigator {
         val actionCapture = context[NavigationCapture]?.takeIf { it.owner === this }?.emissions
         return Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
-            actionCapture?.update { it.copy(commands = it.commands + command) }
+            if (actionCapture != null) {
+                command.receipt = CompletableDeferred()
+                actionCapture.update { it.copy(commands = it.commands + command) }
+            }
             navigationQueue.trySend(command).getOrThrow()
             signalNavigation()
         }
@@ -384,9 +401,10 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
 
     /**
      * Encola un intent por texto y espera su resultado durante [timeout], incluida la espera en la cola.
-     * El plazo solo limita la espera. Si vence, devuelve el estado y las emisiones recogidas hasta ese
-     * momento, junto a [KoreDispatchTimeoutException]. El intento encolado conserva su turno. Si falla después
-     * de que el llamador deja de esperar, el error llega a [UncaughtIntentErrors].
+     * Si vence antes de que la cola empiece a atender el intento, se invalida su turno y se puede reintentar.
+     * Si ya empezó, devuelve el estado y las emisiones recogidas junto a [KoreDispatchTimeoutException].
+     * En ese caso, evita reintentar: el intento sigue en curso y sus fallos llegan a [UncaughtIntentErrors].
+     * [beforeAction] valida el despacho al atender su turno, antes de decodificar el intent.
      * Captura los efectos mientras la acción y su trabajo estructurado corren en el dispatcher de la acción.
      * Un efecto emitido tras saltar explícitamente a otro dispatcher (por ejemplo, `withContext(Dispatchers.Main)`)
      * llega a su consumidor habitual, pero queda fuera del resultado. Al volver, se reanuda la captura.
@@ -394,25 +412,39 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     @KoreInternalApi
     @OptIn(InternalCoroutinesApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    public suspend fun dispatchAwaiting(type: String, json: String, timeout: Duration): KoreDispatchResult {
-        val result = CompletableDeferred<KoreDispatchResult>(scope.coroutineContext[Job])
+    public suspend fun dispatchAwaiting(
+        type: String,
+        json: String,
+        timeout: Duration,
+        beforeAction: suspend () -> Unit = {},
+    ): KoreDispatchResult = coroutineScope {
         val capture = MutableStateFlow(DispatchEmissions())
         fun snapshot(error: Throwable?): KoreDispatchResult {
             val emissions = capture.value
             return KoreDispatchResult(uiState, emissions.effects, emissions.commands, error)
         }
+        if (timeout <= Duration.ZERO) return@coroutineScope snapshot(KoreDispatchTimeoutException(timeout, started = false))
+        val result = CompletableDeferred<KoreDispatchResult>(scope.coroutineContext[Job])
+        // La cola y el temporizador compiten por el turno. Solo quien lo toma puede iniciar el intento.
+        val claimed = MutableStateFlow(false)
+        val deadline = if (timeout == Duration.INFINITE) null else launch(start = CoroutineStart.UNDISPATCHED) {
+            delay(timeout)
+            val started = !claimed.compareAndSet(expect = false, update = true)
+            result.complete(snapshot(KoreDispatchTimeoutException(timeout, started)))
+        }
         var received = false
         try {
             intentHandler.enqueueWork { handle ->
+                if (!claimed.compareAndSet(expect = false, update = true)) return@enqueueWork
                 val main = currentCoroutineContext()[ContinuationInterceptor] as CoroutineDispatcher
                 val dispatcher = if (main is Delay) CapturingDelayDispatcher(main, main, capture)
                     else CapturingDispatcher(main, capture)
-                val actionContext = dispatcher + NavigationCapture(this, capture)
+                val actionContext = dispatcher + NavigationCapture(this@KoreViewModel, capture)
                 coroutineScope {
                     val action = withDispatchCapture(capture) {
                         async(actionContext, start = CoroutineStart.UNDISPATCHED) {
                             val error = try {
-                                coroutineScope { handle(decodeIntent(type, json)) }
+                                coroutineScope { handle(decodeIntent(type, json, beforeAction)) }
                                 null
                             } catch (error: Throwable) {
                                 currentCoroutineContext().ensureActive()
@@ -428,27 +460,40 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
                         snapshot(error)
                     }
                     withDispatchCapture(null) {
-                        if (!result.complete(completed)) completed.error?.let { throw it }
+                        if (!result.complete(completed)) {
+                            completed.error?.takeUnless { it is BeforeActionFailure }?.let { throw it }
+                        }
                     }
                 }
             }
-            // Un reloj virtual puede alcanzar incluso el temporizador de Duration.INFINITE.
-            val completed = if (timeout == Duration.INFINITE) result.await()
-                else withTimeoutOrNull(timeout) { result.await() }
-            received = completed != null
-            return completed ?: snapshot(KoreDispatchTimeoutException(timeout))
+            val completed = result.await()
+            received = true
+            val validation = completed.error as? BeforeActionFailure
+            if (validation == null) completed else completed.copy(error = validation.failure)
         } finally {
+            deadline?.cancel()
+            claimed.compareAndSet(expect = false, update = true)
             result.cancel()
             // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
             if (!received && result.isCompleted && !result.isCancelled) {
-                result.getCompleted().error?.let(UncaughtIntentErrors::report)
+                result.getCompleted().error
+                    ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
+                    ?.let(UncaughtIntentErrors::report)
             }
         }
     }
 
-    private suspend fun decodeIntent(type: String, json: String): I {
+    private class BeforeActionFailure(val failure: Throwable) : RuntimeException(failure)
+
+    private suspend fun decodeIntent(type: String, json: String, beforeAction: suspend () -> Unit = {}): I {
         val decoder = awaitIntentBinding().decoder
-            ?: throw KoreIntentDecodingException(type, "El ViewModel no tiene decodificador de intents")
+        try {
+            beforeAction()
+        } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            throw BeforeActionFailure(error)
+        }
+        if (decoder == null) throw KoreIntentDecodingException(type, "El ViewModel no tiene decodificador de intents")
         return try {
             decoder.decode(type, json)
         } catch (error: CancellationException) {

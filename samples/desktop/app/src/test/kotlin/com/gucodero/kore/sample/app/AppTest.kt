@@ -20,6 +20,7 @@ import com.gucodero.kore.KoreIntentDecodingException
 import com.gucodero.kore.KoreIntentValidationException
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.UncaughtIntentErrors
+import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.sample.about.AboutViewModel
 import com.gucodero.kore.sample.notes.NotesViewModel
 import com.gucodero.kore.sample.notes.data.NotesRemoteDS
@@ -32,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
@@ -147,6 +149,28 @@ class AppTest {
             assertEquals("notBlank", violation.rule)
             assertEquals("", (bridgeViewModel as NotesViewModel).uiState.draft)
         }
+    }
+
+    @Test
+    fun givenNotesScreen_whenQueriedAndOperatedThroughDriver_thenExposesIntentsAndAddsNote() = runComposeUiTest {
+        startApp()
+        setContent { App() }
+        awaitText("Comprar pan")
+
+        val driver = koin.get<KoreDriver>()
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+        assertEquals(JsonPrimitive("com.gucodero.kore.navigation.MainHost"), screen["host"])
+        assertEquals(JsonPrimitive(false), screen["stateAvailable"])
+        assertTrue(screen.containsKey("stateShape"))
+        assertTrue(screen.getValue("intents").jsonArray.any {
+            it.jsonObject["type"] == JsonPrimitive("update-draft")
+        })
+        val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
+        assertNull(edit.error)
+        awaitText("Nota vía driver")
+        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{},"screen":${screen.getValue("screen")}}""").jsonObject
+        assertNull(added["error"])
+        awaitText("Nota agregada: Nota vía driver")
     }
 
     @Test

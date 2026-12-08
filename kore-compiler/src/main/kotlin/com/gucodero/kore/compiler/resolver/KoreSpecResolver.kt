@@ -55,6 +55,7 @@ internal object KoreSpecResolver {
                     put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
                     put("inputSchema", screen.payload.schema())
                     screen.deepLink?.let { put("deepLink", it) }
+                    if (!screen.driver) put("driver", false)
                 })
             }
         }
@@ -179,6 +180,7 @@ internal object KoreSpecResolver {
                 put("name", action.functionName)
                 put("description", action.description)
                 put("handles", action.intent.canonicalName)
+                if (!action.driver) put("driver", false)
                 putJsonArray("navigatesTo") {
                     action.navigatesTo.forEach { route ->
                         add(buildJsonObject {

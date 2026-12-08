@@ -70,7 +70,12 @@ El módulo de Koin tiene, en este orden:
 - **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
-  despacho queda conectado al crearlo.
+  despacho queda conectado al crearlo. Con `kore-driver` en el classpath del módulo, KSP agrega un encoder JSON
+  para los ViewModels con `UiState` anotado con `@Serializable`.
+- **La navegación de la app**, si está presente `kore-navigation`, registra los destinos.
+- **El driver**, si la app también tiene `kore-driver`, queda en el módulo de la app que carga `koreModules`.
+  KSP registra el singleton `KoreNavigation` que usa el ámbito exterior de la UI. Koin construye
+  `KoreDriver` con ese acceso compartido, `koreSpec` y el `KoreDriverPolicy` opcional.
 
 Las instancias de Ktorfit se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
 el nombre calificado de la interfaz, la clase o la función que genera el registro.
@@ -204,6 +209,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | Mensaje | Qué hacer | Cuándo sale |
 |---|---|---|
 | Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos. | Agregar `kore-navigation` al módulo para generar destinos. | El módulo declara pantallas y carece del artefacto de navegación. |
+| El UiState de la pantalla no es @Serializable: el driver solo publica su forma. | Anotar el estado con `@Serializable` si se necesitan sus valores en el driver. | El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer. |
 
 ### Intents serializables
 

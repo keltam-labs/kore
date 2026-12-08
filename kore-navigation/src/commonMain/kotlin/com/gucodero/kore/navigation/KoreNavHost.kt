@@ -95,12 +95,15 @@ private val LocalKoreBrowserHistoryBound = staticCompositionLocalOf { false }
 
 private val LocalMountedHostKeys = staticCompositionLocalOf<Set<KoreHostKey>> { emptySet() }
 
-/** Comparte un router entre hosts hermanos de una ventana. Lee [LocalKoreCompact] en esta raíz. */
+/**
+ * Comparte un router entre hosts hermanos de una ventana. Lee [LocalKoreCompact] en esta raíz.
+ * El ámbito exterior conecta el acceso de Koin si está libre. Cada ventana adicional conserva su propio router.
+ */
 @Composable
 public fun KoreNavigationScope(
     registry: KoreDestinationRegistry = KoinPlatform.getKoin().get(),
     content: @Composable () -> Unit,
-): Unit = KoreNavigationScope(registry, null, content)
+): Unit = KoreNavigationScope(registry, navigation = null, content = content)
 
 /** Conecta un acceso al router que la app también puede usar fuera de la composición. */
 @Composable
@@ -111,13 +114,21 @@ public fun KoreNavigationScope(
 ): Unit {
     val compact = rememberUpdatedState(LocalKoreCompact.current)
     val scope = rememberCoroutineScope()
-    val router = remember(registry, scope, navigation) {
-        KoreHostRouter(registry, scope, navigation?.historyBuffer) { compact.value }
+    val outer = LocalKoreHostRouter.current == null
+    val shared = KoinPlatform.getKoinOrNull()?.getOrNull<KoreNavigation>()
+    check(navigation == null || shared == null || navigation === shared) {
+        "[Kore] Pasa koinInject<KoreNavigation>() o llama a KoreNavigationScope sin el parámetro navigation."
     }
-    DisposableEffect(router, navigation) {
-        check(navigation?.router == null) { "KoreNavigation ya está conectado a un ámbito" }
-        navigation?.router = router
-        onDispose { navigation?.router = null }
+    val access = navigation ?: shared.takeIf { outer }
+    val router = remember(registry, scope) {
+        KoreHostRouter(registry, scope) { compact.value }
+    }
+    DisposableEffect(router, access, outer) {
+        if (!outer || access !== shared) {
+            check(access?.router == null) { "[Kore] KoreNavigation ya está conectado a un ámbito" }
+        }
+        val detach = access?.attach(router)
+        onDispose { detach?.invoke() }
     }
     ProvideKoreHostRouter(router, content)
 }

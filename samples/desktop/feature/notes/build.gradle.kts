@@ -17,7 +17,7 @@ kore {
 }
 
 dependencies {
-    implementation(project(":kore-navigation"))
+    implementation(project(":kore-driver"))
     implementation(project(":samples:desktop:navigation:routes"))
     implementation(project(":samples:desktop:core:network"))
     implementation(libs.kotlinx.serialization.json)

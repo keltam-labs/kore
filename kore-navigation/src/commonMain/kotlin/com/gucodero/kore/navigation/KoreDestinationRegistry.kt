@@ -46,6 +46,8 @@ public class KoreDestination(
 /** Resultado de resolver o abrir una ruta mediante argumentos JSON o una URL. */
 public sealed interface KoreNavigationResult {
     public data class Navigated(public val route: Any) : KoreNavigationResult
+    /** La navegación se aplicó, pero la ruta final no pudo describirse. */
+    public data object Applied : KoreNavigationResult
     public data object UnknownRoute : KoreNavigationResult
     /** La URL no coincide con un patrón registrado. */
     public data object UnknownLink : KoreNavigationResult
@@ -192,7 +194,10 @@ public class KoreDestinationRegistry(
     }
 
     internal fun observedRoute(destination: KoreDestination, entry: NavBackStackEntry): KoreObservedRoute =
-        observedRoute(destination, destination.readRoute?.invoke(entry) ?: entry.toRoute<Any>(destination.route))
+        observedRoute(destination, typedRoute(destination, entry))
+
+    internal fun typedRoute(destination: KoreDestination, entry: NavBackStackEntry): Any =
+        destination.readRoute?.invoke(entry) ?: entry.toRoute<Any>(destination.route)
 
     @OptIn(ExperimentalSerializationApi::class)
     internal fun observedRoute(destination: KoreDestination, route: Any): KoreObservedRoute {

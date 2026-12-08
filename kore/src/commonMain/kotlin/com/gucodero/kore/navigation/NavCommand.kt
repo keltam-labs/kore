@@ -1,5 +1,7 @@
 package com.gucodero.kore.navigation
 
+import com.gucodero.kore.KoreInternalApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.reflect.KClass
 
 /** Una orden para el host, con el nombre calificado del ViewModel y el nombre de la acción que la envió. */
@@ -7,31 +9,47 @@ public sealed interface NavCommand {
     public val viewModel: String
     public val action: String
 
+    /** Confirmación de esta emisión individual cuando procede de un despacho esperado. */
+    @KoreInternalApi
+    public var receipt: CompletableDeferred<NavOutcome>?
+
     public data class Navigate(
         public override val viewModel: String,
         public override val action: String,
         public val route: Any,
         public val options: NavOptions,
-    ) : NavCommand
+    ) : NavCommand {
+        @KoreInternalApi
+        override var receipt: CompletableDeferred<NavOutcome>? = null
+    }
 
     public data class Back(
         public override val viewModel: String,
         public override val action: String,
         public val result: Any?,
-    ) : NavCommand
+    ) : NavCommand {
+        @KoreInternalApi
+        override var receipt: CompletableDeferred<NavOutcome>? = null
+    }
 
     public data class BackTo(
         public override val viewModel: String,
         public override val action: String,
         public val route: KClass<*>,
         public val inclusive: Boolean,
-    ) : NavCommand
+    ) : NavCommand {
+        @KoreInternalApi
+        override var receipt: CompletableDeferred<NavOutcome>? = null
+    }
 
     public data class ReplaceAll(
         public override val viewModel: String,
         public override val action: String,
         public val route: Any,
-    ) : NavCommand
+    ) : NavCommand {
+        @KoreInternalApi
+        override var receipt: CompletableDeferred<NavOutcome>? = null
+    }
 }
 
 /** Opciones que el host aplica al abrir un destino. */
