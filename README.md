@@ -29,6 +29,7 @@ La documentación:
 - [Usar Kore](doc/guia.md): una pantalla de punta a punta, del contrato MVI al registro en Koin.
 - [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
 - [Usar el driver](site/src/content/docs/guias/driver.md) para consultar y operar la app en proceso.
+- [Integrar el agente](site/src/content/docs/guias/agente.md) para operar la app con un asistente embebido.
 - [Testear un ViewModel](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
 - [La hoja de ruta](doc/hoja-de-ruta.md): la comprobación de la estructura y la CLI.
@@ -42,6 +43,7 @@ La documentación:
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
 | `com.gucodero.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
+| `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 

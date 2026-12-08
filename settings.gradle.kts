@@ -29,6 +29,7 @@ include(
     ":kore-compose",
     ":kore-navigation",
     ":kore-driver",
+    ":kore-agent",
     ":kore-ktorfit",
     ":kore-compiler",
     ":kore-test",

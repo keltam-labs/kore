@@ -10,7 +10,7 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 |---|---|
 | 1. Runtime | Hecha |
 | 2. Deep links | Hecha |
-| 3. Driver | Pendiente |
+| 3. Driver | Hecha |
 | 4. Agente embebido | Pendiente |
 | 5. MCP de desarrollo, spec y docs | Pendiente |
 | 6. CLI, documentación y release | Pendiente |
