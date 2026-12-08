@@ -1,9 +1,12 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
-}
+{{if .MCPHost}}    alias(libs.plugins.kore)
+{{end}}}
 
-android {
+{{if .MCPHost}}kore { androidHost("{{.BasePackage}}") }
+
+{{end}}android {
     namespace = "{{.BasePackage}}.android"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {

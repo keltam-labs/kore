@@ -27,6 +27,7 @@ const usage = `Uso:
   kore new api <feature> <Nombre>
   kore new test <feature> <Clase>
   kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
+  kore mcp [--dir <ruta>]
   kore version
 
 Opciones de init y new: --dry-run, --json, --force
@@ -101,9 +102,10 @@ func (o options) validate(count int, allowed ...string) error {
 }
 
 type config struct {
-	BasePackage string   `json:"basePackage"`
-	KoreVersion string   `json:"koreVersion"`
-	Targets     []string `json:"targets"`
+	BasePackage string     `json:"basePackage"`
+	KoreVersion string     `json:"koreVersion"`
+	Targets     []string   `json:"targets"`
+	MCP         *mcpConfig `json:"mcp,omitempty"`
 }
 
 var (
@@ -124,6 +126,11 @@ func identifier(name string) string {
 }
 
 func (c config) validate() error {
+	if c.MCP != nil {
+		if err := c.MCP.validate(); err != nil {
+			return err
+		}
+	}
 	if !basePackage.MatchString(c.BasePackage) {
 		return errors.New("paquete inválido, usa el formato --package com.ejemplo.app")
 	}
@@ -178,7 +185,14 @@ func Run(args []string, cwd string, stdout, stderr io.Writer) int {
 	machine := o.has("json") || (err != nil && slices.Contains(args, "--json"))
 	var result report
 	if err == nil {
-		result, err = execute(o, cwd)
+		if len(o.args) > 0 && o.args[0] == "mcp" && !o.has("help") {
+			err = runMCP(o, cwd, stdout, stderr)
+			if err == nil {
+				return 0
+			}
+		} else {
+			result, err = execute(o, cwd)
+		}
 	}
 	if err != nil {
 		if machine {

@@ -27,7 +27,7 @@ type model struct {
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
 	IOSBundleID, Graph, Shell, Host, DeepLink                           string
 	LinkFields                                                          []linkField
-	Web, MavenLocal, Example, Params, Result                            bool
+	Web, MavenLocal, Example, Params, Result, MCPHost                   bool
 }
 
 func (g *generator) model(feature, layer, name string) model {
@@ -81,7 +81,7 @@ func initProject(o options, cwd string) (generator, error) {
 		return g, fmt.Errorf("no se pudo resolver --dir: %w", err)
 	}
 	g.plan = makePlan(root)
-	g.cfg = config{o.flags["package"], o.flags["kore-version"], []string{"android", "ios", "desktop"}}
+	g.cfg = config{BasePackage: o.flags["package"], KoreVersion: o.flags["kore-version"], Targets: []string{"android", "ios", "desktop"}}
 	if g.cfg.KoreVersion == "" {
 		g.cfg.KoreVersion = version
 	}
@@ -101,6 +101,8 @@ func initProject(o options, cwd string) (generator, error) {
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
+	versionParts := strings.SplitN(m.KoreVersion, ".", 3)
+	m.MCPHost = strings.TrimLeft(versionParts[0], "0") != "" || strings.TrimLeft(versionParts[1], "0") != "6"
 	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
 	if !m.MavenLocal {
 		g.render(".github/workflows/ci.yml", "ci", m)

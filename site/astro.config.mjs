@@ -31,6 +31,7 @@ const sidebar = [
 			{ slug: 'guias/navegacion' },
 			{ slug: 'guias/navegacion-avanzada' },
 			{ slug: 'guias/driver' },
+			{ slug: 'guias/mcp' },
 			{ slug: 'guias/agente' },
 			{ slug: 'guias/substates' },
 			{ slug: 'guias/carga-errores' },

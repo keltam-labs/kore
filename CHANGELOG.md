@@ -8,6 +8,10 @@ puede romper la API.
 
 ### Añadido
 
+- `kore mcp` sirve el spec y el índice del proyecto por stdio. Con `kore.mcp=true`, el puente
+  `kore-mcp` conecta la app de desarrollo al driver por WebSocket local autenticado y guarda
+  las navegaciones observadas para `kore docs --observed`.
+
 - La tarea Gradle `koreSpec` exporta el spec v2 de una app JVM. `kore docs` genera documentación,
   diagramas Mermaid e índices Markdown, `llms.txt` y JSONL, y comprueba la salida versionada en CI
   con `--check`. `--observed` agrega navegaciones de un archivo JSONL.

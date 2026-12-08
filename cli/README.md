@@ -85,3 +85,12 @@ resuelve desde la raíz del proyecto o desde el directorio actual cuando solo se
 
 Si cambia `doc/kore-spec.schema.json`, ejecuta `go generate` en `cli/` para actualizar
 la copia del esquema incluida en el binario.
+
+
+## MCP de desarrollo
+
+Registra el servidor desde la raíz del proyecto con `claude mcp add kore -- kore mcp`.
+Usa `kore mcp --dir /ruta/al/proyecto` para señalar otro directorio. El ejecutable sirve MCP
+por stdio y recibe la app depurable por WebSocket en `127.0.0.1:37941`, con el puerto configurable
+mediante `mcp.port` en [kore.json](../doc/kore.schema.json). Consulta la
+[guía de MCP](../site/src/content/docs/guias/mcp.md) para activar la app y consultar las herramientas.

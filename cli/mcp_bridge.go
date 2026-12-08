@@ -1,0 +1,368 @@
+package kore
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+)
+
+const defaultMCPPort = 37941
+const bridgeProtocol = 1
+
+type mcpConfig struct {
+	Port   *int   `json:"port,omitempty"`
+	Module string `json:"module,omitempty"`
+}
+
+func (c mcpConfig) validate() error {
+	if c.Port != nil && (*c.Port < 1 || *c.Port > 65535) {
+		return errors.New("mcp.port debe estar entre 1 y 65535")
+	}
+	if c.Module != "" {
+		for part := range strings.SplitSeq(c.Module, "/") {
+			if part == "." || part == ".." || !projectName.MatchString(part) {
+				return errors.New("mcp.module debe ser una ruta relativa de módulo, por ejemplo apps/main")
+			}
+		}
+	}
+	return nil
+}
+
+func loadBridgeToken(dir string) (string, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		return "", errors.New("el directorio del token MCP debe tener permisos 0700")
+	}
+	path := filepath.Join(dir, "token")
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		var random [32]byte
+		rand.Read(random[:])
+		tmp, err := os.CreateTemp(dir, ".token-")
+		if err != nil {
+			return "", err
+		}
+		defer os.Remove(tmp.Name())
+		_, err = tmp.WriteString(hex.EncodeToString(random[:]) + "\n")
+		closeErr := tmp.Close()
+		if err = errors.Join(err, closeErr); err != nil {
+			return "", err
+		}
+		if err := os.Link(tmp.Name(), path); err != nil && !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+	}
+	info, err = os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		return "", errors.New("el token MCP debe ser un archivo regular con permisos 0600")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	token := strings.TrimSpace(string(data))
+	if decoded, err := hex.DecodeString(token); err != nil || len(decoded) < 32 {
+		return "", errors.New("el token MCP debe contener al menos 32 bytes en hexadecimal")
+	}
+	return token, nil
+}
+
+type bridgeError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e bridgeError) Error() string { return e.Code + ": " + e.Message }
+
+type bridgeMessage struct {
+	Type      string          `json:"type,omitempty"`
+	Protocol  int             `json:"protocol,omitempty"`
+	Token     string          `json:"token,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	Platform  string          `json:"platform,omitempty"`
+	Version   string          `json:"version,omitempty"`
+	HasJVM    bool            `json:"hasJvm,omitempty"`
+	ID        string          `json:"id,omitempty"`
+	Arguments json.RawMessage `json:"arguments,omitempty"`
+	Result    json.RawMessage `json:"result,omitempty"`
+	Error     *bridgeError    `json:"error,omitempty"`
+	Spec      json.RawMessage `json:"spec,omitempty"`
+	Event     json.RawMessage `json:"event,omitempty"`
+	Tools     []bridgeTool    `json:"tools,omitempty"`
+}
+
+type bridgeTool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	InputSchema json.RawMessage `json:"inputSchema"`
+}
+
+type bridgeApp struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	Version  string `json:"version"`
+	conn     *websocket.Conn
+	done     chan struct{}
+	mu       sync.Mutex
+	pending  map[string]chan bridgeMessage
+	spec     json.RawMessage
+	specErr  *bridgeError
+	tools    []bridgeTool
+}
+
+type appBridge struct {
+	ctx     context.Context
+	token   string
+	root    string
+	build   string
+	timeout time.Duration
+	log     func(string)
+	mu      sync.Mutex
+	files   sync.Mutex
+	apps    map[string]*bridgeApp
+	changed func()
+	next    atomic.Uint64
+}
+
+func (b *appBridge) selectApp(id string) (*bridgeApp, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.apps) == 0 {
+		return nil, errors.New("no hay una app conectada")
+	}
+	if id != "" {
+		if app := b.apps[id]; app != nil {
+			return app, nil
+		}
+		return nil, errors.New("app desconectada o desconocida, consulta kore_apps")
+	}
+	if len(b.apps) > 1 {
+		return nil, errors.New("app es obligatorio cuando hay varias apps conectadas, consulta kore_apps")
+	}
+	for _, app := range b.apps {
+		return app, nil
+	}
+	panic("lista de apps vacía")
+}
+
+func (b *appBridge) listApps() []*bridgeApp {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	apps := make([]*bridgeApp, 0, len(b.apps))
+	for _, app := range b.apps {
+		apps = append(apps, app)
+	}
+	slices.SortFunc(apps, func(a, b *bridgeApp) int { return strings.Compare(a.ID, b.ID) })
+	return apps
+}
+
+func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+	// El cliente Web puede tener otro origen. La autenticación se hace antes de registrar la sesión.
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(16 << 20)
+	ctx, cancel := context.WithTimeout(b.ctx, 5*time.Second)
+	defer cancel()
+	var hello bridgeMessage
+	if err := wsjson.Read(ctx, conn, &hello); err != nil {
+		return
+	}
+	var rejection *bridgeError
+	switch {
+	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
+		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 1"}
+	case subtle.ConstantTimeCompare([]byte(hello.Token), []byte(b.token)) != 1:
+		rejection = &bridgeError{"unauthorized", "token MCP inválido"}
+	case hello.Name == "" || hello.Platform == "" || hello.Version == "":
+		rejection = &bridgeError{"invalid_hello", "hello requiere name, platform y version"}
+	}
+	if rejection != nil {
+		_ = wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_error", Protocol: bridgeProtocol, Error: rejection})
+		return
+	}
+	app := &bridgeApp{
+		ID:   strconv.FormatUint(b.next.Add(1), 10),
+		Name: hello.Name, Platform: hello.Platform, Version: hello.Version,
+		conn: conn, done: make(chan struct{}), pending: make(map[string]chan bridgeMessage),
+	}
+	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID}); err != nil {
+		return
+	}
+	b.mu.Lock()
+	b.apps[app.ID] = app
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		delete(b.apps, app.ID)
+		close(app.done)
+		b.mu.Unlock()
+		if b.changed != nil {
+			b.changed()
+		}
+	}()
+	if b.changed != nil {
+		b.changed()
+	}
+	heartbeat, stop := context.WithCancel(b.ctx)
+	defer stop()
+	go func() {
+		ticker := time.NewTicker(20 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-heartbeat.Done():
+				return
+			case <-ticker.C:
+				ping, cancel := context.WithTimeout(heartbeat, 5*time.Second)
+				err := conn.Ping(ping)
+				cancel()
+				if err != nil {
+					conn.CloseNow()
+					return
+				}
+			}
+		}
+	}()
+	for {
+		var msg bridgeMessage
+		if err := wsjson.Read(b.ctx, conn, &msg); err != nil {
+			return
+		}
+		switch msg.Type {
+		case "spec":
+			if msg.Error == nil {
+				if _, err := readSpec(msg.Spec); err != nil {
+					b.log("MCP: la app envió un spec inválido")
+					continue
+				}
+			}
+			app.mu.Lock()
+			app.spec = msg.Spec
+			app.specErr = msg.Error
+			app.tools = msg.Tools
+			app.mu.Unlock()
+			if b.changed != nil {
+				b.changed()
+			}
+			if !hello.HasJVM && msg.Error == nil {
+				b.persist("kore-spec.json", msg.Spec)
+			}
+		case "navigation":
+			var event observedEvent
+			if json.Unmarshal(msg.Event, &event) == nil && validObserved(event) {
+				b.persist("observed.jsonl", msg.Event)
+			}
+		case "":
+			app.mu.Lock()
+			if reply := app.pending[msg.ID]; reply != nil && (msg.Error != nil || len(msg.Result) != 0) {
+				delete(app.pending, msg.ID)
+				reply <- msg
+			}
+			app.mu.Unlock()
+		}
+	}
+}
+
+func (b *appBridge) call(ctx context.Context, app *bridgeApp, name string, args json.RawMessage) (json.RawMessage, error) {
+	ctx, cancel := context.WithTimeout(ctx, b.timeout)
+	defer cancel()
+	id := strconv.FormatUint(b.next.Add(1), 10)
+	reply := make(chan bridgeMessage, 1)
+	app.mu.Lock()
+	app.pending[id] = reply
+	app.mu.Unlock()
+	defer func() {
+		app.mu.Lock()
+		delete(app.pending, id)
+		app.mu.Unlock()
+	}()
+	if err := wsjson.Write(ctx, app.conn, bridgeMessage{ID: id, Name: name, Arguments: args}); err != nil {
+		return nil, errors.New("no se pudo enviar la llamada a la app")
+	}
+	select {
+	case msg := <-reply:
+		if msg.Error != nil {
+			return nil, msg.Error
+		}
+		return msg.Result, nil
+	case <-app.done:
+		return nil, errors.New("la app se desconectó durante la llamada")
+	case <-ctx.Done():
+		return nil, fmt.Errorf("llamada a la app interrumpida: %w", ctx.Err())
+	}
+}
+
+func (b *appBridge) persist(name string, data json.RawMessage) {
+	b.files.Lock()
+	defer b.files.Unlock()
+	if err := b.writeEvent(name, data); err != nil {
+		b.log("MCP: no se pudo guardar " + name + ": " + err.Error())
+	}
+}
+
+func (b *appBridge) writeEvent(name string, data json.RawMessage) error {
+	rel, err := filepath.Rel(b.root, b.build)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(b.root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.MkdirAll(rel, 0755); err != nil {
+		return err
+	}
+	path := filepath.Join(rel, name)
+	if name == "observed.jsonl" {
+		file, err := root.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		line, err := json.Marshal(data)
+		if err == nil {
+			_, err = file.Write(append(line, '\n'))
+		}
+		return errors.Join(err, file.Close())
+	}
+	tmp := filepath.Join(rel, ".mcp-spec-"+rand.Text())
+	file, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(tmp)
+	_, err = file.Write(append(data, '\n'))
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	if err := root.Rename(tmp, path); err != nil {
+		return err
+	}
+	return root.WriteFile(filepath.Join(rel, "mcp-spec"), nil, 0600)
+}

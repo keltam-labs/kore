@@ -116,7 +116,11 @@ configuración. Conserva los marcadores de cada bloque. Si un marcador que requi
 o es ambiguo, Kore indica el archivo y detiene el plan antes de escribir. `// kore:test …` identifica
 la plantilla de test de una clase generada.
 
-`kore.json` guarda `basePackage`, `koreVersion` y `targets`. `kore new` busca ese archivo desde el
+`kore.json` guarda `basePackage`, `koreVersion` y `targets`. El bloque opcional `mcp`
+admite `port` (entero entre 1 y 65535, con valor predeterminado 37941) y `module`
+(ruta del módulo de la app relativa al proyecto). Consulta la [guía de MCP](/kore/guias/mcp/)
+para registrar `kore mcp [--dir <ruta>]` y activar el puente.
+`kore new` busca ese archivo desde el
 directorio actual hacia arriba para localizar el proyecto.
 
 ## Para agentes

@@ -77,7 +77,10 @@ Consulta [AGENTS.md](AGENTS.md) para la estructura de módulos y sus convencione
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kore)
 }
+
+kore { androidHost("com.ejemplo.notas") }
 
 android {
     namespace = "com.ejemplo.notas.android"
@@ -125,11 +128,12 @@ import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.ejemplo.notas.android.startKore as startAndroidKore
 
 class KoreApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        startKore()
+        startAndroidKore()
     }
 }
 

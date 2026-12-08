@@ -121,7 +121,7 @@ func runSpecGradle(root, task string) (string, error) {
 	cmd.Dir = root
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec", task, err, output)
+		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec o conecta la app depurable a kore mcp para exportarlo sin JVM", task, err, output)
 	}
 	var specPath string
 	for line := range strings.SplitSeq(string(output), "\n") {
@@ -149,26 +149,18 @@ func runDocs(o options, cwd string, r report) (report, error) {
 			return r, fmt.Errorf("--%s no corresponde a kore docs", flag)
 		}
 	}
-	root, _, projectErr := findProject(cwd)
+	root, project, projectErr := findProject(cwd)
 	if projectErr != nil {
 		if !o.has("spec") || !errors.Is(projectErr, errProjectNotFound) {
 			return r, projectErr
 		}
 		root = cwd
 	}
-	build := filepath.Join(root, "build", "kore")
-	task := ":koreSpec"
-	for _, script := range []string{"build.gradle.kts", "build.gradle"} {
-		if _, err := os.Stat(filepath.Join(root, app, script)); err == nil {
-			build = filepath.Join(root, app, "build", "kore")
-			task = ":apps:main:koreSpec"
-			break
-		}
-	}
+	build, task := projectSpecPaths(root, project)
 	specPath := docsPath(cwd, o.flags["spec"])
 	if !o.has("spec") {
 		var err error
-		specPath, err = runSpecGradle(root, task)
+		specPath, err = projectSpecPath(root, build, task)
 		if err != nil {
 			return r, err
 		}
@@ -255,6 +247,35 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	}
 	err = p.write(&r)
 	return r, err
+}
+
+func projectSpecPaths(root string, project config) (build, task string) {
+	module := ""
+	for _, script := range []string{"build.gradle.kts", "build.gradle"} {
+		if _, err := os.Stat(filepath.Join(root, app, script)); err == nil {
+			module = app
+			break
+		}
+	}
+	if project.MCP != nil && project.MCP.Module != "" {
+		module = project.MCP.Module
+	}
+	task = ":koreSpec"
+	if module != "" {
+		task = ":" + strings.ReplaceAll(module, "/", ":") + task
+	}
+	return filepath.Join(root, module, "build", "kore"), task
+}
+
+func projectSpecPath(root, build, task string) (string, error) {
+	// El puente escribe el mismo archivo, pero en proyectos sin JVM no hay tarea koreSpec.
+	captured := filepath.Join(build, "kore-spec.json")
+	if _, err := os.Stat(filepath.Join(build, "mcp-spec")); err == nil {
+		if _, err := os.Stat(captured); err == nil {
+			return captured, nil
+		}
+	}
+	return runSpecGradle(root, task)
 }
 
 func docsPath(cwd, path string) string {
@@ -416,9 +437,7 @@ func readObserved(path string) ([]observedEvent, error) {
 		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
 			return nil, fmt.Errorf("%s:%d: %w", path, line, err)
 		}
-		if event.Host == "" || event.Cause == "" || event.Moment.IsZero() ||
-			event.To == nil || event.To.Type == "" || event.To.Arguments == nil ||
-			(event.From != nil && (event.From.Type == "" || event.From.Arguments == nil)) {
+		if !validObserved(event) {
 			return nil, fmt.Errorf("%s:%d: evento de navegación incompleto", path, line)
 		}
 		events = append(events, event)
@@ -427,4 +446,10 @@ func readObserved(path string) ([]observedEvent, error) {
 		return nil, fmt.Errorf("%s:%d: %w", path, line+1, err)
 	}
 	return events, nil
+}
+
+func validObserved(event observedEvent) bool {
+	return !(event.Host == "" || event.Cause == "" || event.Moment.IsZero() ||
+		event.To == nil || event.To.Type == "" || event.To.Arguments == nil ||
+		(event.From != nil && (event.From.Type == "" || event.From.Arguments == nil)))
 }

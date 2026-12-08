@@ -194,7 +194,7 @@ internal class KoreProcessor(
         if (!navigationAvailable && navigationBindings.isNotEmpty()) {
             logger.error("Falta kore-navigation para generar el registro de Shells, transiciones y guards", navigationBindings.first().implementation)
         }
-        val driverAvailable = resolver.getClassDeclarationByName(
+        val driverAvailable = options["kore.mcp.platformOnly"] != "true" && resolver.getClassDeclarationByName(
             resolver.getKSNameFromString(KoreNames.KORE_DRIVER.canonicalName),
         ) != null
         val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }

@@ -296,7 +296,7 @@ printf 'aviso\nkore-spec: %s/otra salida/kore-spec.json\n' "$PWD"
 	if Run(args, module, &stdout, &stderr) == 0 ||
 		!strings.Contains(stderr.String(), "./gradlew :apps:main:koreSpec falló") ||
 		!strings.Contains(stderr.String(), "fallo simulado") ||
-		!strings.Contains(stderr.String(), "Pasa el spec con --spec") || strings.Contains(stderr.String(), "kore mcp") {
+		!strings.Contains(stderr.String(), "Pasa el spec con --spec") || !strings.Contains(stderr.String(), "kore mcp") {
 		t.Fatalf("faltó el error de Gradle: %s", stderr.String())
 	}
 }

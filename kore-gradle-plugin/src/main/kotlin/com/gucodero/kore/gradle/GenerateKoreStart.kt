@@ -6,6 +6,7 @@ import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
 import javax.inject.Inject
@@ -14,6 +15,16 @@ import javax.inject.Inject
 abstract class GenerateKoreStart : DefaultTask() {
     @get:Input
     abstract val packageName: Property<String>
+
+    @get:Input
+    abstract val mcp: Property<Boolean>
+
+    @get:Input
+    abstract val mcpExpect: Property<Boolean>
+
+    @get:Input
+    @get:Optional
+    abstract val delegatePackage: Property<String>
 
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
@@ -24,10 +35,17 @@ abstract class GenerateKoreStart : DefaultTask() {
     @TaskAction
     fun generate() {
         val segments = packageName.get().split('.')
-        require(segments.all { it.isNotBlank() && it.none { char -> char in "/\\`" || char.isISOControl() } }) {
-            "kore.package no es un paquete válido: ${packageName.get()}"
-        }
-        val kotlinPackage = segments.joinToString(".") { "`$it`" }
+        val kotlinPackage = kotlinPackage(packageName.get())
+        val delegate = delegatePackage.orNull
+        val koin = if (delegate == null) """
+            startKoin {
+                config()
+                modules(koreModules)
+            }
+        """.trimIndent() else "${kotlinPackage(delegate)}.startKore(config)"
+        val start = if (!mcp.get()) koin else "$koin.also { startKoreBridge(it.koin) }"
+        val expect = if (mcpExpect.get()) "internal expect fun startKoreBridge(koin: org.koin.core.Koin)" else ""
+
 
         // Quita el archivo del paquete anterior si cambió la configuración.
         val output = outputDirectory.get().asFile
@@ -49,10 +67,9 @@ abstract class GenerateKoreStart : DefaultTask() {
              * o falla el arranque con allowOverride(false). Para reemplazarla, usa loadKoinModules(…)
              * después del arranque o llama a [startKoin] y carga el reemplazo al final.
              */
-            public fun startKore(config: KoinAppDeclaration): KoinApplication = startKoin {
-                config()
-                modules(koreModules)
-            }
+            public fun startKore(config: KoinAppDeclaration): KoinApplication = ${start.replace("\n", "\n            ")}
+
+            $expect
 
             /** Arranca Koin con los módulos generados por Kore. */
             public fun startKore(): KoinApplication = startKore {}

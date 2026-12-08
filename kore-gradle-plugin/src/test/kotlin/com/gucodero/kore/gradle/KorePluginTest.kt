@@ -8,6 +8,8 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Properties
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -115,6 +117,80 @@ class KorePluginTest {
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
         assertContains(result.output, "kore.package=com.ejemplo.kmp")
+    }
+
+    @Test
+    fun `Android agrega el puente y el token solo a variantes depurables`() {
+        val fixture = androidFixture(
+            """
+            plugins {
+                id("com.android.application") version "$agpVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            android {
+                ${androidSdkConfig("com.ejemplo.android", app = true)}
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            tasks.register("mcpClasspaths") {
+                doLast {
+                    for (variant in listOf("debug", "release")) {
+                        for (kind in listOf("Compile", "Runtime")) {
+                            val configuration = configurations.getByName("${'$'}variant${'$'}{kind}Classpath")
+                            val modules = configuration.incoming.resolutionResult.allComponents.mapNotNull {
+                                it.moduleVersion?.name
+                            }.toSet()
+                            println("${'$'}variant${'$'}kind=${'$'}{modules.filter { it in setOf("kore-driver", "kore-mcp") }.sorted()}")
+                        }
+                    }
+                }
+            }
+            """,
+            withKoreBuild = true,
+        )
+        fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
+        fixture.resolve("kore.json").writeText("""{"mcp":{"port":40731}}""")
+        val home = fixture.resolve("test-home").apply { mkdir() }
+        val token = "ab".repeat(32)
+        val tokenDir = home.resolve(".kore/mcp")
+        Files.createDirectories(tokenDir.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        val tokenFile = tokenDir.resolve("token")
+        Files.createFile(tokenFile.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        tokenFile.writeText(token)
+        val homeProperty = "-Duser.home=${home.absolutePath}"
+        val disabled = runner(fixture, ":consumer:mcpClasspaths", ":consumer:generateKoreStart", homeProperty).build()
+        for (variant in listOf("debug", "release")) {
+            for (kind in listOf("Compile", "Runtime")) assertContains(disabled.output, "$variant$kind=[]")
+        }
+        assertFalse(fixture.resolve("consumer/build/generated/kore/mcp").exists())
+
+        fixture.resolve("local.properties").appendText("kore.mcp=true\n")
+        val enabled = runner(
+            fixture, ":consumer:mcpClasspaths", ":consumer:generateDebugKoreStart",
+            ":consumer:generateDebugKoreMcp", ":consumer:generateKoreStart", homeProperty,
+        ).build()
+        for (kind in listOf("Compile", "Runtime")) {
+            assertContains(enabled.output, "debug$kind=[kore-driver, kore-mcp]")
+            assertContains(enabled.output, "release$kind=[]")
+        }
+        val generated = fixture.resolve("consumer/build/generated/kore")
+        val debug = generated.resolve("mcp/Debug/KoreMcpStart.kt").readText()
+        val debugStart = generated.resolve("start/debug/kotlin/com/ejemplo/android/KoreStart.kt").readText()
+        assertContains(debug, "package `com`.`ejemplo`.`android`")
+        assertContains(debugStart, "package `com`.`ejemplo`.`android`")
+        assertContains(debugStart, "startKoreBridge(")
+        assertTrue(token in debug && "40731" in debug)
+        assertFalse(token in enabled.output)
+        assertFalse(generated.resolve("start/kotlin").walkTopDown().filter(File::isFile).any {
+            val source = it.readText()
+            token in source || "startKoreBridge(" in source
+        })
+        val overridden = runner(fixture, ":consumer:mcpClasspaths", "-Pkore.mcp=false", homeProperty).build()
+        assertContains(overridden.output, "debugCompile=[]")
+        assertContains(overridden.output, "releaseRuntime=[]")
     }
 
     @Test
@@ -1044,6 +1120,8 @@ class KorePluginTest {
                             substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
                             substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
                             substitute(module("com.gucodero.kore:kore-navigation")).using(project(":kore-navigation"))
+                            substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))
+                            substitute(module("com.gucodero.kore:kore-mcp")).using(project(":kore-mcp"))
                             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
                         }
                     }
