@@ -13,7 +13,7 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 | 3. Driver | Hecha |
 | 4. Agente embebido | Pendiente (falta la prueba con la API real) |
 | 5. MCP de desarrollo, spec y docs | Hecho |
-| 6. CLI, documentación y release | Implementada; falta verificación en plataformas y tag |
+| 6. CLI, documentación y release | Fusionada (#68); falta el tag v0.7.0 |
 
 ## Decisiones tomadas
 

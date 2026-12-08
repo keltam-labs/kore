@@ -84,7 +84,6 @@ android {
 dependencies {
     implementation(project(":apps:main"))
     implementation(libs.kore.navigation)
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.koin.core)
@@ -131,7 +130,9 @@ class KoreApplication : Application() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) intent.dataString?.let(KoreDeepLinks::open)
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            intent.dataString?.let(KoreDeepLinks::open)
+        }
         setContent { App() }
     }
 
@@ -266,7 +267,6 @@ struct KoreIOSApp: App {
                 .onOpenURL { url in
                     MainViewControllerKt.openDeepLink(url: url.absoluteString)
                 }
-
         }
     }
 }
@@ -392,7 +392,6 @@ private struct KotlinView: UIViewControllerRepresentable {
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = Info.plist;
-
                 INFOPLIST_KEY_CFBundleDisplayName = "Notas";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -416,7 +415,6 @@ private struct KotlinView: UIViewControllerRepresentable {
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = Info.plist;
-
                 INFOPLIST_KEY_CFBundleDisplayName = "Notas";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -524,7 +522,6 @@ fun main(args: Array<String>) {
     args.firstOrNull()?.let { url ->
         if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) KoreDeepLinks.open(url)
     }
-
     application {
         Window(onCloseRequest = ::exitApplication, title = "Notas") {
             App()

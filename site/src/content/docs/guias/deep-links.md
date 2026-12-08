@@ -112,7 +112,9 @@ import com.gucodero.kore.navigation.KoreDeepLinks
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) intent.dataString?.let(KoreDeepLinks::open)
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            intent.dataString?.let(KoreDeepLinks::open)
+        }
         setContent { App() }
     }
 
@@ -262,11 +264,13 @@ URL vuelve a `/`.
 `kore init --web` activa `historyApiFallback` en el servidor de desarrollo de JS
 y Wasm. El fallback admite rutas con puntos, como `/notes/release-1.2`, y solo
 reescribe solicitudes de navegación que aceptan HTML. Los recursos como `main.js`
-y los archivos `.wasm` se sirven como archivos.
+y los archivos `.wasm` se sirven como archivos. En desarrollo, abre la app en
+`http://localhost:8080<basePath>`, por ejemplo `http://localhost:8080/` con la base
+predeterminada o `http://localhost:8080/mi-app/` con la subruta del ejemplo.
 
 ### Desplegar en una subruta
 
-Para publicar bajo `/mi-app/`, genera el proyecto así:
+Para desplegar bajo una subruta como `/mi-app/`, usa `--web-base-path` al generar el proyecto:
 
 ```sh
 kore init Notas --package com.ejemplo.notas --web --web-base-path /mi-app/
@@ -274,8 +278,10 @@ kore init Notas --package com.ejemplo.notas --web --web-base-path /mi-app/
 
 Desde Kore 0.7, la plantilla escribe `<base href="/mi-app/">` en los dos
 `index.html` y guarda la ruta en `web.basePath` de `kore.json`. Por defecto usa
-`/`. Con Kore 0.6.x el HTML conserva la carga relativa. Si ya generaste el proyecto,
-actualiza la base en los archivos `index.html` de `jsMain` y `wasmJsMain`.
+`<base href="/">` para que el navegador cargue `main.js` desde la raíz aunque abras
+una ruta profunda. `--web-base-path` requiere Kore 0.7.0 o posterior. Si ya generaste
+el proyecto, actualiza la base en los archivos `index.html` de `jsMain` y `wasmJsMain`
+y ajusta `webpack.config.d/history-api-fallback.js` para servir la app bajo esa base en desarrollo.
 
 Publica los archivos en esa subruta y configura el servidor para servir primero
 los recursos existentes y reescribir las rutas de navegación de la app a

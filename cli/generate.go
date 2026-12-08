@@ -110,6 +110,9 @@ func initProject(o options, cwd string) (generator, error) {
 		return g, err
 	}
 	receiveLinks := supportsDeepLinks(g.cfg.KoreVersion)
+	if o.has("web-base-path") && !receiveLinks {
+		return g, errors.New("--web-base-path requiere Kore 0.7.0 o posterior")
+	}
 	if receiveLinks {
 		g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 		if o.has("link-domains") {
@@ -168,7 +171,7 @@ func initProject(o options, cwd string) (generator, error) {
 		if receiveLinks {
 			m.WebBasePath = *g.cfg.Web.BasePath
 		}
-		g.copy(app+"/webpack.config.d/history-api-fallback.js", "project/history-api-fallback.js", 0644)
+		g.render(app+"/webpack.config.d/history-api-fallback.js", "history-api-fallback", m)
 		for _, target := range []string{"jsMain", "wasmJsMain"} {
 			g.kotlin(app, target, "Main", "web", m)
 			g.render(app+"/src/"+target+"/resources/index.html", "web-index", m)
@@ -328,6 +331,9 @@ func newComponent(o options, cwd string) (generator, error) {
 			for _, name := range strings.Split(o.flags["route-args"], ",") {
 				if !linkParameter.MatchString("{" + name + "}") {
 					return g, fmt.Errorf("argumento de ruta inválido: %q", name)
+				}
+				if slices.Contains(m.RouteArgs, name) {
+					return g, fmt.Errorf("argumento de ruta repetido: %s", name)
 				}
 				m.RouteArgs = append(m.RouteArgs, name)
 			}

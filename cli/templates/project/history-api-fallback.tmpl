@@ -1,0 +1,15 @@
+if (config.devServer) {
+{{if and .WebBasePath (ne .WebBasePath "/")}}    const basePath = {{printf "%q" .WebBasePath}};
+    config.devServer.devMiddleware = { ...config.devServer.devMiddleware, publicPath: basePath };
+    if (Array.isArray(config.devServer.static)) {
+        config.devServer.static = config.devServer.static.map((entry) => ({
+            ...(typeof entry === "string" ? { directory: entry } : entry),
+            publicPath: basePath,
+        }));
+    }
+{{end}}    config.devServer.historyApiFallback = {
+{{if and .WebBasePath (ne .WebBasePath "/")}}        index: basePath + "index.html",
+{{end}}        disableDotRule: true,
+        htmlAcceptHeaders: ["text/html", "application/xhtml+xml"],
+    };
+}

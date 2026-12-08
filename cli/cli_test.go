@@ -144,6 +144,8 @@ func TestInitGolden(t *testing.T) {
 		{"init", []string{"--package", "com.mi_empresa.app"}},
 		{"init-no-shell", []string{"--package", "com.ejemplo.notas", "--no-shell"}},
 		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
+		{"init-web-subruta", []string{"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/"}},
+		{"init-web-legacy", []string{"--package", "com.ejemplo.notas", "--web", "--kore-version", "0.6.3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -195,6 +197,8 @@ func TestInitWebBasePath(t *testing.T) {
 			}
 		})
 	}
+	failCommand(t, tempProject(t), "--web-base-path requiere Kore 0.7.0 o posterior", "init", "Notas",
+		"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/", "--kore-version", "0.6.3")
 	for _, invalid := range []string{"mi-app/", "/mi-app", "//otro.example/"} {
 		failCommand(t, tempProject(t), "web.basePath", "init", "Notas", "--package", "com.ejemplo.notas",
 			"--web", "--web-base-path", invalid)
@@ -240,7 +244,9 @@ func TestDeepLinkVersionCompatibility(t *testing.T) {
 	}{
 		{"0.6.99+build", false},
 		{"0.06.1", false},
-		{"0.7.0-rc1+build", false},
+		{"0.7.0-rc1", true},
+		{"0.7.0-rc1+build", true},
+		{"0.7.0-SNAPSHOT", true},
 		{"0.7.0+build", true},
 		{"0.7.1-rc1", true},
 		{"0.10.0", true},
@@ -338,6 +344,8 @@ func TestScreenDefaultDeepLink(t *testing.T) {
 
 	result := invoke(t, root, "new", "screen", "mi-perfil", "NoteDetail", "--route-args", "id,note-title")
 	golden(t, "screen-default-deep-link", root, result)
+	failCommand(t, root, "argumento de ruta repetido: id", "new", "screen", "mi-perfil", "Otra",
+		"--route-args", "id,note-title,id")
 }
 
 func TestScreenDeepLink(t *testing.T) {

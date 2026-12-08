@@ -13,8 +13,7 @@ fun main(args: Array<String>) {
 {{else}}
 fun main() {
     startKore()
-{{end}}
-    application {
+{{end}}    application {
         Window(onCloseRequest = ::exitApplication, title = {{quote .Project}}) {
             App()
         }

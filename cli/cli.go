@@ -16,6 +16,7 @@ var version = "0.7.0"
 
 const usage = `Uso:
   kore init <nombre> --package <com.ejemplo.app> [--web [--web-base-path <ruta>]] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local] [--link-scheme <esquema>] [--link-domains <dominio,...>]
+    Para desplegar Web en una subruta (como GitHub Pages de proyecto), usa --web-base-path con Kore 0.7.0 o posterior.
   kore new feature <nombre>
   kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón> | --route-args <campo,...>]
     Cada marcador {campo} de --deep-link genera un argumento obligatorio de la ruta.

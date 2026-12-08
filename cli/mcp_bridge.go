@@ -276,6 +276,8 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	timedOut := errors.Is(specCtx.Err(), context.DeadlineExceeded)
 	cancelSpec()
 	switch {
+	case b.ctx.Err() != nil:
+		return
 	case err != nil && timedOut:
 		b.log(fmt.Sprintf("MCP: sesión %s cerrada: no llegó el primer spec en %s", app.ID, bridgeSpecTimeout))
 		return

@@ -14,8 +14,7 @@ struct KoreIOSApp: App {
 {{if .ReceiveLinks}}                .onOpenURL { url in
                     MainViewControllerKt.openDeepLink(url: url.absoluteString)
                 }
-{{end}}
-        }
+{{end}}        }
     }
 }
 

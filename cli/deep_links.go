@@ -7,7 +7,7 @@ import (
 )
 
 func supportsDeepLinks(version string) bool {
-	return supportsKoreMinor(version, "7")
+	return supportsKoreMinor(version, "7", true)
 }
 
 type deepLinksConfig struct {
