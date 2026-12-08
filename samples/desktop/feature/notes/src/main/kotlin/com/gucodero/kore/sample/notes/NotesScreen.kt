@@ -122,7 +122,7 @@ private fun NotesContent(viewModel: @Composable () -> NotesViewModel): Unit = St
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = { execUiIntent(NotesUiIntent.Add) }, enabled = state.draft.isNotBlank()) { Text("Agregar") }
+                Button(onClick = { execUiIntent(NotesUiIntent.Add(state.draft)) }, enabled = state.draft.isNotBlank()) { Text("Agregar") }
             }
             OutlinedTextField(
                 value = state.filter,

@@ -15,7 +15,7 @@ La 0.8.0 incorpora dictado y modo voz en `kore-speech`, y una interfaz de conver
 | 4. ViewModel del chat | Hecha (#75) |
 | 5. Componentes y burbuja | Hecha (#76) |
 | 6. Voz en el chat | Hecha (#77) |
-| 7. Muestra y documentación | En curso |
+| 7. Muestra y documentación | Hecha (#78) |
 
 ## Decisiones tomadas
 
@@ -238,7 +238,7 @@ fase incluye sus pruebas específicas, además del build.
 - **Hecho cuando.** Se puede conversar por voz sin perder el control manual ni
   ejecutar mutaciones pendientes de confirmación.
 
-### 7. Muestra y documentación · En curso
+### 7. Muestra y documentación · Hecha (#78)
 
 - **Entregable.** Muestra Desktop con burbuja sobre Notas y ejemplos de uso directo,
   estilo propio y solo ViewModel. `NotesUiState` y `Note` pasan a `@Serializable`.

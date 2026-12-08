@@ -40,12 +40,12 @@ Ejecuta la muestra con JDK 21. Abre «Chat» sobre Notas. La app elige su client
 Sin `ANTHROPIC_API_KEY`, el cliente falso responde a estos mensajes:
 
 - «Consulta las notas» lee la pantalla con `kore_screen`.
-- «Añade: Compras» pide confirmar el cambio de borrador y luego el guardado.
-- «Limpia las notas» pide confirmar el borrado de cada nota.
+- «Añade: Compras» pide una sola confirmación y muestra el texto que se guardará.
+- «Limpia las notas» pide confirmar el borrado de cada nota y muestra su identificador y texto.
 
-Aprueba las dos solicitudes de una nota y comprueba que aparece en la lista. Repite con otro texto
-y rechaza una solicitud. La segunda nota no debe aparecer. Si rechazas el guardado, el borrador
-sigue editable. Usa `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run` para forzar
+Aprueba el guardado de una nota y comprueba que aparece en la lista. Repite con otro texto
+y rechaza el guardado. La segunda nota debe quedar fuera de la lista. Puedes guardar notas de
+varias líneas. Usa `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run` para forzar
 el modo sin red. Con la variable definida en el entorno, la misma tarea usa el cliente real de
 `kore-agent`. El servidor de Notas es simulado en ambos casos.
 

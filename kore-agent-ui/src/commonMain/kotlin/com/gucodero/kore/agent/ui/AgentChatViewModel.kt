@@ -29,6 +29,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Conserva la sesión del agente en el ámbito del propietario que monta el chat.
@@ -291,7 +293,19 @@ public class AgentChatViewModel(
         val wait = ApprovalWait(id, CompletableDeferred())
         approval = wait
         project(session, session.messages.value)
-        setUiState { copy(pendingApproval = AgentChatApproval(id, call, description)) }
+        val approvalDescription = when (call.name) {
+            "kore_dispatch", "kore_navigate" -> buildString {
+                append(description)
+                if (call.name == "kore_navigate") {
+                    (call.input["type"] as? JsonPrimitive)?.let { append(" · ").append(it.content) }
+                }
+                (call.input["json"] as? JsonObject)?.forEach { (field, value) ->
+                    append(" · ").append(field).append(": ").append(value)
+                }
+            }
+            else -> description
+        }
+        setUiState { copy(pendingApproval = AgentChatApproval(id, call, approvalDescription)) }
         return try {
             wait.result.await()
         } finally {

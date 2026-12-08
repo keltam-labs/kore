@@ -149,12 +149,12 @@ class NotesViewModelTest {
         awaitIdle(viewModel)
         viewModel.execUiIntent(NotesUiIntent.UpdateDraft(" Regar las plantas "))
 
-        viewModel.execUiIntent(NotesUiIntent.Add)
+        viewModel.execUiIntent(NotesUiIntent.Add(viewModel.uiState.draft))
         awaitIdle(viewModel)
 
-        assertEquals(Note(3, "Regar las plantas"), (viewModel.uiState.notes as ResourceState.Success).data.last())
+        assertEquals(Note(3, " Regar las plantas "), (viewModel.uiState.notes as ResourceState.Success).data.last())
         assertEquals("", viewModel.uiState.draft)
-        assertEquals(NotesUiSubstate.NoteAdded("Regar las plantas"), viewModel.getUiSubstate<NotesUiSubstate.NoteAdded>())
+        assertEquals(NotesUiSubstate.NoteAdded(" Regar las plantas "), viewModel.getUiSubstate<NotesUiSubstate.NoteAdded>())
     }
 
     @Test
@@ -164,7 +164,7 @@ class NotesViewModelTest {
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         awaitIdle(viewModel)
         viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Regar las plantas"))
-        viewModel.execUiIntent(NotesUiIntent.Add)
+        viewModel.execUiIntent(NotesUiIntent.Add(viewModel.uiState.draft))
         advanceTimeBy(500.milliseconds)
 
         viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Pasear al perro"))
@@ -183,7 +183,7 @@ class NotesViewModelTest {
         awaitIdle(viewModel)
 
         viewModel.execUiIntent(NotesUiIntent.UpdateDraft(draft))
-        viewModel.execUiIntent(NotesUiIntent.Add)
+        viewModel.execUiIntent(NotesUiIntent.Add(viewModel.uiState.draft))
         awaitIdle(viewModel)
 
         assertEquals(ErrorNotice("Ya hay una nota «comprar PAN»"), viewModel.getUiSubstate<ErrorNotice>())

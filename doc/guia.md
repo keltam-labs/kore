@@ -138,7 +138,7 @@ private fun NotesBody(viewModel: @Composable () -> NotesViewModel) = Stateful(ha
         )
     }
 
-    NotesContent(state, loading, onAdd = { execUiIntent(NotesUiIntent.Add) })
+    NotesContent(state, loading, onAdd = { execUiIntent(NotesUiIntent.Add(state.draft)) })
 }
 ```
 

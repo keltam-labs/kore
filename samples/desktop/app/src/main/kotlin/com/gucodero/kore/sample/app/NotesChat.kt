@@ -1,10 +1,12 @@
 package com.gucodero.kore.sample.app
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -16,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.ui.AgentChat
@@ -34,7 +37,7 @@ internal fun NotesChat(config: AgentChatConfig) = AgentChat(config = config)
 
 /** Los componentes de Kore con los colores y la cabecera de la app. */
 @Composable
-internal fun StyledNotesChat(model: AgentChatViewModel = agentChatViewModel(rememberAgentChatOwner())) {
+internal fun BoxScope.StyledNotesChat(model: AgentChatViewModel = agentChatViewModel(rememberAgentChatOwner())) {
     val state by model.uiStateFlow.collectAsState()
     DisposableEffect(model) {
         onDispose { model.execUiIntent(AgentChatUiIntent.StopListening) }
@@ -43,7 +46,7 @@ internal fun StyledNotesChat(model: AgentChatViewModel = agentChatViewModel(reme
     AgentChatScaffold(
         state = state,
         onIntent = model::execUiIntent,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.align(Alignment.CenterEnd).widthIn(max = 360.dp).fillMaxSize(),
         style = AgentChatStyle.system().copy(
             accent = colors.primary,
             onAccent = colors.onPrimary,
@@ -56,9 +59,9 @@ internal fun StyledNotesChat(model: AgentChatViewModel = agentChatViewModel(reme
 
 /** Una interfaz de texto con componentes propios y la sesión de Kore. */
 @Composable
-internal fun CustomNotesChat(model: AgentChatViewModel = agentChatViewModel(rememberAgentChatOwner())) {
+internal fun BoxScope.CustomNotesChat(model: AgentChatViewModel = agentChatViewModel(rememberAgentChatOwner())) {
     val state by model.uiStateFlow.collectAsState()
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.align(Alignment.CenterEnd).widthIn(max = 360.dp).fillMaxSize()) {
         Column(Modifier.padding(16.dp)) {
             Text("Asistente de Notas", style = MaterialTheme.typography.titleLarge)
             LazyColumn(Modifier.weight(1f)) {

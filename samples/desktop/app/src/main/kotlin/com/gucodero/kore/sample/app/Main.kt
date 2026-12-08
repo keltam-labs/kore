@@ -29,14 +29,16 @@ internal fun notesChatModule(llm: LlmClient, config: AgentChatConfig) = module {
 private fun runNotesApp(llm: LlmClient, voiceEnabled: Boolean, args: Array<String>) {
     val config = AgentChatConfig(
         systemPrompt = "Ayuda al usuario a consultar, añadir y borrar notas. " +
-            "Consulta kore_screen para ver el estado y los intents. Para añadir, cambia el borrador y luego guárdalo. " +
+            "Consulta kore_screen para ver el estado y los intents. " +
+            "Para añadir, envía el texto que se guardará en Add. " +
+            "Para borrar, pasa la nota consultada con su id y texto a ConfirmDelete. " +
             "Respeta las denegaciones y detente si el usuario rechaza una operación.",
         voiceEnabled = voiceEnabled,
         voiceLanguageTag = "es-PE",
     )
     startKore { modules(serverModule(FakeServer()), notesChatModule(llm, config)) }
     try {
-        application {
+        application(exitProcessOnExit = false) {
             Window(
                 onCloseRequest = ::exitApplication,
                 title = "Notas · Kore",

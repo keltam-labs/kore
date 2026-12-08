@@ -9,6 +9,7 @@ import com.gucodero.kore.agent.LlmStopReason
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -17,6 +18,8 @@ import kotlinx.serialization.json.put
 
 /** Simula los turnos sin red a partir del historial y las respuestas del driver. */
 internal class FakeNotesLlm : LlmClient {
+    private val addCommand = Regex("""Añade(?:\s*:\s*|\s+)([\s\S]+)""", RegexOption.IGNORE_CASE)
+
     override suspend fun complete(request: LlmRequest): LlmResponse {
         val messages = request.messages
         val start = messages.indexOfLast { message ->
@@ -24,11 +27,10 @@ internal class FakeNotesLlm : LlmClient {
         }
         val turn = messages.drop(start.coerceAtLeast(0)).flatMap { it.content }
         val prompt = turn.filterIsInstance<LlmBlock.Text>().first().text.trim()
-        val add = prompt.substringAfter(':', "").trim().takeIf {
-            prompt.substringBefore(':').equals("Añade", ignoreCase = true) && it.length in 1..500
-        }
-        val clear = prompt.equals("Limpia las notas", ignoreCase = true)
-        val query = prompt.equals("Consulta las notas", ignoreCase = true)
+        val command = prompt.trimEnd { it.isWhitespace() || it in ".!?…;:," }
+        val add = addCommand.matchEntire(command)?.groupValues?.get(1)?.trim()?.takeIf { it.length in 1..500 }
+        val clear = command.equals("Limpia las notas", ignoreCase = true)
+        val query = command.equals("Consulta las notas", ignoreCase = true)
         if (!query && !clear && add == null) {
             return answer("Prueba «Consulta las notas», «Añade: Compras» o «Limpia las notas».")
         }
@@ -60,12 +62,16 @@ internal class FakeNotesLlm : LlmClient {
                 dispatch("delete-$index", "ConfirmDelete", screen, buildJsonObject { put("note", note) })
             }.toTypedArray())
             clear -> answer(deleteSummary(data, results.drop(1)))
-            results.size == 1 -> tools(dispatch("draft", "update-draft", screen, buildJsonObject { put("text", add) }))
-            results.size == 2 -> tools(dispatch("add", "Add", screen))
+            results.size == 1 -> tools(dispatch("add", "Add", screen, buildJsonObject { put("text", add) }))
             else -> {
                 val state = Json.parseToJsonElement(results.last().content).jsonObject["state"] as? JsonObject
                 val saved = (state?.get("notes") as? JsonObject)?.get("data") as? JsonArray
-                if (saved.orEmpty().size > data.size) answer("Nota añadida: $add")
+                val previousIds = data.map { it.jsonObject.getValue("id") }.toSet()
+                val added = saved.orEmpty().any {
+                    val note = it.jsonObject
+                    note.getValue("id") !in previousIds && note["text"] == JsonPrimitive(add)
+                }
+                if (added) answer("Nota añadida: $add")
                 else answer("La nota no se añadió. Revisa el aviso de Notas.")
             }
         }
@@ -85,11 +91,11 @@ internal class FakeNotesLlm : LlmClient {
         }.joinToString("\n\n")
     }
 
-    private fun dispatch(id: String, intent: String, screen: JsonObject, args: JsonObject = JsonObject(emptyMap())) =
+    private fun dispatch(id: String, intent: String, screen: JsonObject, args: JsonObject) =
         LlmBlock.ToolUse(id, "kore_dispatch", buildJsonObject {
             put("host", screen.getValue("host"))
             put("screen", screen.getValue("screen"))
-            put("type", if (intent == "update-draft") intent else "com.gucodero.kore.sample.notes.NotesUiIntent.$intent")
+            put("type", "com.gucodero.kore.sample.notes.NotesUiIntent.$intent")
             put("json", args)
         })
 

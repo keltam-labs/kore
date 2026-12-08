@@ -1,5 +1,6 @@
 package com.gucodero.kore.sample.app
 
+import com.gucodero.kore.sample.notes.domain.Note
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -12,12 +13,13 @@ import io.ktor.http.content.TextContent
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 
 /**
  * Los dos servidores de la app, de mentira: un `MockEngine` de Ktor que responde en memoria, con una demora para que
- * se vea la carga. `notas.example` guarda las notas (una línea `id|texto` cada una) y `estado.example` dice cuántas
- * hay y las reinicia.
+ * se vea la carga. `notas.example` guarda las notas y las devuelve en JSON. `estado.example` dice cuántas hay
+ * y las reinicia.
  */
 internal class FakeServer(
     private val latency: Duration = 400.milliseconds,
@@ -25,7 +27,7 @@ internal class FakeServer(
     private val beforeReset: suspend () -> Unit = {},
 ) {
     private val initial = listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")
-    private var notes = mutableListOf<Pair<Int, String>>()
+    private var notes = mutableListOf<Note>()
     private var nextId = 1
 
     init {
@@ -38,7 +40,7 @@ internal class FakeServer(
     }
 
     private fun reset() {
-        notes = initial.mapIndexed { index, text -> index + 1 to text }.toMutableList()
+        notes = initial.mapIndexed { index, text -> Note(index + 1, text) }.toMutableList()
         nextId = notes.size + 1
     }
 
@@ -48,16 +50,16 @@ internal class FakeServer(
             "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
                 respond("Error de prueba", HttpStatusCode.InternalServerError)
             } else {
-                respond(notes.joinToString("\n") { (id, text) -> "$id|$text" })
+                respond(Json.encodeToString(notes))
             }
             "notas.example" to HttpMethod.Post -> {
                 val text = (request.body as TextContent).text
-                val note = nextId++ to text
+                val note = Note(nextId++, text)
                 notes += note
-                respond("${note.first}|${note.second}", HttpStatusCode.Created)
+                respond(Json.encodeToString(note), HttpStatusCode.Created)
             }
             "notas.example" to HttpMethod.Delete -> {
-                notes.removeAll { it.first == path.substringAfter('/').toInt() }
+                notes.removeAll { it.id == path.substringAfter('/').toInt() }
                 respond("", HttpStatusCode.NoContent)
             }
             "estado.example" to HttpMethod.Get -> respond("Servidor de prueba · ${notes.size} notas")

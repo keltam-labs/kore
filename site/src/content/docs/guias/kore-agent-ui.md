@@ -31,10 +31,11 @@ y del driver. Si también cargas `koreModules`, usa
 
 ## Montar el chat
 
-Dentro de un contenedor acotado, dibuja el chat junto a `KoreNavHost`, bajo un propietario de
-ViewModel que viva fuera de las entradas de navegación. Así la sesión se conserva cuando
-cambia el destino. El chat se monta como un composable y queda fuera del catálogo de pantallas
-del driver.
+Dentro de un contenedor acotado, dibuja el chat junto a `KoreNavHost`, fuera de las entradas de
+navegación. Así la sesión se conserva cuando cambia el destino. El chat se monta como un composable
+y queda fuera del catálogo de pantallas del driver.
+
+Con `LocalViewModelStoreOwner`, el chat vive hasta que se limpie el store de ese dueño. Sin dueño externo, vive hasta que sale de la composición.
 
 ```kotlin
 Box(Modifier.fillMaxSize()) {
@@ -81,7 +82,9 @@ Los ejemplos de los tres usos se compilan en la
 ## Confirmar herramientas
 
 La política predeterminada permite `kore_screen`, `kore_history` y `kore_spec`.
-El despacho, la navegación y las demás herramientas esperan confirmación. Puedes ajustar
+El despacho, la navegación y las demás herramientas esperan confirmación. La tarjeta muestra
+la descripción del intent y sus argumentos, o la ruta de destino y sus argumentos.
+La UI propia puede mostrar el mismo texto con `AgentChatApproval.description`. Puedes ajustar
 `AgentChatApprovalPolicy` desde la app. El driver sigue aplicando sus exclusiones, filtros
 y validación de la pantalla activa.
 

@@ -1,8 +1,13 @@
 package com.gucodero.kore.sample.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -12,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -135,7 +142,7 @@ class AppTest {
 
         bridgeViewModel.dispatch(typeOf("UpdateDraft"), """{"text":"Nota vía spec"}""")
         awaitText("Nota vía spec")
-        bridgeViewModel.dispatch(typeOf("Add"), "{}")
+        bridgeViewModel.dispatch(typeOf("Add"), """{"text":"Nota vía spec"}""")
         awaitText("Nota agregada: Nota vía spec")
 
         bridgeViewModel.dispatch("desconocido", "{}")
@@ -179,9 +186,36 @@ class AppTest {
         val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
         assertNull(edit.error)
         awaitText("Nota vía driver")
-        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{},"screen":${screen.getValue("screen")}}""").jsonObject
+        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue("screen")}}""").jsonObject
         assertNull(added["error"])
         awaitText("Nota agregada: Nota vía driver")
+    }
+
+    @Test
+    fun `el chat con estilo permite pulsar una nota fuera del panel`() =
+        assertNotesClickableWithChat(custom = false)
+
+    @Test
+    fun `el chat personalizado permite pulsar una nota fuera del panel`() =
+        assertNotesClickableWithChat(custom = true)
+
+    private fun assertNotesClickableWithChat(custom: Boolean) = runComposeUiTest {
+        startApp()
+        setContent {
+            Box(Modifier.size(720.dp, 640.dp)) {
+                App {
+                    if (custom) CustomNotesChat() else StyledNotesChat()
+                }
+            }
+        }
+        awaitText("Asistente de Notas")
+        awaitText("Comprar pan")
+
+        // Toca el texto dentro de la tarjeta, en la parte que queda a la izquierda del panel.
+        onNodeWithText("Comprar pan", useUnmergedTree = true).performTouchInput {
+            click(Offset(5f, center.y))
+        }
+        awaitText("Nota 1")
     }
 
     @Test
@@ -197,20 +231,24 @@ class AppTest {
         }
         awaitText("Comprar pan")
 
-        sendChat("Consulta las notas")
+        sendChat("Consulta las notas.")
         awaitText("3 notas")
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
-        sendChat("Añade: Compras")
-        decideAndAwaitNextApproval(chat, "Aprobar")
+        sendChat("añade compras")
+        awaitText("Añade una nota · text: \"compras\"")
+        val draft = koin.get<KoreDriver>().dispatch("update-draft", """{"text":"Otro borrador"}""")
+        assertNull(draft.error)
         onNodeWithText("Aprobar").performClick()
-        awaitText("Nota añadida: Compras")
+        awaitText("Nota añadida: compras")
+        assertTrue(koin.get<NotesRepository>().notes().any { it.text == "compras" })
+        assertTrue(koin.get<NotesRepository>().notes().none { it.text == "Otro borrador" })
         assertTrue(notesResource().getValue("data").jsonArray.any {
-            it.jsonObject["text"] == JsonPrimitive("Compras")
+            it.jsonObject["text"] == JsonPrimitive("compras")
         })
 
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
         sendChat("Añade: Rechazada")
-        decideAndAwaitNextApproval(chat, "Aprobar")
+        awaitText("Aprobar")
         onNodeWithText("Rechazar").performClick()
         awaitText("Una operación quedó sin completar.")
         assertTrue(notesResource().getValue("data").jsonArray.none {
@@ -232,9 +270,17 @@ class AppTest {
         awaitText("Comprar pan")
 
         sendChat("Limpia las notas")
-        decideAndAwaitNextApproval(chat, "Aprobar")
-        decideAndAwaitNextApproval(chat, "Rechazar")
-        onNodeWithText("Aprobar").performClick()
+        for (text in listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")) {
+            awaitText("Aprobar")
+            val approval = runOnUiThread { assertNotNull(chat.uiState.pendingApproval) }
+            val note = approval.call.input.getValue("json").jsonObject.getValue("note").jsonObject
+            assertEquals(JsonPrimitive(text), note["text"])
+            assertEquals("Borra la nota confirmada · note: $note", approval.description)
+            awaitText(approval.description)
+            val decision = if (approval.description.contains("Llamar a Ana")) "Rechazar" else "Aprobar"
+            if (text == "Pagar la luz") onNodeWithText(decision).performClick()
+            else decideAndAwaitNextApproval(chat, decision)
+        }
         awaitText("Borrada: Pagar la luz")
 
         val reply = runOnUiThread {
@@ -248,6 +294,26 @@ class AppTest {
             listOf("Llamar a Ana"),
             notesResource().getValue("data").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content },
         )
+    }
+
+    @Test
+    fun `el chat conserva una nota multilínea al guardarla y volver a cargarla`() = runComposeUiTest {
+        startApp()
+        setContent { App { StyledNotesChat() } }
+        awaitText("Comprar pan")
+
+        val text = "Primera línea | detalle\nSegunda línea"
+        sendChat("Añade: $text")
+        awaitText("Aprobar")
+        onNodeWithText("Aprobar").performClick()
+        // La respuesta pasa por Markdown y reparte las líneas en nodos distintos: el contenido exacto lo comprueba el repositorio.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("Nota añadida: Primera línea", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val stored = koin.get<NotesRepository>().notes()
+        assertEquals(4, stored.size)
+        assertEquals(text, stored.single { it.id == 4 }.text)
     }
 
     @Test
