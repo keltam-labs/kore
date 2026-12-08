@@ -153,7 +153,7 @@ class KorePluginTest {
             withKoreBuild = true,
         )
         fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
-        fixture.resolve("kore.json").writeText("""{"mcp":{"port":40731}}""")
+        fixture.resolve("kore.json").writeText("""{"basePackage":"com.ejemplo.config","mcp":{"port":40731}}""")
         val home = fixture.resolve("test-home").apply { mkdir() }
         val token = "ab".repeat(32)
         val tokenDir = home.resolve(".kore/mcp")
@@ -190,7 +190,10 @@ class KorePluginTest {
         assertContains(debug, "package `com`.`ejemplo`.`android`")
         assertContains(debugStart, "package `com`.`ejemplo`.`android`")
         assertContains(debugStart, "startKoreBridge(")
-        assertTrue(token in debug && "40731" in debug)
+        val projectId = mcpProjectId(fixture, "com.ejemplo.config")
+        val key = mcpProjectKey(token, projectId)
+        assertContains(debug, """40731, "$projectId", "$key",""")
+        assertFalse(token in debug)
         assertFalse(token in enabled.output)
         assertFalse(generated.resolve("start/kotlin").walkTopDown().filter(File::isFile).any {
             val source = it.readText()
@@ -251,7 +254,7 @@ class KorePluginTest {
     }
 
     @Test
-    fun `build Web ejecuta la distribucion indirecta con MCP activo`() {
+    fun `MCP omite las distribuciones indirectas de build assemble y releaseAll`() {
         val fixture = androidFixture(
             """
             plugins {
@@ -268,7 +271,21 @@ class KorePluginTest {
                 js { browser(); binaries.executable() }
             }
             kore { app(); packageName.set("com.ejemplo.web") }
+            tasks.register("packageDmg") {
+                doLast { error("packageDmg no debe ejecutar sus acciones") }
+            }
+            tasks.named("jsBrowserDistribution") {
+                doFirst { error("jsBrowserDistribution no debe ejecutar sus acciones") }
+            }
             tasks.named("build") { dependsOn("jsBrowserDistribution") }
+            tasks.named("assemble") {
+                dependsOn("jsBrowserDistribution")
+                doLast { println("assemble completado") }
+            }
+            tasks.register("releaseAll") {
+                dependsOn("jsBrowserDistribution", "packageDmg")
+                doLast { println("releaseAll completado") }
+            }
             """,
             withKoreBuild = true,
         )
@@ -278,10 +295,16 @@ class KorePluginTest {
         }
         val home = fixture.resolve("test-home").apply { mkdir() }
         val result = runner(
-            fixture, ":consumer:build", "-Pkore.mcp=true", "-Pkore.ios=false", "-Duser.home=${home.absolutePath}",
+            fixture, ":consumer:build", ":consumer:assemble", ":consumer:releaseAll",
+            "-Pkore.mcp=true", "-Pkore.ios=false", "-Duser.home=${home.absolutePath}",
         ).build()
-        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:jsBrowserDistribution")?.outcome)
-        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:build")?.outcome)
+        for (name in listOf("jsBrowserDistribution", "packageDmg")) {
+            assertEquals(TaskOutcome.SKIPPED, result.task(":consumer:$name")?.outcome)
+            assertContains(result.output, "Kore (:consumer:$name): se omite la distribución con kore.mcp activo.")
+        }
+        for (name in listOf("build", "assemble", "releaseAll")) {
+            assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:$name")?.outcome)
+        }
     }
 
     @Test

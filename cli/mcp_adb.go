@@ -13,14 +13,17 @@ import (
 	"time"
 )
 
-func findADB(root string) string {
+func findADB(root string, log func(string)) string {
 	if adb, err := exec.LookPath("adb"); err == nil {
 		return adb
 	}
-	return findSDKADB(os.Getenv("ANDROID_HOME"), os.Getenv("ANDROID_SDK_ROOT"), localSDKDir(root))
+	if adb := findSDKADB(os.Getenv("ANDROID_HOME"), os.Getenv("ANDROID_SDK_ROOT")); adb != "" {
+		return adb
+	}
+	return findSDKADB(localSDKDir(root, log))
 }
 
-func localSDKDir(root string) string {
+func localSDKDir(root string, log func(string)) string {
 	file, err := os.Open(filepath.Join(root, "local.properties"))
 	if err != nil {
 		return ""
@@ -33,7 +36,8 @@ func localSDKDir(root string) string {
 		if ok && strings.TrimSpace(key) == "sdk.dir" {
 			dir := strings.NewReplacer(`\\`, `\`, `\:`, ":", `\ `, " ").Replace(strings.TrimSpace(value))
 			if dir != "" && !filepath.IsAbs(dir) {
-				return filepath.Join(root, dir)
+				log("MCP: se ignora sdk.dir en local.properties porque la ruta debe ser absoluta.")
+				return ""
 			}
 			return dir
 		}
@@ -109,7 +113,7 @@ func reverseADB(ctx context.Context, address string, mapped map[string]bool, run
 }
 
 func startADBReverse(ctx context.Context, root string, port int, log func(string)) {
-	adb := findADB(root)
+	adb := findADB(root, log)
 	if adb == "" {
 		log("MCP: adb no está disponible para configurar la conexión Android.")
 		return

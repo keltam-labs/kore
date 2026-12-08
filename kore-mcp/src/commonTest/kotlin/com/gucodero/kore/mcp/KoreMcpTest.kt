@@ -56,9 +56,9 @@ class KoreMcpTest {
     @Test
     fun versionedHelloAndNavigationRoundTrip() {
         val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, nonce = "ab".repeat(32),
-            name = "demo", platform = "desktop", version = "1")
+            project = "0123456789abcdef0123456789abcdef", name = "demo", platform = "desktop", version = "1")
         val encoded = bridgeJson.encodeToString(hello)
-        assertTrue("\"protocol\":2" in encoded)
+        assertTrue("\"protocol\":3" in encoded)
         assertFalse("\"token\"" in encoded)
         assertEquals(hello, bridgeJson.decodeFromString<BridgeMessage>(encoded))
 
@@ -71,36 +71,43 @@ class KoreMcpTest {
 
     @Test
     fun mutualHandshakeRejectsInvalidAndReplayedCliProofs() = runTest {
-        val token = "ab".repeat(32)
+        val project = "0123456789abcdef0123456789abcdef"
+        val key = "70865f3cef00e07c7a82c5f27b578b1ec8d4c9089391ab077c2bb2e1d270c229".hexToByteArray()
         val nonceCli = "01".repeat(32)
         val challenge = BridgeMessage(type = "challenge", protocol = BridgeProtocol, nonce = nonceCli)
-        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol)
+        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, project = project)
         assertEquals(
-            "faae2b61e7634548f44c185113a0116df65faab45f3796076393adadb369cd11",
-            bridgeProof(token, "app|$nonceCli|${"02".repeat(32)}"),
+            "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541",
+            bridgeProof(key, "app|$nonceCli|${"02".repeat(32)}"),
         )
 
         var previousReply: BridgeMessage? = null
         var lastNonce = ""
         suspend fun handshake(response: suspend (String) -> BridgeMessage) {
             var sent: BridgeMessage? = null
-            authenticateBridge(token, hello, receive = {
+            authenticateBridge(key, hello, receive = {
                 val outgoing = sent
                 if (outgoing == null) challenge else response(checkNotNull(outgoing.nonce))
             }, send = { outgoing ->
                 val nonce = checkNotNull(outgoing.nonce)
                 assertNotEquals(lastNonce, nonce)
                 lastNonce = nonce
-                assertEquals(bridgeProof(token, "app|$nonceCli|$nonce"), outgoing.proof)
-                assertFalse(token in bridgeJson.encodeToString(outgoing))
+                assertEquals(bridgeProof(key, "app|$nonceCli|$nonce"), outgoing.proof)
+                assertEquals(project, outgoing.project)
+                assertFalse(key.toHexString() in bridgeJson.encodeToString(outgoing))
                 sent = outgoing
             })
         }
 
         handshake { nonce ->
             BridgeMessage(type = "hello_ok", protocol = BridgeProtocol, id = "app-1",
-                proof = bridgeProof(token, "cli|$nonce|$nonceCli")).also { previousReply = it }
+                proof = bridgeProof(key, "cli|$nonce|$nonceCli")).also { previousReply = it }
         }
+        val rejected = assertFailsWith<IllegalStateException> {
+            handshake { BridgeMessage(type = "hello_error", protocol = BridgeProtocol,
+                error = BridgeError("wrong_project", "la app pertenece a otro proyecto")) }
+        }
+        assertEquals("la CLI está conectada a otro proyecto", bridgeFailureReason(rejected))
         assertFailsWith<IllegalStateException> {
             handshake { checkNotNull(previousReply).copy(proof = "00".repeat(32)) }
         }

@@ -28,9 +28,12 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.HexFormat
 import java.util.Properties
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 internal fun Project.mcpEnabled(): Boolean {
     val local = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText
@@ -44,16 +47,33 @@ internal fun Project.mcpEnabled(): Boolean {
     }
 }
 
-internal fun Project.mcpPort(): Int {
+private fun Project.mcpConfiguration(): Map<*, *> {
     val configuration = providers.fileContents(rootProject.layout.projectDirectory.file("kore.json")).asText.orNull
-        ?: return 37941
-    val root = JsonSlurper().parseText(configuration) as? Map<*, *>
+        ?: return emptyMap<String, Any>()
+    return JsonSlurper().parseText(configuration) as? Map<*, *>
         ?: throw GradleException("kore.json debe contener un objeto.")
-    val mcp = root["mcp"] ?: return 37941
+}
+
+private fun mcpPort(configuration: Map<*, *>): Int {
+    val mcp = configuration["mcp"] ?: return 37941
     if (mcp !is Map<*, *>) throw GradleException("kore.json: mcp debe ser un objeto.")
     if ("port" !in mcp) return 37941
     return (mcp["port"] as? Int)?.takeIf { it in 1..65535 }
         ?: throw GradleException("kore.json: mcp.port debe ser un entero entre 1 y 65535.")
+}
+
+internal fun mcpProjectId(root: File, basePackage: String): String {
+    val canonical = root.toPath().toRealPath().toString()
+    val path = if (File.separatorChar == '\\') canonical.replace('\\', '/').lowercase() else canonical
+    val digest = MessageDigest.getInstance("SHA-256").digest("$path\u0000$basePackage".toByteArray())
+    return HexFormat.of().formatHex(digest, 0, 16)
+}
+
+internal fun mcpProjectKey(token: String, projectId: String): String {
+    val algorithm = "HmacSHA256"
+    val mac = Mac.getInstance(algorithm)
+    mac.init(SecretKeySpec(token.toByteArray(), algorithm))
+    return HexFormat.of().formatHex(mac.doFinal("kore-mcp|$projectId".toByteArray()))
 }
 
 internal fun Project.mcpToken(): File {
@@ -92,11 +112,12 @@ internal fun Project.mcpToken(): File {
     return token.toFile()
 }
 
-@DisableCachingByDefault(because = "Las fuentes de desarrollo pueden contener el token local")
+@DisableCachingByDefault(because = "Las fuentes de desarrollo pueden contener la clave MCP del proyecto")
 abstract class GenerateKoreMcp : DefaultTask() {
     @get:Input abstract val packageName: Property<String>
     @get:Input abstract val appName: Property<String>
     @get:Input abstract val appVersion: Property<String>
+    @get:Input abstract val projectId: Property<String>
     @get:Input abstract val port: Property<Int>
     @get:Input abstract val hasJvm: Property<Boolean>
     @get:Input abstract val actual: Property<Boolean>
@@ -117,10 +138,12 @@ abstract class GenerateKoreMcp : DefaultTask() {
             require(token.length >= 64 && token.length % 2 == 0 && token.all { it in "0123456789abcdefABCDEF" }) {
                 "El token MCP debe contener al menos 32 bytes en hexadecimal."
             }
+            val project = projectId.get()
+            val key = mcpProjectKey(token, project)
             val name = kotlinString(appName.get())
             val version = kotlinString(appVersion.get())
             """
-            com.gucodero.kore.mcp.startKoreMcp(koin, $name, $version, ${port.get()}, "$token", ${hasJvm.get()})
+            com.gucodero.kore.mcp.startKoreMcp(koin, $name, $version, ${port.get()}, "$project", "$key", ${hasJvm.get()})
             Unit
             """.trimIndent()
         }
@@ -149,7 +172,11 @@ internal fun Project.registerMcpSource(
     enabled: Boolean,
 ): TaskProvider<GenerateKoreMcp> {
     val token = if (enabled) mcpToken() else null
-    val port = if (enabled) mcpPort() else 37941
+    val configuration = if (enabled) mcpConfiguration() else emptyMap<String, Any>()
+    val port = mcpPort(configuration)
+    val projectId = if (enabled) {
+        mcpProjectId(rootProject.projectDir, (configuration["basePackage"] as? String).orEmpty())
+    } else ""
     val appVersion = version.toString().takeUnless { it == "unspecified" } ?: artifactVersion
     val appName = rootProject.name
     val output = layout.buildDirectory.dir("generated/kore/mcp/$suffix")
@@ -157,6 +184,7 @@ internal fun Project.registerMcpSource(
         it.packageName.set(packageName)
         it.appName.set(appName)
         it.appVersion.set(appVersion)
+        it.projectId.set(projectId)
         it.port.set(port)
         it.hasJvm.set(hasJvm)
         it.actual.set(actual)
@@ -226,6 +254,14 @@ internal fun Project.guardMcpDistribution(blocked: (String) -> Boolean = ::isMcp
             else -> path == invocationPath || path.startsWith("$prefix:")
         }
         if (applies) throw GradleException("Kore ($path): desactiva kore.mcp para empaquetar ($name).")
+    }
+    tasks.configureEach { task ->
+        if (blocked(task.name)) {
+            task.onlyIf("kore.mcp debe estar desactivado para distribuir") { candidate ->
+                candidate.logger.warn("Kore (${candidate.path}): se omite la distribución con kore.mcp activo.")
+                false
+            }
+        }
     }
 }
 

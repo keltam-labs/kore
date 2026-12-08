@@ -34,6 +34,10 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	projectID, err := bridgeProjectID(root, project.BasePackage)
+	if err != nil {
+		return fmt.Errorf("no se pudo identificar el proyecto MCP: %w", err)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -53,7 +57,7 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 	logMessage := func(message string) { logger.Println(message) }
 	build, task := projectSpecPaths(root, project)
 	bridge := &appBridge{
-		ctx: ctx, token: token, root: root, build: build, timeout: 35 * time.Second,
+		ctx: ctx, projectID: projectID, key: bridgeProjectKey(token, projectID), root: root, build: build, timeout: 35 * time.Second,
 		apps: make(map[string]*bridgeApp), log: logMessage,
 	}
 	server := newKoreMCP(bridge, task)

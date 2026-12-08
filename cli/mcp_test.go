@@ -3,6 +3,7 @@ package kore
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -23,8 +25,12 @@ import (
 func testBridge(t *testing.T) *appBridge {
 	t.Helper()
 	root := t.TempDir()
+	projectID, err := bridgeProjectID(root, "com.ejemplo.app")
+	if err != nil {
+		t.Fatal(err)
+	}
 	return &appBridge{ctx: t.Context(), root: root, build: filepath.Join(root, "build", "kore"),
-		token: strings.Repeat("ab", 32), apps: make(map[string]*bridgeApp), timeout: time.Second,
+		projectID: projectID, key: bridgeProjectKey(strings.Repeat("ab", 32), projectID), apps: make(map[string]*bridgeApp), timeout: time.Second,
 		log: func(message string) { t.Error(message) }}
 }
 
@@ -127,9 +133,9 @@ func (l *testPipeListener) Accept() (net.Conn, error) {
 func (l *testPipeListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)} }
 func (l *testPipeListener) Close() error   { close(l.done); return nil }
 
-func testWebSocket(t *testing.T, bridge *appBridge) func(func(bridgeMessage) bridgeMessage) (*websocket.Conn, bridgeMessage) {
+func testWebSocket(t *testing.T, bridge *appBridge, port int) func(func(bridgeMessage) bridgeMessage) (*websocket.Conn, bridgeMessage) {
 	t.Helper()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	var options *websocket.DialOptions
 	if errors.Is(err, os.ErrPermission) {
 		t.Logf("sandbox sin bind local, usando net.Pipe: %v", err)
@@ -219,13 +225,13 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		}
 	}
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
-	connect := testWebSocket(t, bridge)
+	connect := testWebSocket(t, bridge, 0)
 	var previousChallenge, previousProof string
 	hello := func(challenge bridgeMessage) bridgeMessage {
 		previousChallenge = challenge.Nonce
 		nonce := strings.Repeat("cd", 32)
-		previousProof = bridgeProof(bridge.token, "app", challenge.Nonce, nonce)
-		return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Nonce: nonce,
+		previousProof = bridgeProof(bridge.key, "app", challenge.Nonce, nonce)
+		return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Nonce: nonce, Project: bridge.projectID,
 			Proof: previousProof, Name: "demo", Platform: "desktop", Version: "1"}
 	}
 	_, reply := connect(func(challenge bridgeMessage) bridgeMessage {
@@ -247,14 +253,14 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	_, reply = connect(func(challenge bridgeMessage) bridgeMessage {
 		bad := hello(challenge)
 		bad.Nonce = challenge.Nonce
-		bad.Proof = bridgeProof(bridge.token, "app", challenge.Nonce, bad.Nonce)
+		bad.Proof = bridgeProof(bridge.key, "app", challenge.Nonce, bad.Nonce)
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unauthorized" {
 		t.Fatal("se aceptó el mismo nonce en ambas partes")
 	}
 	first, reply := connect(hello)
-	if reply.Proof != bridgeProof(bridge.token, "cli", strings.Repeat("cd", 32), previousChallenge) {
+	if reply.Proof != bridgeProof(bridge.key, "cli", strings.Repeat("cd", 32), previousChallenge) {
 		t.Fatal("prueba de la CLI inválida")
 	}
 	oldProof, oldChallenge := previousProof, previousChallenge
@@ -270,7 +276,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if replay.Error == nil || replay.Error.Code != "unauthorized" {
 		t.Fatal("se aceptó un hello de una sesión anterior")
 	}
-	for _, reason := range []string{"se requiere hello con protocol 2", "prueba MCP inválida", "prueba MCP inválida", "prueba MCP inválida"} {
+	for _, reason := range []string{"se requiere hello con protocol 3", "prueba MCP inválida", "prueba MCP inválida", "prueba MCP inválida"} {
 		select {
 		case message := <-rejections:
 			if message != "MCP: handshake rechazado: "+reason {
@@ -620,9 +626,56 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	}
 }
 
+func TestMCPDefaultPortRejectsAppFromAnotherProject(t *testing.T) {
+	bridge := testBridge(t)
+	other := testBridge(t) // Otro checkout con el mismo basePackage y token local.
+	if bridge.projectID == other.projectID {
+		t.Fatal("dos raíces distintas tienen el mismo projectId")
+	}
+	logs := make(chan string, 2)
+	bridge.log = func(message string) { logs <- message }
+	connect := testWebSocket(t, bridge, defaultMCPPort)
+	nonce := strings.Repeat("cd", 32)
+	for _, tc := range []struct {
+		projectID string
+		key       []byte
+		code      string
+		log       string
+	}{
+		{other.projectID, other.key, "wrong_project", "la app pertenece a otro proyecto"},
+		{bridge.projectID, other.key, "unauthorized", "prueba MCP inválida"},
+	} {
+		_, reply := connect(func(challenge bridgeMessage) bridgeMessage {
+			return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Project: tc.projectID, Nonce: nonce,
+				Proof: bridgeProof(tc.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
+		})
+		if reply.Type != "hello_error" || reply.Error == nil || reply.Error.Code != tc.code {
+			t.Fatalf("se esperaba %s, se recibió %+v", tc.code, reply)
+		}
+		select {
+		case got := <-logs:
+			if got != "MCP: handshake rechazado: "+tc.log {
+				t.Fatalf("log inesperado: %q", got)
+			}
+		default:
+			t.Fatal("falta el log del rechazo")
+		}
+	}
+	if bridge.next.Load() != 0 || len(bridge.listApps()) != 0 {
+		t.Fatal("se registró una sesión rechazada")
+	}
+	if _, err := os.Stat(bridge.build); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("se creó el directorio de persistencia o no se pudo comprobar: %v", err)
+	}
+}
+
 func TestMCPBridgeProof(t *testing.T) {
-	proof := bridgeProof(strings.Repeat("ab", 32), "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
-	if proof != "faae2b61e7634548f44c185113a0116df65faab45f3796076393adadb369cd11" {
-		t.Fatal("HMAC incompatible con el protocolo 2")
+	key := bridgeProjectKey(strings.Repeat("ab", 32), "0123456789abcdef0123456789abcdef")
+	if hex.EncodeToString(key) != "70865f3cef00e07c7a82c5f27b578b1ec8d4c9089391ab077c2bb2e1d270c229" {
+		t.Fatal("derivación de clave incompatible con el plugin")
+	}
+	proof := bridgeProof(key, "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
+	if proof != "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541" {
+		t.Fatal("HMAC incompatible con el protocolo 3")
 	}
 }

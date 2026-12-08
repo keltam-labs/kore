@@ -76,11 +76,13 @@ public fun startKoreMcp(
     name: String,
     version: String,
     port: Int,
-    token: String,
+    projectId: String,
+    projectKey: String,
     hasJvm: Boolean,
 ): Job = if (!checkBridgeMain(Dispatchers.Main)) {
     Job().apply { complete() }
 } else CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+    val key = projectKey.hexToByteArray()
     val driver = try {
         koin.get<KoreDriver>()
     } catch (_: NoDefinitionFoundException) {
@@ -133,8 +135,8 @@ public fun startKoreMcp(
                 }
                 withTimeout(5_000) {
                     authenticateBridge(
-                        token,
-                        BridgeMessage(type = "hello", protocol = BridgeProtocol, name = name,
+                        key,
+                        BridgeMessage(type = "hello", protocol = BridgeProtocol, project = projectId, name = name,
                             platform = bridgePlatform, version = version, hasJvm = hasJvm),
                         receive = {
                             val frame = session.incoming.receive() as Frame.Text

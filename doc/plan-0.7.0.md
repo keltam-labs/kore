@@ -60,11 +60,12 @@ y el estado excluidos.
 
 `KorePlugin.kt` incorpora `kore-driver` y `kore-mcp` para debug cuando se activa `kore.mcp=true`
 en `local.properties` o con `-Pkore.mcp=true`. El puente queda fuera del build con la propiedad
-desactivada. En Android se limita a variantes depurables. En Desktop y Web, Gradle bloquea
-las tareas de empaquetado, distribución y release mientras `kore.mcp` esté activo.
+desactivada. En Android se limita a variantes depurables. Con `kore.mcp` activo Gradle rechaza
+las tareas de distribución pedidas directamente y omite con un aviso las que llegan por dependencia,
+incluidas las que arrastran `build`, `assemble` o una tarea envoltorio como `releaseAll`.
 `startKore()` abre la conexión a `127.0.0.1` o a `10.0.2.2` en el emulador Android, en el puerto de
-`kore.json`. `kore mcp` crea `~/.kore/mcp/token`. El plugin incrusta el token en el build de debug
-y el handshake usa la credencial local para autenticar ambos extremos.
+`kore.json`. `kore mcp` crea `~/.kore/mcp/token`. El plugin incrusta en el build de debug la identidad
+y la clave derivada del proyecto para autenticar ambos extremos.
 
 ### Navegaciones observadas (A5)
 
@@ -194,22 +195,32 @@ El Kore spec añade `deepLink` como propiedad opcional de cada entrada en `scree
 patrón declarado y conserva `schemaVersion: 2`. El esquema y el generador de pantallas se
 actualizan juntos.
 
-El WebSocket app↔CLI usa el protocolo 2. El puente usa el motor CIO de Ktor en Android y Desktop.
+El WebSocket app↔CLI usa el protocolo 3. El puente usa el motor CIO de Ktor en Android y Desktop.
+El plugin calcula `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
+La entrada es la ruta canónica del directorio de `rootProject`, un byte NUL y el `basePackage`
+de `kore.json`, codificados en UTF-8. En Windows la ruta usa `/` y se convierte a minúsculas.
+La CLI calcula el mismo valor con la raíz del `kore.json` que encuentra desde `--dir`.
+Gradle y la CLI derivan la clave de 32 bytes con `HMAC-SHA256(token, "kore-mcp|" + projectId)`,
+usando el texto UTF-8 del token local. El plugin incrusta el ID y la clave derivada en el código
+de desarrollo. Para las pruebas del saludo se usan los bytes de la clave derivada.
+
 Cada extremo genera un nonce aleatorio de 32 bytes.
-La CLI envía el suyo como `challenge`. La app responde con su nonce y prueba
-`HMAC-SHA256(token, "app|" + nonceCli + "|" + nonceApp)`. La CLI valida la prueba en tiempo
+La CLI envía el suyo como `challenge`. La app responde con `project`, su nonce y la prueba
+`HMAC-SHA256(clave, "app|" + nonceCli + "|" + nonceApp)`. La CLI valida la prueba en tiempo
 constante, asigna un ID de sesión y devuelve su prueba
-`HMAC-SHA256(token, "cli|" + nonceApp + "|" + nonceCli)`. La app compara esa prueba en
+`HMAC-SHA256(clave, "cli|" + nonceApp + "|" + nonceCli)`. La app compara esa prueba en
 tiempo constante antes de publicar el catálogo, el spec, las navegaciones o atender llamadas.
 
 ```json
-{"type":"challenge","protocol":2,"nonce":"<nonceCli en hex>"}
-{"type":"hello","protocol":2,"nonce":"<nonceApp en hex>","proof":"<prueba app en hex>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
-{"type":"hello_ok","protocol":2,"id":"app-1","proof":"<prueba CLI en hex>"}
+{"type":"challenge","protocol":3,"nonce":"<nonceCli en hex>"}
+{"type":"hello","protocol":3,"project":"<projectId>","nonce":"<nonceApp en hex>","proof":"<prueba app en hex>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
+{"type":"hello_ok","protocol":3,"id":"app-1","proof":"<prueba CLI en hex>"}
 ```
 
-El token se usa localmente como texto UTF-8. Tras un fallo de autenticación, el puente se
-desconecta y reintenta con espera. Las mutaciones reciben el ID de sesión devuelto por
+Si la CLI recibe un `project` distinto, envía `hello_error` con código `wrong_project`, registra
+el rechazo por stderr y cierra la conexión antes de asignar una sesión o persistir datos. Esto
+también ocurre si ambos proyectos usan el puerto por defecto `37941`. Tras un fallo de
+autenticación, el puente se desconecta y reintenta con espera. Las mutaciones reciben el ID de sesión devuelto por
 `kore_screen`. Cada llamada reenviada lleva su propio ID, nombre y argumentos. La respuesta
 repite ese ID y contiene un resultado JSON o un error.
 
@@ -311,7 +322,7 @@ de proyecto usan el spec y el índice en disco.
 
 - **Entregable.** Tarea `koreSpec` en el plugin, generación de Markdown, Mermaid, `llms.txt` e índice JSONL,
   `kore mcp` por stdio con el SDK oficial de MCP para Go (`github.com/modelcontextprotocol/go-sdk`),
-  y puente `kore-mcp` con token.
+  y puente `kore-mcp` con clave por proyecto.
 - **Tests.** En `cli/`, ejecutar `go test ./...`. Comparar golden de índice, página de feature,
   tabla de argumentos, Mermaid con y sin eventos observados, `llms.txt` e `index.jsonl`. Probar
   `--check` con archivos vigentes, faltantes y modificados. Probar lectura de spec, búsqueda y

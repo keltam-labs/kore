@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-internal const val BridgeProtocol = 2
+internal const val BridgeProtocol = 3
 internal val bridgeJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -29,6 +29,7 @@ internal data class BridgeMessage(
     val type: String? = null,
     val protocol: Int? = null,
     val nonce: String? = null,
+    val project: String? = null,
     val proof: String? = null,
     val name: String? = null,
     val platform: String? = null,
@@ -52,7 +53,7 @@ private fun requireHandshake(condition: Boolean, reason: String) {
 }
 
 internal suspend fun authenticateBridge(
-    token: String,
+    projectKey: ByteArray,
     hello: BridgeMessage,
     receive: suspend () -> BridgeMessage,
     send: suspend (BridgeMessage) -> Unit,
@@ -63,12 +64,13 @@ internal suspend fun authenticateBridge(
     requireHandshake(nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" }, "nonce de la CLI inválido")
     val nonceApp = CryptographyRandom.nextBytes(32).toHexString()
     requireHandshake(!nonceApp.equals(nonceCli, ignoreCase = true), "nonce repetido")
-    send(hello.copy(nonce = nonceApp, proof = bridgeProof(token, "app|$nonceCli|$nonceApp")))
+    send(hello.copy(nonce = nonceApp, proof = bridgeProof(projectKey, "app|$nonceCli|$nonceApp")))
 
     val response = receive()
     if (response.type == "hello_error") {
         throw BridgeHandshakeException(when (response.error?.code) {
             "unsupported_protocol" -> "la CLI rechazó la versión del protocolo"
+            "wrong_project" -> "la CLI está conectada a otro proyecto"
             "unauthorized" -> "la CLI rechazó la prueba de la app"
             "invalid_hello" -> "la CLI rechazó los metadatos de la app"
             else -> "la CLI rechazó hello"
@@ -78,7 +80,7 @@ internal suspend fun authenticateBridge(
         response.type == "hello_ok" && response.protocol == BridgeProtocol && !response.id.isNullOrEmpty(),
         "hello_ok inválido",
     )
-    val expected = bridgeProof(token, "cli|$nonceApp|$nonceCli")
+    val expected = bridgeProof(projectKey, "cli|$nonceApp|$nonceCli")
     val proof = response.proof.orEmpty()
     requireHandshake(proof.length == expected.length, "prueba de la CLI inválida")
     var mismatch = 0
@@ -88,9 +90,9 @@ internal suspend fun authenticateBridge(
     requireHandshake(mismatch == 0, "prueba de la CLI inválida")
 }
 
-internal suspend fun bridgeProof(token: String, transcript: String): String =
+internal suspend fun bridgeProof(projectKey: ByteArray, transcript: String): String =
     CryptographyProvider.Default.get(HMAC).keyDecoder(SHA256)
-        .decodeFromByteArray(HMAC.Key.Format.RAW, token.encodeToByteArray())
+        .decodeFromByteArray(HMAC.Key.Format.RAW, projectKey)
         .signatureGenerator().generateSignature(transcript.encodeToByteArray()).toHexString()
 
 internal suspend fun handleBridgeCall(

@@ -25,7 +25,7 @@ import (
 )
 
 const defaultMCPPort = 37941
-const bridgeProtocol = 2
+const bridgeProtocol = 3
 
 type mcpConfig struct {
 	Port   *int   `json:"port,omitempty"`
@@ -102,6 +102,7 @@ type bridgeMessage struct {
 	Type      string          `json:"type,omitempty"`
 	Protocol  int             `json:"protocol,omitempty"`
 	Nonce     string          `json:"nonce,omitempty"`
+	Project   string          `json:"project,omitempty"`
 	Proof     string          `json:"proof,omitempty"`
 	Name      string          `json:"name,omitempty"`
 	Platform  string          `json:"platform,omitempty"`
@@ -116,8 +117,30 @@ type bridgeMessage struct {
 	Tools     []bridgeTool    `json:"tools,omitempty"`
 }
 
-func bridgeProof(token, role, first, second string) string {
+func bridgeProjectID(root, basePackage string) (string, error) {
+	path, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS == "windows" {
+		path = strings.ToLower(filepath.ToSlash(path))
+	}
+	digest := sha256.Sum256([]byte(path + "\x00" + basePackage))
+	return hex.EncodeToString(digest[:16]), nil
+}
+
+func bridgeProjectKey(token, projectID string) []byte {
 	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte("kore-mcp|" + projectID))
+	return mac.Sum(nil)
+}
+
+func bridgeProof(key []byte, role, first, second string) string {
+	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(role + "|" + first + "|" + second))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -149,7 +172,8 @@ type bridgeApp struct {
 
 type appBridge struct {
 	ctx        context.Context
-	token      string
+	projectID  string
+	key        []byte
 	root       string
 	build      string
 	timeout    time.Duration
@@ -232,9 +256,11 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var rejection *bridgeError
 	switch {
 	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
-		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 2"}
+		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 3"}
+	case hello.Project != b.projectID:
+		rejection = &bridgeError{"wrong_project", "la app pertenece a otro proyecto"}
 	case !validBridgeNonce(hello.Nonce) || strings.EqualFold(hello.Nonce, nonce) ||
-		!hmac.Equal([]byte(hello.Proof), []byte(bridgeProof(b.token, "app", nonce, hello.Nonce))):
+		!hmac.Equal([]byte(hello.Proof), []byte(bridgeProof(b.key, "app", nonce, hello.Nonce))):
 		rejection = &bridgeError{"unauthorized", "prueba MCP inválida"}
 	case hello.Name == "" || hello.Platform == "" || hello.Version == "":
 		rejection = &bridgeError{"invalid_hello", "hello requiere name, platform y version"}
@@ -249,7 +275,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Name: hello.Name, Platform: hello.Platform, Version: hello.Version,
 		conn: conn, done: make(chan struct{}), pending: make(map[string]chan bridgeMessage),
 	}
-	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID, Proof: bridgeProof(b.token, "cli", hello.Nonce, nonce)}); err != nil {
+	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID, Proof: bridgeProof(b.key, "cli", hello.Nonce, nonce)}); err != nil {
 		b.log("MCP: handshake rechazado: no se pudo enviar hello_ok")
 		return
 	}

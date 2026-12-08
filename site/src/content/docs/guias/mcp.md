@@ -39,16 +39,19 @@ la app compartida. Llama al `startKore` generado en el `namespace` del launcher.
 nuevos generados por `kore init` ya traen ese enlace.
 
 Con `kore.mcp` activo no se empaqueta release en ninguna plataforma. Gradle rechaza las tareas
-de distribución pedidas directamente. `build` y `assemble` siguen disponibles para desarrollo,
-y el driver puede quedar en las compilaciones comunes mientras la propiedad esté activa.
+de distribución pedidas directamente y omite con un aviso las que entran al grafo como
+dependencias. Así puedes ejecutar `build` o `assemble` para desarrollo. Una tarea envoltorio
+como `releaseAll` tampoco ejecuta las acciones de distribución. El driver puede quedar en las
+compilaciones comunes mientras la propiedad esté activa.
 Usa `-Pkore.mcp=false` para empaquetar. En Web, abre el servidor de desarrollo desde `localhost`
 o `127.0.0.1` para que el navegador habilite Web Crypto, y permite `ws://127.0.0.1:<puerto>` en `connect-src` si configuraste una política CSP.
 
 En Android el puente usa el motor CIO de Ktor e intenta primero `127.0.0.1:<puerto>`. Al arrancar y cada 5 s, `kore mcp`
 consulta `adb devices` y aplica `adb reverse tcp:<puerto> tcp:<puerto>` a cada dispositivo nuevo
 o reconectado que esté listo. Busca `adb` en `PATH`, luego en `ANDROID_HOME`,
-`ANDROID_SDK_ROOT` y el `sdk.dir` de `local.properties`. Los avisos van a stderr y el servidor
-MCP sigue disponible si falta `adb`. Para conectar un dispositivo físico, activa la depuración
+`ANDROID_SDK_ROOT` y el `sdk.dir` de `local.properties` si contiene una ruta absoluta.
+La CLI ignora las rutas relativas de `sdk.dir` con un aviso por stderr. El servidor MCP sigue
+disponible si falta `adb`. Para conectar un dispositivo físico, activa la depuración
 USB, conéctalo a la computadora y autoriza la conexión de depuración en el dispositivo.
 
 Solo en el emulador, si falla la apertura del WebSocket por loopback, el puente prueba
@@ -110,32 +113,41 @@ Los eventos de navegación se agregan a `build/kore/observed.jsonl`. Ejecuta `ko
 para incorporarlos a los diagramas.
 
 La CLI y Gradle comparten `~/.kore/mcp/token`. En sistemas con permisos POSIX, el archivo tiene
-permisos `0600` y su directorio tiene permisos `0700`. El puente de debug lleva la credencial en código generado. Mantén privados
-los builds de desarrollo y sus archivos generados. En Android la variante release queda sin el puente,
-el token y el manifiesto de desarrollo. Si desarrollas dos proyectos al mismo tiempo, asigna un puerto
-distinto a cada uno.
+permisos `0600` y su directorio tiene permisos `0700`. Mantén privados los builds de desarrollo
+y sus archivos generados, que contienen la clave del proyecto. En Android el puente, su clave
+y el manifiesto de desarrollo quedan limitados a las variantes depurables. Si desarrollas dos
+proyectos al mismo tiempo, asigna un puerto distinto a cada uno.
 
 ## Protocolo del puente
 
-La app abre el WebSocket en `/`. La CLI envía un `challenge` con un nonce aleatorio. La app
-genera su propio nonce y envía `hello` con una prueba HMAC-SHA256 de
+La app abre el WebSocket en `/`. La CLI envía un `challenge` con un nonce aleatorio. En el protocolo 3, la app
+genera su propio nonce y envía `hello` con `project` y una prueba HMAC-SHA256 de
 `app|<nonceCli>|<nonceApp>`. La CLI verifica esa prueba y responde `hello_ok` con el ID de
-sesión y la prueba de `cli|<nonceApp>|<nonceCli>`. Cada extremo usa el texto UTF-8 del token
-local como clave y representa los 32 bytes del nonce y del HMAC en hexadecimal. Las pruebas se
-comparan en tiempo constante. El token permanece en los extremos.
+sesión y la prueba de `cli|<nonceApp>|<nonceCli>`. Los nonces y las pruebas se representan
+en hexadecimal y las pruebas se comparan en tiempo constante.
+
+El plugin calcula `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
+La entrada es la ruta canónica del directorio de `rootProject`, un byte NUL y el `basePackage`
+de `kore.json`, codificados en UTF-8. En Windows la ruta usa `/` y se convierte a minúsculas.
+La CLI calcula el mismo valor con la raíz del `kore.json` que encuentra desde `--dir`.
+Gradle y la CLI derivan la clave de 32 bytes con `HMAC-SHA256(token, "kore-mcp|" + projectId)`,
+usando el texto UTF-8 del token local. El plugin incrusta el ID y la clave derivada en el código
+de desarrollo. Para las pruebas del saludo se usan los bytes de la clave derivada.
 
 ```json
-{"type":"challenge","protocol":2,"nonce":"<nonceCli>"}
-{"type":"hello","protocol":2,"nonce":"<nonceApp>","proof":"<HMAC de app|nonceCli|nonceApp>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
-{"type":"hello_ok","protocol":2,"id":"app-1","proof":"<HMAC de cli|nonceApp|nonceCli>"}
+{"type":"challenge","protocol":3,"nonce":"<nonceCli>"}
+{"type":"hello","protocol":3,"project":"<projectId>","nonce":"<nonceApp>","proof":"<HMAC de app|nonceCli|nonceApp>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
+{"type":"hello_ok","protocol":3,"id":"app-1","proof":"<HMAC de cli|nonceApp|nonceCli>"}
 ```
 
-Si la CLI rechaza el saludo, envía `hello_error` y cierra la conexión. Si la app rechaza la
+Si dos proyectos usan el puerto por defecto `37941`, la CLI rechaza la app del otro proyecto
+con `wrong_project` antes de asignar una sesión o persistir datos y registra el rechazo por stderr.
+Cuando rechaza un saludo, envía `hello_error` y cierra la conexión. Si la app rechaza la
 prueba de la CLI, cierra la conexión y reintenta con espera. Tras verificar la prueba,
 la app puede publicar el catálogo, enviar eventos y atender llamadas.
 
 ```json
-{"type":"hello_error","protocol":2,"error":{"code":"unauthorized","message":"prueba MCP inválida"}}
+{"type":"hello_error","protocol":3,"error":{"code":"wrong_project","message":"la app pertenece a otro proyecto"}}
 {"type":"spec","spec":{"schemaVersion":2,"modules":[]},"tools":[]}
 {"type":"spec","error":{"code":"forbidden","message":"Operación denegada por la política del driver"},"tools":[]}
 ```

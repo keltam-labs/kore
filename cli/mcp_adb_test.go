@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -67,12 +68,32 @@ func TestADBReverseMissingExecutable(t *testing.T) {
 	}
 }
 
-func TestLocalSDKDir(t *testing.T) {
+func TestFindADBFromLocalSDKDir(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("ANDROID_HOME", "")
+	t.Setenv("ANDROID_SDK_ROOT", "")
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "local.properties"), []byte("# comentario\nsdk.dir = android\\ sdk\n"), 0o600); err != nil {
+	sdk := filepath.Join(root, "android sdk")
+	tools := filepath.Join(sdk, "platform-tools")
+	if err := os.MkdirAll(tools, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := localSDKDir(root), filepath.Join(root, "android sdk"); got != want {
-		t.Fatalf("sdk.dir = %q, se esperaba %q", got, want)
+	name := "adb"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	adb := filepath.Join(tools, name)
+	if err := os.WriteFile(adb, nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "local.properties", `sdk.dir = android\ sdk`+"\n")
+	var logs []string
+	log := func(line string) { logs = append(logs, line) }
+	if got := findADB(root, log); got != "" || len(logs) != 1 || !strings.Contains(logs[0], "ruta debe ser absoluta") {
+		t.Fatalf("sdk.dir relativo: adb=%q, avisos=%v", got, logs)
+	}
+	put(t, root, "local.properties", "sdk.dir = "+filepath.ToSlash(sdk)+"\n")
+	if got := findADB(root, log); got != adb || len(logs) != 1 {
+		t.Fatalf("sdk.dir absoluto: adb=%q, se esperaba %q, avisos=%v", got, adb, logs)
 	}
 }
