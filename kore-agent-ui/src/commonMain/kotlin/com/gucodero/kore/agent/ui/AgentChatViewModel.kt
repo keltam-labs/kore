@@ -83,6 +83,9 @@ public class AgentChatViewModel(
         })
     }
 
+    private var captureGeneration = 0L
+    private var voiceModeGeneration = 0L
+
     private val voiceMode = recognizer?.let { engine ->
         VoiceModeController(engine, viewModelScope, onUpdate = { update ->
             val phase = update.state.phase
@@ -105,7 +108,7 @@ public class AgentChatViewModel(
                     },
                 ))
             }
-            if (failure == null) {
+            if (failure == null && voiceModeGeneration == captureGeneration) {
                 update.utterance?.let { startTurn(it, fromDraft = false) }
             }
         })
@@ -144,12 +147,19 @@ public class AgentChatViewModel(
     public fun enableVoiceMode() {
         if (!canStartListening() || voiceMode?.state?.isOn == true) return
         cancelDictation()
+        voiceModeGeneration = captureGeneration
         voiceMode?.start(settings.voiceLanguageTag)
     }
 
     @Action(AgentChatUiIntent.DisableVoiceMode::class)
     public fun disableVoiceMode() {
         voiceMode?.stop()
+    }
+
+    /** Invalida la captura al ocultar o desmontar el chat. Llámalo desde el hilo de UI. */
+    public fun onChatHidden() {
+        captureGeneration++
+        execUiIntent(AgentChatUiIntent.StopListening)
     }
 
     @Action(AgentChatUiIntent.StopListening::class)
@@ -203,7 +213,9 @@ public class AgentChatViewModel(
                     project(session, session.messages.value, running = clearing)
                     if (!clearing) {
                         turn = null
-                        if (viewModelScope.isActive) voiceMode?.resume()
+                        if (viewModelScope.isActive && voiceModeGeneration == captureGeneration) {
+                            voiceMode?.resume()
+                        }
                     }
                 }
             }

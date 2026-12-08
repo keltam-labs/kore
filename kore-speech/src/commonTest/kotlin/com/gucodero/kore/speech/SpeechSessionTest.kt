@@ -115,7 +115,7 @@ class SpeechSessionTest {
         advanceTimeBy(3_000)
         runCurrent()
 
-        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
+        assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
         assertEquals("", voice.state.heard)
         assertEquals(VoiceModePhase.Listening, voice.state.phase)
 

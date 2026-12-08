@@ -229,8 +229,8 @@ para usar un backend propio como Whisper. Si falta ese registro, el chat usa
 El dictado añade al final del borrador y conserva las ediciones de teclado.
 El modo voz envía cada frase al terminar de hablar, conserva el borrador y queda en pausa
 durante el turno, incluida la confirmación manual de herramientas. Cancelar, limpiar,
-minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, emite
-`AgentChatUiIntent.StopListening` al ocultarla.
+minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, llama a
+`AgentChatViewModel.onChatHidden()` desde el hilo de UI al ocultarla o desmontarla.
 
 - **Android.** Declara `android.permission.RECORD_AUDIO` en el manifest de la app o
   comprueba que el manifest combinado lo incluya desde el backend. Con Whisper, crea

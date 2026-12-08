@@ -141,6 +141,7 @@ public class VoiceModeController(
                         }
                         is SpeechEvent.Level -> onLevel(level = event.value)
                         SpeechEvent.Transcribing -> {
+                            voiceInSession = true
                             silenceJob?.cancel()
                             armFinalTimeout()
                             update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
@@ -232,7 +233,7 @@ public class VoiceModeController(
         idleJob?.cancel()
         idleJob = scope.launch {
             delay(idleTimeout)
-            if (stopRequested) {
+            if (stopRequested || state.phase == VoiceModePhase.Transcribing) {
                 armIdle()
                 return@launch
             }
@@ -275,7 +276,7 @@ public class VoiceModeController(
         finalJob = scope.launch {
             delay(finalTimeout)
             if (current != session) return@launch
-            onSessionEnd(text = null, failure = SpeechError.NoSpeech)
+            onSessionEnd(text = null, failure = SpeechError.FinalTimeout)
         }
     }
 
@@ -283,7 +284,8 @@ public class VoiceModeController(
         finalJob?.cancel()
         finalJob = null
         val confirmed = text?.trim().orEmpty()
-        val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
+        val timedOut = failure == SpeechError.FinalTimeout
+        val fatal = failure?.takeUnless { it == SpeechError.NoSpeech || timedOut }
         when {
             fatal != null -> shutDown(ended = VoiceModeEnd.Failed(error = fatal))
             confirmed.isNotEmpty() -> {
@@ -294,7 +296,7 @@ public class VoiceModeController(
                     carryOn(heard = heard)
                 }
             }
-            carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
+            carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
             else -> {
                 val retryError = failure ?: SpeechError.NoSpeech.takeIf { carried.isNotEmpty() }
                 closeSession()

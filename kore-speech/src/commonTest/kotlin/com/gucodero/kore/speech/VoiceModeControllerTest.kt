@@ -600,6 +600,33 @@ class VoiceModeControllerTest {
     }
 
     @Test
+    fun givenPrefijoConfirmado_whenLaContinuacionSoloTranscribeYVence_thenDescartaTodaLaFrase() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final("Crea un contacto"))
+        runCurrent()
+        advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds)
+        runCurrent()
+
+        assertEquals(2, recognizer.listenCount)
+        assertEquals("Crea un contacto", controller.state.heard)
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+        assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
+
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", controller.state.heard)
+        assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+        assertEquals(3, recognizer.listenCount)
+    }
+
+    @Test
     fun givenUnParcial_whenVenceLaEsperaDelFinal_thenDescartaElParcialYVuelveAEscuchar() = runTest {
         val controller = controller()
         controller.start(languageTag = "es")
@@ -611,7 +638,7 @@ class VoiceModeControllerTest {
         advanceTimeBy(5_000)
         runCurrent()
 
-        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
+        assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
         advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
         runCurrent()
 

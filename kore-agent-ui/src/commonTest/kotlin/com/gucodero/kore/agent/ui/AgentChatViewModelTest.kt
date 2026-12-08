@@ -381,7 +381,7 @@ class AgentChatViewModelTest {
 
     @Test
     fun givenConfirmedPrefixAndPartial_whenFinalTimesOut_thenStartsNoTurn(): TestResult =
-        assertIncompleteVoiceContinuationIsDiscarded { speech, clock ->
+        assertIncompleteVoiceContinuationIsDiscarded(expectedError = SpeechError.FinalTimeout) { speech, clock ->
             speech.emit(SpeechEvent.Transcribing)
             clock.runCurrent()
             clock.advanceTimeBy(5_000)
@@ -416,6 +416,7 @@ class AgentChatViewModelTest {
     }
 
     private fun assertIncompleteVoiceContinuationIsDiscarded(
+        expectedError: SpeechError = SpeechError.NoSpeech,
         finish: (FakeSpeechRecognizer, TestScope) -> Unit,
     ): TestResult {
         val speech = FakeSpeechRecognizer()
@@ -429,7 +430,7 @@ class AgentChatViewModelTest {
             finish(speech, clock)
             clock.runCurrent()
 
-            assertEquals(SpeechError.NoSpeech, uiState.voice.error)
+            assertEquals(expectedError, uiState.voice.error)
             clock.advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
             clock.runCurrent()
             assertEquals(3, speech.listenCount)
@@ -524,6 +525,27 @@ class AgentChatViewModelTest {
             assertEquals(1, requests)
             assertEquals("Borrador", uiState.input)
             assertEquals(listOf(AgentChatItem.User("Consulta"), AgentChatItem.Assistant("Respuesta")), uiState.items)
+        }
+    }
+
+    @Test
+    fun givenQueuedVoiceFinal_whenChatIsHiddenBeforeStopRuns_thenStartsNoTurn(): TestResult {
+        val speech = FakeSpeechRecognizer(endsWithUtterance = true)
+        val llm = ScriptedClient(reply("Respuesta"))
+        return withChat(llm, queueActions = true, speech = speech) { clock ->
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            clock.runCurrent()
+
+            onChatHidden()
+            assertTrue(uiState.voice.modeActive)
+            // El lector de intents agenda StopListening en otra corrutina, detrás del colector.
+            speech.emit(SpeechEvent.Final("Consulta"))
+            clock.runCurrent()
+
+            assertFalse(uiState.voice.modeActive)
+            assertFalse(uiState.running)
+            assertTrue(uiState.items.isEmpty())
+            assertTrue(llm.requests.isEmpty())
         }
     }
 
