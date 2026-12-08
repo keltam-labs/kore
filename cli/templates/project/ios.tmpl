@@ -1,10 +1,14 @@
 package {{.BasePackage}}
 
 import androidx.compose.ui.window.ComposeUIViewController
+{{if .ReceiveLinks}}import com.gucodero.kore.navigation.KoreDeepLinks
+{{end -}}
 import platform.UIKit.UIViewController
 
 fun startApp() {
     startKore()
 }
 
-fun MainViewController(): UIViewController = ComposeUIViewController { App() }
+{{if .ReceiveLinks}}fun openDeepLink(url: String) = KoreDeepLinks.open(url)
+
+{{end}}fun MainViewController(): UIViewController = ComposeUIViewController { App() }

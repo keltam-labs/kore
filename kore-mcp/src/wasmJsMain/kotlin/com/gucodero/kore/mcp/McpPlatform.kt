@@ -4,7 +4,8 @@ package com.gucodero.kore.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 
-internal actual fun bridgeClient(): HttpClient = HttpClient(Js) { configureBridge() }
+// El motor Js rechaza el límite de frame al abrir el WebSocket. Kore lo comprueba al decodificar.
+internal actual fun bridgeClient(): HttpClient = HttpClient(Js) { configureBridge(engineFrameLimit = false) }
 internal actual val bridgePlatform: String = "web-wasm"
 internal actual fun bridgeHosts(): List<String> = listOf("127.0.0.1")
 

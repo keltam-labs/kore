@@ -31,7 +31,9 @@ el cliente MCP también puede consultar la pantalla activa, despachar intents y 
    `kore_screen`. Si la CLI arranca después de la app, el puente reintenta con una espera de
    250 ms que se duplica hasta 8 s.
 
-`startKore()` arranca el puente en los targets habilitados. En Android el plugin lo incorpora a las
+`startKore()` arranca el puente en los targets habilitados: Android, Desktop (JVM) y Web (JS y Wasm).
+En iOS no hay puente: las herramientas de proyecto funcionan igual y la app se prueba desde otra
+plataforma. En Android el plugin lo incorpora a las
 variantes depurables y les añade un manifiesto de desarrollo con permiso de Internet y tráfico
 WebSocket local sin TLS. En una app Kotlin Multiplatform con launcher Android separado, aplica el
 plugin de Kore al launcher y declara `kore { androidHost("com.ejemplo.app") }` con el paquete de

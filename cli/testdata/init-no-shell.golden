@@ -1,4 +1,4 @@
-Creados: 42
+Creados: 43
 Modificados: 0
 === .github/workflows/ci.yml ===
 name: Compilar
@@ -43,6 +43,9 @@ node_modules/
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
   Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
   Usa `--shell <Clave>` para agregar `@InShell`.
+  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
+  `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
+  o `--deep-link 'notes/detalle/{id}'` para elegir el patrón.
 - Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
 - Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
@@ -53,6 +56,10 @@ node_modules/
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
   En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
+- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
+  o configura tu cliente MCP para ejecutar `kore mcp --dir /ruta/al/proyecto` por stdio.
+  Para conectar una app depurable, agrega `kore.mcp=true` a `local.properties` o pasa
+  `-Pkore.mcp=true` al arrancar. Usa `kore_apps` para comprobar la conexión.
 - Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
 === README.md ===
 # Notas
@@ -102,6 +109,8 @@ android {
 
 dependencies {
     implementation(project(":apps:main"))
+    implementation(libs.kore.navigation)
+
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.koin.core)
@@ -113,10 +122,16 @@ dependencies {
         android:name="com.ejemplo.notas.KoreApplication"
         android:label="Notas"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="com.ejemplo.notas.MainActivity" android:exported="true">
+        <activity android:name="com.ejemplo.notas.MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.ejemplo.notas" />
             </intent-filter>
         </activity>
     </application>
@@ -125,9 +140,11 @@ dependencies {
 package com.ejemplo.notas
 
 import android.app.Application
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.gucodero.kore.navigation.KoreDeepLinks
 import com.ejemplo.notas.android.startKore as startAndroidKore
 
 class KoreApplication : Application() {
@@ -140,7 +157,14 @@ class KoreApplication : Application() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) intent.dataString?.let(KoreDeepLinks::open)
         setContent { App() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.dataString?.let(KoreDeepLinks::open)
     }
 }
 === apps/main/build.gradle.kts ===
@@ -213,6 +237,26 @@ compose.desktop {
         mainClass = "com.ejemplo.notas.MainKt"
     }
 }
+=== apps/main/iosApp/Info.plist ===
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>com.ejemplo.notas</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
 === apps/main/iosApp/iosApp.swift ===
 import KoreApp
 import SwiftUI
@@ -227,6 +271,10 @@ struct KoreIOSApp: App {
     var body: some Scene {
         WindowGroup {
             KotlinView().ignoresSafeArea(.keyboard)
+                .onOpenURL { url in
+                    MainViewControllerKt.openDeepLink(url: url.absoluteString)
+                }
+
         }
     }
 }
@@ -351,6 +399,8 @@ private struct KotlinView: UIViewControllerRepresentable {
                 ENABLE_USER_SCRIPT_SANDBOXING = NO;
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = Info.plist;
+
                 INFOPLIST_KEY_CFBundleDisplayName = "Notas";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -373,6 +423,8 @@ private struct KotlinView: UIViewControllerRepresentable {
                 ENABLE_USER_SCRIPT_SANDBOXING = NO;
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = Info.plist;
+
                 INFOPLIST_KEY_CFBundleDisplayName = "Notas";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -442,9 +494,15 @@ package com.ejemplo.notas
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.gucodero.kore.navigation.KoreDeepLinks
+import java.net.URI
 
-fun main() {
+fun main(args: Array<String>) {
     startKore()
+    args.firstOrNull()?.let { url ->
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) KoreDeepLinks.open(url)
+    }
+
     application {
         Window(onCloseRequest = ::exitApplication, title = "Notas") {
             App()
@@ -480,11 +538,14 @@ class AppTest {
 package com.ejemplo.notas
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.gucodero.kore.navigation.KoreDeepLinks
 import platform.UIKit.UIViewController
 
 fun startApp() {
     startKore()
 }
+
+fun openDeepLink(url: String) = KoreDeepLinks.open(url)
 
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }
 === build.gradle.kts ===
@@ -1009,6 +1070,7 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
+kore-navigation = { module = "com.gucodero.kore:kore-navigation", version.ref = "kore" }
 kore-annotations = { module = "com.gucodero.kore:kore-annotations", version.ref = "kore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
@@ -1076,7 +1138,10 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
     "android",
     "ios",
     "desktop"
-  ]
+  ],
+  "deepLinks": {
+    "scheme": "com.ejemplo.notas"
+  }
 }
 === navigation/routes/build.gradle.kts ===
 plugins {

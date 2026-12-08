@@ -15,9 +15,9 @@ import (
 var version = "0.7.0"
 
 const usage = `Uso:
-  kore init <nombre> --package <com.ejemplo.app> [--web] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local]
+  kore init <nombre> --package <com.ejemplo.app> [--web] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local] [--link-scheme <esquema>] [--link-domains <dominio,...>]
   kore new feature <nombre>
-  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón>]
+  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón> | --route-args <campo,...>]
     Cada marcador {campo} de --deep-link genera un argumento obligatorio de la ruta.
   kore new graph <Nombre> [--shell <Clave>] [--host <Clave>]
   kore new shell <Nombre>
@@ -63,7 +63,7 @@ func parse(args []string) (options, error) {
 			if inline {
 				return o, fmt.Errorf("--%s no recibe un valor", flag)
 			}
-		case "spec", "out", "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link":
+		case "spec", "out", "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link", "route-args", "link-scheme", "link-domains":
 			if !inline {
 				i++
 				if i == len(args) || strings.HasPrefix(args[i], "--") {
@@ -102,11 +102,12 @@ func (o options) validate(count int, allowed ...string) error {
 }
 
 type config struct {
-	Name        string     `json:"name,omitempty"`
-	BasePackage string     `json:"basePackage"`
-	KoreVersion string     `json:"koreVersion"`
-	Targets     []string   `json:"targets"`
-	MCP         *mcpConfig `json:"mcp,omitempty"`
+	Name        string           `json:"name,omitempty"`
+	BasePackage string           `json:"basePackage"`
+	KoreVersion string           `json:"koreVersion"`
+	Targets     []string         `json:"targets"`
+	DeepLinks   *deepLinksConfig `json:"deepLinks,omitempty"`
+	MCP         *mcpConfig       `json:"mcp,omitempty"`
 }
 
 var (
@@ -127,6 +128,11 @@ func identifier(name string) string {
 }
 
 func (c config) validate() error {
+	if c.DeepLinks != nil {
+		if err := c.DeepLinks.validate(); err != nil {
+			return err
+		}
+	}
 	if c.MCP != nil {
 		if err := c.MCP.validate(); err != nil {
 			return err
@@ -157,7 +163,11 @@ func findProject(dir string) (string, config, error) {
 			if err := json.Unmarshal(data, &c); err != nil {
 				return "", c, fmt.Errorf("kore.json inválido: %w", err)
 			}
-			return dir, c, c.validate()
+			err := c.validate()
+			if err == nil {
+				c.setDeepLinkDefaults()
+			}
+			return dir, c, err
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			return "", config{}, fmt.Errorf("no se pudo leer kore.json: %w", err)

@@ -143,16 +143,21 @@ func (g *generator) checkNavigationName(name, kind string) error {
 	return g.err
 }
 
-func requireNavigationVersion(version string) error {
+func supportsKoreMinor(version, minimumMinor string) bool {
 	core, _, _ := strings.Cut(version, "+")
 	core, prerelease, _ := strings.Cut(core, "-")
 	parts := strings.Split(core, ".")
 	major := strings.TrimLeft(parts[0], "0")
 	minor := strings.TrimLeft(parts[1], "0")
 	patch := strings.TrimLeft(parts[2], "0")
-	if major != "" || len(minor) > 1 || minor > "6" ||
-		(minor == "6" && (patch != "" || prerelease == "")) ||
-		strings.HasPrefix(version, "0.0.0-") {
+	return major != "" || len(minor) > len(minimumMinor) ||
+		(len(minor) == len(minimumMinor) && minor > minimumMinor) ||
+		(minor == minimumMinor && (patch != "" || prerelease == "")) ||
+		strings.HasPrefix(version, "0.0.0-")
+}
+
+func requireNavigationVersion(version string) error {
+	if supportsKoreMinor(version, "6") {
 		return nil
 	}
 	return fmt.Errorf("el proyecto usa Kore %s y la navegación generada requiere 0.6.0 o posterior. "+

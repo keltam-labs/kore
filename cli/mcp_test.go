@@ -287,10 +287,13 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if reply.Type != "hello_ok" {
 		t.Fatal("falló el hello")
 	}
-	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
-	app, err := bridge.selectApp("")
-	if err != nil || app.ID != reply.ID {
-		t.Fatal("falló la selección implícita")
+	if got, failed := callTestMCP(t, session, "kore_apps", nil); failed || got != "[]" {
+		t.Fatalf("se publicó una app sin catálogo: %s", got)
+	}
+	for _, id := range []string{"", firstID} {
+		if _, err := bridge.selectApp(id); err == nil {
+			t.Fatal("se seleccionó una app sin catálogo")
+		}
 	}
 
 	spec := testSpec(t)
@@ -298,6 +301,14 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		Name: "kore_navigate", Description: "Navega", InputSchema: json.RawMessage(
 			`{"type":"object","properties":{"type":{"type":"string","enum":["note"]}}}`),
 	}}})
+	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
+	app, err := bridge.selectApp("")
+	if err != nil || app.ID != firstID {
+		t.Fatal("falló la selección implícita")
+	}
+	if tool, _ := app.toolCatalog("kore_navigate"); tool == nil {
+		t.Fatal("se publicó una app sin sus herramientas")
+	}
 	events, err := os.ReadFile("testdata/docs/observed.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -325,6 +336,14 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 
 	second, other := connect(hello)
+	if chosen, err := bridge.selectApp(""); err != nil || chosen.ID != firstID {
+		t.Fatal("una app sin catálogo bloqueó la selección implícita")
+	}
+	if _, err := bridge.selectApp(other.ID); err == nil {
+		t.Fatal("se seleccionó la segunda app sin catálogo")
+	}
+	writeTestMessage(t, second, bridgeMessage{Type: "spec", Tools: []bridgeTool{{Name: "kore_screen"}},
+		Error: &bridgeError{"forbidden", "spec denegado"}})
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 2 })
 	t.Run("recurso de proyecto con dos apps conectadas", func(t *testing.T) {
 		if runtime.GOOS == "windows" {
@@ -359,8 +378,6 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if chosen, err := bridge.selectApp(other.ID); err != nil || chosen.ID == app.ID {
 		t.Fatal("falló la selección explícita")
 	}
-	writeTestMessage(t, second, bridgeMessage{Type: "spec", Tools: []bridgeTool{{Name: "kore_screen"}},
-		Error: &bridgeError{"forbidden", "spec denegado"}})
 	chosen, err := bridge.selectApp(other.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -462,7 +479,8 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 	second.CloseNow()
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 0 })
-	_, replacement := connect(hello)
+	reconnected, replacement := connect(hello)
+	writeTestMessage(t, reconnected, bridgeMessage{Type: "spec", Spec: spec})
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
 	for _, name := range []string{"kore_dispatch", "kore_navigate", "kore_back"} {
 		got, failed := callTestMCP(t, session, name, nil)
@@ -473,6 +491,37 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		if !failed || !strings.Contains(got, "app desconectada") || replacement.ID == other.ID {
 			t.Fatalf("%s: %s", name, got)
 		}
+	}
+}
+
+func TestMCPBridgeClosesAppWithoutSpec(t *testing.T) {
+	bridge := testBridge(t)
+	logged := make(chan string, 1)
+	bridge.log = func(message string) { logged <- message }
+	connect := testWebSocket(t, bridge, 0)
+	conn, reply := connect(func(challenge bridgeMessage) bridgeMessage {
+		nonce := strings.Repeat("cd", 32)
+		return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Nonce: nonce, Project: bridge.projectID,
+			Proof: bridgeProof(bridge.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
+	})
+	if reply.Type != "hello_ok" {
+		t.Fatal("falló el hello")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), bridgeSpecTimeout+2*time.Second)
+	defer cancel()
+	if _, _, err := conn.Read(ctx); err == nil || ctx.Err() != nil {
+		t.Fatalf("se esperaba que el puente cerrara la conexión: %v", err)
+	}
+	select {
+	case message := <-logged:
+		if !strings.Contains(message, "no llegó el primer spec") {
+			t.Fatal(message)
+		}
+	case <-ctx.Done():
+		t.Fatal("no se registró el cierre por falta del spec")
+	}
+	if len(bridge.listApps()) != 0 {
+		t.Fatal("se publicó una app sin catálogo")
 	}
 }
 

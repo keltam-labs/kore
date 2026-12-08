@@ -6,6 +6,8 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-08
+
 ### Añadido
 
 - `kore mcp` sirve el spec y el índice del proyecto por stdio. Con `kore.mcp=true`, el puente
@@ -27,14 +29,37 @@ puede romper la API.
 - Deep links tipados con `KoreNavigation.open`, recepción diferida con `KoreDeepLinks` y URL de la pantalla
   activa en Web. El Kore spec v2 publica los patrones y la CLI permite elegirlos con `--deep-link`.
 
+- `KoreNavigation.activeScreen(host)` expone las entradas efectivas por host y `dispatchAwaiting`
+  espera el resultado de despacho de un intent sobre la instancia activa del ViewModel.
+- `kore init` recibe enlaces en Android, iOS, Desktop y Web. El esquema y los dominios se
+  configuran con `--link-scheme`, `--link-domains` y el bloque `deepLinks` de `kore.json`.
+  `kore new screen --route-args` añade los argumentos obligatorios al patrón predeterminado.
+- Guías del driver, agente, MCP de desarrollo y deep links, y referencia de `kore.json`.
+
 ### Cambiado
 
+- La navegación observada registra el destino efectivo del guard. Atrás restaura la pantalla
+  esperada tras un redirect y también respeta la pila del navegador.
+- El spec v2 incluye patrones de deep links y exclusiones del driver.
 - **Cambio incompatible.** Cada `@KoreScreen` de tipo `Screen` requiere `deepLink`. Usa un patrón o
   `KoreScreen.NO_LINK`. Los diálogos y las hojas pueden omitirlo.
 
 ### Eliminado
 
-- `KoreModel.description`. La descripción del ViewModel en el Kore spec se toma de `@KoreScreen`.
+- **Cambio incompatible.** Se retira `KoreModel.description`. La descripción del ViewModel
+  en el spec se toma de `@KoreScreen`.
+
+### Migrar desde 0.6.0
+
+1. Actualiza la CLI y alinea el plugin, los artefactos y `koreVersion` en `kore.json` a 0.7.0.
+2. Declara `deepLink` con los nombres seriales de los argumentos obligatorios en cada
+   `@KoreScreen` de tipo `Screen`, o usa `KoreScreen.NO_LINK`.
+3. Mueve el texto de `@KoreModel(description = …)` a `@KoreScreen(description = …)`
+   y conserva `@KoreModel` sin parámetros.
+4. Si tu proyecto conserva ejemplos antiguos con `KoreGraph(start = …)`, pasa el inicio a
+   `KoreNavHost(start = …)`. El constructor publicado en 0.6.0 ya usaba esta separación.
+5. Conecta las entradas que uses con la [guía de Deep links](site/src/content/docs/guias/deep-links.md).
+   Si versionas documentación generada, actualízala con `kore docs` y verifica con `kore docs --check`.
 
 ## [0.6.0] - 2026-12-07
 
@@ -195,7 +220,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.6.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/gucodero/kore/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/gucodero/kore/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/gucodero/kore/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/gucodero/kore/compare/v0.3.0...v0.4.0

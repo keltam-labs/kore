@@ -4,7 +4,8 @@ package com.gucodero.kore.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 
-internal actual fun bridgeClient(): HttpClient = HttpClient(Darwin) { configureBridge() }
+// Con Darwin, Kore comprueba el límite al decodificar el mensaje.
+internal actual fun bridgeClient(): HttpClient = HttpClient(Darwin) { configureBridge(engineFrameLimit = false) }
 internal actual val bridgePlatform: String = "ios"
 internal actual fun bridgeHosts(): List<String> = listOf("127.0.0.1")
 

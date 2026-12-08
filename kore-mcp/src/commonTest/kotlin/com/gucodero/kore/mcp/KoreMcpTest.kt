@@ -4,6 +4,8 @@ import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.driver.KoreDriverPolicy
 import com.gucodero.kore.driver.KoreOperation
 import com.gucodero.kore.navigation.KoreNavigation
+import io.ktor.client.plugins.plugin
+import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,8 +30,17 @@ import kotlin.test.assertTrue
 
 class KoreMcpTest {
     @Test
-    fun constructsPlatformBridgeClient() {
-        bridgeClient().close()
+    fun constructsPlatformBridgeClientWithSupportedFrameLimit() {
+        val client = bridgeClient()
+        try {
+            val expected = when (bridgePlatform) {
+                "android", "desktop" -> 16L * 1024 * 1024
+                else -> Int.MAX_VALUE.toLong()
+            }
+            assertEquals(expected, client.plugin(WebSockets).maxFrameSize)
+        } finally {
+            client.close()
+        }
     }
 
     @Test

@@ -26,6 +26,7 @@ import (
 
 const defaultMCPPort = 37941
 const bridgeProtocol = 3
+const bridgeSpecTimeout = 5 * time.Second
 
 type mcpConfig struct {
 	Port   *int   `json:"port,omitempty"`
@@ -268,6 +269,21 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.log("MCP: handshake rechazado: no se pudo enviar hello_ok")
 		return
 	}
+	cancel()
+	specCtx, cancelSpec := context.WithTimeout(b.ctx, bridgeSpecTimeout)
+	var catalog bridgeMessage
+	err = wsjson.Read(specCtx, conn, &catalog)
+	timedOut := errors.Is(specCtx.Err(), context.DeadlineExceeded)
+	cancelSpec()
+	switch {
+	case err != nil && timedOut:
+		b.log(fmt.Sprintf("MCP: sesión %s cerrada: no llegó el primer spec en %s", app.ID, bridgeSpecTimeout))
+		return
+	case err != nil || catalog.Type != "spec":
+		b.log("MCP: sesión " + app.ID + " cerrada: se esperaba un mensaje spec después de hello_ok")
+		return
+	}
+	b.setAppCatalog(app, &catalog)
 	b.mu.Lock()
 	b.apps[app.ID] = app
 	b.mu.Unlock()
@@ -282,6 +298,9 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 	if b.changed != nil {
 		b.changed()
+	}
+	if !hello.HasJVM && catalog.Error == nil {
+		b.persist("kore-spec-captured.json", catalog.Spec)
 	}
 	heartbeat, stop := context.WithCancel(b.ctx)
 	defer stop()
@@ -310,17 +329,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		switch msg.Type {
 		case "spec":
-			if msg.Error == nil {
-				if _, err := readSpec(msg.Spec); err != nil {
-					msg.Error = &bridgeError{"invalid_spec", "spec inválido: " + err.Error()}
-					b.log("MCP: la app envió un spec inválido")
-				}
-			}
-			app.mu.Lock()
-			app.spec = msg.Spec
-			app.specErr = msg.Error
-			app.tools = msg.Tools
-			app.mu.Unlock()
+			b.setAppCatalog(app, &msg)
 			if b.changed != nil {
 				b.changed()
 			}
@@ -341,6 +350,20 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			app.mu.Unlock()
 		}
 	}
+}
+
+func (b *appBridge) setAppCatalog(app *bridgeApp, msg *bridgeMessage) {
+	if msg.Error == nil {
+		if _, err := readSpec(msg.Spec); err != nil {
+			msg.Error = &bridgeError{"invalid_spec", "spec inválido: " + err.Error()}
+			b.log("MCP: la app envió un spec inválido")
+		}
+	}
+	app.mu.Lock()
+	app.spec = msg.Spec
+	app.specErr = msg.Error
+	app.tools = msg.Tools
+	app.mu.Unlock()
 }
 
 func (b *appBridge) call(ctx context.Context, app *bridgeApp, name string, args json.RawMessage) (json.RawMessage, error) {

@@ -55,7 +55,12 @@ con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para 
 
 Desde Kore 0.7, las pantallas nuevas incluyen un patrón con la feature y el nombre. Puedes cambiarlo
 con `kore new screen notes Detalle --deep-link "notes/detalle/{id}"`. Cada marcador del camino genera
-un argumento `String` obligatorio en la ruta.
+un argumento `String` obligatorio en la ruta. Para conservar el patrón predeterminado,
+usa `kore new screen notes Detalle --route-args id` y obtén `notes/detalle/{id}`.
+
+`kore init` configura el esquema y los App Links con `--link-scheme` y `--link-domains`.
+El esquema predeterminado deriva del paquete sustituyendo `_` por `-`. La
+[guía de Deep links](../site/src/content/docs/guias/deep-links.md) explica la recepción por plataforma.
 
 ## Documentar la app
 

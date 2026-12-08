@@ -195,6 +195,22 @@ Los grafos comparten Shell, transiciones, hosts y guards. Consulta la
 y [Navegación avanzada](https://gucodero.github.io/kore/guias/navegacion-avanzada/) para
 configurar el grafo.
 
+### Deep links y herramientas de desarrollo
+
+Cada `@KoreScreen` de tipo `Screen` declara un patrón `deepLink` o `KoreScreen.NO_LINK`.
+Los argumentos de ruta sin valor por defecto van en el camino usando su nombre serial,
+como `notes/{id}`. Los argumentos con valor por defecto que queden fuera del camino
+pueden ir en la query. Desde la app, `KoreNavigation.open(url)` valida la ruta y ejecuta sus guards.
+Para entregar una URL de la plataforma, usa `KoreDeepLinks.open(url)`. En Web el host
+principal lee la URL de arranque. La [guía de Deep links](../site/src/content/docs/guias/deep-links.md)
+muestra las entradas de las cuatro plataformas y la configuración en `kore.json`.
+
+`kore docs` genera documentación desde el spec y `kore docs --check` comprueba la salida.
+El [driver](../site/src/content/docs/guias/driver.md) permite consultar u operar la app en
+proceso. El [MCP de desarrollo](../site/src/content/docs/guias/mcp.md) expone el spec y
+puede conectar una app depurable. El [agente embebido](../site/src/content/docs/guias/agente.md)
+usa herramientas del driver con una política de permisos.
+
 ## 4. El registro en Koin
 
 El plugin de Kore configura el procesador. Aplica `com.gucodero.kore` en los módulos que aporten ViewModels,
