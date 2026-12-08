@@ -154,6 +154,14 @@ internal class KoreHostRouter(
 
     fun activation(controller: NavController): Activation? = controllers.value[controller]?.active
 
+    fun isAuthorized(controller: NavController, entry: NavBackStackEntry): Boolean {
+        if (registry.destination(entry.destination)?.guards.isNullOrEmpty()) return true
+        val active = activation(controller)?.takeIf { it.entry === entry }
+        if (active?.approval == Approval.Allowed) return true
+        return (active == null || active.approval == Approval.Failed) &&
+            entry.savedStateHandle.get<Boolean>(KORE_ENTRY_WAS_AUTHORIZED) == true
+    }
+
     fun mount(host: KoreHostKey, controller: NavController): () -> Unit {
         require(host !in hosts) { "Ya hay un controlador montado para $host en este ámbito" }
         hosts[host] = MountedHost(controller)
@@ -391,7 +399,9 @@ internal class KoreHostRouter(
 
     @OptIn(KoreInternalApi::class)
     fun activeScreen(host: KoreHostKey): KoreActiveScreen? {
-        val entry = hosts[host]?.controller?.let(::activation)?.entry ?: return null
+        val controller = hosts[host]?.controller ?: return null
+        val entry = activation(controller)?.entry ?: return null
+        if (!isAuthorized(controller, entry)) return null
         val destination = registry.destination(entry.destination) ?: return null
         val route = observedRoute(destination, readRoute(destination, entry))
         return KoreActiveScreen(route, entry.liveKoreViewModel(destination.viewModel))

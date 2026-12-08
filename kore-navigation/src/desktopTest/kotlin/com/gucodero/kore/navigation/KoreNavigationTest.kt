@@ -1188,6 +1188,82 @@ class KoreNavigationTest {
         onNodeWithText("Inicio").assertIsDisplayed()
     }
 
+    @Test
+    @OptIn(KoreInternalApi::class)
+    fun givenSavedGuardedScreen_whenRestored_thenActiveScreenWaitsForApproval() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        val entered = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        var suspendGuard = false
+        lateinit var nav: NavHostController
+        val registry = registroProtegido {
+            if (suspendGuard) {
+                entered.complete(Unit)
+                resume.await()
+            }
+            GuardResult.Allow
+        }
+        iniciarKoin(registry)
+        setContent {
+            nav = rememberNavController()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio, nav) }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        assertEquals(KoreNavigationResult.Navigated(Seccion), navigation.navigate("seccion", "{}"))
+        onNodeWithText("Protegida").assertIsDisplayed()
+        val model = checkNotNull(navigation.activeScreen(MainHost)?.viewModel)
+        runOnIdle { assertTrue(nav.popBackStack(Inicio, inclusive = false, saveState = true)) }
+        onNodeWithText("Inicio").assertIsDisplayed()
+
+        runOnIdle {
+            suspendGuard = true
+            nav.navigate(Seccion) { restoreState = true }
+        }
+        waitUntil { entered.isCompleted }
+        assertNull(navigation.activeScreen(MainHost))
+        onNodeWithText("Protegida").assertDoesNotExist()
+
+        runOnIdle { resume.complete(Unit) }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        assertSame(model, navigation.activeScreen(MainHost)?.viewModel)
+    }
+
+    @Test
+    @OptIn(KoreInternalApi::class)
+    fun givenGuardedScreen_whenRedirectedToAnotherHost_thenActiveScreenHidesDeniedEntry() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        var decision: GuardResult = GuardResult.Allow
+        lateinit var main: NavHostController
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
+                destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
+                destino<DetallePanel>("detalle", graph = GrafoPanel) { BasicText("Detalle") },
+            ),
+            guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { decision } }),
+        )
+        iniciarKoin(registry)
+        setContent {
+            main = rememberNavController()
+            KoreNavigationScope(registry, navigation) {
+                Row {
+                    KoreNavHost(Seccion, main)
+                    KoreNavHost(PanelInicio, host = Panel)
+                }
+            }
+        }
+        onNodeWithText("Protegida").assertIsDisplayed()
+        checkNotNull(navigation.activeScreen(MainHost)?.viewModel)
+
+        runOnIdle { decision = GuardResult.Redirect(DetallePanel) }
+        navigation.revalidate()
+        onNodeWithText("Detalle").assertIsDisplayed()
+        onNodeWithText("Protegida").assertDoesNotExist()
+        runOnIdle { assertTrue(main.currentBackStackEntry?.destination?.hasRoute<Seccion>() == true) }
+        assertNull(navigation.activeScreen(MainHost))
+        assertEquals("detalle", navigation.activeScreen(Panel)?.route?.type)
+    }
+
     private fun registroProtegido(check: suspend () -> GuardResult) = KoreDestinationRegistry(
         listOf(
             destino<Inicio>("inicio") { BasicText("Inicio") },

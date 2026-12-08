@@ -289,9 +289,7 @@ internal fun KoreHostRouter.authorizes(controller: NavController, entry: NavBack
     if (active != null) {
         LaunchedEffect(this, controller, active) { approve(controller, active) }
     }
-    if (active?.approval == KoreHostRouter.Approval.Allowed) return true
-    return (active == null || active.approval == KoreHostRouter.Approval.Failed) &&
-        entry.savedStateHandle.get<Boolean>(KORE_ENTRY_WAS_AUTHORIZED) == true
+    return isAuthorized(controller, entry)
 }
 
 /** Lee la ruta tipada para los guards de una entrada generada. */

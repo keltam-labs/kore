@@ -385,14 +385,15 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     /**
      * Encola un intent por texto y espera su resultado durante [timeout], incluida la espera en la cola.
      * El plazo solo limita la espera. Si vence, devuelve el estado y las emisiones recogidas hasta ese
-     * momento, junto a [KoreDispatchTimeoutException]. El intento encolado conserva su turno.
+     * momento, junto a [KoreDispatchTimeoutException]. El intento encolado conserva su turno. Si falla después
+     * de que el llamador deja de esperar, el error llega a [UncaughtIntentErrors].
      * Captura los efectos mientras la acción y su trabajo estructurado corren en el dispatcher de la acción.
      * Un efecto emitido tras saltar explícitamente a otro dispatcher (por ejemplo, `withContext(Dispatchers.Main)`)
      * llega a su consumidor habitual, pero queda fuera del resultado. Al volver, se reanuda la captura.
      * Las órdenes emitidas por el [Navigator] de la acción se atribuyen a ese despacho y se encolan como siempre.
      */
     @KoreInternalApi
-    @OptIn(InternalCoroutinesApi::class)
+    @OptIn(InternalCoroutinesApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     public suspend fun dispatchAwaiting(type: String, json: String, timeout: Duration): KoreDispatchResult {
         val result = CompletableDeferred<KoreDispatchResult>(scope.coroutineContext[Job])
         val capture = MutableStateFlow(DispatchEmissions())
@@ -400,6 +401,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
             val emissions = capture.value
             return KoreDispatchResult(uiState, emissions.effects, emissions.commands, error)
         }
+        var received = false
         try {
             intentHandler.enqueueWork { handle ->
                 val main = currentCoroutineContext()[ContinuationInterceptor] as CoroutineDispatcher
@@ -425,14 +427,22 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
                         currentCoroutineContext().ensureActive()
                         snapshot(error)
                     }
-                    withDispatchCapture(null) { result.complete(completed) }
+                    withDispatchCapture(null) {
+                        if (!result.complete(completed)) completed.error?.let { throw it }
+                    }
                 }
             }
             // Un reloj virtual puede alcanzar incluso el temporizador de Duration.INFINITE.
-            if (timeout == Duration.INFINITE) return result.await()
-            return withTimeoutOrNull(timeout) { result.await() } ?: snapshot(KoreDispatchTimeoutException(timeout))
+            val completed = if (timeout == Duration.INFINITE) result.await()
+                else withTimeoutOrNull(timeout) { result.await() }
+            received = completed != null
+            return completed ?: snapshot(KoreDispatchTimeoutException(timeout))
         } finally {
             result.cancel()
+            // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
+            if (!received && result.isCompleted && !result.isCancelled) {
+                result.getCompleted().error?.let(UncaughtIntentErrors::report)
+            }
         }
     }
 

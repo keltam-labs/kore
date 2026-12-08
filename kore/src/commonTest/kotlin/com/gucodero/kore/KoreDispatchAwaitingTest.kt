@@ -197,6 +197,33 @@ class KoreDispatchAwaitingTest {
         assertEquals(State(1), model.uiState)
     }
 
+    @Test
+    fun givenSuspendedAction_whenItFailsAfterDeadline_thenReportsTheError() = runKoreTest {
+        val model = Model()
+        val resume = CompletableDeferred<Unit>()
+        val failure = IllegalStateException("Falló después del plazo")
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        try {
+            model.bind {
+                resume.await()
+                throw failure
+            }
+
+            val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
+            assertIs<KoreDispatchTimeoutException>(result.error)
+            assertEquals(emptyList(), errors)
+            resume.complete(Unit)
+            awaitIdle(model)
+            // Las corrutinas pueden copiar la excepción para recuperar la traza: se compara tipo y mensaje.
+            val reported = errors.single()
+            assertEquals(failure::class, reported::class)
+            assertEquals(failure.message, reported.message)
+        } finally {
+            UncaughtIntentErrors.uninstall()
+        }
+    }
+
     private data class State(val value: Int) : UiState
     private data class Intent(val value: Int) : UiIntent
     private data class Effect(val value: Int) : UiEffect
