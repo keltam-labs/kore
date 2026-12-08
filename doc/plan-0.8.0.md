@@ -81,10 +81,10 @@ publicada por el catálogo del driver para `kore_dispatch` (host, pantalla, tipo
 Reutilizar la precedencia de `@Description` de `screens()`. Usar la descripción de la
 herramienta o su nombre como respaldo si falta el dato o cambió la pantalla. La conversación
 vive en memoria mientras viva el ViewModel. `Clear` cancela y espera el turno, limpia la
-aprobación y reinicia la sesión, incluido el historial del modelo. Una vez iniciado
-`kore_dispatch`, Cancel y Clear esperan y publican el resultado del driver dentro de su
-plazo. El chat sigue ocupado hasta completar la espera y el turno termina sin otra consulta
-al modelo. Clear limpia la conversación después de publicar el resultado. Los efectos ya ejecutados
+aprobación y reinicia la sesión, incluido el historial del modelo. Una vez iniciada una
+llamada a `kore_navigate`, `kore_back` o `kore_dispatch`, Cancel y Clear esperan y publican
+su resultado. El despacho conserva el plazo del driver. El chat sigue ocupado hasta
+completar la espera y el turno termina sin otra consulta al modelo. Clear limpia la conversación después de publicar el resultado. Los efectos ya ejecutados
 en la app se conservan. La interfaz muestra «Pensando…» hasta recibir pasos o respuesta,
 sin streaming.
 
@@ -106,8 +106,9 @@ que el usuario la responda con los controles del chat.
 El chat se compone en un contenedor que comparte el ámbito de la app con `KoreNavHost`.
 En modo burbuja o panel se dibuja encima del host y en modo embebido ocupa el espacio
 asignado por su llamador. Su ViewModel se obtiene de un propietario de ciclo de vida situado
-fuera de las entradas del navegador. Expandir, minimizar y navegar conservan la sesión
-mientras viva ese propietario.
+fuera de las entradas del navegador. Expandir, minimizar, navegar y recrear la composición
+conservan la sesión mientras viva el `LocalViewModelStoreOwner` que envuelve el chat. El
+registro del chat se restaura con el estado guardado cuando está disponible.
 
 `KoreDriver.screens()` recorre `navigation.activeHosts()` y `activeScreen(host)`. El
 despacho valida el intent declarado para la ruta activa y usa el ViewModel ligado a esa

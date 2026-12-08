@@ -51,6 +51,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -214,6 +215,32 @@ class KoreDriverDesktopTest {
         assertExcludedScreen(driver, panelName)
         assertTrue(navigation.activeHosts().contains(Panel))
 
+    }
+
+    @Test
+    fun givenMalformedDispatch_whenDescribingIt_thenUsesTheGenericDescription() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
+        val navigation = startNavigation()
+        val driver = KoreDriver(navigation, driverSpec)
+        setContent {
+            KoreNavigationScope(registry) { KoreNavHost(Home) }
+        }
+        onNodeWithText("main").assertIsDisplayed()
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val valid = Json.parseToJsonElement("""{"type":"open","json":{},"screen":$screen}""").jsonObject
+        assertEquals("Abre el panel protegido", driver.toolDescription("kore_dispatch", valid))
+
+        val generic = driver.tools().single { it.name == "kore_dispatch" }.description
+        val invalid = listOf(
+            valid - "json",
+            valid + ("json" to JsonPrimitive("{}")),
+            valid + ("extra" to JsonPrimitive(true)),
+            valid + ("host" to JsonPrimitive(false)),
+        )
+        for (arguments in invalid.map(::JsonObject)) {
+            assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", arguments)))
+            assertEquals(generic, driver.toolDescription("kore_dispatch", arguments))
+        }
     }
 
     @Test

@@ -1,13 +1,19 @@
 package com.gucodero.kore.agent.ui
 
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -24,6 +30,8 @@ import com.gucodero.kore.navigation.KoreNavHost
 import com.gucodero.kore.navigation.KoreNavigation
 import com.gucodero.kore.navigation.KoreNavigationResult
 import com.gucodero.kore.navigation.Main
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 import org.koin.core.context.startKoin
@@ -33,6 +41,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 @OptIn(ExperimentalTestApi::class)
@@ -43,30 +52,49 @@ class AgentChatOwnerTest {
     }
 
     @Test
-    fun givenChatOutsideDestinations_whenNavigating_thenKeepsTheConversationUntilUnmounted() = runComposeUiTest {
+    fun givenSameParent_whenNavigatingAndRecreatingContent_thenKeepsChatUntilParentClears() = runComposeUiTest {
         val registry = KoreDestinationRegistry(listOf(destination<Home>("Inicio"), destination<Details>("Detalle")))
+        val waiting = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        var requests = 0
         startKoin {
             modules(AgentChatKore().koinModule, module {
                 single { KoreDriver(KoreNavigation(), "{}") }
                 single<LlmClient> {
-                    LlmClient { LlmResponse(listOf(LlmBlock.Text("Respuesta")), LlmStopReason.EndTurn) }
+                    LlmClient {
+                        if (++requests == 2) {
+                            waiting.complete(Unit)
+                            try {
+                                awaitCancellation()
+                            } finally {
+                                cancelled.complete(Unit)
+                            }
+                        }
+                        LlmResponse(listOf(LlmBlock.Text("Respuesta")), LlmStopReason.EndTurn)
+                    }
                 }
             })
         }
 
-        val mounted = mutableStateOf(true)
+        val parent = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+        var shown by mutableStateOf(true)
         lateinit var controller: NavHostController
         lateinit var chat: AgentChatViewModel
+        lateinit var chatOwner: AgentChatOwner
         setContent {
-            controller = rememberNavController()
-            if (mounted.value) {
-                val owner = rememberAgentChatOwner()
-                // Vuelve a pedir el ViewModel cuando cambia la entrada activa.
-                key(controller.currentBackStackEntryAsState().value) {
-                    chat = agentChatViewModel(owner)
+            CompositionLocalProvider(LocalViewModelStoreOwner provides parent) {
+                if (shown) {
+                    controller = rememberNavController()
+                    chatOwner = rememberAgentChatOwner()
+                    // Vuelve a pedir el ViewModel cuando cambia la entrada activa.
+                    key(controller.currentBackStackEntryAsState().value) {
+                        chat = agentChatViewModel(chatOwner)
+                    }
+                    KoreNavHost(Home, controller, registry = registry)
                 }
             }
-            KoreNavHost(Home, controller, registry = registry)
         }
 
         onNodeWithText("Inicio").assertIsDisplayed()
@@ -83,8 +111,28 @@ class AgentChatOwnerTest {
         runOnIdle {
             assertSame(originalChat, chat)
             assertEquals(conversation, chat.uiState.items)
-            mounted.value = false
         }
+
+        val originalOwner = runOnIdle {
+            chat.execUiIntent(AgentChatUiIntent.UpdateInput("Pendiente"))
+            chat.execUiIntent(AgentChatUiIntent.Send)
+            chatOwner
+        }
+        waitUntil(timeoutMillis = 5_000) {
+            waiting.isCompleted && originalChat.uiState.items.lastOrNull() == AgentChatItem.User("Pendiente")
+        }
+        runOnIdle { shown = false }
+        onNodeWithText("Detalle").assertDoesNotExist()
+        runOnIdle { shown = true }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            assertNotSame(originalOwner, chatOwner)
+            assertSame(originalChat, chat)
+            assertEquals(conversation + AgentChatItem.User("Pendiente"), chat.uiState.items)
+            assertFalse(cancelled.isCompleted)
+            parent.viewModelStore.clear()
+        }
+        waitUntil(timeoutMillis = 5_000) { cancelled.isCompleted }
         runOnIdle { assertFalse(originalChat.viewModelScope.isActive) }
     }
 

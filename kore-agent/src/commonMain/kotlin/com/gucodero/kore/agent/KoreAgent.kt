@@ -74,9 +74,9 @@ public class KoreAgent(
     /**
      * Envía [text] y espera a que termine el turno. Falla si ya hay un turno activo.
      * Los fallos del modelo o de la ejecución se publican en [messages].
-     * Si se cancela antes de iniciar `kore_dispatch`, se omite el despacho.
-     * Una vez iniciado, se espera el resultado del driver dentro de su plazo y se publica
-     * en [messages] antes de terminar el turno, sin otra consulta al modelo.
+     * Si se cancela antes de iniciar `kore_navigate`, `kore_back` o `kore_dispatch`, se omite la llamada.
+     * Una vez iniciada, se espera y publica su resultado en [messages] antes de terminar el turno,
+     * sin otra consulta al modelo. El despacho conserva su plazo del driver.
      */
     public suspend fun send(text: String): Unit = coroutineScope {
         val job = coroutineContext[Job]!!
@@ -100,7 +100,7 @@ public class KoreAgent(
     /**
      * Solicita la cancelación del turno activo. El historial conserva las tandas de herramientas
      * y sus resultados, con un error para cada llamada pendiente de la tanda interrumpida.
-     * Un despacho iniciado conserva la garantía de espera y publicación de [send].
+     * Las herramientas que modifican la app conservan la garantía de [send] una vez iniciadas.
      */
     public fun cancel() {
         activeTurn.value?.cancel()
@@ -161,7 +161,7 @@ public class KoreAgent(
                             !cancelled -> "Tanda interrumpida por un error"
                             interrupted?.status == KoreAgentToolStatus.Running && interrupted.call.id == call.id ->
                                 "Cancelado durante la ejecución"
-                            else -> "Cancelado antes de ejecutar"
+                            else -> "No se ejecutó: turno cancelado"
                         }
                         val result = LlmBlock.ToolResult(call.id, message, true)
                         results += result
@@ -191,17 +191,18 @@ public class KoreAgent(
         val allowed = beforeCall(call)
         ensureTurnActive()
         val result = if (allowed) {
-            setCallStatus(index, call, KoreAgentToolStatus.Running)
-            val json = if (call.name == "kore_dispatch") {
-                // Comprueba la cancelación en Main, donde el driver valida y encola el intent.
+            val json = if (call.name in appChangingTools) {
+                // Comprueba la cancelación en Main antes de publicar Running y entrar al driver.
                 val turnContext = currentCoroutineContext()
                 withContext(NonCancellable) {
                     withContext(Dispatchers.Main.immediate) {
                         turnContext.ensureActive()
+                        setCallStatus(index, call, KoreAgentToolStatus.Running)
                         driver.call(call.name, call.input)
                     }
                 }
             } else {
+                setCallStatus(index, call, KoreAgentToolStatus.Running)
                 driver.call(call.name, call.input)
             }
             LlmBlock.ToolResult(call.id, json.toString(), json is JsonObject && "error" in json)
@@ -239,3 +240,5 @@ public class KoreAgent(
         currentCoroutineContext().ensureActive()
     }
 }
+
+private val appChangingTools = setOf("kore_navigate", "kore_back", "kore_dispatch")

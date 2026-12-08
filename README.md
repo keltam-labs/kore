@@ -212,8 +212,11 @@ los registros generados de la app, agrega
 
 En una composición que permanezca montada junto a `KoreNavHost`, llama a
 `rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner)`.
-Así el chat conserva su sesión al cambiar de destino y libera el ViewModel cuando
-sale de la composición. Ambas funciones están en `com.gucodero.kore.agent.ui`.
+El chat conserva su sesión en memoria al cambiar de destino y al recrear la composición
+con el mismo `LocalViewModelStoreOwner`, como al rotar la Activity en Android. Al
+limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno activo.
+Al recrear el proceso se restaura el estado guardado disponible y comienza una sesión nueva.
+Ambas funciones están en `com.gucodero.kore.agent.ui`.
 
 ### Configuración manual
 

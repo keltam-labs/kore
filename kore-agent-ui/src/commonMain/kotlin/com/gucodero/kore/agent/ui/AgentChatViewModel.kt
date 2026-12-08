@@ -20,8 +20,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Conserva la sesión del agente en el ámbito del propietario que monta el chat.
  * Koin obtiene [config] si la app la registró. Cuando falta usa [AgentChatConfig].
- * Cancel y Clear mantienen el turno ocupado hasta publicar el resultado de un despacho
- * iniciado, sujeto al plazo del driver. Clear reinicia la conversación después.
+ * Cancel y Clear mantienen el turno ocupado hasta publicar el resultado de una herramienta
+ * que ya empezó a modificar la app. Clear reinicia la conversación después.
  */
 @KoreModel
 public class AgentChatViewModel(
@@ -54,9 +54,10 @@ public class AgentChatViewModel(
             val session = agent
             turnId++
             turnStart = session.messages.value.size
-            setUiState { copy(input = "", error = null) }
             turn = viewModelScope.launch {
-                setUiState { copy(running = true, thinking = true) }
+                setUiState {
+                    copy(input = if (input == text) "" else input, error = null, running = true, thinking = true)
+                }
                 val observer = launch { session.messages.collect { project(session, it) } }
                 try {
                     session.send(text)

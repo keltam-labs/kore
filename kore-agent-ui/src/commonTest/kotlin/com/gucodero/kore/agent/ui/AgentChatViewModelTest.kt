@@ -74,7 +74,7 @@ class AgentChatViewModelTest {
     }
 
     @Test
-    fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdle(): TestResult {
+    fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdleAndKeepsTheInput(): TestResult {
         val llm = ScriptedClient(reply("No debe llegar"))
         return withChat(llm, queueActions = true) {
             execUiIntent(UpdateInput("Hola"))
@@ -85,6 +85,7 @@ class AgentChatViewModelTest {
             assertFalse(uiState.thinking)
             assertTrue(uiState.items.isEmpty())
             assertTrue(llm.requests.isEmpty())
+            assertEquals("Hola", uiState.input)
         }
     }
 

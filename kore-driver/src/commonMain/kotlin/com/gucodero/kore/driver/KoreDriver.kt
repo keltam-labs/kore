@@ -350,12 +350,13 @@ public class KoreDriver(
         }
 
     private suspend fun dispatchDescription(arguments: JsonObject): String? {
-        val type = arguments.string("type") ?: return null
-        val screen = arguments.string("screen") ?: return null
-        val name = arguments.string("host")
-        if ("host" in arguments && name == null) return null
+        val (type, _, screen, hostName) = try {
+            toolArguments("kore_dispatch", arguments)
+        } catch (_: KoreDriverException) {
+            return null
+        }
         val key = try {
-            host(name)
+            host(hostName)
         } catch (_: KoreDriverException) {
             return null
         }
