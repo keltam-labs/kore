@@ -2,8 +2,10 @@ package com.gucodero.kore.sample.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,10 @@ import com.gucodero.kore.sample.notes.NotesRoute
  * mostrar) y la navegación entre las pantallas.
  */
 @Composable
-internal fun App(navController: NavHostController = rememberNavController()) = MaterialTheme {
+internal fun App(
+    navController: NavHostController = rememberNavController(),
+    chat: @Composable BoxScope.() -> Unit = {},
+) = MaterialTheme {
     GlobalUiSubstate(
         substates = {
             DialogUiSubstate<ErrorNotice> { notice ->
@@ -56,7 +61,10 @@ internal fun App(navController: NavHostController = rememberNavController()) = M
         },
     ) {
         Surface {
-            KoreNavHost(start = NotesRoute, navController = navController)
+            Box(Modifier.fillMaxSize()) {
+                KoreNavHost(start = NotesRoute, navController = navController)
+                chat()
+            }
         }
     }
 }

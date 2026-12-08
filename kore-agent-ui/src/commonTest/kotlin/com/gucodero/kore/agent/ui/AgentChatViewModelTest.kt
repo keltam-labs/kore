@@ -48,6 +48,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -123,6 +125,26 @@ class AgentChatViewModelTest {
         }
         for (name in listOf("kore_dispatch", "kore_navigate", "kore_back", "kore_find", "new_tool")) {
             assertTrue(policy.requiresApproval(KoreAgentToolCall("1", name, emptyArgs)))
+        }
+    }
+
+    @Test
+    fun givenNavigationCall_whenConfirming_thenShowsRouteAndArguments(): TestResult {
+        val input = buildJsonObject {
+            put("type", "notas.detalle")
+            put("json", buildJsonObject { put("id", 3) })
+        }
+        val llm = ScriptedClient(
+            LlmResponse(listOf(LlmBlock.ToolUse("1", "kore_navigate", input)), LlmStopReason.ToolUse),
+            reply("Cancelado"),
+        )
+        return withChat(llm) {
+            sendText("Abre el detalle")
+            awaitCondition { uiState.pendingApproval != null }
+            val approval = assertNotNull(uiState.pendingApproval)
+            assertTrue(approval.description.endsWith(" · notas.detalle · id: 3"))
+            execUiIntent(Reject(approval.id))
+            awaitCondition { !uiState.running }
         }
     }
 

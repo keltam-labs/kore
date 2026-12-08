@@ -19,7 +19,7 @@ class AddNoteUC(private val repository: NotesRepository, private val lock: NoteA
         if (repository.notes().any { it.text.trim().equals(text, ignoreCase = true) }) {
             AddNoteResult.Duplicate(text)
         } else {
-            AddNoteResult.Added(repository.add(text))
+            AddNoteResult.Added(repository.add(params.text))
         }
     }
 }

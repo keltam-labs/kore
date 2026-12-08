@@ -79,6 +79,35 @@ class AgentChatOwnerTest {
     }
 
     @Test
+    fun givenNoParent_whenChatLeavesComposition_thenClearsViewModelAndStartsFresh() = runComposeUiTest {
+        startKoin {
+            modules(AgentChatKore().koinModule, module {
+                single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
+                single<LlmClient> { LlmClient { error("El test no envía mensajes") } }
+            })
+        }
+        var shown by mutableStateOf(true)
+        lateinit var chat: AgentChatViewModel
+        setContent {
+            // Compose Desktop aporta un propietario por defecto: se prueba directamente la rama sin propietario.
+            if (shown) chat = agentChatViewModel(rememberAgentChatOwner(parent = null))
+        }
+
+        val original = runOnIdle {
+            assertTrue(chat.viewModelScope.isActive)
+            chat.also { shown = false }
+        }
+        runOnIdle {
+            assertFalse(original.viewModelScope.isActive)
+            shown = true
+        }
+        runOnIdle {
+            assertNotSame(original, chat)
+            assertTrue(chat.viewModelScope.isActive)
+        }
+    }
+
+    @Test
     fun givenSameParent_whenNavigatingAndRecreatingContent_thenKeepsChatUntilParentClears() = runComposeUiTest {
         val registry = KoreDestinationRegistry(listOf(destination<Home>("Inicio"), destination<Details>("Detalle")))
         val waiting = CompletableDeferred<Unit>()

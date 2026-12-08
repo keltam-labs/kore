@@ -1,17 +1,25 @@
 package com.gucodero.kore.sample.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -20,6 +28,11 @@ import com.gucodero.kore.KoreIntentDecodingException
 import com.gucodero.kore.KoreIntentValidationException
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.UncaughtIntentErrors
+import com.gucodero.kore.agent.ui.AgentChatConfig
+import com.gucodero.kore.agent.ui.AgentChatItem
+import com.gucodero.kore.agent.ui.AgentChatViewModel
+import com.gucodero.kore.agent.ui.agentChatViewModel
+import com.gucodero.kore.agent.ui.rememberAgentChatOwner
 import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.sample.about.AboutViewModel
 import com.gucodero.kore.sample.notes.NotesViewModel
@@ -40,6 +53,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -60,9 +74,10 @@ import org.koin.core.parameter.parametersOf
 class AppTest {
 
     private lateinit var koin: Koin
+    private val chatConfig = AgentChatConfig(voiceEnabled = false)
 
     private fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)) {
-        koin = startKore { modules(serverModule(server)) }.koin
+        koin = startKore { modules(serverModule(server), notesChatModule(FakeNotesLlm(), chatConfig)) }.koin
     }
 
     @AfterTest
@@ -127,7 +142,7 @@ class AppTest {
 
         bridgeViewModel.dispatch(typeOf("UpdateDraft"), """{"text":"Nota vía spec"}""")
         awaitText("Nota vía spec")
-        bridgeViewModel.dispatch(typeOf("Add"), "{}")
+        bridgeViewModel.dispatch(typeOf("Add"), """{"text":"Nota vía spec"}""")
         awaitText("Nota agregada: Nota vía spec")
 
         bridgeViewModel.dispatch("desconocido", "{}")
@@ -160,7 +175,10 @@ class AppTest {
         val driver = koin.get<KoreDriver>()
         val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
         assertEquals(JsonPrimitive("com.gucodero.kore.navigation.MainHost"), screen["host"])
-        assertEquals(JsonPrimitive(false), screen["stateAvailable"])
+        assertEquals(JsonPrimitive(true), screen["stateAvailable"])
+        val notes = screen.getValue("state").jsonObject.getValue("notes").jsonObject
+        assertEquals(JsonPrimitive("success"), notes["variant"])
+        assertEquals(JsonPrimitive("Comprar pan"), notes.getValue("data").jsonArray.first().jsonObject["text"])
         assertTrue(screen.containsKey("stateShape"))
         assertTrue(screen.getValue("intents").jsonArray.any {
             it.jsonObject["type"] == JsonPrimitive("update-draft")
@@ -168,9 +186,170 @@ class AppTest {
         val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
         assertNull(edit.error)
         awaitText("Nota vía driver")
-        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{},"screen":${screen.getValue("screen")}}""").jsonObject
+        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue("screen")}}""").jsonObject
         assertNull(added["error"])
         awaitText("Nota agregada: Nota vía driver")
+    }
+
+    @Test
+    fun `el chat con estilo permite pulsar una nota fuera del panel`() =
+        assertNotesClickableWithChat(custom = false)
+
+    @Test
+    fun `el chat personalizado permite pulsar una nota fuera del panel`() =
+        assertNotesClickableWithChat(custom = true)
+
+    private fun assertNotesClickableWithChat(custom: Boolean) = runComposeUiTest {
+        startApp()
+        setContent {
+            Box(Modifier.size(720.dp, 640.dp)) {
+                App {
+                    if (custom) CustomNotesChat() else StyledNotesChat()
+                }
+            }
+        }
+        awaitText("Asistente de Notas")
+        awaitText("Comprar pan")
+
+        // Toca el texto dentro de la tarjeta, en la parte que queda a la izquierda del panel.
+        onNodeWithText("Comprar pan", useUnmergedTree = true).performTouchInput {
+            click(Offset(5f, center.y))
+        }
+        awaitText("Nota 1")
+    }
+
+    @Test
+    fun `el chat consulta y aplica solo los cambios aprobados`() = runComposeUiTest {
+        startApp()
+        lateinit var chat: AgentChatViewModel
+        setContent {
+            App {
+                val model = agentChatViewModel(rememberAgentChatOwner())
+                SideEffect { chat = model }
+                StyledNotesChat(model)
+            }
+        }
+        awaitText("Comprar pan")
+
+        sendChat("Consulta las notas.")
+        awaitText("3 notas")
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
+        sendChat("añade compras")
+        awaitText("Añade una nota · text: \"compras\"")
+        val draft = koin.get<KoreDriver>().dispatch("update-draft", """{"text":"Otro borrador"}""")
+        assertNull(draft.error)
+        onNodeWithText("Aprobar").performClick()
+        awaitText("Nota añadida: compras")
+        assertTrue(koin.get<NotesRepository>().notes().any { it.text == "compras" })
+        assertTrue(koin.get<NotesRepository>().notes().none { it.text == "Otro borrador" })
+        assertTrue(notesResource().getValue("data").jsonArray.any {
+            it.jsonObject["text"] == JsonPrimitive("compras")
+        })
+
+        waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
+        sendChat("Añade: Rechazada")
+        awaitText("Aprobar")
+        onNodeWithText("Rechazar").performClick()
+        awaitText("Una operación quedó sin completar.")
+        assertTrue(notesResource().getValue("data").jsonArray.none {
+            it.jsonObject["text"] == JsonPrimitive("Rechazada")
+        })
+    }
+
+    @Test
+    fun `el chat informa qué borrados se aplicaron y cuáles se rechazaron`() = runComposeUiTest {
+        startApp()
+        lateinit var chat: AgentChatViewModel
+        setContent {
+            App {
+                val model = agentChatViewModel(rememberAgentChatOwner())
+                SideEffect { chat = model }
+                StyledNotesChat(model)
+            }
+        }
+        awaitText("Comprar pan")
+
+        sendChat("Limpia las notas")
+        for (text in listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")) {
+            awaitText("Aprobar")
+            val approval = runOnUiThread { assertNotNull(chat.uiState.pendingApproval) }
+            val note = approval.call.input.getValue("json").jsonObject.getValue("note").jsonObject
+            assertEquals(JsonPrimitive(text), note["text"])
+            assertEquals("Borra la nota confirmada · note: $note", approval.description)
+            awaitText(approval.description)
+            val decision = if (approval.description.contains("Llamar a Ana")) "Rechazar" else "Aprobar"
+            if (text == "Pagar la luz") onNodeWithText(decision).performClick()
+            else decideAndAwaitNextApproval(chat, decision)
+        }
+        awaitText("Borrada: Pagar la luz")
+
+        val reply = runOnUiThread {
+            chat.uiState.items.filterIsInstance<AgentChatItem.Assistant>().last().text
+        }
+        assertEquals(
+            listOf("Borrada: Comprar pan", "Borrado rechazado: Llamar a Ana", "Borrada: Pagar la luz"),
+            reply.split("\n\n"),
+        )
+        assertEquals(
+            listOf("Llamar a Ana"),
+            notesResource().getValue("data").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content },
+        )
+    }
+
+    @Test
+    fun `el chat conserva una nota multilínea al guardarla y volver a cargarla`() = runComposeUiTest {
+        startApp()
+        setContent { App { StyledNotesChat() } }
+        awaitText("Comprar pan")
+
+        val text = "Primera línea | detalle\nSegunda línea"
+        sendChat("Añade: $text")
+        awaitText("Aprobar")
+        onNodeWithText("Aprobar").performClick()
+        // La respuesta pasa por Markdown y reparte las líneas en nodos distintos: el contenido exacto lo comprueba el repositorio.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("Nota añadida: Primera línea", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val stored = koin.get<NotesRepository>().notes()
+        assertEquals(4, stored.size)
+        assertEquals(text, stored.single { it.id == 4 }.text)
+    }
+
+    @Test
+    fun `kore_screen publica el error de Notas sin la excepción`() = runComposeUiTest {
+        startApp(FakeServer(latency = Duration.ZERO, failNotesLoad = true))
+        setContent { App { StyledNotesChat() } }
+        awaitText("Reintentar")
+        val notes = notesResource()
+        assertEquals(JsonPrimitive("error"), notes["variant"])
+        assertEquals(JsonPrimitive("No se pudieron cargar las notas"), notes["message"])
+        assertEquals(JsonNull, notes["data"])
+        assertEquals(setOf("variant", "data", "message"), notes.keys)
+
+        sendChat("Consulta las notas")
+        awaitText("Error de carga: No se pudieron cargar las notas")
+    }
+
+    private suspend fun notesResource(): JsonObject {
+        val screen = koin.get<KoreDriver>().call("kore_screen", "{}").jsonObject
+            .getValue("screens").jsonArray.singleOrNull()?.jsonObject
+        val state = screen?.get("state") as? JsonObject
+        return state?.get("notes") as? JsonObject ?: JsonObject(emptyMap())
+    }
+
+    private fun ComposeUiTest.decideAndAwaitNextApproval(chat: AgentChatViewModel, decision: String) {
+        awaitText("Aprobar")
+        val currentApproval = runOnUiThread { assertNotNull(chat.uiState.pendingApproval).id }
+        onNodeWithText(decision).performClick()
+        waitUntil(timeoutMillis = 5_000) {
+            runOnUiThread { chat.uiState.pendingApproval?.id?.let { it != currentApproval } == true }
+        }
+    }
+
+    private fun ComposeUiTest.sendChat(text: String) {
+        onNodeWithContentDescription("Mensaje").performTextInput(text)
+        onNodeWithText("Enviar").performClick()
     }
 
     @Test

@@ -6,6 +6,24 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.8.0] - 2026-12-08
+
+### Añadido
+
+- `kore-speech` define el contrato común de voz con `SpeechRecognizer` y `SpeechEvent` e incluye
+  `FakeSpeechRecognizer` para pruebas. Ofrece dictado editable y turnos de voz por silencio.
+  En Web JS y Wasm usa el reconocedor del navegador.
+- `kore-speech-whisper` añade transcripción local en Android, iOS y Desktop, con preparación y caché del modelo.
+- `kore-agent-ui` ofrece un ViewModel y un chat en burbuja, panel o embebido. Incluye estilo y slots configurables,
+  textos visibles y de accesibilidad configurables, respuestas en Markdown, pasos de herramientas,
+  confirmación de operaciones y controles de dictado y modo voz. Kore registra el ViewModel
+  automáticamente en Koin con `startKore`. En un arranque propio puedes cargar `AgentChatKore().koinModule`.
+- En modo voz, la escucha se pausa durante el turno y las aprobaciones y se reanuda si el modo sigue activo.
+  Cada envío requiere un enunciado completo. Si la captura falla antes del resultado final, se descarta el parcial.
+- La muestra Desktop integra el chat sobre Notas y permite probar consultas y cambios con un cliente sin red.
+- Guías de [chat del agente](site/src/content/docs/guias/kore-agent-ui.md) y
+  [reconocimiento de voz](site/src/content/docs/guias/kore-speech.md).
+
 ## [0.7.0] - 2026-12-08
 
 ### Añadido
@@ -220,7 +238,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.7.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/gucodero/kore/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/gucodero/kore/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/gucodero/kore/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/gucodero/kore/compare/v0.4.0...v0.5.0

@@ -6,12 +6,13 @@ description: Integra un asistente que consulta y opera tu app mediante las herra
 Agrega el módulo opcional en `commonMain` con la misma versión de Kore que usa la app:
 
 ```kotlin
-implementation("com.gucodero.kore:kore-agent:0.7.0")
+implementation("com.gucodero.kore:kore-agent:0.8.0")
 ```
 
 Crea un `KoreAgent` con el `KoreDriver` del ámbito de navegación de la app.
 El agente ofrece al modelo las herramientas del driver y ejecuta las llamadas en orden.
-La app aporta la interfaz, las instrucciones y los permisos.
+La app aporta las instrucciones y los permisos. Para montar una interfaz con los componentes
+de Kore, consulta la [guía del chat](/kore/guias/kore-agent-ui/).
 
 ```kotlin
 import com.gucodero.kore.agent.ClaudeClient

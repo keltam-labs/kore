@@ -70,23 +70,31 @@ private val chatStoreFactory = viewModelFactory { initializer { AgentChatStore()
 
 /**
  * Conserva el ámbito del chat hasta que se limpie el [LocalViewModelStoreOwner] que lo envuelve.
+ * Si falta ese dueño, el ámbito vive con la composición.
  * Llámala junto al host de navegación, fuera de sus destinos.
  */
 @Composable
-public fun rememberAgentChatOwner(): AgentChatOwner {
-    val parent = checkNotNull(LocalViewModelStoreOwner.current) { "El chat necesita un ViewModelStoreOwner" }
+public fun rememberAgentChatOwner(): AgentChatOwner = rememberAgentChatOwner(LocalViewModelStoreOwner.current)
+
+/** Sin [parent], el chat usa su propio almacén y lo limpia al salir de la composición. */
+@Composable
+internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwner {
     val key = "com.gucodero.kore.agent.ui.AgentChatStore:${currentCompositeKeyHashCode}"
-    val holder = remember(parent, key) {
-        ViewModelProvider.create(parent.viewModelStore, chatStoreFactory)[key, AgentChatStore::class]
+    val store = remember(parent, key) {
+        if (parent == null) ViewModelStore()
+        else ViewModelProvider.create(parent.viewModelStore, chatStoreFactory)[key, AgentChatStore::class].store
     }
-    val owner = rememberSaveable(holder, saver = Saver(
+    val owner = rememberSaveable(store, saver = Saver(
         save = { it.save() },
-        restore = { AgentChatOwner(holder.store, it) },
+        restore = { AgentChatOwner(store, it) },
     )) {
-        AgentChatOwner(holder.store)
+        AgentChatOwner(store)
     }
-    DisposableEffect(owner) {
-        onDispose { owner.dispose() }
+    DisposableEffect(owner, parent) {
+        onDispose {
+            owner.dispose()
+            if (parent == null) store.clear()
+        }
     }
     return owner
 }

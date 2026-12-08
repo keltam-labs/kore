@@ -1,6 +1,6 @@
 ---
 title: Artefactos y versiones
-description: 'Instala Kore 0.7.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
+description: 'Instala Kore 0.8.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
 ---
 
 ## Artefactos
@@ -16,6 +16,9 @@ Todos usan el grupo Maven `com.gucodero.kore`.
 | `kore-driver` | Consulta pantallas activas, despacha intents y opera la navegación en proceso. Es opcional. [Guía del driver](/kore/guias/driver/). |
 | `kore-mcp` | Conecta la app depurable con `kore mcp` por WebSocket local. Es opcional. [Guía de MCP](/kore/guias/mcp/). |
 | `kore-agent` | Integra un agente embebido con permisos por herramienta y cliente de Claude. Es opcional. [Guía del agente](/kore/guias/agente/). |
+| `kore-agent-ui` | ViewModel y componentes del chat, con confirmaciones, dictado y modo voz. Es opcional. [Guía del chat](/kore/guias/kore-agent-ui/). |
+| `kore-speech` | Contrato y controladores de voz multiplataforma, con reconocedor integrado en Web JS y Wasm. Es opcional. [Guía de voz](/kore/guias/kore-speech/). |
+| `kore-speech-whisper` | Reconocimiento local opcional en Android, iOS y Desktop. Requiere Android API 26 y JVM 21 en Desktop. [Guía de voz](/kore/guias/kore-speech/). |
 | `kore-test` | Helpers de ViewModel y reloj virtual para los tests. |
 | `kore-compiler` | Procesador KSP2, para la configuración de procesamiento. |
 | `kore-ktorfit` | Anotaciones de APIs e instancias, con el runtime de Ktorfit. |
@@ -28,7 +31,7 @@ Agrega el repositorio Maven `https://maven.pkg.github.com/gucodero/kore` en
 `com.gucodero.kore`. GitHub Packages exige autenticación para descargar Maven. En local usa
 `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`, con un token que tenga
 `read:packages`. En GitHub Actions, el ejemplo del README usa `GITHUB_ACTOR` y `GITHUB_TOKEN` con ese permiso.
-Instala Kore **0.7.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
+Instala Kore **0.8.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
 Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
 
 El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión.

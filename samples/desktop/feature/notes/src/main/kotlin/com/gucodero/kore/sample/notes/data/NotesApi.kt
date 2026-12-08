@@ -9,7 +9,7 @@ import de.jensklingenberg.ktorfit.http.Path
 
 /**
  * El servidor de notas. Usa la instancia de Ktorfit por defecto, que aporta `core:network`. Kore comprueba al
- * compilar la app que exista. Cada nota viaja como una línea `id|texto`.
+ * compilar la app que exista. Las respuestas de consulta y alta codifican las notas como JSON.
  */
 @Api
 interface NotesApi {

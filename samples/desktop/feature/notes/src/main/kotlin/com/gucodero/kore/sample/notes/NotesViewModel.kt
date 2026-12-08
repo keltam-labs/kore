@@ -85,8 +85,8 @@ class NotesViewModel(
     }
 
     @Action(NotesUiIntent.Add::class)
-    suspend fun add() {
-        val text = uiState.draft
+    suspend fun add(intent: NotesUiIntent.Add) {
+        val text = intent.text
         if (text.isBlank()) return
         try {
             when (val result = addNote(AddNoteParams(text))) {
@@ -146,7 +146,9 @@ class NotesViewModel(
     }
 }
 
+@Serializable
 data class NotesUiState(
+    @Serializable(with = NotesResourceSerializer::class)
     val notes: ResourceState<List<Note>> = noneResource(),
     @Description("Texto de la nota que se está editando")
     val draft: String = "",
@@ -173,8 +175,10 @@ sealed interface NotesUiIntent : UiIntent {
         @Description("Texto de la nueva nota") @NotBlank @Length(max = 500) val text: String,
     ) : NotesUiIntent
     @Serializable
-    @Description("Guarda el borrador como nota")
-    data object Add : NotesUiIntent
+    @Description("Añade una nota")
+    data class Add(
+        @Description("Texto que se guardará") @NotBlank @Length(max = 500) val text: String,
+    ) : NotesUiIntent
     @Serializable
     @Description("Cambia el texto de búsqueda")
     data class UpdateFilter(val text: String) : NotesUiIntent

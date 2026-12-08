@@ -43,7 +43,10 @@ public sealed interface AgentChatItem {
 /** Identifica una llamada incluso si el modelo vuelve a usar su ID en el mismo turno o en otro. */
 public data class AgentChatApprovalId(val turn: Long, val call: Int)
 
-/** Confirmación que los controles del chat pueden aprobar o rechazar por [id]. */
+/**
+ * Confirmación que los controles del chat pueden aprobar o rechazar por [id].
+ * [description] incluye los argumentos del intent o la ruta y sus argumentos, según la herramienta.
+ */
 public data class AgentChatApproval(
     val id: AgentChatApprovalId,
     val call: KoreAgentToolCall,

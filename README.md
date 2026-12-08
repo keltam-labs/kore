@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-Instala Kore **0.7.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+Instala Kore **0.8.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -32,6 +32,8 @@ La documentación:
 - [MCP de desarrollo](site/src/content/docs/guias/mcp.md) para consultar el proyecto y operar una app depurable.
 - [Usar el driver](site/src/content/docs/guias/driver.md) para consultar y operar la app en proceso.
 - [Integrar el agente](site/src/content/docs/guias/agente.md) para operar la app con un asistente embebido.
+- [Montar el chat del agente](site/src/content/docs/guias/kore-agent-ui.md) con burbuja, panel o una UI propia.
+- [Integrar voz](site/src/content/docs/guias/kore-speech.md) con el navegador o Whisper.
 - [Testear un ViewModel](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
 - [La hoja de ruta](doc/hoja-de-ruta.md): la comprobación de la estructura y la CLI.
@@ -47,9 +49,9 @@ La documentación:
 | `com.gucodero.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
 | `com.gucodero.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
 | `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
-| `com.gucodero.kore:kore-agent-ui` | Con tests | ViewModel del chat del agente con confirmación por herramienta. Es opcional |
+| `com.gucodero.kore:kore-agent-ui` | Con tests | ViewModel y componentes del chat en burbuja, panel o embebido, con confirmación por herramienta, dictado y modo voz. Es opcional |
 | `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
-| `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de dictado local para Android, iOS y Desktop |
+| `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
@@ -114,7 +116,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.7.0"
+        id("com.gucodero.kore") version "0.8.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

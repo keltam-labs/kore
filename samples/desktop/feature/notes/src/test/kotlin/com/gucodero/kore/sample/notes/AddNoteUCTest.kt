@@ -35,7 +35,7 @@ class AddNoteUCTest {
         val first = async { addNote(AddNoteParams(" Comprar pan ")) }
         val second = async { addOtherNote(AddNoteParams("comprar pan")) }
 
-        val note = Note(3, "Comprar pan")
+        val note = Note(3, " Comprar pan ")
         assertEquals(AddNoteResult.Added(note), first.await())
         assertEquals(AddNoteResult.Duplicate("comprar pan"), second.await())
         assertEquals(listOf(note), repository.items)
