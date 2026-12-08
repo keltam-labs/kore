@@ -513,6 +513,7 @@ class DictationControllerTest {
 
         val final = updates.filter { it.isFinal }.single()
         assertEquals("Hola mundo", final.text)
+        assertEquals(SpeechError.FinalTimeout, final.error)
         assertTrue(final.needsReview)
         assertEquals(DictationState(), controller.state)
     }
@@ -529,6 +530,7 @@ class DictationControllerTest {
         assertEquals(1, recognizer.stopCount)
         val final = updates.filter { it.isFinal }.single()
         assertEquals("Texto existente", final.text)
+        assertEquals(SpeechError.FinalTimeout, final.error)
         assertFalse(final.needsReview)
         assertEquals(DictationState(), controller.state)
     }

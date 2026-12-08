@@ -529,6 +529,61 @@ class AgentChatViewModelTest {
     }
 
     @Test
+    fun givenQueuedDictationFinal_whenChatIsHiddenBeforeStopRuns_thenPreservesDraft(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), queueActions = true, speech = speech) { clock ->
+            execUiIntent(UpdateInput("Borrador"))
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            clock.runCurrent()
+            speech.emit(SpeechEvent.Partial("dictado"))
+            clock.runCurrent()
+            assertEquals("Borrador dictado", uiState.input)
+
+            onChatHidden()
+            assertTrue(uiState.voice.dictating)
+            // El lector de intents agenda StopListening en otra corrutina, detrás del colector.
+            speech.emit(SpeechEvent.Partial("dictado posterior"))
+            speech.emit(SpeechEvent.Final("dictado final"))
+            clock.runCurrent()
+
+            assertFalse(uiState.voice.dictating)
+            assertEquals("Borrador dictado", uiState.input)
+        }
+    }
+
+    @Test
+    fun givenRecognizerThatNeverFinishes_whenStoppingDictation_thenTimesOutAndKeepsEditableDraft(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), speech = speech) { clock ->
+            execUiIntent(UpdateInput("Borrador"))
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            clock.runCurrent()
+            speech.emit(SpeechEvent.Partial("dictado"))
+            clock.runCurrent()
+
+            execUiIntent(AgentChatUiIntent.StopDictation)
+            clock.runCurrent()
+            assertEquals(1, speech.stopCount)
+            clock.advanceTimeBy(4_999)
+            clock.runCurrent()
+            assertTrue(uiState.voice.dictating)
+            assertNull(uiState.voice.error)
+
+            clock.advanceTimeBy(1)
+            clock.runCurrent()
+            assertFalse(uiState.voice.dictating)
+            assertEquals(SpeechError.FinalTimeout, uiState.voice.error)
+            assertEquals("Borrador dictado", uiState.input)
+            speech.stop()
+            assertEquals(1, speech.stopCount)
+
+            execUiIntent(UpdateInput("Borrador editado"))
+            clock.runCurrent()
+            assertEquals("Borrador editado", uiState.input)
+        }
+    }
+
+    @Test
     fun givenQueuedVoiceFinal_whenChatIsHiddenBeforeStopRuns_thenStartsNoTurn(): TestResult {
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
         val llm = ScriptedClient(reply("Respuesta"))

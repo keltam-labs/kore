@@ -63,9 +63,14 @@ public class AgentChatViewModel(
     private var approval: ApprovalWait? = null
     private val descriptions = mutableMapOf<Int, String>()
 
+    private var captureGeneration = 0L
+    private var dictationGeneration = 0L
+    private var voiceModeGeneration = 0L
+
     private val recognizer = if (settings.voiceEnabled) speechRecognizer ?: KoreSpeech.recognizer() else null
     private val dictation = recognizer?.let { engine ->
-        DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = { update ->
+        DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = update@{ update ->
+            if (dictationGeneration != captureGeneration) return@update
             val state = update.state
             setUiState {
                 copy(
@@ -82,9 +87,6 @@ public class AgentChatViewModel(
             }
         })
     }
-
-    private var captureGeneration = 0L
-    private var voiceModeGeneration = 0L
 
     private val voiceMode = recognizer?.let { engine ->
         VoiceModeController(engine, viewModelScope, onUpdate = { update ->
@@ -130,6 +132,7 @@ public class AgentChatViewModel(
     public fun startDictation() {
         if (!canStartListening() || dictation?.state?.isListening == true) return
         voiceMode?.stop()
+        dictationGeneration = captureGeneration
         dictation?.start(settings.voiceLanguageTag)
     }
 
@@ -140,6 +143,7 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.CancelDictation::class)
     public fun cancelDictation() {
+        dictationGeneration = captureGeneration
         dictation?.cancel()
     }
 

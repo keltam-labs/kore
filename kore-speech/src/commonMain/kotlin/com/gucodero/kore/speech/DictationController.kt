@@ -3,6 +3,7 @@ package com.gucodero.kore.speech
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Incorpora parciales y finales a un campo editable. Conserva las ediciones del usuario
@@ -21,7 +23,7 @@ import kotlinx.coroutines.launch
  * @param currentText devuelve el contenido actual del campo.
  * @param maxLength límite de caracteres del campo al añadir dictado. Lo tecleado se conserva aunque exceda el límite.
  * @param maxDuration tiempo máximo de una sesión, incluida la preparación.
- * @param finalTimeout espera del resultado final al vencer [maxDuration].
+ * @param finalTimeout espera del resultado final desde que se le pide al reconocedor.
  */
 public class DictationController(
     private val speechRecognizer: SpeechRecognizer,
@@ -55,7 +57,7 @@ public class DictationController(
     /** El número de la última sesión: solo el fin de esa apaga el micrófono. */
     private var session: Int = 0
     private var collecting: Boolean = false
-    private var stopRequested: Boolean = false
+    private var finalRequested = CompletableDeferred<Unit>()
 
     /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
     public fun start(languageTag: String): Unit {
@@ -67,11 +69,13 @@ public class DictationController(
         lastDictated = textBefore
         typedDuringDictation = false
         collecting = false
-        stopRequested = false
+        val finalRequest = CompletableDeferred<Unit>()
+        finalRequested = finalRequest
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 if (current != session) return@launch
                 var expired = false
+                var finalTimedOut = false
                 coroutineScope {
                     val collection = launch(start = CoroutineStart.UNDISPATCHED) {
                         collecting = true
@@ -90,17 +94,25 @@ public class DictationController(
                     }
                     if (collection.isActive) {
                         val timer = launch {
-                            delay(maxDuration)
-                            expired = true
-                            requestFinal()
+                            if (withTimeoutOrNull(maxDuration) { finalRequest.await() } == null) {
+                                expired = true
+                                requestFinal()
+                            }
                             delay(finalTimeout)
+                            finalTimedOut = true
                             collection.cancel()
                         }
                         collection.join()
                         timer.cancel()
                     }
                 }
-                if (current == session && state.isListening && expired) finish(spoken = state.heard)
+                if (current == session && state.isListening && finalTimedOut) {
+                    if (expired) {
+                        finish(spoken = state.heard, error = SpeechError.FinalTimeout)
+                    } else {
+                        update(DictationUpdate(state = DictationState(), error = SpeechError.FinalTimeout))
+                    }
+                }
             } finally {
                 if (current == session) {
                     job = null
@@ -125,9 +137,7 @@ public class DictationController(
     }
 
     private fun requestFinal() {
-        if (stopRequested) return
-        stopRequested = true
-        speechRecognizer.stop()
+        if (finalRequested.complete(Unit)) speechRecognizer.stop()
     }
 
     /** Corta el dictado sin esperar el final (al enviar, salir o perder el permiso): el campo queda como está. */
