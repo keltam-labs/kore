@@ -1,5 +1,6 @@
 package com.gucodero.kore.agent.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -55,11 +58,13 @@ public enum class AgentChatMode {
 
 /**
  * Resuelve una sesión de Koin y la presenta en [mode]. Monta el chat junto al host de navegación
- * para mantener la sesión al cambiar de destino.
+ * para mantener la sesión al cambiar de destino. Usa la burbuja o el panel sobre un
+ * contenedor acotado que ocupe la zona de la app. El modo embebido requiere un alto
+ * acotado. Si el padre desplaza en vertical, fija el alto con `Modifier.heightIn(max = …)`.
+ * Con el lanzador o la pestaña enfocados, Alt+flechas mueve la burbuja.
  *
  * @param config Si es null, el ViewModel resuelve la configuración desde Koin. Un valor explícito
  * se pasa al crear el ViewModel de la sesión.
- * Usa la burbuja o el panel sobre un contenedor acotado que ocupe la zona de la app.
  */
 @Composable
 public fun AgentChat(
@@ -143,7 +148,7 @@ internal fun ChatBubble(
                     .size(width, height)
                     .focusRequester(focus)
                     .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (!event.isAltPressed || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (event.key) {
                             Key.DirectionLeft -> dock(right = false)
                             Key.DirectionRight -> dock(right = true)
@@ -190,7 +195,9 @@ internal fun ChatBubble(
             )
         } else {
             val expanded = view == BubbleView.Panel
+            val compact = maxHeight < 160.dp
             val showTitle = maxHeight >= 200.dp
+            val headerStyle = if (compact) style.copy(controlSize = minOf(style.controlSize, 28.dp)) else style
             val alignment = if (edge == DockEdge.End) Alignment.CenterEnd else Alignment.CenterStart
             val dimensions = if (expanded) {
                 Modifier.widthIn(max = 520.dp).fillMaxSize()
@@ -198,7 +205,7 @@ internal fun ChatBubble(
                 Modifier.widthIn(max = 360.dp).heightIn(max = 480.dp).fillMaxSize()
             }
             val headerFocus = remember { FocusRequester() }
-            AgentChatScaffold(state, onIntent, Modifier.align(alignment).then(dimensions), style, strings, header = {
+            val header: @Composable () -> Unit = {
                 LaunchedEffect(Unit) {
                     if (restoreFocus) {
                         headerFocus.requestFocus()
@@ -210,25 +217,34 @@ internal fun ChatBubble(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(style.gap),
                     ) {
-                        ChatButton("−", style, Modifier.focusRequester(headerFocus), description = strings.minimize) {
+                        ChatButton("−", headerStyle, Modifier.focusRequester(headerFocus), description = strings.minimize) {
                             view = BubbleView.Tab
                             restoreFocus = true
                         }
                         ChatButton(
                             if (expanded) "↙" else "↗",
-                            style,
+                            headerStyle,
                             description = if (expanded) strings.collapse else strings.expand,
                         ) {
                             view = if (expanded) BubbleView.Conversation else BubbleView.Panel
                         }
-                        ChatButton("×", style, description = strings.close) {
+                        ChatButton("×", headerStyle, description = strings.close) {
                             view = BubbleView.Launcher
                             restoreFocus = true
                         }
                     }
                     if (showTitle) AgentChatDefaults.Header(style, strings)
                 }
-            })
+            }
+            val chatModifier = Modifier.align(alignment).then(dimensions)
+            if (compact) {
+                Column(chatModifier.clip(style.shape).background(style.surface)) {
+                    header()
+                    AgentChatScaffold(state, onIntent, Modifier.fillMaxSize(), style, strings)
+                }
+            } else {
+                AgentChatScaffold(state, onIntent, chatModifier, style, strings, header = header)
+            }
         }
     }
 }

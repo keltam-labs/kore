@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.test.Test
@@ -41,6 +42,27 @@ class AgentChatMarkdownTest {
         val mixed = markdownInline("**sin cerrar * y *válido*", style)
         assertEquals("**sin cerrar * y válido", mixed.text)
         assertEquals(1, mixed.spanStyles.size)
+    }
+
+    @Test
+    fun compruebaElCaracterAnteriorDeCadaDelimitador() {
+        val style = AgentChatStyle()
+        val source = "a__literal__ b_c_d ***literal***; _válido_, **también**"
+        val text = markdownInline(source, style)
+        assertEquals("a__literal__ b_c_d ***literal***; válido, también", text.text)
+        assertEquals(2, text.spanStyles.size)
+    }
+
+    @Test
+    fun dibujaTituloConPesoYSinTamanoDeFuente() = runComposeUiTest {
+        var body by mutableStateOf(AgentChatStyle().body)
+        setContent {
+            val style = AgentChatStyle(title = TextStyle(fontWeight = FontWeight.Bold), body = body)
+            AgentChatDefaults.AssistantMessage(AgentChatItem.Assistant("# Título"), style)
+        }
+        onNodeWithText("Título").assertIsDisplayed()
+        runOnIdle { body = TextStyle.Default }
+        onNodeWithText("Título").assertIsDisplayed()
     }
 
     @Test

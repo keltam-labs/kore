@@ -1,6 +1,10 @@
 package com.gucodero.kore.agent.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
@@ -10,22 +14,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.KoreAgentToolStatus
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AgentChatScaffoldTest {
@@ -178,6 +191,124 @@ class AgentChatScaffoldTest {
                 intents.filterNot { it is AgentChatUiIntent.UpdateInput },
             )
         }
+    }
+
+    @Test
+    fun apilaLaDescripcionYLasAccionesDe72A120DpDeAncho() = runComposeUiTest {
+        var width by mutableStateOf(120.dp)
+        var height by mutableStateOf(140.dp)
+        val intents = mutableListOf<AgentChatUiIntent>()
+        setContent {
+            Box(Modifier.size(width, height)) {
+                AgentChatDefaults.Approval(approval, { intents.add(it) }, strings = strings)
+            }
+        }
+
+        val description = onNodeWithText(approval.description)
+        val approve = onNodeWithContentDescription(strings.approve)
+        val reject = onNodeWithContentDescription(strings.reject)
+        for (size in listOf(72.dp, 96.dp, 120.dp)) {
+            runOnIdle { width = size }
+            description.assertIsDisplayed().assertWidthIsAtLeast(size)
+            approve.assertIsDisplayed().assertIsEnabled()
+            reject.assertIsDisplayed().assertIsEnabled()
+            val descriptionBounds = description.fetchSemanticsNode().boundsInRoot
+            val approveBounds = approve.fetchSemanticsNode().boundsInRoot
+            assertTrue(descriptionBounds.bottom <= approveBounds.top)
+            approve.performClick()
+            reject.performClick()
+        }
+
+        runOnIdle { height = 20.dp }
+        approve.assertIsNotEnabled()
+        reject.assertIsDisplayed().assertIsEnabled().performClick()
+        runOnIdle {
+            val decisions = listOf(AgentChatUiIntent.Approve(approval.id), AgentChatUiIntent.Reject(approval.id))
+            assertEquals(List(3) { decisions }.flatten() + AgentChatUiIntent.Reject(approval.id), intents)
+        }
+    }
+
+    @Test
+    fun conservaElMinimoDeEntradaConDescripcionLargaDe160A300Dp() = runComposeUiTest {
+        var height by mutableStateOf(160.dp)
+        val style = AgentChatStyle()
+        val longApproval = approval.copy(description = "Guardar la nota y todos sus cambios. ".repeat(40))
+        setContent {
+            Box(Modifier.size(300.dp, height)) {
+                AgentChatScaffold(AgentChatUiState(pendingApproval = longApproval), {}, style = style)
+            }
+        }
+        for (size in listOf(160.dp, 180.dp, 220.dp, 260.dp, 300.dp)) {
+            runOnIdle { height = size }
+            onNodeWithText(strings.title).assertIsDisplayed()
+            onNodeWithText(longApproval.description).assertIsDisplayed()
+            onNodeWithText(strings.approve).assertIsDisplayed().assertIsEnabled()
+            onNodeWithText(strings.reject).assertIsDisplayed()
+            onNodeWithContentDescription(strings.input).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+        }
+    }
+
+    @Test
+    fun sigueElFinalSoloCuandoYaEstaCerca() = runComposeUiTest {
+        var state by mutableStateOf(AgentChatUiState(items = List(30) { AgentChatItem.User("Mensaje $it") }))
+        setContent {
+            Box(Modifier.size(300.dp, 260.dp)) { AgentChatScaffold(state, {}) }
+        }
+
+        onNodeWithText("Mensaje 29").assertIsDisplayed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        runOnIdle { state = state.copy(items = state.items + AgentChatItem.User("Mensaje nuevo")) }
+        onNodeWithText("Mensaje 0").assertIsDisplayed()
+        onNodeWithText("Mensaje nuevo").assertDoesNotExist()
+
+        onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        runOnIdle { state = state.copy(running = true, thinking = true) }
+        onNodeWithText(strings.waiting).assertIsDisplayed()
+        runOnIdle { state = state.copy(running = false, thinking = false, error = "Sin conexión") }
+        onNodeWithText("Sin conexión", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun ofreceEnviarEnElImeYConservaLaSemanticaEditable() = runComposeUiTest {
+        var state by mutableStateOf(AgentChatUiState())
+        var sent = 0
+        setContent {
+            Box(Modifier.size(140.dp, 240.dp)) {
+                AgentChatScaffold(state, { intent ->
+                    when (intent) {
+                        is AgentChatUiIntent.UpdateInput -> state = state.copy(input = intent.text)
+                        AgentChatUiIntent.Send -> sent++
+                        else -> Unit
+                    }
+                })
+            }
+        }
+        val editor = onNode(hasSetTextAction() and hasImeAction(ImeAction.Send))
+        onNodeWithContentDescription(strings.input).assertExists()
+        onNodeWithText(strings.input).assertDoesNotExist()
+        editor.performClick().performImeAction()
+        runOnIdle { assertEquals(0, sent) }
+        editor.performTextInput("Hola")
+        val send = onNodeWithContentDescription(strings.send)
+        send.assertIsEnabled()
+        onNodeWithText("↑").assertDoesNotExist()
+        editor.performImeAction()
+        runOnIdle { assertEquals(1, sent) }
+    }
+
+    @Test
+    fun permiteEmbeberElHistorialDentroDeUnPadreDesplazableConAltoAcotado() = runComposeUiTest {
+        setContent {
+            Column(Modifier.size(300.dp, 240.dp).verticalScroll(rememberScrollState())) {
+                AgentChatScaffold(
+                    AgentChatUiState(items = List(20) { AgentChatItem.User("Mensaje $it") }),
+                    {},
+                    Modifier.heightIn(max = 240.dp),
+                )
+            }
+        }
+        onNodeWithText("Mensaje 19").assertIsDisplayed()
+        onNodeWithContentDescription(strings.input).assertIsDisplayed()
     }
 
     @Test

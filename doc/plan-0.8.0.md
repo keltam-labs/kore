@@ -147,15 +147,18 @@ proyecto para generar el registro de la librería con `kore.app=false`.
   `userMessage`, `assistantMessage`, `toolCall`, `approval`, `input` y `empty`.
   `AgentChatDefaults` ofrece las piezas públicas para sustituirlas por partes.
   `AgentChatStyle` reúne colores, tipografía, formas y espaciados.
-  `AgentChatStrings` reúne los textos visibles y de accesibilidad. El módulo y sus piezas
-  por defecto quedan libres de Material3.
+  `AgentChatStrings` reúne los textos visibles y de accesibilidad. El código y las
+  dependencias directas de `kore-agent-ui` quedan libres de Material y Material3.
+  Se conserva Material3 transitivo porque `kore-compose` lo usa en `BottomSheetUiSubstate`.
 - `AgentChat(config = AgentChatConfig(...))` resuelve el ViewModel desde Koin y ofrece
   burbuja, panel y embebido. Una app puede usar el composable directo, personalizar el
-  scaffold y sus piezas, o consumir solo el ViewModel con su propia UI.
+  scaffold y sus piezas, o consumir solo el ViewModel con su propia UI. El modo
+  embebido requiere un alto acotado.
 - La burbuja única se arrastra libremente por el área disponible y se ancla al borde
   lateral más cercano al soltar. Se minimiza a pestaña, se restaura y se expande a panel.
   Guarda el borde y la posición vertical relativa para recolocarse al redimensionar,
   respetar insets y mantener los controles accesibles en ventanas pequeñas y RTL.
+  Alt+flechas mueve la burbuja y las flechas solas navegan el foco.
   Adaptar la geometría y los gestos a un único chat. Quedan fuera las pilas, los grupos,
   los menús de burbujas y el arrastre entre ventanas.
 - Incluir indicador de espera, pasos de herramientas, confirmación, barra de entrada
@@ -219,7 +222,7 @@ fase incluye sus pruebas específicas, además del build.
 - **Tests.** Sustituir cada slot y verificar renderizado de espera, mensajes, pasos y
   aprobación. Probar anclaje en ambos bordes, pestaña, restauración, panel, teclado,
   RTL, cambio de tamaño y navegación de la app con la sesión viva. Comprobar el
-  classpath del módulo para verificar que no incluye Material3.
+  código y las dependencias directas con `checkNoMaterial`.
 - **Hecho cuando.** Los tres modos muestran el mismo estado y la burbuja sigue
   accesible al cambiar el tamaño de la ventana.
 

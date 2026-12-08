@@ -21,6 +21,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 
 @Immutable
@@ -36,10 +37,10 @@ private val listPattern = Regex("""([-+*]|[0-9]+[.)])\s+(.+)""")
 private val fencePattern = Regex("""(`{3,}|~{3,})(.*)""")
 // Un delimitador ocupa toda su secuencia. Así una negrita abierta no se convierte en cursiva.
 private val inlinePattern = Regex(
-    """`([^`]+)`|(?<!\*)\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
-        """|(?<![\w_])__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
-        """|(?<!\*)\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" +
-        """|(?<![\w_])_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",
+    """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
+        """|__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
+        """|\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" +
+        """|_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",
 )
 
 private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
@@ -96,7 +97,21 @@ internal fun markdownInline(text: String, style: AgentChatStyle) = buildAnnotate
     val bold = SpanStyle(fontWeight = FontWeight.Bold)
     val italic = SpanStyle(fontStyle = FontStyle.Italic)
     var cursor = 0
-    for (match in inlinePattern.findAll(text)) {
+    var searchFrom = 0
+    while (searchFrom < text.length) {
+        val match = inlinePattern.find(text, searchFrom) ?: break
+        val start = match.range.first
+        val previous = text.getOrNull(start - 1)
+        val startsInsideDelimiter = when (text[start]) {
+            '*' -> previous == '*'
+            '_' -> previous != null && (previous == '_' || previous in 'a'..'z' ||
+                previous in 'A'..'Z' || previous in '0'..'9')
+            else -> false
+        }
+        if (startsInsideDelimiter) {
+            searchFrom = start + 1
+            continue
+        }
         append(text.substring(cursor, match.range.first))
         val groups = match.groupValues
         when {
@@ -106,6 +121,7 @@ internal fun markdownInline(text: String, style: AgentChatStyle) = buildAnnotate
             else -> withStyle(italic) { append(groups[4].ifEmpty { groups[5] }) }
         }
         cursor = match.range.last + 1
+        searchFrom = cursor
     }
     append(text.substring(cursor))
 }
@@ -127,7 +143,8 @@ private fun MarkdownBlockContent(block: MarkdownBlock, style: AgentChatStyle) {
             rememberInline(block.text, style),
             Modifier.semantics { heading() },
             style.title.copy(color = style.text, letterSpacing = 0.sp).let {
-                it.copy(fontSize = it.fontSize * (1f + (6 - block.level) * 0.06f))
+                val size = if (it.fontSize.isSpecified) it.fontSize else body.fontSize
+                if (size.isSpecified) it.copy(fontSize = size * (1f + (6 - block.level) * 0.06f)) else it
             },
         )
         is MarkdownBlock.ListItem -> Row(horizontalArrangement = Arrangement.spacedBy(style.gap)) {

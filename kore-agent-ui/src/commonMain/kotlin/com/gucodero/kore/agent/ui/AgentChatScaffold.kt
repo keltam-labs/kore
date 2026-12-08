@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  * Presenta el estado del chat y emite intents. Los slots de mensajes pueden sustituirse
  * individualmente o en conjunto mediante [messages]. [approval] se presenta junto a la entrada
  * para conservar las acciones visibles aunque el historial no tenga altura. La cabecera se oculta
- * cuando el alto disponible es menor que 160 dp.
+ * cuando el alto disponible es menor que 160 dp. El historial requiere un alto acotado.
  */
 @Composable
 public fun AgentChatScaffold(
@@ -42,21 +42,30 @@ public fun AgentChatScaffold(
     BoxWithConstraints(modifier.clip(style.shape).background(style.surface)) {
         val compact = maxHeight < 160.dp
         val padding = if (compact) minOf(style.padding, 4.dp) else style.padding
-        val actionHeight = maxOf(0.dp, (maxHeight - padding * 2) / 2)
-        val inputHeight = if (state.pendingApproval == null) maxHeight else actionHeight
         Column(Modifier.padding(padding)) {
             if (!compact) {
                 header()
                 Spacer(Modifier.height(style.gap))
             }
-            val historyGap = if (compact) 0.dp else style.gap
-            Box(Modifier.weight(1f).padding(bottom = historyGap)) { messages(state) }
-            state.pendingApproval?.let { request ->
-                Box(Modifier.heightIn(max = actionHeight)) { approval(request) }
-                if (!compact) Spacer(Modifier.height(style.gap))
-            }
-            Box(Modifier.heightIn(max = inputHeight)) {
-                input(state)
+            BoxWithConstraints {
+                val request = state.pendingApproval
+                val historyGap = if (compact) 0.dp else style.gap
+                val approvalGap = if (compact || request == null) 0.dp else style.gap
+                val available = (maxHeight - historyGap - approvalGap).coerceAtLeast(0.dp)
+                val inputHeight = if (request == null) available else {
+                    // En el modo compacto se conserva el reparto que deja sitio a ambas acciones.
+                    val minimum = if (compact) minOf(style.controlSize, available / 2) else style.controlSize
+                    maxOf(available / 2, minimum).coerceAtMost(available)
+                }
+                Column {
+                    Box(Modifier.weight(1f)) { messages(state) }
+                    Spacer(Modifier.height(historyGap))
+                    if (request != null) {
+                        Box(Modifier.heightIn(max = available - inputHeight)) { approval(request) }
+                        Spacer(Modifier.height(approvalGap))
+                    }
+                    Box(Modifier.heightIn(max = inputHeight)) { input(state) }
+                }
             }
         }
     }

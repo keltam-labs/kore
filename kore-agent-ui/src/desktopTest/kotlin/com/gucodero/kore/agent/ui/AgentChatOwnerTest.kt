@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -168,6 +169,8 @@ class AgentChatOwnerTest {
         onNodeWithContentDescription("Minimizar chat").performClick()
         onNodeWithContentDescription("Restaurar burbuja del chat").performClick()
         launcher.performKeyInput { pressKey(Key.DirectionRight) }
+        assertEdge(right = false)
+        launcher.performKeyInput { withKeyDown(Key.AltLeft) { pressKey(Key.DirectionRight) } }
         assertEdge(right = true)
         launcher.performKeyInput { pressKey(Key.Enter) }
         onNodeWithContentDescription("Expandir a panel").performClick()

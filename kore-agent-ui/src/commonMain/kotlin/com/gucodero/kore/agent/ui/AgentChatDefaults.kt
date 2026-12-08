@@ -26,10 +26,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,13 +48,17 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolStatus
 
@@ -89,9 +98,21 @@ public object AgentChatDefaults {
     ) {
         val showEmpty = state.items.isEmpty() && !state.running && state.error == null
         val list = rememberLazyListState()
-        LaunchedEffect(state.items.size, state.thinking, state.error, state.pendingApproval?.id) {
-            val tail = list.layoutInfo.totalItemsCount - 1
-            if (tail >= 0) list.scrollToItem(tail)
+        val approvalId = if (approval != null) state.pendingApproval?.id else null
+        val itemCount = state.items.size + (if (state.thinking) 1 else 0) +
+            (if (state.error != null) 1 else 0) + (if (approvalId != null) 1 else 0)
+        val tail = itemCount + (if (showEmpty) 1 else 0) - 1
+        // Captura la posición antes de que LazyColumn mida los elementos nuevos.
+        val followTail = remember(list, state.items.size, state.thinking, state.error, approvalId) {
+            Snapshot.withoutReadObservation {
+                val layout = list.layoutInfo
+                val lastVisible = layout.visibleItemsInfo.lastOrNull()
+                layout.totalItemsCount == 0 ||
+                    (lastVisible != null && lastVisible.index >= layout.totalItemsCount - 2)
+            }
+        }
+        LaunchedEffect(state.items.size, state.thinking, state.error, approvalId) {
+            if (followTail && tail >= 0) list.scrollToItem(tail)
         }
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -170,33 +191,68 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
-            val compact = maxHeight < 132.dp || maxWidth < 200.dp
+            val available = maxHeight
             val icons = maxWidth < 200.dp
-            val buttonStyle = if (compact) style.copy(controlSize = minOf(style.controlSize, 36.dp)) else style
-            val actions: @Composable () -> Unit = {
+            val compact = available < 132.dp || icons
+            val buttonStyle = if (compact) {
+                style.copy(
+                    controlSize = minOf(style.controlSize, 36.dp),
+                    gap = minOf(style.gap, 4.dp),
+                )
+            } else {
+                style
+            }
+            var viewport by remember { mutableStateOf(IntSize.Zero) }
+            var firstLineHeight by remember { mutableStateOf(0f) }
+            // El texto desplazable puede medirse aunque su ventana no deje ver una línea.
+            val canApprove = approval.description.isNotBlank() && viewport.width > 0 &&
+                firstLineHeight > 0f && firstLineHeight <= viewport.height
+            val description: @Composable (Modifier) -> Unit = { modifier ->
+                BasicText(
+                    approval.description,
+                    modifier.onSizeChanged { viewport = it }.verticalScroll(rememberScrollState()),
+                    style.body.copy(color = style.text),
+                    onTextLayout = { firstLineHeight = if (it.lineCount > 0) it.getLineBottom(0) else 0f },
+                )
+            }
+            val approve: @Composable (Modifier) -> Unit = { modifier ->
                 ChatButton(
                     if (icons) "✓" else strings.approve,
                     buttonStyle,
+                    modifier,
                     description = if (icons) strings.approve else null,
+                    enabled = canApprove,
                 ) { onIntent(AgentChatUiIntent.Approve(approval.id)) }
+            }
+            val reject: @Composable (Modifier) -> Unit = { modifier ->
                 ChatButton(
                     if (icons) "×" else strings.reject,
                     buttonStyle,
+                    modifier,
                     description = if (icons) strings.reject else null,
                 ) { onIntent(AgentChatUiIntent.Reject(approval.id)) }
             }
-            if (compact) {
+            if (icons) {
+                Column(Modifier.fillMaxWidth()) {
+                    description(Modifier.weight(1f, fill = false).fillMaxWidth())
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(max = available / 2),
+                        horizontalArrangement = Arrangement.spacedBy(buttonStyle.gap),
+                    ) {
+                        approve(Modifier.weight(1f))
+                        reject(Modifier.weight(1f))
+                    }
+                }
+            } else if (compact) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        approval.description,
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        style.body.copy(color = style.text),
-                    )
+                    description(Modifier.weight(1f))
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(minOf(style.gap, 4.dp)),
-                        content = { actions() },
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(buttonStyle.gap),
+                    ) {
+                        approve(Modifier)
+                        reject(Modifier)
+                    }
                 }
             } else {
                 Column(
@@ -204,18 +260,20 @@ public object AgentChatDefaults {
                     verticalArrangement = Arrangement.spacedBy(style.gap),
                 ) {
                     BasicText(strings.approval, Modifier.semantics { heading() }, style.title.copy(color = style.text))
-                    BasicText(
-                        approval.description,
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        style.body.copy(color = style.text),
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(style.gap)) { actions() }
+                    description(Modifier.weight(1f, fill = false))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(style.gap)) {
+                        approve(Modifier)
+                        reject(Modifier)
+                    }
                 }
             }
         }
     }
 
-    /** Entrada multilínea. Enter envía y Shift+Enter conserva el salto de línea. */
+    /**
+     * En el teclado físico, Enter envía y Shift+Enter inserta un salto de línea.
+     * El teclado en pantalla ofrece la acción Enviar.
+     */
     @Composable
     public fun Input(
         state: AgentChatUiState,
@@ -236,6 +294,10 @@ public object AgentChatDefaults {
                     onValueChange = { onIntent(AgentChatUiIntent.UpdateInput(it)) },
                     enabled = !state.running,
                     maxLines = if (short) 1 else 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = {
+                        if (canSend) onIntent(AgentChatUiIntent.Send)
+                    }),
                     interactionSource = interaction,
                     textStyle = style.body.copy(color = style.text),
                     cursorBrush = SolidColor(style.accent),
@@ -254,7 +316,11 @@ public object AgentChatDefaults {
                                 .padding(horizontal = style.gap, vertical = if (short) minOf(4.dp, style.gap) else style.gap),
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            if (state.input.isEmpty()) BasicText(strings.input, style = style.body.copy(color = style.secondaryText))
+                            if (state.input.isEmpty()) {
+                                Box(Modifier.clearAndSetSemantics {}) {
+                                    BasicText(strings.input, style = style.body.copy(color = style.secondaryText))
+                                }
+                            }
                             editor()
                         }
                     },
@@ -319,7 +385,7 @@ internal fun ChatButton(
             .clip(style.controlShape).background(background)
             .border(if (focused) 2.dp else 0.dp, if (focused) style.onAccent else background, style.controlShape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .then(if (description == null) Modifier else Modifier.semantics { contentDescription = description })
+            .then(if (description == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = description })
             .padding(horizontal = style.gap),
         contentAlignment = Alignment.Center,
     ) {
