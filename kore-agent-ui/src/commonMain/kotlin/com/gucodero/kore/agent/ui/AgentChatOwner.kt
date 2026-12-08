@@ -27,6 +27,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.savedState
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** Ámbito del ViewModel del chat con el registro de estado guardado de su composición. */
 public class AgentChatOwner internal constructor(
@@ -94,3 +95,10 @@ public fun rememberAgentChatOwner(): AgentChatOwner {
 @Composable
 public fun agentChatViewModel(owner: AgentChatOwner): AgentChatViewModel =
     koinViewModel(viewModelStoreOwner = owner)
+
+@Composable
+internal fun agentChatViewModel(owner: AgentChatOwner, config: AgentChatConfig?): AgentChatViewModel =
+    if (config == null) agentChatViewModel(owner) else koinViewModel(
+        viewModelStoreOwner = owner,
+        parameters = { parametersOf(config) },
+    )
