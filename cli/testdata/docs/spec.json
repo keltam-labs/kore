@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "modules": [
+    {
+      "id": ":apps:main",
+      "viewModels": [
+        {
+          "name": "com.ejemplo.shell.SessionViewModel",
+          "description": "Coordina la sesión desde la Shell.",
+          "dispatchable": true,
+          "uiState": {
+            "name": "com.ejemplo.shell.SessionState",
+            "fields": []
+          },
+          "intents": [
+            {
+              "name": "com.ejemplo.shell.SessionIntent.SignOut",
+              "type": "sign_out",
+              "description": "Solicita cerrar sesión.",
+              "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "fields": [],
+              "action": {
+                "name": "signOut",
+                "description": "Cierra sesión y vuelve al acceso.",
+                "handles": "com.ejemplo.shell.SessionIntent.SignOut",
+                "navigatesTo": [
+                  {
+                    "name": "com.ejemplo.routes.LoginRoute",
+                    "type": "login"
+                  }
+                ],
+                "returnsResult": []
+              }
+            }
+          ],
+          "effects": [],
+          "substates": []
+        }
+      ],
+      "useCases": [],
+      "repositories": [],
+      "dataSources": [],
+      "apis": [],
+      "substates": []
+    },
+    {
+      "id": ":features:notes:ui",
+      "viewModels": [
+        {
+          "name": "com.ejemplo.notes.NotesViewModel",
+          "description": "Consulta las notas.",
+          "dispatchable": true,
+          "uiState": {
+            "name": "com.ejemplo.notes.State",
+            "fields": [
+              {
+                "name": "notes",
+                "type": "List<Note>",
+                "description": "Notas cargadas."
+              }
+            ]
+          },
+          "intents": [
+            {
+              "name": "com.ejemplo.notes.NotesIntent.Open",
+              "type": "open_note",
+              "description": "Selecciona la nota indicada.",
+              "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "description": "Identificador de la nota."
+                  },
+                  "preview": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "fields": [
+                {
+                  "name": "id",
+                  "type": "Int",
+                  "required": true
+                },
+                {
+                  "name": "preview",
+                  "type": "Boolean",
+                  "required": false
+                }
+              ],
+              "action": {
+                "name": "open",
+                "handles": "com.ejemplo.notes.NotesIntent.Open",
+                "description": "Abre el detalle de la nota.",
+                "navigatesTo": [
+                  {
+                    "name": "com.ejemplo.routes.DetailRoute",
+                    "type": "detail"
+                  }
+                ],
+                "returnsResult": [
+                  "com.ejemplo.routes.NoteResult"
+                ]
+              }
+            }
+          ],
+          "effects": [],
+          "substates": []
+        }
+      ],
+      "useCases": [],
+      "repositories": [],
+      "dataSources": [],
+      "apis": [],
+      "substates": [],
+      "graphs": [
+        {
+          "name": "com.ejemplo.routes.Session",
+          "shell": "com.ejemplo.routes.SessionShell",
+          "guards": [
+            "com.ejemplo.routes.Auth"
+          ],
+          "host": "com.gucodero.kore.navigation.MainHost",
+          "compactHost": "com.ejemplo.routes.Compact",
+          "transition": "com.gucodero.kore.navigation.SlideHorizontal"
+        }
+      ],
+      "screens": [
+        {
+          "route": {
+            "name": "com.ejemplo.routes.NotesRoute",
+            "type": "notes"
+          },
+          "graph": "com.ejemplo.routes.Session",
+          "kind": "Screen",
+          "description": "Consulta la lista de notas.",
+          "viewModel": "com.ejemplo.notes.NotesViewModel",
+          "deepLink": "notes",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          },
+          "guards": [
+            "com.ejemplo.routes.Auth"
+          ]
+        },
+        {
+          "route": {
+            "name": "com.ejemplo.routes.DetailRoute",
+            "type": "detail"
+          },
+          "graph": "com.ejemplo.routes.Session",
+          "kind": "Screen",
+          "description": "Consulta la nota seleccionada.",
+          "viewModel": "com.ejemplo.notes.NotesViewModel",
+          "deepLink": "notes/{id}",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "description": "Identificador de la nota."
+              },
+              "preview": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "shell": null,
+          "guards": [
+            "com.ejemplo.routes.Auth",
+            "com.ejemplo.routes.NoteExists"
+          ]
+        }
+      ]
+    },
+    {
+      "id": ":features:notes:domain",
+      "viewModels": [],
+      "useCases": [
+        {
+          "name": "com.ejemplo.notes.LoadNote",
+          "params": [
+            {
+              "name": "id",
+              "type": "Int"
+            }
+          ],
+          "result": "com.ejemplo.notes.Note"
+        }
+      ],
+      "repositories": [],
+      "dataSources": [],
+      "apis": [],
+      "substates": []
+    },
+    {
+      "id": ":features:access:ui",
+      "viewModels": [],
+      "useCases": [],
+      "repositories": [],
+      "dataSources": [],
+      "apis": [],
+      "substates": [],
+      "graphs": [
+        {
+          "name": "com.ejemplo.routes.Public",
+          "host": "com.gucodero.kore.navigation.MainHost",
+          "guards": []
+        }
+      ],
+      "screens": [
+        {
+          "route": {
+            "name": "com.ejemplo.routes.LoginRoute",
+            "type": "login"
+          },
+          "graph": "com.ejemplo.routes.Public",
+          "kind": "Screen",
+          "description": "Inicia sesión.",
+          "viewModel": "com.ejemplo.access.LoginViewModel",
+          "deepLink": "login",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          },
+          "guards": []
+        }
+      ]
+    }
+  ]
+}

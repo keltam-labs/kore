@@ -26,9 +26,10 @@ const usage = `Uso:
   kore new datasource <feature> <Nombre> --remote|--local
   kore new api <feature> <Nombre>
   kore new test <feature> <Clase>
+  kore docs [--spec <archivo>] [--out <directorio>] [--observed [<archivo>]] [--check]
   kore version
 
-Opciones comunes: --dry-run, --json, --force
+Opciones de init y new: --dry-run, --json, --force
 `
 
 type options struct {
@@ -57,11 +58,11 @@ func parse(args []string) (options, error) {
 			return o, fmt.Errorf("opción repetida --%s", flag)
 		}
 		switch flag {
-		case "dry-run", "json", "force", "web", "no-shell", "maven-local", "params", "result", "local", "remote", "help":
+		case "check", "dry-run", "json", "force", "web", "no-shell", "maven-local", "params", "result", "local", "remote", "help":
 			if inline {
 				return o, fmt.Errorf("--%s no recibe un valor", flag)
 			}
-		case "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link":
+		case "spec", "out", "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link":
 			if !inline {
 				i++
 				if i == len(args) || strings.HasPrefix(args[i], "--") {
@@ -71,6 +72,11 @@ func parse(args []string) (options, error) {
 			}
 			if value == "" && flag != "description" {
 				return o, fmt.Errorf("falta el valor de --%s", flag)
+			}
+		case "observed":
+			if !inline && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				i++
+				value = args[i]
 			}
 		default:
 			return o, fmt.Errorf("opción desconocida --%s", flag)
@@ -212,7 +218,11 @@ func Run(args []string, cwd string, stdout, stderr io.Writer) int {
 
 func execute(o options, cwd string) (report, error) {
 	r := report{Created: []string{}, Modified: []string{}, Next: []string{}}
-	if o.has("help") {
+	if o.has("help") || slices.Equal(o.args, []string{"help"}) {
+		if len(o.args) > 0 && o.args[0] == "docs" {
+			r.Help = docsUsage
+			return r, nil
+		}
 		r.Help = usage
 		return r, nil
 	}
@@ -227,6 +237,8 @@ func execute(o options, cwd string) (report, error) {
 	var g generator
 	var err error
 	switch o.args[0] {
+	case "docs":
+		return runDocs(o, cwd, runSpecGradle, r)
 	case "init":
 		g, err = initProject(o, cwd)
 	case "new":

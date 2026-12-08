@@ -8,6 +8,10 @@ puede romper la API.
 
 ### Añadido
 
+- La tarea Gradle `koreSpec` exporta el spec v2 de una app JVM. `kore docs` genera documentación,
+  diagramas Mermaid e índices Markdown, `llms.txt` y JSONL, y comprueba la salida versionada en CI
+  con `--check`. `--observed` agrega navegaciones de un archivo JSONL.
+
 - `kore-agent` integra un asistente en la app con las herramientas del driver, permisos por llamada y un cliente de Claude.
 
 - `kore-driver` consulta las pantallas activas y ejecuta intents y navegación en proceso, con herramientas JSON,

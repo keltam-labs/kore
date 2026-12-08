@@ -42,10 +42,11 @@ kore new screen perfil Detalle --description "Muestra el perfil"
 | `kore new datasource <feature> <Nombre>` | Exactamente uno de `--local` y `--remote`. | Fuente `LocalDS` o `RemoteDS` y test. |
 | `kore new api <feature> <Nombre>` | | Interfaz `Api`, DTO y test. Agrega la configuración de Ktorfit y serialización en datos. |
 | `kore new test <feature> <Clase>` | | Test para una clase existente. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
+| `kore docs` | `--spec`, `--out`, `--observed`, `--check`. | Documentación a partir del Kore spec v2. |
 | `kore version` | `--json` permite leer la versión desde un script. | La versión de la CLI. |
 
 Usa minúsculas o kebab-case para las features y PascalCase para los nombres de clase. Los comandos
-que generan archivos aceptan `--force` para autorizar reemplazos. Revisa el plan antes de usarlo.
+`init` y `new` aceptan `--force` para autorizar reemplazos. Revisa el plan antes de usarlo.
 `new feature` exige un nombre libre en el directorio y en los registros del proyecto incluso con `--force`.
 
 `init` monta `KoreNavHost` y genera por defecto los grafos `Public` y `Session`, con Notas
@@ -54,6 +55,33 @@ la feature está vacía o combina grafos. Para claves anidadas, indica su nombre
 contenedor, como `Graphs.Cuenta`. El host predeterminado es `MainHost`.
 
 Los comandos `new` consultan `koreVersion` en `kore.json`. La serie `0.0.0-*` también se admite.
+
+## Documentar la app
+
+Desde la raíz del proyecto, ejecuta `kore docs`. La CLI lee `build/kore/kore-spec.json` del
+módulo de la app y, si falta, ejecuta su tarea Gradle `koreSpec`. La tarea exporta el spec
+desde el target JVM sin abrir la app. También puedes indicar un spec v2 con
+`kore docs --spec /ruta/kore-spec.json`.
+
+En `docs/kore` quedan un índice de features y grafos, una página por feature con pantallas e
+intents, diagramas Mermaid y los índices `llms.txt` e `index.jsonl`. Usa `--out` para elegir
+otro directorio.
+
+Versiona la salida y ejecuta este check en CI para mantenerla sincronizada con el spec.
+
+```sh
+./gradlew koreSpec
+kore docs --check
+```
+
+El check compara la salida con el spec elegido y reutiliza ese archivo si ya existe.
+Enumera los archivos faltantes, modificados y sobrantes sin cambiar la salida.
+Para actualizarla, ejecuta `kore docs` y retira los archivos que sobren.
+
+Usa `kore docs --observed navegaciones.jsonl` para añadir aristas punteadas con la causa y
+el host de cada flujo observado. El archivo tiene un evento de `kore_history` por línea.
+Si pasas solo `--observed`, la CLI busca `build/kore/observed.jsonl` en el módulo de la app
+y lo lee si existe.
 
 ## Simulación y salida JSON
 

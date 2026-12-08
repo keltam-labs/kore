@@ -357,6 +357,31 @@ class KorePluginTest {
     }
 
     @Test
+    fun `koreSpec compila el exportador y escribe el spec KSP sin arrancar la app`() {
+        val fixture = jvmAppFixture(withKoreBuild = true)
+        fixture.moduleScript(":consumer").appendText("\nkotlin { explicitApi() }\n")
+        fixture.writeJvmSource(
+            ":consumer",
+            "Main.kt",
+            """
+            package com.ejemplo.start
+
+            public fun main(): Unit {
+                error("koreSpec no ejecuta el main de la app")
+            }
+            """,
+        )
+        val result = runner(fixture, ":consumer:koreSpec").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:compileKoreSpecMain")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:koreSpec")?.outcome)
+        val spec = fixture.resolve("consumer/build/kore/kore-spec.json").readText()
+        assertContains(spec, "\"schemaVersion\":2")
+        assertContains(spec, "\"id\":\":consumer\"")
+        assertTrue(spec.trim().startsWith("{") && spec.trim().endsWith("}"))
+    }
+
+    @Test
     fun `JVM compila domain con kore-annotations y arranca la app por capas`() {
         val fixture = fixture("", withKoreBuild = true)
         val domain = ":features:notes:domain"

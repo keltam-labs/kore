@@ -56,3 +56,31 @@ con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para 
 Desde Kore 0.7, las pantallas nuevas incluyen un patrón con la feature y el nombre. Puedes cambiarlo
 con `kore new screen notes Detalle --deep-link "notes/detalle/{id}"`. Cada marcador del camino genera
 un argumento `String` obligatorio en la ruta.
+
+## Documentar la app
+
+```sh
+kore docs
+kore docs --check
+kore docs --observed navegaciones.jsonl
+kore docs --spec kore-spec.json --out docs/kore
+```
+
+`kore docs` valida el spec v2 y genera `index.md`, una página por feature, diagramas Mermaid,
+`llms.txt` e `index.jsonl`. Busca `build/kore/kore-spec.json` en el módulo de la app
+(`apps/main` en un proyecto creado con `kore init`) y ejecuta su tarea Gradle `koreSpec` si
+falta. `--spec` permite trabajar desde un archivo sin detectar el proyecto ni invocar Gradle.
+
+Versiona `docs/kore` y ejecuta `./gradlew koreSpec` seguido de `kore docs --check` en CI para
+comparar la salida con el spec actualizado. El check reutiliza el spec elegido si ya existe y
+enumera archivos faltantes, modificados y sobrantes sin cambiar el directorio de salida. Al regenerar, retira del directorio los archivos
+de features eliminadas.
+
+`--observed` añade aristas punteadas con la causa y el host. Sin valor, lee
+`build/kore/observed.jsonl` del módulo de la app si existe. Cada línea contiene un evento de
+`kore_history`. Consulta el [formato de los eventos](../doc/plan-0.7.0.md#diseño-del-spec-y-de-las-herramientas).
+Las rutas explícitas se resuelven desde el directorio actual. La salida predeterminada se
+resuelve desde la raíz del proyecto o desde el directorio actual cuando solo se usa `--spec`.
+
+Si cambia `doc/kore-spec.schema.json`, ejecuta `go generate` en `cli/` para actualizar
+la copia del esquema incluida en el binario.

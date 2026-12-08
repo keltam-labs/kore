@@ -1,0 +1,19 @@
+# access
+
+## LoginRoute
+
+`com.ejemplo.routes.LoginRoute`
+
+Inicia sesión.
+
+- Ruta serializada: `login`
+- Tipo: Screen
+- Grafo: Public (`com.ejemplo.routes.Public`)
+- Shell: —
+- Guards: —
+- Transición: —
+- Deep link: login
+
+### Argumentos
+
+Sin argumentos.

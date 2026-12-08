@@ -1,0 +1,81 @@
+# notes
+
+## DetailRoute
+
+`com.ejemplo.routes.DetailRoute`
+
+Consulta la nota seleccionada.
+
+- Ruta serializada: `detail`
+- Tipo: Screen
+- Grafo: Session (`com.ejemplo.routes.Session`)
+- Shell: —
+- Guards: Auth (`com.ejemplo.routes.Auth`), NoteExists (`com.ejemplo.routes.NoteExists`)
+- Transición: com.gucodero.kore.navigation.SlideHorizontal
+- Deep link: notes/{id}
+
+### Argumentos
+
+| Campo | Tipo o restricción JSON | Obligatorio | Descripción |
+| --- | --- | --- | --- |
+| id | integer | Sí | Identificador de la nota. |
+| preview | {"default":false,"type":"boolean"} | No |  |
+
+### Estado de com.ejemplo.notes.NotesViewModel
+
+| Campo | Tipo Kotlin | Descripción |
+| --- | --- | --- |
+| notes | List&lt;Note&gt; | Notas cargadas. |
+
+## NotesRoute
+
+`com.ejemplo.routes.NotesRoute`
+
+Consulta la lista de notas.
+
+- Ruta serializada: `notes`
+- Tipo: Screen
+- Grafo: Session (`com.ejemplo.routes.Session`)
+- Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
+- Guards: Auth (`com.ejemplo.routes.Auth`)
+- Transición: com.gucodero.kore.navigation.SlideHorizontal
+- Deep link: notes
+
+### Argumentos
+
+Sin argumentos.
+
+### Estado de com.ejemplo.notes.NotesViewModel
+
+| Campo | Tipo Kotlin | Descripción |
+| --- | --- | --- |
+| notes | List&lt;Note&gt; | Notas cargadas. |
+
+## Caso de uso com.ejemplo.notes.LoadNote
+
+Devuelve com.ejemplo.notes.Note.
+
+| Campo | Tipo Kotlin | Descripción |
+| --- | --- | --- |
+| id | Int |  |
+
+## Intents de com.ejemplo.notes.NotesViewModel
+
+Consulta las notas.
+
+### Open
+
+`com.ejemplo.notes.NotesIntent.Open`
+
+Selecciona la nota indicada.
+
+- Tipo serializado: `open_note`
+- Acción: open
+- Descripción de la acción: Abre el detalle de la nota.
+- Destinos declarados: DetailRoute (`com.ejemplo.routes.DetailRoute`)
+- Resultados: com.ejemplo.routes.NoteResult
+
+| Campo | Tipo o restricción JSON | Obligatorio | Descripción |
+| --- | --- | --- | --- |
+| id | integer | Sí | Identificador de la nota. |
+| preview | {"default":false,"type":"boolean"} | No |  |
