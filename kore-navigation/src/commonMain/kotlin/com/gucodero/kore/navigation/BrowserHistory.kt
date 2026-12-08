@@ -1,5 +1,86 @@
 package com.gucodero.kore.navigation
 
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
-internal expect suspend fun bindKoreBrowserHistory(controller: NavController)
+internal expect suspend fun bindKoreBrowserHistory(controller: NavController, registry: KoreDestinationRegistry)
+internal expect val browserInitialUrl: (() -> String)?
+
+internal class KoreBrowserHistory(
+    private val controller: NavController,
+    private val registry: KoreDestinationRegistry,
+    private val write: (state: String, url: String, replace: Boolean) -> Unit,
+) {
+    private var previousState: String? = null
+    private var restoring = false
+
+    suspend fun collect() {
+        controller.currentBackStack.collect { entries ->
+            if (restoring) return@collect
+            val stack = routes(entries) ?: return@collect
+            if (stack.isEmpty()) return@collect
+            val state = encode(stack)
+            if (state != previousState) {
+                val url = stack.asReversed().firstNotNullOfOrNull { route ->
+                    registry.browserUrl(route)
+                } ?: "/"
+                write(state, url, previousState == null)
+                previousState = state
+            }
+        }
+    }
+
+    fun restore(state: String?) {
+        if (state == null || !state.startsWith(STATE_PREFIX)) return
+        val desired = try {
+            Json.parseToJsonElement(state.removePrefix(STATE_PREFIX)).jsonArray.map {
+                val entry = it.jsonArray
+                KoreObservedRoute(entry[0].jsonPrimitive.content, entry[1].jsonObject)
+            }
+        } catch (_: IllegalArgumentException) {
+            return
+        } catch (_: IndexOutOfBoundsException) {
+            return
+        }
+        if (desired.isEmpty()) return
+        val current = routes(controller.currentBackStack.value) ?: return
+        val common = current.zip(desired).takeWhile { (a, b) -> a == b }.size
+        val routes = desired.drop(common).map { route ->
+            val resolved = registry.resolveRoute(route.type, route.arguments.toString())
+            val target = (resolved as? KoreNavigationResult.Navigated)?.route ?: return
+            if (controller.graph.findNode(target::class) == null) return
+            target
+        }
+
+        previousState = state
+        restoring = true
+        try {
+            if (common == 0) {
+                controller.popBackStack(controller.graph.id, inclusive = true)
+            } else {
+                repeat(current.size - common) { controller.popBackStack() }
+            }
+            routes.forEach { controller.navigate(it) }
+        } finally {
+            restoring = false
+        }
+    }
+
+    private fun routes(entries: List<NavBackStackEntry>): List<KoreObservedRoute>? =
+        entries.filterNot { it.destination is NavGraph }.map { registry.observedRoute(it) ?: return null }
+
+    private fun encode(stack: List<KoreObservedRoute>): String = STATE_PREFIX + JsonArray(
+        stack.map { JsonArray(listOf(JsonPrimitive(it.type), it.arguments)) },
+    )
+
+    private companion object {
+        const val STATE_PREFIX = "kore:"
+    }
+}

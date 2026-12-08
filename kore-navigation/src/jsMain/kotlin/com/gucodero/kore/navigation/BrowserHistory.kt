@@ -1,13 +1,22 @@
 package com.gucodero.kore.navigation
 
-import androidx.navigation.ExperimentalBrowserHistoryApi
 import androidx.navigation.NavController
-import androidx.navigation.bindToNavigation
 import kotlinx.browser.window
+import org.w3c.dom.events.Event
 
-@OptIn(ExperimentalBrowserHistoryApi::class)
-@Suppress("DEPRECATION")
-internal actual suspend fun bindKoreBrowserHistory(controller: NavController) {
-    // El historial conserva sus propias rutas. Un fragmento externo no abre destinos.
-    window.bindToNavigation(controller) { "" }
+internal actual val browserInitialUrl: (() -> String)? = { window.location.href }
+
+internal actual suspend fun bindKoreBrowserHistory(controller: NavController, registry: KoreDestinationRegistry) {
+    val history = window.history
+    val binding = KoreBrowserHistory(controller, registry) { state, url, replace ->
+        if (replace) history.replaceState(state, "", url)
+        else history.pushState(state, "", url)
+    }
+    val onPop: (Event) -> Unit = { binding.restore(history.state as? String) }
+    window.addEventListener("popstate", onPop)
+    try {
+        binding.collect()
+    } finally {
+        window.removeEventListener("popstate", onPop)
+    }
 }

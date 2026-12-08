@@ -116,7 +116,7 @@ Para dos casos especiales, `kore` trae dos ayudas más:
 lo pasa a `Stateful` mediante `handlerFactory`. Dentro están los interactores.
 
 ```kotlin
-@KoreScreen(route = NotesRoute::class, description = "Consulta y edita las notas.")
+@KoreScreen(route = NotesRoute::class, deepLink = "notes", description = "Consulta y edita las notas.")
 @Composable
 fun NotesScreen(viewModel: NotesViewModel) = NotesBody { viewModel }
 
@@ -166,6 +166,11 @@ Declara las rutas serializables en `navigation/routes`, conecta cada composable 
 esa ruta en `navigatesTo`. El host mantiene la pila y provee el ViewModel de cada destino. Declara `AboutViewModel`
 con `@KoreModel`, igual que el ViewModel de Notas.
 
+Para enlazar una pantalla, incluye en el camino cada argumento de ruta sin valor por defecto
+como `{campo}`. Los campos con valor por defecto pueden ir en la query. Si coinciden varios
+patrones, el literal gana en el primer segmento que difiere entre literal y marcador.
+`urlFor` publica el enlace cuando este vuelve a la misma ruta con los mismos argumentos.
+
 ```kotlin
 @Serializable
 data object NotesRoute
@@ -173,7 +178,7 @@ data object NotesRoute
 @Serializable
 data object AboutRoute
 
-@KoreScreen(route = AboutRoute::class, description = "Muestra información sobre la app.")
+@KoreScreen(route = AboutRoute::class, deepLink = "notes/about", description = "Muestra información sobre la app.")
 @Composable
 fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     Text("Acerca de Notas")

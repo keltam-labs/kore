@@ -22,7 +22,7 @@ import com.gucodero.kore.compose.uiState
 {{if .Shell}}import com.gucodero.kore.navigation.InShell
 {{end}}import {{.BasePackage}}.navigation.routes.{{featurePackageName .Feature}}.{{.Name}}Route
 
-@KoreScreen(route = {{.Name}}Route::class, graph = {{.Graph}}::class, description = {{quote .Description}})
+@KoreScreen(route = {{.Name}}Route::class, graph = {{.Graph}}::class, description = {{quote .Description}}{{if .DeepLink}}, deepLink = {{quote .DeepLink}}{{end}})
 {{if .Shell}}@InShell({{.Shell}}::class)
 {{end}}@Composable
 fun {{.Name}}Screen(viewModel: {{.Name}}ViewModel) = {{.Name}}Content { viewModel }

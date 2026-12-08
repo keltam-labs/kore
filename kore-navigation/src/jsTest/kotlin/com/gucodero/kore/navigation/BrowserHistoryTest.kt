@@ -2,16 +2,25 @@ package com.gucodero.kore.navigation
 
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import androidx.navigation.createGraph
+import androidx.navigation.toRoute
+import com.gucodero.kore.DestinationKind
 import kotlinx.browser.window
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.w3c.dom.events.Event
-import kotlin.coroutines.resume
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.serializer
+import org.w3c.dom.events.Event
+import kotlin.coroutines.resume
+import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -19,45 +28,118 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class BrowserHistoryTest {
     @Test
-    fun navegaAtrasYAdelanteDespuesDeLimpiarLaPila() = runTest {
+    fun givenInitialUrl_whenNavigatingAndMovingHistory_thenRestoresRoutesAndUrls() = runTest {
         val history = window.history
-        val url = window.location.href
-        val state = history.state
+        val originalUrl = window.location.href
+        val originalState = history.state
         val controller = NavHostController()
         controller.navigatorProvider.addNavigator(ComposeNavigator())
-        controller.graph = controller.createGraph(startDestination = "inicio") {
-            composable("inicio") {}
-            composable("salida") {}
-            composable("detalle") {}
+        controller.navigatorProvider.addNavigator(DialogNavigator())
+        controller.graph = controller.createGraph(startDestination = Home) {
+            composable<Home> {}
+            composable<Note> {}
+            composable<Exit> {}
+            composable<Hidden> {}
+            composable<Protected> {}
+            dialog<Overlay> {}
         }
-        val binding = backgroundScope.launch { bindKoreBrowserHistory(controller) }
+        val registry = KoreDestinationRegistry(listOf(
+            destination<Home>("home", "notes"),
+            destination<Note>("note", "notes/{id}"),
+            destination<Exit>("exit", "salida"),
+            destination<Hidden>("hidden", null),
+            destination<Overlay>("overlay", "overlay", DestinationKind.Dialog),
+            destination<Protected>("protected", "privado", guards = listOf(Private::class)),
+        ), guards = listOf(KoreGuardEntry(Private::class) { Guard { GuardResult.Redirect(Hidden) } }))
+        val router = KoreHostRouter(registry, backgroundScope) { false }
+        val unmount = router.mount(MainHost, controller, Home)
+        val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, registry) }
         try {
+            history.replaceState(null, "", "/notes/4?title=Inicial")
+            val initialUrl = checkNotNull(browserInitialUrl).invoke()
             runCurrent()
-            assertEquals("inicio", history.state.toString())
-            controller.navigate("salida") {
-                popUpTo(controller.graph.id) { inclusive = true }
-            }
+            assertEquals(KoreNavigationResult.Navigated(Note(4, "Inicial")), router.open(initialUrl))
+            runCurrent()
+            assertEquals(Note(4, "Inicial"), controller.currentBackStackEntry?.toRoute<Note>())
+            assertEquals(Home, controller.previousBackStackEntry?.toRoute<Home>())
+            assertEquals("/notes/4?title=Inicial", window.location.pathname + window.location.search)
+
+            controller.navigate(Exit) { popUpTo(controller.graph.id) { inclusive = true } }
             runCurrent()
             assertNull(controller.previousBackStackEntry)
-            assertEquals("salida", history.state.toString())
-            controller.navigate("detalle")
+            assertEquals("/salida", window.location.pathname)
+
+            controller.navigate(Note(7, "a/b"))
             runCurrent()
-            assertEquals("salida\ndetalle", history.state.toString())
+            assertEquals("/notes/7?title=a%2Fb", window.location.pathname + window.location.search)
+
+            controller.navigate(Overlay)
+            runCurrent()
+            assertEquals("/notes/7?title=a%2Fb", window.location.pathname + window.location.search)
 
             moveHistory(-1)
             runCurrent()
-            assertEquals("salida", controller.currentDestination?.route)
+            assertEquals(Note(7, "a/b"), controller.currentBackStackEntry?.toRoute<Note>())
+            moveHistory(-1)
+            runCurrent()
+            assertEquals(Exit, controller.currentBackStackEntry?.toRoute<Exit>())
             assertNull(controller.previousBackStackEntry)
+            assertEquals("/salida", window.location.pathname)
 
             moveHistory(1)
             runCurrent()
-            assertEquals("detalle", controller.currentDestination?.route)
-            assertEquals("salida", controller.previousBackStackEntry?.destination?.route)
+            assertEquals(Note(7, "a/b"), controller.currentBackStackEntry?.toRoute<Note>())
+            assertEquals(Exit, controller.previousBackStackEntry?.toRoute<Exit>())
+            moveHistory(1)
+            runCurrent()
+            assertEquals(Overlay, controller.currentBackStackEntry?.toRoute<Overlay>())
+            assertEquals("/notes/7?title=a%2Fb", window.location.pathname + window.location.search)
+
+            controller.navigate(Hidden)
+            runCurrent()
+            assertEquals("/notes/7?title=a%2Fb", window.location.pathname + window.location.search)
+
+            controller.navigate(Hidden) { popUpTo(controller.graph.id) { inclusive = true } }
+            runCurrent()
+            assertNull(controller.previousBackStackEntry)
+            assertEquals("/", window.location.pathname)
+            assertEquals("", window.location.search)
+
+            controller.navigate(Exit)
+            runCurrent()
+            assertEquals("/salida", window.location.pathname)
+            assertEquals(KoreNavigationResult.Navigated(Hidden), router.open("/privado"))
+            runCurrent()
+            assertNull(controller.previousBackStackEntry)
+            assertEquals("/", window.location.pathname)
         } finally {
             binding.cancel()
+            unmount()
             runCurrent()
-            history.replaceState(state, "", url)
+            history.replaceState(originalState, "", originalUrl)
         }
+    }
+
+    private inline fun <reified R : Any> destination(
+        name: String,
+        pattern: String?,
+        kind: DestinationKind = DestinationKind.Screen,
+        guards: List<KClass<out KoreGuardKey>> = emptyList(),
+    ): KoreDestination {
+        val serializer = serializer<R>()
+        return KoreDestination(
+            R::class, name, name, Main, kind, "", Unit::class,
+            decode = { KoreNavigationResult.Navigated(Json.decodeFromString(serializer, it)) },
+            install = { _, _, _ ->
+                if (kind == DestinationKind.Dialog) dialog<R> {}
+                else composable<R> {}
+            },
+            screenGuards = guards,
+            readRoute = { it.toRoute<R>() },
+            encodeRoute = { Json.encodeToJsonElement(serializer, it as R).jsonObject },
+            deepLink = pattern,
+            routeDescriptor = serializer.descriptor,
+        )
     }
 
     private suspend fun moveHistory(delta: Int): Unit = suspendCancellableCoroutine { continuation ->
@@ -70,4 +152,12 @@ class BrowserHistoryTest {
         continuation.invokeOnCancellation { window.removeEventListener("popstate", listener) }
         window.history.go(delta)
     }
+
+    @Serializable private data object Home
+    @Serializable private data object Exit
+    @Serializable private data object Hidden
+    @Serializable private data object Overlay
+    @Serializable private data object Protected
+    private object Private : KoreGuardKey
+    @Serializable private data class Note(val id: Int, val title: String = "")
 }

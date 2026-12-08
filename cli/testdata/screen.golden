@@ -39,7 +39,7 @@ import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
 
-@KoreScreen(route = DetalleRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Línea 1\nLínea \"2\" y \$valor")
+@KoreScreen(route = DetalleRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Línea 1\nLínea \"2\" y \$valor", deepLink = "mi-perfil/detalle")
 @Composable
 fun DetalleScreen(viewModel: DetalleViewModel) = DetalleContent { viewModel }
 

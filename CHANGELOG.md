@@ -11,6 +11,14 @@ puede romper la API.
 - `KoreNavigation.history` publica las últimas 50 navegaciones efectivas del ámbito, con host, rutas, causa y momento.
   `External` identifica cambios como Adelante del navegador o una navegación directa con `NavController`.
 
+- Deep links tipados con `KoreNavigation.open`, recepción diferida con `KoreDeepLinks` y URL de la pantalla
+  activa en Web. El Kore spec v2 publica los patrones y la CLI permite elegirlos con `--deep-link`.
+
+### Cambiado
+
+- **Cambio incompatible.** Cada `@KoreScreen` de tipo `Screen` requiere `deepLink`. Usa un patrón o
+  `KoreScreen.NO_LINK`. Los diálogos y las hojas pueden omitirlo.
+
 ### Eliminado
 
 - `KoreModel.description`. La descripción del ViewModel en el Kore spec se toma de `@KoreScreen`.

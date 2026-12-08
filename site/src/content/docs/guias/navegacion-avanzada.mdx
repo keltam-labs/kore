@@ -236,3 +236,42 @@ En JS y Wasm, `KoreNavHost` conecta el host principal con el historial del naveg
 Atrás y Adelante recorren sus entradas y los guards vuelven a comprobar las rutas al activarlas.
 Un fragmento escrito en la URL no abre destinos. Para una entrada externa, resuelve los argumentos
 en la app y usa `KoreNavigation.navigate`.
+
+## Deep links
+
+Declara un patrón en cada `@KoreScreen` de tipo `Screen`. Usa `KoreScreen.NO_LINK` para
+excluir una pantalla. En diálogos y hojas, el patrón es opcional.
+
+```kotlin
+@KoreScreen(route = NoteDetailRoute::class, graph = NoteDetailGraph::class, deepLink = "notes/{id}")
+@Composable
+fun NoteDetailScreen(viewModel: NoteDetailViewModel) { /* … */ }
+```
+
+El patrón usa segmentos literales y marcadores completos `{campo}`, sin esquema, host,
+query ni barra inicial. Usa letras ASCII, números y los signos `-`, `_`, `.` y `~` en
+los literales. El registro rechaza patrones cuya única diferencia es el nombre de un
+marcador. Entre patrones que coinciden, gana el literal en el primer segmento en que
+uno tiene un literal y el otro un marcador. Por ejemplo, `notes/new` tiene prioridad
+sobre `notes/{id}`. `urlFor` solo publica una URL si al resolverla se recuperan el mismo
+destino y argumentos. Con esos patrones, el detalle con `id = "new"` queda sin URL.
+
+Los campos usan su nombre serial. Cada campo sin valor por defecto debe aparecer en el
+camino como `{campo}`. Los demás pueden recibirse por query si no están en el camino. Una URL de entrada
+puede incluir esquema, host, una barra inicial y un fragmento. Kore usa solo el camino y
+la query. Los números, booleanos y enums se interpretan con el serializador de la ruta.
+Kore decodifica los escapes de URL y admite `+` como espacio en la query. Los valores
+estructurados usan JSON en la query. Un parámetro sin `=` representa `null`.
+Usa la query para argumentos con valor por defecto que puedan ser nulos, vacíos, `.` o `..`.
+
+`navigation.open("/notes/42")` valida los argumentos y aplica los guards. Devuelve
+`UnknownLink` si el camino no coincide y `InvalidArguments` si los argumentos son inválidos.
+El enlace abre sobre el destino inicial del host de la pantalla. Si el inicio salió
+de la pila, Kore vuelve a colocarlo debajo del destino. Si la plataforma recibe la URL antes de montar el host, llama
+a `KoreDeepLinks.open(url)` para encolarla.
+
+En Web, el `MainHost` exterior lee la URL al arrancar y actualiza la barra al navegar.
+Los diálogos, las hojas y las pantallas con `NO_LINK` conservan la URL de la pantalla
+enlazable que siga debajo. Cuando la pila pierde su última pantalla enlazable, la
+barra vuelve a la raíz `/`. Atrás y Adelante recuperan la pila correspondiente. Para que funcione una
+recarga directa, el servidor Web debe servir el documento inicial también en esas rutas.

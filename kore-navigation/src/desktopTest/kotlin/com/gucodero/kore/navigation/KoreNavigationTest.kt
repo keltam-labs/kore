@@ -153,6 +153,75 @@ class KoreNavigationTest {
     }
 
     @Test
+    fun givenLinkBeforeMount_whenMainHostMounts_thenOpensAndRecordsDeepLink() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        val registry = registro()
+        iniciarKoin(registry)
+        lateinit var controller: NavHostController
+        KoreDeepLinks.open("/fichas/42?titulo=Nota")
+        setContent {
+            controller = rememberNavController()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio, controller) }
+        }
+
+        onNodeWithText("42: Nota").assertIsDisplayed()
+        assertEquals(KoreNavigationCause.DeepLink, navigation.history.value.single().cause)
+        assertEquals("ficha", navigation.history.value.single().to.type)
+        runOnIdle { assertTrue(controller.popBackStack()) }
+        onNodeWithText("Inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun givenHostWithoutItsStartInStack_whenOpeningLink_thenInsertsStartBelowDestination() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        val registry = KoreDestinationRegistry(listOf(
+            destino<Inicio>("inicio") { BasicText("Inicio") },
+            destino<Seccion>("seccion") { BasicText("Sección") },
+            destino<Ficha>("ficha", deepLink = "fichas/{id}") { BasicText("Ficha") },
+        ))
+        iniciarKoin(registry)
+        lateinit var controller: NavHostController
+        setContent {
+            controller = rememberNavController()
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio, controller) }
+        }
+
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            controller.navigate(Seccion) { popUpTo(controller.graph.id) { inclusive = true } }
+            assertEquals(null, controller.previousBackStackEntry)
+        }
+        onNodeWithText("Sección").assertIsDisplayed()
+        assertEquals(KoreNavigationResult.Navigated(Ficha(5)), navigation.open("fichas/5"))
+        onNodeWithText("Ficha").assertIsDisplayed()
+        runOnIdle { assertTrue(controller.popBackStack()) }
+        onNodeWithText("Inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun givenProtectedLink_whenOpening_thenReturnsGuardRedirectAndRecordsDeepLink() = runComposeUiTest {
+        val navigation = KoreNavigation()
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio") { BasicText("Inicio") },
+                destino<Seccion>("seccion", guards = listOf(Pantalla::class), deepLink = "privado") { BasicText("Privado") },
+                destino<Salida>("salida") { BasicText("Salida") },
+            ),
+            guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { GuardResult.Redirect(Salida) } }),
+        )
+        iniciarKoin(registry)
+        setContent {
+            KoreNavigationScope(registry, navigation) { KoreNavHost(Inicio) }
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        assertEquals(KoreNavigationResult.UnknownLink, navigation.open("/desconocida"))
+        assertEquals(KoreNavigationResult.Navigated(Salida), navigation.open("/privado"))
+        onNodeWithText("Salida").assertIsDisplayed()
+        assertEquals(KoreNavigationCause.DeepLink, navigation.history.value.single().cause)
+        assertEquals("salida", navigation.history.value.single().to.type)
+    }
+
+    @Test
     fun givenHost_whenControllerNavigatesDirectly_thenRecordsExternal() = runComposeUiTest {
         val navigation = KoreNavigation()
         val registry = registro()
@@ -498,22 +567,70 @@ class KoreNavigationTest {
     }
 
     @Test
-    fun `un MainHost anidado puede repetir la clave`() = runComposeUiTest {
-        iniciarKoin(KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio") { KoreNavHost(Seccion) },
-            destino<Seccion>("seccion") { BasicText("Host anidado") },
-        )))
+    fun givenNestedHosts_whenMountingAgain_thenOnlyOuterHostUsesBrowserHistory() = runComposeUiTest {
+        val mounted = mutableStateOf(true)
+        var initialUrl = "/fichas/42?titulo=Nota"
+        var urlReads = 0
+        val deepLinks = KoreDeepLinkQueue {
+            urlReads++
+            initialUrl
+        }
         val bound = mutableListOf<NavController>()
+        val bindHistory: suspend (NavController, KoreDestinationRegistry) -> Unit = { controller, _ ->
+            bound.add(controller)
+        }
         lateinit var outer: NavHostController
-        val bindHistory: suspend (NavController) -> Unit = { bound.add(it) }
+        lateinit var inner: NavHostController
+        val registry = KoreDestinationRegistry(listOf(
+            destino<Inicio>("inicio") { BasicText("Inicio") },
+            destino<Ficha>("ficha", deepLink = "fichas/{id}") {
+                inner = rememberNavController()
+                KoreNavHost(Seccion, inner)
+            },
+            destino<Seccion>("seccion") { BasicText("Host anidado") },
+            destino<Salida>("salida") { BasicText("Salida anidada") },
+        ))
+        iniciarKoin(registry)
         setContent {
-            outer = rememberNavController()
-            CompositionLocalProvider(LocalKoreBrowserHistoryBinder provides bindHistory) {
-                KoreNavHost(Inicio, outer)
+            CompositionLocalProvider(
+                LocalKoreBrowserHistoryBinder provides bindHistory,
+                LocalKoreDeepLinkQueue provides deepLinks,
+            ) {
+                if (mounted.value) {
+                    outer = rememberNavController()
+                    KoreNavHost(Inicio, outer, registry = registry)
+                }
             }
         }
+
         onNodeWithText("Host anidado").assertIsDisplayed()
-        runOnIdle { assertEquals(listOf<NavController>(outer), bound) }
+        val firstOuter = runOnIdle {
+            assertEquals(Ficha(42, "Nota"), outer.currentBackStackEntry?.toRoute<Ficha>())
+            assertEquals(Inicio, outer.previousBackStackEntry?.toRoute<Inicio>())
+            assertEquals(listOf<NavController>(outer), bound)
+            assertEquals(1, urlReads)
+            inner.navigate(Salida)
+            outer
+        }
+        onNodeWithText("Salida anidada").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(Ficha(42, "Nota"), firstOuter.currentBackStackEntry?.toRoute<Ficha>())
+            assertEquals(listOf<NavController>(firstOuter), bound)
+            mounted.value = false
+        }
+        onNodeWithText("Salida anidada").assertDoesNotExist()
+
+        runOnIdle {
+            initialUrl = "/fichas/8"
+            mounted.value = true
+        }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            assertNotSame(firstOuter, outer)
+            assertEquals(Inicio, outer.currentBackStackEntry?.toRoute<Inicio>())
+            assertEquals(listOf<NavController>(firstOuter, outer), bound)
+            assertEquals(1, urlReads)
+        }
     }
 
     @Test
@@ -1291,7 +1408,7 @@ class KoreNavigationTest {
     private fun registro(onFicha: @Composable (Modelo) -> Unit = {}) = KoreDestinationRegistry(
         listOf(
             destino<Inicio>("inicio") { BasicText("Inicio") },
-            destino<Ficha>("ficha") { model ->
+            destino<Ficha>("ficha", deepLink = "fichas/{id}") { model ->
                 onFicha(model)
                 val ficha = model.route<Ficha>()
                 BasicText("${ficha.id}: ${ficha.titulo}")
@@ -1319,6 +1436,7 @@ class KoreNavigationTest {
         shell: KClass<out KoreShellKey>? = graph.shell?.let { it::class },
         transition: KClass<out KoreTransitionKey>? = null,
         guards: List<KClass<out KoreGuardKey>> = emptyList(),
+        deepLink: String? = null,
         noinline screen: @Composable (Modelo) -> Unit,
     ): KoreDestination = KoreDestination(
         route = R::class,
@@ -1333,6 +1451,8 @@ class KoreNavigationTest {
         shell = shell,
         transition = transition,
         screenGuards = guards,
+        deepLink = deepLink,
+        routeDescriptor = kotlinx.serialization.serializer<R>().descriptor,
         readRoute = { it.toRoute<R>() },
         encodeRoute = { Json.encodeToJsonElement(kotlinx.serialization.serializer<R>(), it as R).jsonObject },
     )

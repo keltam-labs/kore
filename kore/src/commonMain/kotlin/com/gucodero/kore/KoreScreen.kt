@@ -4,7 +4,15 @@ import com.gucodero.kore.navigation.KoreGraph
 import com.gucodero.kore.navigation.Main
 import kotlin.reflect.KClass
 
-/** Registra un composable como destino. Recibe un ViewModel y puede tener otros parámetros con valor por defecto. */
+/**
+ * Registra un composable como destino. Recibe un ViewModel y puede tener otros parámetros con valor por defecto.
+ *
+ * @property deepLink patrón relativo con segmentos literales y marcadores `{campo}`. Es obligatorio en
+ * pantallas de tipo [DestinationKind.Screen], que también pueden optar por [NO_LINK].
+ * Los campos sin valor por defecto deben aparecer como marcadores en el camino. La query admite
+ * los campos con valor por defecto que no estén en el camino. Al resolver, gana el literal en el
+ * primer segmento en el que dos patrones coincidentes difieren entre literal y marcador.
+ */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)
 public annotation class KoreScreen(
@@ -12,7 +20,13 @@ public annotation class KoreScreen(
     val graph: KClass<out KoreGraph> = Main::class,
     val description: String = "",
     val kind: DestinationKind = DestinationKind.Screen,
-)
+    val deepLink: String = "",
+) {
+    public companion object {
+        /** Excluye el destino de la resolución por URL. */
+        public const val NO_LINK: String = "!no-link"
+    }
+}
 
 /** Determina cómo presenta Navigation Compose el destino. */
 public enum class DestinationKind { Screen, Dialog, BottomSheet }

@@ -115,6 +115,10 @@ internal object DestinationGenerator {
             addStatement("kind = %T.%N,", kind, screen.kind)
             addStatement("description = %S,", screen.description)
             addStatement("viewModel = %T::class,", modelClass.toClassName())
+            screen.deepLink?.let {
+                addStatement("deepLink = %S,", it)
+                addStatement("routeDescriptor = %T.serializer().descriptor,", route)
+            }
             if (screen.noShell) addStatement("shell = null,")
             screen.shell?.let { addStatement("shell = %T::class,", it.toClassName()) }
             screen.transition?.let { addStatement("transition = %T::class,", it.toClassName()) }

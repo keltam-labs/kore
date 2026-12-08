@@ -25,7 +25,8 @@ type generator struct {
 type model struct {
 	config
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
-	IOSBundleID, Graph, Shell, Host                                     string
+	IOSBundleID, Graph, Shell, Host, DeepLink                           string
+	LinkFields                                                          []linkField
 	Web, MavenLocal, Example, Params, Result                            bool
 }
 
@@ -192,7 +193,7 @@ func newComponent(o options, cwd string) (generator, error) {
 	case "feature":
 		count = 3
 	case "screen":
-		allowed = []string{"description", "graph", "shell"}
+		allowed = []string{"description", "graph", "shell", "deep-link"}
 	case "graph":
 		count = 3
 		allowed = []string{"shell", "host"}
@@ -282,6 +283,7 @@ func newComponent(o options, cwd string) (generator, error) {
 	case "screen":
 		m := g.model(feature, "ui", name)
 		m.Description = o.flags["description"]
+		m.DeepLink = o.flags["deep-link"]
 		if !o.has("description") {
 			m.Description = "Actualiza la pantalla " + name
 		}
@@ -371,7 +373,45 @@ func (g *generator) feature(name string) {
 	g.insert(app+"/build.gradle.kts", "// kore:features", fmt.Sprintf("implementation(project(%q))\nimplementation(project(%q))\nimplementation(project(%q))", id+"domain", id+"data", id+"ui"))
 }
 
+type linkField struct {
+	Name, SerialName string
+}
+
+var linkLiteral = regexp.MustCompile(`^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$`)
+var linkParameter = regexp.MustCompile(`^\{([A-Za-z0-9_][A-Za-z0-9_.~-]*)\}$`)
+var kotlinLinkName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
+
 func (g *generator) screen(m model) {
+	// El argumento de la anotación existe desde Kore 0.7.
+	legacy := strings.HasPrefix(m.KoreVersion, "0.6.")
+	if legacy && m.DeepLink != "" {
+		g.err = errors.New("--deep-link requiere Kore 0.7.0 o posterior")
+		return
+	}
+	if !legacy && m.DeepLink == "" {
+		m.DeepLink = m.Feature + "/" + strings.ToLower(m.Name)
+	}
+	if m.DeepLink != "" {
+		seen := map[string]bool{}
+		for _, segment := range strings.Split(m.DeepLink, "/") {
+			if linkLiteral.MatchString(segment) {
+				continue
+			}
+			match := linkParameter.FindStringSubmatch(segment)
+			if match == nil || seen[match[1]] {
+				g.err = fmt.Errorf("patrón --deep-link inválido: %q", m.DeepLink)
+				return
+			}
+			name := match[1]
+			seen[name] = true
+			field := linkField{Name: name}
+			if identifier(name) != name || !kotlinLinkName.MatchString(name) {
+				field = linkField{Name: fmt.Sprintf("_arg%d", len(m.LinkFields)+1), SerialName: name}
+			}
+			m.LinkFields = append(m.LinkFields, field)
+		}
+	}
+
 	dir := "features/" + m.Feature + "/ui"
 	m.Package += "." + identifier(strings.ToLower(m.Name))
 	g.kotlin(dir, "commonMain", m.Name+"Screen", "screen", m)

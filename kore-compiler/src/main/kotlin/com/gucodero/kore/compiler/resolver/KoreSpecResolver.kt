@@ -54,6 +54,7 @@ internal object KoreSpecResolver {
                     put("description", screen.description)
                     put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
                     put("inputSchema", screen.payload.schema())
+                    screen.deepLink?.let { put("deepLink", it) }
                 })
             }
         }

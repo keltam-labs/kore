@@ -297,6 +297,41 @@
 			"anchor": "kore-672b1ee68f58"
 		},
 		{
+			"message": "[Kore] Falta deepLink en @KoreScreen. Usa deepLink = \"<patrón>\" o KoreScreen.NO_LINK",
+			"correction": "Declarar el patrón sugerido, adaptarlo o excluir la pantalla con `KoreScreen.NO_LINK`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-4bdce13c6ea6"
+		},
+		{
+			"message": "[Kore] Patrón deepLink inválido: '<patrón>'",
+			"correction": "Usar segmentos literales o `{campo}` separados por `/`, sin esquema, host, query ni barra inicial y sin repetir campos.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-73f1185e9285"
+		},
+		{
+			"message": "[Kore] El campo '<campo>' de deepLink no existe en la ruta",
+			"correction": "Usar el nombre serial de un campo de la ruta.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-e35b1eb10715"
+		},
+		{
+			"message": "[Kore] El campo obligatorio de deepLink necesita un nombre serial válido como marcador",
+			"correction": "Usar un nombre serial que se pueda escribir como `{campo}` en el camino.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-1accb1f39c3a"
+		},
+		{
+			"message": "[Kore] Faltan campos obligatorios en el camino de deepLink: <campos>. Usa deepLink = \"<patrón>\"",
+			"correction": "Agregar cada campo sin valor por defecto al camino como `{campo}`. La query admite los campos con valor por defecto.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-a8382af73b02"
+		},
+		{
 			"message": "[Kore] @WithTransition solo se admite en destinos de tipo Screen",
 			"correction": "Aplicar la transición a una pantalla.",
 			"group": "Navegación",

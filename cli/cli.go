@@ -12,12 +12,13 @@ import (
 	"strings"
 )
 
-var version = "0.6.0"
+var version = "0.7.0"
 
 const usage = `Uso:
   kore init <nombre> --package <com.ejemplo.app> [--web] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local]
   kore new feature <nombre>
-  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>]
+  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón>]
+    Cada marcador {campo} de --deep-link genera un argumento obligatorio de la ruta.
   kore new graph <Nombre> [--shell <Clave>] [--host <Clave>]
   kore new shell <Nombre>
   kore new usecase <feature> <Nombre> [--params] [--result]
@@ -60,7 +61,7 @@ func parse(args []string) (options, error) {
 			if inline {
 				return o, fmt.Errorf("--%s no recibe un valor", flag)
 			}
-		case "package", "dir", "kore-version", "description", "graph", "shell", "host":
+		case "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link":
 			if !inline {
 				i++
 				if i == len(args) || strings.HasPrefix(args[i], "--") {

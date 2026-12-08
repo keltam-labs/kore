@@ -14,7 +14,7 @@ y contiene `@KoreModel`, `@Action` y el runtime MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa `@KoreScreen(description = …)`. El parámetro `description` de `@KoreModel` está deprecado. |
+| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa el parámetro `description` de `@KoreScreen`. El parámetro `description` de `@KoreModel` está deprecado. |
 | `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. |
 | `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
 | `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
@@ -34,7 +34,7 @@ esta tabla se importan desde `com.gucodero.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |

@@ -52,3 +52,7 @@ rutas que dejó intactas. Con `--json`, también aparecen en la lista `rollbackS
 `new test` regenera el test de un componente generado. Para una clase propia con una anotación
 compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario
 con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para ver todos los comandos.
+
+Desde Kore 0.7, las pantallas nuevas incluyen un patrón con la feature y el nombre. Puedes cambiarlo
+con `kore new screen notes Detalle --deep-link "notes/detalle/{id}"`. Cada marcador del camino genera
+un argumento `String` obligatorio en la ruta.

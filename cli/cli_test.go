@@ -207,6 +207,17 @@ func TestNewGolden(t *testing.T) {
 	})
 }
 
+func TestScreenDeepLink(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+
+	result := invoke(t, root, "new", "screen", "notes", "Detalle", "--deep-link", "notes/detalle/{id}/{note-title}/{class}")
+	golden(t, "screen-deep-link", root, result)
+	failCommand(t, root, "patrón --deep-link inválido", "new", "screen", "notes", "Otra", "--deep-link", "/notes")
+	failCommand(t, root, "patrón --deep-link inválido", "new", "screen", "notes", "Otra", "--deep-link", "notes/{id}/{id}")
+	failCommand(t, root, "falta el valor de --deep-link", "new", "screen", "notes", "Otra", "--deep-link=")
+}
+
 func put(t *testing.T, root, path, data string) {
 	t.Helper()
 	file := filepath.Join(root, path)

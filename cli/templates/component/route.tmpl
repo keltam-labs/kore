@@ -3,4 +3,8 @@ package {{.Package}}
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object {{.Name}}Route
+{{if .LinkFields}}data class {{.Name}}Route(
+{{range .LinkFields}}    {{if .SerialName}}@kotlinx.serialization.SerialName({{quote .SerialName}}) {{end}}val {{.Name}}: String,
+{{end}})
+{{else}}data object {{.Name}}Route
+{{end -}}
