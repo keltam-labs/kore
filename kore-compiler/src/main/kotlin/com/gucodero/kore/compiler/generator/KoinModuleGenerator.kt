@@ -9,6 +9,7 @@ import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
 import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.AnnotationSpec
+import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
@@ -31,6 +32,8 @@ internal object KoinModuleGenerator {
         included: List<ModuleHint> = emptyList(),
         viewModels: List<ViewModelSpec>,
         registerDestinations: Boolean = false,
+        registerDriver: Boolean = false,
+        stateEncoders: Set<ClassName> = emptySet(),
         ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
         apis: List<ApiSpec> = emptyList(),
         generalDefinitions: List<DefinitionSpec> = emptyList(),
@@ -44,11 +47,18 @@ internal object KoinModuleGenerator {
             definitionsOf(dataSources) +
             definitionsOf(repositories) +
             definitionsOf(useCases) +
-            viewModels.sortedBy { it.viewModel.canonicalName }.map(::viewModelDefinition)
+            viewModels.sortedBy { it.viewModel.canonicalName }.map { viewModelDefinition(it, it.viewModel in stateEncoders) }
         val navigation = if (registerDestinations) listOf(
             CodeBlock.of("single(createdAtStart = true) { destinationRegistry }\n"),
+            CodeBlock.of("single { %T() }\n", KoreNames.KORE_NAVIGATION),
         ) else emptyList()
-        val chunks = (definitions + navigation).chunked(DEFINITIONS_PER_MODULE)
+        val driver = if (registerDriver) listOf(
+            CodeBlock.of(
+                "single { %T(get(), koreSpec, getOrNull<%T>()) }\n",
+                KoreNames.KORE_DRIVER, KoreNames.KORE_DRIVER_POLICY,
+            ),
+        ) else emptyList()
+        val chunks = (definitions + navigation + driver).chunked(DEFINITIONS_PER_MODULE)
 
         // Un solo `module { }` con muchas definiciones puede pasar el límite de 64 KB por método de la JVM: con más de
         // un bloque, cada uno va en su propio módulo y el principal solo los incluye.
@@ -69,6 +79,7 @@ internal object KoinModuleGenerator {
         return FileSpec.builder(hint.type)
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
+                if (stateEncoders.isNotEmpty()) addImport("kotlinx.serialization", "encodeToString")
                 if (viewModels.isNotEmpty()) {
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.OPT_IN)
@@ -88,6 +99,12 @@ internal object KoinModuleGenerator {
                                 .delegate(CodeBlock.of("lazy { %L }", DestinationGenerator.appRegistry(hint)))
                                 .build())
                         }
+                        if (registerDriver) {
+                            addProperty(PropertySpec.builder("koreSpec", STRING, KModifier.INTERNAL)
+                                .getter(FunSpec.getterBuilder()
+                                    .addStatement("return %L", KoreSpecGenerator.appJson(hint, true)).build())
+                                .build())
+                        }
                         parts.forEach(::addProperty)
                     }
                     .addProperty(localModule)
@@ -104,6 +121,7 @@ internal object KoinModuleGenerator {
         generateStart: Boolean = true,
         navigationAvailable: Boolean = false,
         legacyApp: EntryPointSpec.App? = null,
+        driverAvailable: Boolean = false,
     ): FileSpec {
         val entry = entryPoint?.entry
         val visibility = if (entryPoint?.isPublic == false || legacyApp != null) KModifier.INTERNAL else KModifier.PUBLIC
@@ -135,7 +153,11 @@ internal object KoinModuleGenerator {
                         PropertySpec.builder("koreSpec", STRING, visibility)
                             .apply { if (entry != null) receiver(entry) }
                             .addKdoc("Kore spec en JSON de la app y los módulos que carga.")
-                            .getter(FunSpec.getterBuilder().addStatement("return %L", KoreSpecGenerator.appJson(hint, navigationAvailable)).build())
+                            .getter(FunSpec.getterBuilder().addStatement(
+                                "return %L",
+                                if (driverAvailable) CodeBlock.of("%T.koreSpec", hint.type)
+                                else KoreSpecGenerator.appJson(hint, navigationAvailable),
+                            ).build())
                             .build()
                     )
                     addFunction(
@@ -283,7 +305,7 @@ internal object KoinModuleGenerator {
         return builder.build()
     }
 
-    private fun viewModelDefinition(viewModel: ViewModelSpec): CodeBlock {
+    private fun viewModelDefinition(viewModel: ViewModelSpec, encodeState: Boolean): CodeBlock {
         val dispatch = MemberName(viewModel.viewModel.packageName, viewModel.dispatchFunctionName)
         return CodeBlock.builder()
             .beginControlFlow("%M", KoreNames.KOIN_VIEW_MODEL_DSL)
@@ -313,7 +335,14 @@ internal object KoinModuleGenerator {
                     add(" })")
                 }
             }
-            .add(" { intent -> %M(viewModel, intent) } }\n", dispatch)
+            .add(" { intent -> %M(viewModel, intent) } }", dispatch)
+            .apply {
+                if (encodeState) add(
+                    ".also { it.bindDriverState { state -> %T.encodeToString(state) } }",
+                    ClassName("kotlinx.serialization.json", "Json"),
+                )
+            }
+            .add("\n")
             .endControlFlow()
             .build()
     }

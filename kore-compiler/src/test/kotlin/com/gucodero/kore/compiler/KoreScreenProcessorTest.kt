@@ -29,6 +29,51 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCompilerApi::class)
 class KoreScreenProcessorTest {
     @Test
+    fun `registra el driver y el encoder solo con el artefacto y conserva las exclusiones en el spec`() {
+        val fixture = source("demo", """
+            @Serializable data class EstadoVisible(val count: Int = 0) : UiState
+            @Serializable sealed interface IntentVisible : UiIntent {
+                @Serializable data object Privado : IntentVisible
+            }
+            @KoreModel class Visible(handle: SavedStateHandle) :
+                KoreViewModel<EstadoVisible, IntentVisible, UiEffect>(handle, { EstadoVisible() }) {
+                @Action(IntentVisible.Privado::class, driver = false)
+                fun privado() {}
+            }
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
+            @Composable fun visible(model: Visible) {}
+            @Serializable object RutaSinEstado
+            @KoreScreen(RutaSinEstado::class, deepLink = KoreScreen.NO_LINK)
+            @Composable fun sinEstado(model: Modelo) {}
+            @Serializable object RutaPrivada
+            @KoreScreen(RutaPrivada::class, deepLink = KoreScreen.NO_LINK, driver = false)
+            @Composable fun privada(model: Modelo) {}
+        """)
+        fun compileFixture(classpath: List<File> = emptyList()) = compile(
+            fixture, classpath = classpath,
+            options = mapOf("kore.moduleId" to "driverfixture", "kore.app" to "true", "kore.package" to "demo"),
+        ) { compilerPluginRegistrars = listOf(SerializationComponentRegistrar(), ComposePluginRegistrar()) }
+
+        val without = compileFixture()
+        val with = compileFixture(listOf(File(System.getProperty("kore.driver.fixture"))))
+        val warning = "[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma."
+        assertEquals(ExitCode.OK, without.exitCode, without.messages)
+        assertEquals(ExitCode.OK, with.exitCode, with.messages)
+        assertFalse(without.messages.contains(warning))
+        assertEquals(1, with.messages.lineSequence().count { warning in it }, with.messages)
+        val changed = with.generatedFiles().filter { (name, code) -> without.generatedFiles()[name] != code }
+        val module = "KoreModule_driverfixture.kt"
+        assertEquals(setOf(module, "KoreModules.kt"), changed.keys)
+        assertContains(without.generatedFiles().getValue(module), "single { KoreNavigation() }")
+        assertFalse(without.generatedFiles().values.any { "KoreDriver" in it || "bindDriverState" in it })
+        assertContains(changed.getValue(module), "it.bindDriverState { state -> Json.encodeToString(state) }")
+        assertContains(changed.getValue(module), "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }")
+        assertContains(changed.getValue("KoreModules.kt"), "KoreModule_driverfixture.module")
+        val spec = with.generatedFiles().getValue("KoreSpec_driverfixture.kt")
+        assertEquals(2, Regex("""driver[^a-zA-Z]+false""").findAll(spec).count())
+    }
+
+    @Test
     fun givenRemovedModelDescription_whenCompiled_thenKotlinRejectsTheArgument() {
         val result = module("pantallas", source("demo", """
             @KoreModel(description = "Anterior")

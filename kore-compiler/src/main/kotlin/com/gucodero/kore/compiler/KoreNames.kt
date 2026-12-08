@@ -11,6 +11,12 @@ import com.squareup.kotlinpoet.MemberName
 internal object KoreNames {
     private const val KORE_PACKAGE = "com.gucodero.kore"
 
+    private const val DRIVER_PACKAGE = "$KORE_PACKAGE.driver"
+    const val SERIALIZABLE = "kotlinx.serialization.Serializable"
+    val KORE_NAVIGATION = ClassName("$KORE_PACKAGE.navigation", "KoreNavigation")
+    val KORE_DRIVER = ClassName(DRIVER_PACKAGE, "KoreDriver")
+    val KORE_DRIVER_POLICY = ClassName(DRIVER_PACKAGE, "KoreDriverPolicy")
+
     const val KORE = "$KORE_PACKAGE.Kore"
     const val GENERATED_PACKAGE = "$KORE_PACKAGE.generated"
     val MODULE_HINT = ClassName(KORE_PACKAGE, "KoreModuleHint")

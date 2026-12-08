@@ -8,6 +8,9 @@ puede romper la API.
 
 ### Añadido
 
+- `kore-driver` consulta las pantallas activas y ejecuta intents y navegación en proceso, con herramientas JSON,
+  guards y confirmación por orden. `driver = false` y el filtro `allow` limitan las operaciones disponibles.
+
 - `KoreNavigation.history` publica las últimas 50 navegaciones efectivas del ámbito, con host, rutas, causa y momento.
   `External` identifica cambios como Adelante del navegador o una navegación directa con `NavController`.
 

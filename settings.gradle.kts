@@ -28,6 +28,7 @@ include(
     ":kore-annotations",
     ":kore-compose",
     ":kore-navigation",
+    ":kore-driver",
     ":kore-ktorfit",
     ":kore-compiler",
     ":kore-test",

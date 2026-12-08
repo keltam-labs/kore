@@ -9,7 +9,7 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 | Fase | Estado |
 |---|---|
 | 1. Runtime | Hecha |
-| 2. Deep links | Pendiente |
+| 2. Deep links | Hecha |
 | 3. Driver | Pendiente |
 | 4. Agente embebido | Pendiente |
 | 5. MCP de desarrollo, spec y docs | Pendiente |
@@ -51,9 +51,12 @@ cada orden con su desenlace en el router dentro del plazo (aplicada, redirigida,
 
 ### Límites del driver y del puente (A4)
 
-`@Action(driver = false)` y `@KoreScreen(driver = false)` excluyen operaciones del driver.
-`KoreDriver(allow = { ... })` aplica un filtro en ejecución. Las exclusiones se aplican al publicar
-herramientas y al ejecutarlas.
+`@Action(driver = false)`, `@KoreScreen(driver = false)` y `KoreDriverPolicy.allow` limitan lo que
+el driver ve y pide. Una pantalla excluida oculta su ruta, argumentos, estado e intents y rechaza la
+navegación directa y el despacho. Una acción permitida, un redirect de guard o Atrás pueden llevar
+a esa pantalla. La app conserva la decisión y `screens()` muestra el host como
+`{"host": …, "excluded": true}`. Los resultados del driver conservan el desenlace y omiten la ruta
+y el estado excluidos.
 
 `KorePlugin.kt` incorpora `kore-driver` y `kore-mcp` para debug cuando se activa `kore.mcp=true`
 en `local.properties` o con `-Pkore.mcp=true`. El puente queda fuera del build con la propiedad

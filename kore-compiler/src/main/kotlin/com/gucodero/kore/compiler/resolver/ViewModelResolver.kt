@@ -27,6 +27,7 @@ internal data class ResolvedViewModel(
     val declaration: KSClassDeclaration,
     val files: List<KSFile>,
     val mviTypes: List<KSType?>,
+    val serializableState: Boolean,
 )
 
 /**
@@ -34,6 +35,15 @@ internal data class ResolvedViewModel(
  * alguno, para que quien lo escribe vea todos en una compilación.
  */
 internal object ViewModelResolver {
+
+    private fun KSClassDeclaration.koreViewModelType(): KSType? =
+        getAllSuperTypes().firstOrNull { it.declaration.qualifiedName?.asString() == KoreNames.KORE_VIEW_MODEL }
+
+    private fun KSType?.isSerializableState(): Boolean =
+        this?.declaration?.expandedDeclaration()?.findAnnotation(KoreNames.SERIALIZABLE) != null
+
+    fun hasSerializableState(declaration: KSClassDeclaration): Boolean =
+        declaration.koreViewModelType()?.arguments?.firstOrNull()?.type?.resolve().isSerializableState()
 
     fun reportKoinViewModel(declaration: KSClassDeclaration, logger: TrackingLogger) {
         logger.error(
@@ -56,8 +66,7 @@ internal object ViewModelResolver {
             logger.error("@KoreModel $name debe ser pública o internal: la crea el módulo de Koin generado", declaration)
             return null
         }
-        val koreViewModel = declaration.getAllSuperTypes()
-            .firstOrNull { it.declaration.qualifiedName?.asString() == KoreNames.KORE_VIEW_MODEL }
+        val koreViewModel = declaration.koreViewModelType()
         if (koreViewModel == null) {
             logger.error("@KoreModel $name debe extender KoreViewModel", declaration)
             return null
@@ -121,6 +130,7 @@ internal object ViewModelResolver {
         if (!valid) return null
 
         val order = intentTree.preOrder()
+        val mviTypes = koreViewModel.arguments.map { it.type?.resolve() }
         return ResolvedViewModel(
             spec = ViewModelSpec(
                 viewModel = declaration.toClassName(),
@@ -130,7 +140,8 @@ internal object ViewModelResolver {
                 constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
             ),
             declaration = declaration,
-            mviTypes = koreViewModel.arguments.map { it.type?.resolve() },
+            mviTypes = mviTypes,
+            serializableState = mviTypes.firstOrNull().isSerializableState(),
             files = (listOfNotNull(declaration.containingFile) + intentFiles + navigationFiles).distinct(),
         )
     }
@@ -251,6 +262,7 @@ internal object ViewModelResolver {
                 takesNavigator = navigatorParameters.isNotEmpty(),
                 navigatesTo = navigatesTo,
                 returnsResult = returnsResult,
+                driver = annotation.argument("driver") != false,
             ) to function
         }
     }

@@ -21,6 +21,12 @@ public annotation class KoreScreen(
     val description: String = "",
     val kind: DestinationKind = DestinationKind.Screen,
     val deepLink: String = "",
+    /**
+     * Permite al driver consultar este destino, abrirlo directamente y despachar sus intents.
+     * Una acción permitida, un redirect o Atrás pueden activar el destino aunque esté excluido.
+     * En ese caso el driver solo identifica el host como excluido.
+     */
+    val driver: Boolean = true,
 ) {
     public companion object {
         /** Excluye el destino de la resolución por URL. */

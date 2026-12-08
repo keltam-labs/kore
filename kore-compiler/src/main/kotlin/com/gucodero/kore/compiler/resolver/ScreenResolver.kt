@@ -24,6 +24,7 @@ internal data class ResolvedScreen(
     val noShell: Boolean,
     val transition: KSClassDeclaration?,
     val guards: List<KSClassDeclaration>,
+    val driver: Boolean,
 )
 
 /** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
@@ -130,7 +131,7 @@ internal object ScreenResolver {
         return ResolvedScreen(
             function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
             (annotation.argument("description") as? String).orEmpty(), payload, deepLink,
-            shell, noShell, transition, guards,
+            shell, noShell, transition, guards, annotation.argument("driver") != false,
         )
     }
 

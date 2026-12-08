@@ -95,12 +95,15 @@ private val LocalKoreBrowserHistoryBound = staticCompositionLocalOf { false }
 
 private val LocalMountedHostKeys = staticCompositionLocalOf<Set<KoreHostKey>> { emptySet() }
 
-/** Comparte un router entre hosts hermanos de una ventana. Lee [LocalKoreCompact] en esta raíz. */
+/**
+ * Comparte un router entre hosts hermanos de una ventana. Lee [LocalKoreCompact] en esta raíz.
+ * El ámbito exterior conecta el acceso de Koin si está libre. Cada ventana adicional conserva su propio router.
+ */
 @Composable
 public fun KoreNavigationScope(
     registry: KoreDestinationRegistry = KoinPlatform.getKoin().get(),
     content: @Composable () -> Unit,
-): Unit = KoreNavigationScope(registry, null, content)
+): Unit = KoreNavigationScope(registry, navigation = null, content = content)
 
 /** Conecta un acceso al router que la app también puede usar fuera de la composición. */
 @Composable
@@ -111,13 +114,23 @@ public fun KoreNavigationScope(
 ): Unit {
     val compact = rememberUpdatedState(LocalKoreCompact.current)
     val scope = rememberCoroutineScope()
-    val router = remember(registry, scope, navigation) {
-        KoreHostRouter(registry, scope, navigation?.historyBuffer) { compact.value }
+    val access = navigation ?: if (LocalKoreHostRouter.current == null) {
+        KoinPlatform.getKoinOrNull()?.getOrNull<KoreNavigation>()
+    } else null
+    val router = remember(registry, scope, access, navigation) {
+        KoreHostRouter(registry, scope) { compact.value }
     }
-    DisposableEffect(router, navigation) {
-        check(navigation?.router == null) { "KoreNavigation ya está conectado a un ámbito" }
-        navigation?.router = router
-        onDispose { navigation?.router = null }
+    DisposableEffect(router, access) {
+        if (navigation != null) {
+            check(navigation.router == null) { "KoreNavigation ya está conectado a un ámbito" }
+        }
+        val connected = access?.takeIf { it.router == null }
+        connected?.router = router
+        router.history = connected?.historyBuffer
+        onDispose {
+            connected?.router = null
+            router.history = null
+        }
     }
     ProvideKoreHostRouter(router, content)
 }

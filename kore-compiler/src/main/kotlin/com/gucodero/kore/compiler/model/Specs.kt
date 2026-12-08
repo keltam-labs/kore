@@ -25,6 +25,7 @@ internal data class ActionSpec(
     val takesNavigator: Boolean = false,
     val navigatesTo: List<NavigationRouteSpec> = emptyList(),
     val returnsResult: List<ClassName> = emptyList(),
+    val driver: Boolean = true,
 )
 
 internal data class NavigationRouteSpec(val type: ClassName, val serialName: String)

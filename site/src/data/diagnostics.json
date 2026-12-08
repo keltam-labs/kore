@@ -480,6 +480,14 @@
 			"context": "El módulo declara pantallas y carece del artefacto de navegación."
 		},
 		{
+			"message": "[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.",
+			"correction": "Anotar el estado con `@Serializable` si se necesitan sus valores en el driver.",
+			"group": "Navegación",
+			"severity": "warning",
+			"anchor": "kore-d31081652538",
+			"context": "El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer."
+		},
+		{
 			"message": "[Kore] Falta kotlinx-serialization-json en el módulo de `<raíz>`. El despacho por type y JSON queda deshabilitado.",
 			"correction": "Agregar `kotlinx-serialization-json` al módulo.",
 			"group": "Intents serializables",

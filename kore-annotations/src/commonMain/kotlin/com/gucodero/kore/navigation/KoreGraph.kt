@@ -19,10 +19,15 @@ public interface KoreShellKey
 public interface KoreGuardKey
 
 /** Identifica un host desde el módulo de rutas. */
-public interface KoreHostKey
+public interface KoreHostKey {
+    /** Identificador único de la clave. Puede omitirse si el driver conoce su nombre calificado. */
+    public val serialName: String? get() = null
+}
 
 /** Host predeterminado de Kore. */
-public object MainHost : KoreHostKey
+public object MainHost : KoreHostKey {
+    override val serialName: String = "com.gucodero.kore.navigation.MainHost"
+}
 
 /** Identifica una transición desde el módulo de rutas. */
 public interface KoreTransitionKey

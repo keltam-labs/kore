@@ -226,6 +226,19 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         navigationQueue.tryReceive().getOrThrow()
     }
 
+    private var driverStateEncoder: ((S) -> String)? = null
+
+    /** Instala el encoder que KSP genera para el estado serializable. */
+    @KoreInternalApi
+    public fun bindDriverState(encode: (S) -> String) {
+        driverStateEncoder = encode
+    }
+
+    /** Codifica un estado de este ViewModel cuando su módulo compiló con el driver. */
+    @KoreInternalApi
+    @Suppress("UNCHECKED_CAST")
+    public fun driverStateJson(state: UiState = uiState): String? = driverStateEncoder?.invoke(state as S)
+
     /** Crea un navegador para encolar órdenes fuera del despacho generado. */
     @KoreInternalApi
     public fun navigatorForAction(
@@ -249,7 +262,10 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     ): Navigator {
         val actionCapture = context[NavigationCapture]?.takeIf { it.owner === this }?.emissions
         return Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
-            actionCapture?.update { it.copy(commands = it.commands + command) }
+            if (actionCapture != null) {
+                command.receipt = CompletableDeferred()
+                actionCapture.update { it.copy(commands = it.commands + command) }
+            }
             navigationQueue.trySend(command).getOrThrow()
             signalNavigation()
         }

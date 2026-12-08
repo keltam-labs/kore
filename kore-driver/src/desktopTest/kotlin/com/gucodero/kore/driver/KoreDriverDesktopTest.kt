@@ -1,0 +1,256 @@
+package com.gucodero.kore.driver
+
+import androidx.compose.foundation.layout.Row
+import com.gucodero.kore.driver.first.Panel
+import com.gucodero.kore.driver.second.Panel as OtherPanel
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.toRoute
+import com.gucodero.kore.DestinationKind
+import com.gucodero.kore.KoreIntentDecodingException
+import com.gucodero.kore.KoreIntentValidationException
+import com.gucodero.kore.KoreIntentViolation
+import com.gucodero.kore.KoreInternalApi
+import com.gucodero.kore.KoreViewModel
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+import com.gucodero.kore.navigation.Guard
+import com.gucodero.kore.navigation.GuardResult
+import com.gucodero.kore.navigation.KoreDestination
+import com.gucodero.kore.navigation.KoreDestinationRegistry
+import com.gucodero.kore.navigation.KoreGraph
+import com.gucodero.kore.navigation.KoreGuardEntry
+import com.gucodero.kore.navigation.KoreGuardKey
+import com.gucodero.kore.navigation.MainHost
+import com.gucodero.kore.navigation.KoreNavHost
+import com.gucodero.kore.navigation.KoreNavigation
+import com.gucodero.kore.navigation.KoreNavigationCause
+import com.gucodero.kore.navigation.KoreNavigationResult
+import com.gucodero.kore.navigation.KoreNavigationScope
+import com.gucodero.kore.navigation.Main
+import com.gucodero.kore.navigation.koreDestination
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.serializer
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
+class KoreDriverDesktopTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun despachaPorHostYConfirmaLaOrdenRedirigida() = runComposeUiTest {
+        var redirect: Any? = null
+        var allowTarget = true
+        var allowDispatch = true
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destination<Home>("main"),
+                destination<PanelHome>("panel", PanelGraph),
+                destination<OtherHome>("other", OtherGraph),
+                destination<Protected>("protected", PanelGraph, true),
+                destination<Target>("target", PanelGraph),
+                destination<Hidden>("hidden"),
+            ),
+            guards = listOf(KoreGuardEntry(Access::class) {
+                Guard { redirect?.let { GuardResult.Redirect(it) } ?: GuardResult.Allow }
+            }),
+        )
+        val koin = startKoin {
+            modules(module {
+                viewModel { Model(get()) }
+                single { KoreNavigation() }
+                single<KoreDriverPolicy> {
+                    KoreDriverPolicy {
+                        when (it) {
+                            is KoreOperation.Dispatch -> allowDispatch
+                            is KoreOperation.Screen -> it.type != "target" || allowTarget
+                            else -> true
+                        }
+                    }
+                }
+                single { KoreDriver(get(), driverSpec, getOrNull()) }
+            })
+        }.koin
+        val driver = koin.get<KoreDriver>()
+        val navigation = koin.get<KoreNavigation>()
+        setContent {
+            KoreNavigationScope(registry) {
+                Row {
+                    KoreNavHost(Home)
+                    KoreNavHost(PanelHome, host = Panel)
+                    KoreNavHost(OtherHome, host = OtherPanel)
+                }
+            }
+            KoreNavHost(Hidden, registry = registry)
+        }
+        onNodeWithText("main").assertIsDisplayed()
+        onNodeWithText("panel").assertIsDisplayed()
+        val screens = driver.screens().getValue("screens").jsonArray.associateBy { it.jsonObject["host"] }
+        val panelName = "com.gucodero.kore.driver.first.Panel"
+        val otherName = "com.gucodero.kore.driver.second.Panel"
+        assertEquals(setOf(MainHost.serialName, panelName, otherName).map(::JsonPrimitive).toSet(), screens.keys)
+        val panel = screens.getValue(JsonPrimitive(panelName)).jsonObject
+        assertEquals("other", screens.getValue(JsonPrimitive(otherName)).jsonObject.obj("route")?.string("type"))
+        assertEquals("forbidden", errorCode(driver.call("kore_dispatch", """{"type":"secret","json":{},"host":"$otherName"}""")))
+        assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"$otherName"}""")))
+        val toolsBefore = driver.tools()
+        assertEquals(JsonPrimitive(true), panel["stateAvailable"])
+        assertEquals(JsonPrimitive("open"), panel.getValue("intents").jsonArray.single().jsonObject["type"])
+
+        assertForbidden(driver.dispatch("secret", "{}", Panel).error)
+        assertEquals("forbidden", errorCode(driver.call("kore_dispatch", """{"type":"secret","json":{},"host":"$panelName"}""")))
+        allowDispatch = false
+        assertForbidden(driver.dispatch("open", "{}", Panel).error)
+        allowDispatch = true
+
+        val decoding = assertIs<KoreIntentDecodingException>(driver.dispatch("open", "{", Panel).error)
+        assertEquals("JSON incorrecto (type: open)", decoding.message)
+        val validation = assertIs<KoreIntentValidationException>(driver.dispatch("open", """{"value":0}""", Panel).error)
+        assertEquals("El intent «open» incumple sus restricciones: /value: Debe ser positivo", validation.message)
+
+        val execution = assertIs<IllegalStateException>(driver.dispatch("open", """{"fail":true}""", Panel).error)
+        assertEquals("Fallo de la acción de prueba", execution.message)
+
+        redirect = Target
+        val dispatch = driver.dispatch("open", "{}", Panel)
+        assertNull(dispatch.error)
+        assertEquals(JsonPrimitive(1), dispatch.state?.jsonObject?.get("count"))
+        assertEquals(listOf(Changed), dispatch.effects)
+        assertEquals(KoreOrderStatus.Redirected, dispatch.navigation.single().status)
+        onNodeWithText("target").assertIsDisplayed()
+        assertEquals(KoreNavigationCause.GuardRedirect, driver.history().value.single().cause)
+        assertEquals(Panel, driver.history().value.single().host)
+        assertEquals(toolsBefore, driver.tools())
+
+        redirect = null
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("protected", "{}").outcome)
+        onNodeWithText("protected").assertIsDisplayed()
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("panel", "{}").outcome)
+        onNodeWithText("panel").assertIsDisplayed()
+        redirect = Target
+        assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
+        assertEquals(KoreNavigationCause.GuardRedirect, driver.history().value.last().cause)
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("panel", "{}").outcome)
+        onNodeWithText("panel").assertIsDisplayed()
+        assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
+        assertEquals(KoreNavigationCause.Back, driver.history().value.last().cause)
+        assertEquals(JsonPrimitive(2), driver.spec()["schemaVersion"])
+
+        // Un intent permitido puede pedir una ruta que la política oculta.
+        redirect = null
+        driver.navigate("panel", "{}")
+        allowTarget = false
+        onNodeWithText("panel").assertIsDisplayed()
+        val excludedDispatch = driver.dispatch("open", """{"hidden":true}""", panelName)
+        assertNull(excludedDispatch.state)
+        assertNull(excludedDispatch.stateShape)
+        assertNull(excludedDispatch.navigation.single().command)
+        assertEquals(KoreOrderStatus.Applied, excludedDispatch.navigation.single().status)
+        assertExcludedScreen(driver, panelName)
+        assertForbidden(driver.dispatch("open", "{}", panelName).error)
+
+        // Los redirects guardan el éxito y ocultan el destino final.
+        redirect = Hidden
+        assertTrue(driver.navigate("protected", "{}").excluded)
+        assertExcludedScreen(driver, MainHost.serialName)
+        val excludedJson = driver.call("kore_navigate", """{"type":"protected","json":{}}""").jsonObject
+        assertEquals(setOf("status", "excluded"), excludedJson.keys)
+        assertEquals(JsonPrimitive(true), excludedJson["excluded"])
+
+        // Atrás puede volver a una entrada que la política excluyó tras montarla.
+        redirect = null
+        allowTarget = true
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("target", "{}").outcome)
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("panel", "{}").outcome)
+        allowTarget = false
+        assertTrue(driver.back(panelName).excluded)
+        assertExcludedScreen(driver, panelName)
+        assertTrue(navigation.activeHosts().contains(Panel))
+
+    }
+
+    private suspend fun assertExcludedScreen(driver: KoreDriver, host: String) {
+        val screen = driver.screens().getValue("screens").jsonArray.map { it.jsonObject }
+            .single { it["host"] == JsonPrimitive(host) }
+        assertEquals(setOf("host", "excluded"), screen.keys)
+        assertEquals(JsonPrimitive(true), screen["excluded"])
+    }
+
+    private inline fun <reified R : Any> destination(
+        type: String,
+        graph: KoreGraph = Main,
+        guarded: Boolean = false,
+    ) = KoreDestination(
+        route = R::class,
+        name = type,
+        serialName = type,
+        graph = graph,
+        kind = DestinationKind.Screen,
+        description = "",
+        viewModel = Model::class,
+        decode = { KoreNavigationResult.Navigated(Json.decodeFromString<R>(it)) },
+        install = { nav, transition, registry ->
+            koreDestination<R, Model>(DestinationKind.Screen, nav, transition, registry) { BasicText(type) }
+        },
+        screenGuards = if (guarded) listOf(Access::class) else emptyList(),
+        readRoute = { it.toRoute<R>() },
+        encodeRoute = { Json.encodeToJsonElement(serializer<R>(), it as R).jsonObject },
+    )
+
+    @Serializable internal data object Home
+    @Serializable internal data object OtherHome
+    @Serializable internal data object PanelHome
+    @Serializable internal data object Protected
+    @Serializable internal data object Target
+    @Serializable internal data object Hidden
+    private object Access : KoreGuardKey
+    private object PanelGraph : KoreGraph(host = Panel)
+    private object OtherGraph : KoreGraph(host = OtherPanel)
+    private data class Open(val fail: Boolean = false, val hidden: Boolean = false) : UiIntent
+    private data object Changed : UiEffect
+    @Serializable private data class State(val count: Int = 0) : UiState
+
+    private class Model(handle: SavedStateHandle) : KoreViewModel<State, Open, Changed>(handle, { State() }) {
+        init {
+            bindDriverState { Json.encodeToString(State.serializer(), it) }
+            bindKoreIntents(
+                { type, json ->
+                    if (json == "{") throw KoreIntentDecodingException(type, "JSON incorrecto")
+                    if (json == """{"value":0}""") throw KoreIntentValidationException(
+                        type, listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
+                    )
+                    Open(fail = json == """{"fail":true}""", hidden = json == """{"hidden":true}""")
+                },
+                { it is Open },
+            ) { intent ->
+                check(!intent.fail) { "Fallo de la acción de prueba" }
+                setUiState { copy(count = count + 1) }
+                sendUiEffect(Changed)
+                navigatorForAction("Model", "open", setOf(Protected::class, Target::class), emptySet(), currentCoroutineContext())
+                    .navigate(if (intent.hidden) Target else Protected)
+            }
+        }
+    }
+}

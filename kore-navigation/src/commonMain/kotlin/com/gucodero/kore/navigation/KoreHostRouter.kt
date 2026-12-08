@@ -50,6 +50,34 @@ public class KoreNavigation {
         router?.activeScreen(host)
     }
 
+    /** Devuelve las claves de los hosts montados en este ámbito. */
+    @KoreInternalApi
+    public suspend fun activeHosts(): List<KoreHostKey> = withContext(Dispatchers.Main.immediate) {
+        router?.activeHosts().orEmpty()
+    }
+
+    /** Grafos registrados por nombre serial de ruta. */
+    @KoreInternalApi
+    public suspend fun routeGraphs(): Map<String, KoreGraph> = withContext(Dispatchers.Main.immediate) {
+        router?.registry?.destinations?.associate { it.serialName to it.graph }.orEmpty()
+    }
+
+    /** Identifica una ruta registrada sin codificar sus argumentos. */
+    @KoreInternalApi
+    public suspend fun routeType(route: KClass<*>): String? = withContext(Dispatchers.Main.immediate) {
+        router?.registry?.destination(route)?.serialName
+    }
+
+    /** Codifica una ruta resuelta con el registro del ámbito. */
+    @KoreInternalApi
+    public suspend fun describeRoute(route: Any): KoreObservedRoute? = withContext(Dispatchers.Main.immediate) {
+        val registry = router?.registry ?: return@withContext null
+        registry.destination(route::class)?.let { registry.observedRoute(it, route) }
+    }
+
+    /** Retrocede en el host indicado pasando por los guards. */
+    public suspend fun back(host: KoreHostKey = MainHost): KoreNavigationResult = withRouter { back(host) }
+
     /**
      * Resuelve y aplica una ruta por nombre serial. [KoreNavigationResult.Navigated] contiene la ruta
      * final, incluidos los redirects. Los fallos operativos devuelven [KoreNavigationResult.Failed].
@@ -92,7 +120,7 @@ public class KoreNavigation {
 internal class KoreHostRouter(
     internal val registry: KoreDestinationRegistry,
     private val scope: CoroutineScope,
-    private val history: MutableStateFlow<List<KoreNavigationEvent>>? = null,
+    internal var history: MutableStateFlow<List<KoreNavigationEvent>>? = null,
     internal val isCompact: () -> Boolean,
 ) {
     private val hosts = mutableStateMapOf<KoreHostKey, MountedHost>()
@@ -229,8 +257,38 @@ internal class KoreHostRouter(
     }
 
     @PublishedApi
+    @OptIn(KoreInternalApi::class)
     internal fun dispatch(source: NavController, command: NavCommand) {
-        scope.launch(uiContext) { reportFailures { execute(source, command) } }
+        val receipt = command.receipt
+        scope.launch(uiContext) {
+            try {
+                val execution = execute(source, command)
+                val status = when {
+                    execution == null -> NavOutcome.Status.Cancelled
+                    execution.redirected -> NavOutcome.Status.Redirected
+                    !execution.applied -> NavOutcome.Status.Rejected
+                    else -> NavOutcome.Status.Applied
+                }
+                receipt?.complete(NavOutcome(status, routeType = execution?.routeType))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                receipt?.complete(NavOutcome(NavOutcome.Status.Rejected, error))
+                report(error)
+            }
+        }.invokeOnCompletion {
+            receipt?.complete(NavOutcome(NavOutcome.Status.Cancelled))
+        }
+    }
+
+    fun activeHosts(): List<KoreHostKey> = hosts.keys.toList()
+
+    internal suspend fun back(host: KoreHostKey): KoreNavigationResult {
+        val controller = checkNotNull(hosts[host]?.controller) { "El host no está montado" }
+        val actual = execute(controller, NavCommand.Back("KoreNavigation", "back", null), describeBack = true)
+        if (actual == null) return KoreNavigationResult.Cancelled
+        return actual.route?.takeIf { actual.applied }?.let { KoreNavigationResult.Navigated(it) }
+            ?: KoreNavigationResult.Failed(IllegalStateException("No hay un destino al que volver"))
     }
 
     internal suspend fun navigate(type: String, json: String): KoreNavigationResult = withContext(uiContext) {
@@ -257,7 +315,7 @@ internal class KoreHostRouter(
         val actual = execute(
             null, NavCommand.Navigate("KoreNavigation", "navigate", resolved.route, NavOptions()), cause,
         )
-        return actual?.let { KoreNavigationResult.Navigated(it) } ?: KoreNavigationResult.Cancelled
+        return actual?.route?.let { KoreNavigationResult.Navigated(it) } ?: KoreNavigationResult.Cancelled
     }
 
     internal suspend fun revalidate(skip: Set<Activation> = emptySet()) = withContext(uiContext) {
@@ -351,6 +409,13 @@ internal class KoreHostRouter(
 
     fun hostForRoute(type: KClass<*>): KoreHostKey? = registry.destination(type)?.graph?.hostFor(isCompact())
 
+    private data class Execution(
+        val route: Any?,
+        val redirected: Boolean,
+        val applied: Boolean,
+        val routeType: String?,
+    )
+
     private suspend fun execute(
         source: NavController?,
         command: NavCommand,
@@ -358,7 +423,8 @@ internal class KoreHostRouter(
             is NavCommand.Back, is NavCommand.BackTo -> KoreNavigationCause.Back
             else -> KoreNavigationCause.Action
         },
-    ): Any? {
+        describeBack: Boolean = false,
+    ): Execution? {
         val type = when (command) {
             is NavCommand.Navigate -> command.route::class
             is NavCommand.ReplaceAll -> command.route::class
@@ -404,13 +470,15 @@ internal class KoreHostRouter(
         return orders.withLock {
             if (!snapshot.isCurrent(target) || (source != null && !snapshot.isCurrent(source))) return@withLock null
             if (!snapshot.hasSameTarget(source, type)) return@withLock null
-            if (allowed != null && allowed !== route) {
+            val redirectedByGuard = allowed != null && allowed !== route
+            val before = target.currentBackStackEntry
+            if (redirectedByGuard) {
                 val redirectSource = source ?: target
                 if (!snapshot.hasSameTarget(redirectSource, allowed::class)) return@withLock null
                 val redirected = snapshot.requireTarget(redirectSource, allowed::class, origin)
                 if (!snapshot.isCurrent(redirected)) return@withLock null
                 redirect(
-                    redirected, redirectSource, allowed, command.takeUnless { source == null },
+                    redirected, redirectSource, allowed, command.takeUnless { source == null || describeBack },
                     if (cause == KoreNavigationCause.DeepLink) cause else KoreNavigationCause.GuardRedirect,
                 )
                 val result = (command as? NavCommand.Back)?.result
@@ -418,7 +486,7 @@ internal class KoreHostRouter(
                     report(IllegalStateException("$origin: el redirect descartó el resultado ${result::class}"))
                 }
             } else {
-                applyObserved(target, source ?: target, cause, command.takeUnless { source == null }) {
+                applyObserved(target, source ?: target, cause, command.takeUnless { source == null || describeBack }) {
                     linkStart?.let { start ->
                         val current = target.currentBackStackEntry
                         val alreadyOnLink = current != null && allowed != null && target.matches(current, allowed)
@@ -443,7 +511,15 @@ internal class KoreHostRouter(
                     current.allow()
                 }
             }
-            allowed
+            val current = target.currentBackStackEntry
+            val isBack = command is NavCommand.Back || command is NavCommand.BackTo
+            val applied = redirectedByGuard || !isBack || before !== current
+            val finalRoute = allowed ?: if (describeBack && applied && current != null) {
+                registry.destination(current.destination)?.readRoute?.invoke(current)
+            } else null
+            val finalDestination = if (redirectedByGuard) registry.destination(allowed::class)
+                else current?.destination?.let(registry::destination)
+            Execution(finalRoute, redirectedByGuard, applied, finalDestination?.serialName)
         }
     }
 
