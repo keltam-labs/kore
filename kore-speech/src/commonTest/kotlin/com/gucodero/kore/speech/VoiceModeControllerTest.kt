@@ -678,10 +678,16 @@ class VoiceModeControllerTest {
         runCurrent()
 
         try {
-            advanceTimeBy(5_000)
+            advanceTimeBy(4_999)
+            runCurrent()
+            assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
+            assertFalse(cleaningUp.isCompleted)
+
+            advanceTimeBy(1)
             runCurrent()
             assertTrue(cleaningUp.isCompleted)
             assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
+            assertEquals(VoiceModePhase.Listening, controller.state.phase)
             advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
             runCurrent()
             assertEquals(1, listenCount)

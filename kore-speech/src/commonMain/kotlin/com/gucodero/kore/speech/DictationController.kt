@@ -44,6 +44,9 @@ public class DictationController(
     /** La sesión en curso: cancelarla descarta lo que falte y libera el micrófono. */
     private var job: Job? = null
 
+    /** La colección vencida puede seguir liberando el micrófono tras publicar el error. */
+    private var expiredCollection: Job? = null
+
     /** Lo que había en el campo al empezar a dictar: cada parcial trae todo lo reconocido y se suma a esto. */
     private var textBefore: String = ""
 
@@ -75,9 +78,10 @@ public class DictationController(
         finalRequested = finalRequest
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                expiredCollection?.join()
                 if (current != session) return@launch
+                expiredCollection = null
                 var expired = false
-                var finalTimedOut = false
                 coroutineScope {
                     val collection = launch(start = CoroutineStart.UNDISPATCHED) {
                         collecting = true
@@ -111,18 +115,21 @@ public class DictationController(
                             if (withTimeoutOrNull(finalTimeout) { captureEnded.await() } != null) {
                                 delay(finalTimeout)
                             }
-                            finalTimedOut = true
-                            collection.cancel()
+                            if (current == session && state.isListening) {
+                                session++
+                                job = null
+                                collecting = false
+                                expiredCollection = collection
+                                collection.cancel()
+                                if (expired) {
+                                    finish(spoken = state.heard, error = SpeechError.FinalTimeout)
+                                } else {
+                                    update(DictationUpdate(state = DictationState(), error = SpeechError.FinalTimeout))
+                                }
+                            }
                         }
                         collection.join()
                         timer.cancel()
-                    }
-                }
-                if (current == session && state.isListening && finalTimedOut) {
-                    if (expired) {
-                        finish(spoken = state.heard, error = SpeechError.FinalTimeout)
-                    } else {
-                        update(DictationUpdate(state = DictationState(), error = SpeechError.FinalTimeout))
                     }
                 }
             } finally {

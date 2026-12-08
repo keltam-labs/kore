@@ -1,10 +1,15 @@
 package com.gucodero.kore.speech
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -497,6 +502,62 @@ class DictationControllerTest {
     }
 
     @Test
+    fun givenUnMotorTranscribiendo_whenVenceYLaLimpiezaTarda_thenAvisaYEsperaParaReabrir() = runTest {
+        val cleaningUp = CompletableDeferred<Unit>()
+        val finishCleanup = CompletableDeferred<Unit>()
+        var listenCount = 0
+        val engine = object : SpeechRecognizer by recognizer {
+            override fun listen(languageTag: String) = flow {
+                listenCount++
+                if (listenCount == 1) {
+                    try {
+                        emit(SpeechEvent.Partial("Hola"))
+                        emit(SpeechEvent.Transcribing)
+                        awaitCancellation()
+                    } finally {
+                        withContext(NonCancellable) {
+                            cleaningUp.complete(Unit)
+                            finishCleanup.await()
+                        }
+                    }
+                }
+                emit(SpeechEvent.Listening)
+                awaitCancellation()
+            }
+        }
+        val controller = controller(finalTimeout = 2.seconds, engine = engine)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        try {
+            advanceTimeBy(1_999)
+            runCurrent()
+            assertTrue(controller.state.isTranscribing)
+
+            advanceTimeBy(1)
+            runCurrent()
+            assertTrue(cleaningUp.isCompleted)
+            assertEquals(SpeechError.FinalTimeout, updates.last().error)
+            assertEquals(DictationState(), controller.state)
+            assertEquals("Hola", field)
+
+            controller.start(languageTag = "es")
+            runCurrent()
+            advanceTimeBy(3_000)
+            runCurrent()
+            assertEquals(1, listenCount)
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+
+        runCurrent()
+        assertEquals(2, listenCount)
+        assertTrue(controller.state.isListening)
+        assertEquals("Hola", field)
+        assertEquals(1, updates.count { it.error == SpeechError.FinalTimeout })
+    }
+
+    @Test
     fun givenUnDictadoEnElTope_whenElFinalLlegaDuranteLaEspera_thenPublicaEseFinalUnaSolaVez() = runTest {
         val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
         controller.start(languageTag = "es")
@@ -603,8 +664,9 @@ class DictationControllerTest {
         maxLength: Int = Int.MAX_VALUE,
         maxDuration: Duration = 300.seconds,
         finalTimeout: Duration = 5.seconds,
+        engine: SpeechRecognizer = recognizer,
     ) = DictationController(
-        speechRecognizer = recognizer,
+        speechRecognizer = engine,
         scope = backgroundScope,
         currentText = { field },
         corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
