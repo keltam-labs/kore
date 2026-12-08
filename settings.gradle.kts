@@ -30,6 +30,7 @@ include(
     ":kore-navigation",
     ":kore-driver",
     ":kore-agent",
+    ":kore-speech",
     ":kore-mcp",
     ":kore-ktorfit",
     ":kore-compiler",

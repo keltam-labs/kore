@@ -1,0 +1,182 @@
+package com.gucodero.kore.speech
+
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Incorpora parciales y finales a un campo editable. Conserva las ediciones del usuario
+ * y pide el final una sola vez cuando este vuelve a escribir.
+ * Llama a sus métodos desde el mismo contexto serializado que usa [scope] para entregar [onUpdate].
+ *
+ * @param currentText devuelve el contenido actual del campo.
+ * @param maxLength límite de caracteres del campo al añadir dictado. Lo tecleado se conserva aunque exceda el límite.
+ * @param maxDuration tiempo máximo de una sesión, incluida la preparación.
+ */
+public class DictationController(
+    private val speechRecognizer: SpeechRecognizer,
+    private val scope: CoroutineScope,
+    private val currentText: () -> String,
+    private val onUpdate: (DictationUpdate) -> Unit,
+    private val maxLength: Int = Int.MAX_VALUE,
+    private val corrections: SpeechCorrections = SpeechCorrections.Identity,
+    private val maxDuration: Duration = 5.minutes,
+) {
+
+    /** Cómo está el micrófono: el último estado que se avisó por [onUpdate]. */
+    public var state: DictationState = DictationState()
+        private set
+
+    /** La sesión en curso: cancelarla descarta lo que falte y libera el micrófono. */
+    private var job: Job? = null
+
+    /** Lo que había en el campo al empezar a dictar: cada parcial trae todo lo reconocido y se suma a esto. */
+    private var textBefore: String = ""
+
+    /**
+     * El prefijo que dejó el último parcial, sin el sufijo tecleado que se conserva para la siguiente actualización.
+     */
+    private var lastDictated: String = ""
+
+    /** El usuario escribió mientras se dictaba: ya se pidió terminar y lo que llega no se marca para revisar. */
+    private var typedDuringDictation: Boolean = false
+
+    /** El número de la última sesión: solo el fin de esa apaga el micrófono. */
+    private var session: Int = 0
+
+    /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
+    public fun start(languageTag: String): Unit {
+        requireLanguageTag(languageTag)
+        if (!scope.isActive) return
+        val current = ++session
+        job?.cancel()
+        textBefore = currentText()
+        lastDictated = textBefore
+        typedDuringDictation = false
+        val listening = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                withTimeoutOrNull(maxDuration) {
+                    speechRecognizer.listen(languageTag)
+                        .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                        .takeWhile { event ->
+                            if (current != session) return@takeWhile false
+                            onEvent(event)
+                            event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                        }
+                        .collect {}
+                }
+            } finally {
+                if (current == session) {
+                    job = null
+                    if (state.isListening) update(DictationUpdate(state = DictationState()))
+                }
+            }
+        }
+        job = listening
+        update(DictationUpdate(state = DictationState(isListening = true)))
+        listening.start()
+    }
+
+    /** Pide el texto final: llega como el último evento de la sesión. Sin dictado en curso, no hace nada. */
+    public fun stop(): Unit {
+        if (!state.isListening) return
+        speechRecognizer.stop()
+    }
+
+    /** Corta el dictado sin esperar el final (al enviar, salir o perder el permiso): el campo queda como está. */
+    public fun cancel(): Unit {
+        session++
+        job?.cancel()
+        job = null
+        update(DictationUpdate(state = DictationState()))
+    }
+
+    /** «Cancelar» en la barra de voz: corta el dictado y el campo vuelve a como estaba al empezar. */
+    public fun discard(): Unit {
+        if (!state.isListening) return
+        session++
+        job?.cancel()
+        job = null
+        update(DictationUpdate(state = DictationState(), text = textBefore))
+    }
+
+    /** El usuario escribió en el campo: si se está dictando, se pide el final una sola vez (no se cancela). */
+    public fun onUserTyped(): Unit {
+        if (!state.isListening || typedDuringDictation) return
+        typedDuringDictation = true
+        speechRecognizer.stop()
+    }
+
+    private fun onEvent(event: SpeechEvent) {
+        when (event) {
+            is SpeechEvent.Preparing -> {
+                update(DictationUpdate(state = DictationState(isListening = true, isPreparing = true, progress = event.progress)))
+            }
+            SpeechEvent.Listening -> {
+                update(DictationUpdate(state = DictationState(isListening = true)))
+            }
+            // el nivel solo mientras se escucha (no al preparar ni al transcribir)
+            is SpeechEvent.Level ->
+                if (state.isListening && !state.isPreparing) update(DictationUpdate(state = state.copy(level = event.value)))
+            SpeechEvent.Transcribing ->
+                update(
+                    DictationUpdate(
+                        state = DictationState(isListening = true, isPreparing = true, isTranscribing = true, heard = state.heard),
+                    ),
+                )
+            is SpeechEvent.Partial -> {
+                val spoken = corrections.correct(event.text)
+                update(
+                    DictationUpdate(
+                        state = DictationState(isListening = true, level = state.level, heard = spoken),
+                        text = dictated(spoken = spoken),
+                    ),
+                )
+            }
+            is SpeechEvent.Final -> {
+                val text = dictated(spoken = corrections.correct(event.text))
+                update(
+                    DictationUpdate(
+                        state = DictationState(),
+                        text = text,
+                        isFinal = true,
+                        needsReview = !typedDuringDictation && text.isNotBlank(),
+                    ),
+                )
+            }
+            is SpeechEvent.Failure -> {
+                update(DictationUpdate(state = DictationState(), error = event.error))
+            }
+        }
+    }
+
+    /**
+     * El campo con lo reconocido hasta ahora ([spoken]) en lugar del parcial anterior. Si el usuario escribió después del
+     * último parcial, lo suyo queda a continuación; si editó lo dictado, su texto queda tal cual.
+     */
+    private fun dictated(spoken: String): String {
+        val current = currentText()
+        if (!current.startsWith(lastDictated)) return current
+        val typed = current.removePrefix(lastDictated)
+        val available = maxLength.coerceAtLeast(0) - typed.length
+        val next = if (available > textBefore.length) {
+            textBefore.withDictation(spoken = spoken).take(available)
+        } else {
+            textBefore
+        }
+        lastDictated = next
+        return next + typed
+    }
+
+    private fun update(update: DictationUpdate) {
+        state = update.state
+        onUpdate(update)
+    }
+}

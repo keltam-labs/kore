@@ -1,0 +1,39 @@
+package com.gucodero.kore.speech
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+
+/** Abre sesiones de reconocimiento de voz a petición de la app. */
+public interface SpeechRecognizer {
+    /** Última disponibilidad conocida del reconocedor. */
+    public val availability: SpeechAvailability
+
+    /** Consulta de nuevo la disponibilidad de la plataforma. */
+    public suspend fun checkAvailability(): SpeechAvailability = availability
+
+    /** Cambios de disponibilidad que la plataforma comunica espontáneamente. */
+    public val availabilityChanges: Flow<SpeechAvailability> get() = emptyFlow()
+
+    /** Frecuencia aproximada de los parciales. */
+    public val partialCadence: SpeechPartialCadence get() = SpeechPartialCadence.Live
+
+    /**
+     * Abre una sesión por colección con la etiqueta BCP 47 [languageTag].
+     * Una colección nueva reemplaza a la anterior. Cancelar la colección libera la captura.
+     * Los parciales contienen todo el texto de la sesión. El final o fallo cierra el flujo.
+     * Si falta autorización para capturar audio, emite [SpeechError.PermissionDenied].
+     */
+    public fun listen(languageTag: String): Flow<SpeechEvent>
+
+    /** Pide el resultado final de la sesión activa. Sin una sesión activa, no hace nada. */
+    public fun stop(): Unit
+}
+
+/** Ritmo con que un reconocedor actualiza la transcripción parcial. */
+public enum class SpeechPartialCadence {
+    /** Actualizaciones frecuentes mientras se habla. */
+    Live,
+
+    /** Actualizaciones por tramos que pueden tardar varios segundos. */
+    Chunked,
+}

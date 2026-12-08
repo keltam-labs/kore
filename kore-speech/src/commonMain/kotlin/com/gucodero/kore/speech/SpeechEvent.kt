@@ -1,0 +1,25 @@
+package com.gucodero.kore.speech
+
+/** Evento de una colección de [SpeechRecognizer.listen]. */
+public sealed interface SpeechEvent {
+    /** El motor se prepara. [progress] va de 0 a 1 o es nulo si no se conoce. */
+    public data class Preparing(val progress: Float? = null) : SpeechEvent
+
+    /** El reconocedor está listo para escuchar. */
+    public data object Listening : SpeechEvent
+
+    /** Nivel de entrada normalizado entre 0 y 1, cuando el motor lo ofrece. */
+    public data class Level(val value: Float) : SpeechEvent
+
+    /** La captura terminó y se está completando el resultado. */
+    public data object Transcribing : SpeechEvent
+
+    /** Transcripción provisional completa de esta sesión. */
+    public data class Partial(val text: String) : SpeechEvent
+
+    /** Transcripción definitiva. Termina la sesión. */
+    public data class Final(val text: String) : SpeechEvent
+
+    /** Fallo terminal de la sesión. */
+    public data class Failure(val error: SpeechError) : SpeechEvent
+}

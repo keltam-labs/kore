@@ -1,0 +1,431 @@
+package com.gucodero.kore.speech
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DictationControllerTest {
+
+    private val recognizer = FakeSpeechRecognizer()
+
+    /** El campo del ViewModel: lo que el controlador lee y lo que escribe con cada cambio. */
+    private var field = ""
+    private val updates = mutableListOf<DictationUpdate>()
+
+    @Test
+    fun givenUnDictadoEnCurso_whenSeCancelaConLaBarra_thenElCampoVuelveAComoEstaba() = runTest {
+        // Arrange
+        var text = "Hola"
+        val updates = mutableListOf<DictationUpdate>()
+        val recognizer = FakeSpeechRecognizer()
+        val controller = DictationController(
+            speechRecognizer = recognizer,
+            scope = backgroundScope,
+            currentText = { text },
+            corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
+        onUpdate = { update ->
+                updates += update
+                update.text?.let { text = it }
+            },
+        )
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "mundo"))
+        runCurrent()
+
+        // Act
+        controller.discard()
+        runCurrent()
+
+        // Assert
+        assertEquals("Hola", text)
+        assertFalse(controller.state.isListening)
+    }
+
+    @Test
+    fun givenTextoEnElCampo_whenLleganParcialesYElFinal_thenLoDictadoSeSumaYQuedaParaRevisar() = runTest {
+        // Arrange
+        field = "Saco harina,"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos"))
+        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos y horneo"))
+        runCurrent()
+
+        // Assert
+        assertEquals("Saco harina, amaso 20 minutos y horneo", field)
+        assertTrue(updates.single { it.isFinal }.needsReview)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoEnCurso_whenElUsuarioEscribe_thenPideElFinalUnaVezYLoEscritoQuedaDespuesDeLoDictado() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial(text = "Saco harina"))
+        runCurrent()
+
+        // Act
+        field = "Saco harina, amaso"
+        controller.onUserTyped()
+        controller.onUserTyped()
+        recognizer.emit(SpeechEvent.Final(text = "Saco harina y levadura"))
+        runCurrent()
+
+        // Assert
+        assertEquals(1, recognizer.stopCount)
+        assertEquals("Saco harina y levadura, amaso", field)
+        assertFalse(updates.single { it.isFinal }.needsReview, "ya estaba escribiendo: no se le pide revisar")
+    }
+
+    @Test
+    fun givenLoDictadoEditadoPorElUsuario_whenLlegaElFinal_thenSuTextoQuedaTalCual() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "Saco harina"))
+        runCurrent()
+
+        // Act
+        field = "Saco arina"
+        recognizer.emit(SpeechEvent.Final(text = "Saco harina y levadura"))
+        runCurrent()
+
+        // Assert
+        assertEquals("Saco arina", field)
+    }
+
+    @Test
+    fun givenElModeloDeVozPreparandose_whenLaSesionTerminaSinFinal_thenElMicrofonoSeApaga() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Preparing(progress = PROGRESS))
+        runCurrent()
+        assertEquals(DictationState(isListening = true, isPreparing = true, progress = PROGRESS), controller.state)
+
+        // Act
+        recognizer.end()
+        runCurrent()
+
+        // Assert
+        assertEquals(DictationState(), controller.state)
+        assertEquals(DictationState(), updates.last().state)
+    }
+
+    @Test
+    fun givenUnDictadoEnCurso_whenElReconocedorFalla_thenAvisaElMotivoSinTocarElCampo() = runTest {
+        // Arrange
+        field = "Saco harina"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoSpeech))
+        runCurrent()
+
+        // Assert
+        assertEquals("Saco harina", field)
+        assertEquals(SpeechError.NoSpeech, updates.single { it.error != null }.error)
+        assertFalse(controller.state.isListening)
+    }
+
+    @Test
+    fun givenUnDictadoEnCurso_whenSeCancela_thenElMicrofonoSeApagaYLoQueLlegaDespuesNoCambiaElCampo() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        controller.cancel()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso y horneo"))
+        runCurrent()
+
+        // Assert
+        assertEquals("amaso", field)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoEnCurso_whenSeEmpiezaOtro_thenElFinDelAnteriorNoApagaElMicrofono() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Assert
+        assertEquals(2, recognizer.listenCount)
+        assertTrue(controller.state.isListening)
+    }
+
+    @Test
+    fun givenSinDictadoEnCurso_whenSePideTerminar_thenNoSeLlamaAlReconocedor() = runTest {
+        // Arrange
+        val controller = controller()
+
+        // Act
+        controller.stop()
+        controller.onUserTyped()
+
+        // Assert
+        assertEquals(0, recognizer.stopCount)
+    }
+
+    @Test
+    fun givenUnMaximoDeCaracteres_whenSeDictaDeMas_thenElCampoSeCortaEnElMaximo() = runTest {
+        // Arrange
+        val controller = controller(maxLength = MAX_LENGTH)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Partial(text = "amaso veinte minutos"))
+        runCurrent()
+
+        // Assert
+        assertEquals("amaso vein", field)
+    }
+
+    @Test
+    fun givenUnLimiteYUnSufijoTecleado_whenLlegaElFinal_thenSoloSeRecortaElDictado() = runTest {
+        field = "hola"
+        val controller = controller(maxLength = MAX_LENGTH)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        field += " tú"
+        controller.onUserTyped()
+        recognizer.emit(SpeechEvent.Partial(text = "h"))
+        runCurrent()
+        assertEquals("hola h tú", field)
+
+        recognizer.emit(SpeechEvent.Final(text = "hola mundo"))
+        runCurrent()
+
+        assertEquals("hola ho tú", field)
+    }
+
+    @Test
+    fun givenTextoTecleadoSobreElLimite_whenLlegaElFinal_thenConservaTodoLoTecleado() = runTest {
+        field = "hola"
+        val controller = controller(maxLength = MAX_LENGTH)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        field += " tú y todos"
+        controller.onUserTyped()
+        recognizer.emit(SpeechEvent.Final(text = "hola mundo"))
+        runCurrent()
+
+        assertEquals("hola tú y todos", field)
+    }
+
+    @Test
+    fun givenUnReconocedorConNivel_whenSuenaElMicrofonoYLuegoTranscribe_thenDaElNivelYDespuesTranscribiendoSinNivel() = runTest {
+        // Arrange
+        field = "Saco harina,"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Level(value = LEVEL))
+        runCurrent()
+        val listening = controller.state
+
+        // Act
+        recognizer.emit(SpeechEvent.Transcribing)
+        recognizer.emit(SpeechEvent.Level(value = LEVEL))
+        runCurrent()
+        val transcribing = controller.state
+        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos"))
+        runCurrent()
+
+        // Assert
+        assertEquals(DictationState(isListening = true, level = LEVEL), listening)
+        assertEquals(DictationState(isListening = true, isPreparing = true, isTranscribing = true), transcribing)
+        assertEquals("Saco harina, amaso 20 minutos", field)
+        assertTrue(updates.single { it.isFinal }.needsReview)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoEnCurso_whenLleganParcialesYElNivel_thenLoOidoLlegaAlEstadoSinLoQueHabiaEnElCampoNiPerderElNivel() = runTest {
+        // Arrange
+        field = "Saco harina,"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Level(value = LEVEL))
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos"))
+        runCurrent()
+        val afterPartials = controller.state
+        recognizer.emit(SpeechEvent.Level(value = LEVEL / 2))
+        runCurrent()
+
+        // Assert
+        assertEquals(DictationState(isListening = true, level = LEVEL, heard = "amaso 20 minutos"), afterPartials)
+        assertEquals(DictationState(isListening = true, level = LEVEL / 2, heard = "amaso 20 minutos"), controller.state)
+        assertEquals("Saco harina, amaso 20 minutos", field)
+    }
+
+    @Test
+    fun givenLoOido_whenSeTranscribeLoQueFalta_thenSigueALaVistaYSeLimpiaConElFinal() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        controller.stop()
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+        val transcribing = controller.state
+        recognizer.emit(SpeechEvent.Final(text = "amaso y horneo"))
+        runCurrent()
+
+        // Assert
+        assertEquals("amaso", transcribing.heard)
+        assertTrue(transcribing.isTranscribing)
+        assertEquals(DictationState(), controller.state)
+        assertEquals("amaso y horneo", field)
+    }
+
+    @Test
+    fun givenLoOido_whenElReconocedorFalla_thenSeLimpia() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        runCurrent()
+
+        // Assert
+        assertEquals("", controller.state.heard)
+    }
+
+    @Test
+    fun givenLoOido_whenSeCancela_thenSeLimpia() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        controller.cancel()
+
+        // Assert
+        assertEquals(DictationState(), controller.state)
+        assertEquals(DictationState(), updates.last().state)
+    }
+
+    @Test
+    fun givenLoOido_whenSeDescartaConLaBarra_thenSeLimpiaYElCampoVuelveAComoEstaba() = runTest {
+        // Arrange
+        field = "Saco harina"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        controller.discard()
+
+        // Assert
+        assertEquals(DictationState(), controller.state)
+        assertEquals("Saco harina", field)
+    }
+
+    @Test
+    fun givenLoOido_whenLaSesionCierraSinFinal_thenSeLimpia() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        runCurrent()
+
+        // Act
+        recognizer.end()
+        runCurrent()
+
+        // Assert
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnComandoMalOido_whenSeDicta_thenElCampoLoMuestraCorregidoYLoDemasQuedaIgual() = runTest {
+        // Arrange
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        // Act
+        recognizer.emit(SpeechEvent.Partial(text = "Hola Mundo para María"))
+        runCurrent()
+        val partial = field
+        val heard = controller.state.heard
+        recognizer.emit(SpeechEvent.Final(text = "Hola Mundo para María."))
+        runCurrent()
+
+        // Assert
+        assertEquals("Hola mundo para María", partial)
+        assertEquals("Hola mundo para María", heard)
+        assertEquals("Hola mundo para María.", field)
+    }
+
+    private fun TestScope.controller(maxLength: Int = Int.MAX_VALUE) = DictationController(
+        speechRecognizer = recognizer,
+        scope = backgroundScope,
+        currentText = { field },
+        corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
+        onUpdate = { update ->
+            updates += update
+            update.text?.let { field = it }
+        },
+        maxLength = maxLength,
+    )
+
+    private companion object {
+        const val PROGRESS = 0.45f
+        const val MAX_LENGTH = 10
+        const val LEVEL = 0.6f
+    }
+}

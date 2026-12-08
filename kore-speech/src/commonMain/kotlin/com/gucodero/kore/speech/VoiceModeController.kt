@@ -1,0 +1,361 @@
+package com.gucodero.kore.speech
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+
+/**
+ * Entrega una frase por turno y queda en pausa hasta que la app llama a [resume].
+ * Llama a sus métodos desde el mismo contexto serializado que usa [scope] para entregar [onUpdate].
+ *
+ * @param idleTimeout tiempo de escucha sin voz antes de apagar el modo.
+ * @param maxUtterance duración permitida desde la primera señal de voz.
+ * @param finalTimeout tiempo para recibir el resultado tras cerrar la captura.
+ */
+public class VoiceModeController(
+    private val speechRecognizer: SpeechRecognizer,
+    private val scope: CoroutineScope,
+    private val onUpdate: (VoiceModeUpdate) -> Unit,
+    public var silence: VoiceSilence = VoiceSilence(),
+    public var idleTimeout: Duration = DefaultIdleTimeout,
+    public var maxUtterance: Duration = DefaultMaxUtterance,
+    private val corrections: SpeechCorrections = SpeechCorrections.Identity,
+    private val finalTimeout: Duration = 5_000.milliseconds,
+) {
+
+    /** Cómo está el modo voz: el último estado que se avisó por [onUpdate]. */
+    public var state: VoiceModeState = VoiceModeState()
+        private set
+
+    /** La sesión del reconocedor en curso (o la espera para volver a escuchar). */
+    private var sessionJob: Job? = null
+
+    /** La espera de [silence] desde la última voz: al cumplirse, se cierra la frase. */
+    private var silenceJob: Job? = null
+
+    /** La espera de [idleTimeout] desde la última voz: al cumplirse, se apaga. */
+    private var idleJob: Job? = null
+
+    /** La espera de [maxUtterance] desde la primera voz de la frase: al cumplirse, se cierra aunque siga sonando. */
+    private var utteranceJob: Job? = null
+
+    /** El número de la sesión en curso: el fin de una sesión vieja no cuenta. */
+    private var session: Int = 0
+
+    /** El reconocedor de esta sesión da el nivel del micrófono. */
+    private var hasLevels: Boolean = false
+
+    /** Lo oído de esta frase en las sesiones que ya terminaron. */
+    private var carried: String = ""
+
+    /** El último parcial de esta sesión: uno igual no es voz nueva. */
+    private var lastPartial: String = ""
+
+    /** En esta sesión hubo voz o texto: si se cierra, hay algo más que lo de [carried] por esperar. */
+    private var voiceInSession: Boolean = false
+
+    /** Ya se pidió el final de esta sesión: su fin cierra la frase. */
+    private var stopRequested: Boolean = false
+
+    private var detector = newDetector()
+    private var languageTag: String? = null
+    private var finalJob: Job? = null
+
+    /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
+    public fun start(languageTag: String): Unit {
+        if (state.isOn || !scope.isActive) return
+        requireLanguageTag(languageTag)
+        this.languageTag = languageTag
+        detector = newDetector()
+        armIdle()
+        openSession()
+    }
+
+    /** Deja de escuchar sin apagarse (se envía lo escrito o la frase y se espera la respuesta). */
+    public fun pause(): Unit {
+        if (!state.isOn || state.phase == VoiceModePhase.Paused) return
+        closeSession()
+        idleJob?.cancel()
+        update(VoiceModeState(isOn = true, phase = VoiceModePhase.Paused))
+    }
+
+    /** Abre otro turno desde la pausa. Si [languageTag] es nulo, conserva el idioma del turno anterior. */
+    public fun resume(languageTag: String? = null): Unit {
+        if (!state.isOn || state.phase != VoiceModePhase.Paused) return
+        if (languageTag != null) {
+            requireLanguageTag(languageTag)
+            this.languageTag = languageTag
+        }
+        armIdle()
+        openSession()
+    }
+
+    /** Apaga el modo voz y cancela la sesión activa. */
+    public fun stop(): Unit {
+        if (!state.isOn) return
+        shutDown(ended = null)
+    }
+
+    /**
+     * Abre una sesión del reconocedor. Con [reopening], la frase sigue: lo oído se conserva a la vista y la espera del
+     * silencio sigue corriendo desde la última voz.
+     */
+    private fun openSession(reopening: Boolean = false) {
+        val current = ++session
+        hasLevels = false
+        lastPartial = ""
+        voiceInSession = false
+        stopRequested = false
+        // el ruido de la sala sigue siendo el mismo: empezar de cero tomaría como ruido a quien ya está hablando
+        detector.recalibrate()
+        if (!reopening) silenceJob?.cancel()
+        val listening = scope.launch(start = CoroutineStart.LAZY) {
+            var text: String? = null
+            var failure: SpeechError? = null
+            speechRecognizer.listen(checkNotNull(languageTag))
+                .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                .takeWhile { event ->
+                    if (current != session) return@takeWhile false
+                    when (event) {
+                        is SpeechEvent.Preparing ->
+                            update(state.copy(phase = VoiceModePhase.Preparing, progress = event.progress))
+                        SpeechEvent.Listening -> update(state.copy(phase = VoiceModePhase.Listening, progress = null))
+                        is SpeechEvent.Level -> onLevel(level = event.value)
+                        SpeechEvent.Transcribing -> {
+                            silenceJob?.cancel()
+                            armFinalTimeout()
+                            update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
+                        }
+                        is SpeechEvent.Partial -> onPartial(text = event.text)
+                        is SpeechEvent.Final -> text = event.text
+                        is SpeechEvent.Failure -> failure = event.error
+                    }
+                    event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                }.collect {}
+            if (current == session) onSessionEnd(text = text, failure = failure)
+        }
+        sessionJob = listening
+        update(
+            if (reopening) state.copy(phase = VoiceModePhase.Listening, level = null)
+            else VoiceModeState(isOn = true, phase = VoiceModePhase.Preparing),
+        )
+        listening.start()
+    }
+
+    private fun onLevel(level: Float) {
+        hasLevels = true
+        val isVoice = level > 0f && detector.isVoice(level)
+        if (state.phase != VoiceModePhase.Listening) return
+        if (isVoice) onVoice()
+        update(state.copy(level = level))
+    }
+
+    private fun onPartial(text: String) {
+        val partial = text.trim()
+        if (partial.isEmpty() || partial == lastPartial) return
+        val hasNewWords = partial.wordCount() > lastPartial.wordCount()
+        lastPartial = partial
+        when {
+            stopRequested -> Unit
+            // Los parciales también detectan voz cuando el nivel es bajo o no está disponible.
+            !hasLevels || hasNewWords -> onVoice()
+            silenceJob?.isActive != true -> {
+                voiceInSession = true
+                armSilence()
+            }
+        }
+        update(state.copy(heard = corrections.correct(phrase())))
+    }
+
+    /** Llegó voz: la pausa y la espera de [idleTimeout] vuelven a contar desde ahora. */
+    private fun onVoice() {
+        voiceInSession = true
+        armIdle()
+        armSilence()
+        armMaxUtterance()
+    }
+
+    private fun armSilence() {
+        silenceJob?.cancel()
+        val wait = silence.after(text = phrase(), languageTag = checkNotNull(languageTag))
+        silenceJob = scope.launch {
+            delay(wait)
+            finishUtterance()
+        }
+    }
+
+    private fun armIdle() {
+        idleJob?.cancel()
+        idleJob = scope.launch {
+            delay(idleTimeout)
+            if (stopRequested) return@launch
+            if (phrase().isNotEmpty()) {
+                finishUtterance()
+            } else {
+                shutDown(ended = VoiceModeEnd.Idle)
+            }
+        }
+    }
+
+    private fun armMaxUtterance() {
+        if (utteranceJob?.isActive == true) return
+        utteranceJob = scope.launch {
+            delay(maxUtterance)
+            finishUtterance()
+        }
+    }
+
+    /** El usuario terminó de hablar: lo oído se entrega o, si esta sesión oyó algo, se pide su final. */
+    private fun finishUtterance() {
+        when {
+            stopRequested -> Unit
+            // Se cierra con el texto acumulado si la reapertura no detectó voz.
+            carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
+            state.phase == VoiceModePhase.Listening -> {
+                stopRequested = true
+                val current = session
+                update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
+                if (current != session) return
+                armFinalTimeout()
+                speechRecognizer.stop()
+            }
+        }
+    }
+
+    private fun armFinalTimeout() {
+        if (finalJob?.isActive == true) return
+        val current = session
+        finalJob = scope.launch {
+            delay(finalTimeout)
+            if (current != session) return@launch
+            val heard = phrase()
+            if (heard.isNotEmpty()) {
+                deliver(utterance = heard)
+            } else {
+                session++
+                sessionJob?.cancel()
+                onSessionEnd(text = null, failure = null)
+            }
+        }
+    }
+
+    private fun onSessionEnd(text: String?, failure: SpeechError?) {
+        finalJob?.cancel()
+        finalJob = null
+        val heard = continueSpeech(carried = carried, next = text?.trim().orEmpty().ifEmpty { lastPartial })
+        val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
+        when {
+            heard.isEmpty() && fatal != null -> {
+                shutDown(ended = VoiceModeEnd.Failed(error = fatal))
+            }
+            // no se oyó nada (o el reconocedor cortó tras un silencio): se vuelve a escuchar, sin girar en vacío
+            heard.isEmpty() -> {
+                silenceJob?.cancel()
+                utteranceJob?.cancel()
+                sessionJob = scope.launch {
+                    delay(RelistenDelay)
+                    openSession()
+                }
+                update(state.copy(level = null, heard = ""))
+            }
+            stopRequested -> deliver(utterance = heard)
+            // lo oído sale igual; si el fallo sigue, la próxima sesión apaga el modo con su aviso
+            fatal != null -> {
+                deliver(utterance = heard)
+            }
+            else -> carryOn(heard = heard)
+        }
+    }
+
+    /** El reconocedor cerró por su cuenta con la frase a medias: lo oído se guarda y se sigue escuchando. */
+    private fun carryOn(heard: String) {
+        carried = heard
+        lastPartial = ""
+        voiceInSession = false
+        // la pausa cuenta desde la última voz; si no corría (sin parciales, o se estaba transcribiendo), desde ahora
+        if (silenceJob?.isActive != true) armSilence()
+        sessionJob = scope.launch {
+            delay(ReopenDelay)
+            openSession(reopening = true)
+        }
+        update(state.copy(phase = VoiceModePhase.Listening, level = null, heard = corrections.correct(heard)))
+    }
+
+    /** La frase terminó: sale una sola vez, con la corrección configurada, y el modo queda en pausa. */
+    private fun deliver(utterance: String) {
+        val corrected = corrections.correct(utterance)
+        closeSession()
+        idleJob?.cancel()
+        update(
+            VoiceModeUpdate(
+                // la frase ya no es lo que se oye: sale en `utterance` y queda en la conversación
+                state = VoiceModeState(isOn = true, phase = VoiceModePhase.Paused),
+                utterance = corrected,
+            ),
+        )
+    }
+
+    private fun shutDown(ended: VoiceModeEnd?) {
+        closeSession()
+        idleJob?.cancel()
+        idleJob = null
+        update(VoiceModeUpdate(state = VoiceModeState(), ended = ended))
+    }
+
+    /** Corta la sesión en curso (o la espera para volver a escuchar), la pausa y lo oído: su fin ya no cuenta. */
+    private fun closeSession() {
+        session++
+        finalJob?.cancel()
+        finalJob = null
+        carried = ""
+        lastPartial = ""
+        voiceInSession = false
+        stopRequested = false
+        silenceJob?.cancel()
+        silenceJob = null
+        utteranceJob?.cancel()
+        utteranceJob = null
+        sessionJob?.cancel()
+        sessionJob = null
+    }
+
+    /** Lo oído de la frase hasta ahora, con lo de las sesiones anteriores. */
+    private fun phrase(): String = continueSpeech(carried = carried, next = lastPartial)
+
+    private fun String.wordCount(): Int = if (isBlank()) 0 else trim().split(' ').size
+
+    private fun update(state: VoiceModeState) = update(VoiceModeUpdate(state = state))
+
+    private fun update(update: VoiceModeUpdate) {
+        state = update.state
+        onUpdate(update)
+    }
+
+    public companion object {
+        /** Escuchando sin voz este tiempo, el modo voz se apaga. */
+        public val DefaultIdleTimeout: Duration = 2.minutes
+
+        /** El tope de una frase desde la primera voz. */
+        public val DefaultMaxUtterance: Duration = 5.minutes
+
+        /** La espera antes de volver a escuchar tras una sesión sin texto (un reconocedor que corta al instante). */
+        public val RelistenDelay: Duration = 300.milliseconds
+
+        /** La espera antes de reabrir con la frase a medias: la mínima para que el reconocedor suelte el micrófono. */
+        public val ReopenDelay: Duration = 100.milliseconds
+
+        /** Umbral para estimar la pausa a partir de niveles normalizados. */
+        private const val MIN_LEVEL = 0.05f
+        private const val RATIO = 2f
+
+        private fun newDetector() = VoiceActivityDetector(minLevel = MIN_LEVEL, ratio = RATIO)
+    }
+}
