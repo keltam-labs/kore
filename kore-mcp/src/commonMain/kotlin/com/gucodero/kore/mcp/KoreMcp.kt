@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import org.koin.core.Koin
@@ -162,7 +163,9 @@ public fun startKoreMcp(
                             history.collect {
                                 val snapshot = driver.historyJson() ?: return@collect
                                 for (event in newHistory(seen, snapshot)) {
-                                    withTimeout(5_000) { send(BridgeMessage(type = "navigation", event = event)) }
+                                    withTimeoutOrNull(5_000) {
+                                        send(BridgeMessage(type = "navigation", event = event))
+                                    } ?: throw BridgeEventTimeout()
                                     seen = (seen + event).takeLast(50)
                                 }
                                 seen = snapshot

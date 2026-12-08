@@ -13,12 +13,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
@@ -34,10 +37,7 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	projectID, err := bridgeProjectID(root, project.BasePackage)
-	if err != nil {
-		return fmt.Errorf("no se pudo identificar el proyecto MCP: %w", err)
-	}
+	projectID := bridgeProjectID(project.BasePackage, project.Name)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -60,6 +60,7 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 		ctx: ctx, projectID: projectID, key: bridgeProjectKey(token, projectID), root: root, build: build, timeout: 35 * time.Second,
 		apps: make(map[string]*bridgeApp), log: logMessage,
 	}
+	bridge.bindFailed.Store(true)
 	server := newKoreMCP(bridge, task)
 	httpServer := &http.Server{Handler: bridge, ReadHeaderTimeout: 5 * time.Second}
 	defer httpServer.Close()
@@ -71,18 +72,25 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 }
 
 func (b *appBridge) serveLocal(server *http.Server, listen func() (net.Listener, error), delay time.Duration) {
+	reported := false
 	for b.ctx.Err() == nil {
 		listener, err := listen()
 		if err == nil {
 			b.bindFailed.Store(false)
+			reported = false
 			b.log("MCP: WebSocket en " + listener.Addr().String())
-			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-				b.log("MCP: terminó el listener local: " + err.Error())
+			err = server.Serve(listener)
+			b.bindFailed.Store(true)
+			if errors.Is(err, http.ErrServerClosed) {
+				return
 			}
-			return
-		}
-		if !b.bindFailed.Swap(true) {
-			b.log("MCP: no se pudo abrir el puente local, se reintentará: " + err.Error())
+			b.log("MCP: terminó el listener local, se reintentará: " + err.Error())
+		} else {
+			b.bindFailed.Store(true)
+			if !reported {
+				b.log("MCP: no se pudo abrir el puente local, se reintentará: " + err.Error())
+				reported = true
+			}
 		}
 		timer := time.NewTimer(delay)
 		select {
@@ -142,58 +150,85 @@ func (t mcpTool) schema() map[string]any {
 }
 
 func (t mcpTool) appSchema(apps []*bridgeApp) map[string]any {
-	schema := t.schema()
-	if len(apps) == 1 {
-		if _, published := apps[0].toolCatalog(t.name); published != nil {
-			schema = published
-		}
-	}
-	addAppInput(schema, t.mutates() || len(apps) > 1)
-	if len(apps) <= 1 {
-		return schema
-	}
-	var conditions []map[string]any
-	for _, app := range apps {
-		_, published := app.toolCatalog(t.name)
-		if published == nil {
-			continue
-		}
-		addAppInput(published, true)
-		conditions = append(conditions, map[string]any{
-			"if": map[string]any{
-				"required":   []string{"app"},
-				"properties": map[string]any{"app": map[string]any{"const": app.ID}},
-			},
-			"then": published,
-		})
-	}
-	if len(conditions) > 0 {
-		schema["allOf"] = conditions
-	}
-	return schema
-}
-
-func addAppInput(schema map[string]any, required bool) {
-	properties, ok := schema["properties"].(map[string]any)
-	if !ok {
-		properties = make(map[string]any)
-		schema["properties"] = properties
-	}
-	properties["app"] = stringInput
-	if required {
-		var names []string
-		switch existing := schema["required"].(type) {
-		case []string:
-			names = append(names, existing...)
-		case []any:
-			for _, name := range existing {
-				if field, ok := name.(string); ok {
-					names = append(names, field)
+	properties := make(map[string]any)
+	alternatives := make(map[string][]any)
+	requiredCounts := make(map[string]int)
+	schemaCount := 0
+	// kore_spec se atiende en la CLI y conserva sus propios argumentos.
+	if t.name != "kore_spec" {
+		for _, app := range apps {
+			_, published := app.toolCatalog(t.name)
+			if published == nil {
+				continue
+			}
+			schemaCount++
+			fields, _ := published["properties"].(map[string]any)
+			for name, field := range fields {
+				if !slices.ContainsFunc(alternatives[name], func(existing any) bool {
+					return reflect.DeepEqual(existing, field)
+				}) {
+					alternatives[name] = append(alternatives[name], field)
+				}
+			}
+			required, _ := published["required"].([]any)
+			for _, field := range required {
+				if name, ok := field.(string); ok {
+					requiredCounts[name]++
 				}
 			}
 		}
-		schema["required"] = append(names, "app")
 	}
+	if schemaCount == 0 {
+		for name, field := range t.properties {
+			properties[name] = field
+		}
+		for _, name := range t.required {
+			requiredCounts[name] = 1
+		}
+		schemaCount = 1
+	}
+	for name, fields := range alternatives {
+		properties[name] = fields[0]
+		if len(fields) > 1 {
+			properties[name] = map[string]any{"anyOf": fields}
+		}
+	}
+	properties["app"] = stringInput
+	var required []string
+	for name := range properties {
+		if name != "app" && requiredCounts[name] == schemaCount {
+			required = append(required, name)
+		}
+	}
+	if t.mutates() || len(apps) > 1 {
+		required = append(required, "app")
+	}
+	slices.Sort(required)
+	return (mcpTool{properties: properties, required: required}).schema()
+}
+
+func validateAppArguments(schema map[string]any, payload json.RawMessage) error {
+	if schema == nil {
+		return nil
+	}
+	const uri = "urn:kore:tool"
+	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(jsonschema.SchemeURLLoader{})
+	if err := compiler.AddResource(uri, schema); err != nil {
+		return fmt.Errorf("esquema de la app inválido: %w", err)
+	}
+	compiled, err := compiler.Compile(uri)
+	if err != nil {
+		return fmt.Errorf("esquema de la app inválido: %w", err)
+	}
+	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	if err := compiled.Validate(value); err != nil {
+		return &bridgeError{"invalid_arguments", "los argumentos no coinciden con el esquema de la app: " + err.Error()}
+	}
+	return nil
 }
 
 func (a *bridgeApp) toolCatalog(name string) (*bridgeTool, map[string]any) {
@@ -217,33 +252,53 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	var specFile, indexFile projectFile
 	var specBytes json.RawMessage
 	var indexEntries []docsEntry
-	diskSpec := func(refresh bool) (json.RawMessage, error) {
-		if !refresh && specFile.current() {
-			return specBytes, nil
+	type specLoad struct {
+		done chan struct{}
+		file projectFile
+		data json.RawMessage
+		err  error
+	}
+	var loading *specLoad
+	diskSpec := func(ctx context.Context, refresh bool) (projectFile, json.RawMessage, error) {
+		cache.Lock()
+		if loading != nil {
+			load := loading
+			cache.Unlock()
+			select {
+			case <-ctx.Done():
+				return projectFile{}, nil, ctx.Err()
+			case <-load.done:
+				return load.file, load.data, load.err
+			}
 		}
+		if !refresh && specFile.current() {
+			file, data := specFile, specBytes
+			cache.Unlock()
+			return file, data, nil
+		}
+		load := &specLoad{done: make(chan struct{})}
+		loading = load
 		if indexFile == specFile {
 			indexFile = projectFile{}
 		}
 		specFile = projectFile{}
-		path, err := projectSpecPath(bridge.root, bridge.build, task)
-		if err != nil {
-			return nil, err
+		cache.Unlock()
+
+		// Las llamadas concurrentes esperan el resultado sin retener el mutex.
+		buildCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+		defer cancel()
+		load.file, load.data, load.err = loadProjectSpec(buildCtx, bridge.root, bridge.build, task)
+
+		cache.Lock()
+		if load.err == nil {
+			specFile, specBytes = load.file, load.data
 		}
-		file, err := statProjectFile(path)
-		if err != nil {
-			return nil, err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := readSpec(data); err != nil {
-			return nil, fmt.Errorf("spec inválido: %w", err)
-		}
-		specFile, specBytes = file, data
-		return data, nil
+		loading = nil
+		close(load.done)
+		cache.Unlock()
+		return load.file, load.data, load.err
 	}
-	spec := func(id string, refresh bool) (json.RawMessage, error) {
+	spec := func(ctx context.Context, id string, refresh bool) (json.RawMessage, error) {
 		if id != "" || len(bridge.listApps()) != 0 {
 			if err := bridge.unavailable(); err != nil {
 				return nil, err
@@ -262,9 +317,8 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			}
 			return app.spec, nil
 		}
-		cache.Lock()
-		defer cache.Unlock()
-		return diskSpec(refresh)
+		_, data, err := diskSpec(ctx, refresh)
+		return data, err
 	}
 	add := func(tool mcpTool, schema map[string]any, call func(context.Context, map[string]json.RawMessage) (any, error)) {
 		if schema == nil {
@@ -310,7 +364,8 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				if err != nil {
 					return nil, err
 				}
-				if published, _ := app.toolCatalog(tool.name); published == nil {
+				published, appSchema := app.toolCatalog(tool.name)
+				if published == nil {
 					return nil, &bridgeError{"forbidden", "la app " + app.ID + " no ofrece " + tool.name}
 				}
 				delete(args, "app")
@@ -319,6 +374,9 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				}
 				payload, err := json.Marshal(args)
 				if err != nil {
+					return nil, err
+				}
+				if err := validateAppArguments(appSchema, payload); err != nil {
 					return nil, err
 				}
 				result, err := bridge.call(ctx, app, tool.name, payload)
@@ -335,7 +393,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 		}
 		tool := mcpTool{name: "kore_spec", description: "Consulta el Kore spec de la app o el proyecto.", properties: map[string]any{"refresh": booleanInput}}
 		add(tool, tool.appSchema(apps),
-			func(_ context.Context, args map[string]json.RawMessage) (any, error) {
+			func(ctx context.Context, args map[string]json.RawMessage) (any, error) {
 				id, err := mcpString(args, "app")
 				if err != nil {
 					return nil, err
@@ -344,7 +402,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				if err != nil {
 					return nil, err
 				}
-				return spec(id, refresh)
+				return spec(ctx, id, refresh)
 			})
 	}
 	bridge.changed()
@@ -355,27 +413,24 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			}
 			return bridge.listApps(), nil
 		})
-	projectIndex := func(refresh bool) ([]docsEntry, error) {
+	projectIndex := func(ctx context.Context, refresh bool) ([]docsEntry, error) {
 		path := filepath.Join(bridge.root, "docs", "kore", "index.jsonl")
 		file, err := statProjectFile(path)
 		fromSpec := errors.Is(err, os.ErrNotExist)
 		var data []byte
-		cache.Lock()
-		defer cache.Unlock()
 		if fromSpec {
-			if _, err := diskSpec(refresh); err != nil {
-				return nil, err
-			}
-			file = specFile
-			err = nil
-		} else if err != nil {
+			file, data, err = diskSpec(ctx, refresh)
+		}
+		if err != nil {
 			return nil, err
 		}
+		cache.Lock()
+		defer cache.Unlock()
 		if !refresh && file == indexFile {
 			return indexEntries, nil
 		}
 		if fromSpec {
-			doc, err := readSpec(specBytes)
+			doc, err := readSpec(data)
 			if err != nil {
 				return nil, err
 			}
@@ -400,7 +455,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 		{"kore_find", "Busca en el índice del proyecto.", map[string]any{"query": stringInput, "refresh": booleanInput}, []string{"query"}},
 		{"kore_explain", "Lee una entrada del índice por ID.", map[string]any{"id": stringInput}, []string{"id"}},
 	} {
-		add(tool, nil, func(_ context.Context, args map[string]json.RawMessage) (any, error) {
+		add(tool, nil, func(ctx context.Context, args map[string]json.RawMessage) (any, error) {
 			key := tool.required[0]
 			value, err := mcpString(args, key)
 			if err != nil {
@@ -413,7 +468,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			if err != nil {
 				return nil, err
 			}
-			entries, err := projectIndex(refresh)
+			entries, err := projectIndex(ctx, refresh)
 			if err != nil {
 				return nil, err
 			}
@@ -436,10 +491,8 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 		})
 	}
 	server.AddResource(&mcp.Resource{URI: specURI, Name: "Kore spec", MIMEType: "application/json"},
-		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			cache.Lock()
-			defer cache.Unlock()
-			data, err := diskSpec(false)
+		func(ctx context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			_, data, err := diskSpec(ctx, false)
 			if err != nil {
 				return nil, err
 			}
@@ -448,6 +501,25 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			}}, nil
 		})
 	return server
+}
+
+func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile, json.RawMessage, error) {
+	path, err := projectSpecPath(ctx, root, build, task)
+	if err != nil {
+		return projectFile{}, nil, err
+	}
+	file, err := statProjectFile(path)
+	if err != nil {
+		return projectFile{}, nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return projectFile{}, nil, err
+	}
+	if _, err := readSpec(data); err != nil {
+		return projectFile{}, nil, fmt.Errorf("spec inválido: %w", err)
+	}
+	return file, data, nil
 }
 
 type projectFile struct {

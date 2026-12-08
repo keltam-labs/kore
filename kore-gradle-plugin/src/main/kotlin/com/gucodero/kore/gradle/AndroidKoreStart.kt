@@ -59,8 +59,7 @@ internal object AndroidKoreStart {
                         it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidIfPresent(shared)
                     } == true)
                 }
-                val appPackage = kore.packageName.map { it.trim() }.filter { it.isNotEmpty() }
-                    .orElse(variant.namespace)
+                val appPackage = start.flatMap { it.packageName }
                 project.addMcpDependencies("${variant.name}Implementation", artifactVersion)
                 project.dependencies.add("${variant.name}Implementation", "com.gucodero.kore:kore-driver:$artifactVersion")
                 val bridge = project.registerMcpSource(

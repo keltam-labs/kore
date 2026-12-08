@@ -62,10 +62,8 @@ private fun mcpPort(configuration: Map<*, *>): Int {
         ?: throw GradleException("kore.json: mcp.port debe ser un entero entre 1 y 65535.")
 }
 
-internal fun mcpProjectId(root: File, basePackage: String): String {
-    val canonical = root.toPath().toRealPath().toString()
-    val path = if (File.separatorChar == '\\') canonical.replace('\\', '/').lowercase() else canonical
-    val digest = MessageDigest.getInstance("SHA-256").digest("$path\u0000$basePackage".toByteArray())
+internal fun mcpProjectId(basePackage: String, name: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest("$basePackage\u0000$name".toByteArray())
     return HexFormat.of().formatHex(digest, 0, 16)
 }
 
@@ -156,9 +154,9 @@ abstract class GenerateKoreMcp : DefaultTask() {
     private fun kotlinString(value: String): String = JsonOutput.toJson(value).replace("$", "\\$")
 }
 
-internal fun kotlinPackage(name: String): String = name.split('.').joinToString(".") { segment ->
+internal fun kotlinPackage(name: String, option: String = "kore.package"): String = name.split('.').joinToString(".") { segment ->
     require(segment.isNotBlank() && segment.none { it in "/\\`" || it.isISOControl() }) {
-        "kore.package no es un paquete válido."
+        "$option: «$name» no es un paquete válido."
     }
     "`$segment`"
 }
@@ -175,7 +173,7 @@ internal fun Project.registerMcpSource(
     val configuration = if (enabled) mcpConfiguration() else emptyMap<String, Any>()
     val port = mcpPort(configuration)
     val projectId = if (enabled) {
-        mcpProjectId(rootProject.projectDir, (configuration["basePackage"] as? String).orEmpty())
+        mcpProjectId((configuration["basePackage"] as? String).orEmpty(), (configuration["name"] as? String).orEmpty())
     } else ""
     val appVersion = version.toString().takeUnless { it == "unspecified" } ?: artifactVersion
     val appName = rootProject.name

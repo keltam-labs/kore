@@ -3,6 +3,7 @@ package kore
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
@@ -118,10 +119,14 @@ func readSpec(data []byte) (specDocument, error) {
 
 var errSpecWithoutJVM = errors.New("kore-spec: sin-jvm")
 
-func runSpecGradle(root, task string) (string, error) {
-	cmd := exec.Command(filepath.Join(root, "gradlew"), task, "-q", "--console=plain")
+func runSpecGradle(ctx context.Context, root, task string) (string, error) {
+	cmd := exec.CommandContext(ctx, filepath.Join(root, "gradlew"), task, "-q", "--console=plain")
+	cmd.WaitDelay = time.Second
 	cmd.Dir = root
 	output, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	if err != nil {
 		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec o conecta la app depurable a kore mcp para exportarlo sin JVM", task, err, output)
 	}
@@ -170,7 +175,7 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	specPath := docsPath(cwd, o.flags["spec"])
 	if !o.has("spec") {
 		var err error
-		specPath, err = projectSpecPath(root, build, task)
+		specPath, err = projectSpecPath(context.Background(), root, build, task)
 		if err != nil {
 			return r, err
 		}
@@ -277,8 +282,8 @@ func projectSpecPaths(root string, project config) (build, task string) {
 	return filepath.Join(root, module, "build", "kore"), task
 }
 
-func projectSpecPath(root, build, task string) (string, error) {
-	path, err := runSpecGradle(root, task)
+func projectSpecPath(ctx context.Context, root, build, task string) (string, error) {
+	path, err := runSpecGradle(ctx, root, task)
 	if !errors.Is(err, errSpecWithoutJVM) {
 		return path, err
 	}

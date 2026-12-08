@@ -121,6 +121,12 @@ class KorePluginTest {
     }
 
     @Test
+    fun `la identidad MCP coincide con los vectores de la CLI`() {
+        assertEquals("e71b271ed7e4189e400b15e5ea20ef46", mcpProjectId("com.ejemplo.config", "Notas"))
+        assertEquals("adc0ad60dd43ed84d84ae8e1ea140565", mcpProjectId("com.ejemplo.config", ""))
+    }
+
+    @Test
     fun `Android agrega el puente y el token solo a variantes depurables`() {
         val fixture = androidFixture(
             """
@@ -131,6 +137,10 @@ class KorePluginTest {
             }
             android {
                 ${androidSdkConfig("com.ejemplo.android", app = true)}
+            }
+            kore {
+                packageName.set("com.ejemplo.distinto")
+                androidHost("com.ejemplo.shared")
             }
             repositories {
                 google()
@@ -153,7 +163,7 @@ class KorePluginTest {
             withKoreBuild = true,
         )
         fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
-        fixture.resolve("kore.json").writeText("""{"basePackage":"com.ejemplo.config","mcp":{"port":40731}}""")
+        fixture.resolve("kore.json").writeText("""{"basePackage":"com.ejemplo.config","name":"Notas","mcp":{"port":40731}}""")
         val home = fixture.resolve("test-home").apply { mkdir() }
         val token = "ab".repeat(32)
         val tokenDir = home.resolve(".kore/mcp")
@@ -182,6 +192,7 @@ class KorePluginTest {
             assertContains(enabled.output, "release$kind=[]")
         }
         assertEquals(TaskOutcome.SUCCESS, enabled.task(":consumer:generateDebugKoreMcp")?.outcome)
+        assertContains(listOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE), enabled.task(":consumer:generateKoreStart")?.outcome)
         val release = runner(fixture, "assembleRelease", homeProperty).buildAndFail()
         assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
         val generated = fixture.resolve("consumer/build/generated/kore")
@@ -190,7 +201,10 @@ class KorePluginTest {
         assertContains(debug, "package `com`.`ejemplo`.`android`")
         assertContains(debugStart, "package `com`.`ejemplo`.`android`")
         assertContains(debugStart, "startKoreBridge(")
-        val projectId = mcpProjectId(fixture, "com.ejemplo.config")
+        val releaseStart = generated.resolve("start/kotlin/com/ejemplo/android/KoreStart.kt").readText()
+        assertContains(releaseStart, "package `com`.`ejemplo`.`android`")
+        assertContains(debugStart, "`com`.`ejemplo`.`shared`.startKore(config)")
+        val projectId = "e71b271ed7e4189e400b15e5ea20ef46"
         val key = mcpProjectKey(token, projectId)
         assertContains(debug, """40731, "$projectId", "$key",""")
         assertFalse(token in debug)

@@ -4,6 +4,7 @@
   "type": "object",
   "required": ["basePackage", "koreVersion"],
   "properties": {
+    "name": { "type": "string", "description": "Nombre opcional para la identidad MCP del proyecto." },
     "basePackage": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
     "koreVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.+-]+)?$" },
     "targets": { "type": "array", "items": { "type": "string" } },

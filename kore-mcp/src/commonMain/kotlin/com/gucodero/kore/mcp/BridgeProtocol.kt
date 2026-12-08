@@ -117,9 +117,12 @@ internal suspend fun handleBridgeCall(
     }
 }
 
+internal class BridgeEventTimeout : IllegalStateException()
+
 // Los mensajes de excepciones y las respuestas remotas pueden contener datos sensibles.
 internal fun bridgeFailureReason(error: Throwable): String = when (error) {
     is BridgeHandshakeException -> error.reason
+    is BridgeEventTimeout -> "venció el plazo de envío de un evento de navegación"
     is TimeoutCancellationException -> "venció el plazo"
     else -> generateSequence(error) { it.cause }.take(5)
         .joinToString(" / ") { it::class.simpleName ?: "error" }

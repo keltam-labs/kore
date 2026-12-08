@@ -126,10 +126,10 @@ genera su propio nonce y envía `hello` con `project` y una prueba HMAC-SHA256 d
 sesión y la prueba de `cli|<nonceApp>|<nonceCli>`. Los nonces y las pruebas se representan
 en hexadecimal y las pruebas se comparan en tiempo constante.
 
-El plugin calcula `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
-La entrada es la ruta canónica del directorio de `rootProject`, un byte NUL y el `basePackage`
-de `kore.json`, codificados en UTF-8. En Windows la ruta usa `/` y se convierte a minúsculas.
-La CLI calcula el mismo valor con la raíz del `kore.json` que encuentra desde `--dir`.
+Gradle y la CLI calculan `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
+El identificador se calcula con el `basePackage` de `kore.json`, un byte NUL y el campo opcional
+`name` del mismo archivo, con una cadena vacía si falta. Dos clones del mismo proyecto comparten
+identidad aunque estén en directorios distintos. La entrada se codifica en UTF-8.
 Gradle y la CLI derivan la clave de 32 bytes con `HMAC-SHA256(token, "kore-mcp|" + projectId)`,
 usando el texto UTF-8 del token local. El plugin incrusta el ID y la clave derivada en el código
 de desarrollo. Para las pruebas del saludo se usan los bytes de la clave derivada.

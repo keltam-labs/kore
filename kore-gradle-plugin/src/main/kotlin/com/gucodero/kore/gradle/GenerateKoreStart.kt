@@ -42,7 +42,7 @@ abstract class GenerateKoreStart : DefaultTask() {
                 config()
                 modules(koreModules)
             }
-        """.trimIndent() else "${kotlinPackage(delegate)}.startKore(config)"
+        """.trimIndent() else "${kotlinPackage(delegate, "androidHost")}.startKore(config)"
         val start = if (!mcp.get()) koin else "$koin.also { startKoreBridge(it.koin) }"
         val expect = if (mcpExpect.get()) "internal expect fun startKoreBridge(koin: org.koin.core.Koin)" else ""
 

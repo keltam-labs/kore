@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,10 +26,7 @@ import (
 func testBridge(t *testing.T) *appBridge {
 	t.Helper()
 	root := t.TempDir()
-	projectID, err := bridgeProjectID(root, "com.ejemplo.app")
-	if err != nil {
-		t.Fatal(err)
-	}
+	projectID := bridgeProjectID("com.ejemplo.app", "")
 	return &appBridge{ctx: t.Context(), root: root, build: filepath.Join(root, "build", "kore"),
 		projectID: projectID, key: bridgeProjectKey(strings.Repeat("ab", 32), projectID), apps: make(map[string]*bridgeApp), timeout: time.Second,
 		log: func(message string) { t.Error(message) }}
@@ -349,8 +347,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		for _, tool := range tools.Tools {
 			if tool.Name == "kore_navigate" {
 				schema, _ := json.Marshal(tool.InputSchema)
-				return bytes.Contains(schema, []byte(`"const":"`+app.ID+`"`)) &&
-					bytes.Contains(schema, []byte(`"enum":["note"]`))
+				return bytes.Contains(schema, []byte(`"enum":["note"]`))
 			}
 		}
 		return false
@@ -393,6 +390,20 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if result := <-mcpReply; result == nil || result.IsError ||
 		!strings.Contains(result.Content[0].(*mcp.TextContent).Text, `"app":"`+other.ID+`"`) {
 		t.Fatal(result)
+	}
+
+	writeTestMessage(t, second, bridgeMessage{Type: "spec", Spec: json.RawMessage(`{"schemaVersion":1}`),
+		Tools: []bridgeTool{{Name: "kore_screen"}, {Name: "kore_history"}}})
+	awaitBridge(t, func() bool {
+		tool, _ := chosen.toolCatalog("kore_history")
+		return tool != nil
+	})
+	got, failed = callTestMCP(t, session, "kore_spec", map[string]any{"app": other.ID})
+	if !failed || !strings.Contains(got, `"code":"invalid_spec"`) {
+		t.Fatal(got)
+	}
+	if msg := <-rejections; !strings.Contains(msg, "spec inválido") {
+		t.Fatal(msg)
 	}
 
 	type outcome struct {
@@ -526,7 +537,7 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	}
 	for _, tool := range []string{"kore_dispatch", "kore_apps"} {
 		got, failed := callTestMCP(t, session, tool, nil)
-		if !failed || !strings.Contains(got, "puente no disponible: puerto ocupado") {
+		if !failed || !strings.Contains(got, "puente no disponible: reintentando el listener local") {
 			t.Fatalf("%s: %s", tool, got)
 		}
 	}
@@ -628,10 +639,9 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 
 func TestMCPDefaultPortRejectsAppFromAnotherProject(t *testing.T) {
 	bridge := testBridge(t)
-	other := testBridge(t) // Otro checkout con el mismo basePackage y token local.
-	if bridge.projectID == other.projectID {
-		t.Fatal("dos raíces distintas tienen el mismo projectId")
-	}
+	other := testBridge(t)
+	other.projectID = bridgeProjectID("com.ejemplo.app", "Otro")
+	other.key = bridgeProjectKey(strings.Repeat("ab", 32), other.projectID)
 	logs := make(chan string, 2)
 	bridge.log = func(message string) { logs <- message }
 	connect := testWebSocket(t, bridge, defaultMCPPort)
@@ -677,5 +687,173 @@ func TestMCPBridgeProof(t *testing.T) {
 	proof := bridgeProof(key, "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
 	if proof != "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541" {
 		t.Fatal("HMAC incompatible con el protocolo 3")
+	}
+}
+
+func TestMCPProjectID(t *testing.T) {
+	for name, want := range map[string]string{
+		"Notas": "e71b271ed7e4189e400b15e5ea20ef46",
+		"":      "adc0ad60dd43ed84d84ae8e1ea140565",
+	} {
+		if got := bridgeProjectID("com.ejemplo.config", name); got != want {
+			t.Errorf("projectId para %q = %s, esperado %s", name, got, want)
+		}
+	}
+}
+
+func TestMCPPublishedSchemas(t *testing.T) {
+	bridge := testBridge(t)
+	server := newKoreMCP(bridge, ":koreSpec")
+	session := connectTestMCP(t, server)
+	for count := range 3 {
+		t.Run(strconv.Itoa(count), func(t *testing.T) {
+			if count > 0 {
+				id := strconv.Itoa(count)
+				app := &bridgeApp{ID: id, spec: testSpec(t)}
+				for _, tool := range appTools {
+					raw := json.RawMessage(`{"type":"object","allOf":[{}]}`)
+					if tool.name == "kore_navigate" {
+						raw = json.RawMessage(`{"type":"object","properties":{"route` + id + `":{"type":"string"}},"required":["route` + id + `"]}`)
+					}
+					app.tools = append(app.tools, bridgeTool{Name: tool.name, InputSchema: raw})
+				}
+				app.tools = append(app.tools, bridgeTool{Name: "kore_spec", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)})
+				bridge.mu.Lock()
+				bridge.apps[id] = app
+				bridge.mu.Unlock()
+				bridge.changed()
+			}
+			result, err := session.ListTools(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Tools) != len(appTools)+4 {
+				t.Fatalf("herramientas publicadas: %d", len(result.Tools))
+			}
+			for _, tool := range result.Tools {
+				data, err := json.Marshal(tool.InputSchema)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var schema struct {
+					Type       string
+					Properties map[string]json.RawMessage
+					Required   []string
+				}
+				var root map[string]json.RawMessage
+				if err := json.Unmarshal(data, &root); err != nil {
+					t.Fatal(err)
+				}
+				for _, key := range []string{"oneOf", "allOf", "anyOf", "if", "then", "not"} {
+					if _, exists := root[key]; exists {
+						t.Errorf("%s contiene %s en la raíz", tool.Name, key)
+					}
+				}
+				if err := json.Unmarshal(data, &schema); err != nil || schema.Type != "object" {
+					t.Fatalf("%s: %s (%v)", tool.Name, data, err)
+				}
+				for _, appTool := range append(append([]mcpTool(nil), appTools...), mcpTool{name: "kore_spec"}) {
+					if appTool.name == tool.Name {
+						if schema.Properties["app"] == nil || slices.Contains(schema.Required, "app") != (count > 1 || appTool.mutates()) {
+							t.Errorf("%s: esquema incorrecto para app: %s", tool.Name, data)
+						}
+					}
+				}
+				if tool.Name == "kore_navigate" && count == 2 && (schema.Properties["route1"] == nil || schema.Properties["route2"] == nil) {
+					t.Errorf("faltan propiedades de la unión: %s", data)
+				}
+				if tool.Name == "kore_spec" && schema.Properties["refresh"] == nil {
+					t.Errorf("falta refresh: %s", data)
+				}
+			}
+			if count > 0 {
+				got, failed := callTestMCP(t, session, "kore_spec", map[string]any{"app": "1", "refresh": true})
+				if failed || !strings.Contains(got, "schemaVersion") {
+					t.Fatal(got)
+				}
+			}
+			if count == 2 {
+				got, failed := callTestMCP(t, session, "kore_navigate", map[string]any{"app": "1", "route2": "note"})
+				if !failed || !strings.Contains(got, "invalid_arguments") {
+					t.Fatal(got)
+				}
+			}
+		})
+	}
+}
+
+type failingMCPListener struct{ net.Listener }
+
+func (failingMCPListener) Accept() (net.Conn, error) {
+	return nil, errors.New("falló Accept")
+}
+
+func TestMCPRetriesAfterServeFailure(t *testing.T) {
+	bridge := testBridge(t)
+	server := &http.Server{Handler: bridge}
+	t.Cleanup(func() { server.Close() })
+	logged := make(chan string, 4)
+	bridge.log = func(message string) { logged <- message }
+	listener := func() *testPipeListener {
+		return &testPipeListener{connections: make(chan net.Conn), done: make(chan struct{})}
+	}
+	attempts := 0
+	retrying := make(chan bool, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		bridge.serveLocal(server, func() (net.Listener, error) {
+			attempts++
+			if attempts == 1 {
+				return failingMCPListener{Listener: listener()}, nil
+			}
+			retrying <- bridge.unavailable() != nil
+			return listener(), nil
+		}, time.Millisecond)
+	}()
+	select {
+	case unavailable := <-retrying:
+		if !unavailable {
+			t.Fatal("el puente figuraba disponible antes del segundo bind")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Serve falló y no se volvió a abrir el listener")
+	}
+	awaitBridge(t, func() bool { return bridge.unavailable() == nil })
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("el listener no terminó al cerrar el servidor")
+	}
+}
+
+func TestMCPSpecGradleCancellation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requiere un gradlew simulado con sh")
+	}
+	bridge := testBridge(t)
+	writeSpecGradle(t, bridge.root, `touch started; exec sleep 10`)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := loadProjectSpec(ctx, bridge.root, bridge.build, ":koreSpec")
+		done <- err
+	}()
+	awaitBridge(t, func() bool {
+		_, err := os.Stat(filepath.Join(bridge.root, "started"))
+		return err == nil
+	})
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Gradle sigue ejecutándose tras cancelar la llamada")
 	}
 }

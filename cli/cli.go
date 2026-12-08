@@ -102,6 +102,7 @@ func (o options) validate(count int, allowed ...string) error {
 }
 
 type config struct {
+	Name        string     `json:"name,omitempty"`
 	BasePackage string     `json:"basePackage"`
 	KoreVersion string     `json:"koreVersion"`
 	Targets     []string   `json:"targets"`

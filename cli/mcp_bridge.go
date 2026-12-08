@@ -117,20 +117,9 @@ type bridgeMessage struct {
 	Tools     []bridgeTool    `json:"tools,omitempty"`
 }
 
-func bridgeProjectID(root, basePackage string) (string, error) {
-	path, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", err
-	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	if runtime.GOOS == "windows" {
-		path = strings.ToLower(filepath.ToSlash(path))
-	}
-	digest := sha256.Sum256([]byte(path + "\x00" + basePackage))
-	return hex.EncodeToString(digest[:16]), nil
+func bridgeProjectID(basePackage, name string) string {
+	digest := sha256.Sum256([]byte(basePackage + "\x00" + name))
+	return hex.EncodeToString(digest[:16])
 }
 
 func bridgeProjectKey(token, projectID string) []byte {
@@ -188,7 +177,7 @@ type appBridge struct {
 
 func (b *appBridge) unavailable() error {
 	if b.bindFailed.Load() {
-		return errors.New("puente no disponible: puerto ocupado")
+		return errors.New("puente no disponible: reintentando el listener local")
 	}
 	return nil
 }
@@ -323,8 +312,8 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "spec":
 			if msg.Error == nil {
 				if _, err := readSpec(msg.Spec); err != nil {
+					msg.Error = &bridgeError{"invalid_spec", "spec inválido: " + err.Error()}
 					b.log("MCP: la app envió un spec inválido")
-					continue
 				}
 			}
 			app.mu.Lock()
