@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,7 +51,7 @@ func loadBridgeToken(dir string) (string, error) {
 		return "", err
 	}
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+	if err != nil || !info.IsDir() || !bridgePermissionsOK(info.Mode(), 0700, runtime.GOOS) {
 		return "", errors.New("el directorio del token MCP debe tener permisos 0700")
 	}
 	path := filepath.Join(dir, "token")
@@ -72,7 +73,7 @@ func loadBridgeToken(dir string) (string, error) {
 		}
 	}
 	info, err = os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+	if err != nil || !info.Mode().IsRegular() || !bridgePermissionsOK(info.Mode(), 0600, runtime.GOOS) {
 		return "", errors.New("el token MCP debe ser un archivo regular con permisos 0600")
 	}
 	data, err := os.ReadFile(path)
@@ -84,6 +85,10 @@ func loadBridgeToken(dir string) (string, error) {
 		return "", errors.New("el token MCP debe contener al menos 32 bytes en hexadecimal")
 	}
 	return token, nil
+}
+
+func bridgePermissionsOK(mode, want os.FileMode, goos string) bool {
+	return goos == "windows" || mode.Perm() == want
 }
 
 type bridgeError struct {
@@ -143,17 +148,25 @@ type bridgeApp struct {
 }
 
 type appBridge struct {
-	ctx     context.Context
-	token   string
-	root    string
-	build   string
-	timeout time.Duration
-	log     func(string)
-	mu      sync.Mutex
-	files   sync.Mutex
-	apps    map[string]*bridgeApp
-	changed func()
-	next    atomic.Uint64
+	ctx        context.Context
+	token      string
+	root       string
+	build      string
+	timeout    time.Duration
+	log        func(string)
+	mu         sync.Mutex
+	files      sync.Mutex
+	apps       map[string]*bridgeApp
+	changed    func()
+	next       atomic.Uint64
+	bindFailed atomic.Bool
+}
+
+func (b *appBridge) unavailable() error {
+	if b.bindFailed.Load() {
+		return errors.New("puente no disponible: puerto ocupado")
+	}
+	return nil
 }
 
 func (b *appBridge) selectApp(id string) (*bridgeApp, error) {
@@ -190,12 +203,14 @@ func (b *appBridge) listApps() []*bridgeApp {
 
 func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
+		b.log("MCP: handshake rechazado: ruta distinta de /")
 		http.NotFound(w, r)
 		return
 	}
 	// El cliente Web puede tener otro origen. La autenticación se hace antes de registrar la sesión.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
+		b.log("MCP: handshake rechazado: no se pudo negociar el upgrade WebSocket")
 		return
 	}
 	defer conn.CloseNow()
@@ -206,10 +221,12 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rand.Read(random[:])
 	nonce := hex.EncodeToString(random[:])
 	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "challenge", Protocol: bridgeProtocol, Nonce: nonce}); err != nil {
+		b.log("MCP: handshake rechazado: no se pudo enviar challenge")
 		return
 	}
 	var hello bridgeMessage
 	if err := wsjson.Read(ctx, conn, &hello); err != nil {
+		b.log("MCP: handshake rechazado: no se recibió un hello válido dentro del plazo")
 		return
 	}
 	var rejection *bridgeError
@@ -223,6 +240,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rejection = &bridgeError{"invalid_hello", "hello requiere name, platform y version"}
 	}
 	if rejection != nil {
+		b.log("MCP: handshake rechazado: " + rejection.Message)
 		_ = wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_error", Protocol: bridgeProtocol, Error: rejection})
 		return
 	}
@@ -232,6 +250,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		conn: conn, done: make(chan struct{}), pending: make(map[string]chan bridgeMessage),
 	}
 	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID, Proof: bridgeProof(b.token, "cli", hello.Nonce, nonce)}); err != nil {
+		b.log("MCP: handshake rechazado: no se pudo enviar hello_ok")
 		return
 	}
 	b.mu.Lock()

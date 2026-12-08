@@ -45,6 +45,12 @@ internal data class BridgeMessage(
     override fun toString(): String = "BridgeMessage(type=$type, id=$id)"
 }
 
+private class BridgeHandshakeException(val reason: String) : IllegalStateException(reason)
+
+private fun requireHandshake(condition: Boolean, reason: String) {
+    if (!condition) throw BridgeHandshakeException(reason)
+}
+
 internal suspend fun authenticateBridge(
     token: String,
     hello: BridgeMessage,
@@ -52,23 +58,34 @@ internal suspend fun authenticateBridge(
     send: suspend (BridgeMessage) -> Unit,
 ) {
     val challenge = receive()
-    check(challenge.type == "challenge" && challenge.protocol == BridgeProtocol)
-    val nonceCli = checkNotNull(challenge.nonce)
-    check(nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" })
+    requireHandshake(challenge.type == "challenge" && challenge.protocol == BridgeProtocol, "challenge incompatible")
+    val nonceCli = challenge.nonce.orEmpty()
+    requireHandshake(nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" }, "nonce de la CLI inválido")
     val nonceApp = CryptographyRandom.nextBytes(32).toHexString()
-    check(!nonceApp.equals(nonceCli, ignoreCase = true))
+    requireHandshake(!nonceApp.equals(nonceCli, ignoreCase = true), "nonce repetido")
     send(hello.copy(nonce = nonceApp, proof = bridgeProof(token, "app|$nonceCli|$nonceApp")))
 
     val response = receive()
-    check(response.type == "hello_ok" && response.protocol == BridgeProtocol && !response.id.isNullOrEmpty())
+    if (response.type == "hello_error") {
+        throw BridgeHandshakeException(when (response.error?.code) {
+            "unsupported_protocol" -> "la CLI rechazó la versión del protocolo"
+            "unauthorized" -> "la CLI rechazó la prueba de la app"
+            "invalid_hello" -> "la CLI rechazó los metadatos de la app"
+            else -> "la CLI rechazó hello"
+        })
+    }
+    requireHandshake(
+        response.type == "hello_ok" && response.protocol == BridgeProtocol && !response.id.isNullOrEmpty(),
+        "hello_ok inválido",
+    )
     val expected = bridgeProof(token, "cli|$nonceApp|$nonceCli")
-    val proof = checkNotNull(response.proof)
-    check(proof.length == expected.length)
+    val proof = response.proof.orEmpty()
+    requireHandshake(proof.length == expected.length, "prueba de la CLI inválida")
     var mismatch = 0
     for (i in expected.indices) {
         mismatch = mismatch or (expected[i].code xor proof[i].code)
     }
-    check(mismatch == 0)
+    requireHandshake(mismatch == 0, "prueba de la CLI inválida")
 }
 
 internal suspend fun bridgeProof(token: String, transcript: String): String =
@@ -98,17 +115,35 @@ internal suspend fun handleBridgeCall(
     }
 }
 
-internal suspend fun retryBridge(connect: suspend (connected: () -> Unit) -> Unit) {
+// Los mensajes de excepciones y las respuestas remotas pueden contener datos sensibles.
+internal fun bridgeFailureReason(error: Throwable): String = when (error) {
+    is BridgeHandshakeException -> error.reason
+    is TimeoutCancellationException -> "venció el plazo"
+    else -> generateSequence(error) { it.cause }.take(5)
+        .joinToString(" / ") { it::class.simpleName ?: "error" }
+}
+
+internal suspend fun retryBridge(
+    onFailure: (reason: String, count: Int) -> Unit = { _, _ -> },
+    stage: () -> String = { "" },
+    connect: suspend (connected: () -> Unit) -> Unit,
+) {
     var backoff = 250L
+    var previousFailure: Pair<String, String>? = null
+    var failures = 0
     while (true) {
-        try {
+        val reason = try {
             connect { backoff = 250L }
-        } catch (_: CancellationException) {
-            // El motor puede cancelar una sesión al fallar. El dueño del puente todavía puede reintentar.
+            "conexión cerrada"
+        } catch (error: Exception) {
+            // Una cancelación del motor permite reintentar. La del dueño del puente termina el bucle.
             currentCoroutineContext().ensureActive()
-        } catch (_: Exception) {
-            // El servidor es opcional. Sus errores no interrumpen la aplicación.
+            bridgeFailureReason(error)
         }
+        val failure = stage() to reason
+        failures = if (failure == previousFailure) failures + 1 else 1
+        previousFailure = failure
+        if (failures == 1 || failures % 10 == 0) onFailure(reason, failures)
         delay(backoff)
         backoff = (backoff * 2).coerceAtMost(8_000L)
     }

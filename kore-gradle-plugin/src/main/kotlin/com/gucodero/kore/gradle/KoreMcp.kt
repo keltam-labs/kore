@@ -26,6 +26,7 @@ import java.io.File
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import java.util.HexFormat
@@ -59,15 +60,20 @@ internal fun Project.mcpToken(): File {
     val directory = File(System.getProperty("user.home"), ".kore/mcp").toPath()
     val privateDirectory = PosixFilePermissions.fromString("rwx------")
     val privateFile = PosixFilePermissions.fromString("rw-------")
-    Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(privateDirectory))
+    val existingDirectory = generateSequence(directory) { it.parent }.first { Files.isDirectory(it, NOFOLLOW_LINKS) }
+    val posix = Files.getFileStore(existingDirectory).supportsFileAttributeView(PosixFileAttributeView::class.java)
+    if (posix) Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(privateDirectory))
+    else Files.createDirectories(directory)
     require(Files.isDirectory(directory, NOFOLLOW_LINKS) &&
-        Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS) == privateDirectory) {
+        (!posix || Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS) == privateDirectory)) {
         "El directorio del token MCP debe tener permisos 0700."
     }
     val token = directory.resolve("token")
     if (Files.notExists(token, NOFOLLOW_LINKS)) {
         val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
-        val temporary = Files.createTempFile(directory, ".token-", "", PosixFilePermissions.asFileAttribute(privateFile))
+        val temporary = if (posix) {
+            Files.createTempFile(directory, ".token-", "", PosixFilePermissions.asFileAttribute(privateFile))
+        } else Files.createTempFile(directory, ".token-", "")
         try {
             Files.writeString(temporary, HexFormat.of().formatHex(bytes) + "\n")
             try {
@@ -80,7 +86,7 @@ internal fun Project.mcpToken(): File {
         }
     }
     require(Files.isRegularFile(token, NOFOLLOW_LINKS) &&
-        Files.getPosixFilePermissions(token, NOFOLLOW_LINKS) == privateFile) {
+        (!posix || Files.getPosixFilePermissions(token, NOFOLLOW_LINKS) == privateFile)) {
         "El token MCP debe ser un archivo regular con permisos 0600."
     }
     return token.toFile()
@@ -177,6 +183,7 @@ internal fun Project.configureKmpMcp(packageName: String, version: String) {
         val suffix = target.name.replaceFirstChar { it.uppercaseChar() }
         val generated = registerMcpSource(suffix, appPackage, version, appHasJvm, actual = true, enabled = enabled)
         sources.kotlin.srcDir(generated.flatMap { it.outputDirectory })
+        tasks.named("prepareKotlinIdeaImport").configure { it.dependsOn(generated) }
     }
 }
 
@@ -203,24 +210,42 @@ abstract class GenerateKoreMcpManifest : DefaultTask() {
     }
 }
 
-internal fun Project.guardMcpDistribution() {
-    tasks.configureEach { task ->
-        if (isMcpDistributionTask(task.name)) {
-            // Falla al armar el grafo, antes de ejecutar cualquier tarea de empaquetado.
-            task.dependsOn(providers.provider<Any> {
-                throw GradleException("Kore (${path}): desactiva kore.mcp para empaquetar (${task.name}).")
-            })
+internal fun Project.guardMcpDistribution(blocked: (String) -> Boolean = ::isMcpDistributionTask) {
+    val start = gradle.startParameter
+    val currentDir = start.currentDir.toPath().toAbsolutePath().normalize()
+    val invocationPath = rootProject.allprojects
+        .filter { currentDir.startsWith(it.projectDir.toPath().toAbsolutePath().normalize()) }
+        .maxByOrNull { it.projectDir.toPath().nameCount }?.path ?: ":"
+    val prefix = invocationPath.trimEnd(':')
+    for (requested in start.taskNames) {
+        val name = requested.substringAfterLast(':')
+        if (!blocked(name)) continue
+        val applies = when {
+            requested.startsWith(':') -> requested == taskPath(name)
+            ':' in requested -> "$prefix:$requested" == taskPath(name)
+            else -> path == invocationPath || path.startsWith("$prefix:")
         }
+        if (applies) throw GradleException("Kore ($path): desactiva kore.mcp para empaquetar ($name).")
     }
 }
 
+private fun Project.taskPath(name: String): String = "${path.trimEnd(':')}:$name"
+
 private val desktopFormats = listOf("dmg", "msi", "exe", "deb", "rpm", "pkg", "distributionforcurrentos", "uberjarforcurrentos")
 
-/** Tareas que producen lo que se distribuye: Compose Desktop y los bundles de producción de Web. */
+private val jvmDistributions = setOf(
+    "distzip", "disttar", "installdist", "shadowjar", "shadowdistzip", "shadowdisttar", "installshadowdist",
+)
+
+/** Tareas de distribución de Desktop, Web, JVM, Android e iOS. */
 internal fun isMcpDistributionTask(name: String): Boolean {
     val task = name.lowercase()
     return (task.startsWith("package") && desktopFormats.any { task.endsWith(it) }) ||
         task.startsWith("createdistributable") || task.startsWith("createreleasedistributable") ||
         task.startsWith("proguardrelease") ||
-        task.endsWith("browserdistribution") || "browserproductionwebpack" in task
+        task.endsWith("browserdistribution") || "browserproductionwebpack" in task ||
+        task in jvmDistributions ||
+        task == "assemblerelease" || task == "bundlerelease" ||
+        (task.startsWith("package") && "release" in task) ||
+        task.startsWith("linkrelease")
 }

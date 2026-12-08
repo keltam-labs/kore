@@ -38,12 +38,23 @@ plugin de Kore al launcher y declara `kore { androidHost("com.ejemplo.app") }` c
 la app compartida. Llama al `startKore` generado en el `namespace` del launcher. Los proyectos
 nuevos generados por `kore init` ya traen ese enlace.
 
-En Desktop y Web, `kore.mcp=true` impide ejecutar las tareas de empaquetado, distribución y release.
+Con `kore.mcp` activo no se empaqueta release en ninguna plataforma. Gradle rechaza las tareas
+de distribución pedidas directamente. `build` y `assemble` siguen disponibles para desarrollo,
+y el driver puede quedar en las compilaciones comunes mientras la propiedad esté activa.
 Usa `-Pkore.mcp=false` para empaquetar. En Web, abre el servidor de desarrollo desde `localhost`
 o `127.0.0.1` para que el navegador habilite Web Crypto, y permite `ws://127.0.0.1:<puerto>` en `connect-src` si configuraste una política CSP.
-En el emulador Android el destino es `10.0.2.2`. Kore reconoce el emulador por el hardware
-`goldfish` o `ranchu` o el prefijo `generic` de `Build.FINGERPRINT`. Un dispositivo físico usa
-`127.0.0.1`, con el puerto redirigido mediante `adb reverse` si la CLI corre en la computadora.
+
+En Android el puente usa el motor CIO de Ktor e intenta primero `127.0.0.1:<puerto>`. Al arrancar y cada 5 s, `kore mcp`
+consulta `adb devices` y aplica `adb reverse tcp:<puerto> tcp:<puerto>` a cada dispositivo nuevo
+o reconectado que esté listo. Busca `adb` en `PATH`, luego en `ANDROID_HOME`,
+`ANDROID_SDK_ROOT` y el `sdk.dir` de `local.properties`. Los avisos van a stderr y el servidor
+MCP sigue disponible si falta `adb`. Para conectar un dispositivo físico, activa la depuración
+USB, conéctalo a la computadora y autoriza la conexión de depuración en el dispositivo.
+
+Solo en el emulador, si falla la apertura del WebSocket por loopback, el puente prueba
+`10.0.2.2`. Android 17 o posterior requiere el permiso de red local en tiempo de ejecución,
+`ACCESS_LOCAL_NETWORK`, para acceder a esa dirección. Por eso se prefiere loopback con
+`adb reverse`, que funciona sin ese permiso.
 
 ## Herramientas
 
@@ -62,7 +73,7 @@ En el emulador Android el destino es `10.0.2.2`. Kore reconoce el emulador por e
 Con una sola app, puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`.
 Las mutaciones siempre requieren el ID de sesión. Si la app se reconecta, vuelve a consultar
 `kore_screen` para obtener el nuevo ID. Para escoger la sesión del spec, usa la herramienta
-`kore_spec`. Con la app apagada, la herramienta y el recurso leen el mismo spec que `kore docs`.
+`kore_spec`. El recurso `kore://spec` siempre lee el spec del proyecto, igual que `kore docs`.
 
 `kore_find` y `kore_explain` consultan el proyecto aunque haya una app conectada. Leen
 `docs/kore/index.jsonl` si existe y, si falta, generan el índice en memoria desde el spec del
@@ -77,6 +88,8 @@ el catálogo y mantiene privado el contenido del spec.
 ## Archivos, puerto y credencial
 
 El servidor WebSocket escucha en `127.0.0.1`. El puerto fijo por defecto es **37941**.
+Si el puerto está ocupado, la CLI lo informa por stderr y reintenta abrirlo en segundo plano.
+Las herramientas de proyecto siguen disponibles.
 Puedes añadir este bloque a tu `kore.json` y volver a arrancar la CLI y compilar la app.
 
 ```json
@@ -96,8 +109,8 @@ capturado al conectar la app. Los fallos de Gradle se informan al cliente.
 Los eventos de navegación se agregan a `build/kore/observed.jsonl`. Ejecuta `kore docs --observed`
 para incorporarlos a los diagramas.
 
-La CLI y Gradle comparten `~/.kore/mcp/token`. El archivo tiene permisos `0600` y su directorio
-tiene permisos `0700`. El puente de debug lleva la credencial en código generado. Mantén privados
+La CLI y Gradle comparten `~/.kore/mcp/token`. En sistemas con permisos POSIX, el archivo tiene
+permisos `0600` y su directorio tiene permisos `0700`. El puente de debug lleva la credencial en código generado. Mantén privados
 los builds de desarrollo y sus archivos generados. En Android la variante release queda sin el puente,
 el token y el manifiesto de desarrollo. Si desarrollas dos proyectos al mismo tiempo, asigna un puerto
 distinto a cada uno.

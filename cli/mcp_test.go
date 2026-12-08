@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -209,6 +210,14 @@ func awaitBridge(t *testing.T, ready func() bool) {
 
 func TestMCPWebSocketBridge(t *testing.T) {
 	bridge := testBridge(t)
+	rejections := make(chan string, 4)
+	bridge.log = func(message string) {
+		select {
+		case rejections <- message:
+		default:
+			t.Error("log inesperado del puente")
+		}
+	}
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	connect := testWebSocket(t, bridge)
 	var previousChallenge, previousProof string
@@ -261,6 +270,16 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if replay.Error == nil || replay.Error.Code != "unauthorized" {
 		t.Fatal("se aceptó un hello de una sesión anterior")
 	}
+	for _, reason := range []string{"se requiere hello con protocol 2", "prueba MCP inválida", "prueba MCP inválida", "prueba MCP inválida"} {
+		select {
+		case message := <-rejections:
+			if message != "MCP: handshake rechazado: "+reason {
+				t.Error("el log del rechazo no coincide con el motivo esperado")
+			}
+		default:
+			t.Fatal("falta el log de un handshake rechazado")
+		}
+	}
 	if reply.Type != "hello_ok" {
 		t.Fatal("falló el hello")
 	}
@@ -303,6 +322,19 @@ func TestMCPWebSocketBridge(t *testing.T) {
 
 	second, other := connect(hello)
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 2 })
+	t.Run("recurso de proyecto con dos apps conectadas", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("requiere un gradlew simulado con sh")
+		}
+		writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
+		resource, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: specURI})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resource.Contents[0].Text; got != string(onDisk) {
+			t.Fatalf("se esperaba el spec del proyecto, llegó %s", got)
+		}
+	})
 	awaitBridge(t, func() bool {
 		tools, err = session.ListTools(t.Context(), nil)
 		if err != nil {
@@ -424,6 +456,101 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		if !failed || !strings.Contains(got, "app desconectada") || replacement.ID == other.ID {
 			t.Fatalf("%s: %s", name, got)
 		}
+	}
+}
+
+func TestMCPBridgePermissions(t *testing.T) {
+	for _, goos := range []string{"windows", "linux", "darwin"} {
+		for _, want := range []os.FileMode{0600, 0700} {
+			if !bridgePermissionsOK(want, want, goos) ||
+				bridgePermissionsOK(0777, want, goos) != (goos == "windows") {
+				t.Errorf("permisos %04o en %s", want, goos)
+			}
+		}
+	}
+}
+
+func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
+	bridge := testBridge(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	bridge.ctx = ctx
+	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	var listen func() (net.Listener, error)
+	var release func() error
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		t.Logf("sandbox sin bind local, simulando el puerto ocupado: %v", err)
+		released := make(chan struct{})
+		listen = func() (net.Listener, error) {
+			select {
+			case <-released:
+				return &testPipeListener{connections: make(chan net.Conn), done: make(chan struct{})}, nil
+			default:
+				return nil, syscall.EADDRINUSE
+			}
+		}
+		release = func() error { close(released); return nil }
+	case err != nil:
+		t.Fatal(err)
+	default:
+		defer occupied.Close()
+		address := occupied.Addr().String()
+		listen = func() (net.Listener, error) { return net.Listen("tcp4", address) }
+		release = occupied.Close
+	}
+	logged := make(chan string, 2)
+	bridge.log = func(message string) { logged <- message }
+	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
+
+	server := &http.Server{Handler: bridge}
+	defer server.Close()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		bridge.serveLocal(server, listen, time.Millisecond)
+	}()
+	select {
+	case message := <-logged:
+		if !strings.Contains(message, "se reintentará") {
+			t.Fatal(message)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no se registró el fallo del bind")
+	}
+	for _, tool := range []string{"kore_dispatch", "kore_apps"} {
+		got, failed := callTestMCP(t, session, tool, nil)
+		if !failed || !strings.Contains(got, "puente no disponible: puerto ocupado") {
+			t.Fatalf("%s: %s", tool, got)
+		}
+	}
+	index := filepath.Join(bridge.root, "docs", "kore")
+	if err := os.MkdirAll(index, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(index, "index.jsonl"), []byte(`{"id":"project","text":"proyecto disponible"}`+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	got, failed := callTestMCP(t, session, "kore_explain", map[string]any{"id": "project"})
+	if failed || !strings.Contains(got, "proyecto disponible") {
+		t.Fatal(got)
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	awaitBridge(t, func() bool { return !bridge.bindFailed.Load() })
+	got, failed = callTestMCP(t, session, "kore_screen", nil)
+	if !failed || !strings.Contains(got, "no hay una app conectada") {
+		t.Fatal(got)
+	}
+	cancel()
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("el listener no terminó al cerrar el servidor")
 	}
 }
 

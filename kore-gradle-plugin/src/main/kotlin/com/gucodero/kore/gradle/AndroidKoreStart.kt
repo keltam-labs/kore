@@ -9,6 +9,7 @@ import com.android.build.api.variant.Component
 import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -23,24 +24,41 @@ internal object AndroidKoreStart {
         kore: KoreExtension,
         artifactVersion: String,
     ) {
-        val hasJvm = project.objects.property(Boolean::class.java).convention(false)
-        project.gradle.projectsEvaluated {
-            // El módulo compartido puede terminar de configurar sus targets después del launcher.
-            if (kore.hostPackage != null) {
-                val sharedKotlin = project.parent?.extensions?.findByType(KotlinMultiplatformExtension::class.java)
-                hasJvm.set(sharedKotlin?.targets?.any {
-                    it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidTarget()
-                } == true)
-            }
-        }
         project.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
             val layer = kore.module(project.path).layer
             if (layer != null && layer != KoreLayer.App && kore.hostPackage == null) return@onVariants
             val kotlin = variant.sources.kotlin ?: throw GradleException(
                 "Kore (${project.path}): la app Android requiere el Kotlin integrado de AGP.",
             )
-            val generated = if (variant.debuggable && variant.buildType != "release" && project.mcpEnabled()) {
-                val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
+            val mcp = project.mcpEnabled()
+            val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
+            if (mcp && (!variant.debuggable || variant.buildType == "release")) {
+                project.guardMcpDistribution { task ->
+                    task.equals("assemble$suffix", ignoreCase = true) ||
+                        task.equals("bundle$suffix", ignoreCase = true) ||
+                        task.startsWith("package", ignoreCase = true) && task.contains(suffix, ignoreCase = true)
+                }
+            }
+            val generateSources = "generate${suffix}Sources"
+            val ideSources = project.tasks.matching { it.name == generateSources }
+            val generated = if (variant.debuggable && variant.buildType != "release" && mcp) {
+                val hasJvm = project.objects.property(Boolean::class.java).convention(false)
+                val compileClasspath = variant.compileConfiguration
+                project.gradle.projectsEvaluated {
+                    // Los targets del módulo compartido pueden configurarse después del launcher.
+                    val hostPackage = kore.hostPackage ?: return@projectsEvaluated
+                    val sharedModules = compileClasspath.allDependencies.withType(ProjectDependency::class.java)
+                        .mapNotNull { project.rootProject.findProject(it.path) }.distinct()
+                        .filter { it.extensions.findByType(KotlinMultiplatformExtension::class.java) != null }
+                    val shared = sharedModules.firstOrNull {
+                        val extension = it.extensions.findByType(KoreExtension::class.java)
+                        (extension?.packageName?.orNull?.trim()?.takeIf(String::isNotEmpty) ?: it.group.toString()) == hostPackage
+                    } ?: sharedModules.singleOrNull()
+                    val targets = shared?.extensions?.getByType(KotlinMultiplatformExtension::class.java)?.targets
+                    hasJvm.set(shared != null && targets?.any {
+                        it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidIfPresent(shared)
+                    } == true)
+                }
                 val appPackage = kore.packageName.map { it.trim() }.filter { it.isNotEmpty() }
                     .orElse(variant.namespace)
                 project.addMcpDependencies("${variant.name}Implementation", artifactVersion)
@@ -51,6 +69,7 @@ internal object AndroidKoreStart {
                     actual = false, enabled = true,
                 )
                 kotlin.addGeneratedSourceDirectory(bridge, GenerateKoreMcp::outputDirectory)
+                ideSources.configureEach { it.dependsOn(bridge) }
                 val manifest = project.tasks.register("generate${suffix}KoreMcpManifest", GenerateKoreMcpManifest::class.java) {
                     it.manifest.set(project.layout.buildDirectory.file("generated/kore/mcpManifest/${variant.name}/AndroidManifest.xml"))
                 }
@@ -66,8 +85,7 @@ internal object AndroidKoreStart {
             kotlin.addGeneratedSourceDirectory(generated, GenerateKoreStart::outputDirectory)
 
             // El IDE pide esta tarea al sincronizar las fuentes de la variante.
-            val generateSources = "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}Sources"
-            project.tasks.matching { it.name == generateSources }.configureEach { it.dependsOn(generated) }
+            ideSources.configureEach { it.dependsOn(generated) }
         }
     }
 }

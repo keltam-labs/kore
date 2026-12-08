@@ -19,7 +19,7 @@ kotlin {
             implementation("dev.whyoleg.cryptography:cryptography-random:0.6.0")
             // WebSockets forma parte de ktor-client-core.
         }
-        named("androidMain").dependencies { implementation(libs.ktor.client.okhttp) }
+        named("androidMain").dependencies { implementation(libs.ktor.client.cio) }
         matching { it.name == "iosMain" }.configureEach {
             dependencies { implementation(libs.ktor.client.darwin) }
         }

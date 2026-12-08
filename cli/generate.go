@@ -30,6 +30,13 @@ type model struct {
 	Web, MavenLocal, Example, Params, Result, MCPHost                   bool
 }
 
+func supportsMCPHost(version string) bool {
+	parts := strings.SplitN(version, ".", 3)
+	major := strings.TrimLeft(parts[0], "0")
+	minor := strings.TrimLeft(parts[1], "0")
+	return version == "0.0.0-local" || major != "" || len(minor) > 1 || minor >= "7"
+}
+
 func (g *generator) model(feature, layer, name string) model {
 	m := model{
 		config:  g.cfg,
@@ -101,8 +108,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
-	versionParts := strings.SplitN(m.KoreVersion, ".", 3)
-	m.MCPHost = strings.TrimLeft(versionParts[0], "0") != "" || strings.TrimLeft(versionParts[1], "0") != "6"
+	m.MCPHost = supportsMCPHost(m.KoreVersion)
 	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
 	if !m.MavenLocal {
 		g.render(".github/workflows/ci.yml", "ci", m)

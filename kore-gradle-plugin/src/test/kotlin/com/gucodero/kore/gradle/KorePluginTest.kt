@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Properties
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
@@ -156,9 +157,13 @@ class KorePluginTest {
         val home = fixture.resolve("test-home").apply { mkdir() }
         val token = "ab".repeat(32)
         val tokenDir = home.resolve(".kore/mcp")
-        Files.createDirectories(tokenDir.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
         val tokenFile = tokenDir.resolve("token")
-        Files.createFile(tokenFile.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) {
+            Files.createDirectories(tokenDir.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+            Files.createFile(tokenFile.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        } else {
+            tokenDir.mkdirs()
+        }
         tokenFile.writeText(token)
         val homeProperty = "-Duser.home=${home.absolutePath}"
         val disabled = runner(fixture, ":consumer:mcpClasspaths", ":consumer:generateKoreStart", homeProperty).build()
@@ -169,13 +174,16 @@ class KorePluginTest {
 
         fixture.resolve("local.properties").appendText("kore.mcp=true\n")
         val enabled = runner(
-            fixture, ":consumer:mcpClasspaths", ":consumer:generateDebugKoreStart",
-            ":consumer:generateDebugKoreMcp", ":consumer:generateKoreStart", homeProperty,
+            fixture, ":consumer:mcpClasspaths", ":consumer:generateDebugSources",
+            ":consumer:generateKoreStart", homeProperty,
         ).build()
         for (kind in listOf("Compile", "Runtime")) {
             assertContains(enabled.output, "debug$kind=[kore-driver, kore-mcp]")
             assertContains(enabled.output, "release$kind=[]")
         }
+        assertEquals(TaskOutcome.SUCCESS, enabled.task(":consumer:generateDebugKoreMcp")?.outcome)
+        val release = runner(fixture, "assembleRelease", homeProperty).buildAndFail()
+        assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
         val generated = fixture.resolve("consumer/build/generated/kore")
         val debug = generated.resolve("mcp/Debug/KoreMcpStart.kt").readText()
         val debugStart = generated.resolve("start/debug/kotlin/com/ejemplo/android/KoreStart.kt").readText()
@@ -202,6 +210,10 @@ class KorePluginTest {
                 id("com.google.devtools.ksp") version "$kspVersion"
                 id("com.gucodero.kore") version "$koreVersion"
             }
+            repositories {
+                google()
+                mavenCentral()
+            }
             kotlin {
                 jvm("desktop")
                 js { browser(); binaries.executable() }
@@ -212,23 +224,118 @@ class KorePluginTest {
             tasks.register("packageDmg")
             tasks.register("createDistributable")
             tasks.register("proguardReleaseJars")
+            tasks.register("distZip")
+            tasks.named("build") { dependsOn("jsBrowserDistribution") }
             tasks.register("desarrollo") { doLast { println("desarrollo") } }
             """,
+            withKoreBuild = true,
         )
         val home = fixture.resolve("test-home").apply { mkdir() }
         val homeProperty = "-Duser.home=${home.absolutePath}"
         for (name in listOf(
             "packageDmg", "createDistributable", "proguardReleaseJars",
-            "jsBrowserProductionWebpack", "jsBrowserDistribution", "wasmJsBrowserDistribution",
+            "jsBrowserProductionWebpack", "jsBrowserDistribution", "wasmJsBrowserDistribution", "distZip",
         )) {
-            val task = ":consumer:$name"
+            val task = if (name == "distZip") "consumer:$name" else ":consumer:$name"
             val result = runner(fixture, task, "-Pkore.mcp=true", homeProperty, "--dry-run").buildAndFail()
             assertContains(result.output, "desactiva kore.mcp para empaquetar ($name)")
         }
+        val build = runner(
+            fixture, ":consumer:build", "-Pkore.mcp=true", "-Pkore.ios=false", homeProperty, "--dry-run",
+        ).build()
+        assertContains(build.output, ":consumer:jsBrowserDistribution SKIPPED")
         val dev = runner(fixture, ":consumer:desarrollo", "-Pkore.mcp=true", homeProperty).build()
         assertEquals(TaskOutcome.SUCCESS, dev.task(":consumer:desarrollo")?.outcome)
         val disabled = runner(fixture, ":consumer:packageDmg", "-Pkore.mcp=false", "--dry-run").build()
         assertContains(disabled.output, ":consumer:packageDmg SKIPPED")
+    }
+
+    @Test
+    fun `build Web ejecuta la distribucion indirecta con MCP activo`() {
+        val fixture = androidFixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            kotlin {
+                jvm("desktop")
+                js { browser(); binaries.executable() }
+            }
+            kore { app(); packageName.set("com.ejemplo.web") }
+            tasks.named("build") { dependsOn("jsBrowserDistribution") }
+            """,
+            withKoreBuild = true,
+        )
+        fixture.resolve("consumer/src/commonMain/kotlin/Main.kt").apply {
+            parentFile.mkdirs()
+            writeText("fun main() = Unit")
+        }
+        val home = fixture.resolve("test-home").apply { mkdir() }
+        val result = runner(
+            fixture, ":consumer:build", "-Pkore.mcp=true", "-Pkore.ios=false", "-Duser.home=${home.absolutePath}",
+        ).build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:jsBrowserDistribution")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:build")?.outcome)
+    }
+
+    @Test
+    fun `el launcher encuentra el target JVM del modulo compartido hermano`() {
+        val fixture = androidFixture(
+            """
+            plugins {
+                id("com.android.application")
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            android {
+                ${androidSdkConfig("com.ejemplo.launcher", app = true)}
+            }
+            kore { androidHost("com.ejemplo.shared") }
+            dependencies { implementation(project(":shared")) }
+            """,
+            withKoreBuild = true,
+        )
+        // Como en kore init, el launcher y el módulo compartido ven las mismas clases de Kotlin.
+        fixture.resolve("build.gradle.kts").writeText(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion" apply false
+                id("com.android.application") version "$agpVersion" apply false
+            }
+            """.trimIndent(),
+        )
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":shared\")\n")
+        fixture.moduleScript(":shared").apply {
+            parentFile.mkdirs()
+            writeText(
+                """
+                plugins { id("org.jetbrains.kotlin.multiplatform") }
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+                group = "com.ejemplo.shared"
+                kotlin { jvm("desktop") }
+                """.trimIndent(),
+            )
+        }
+        val home = fixture.resolve("test-home").apply { mkdir() }
+        val args = arrayOf("-Pkore.mcp=true", "-Duser.home=${home.absolutePath}")
+        val result = runner(fixture, ":consumer:generateDebugKoreMcp", *args).build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateDebugKoreMcp")?.outcome)
+        val bridge = fixture.resolve("consumer/build/generated/kore/mcp/Debug/KoreMcpStart.kt").readText()
+        assertContains(bridge, "\", true)")
+        val release = runner(fixture, ":consumer:assembleRelease", *args).buildAndFail()
+        assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
     }
 
     @Test
@@ -265,8 +372,10 @@ class KorePluginTest {
             """,
         )
 
-        val result = runner(fixture, ":consumer:prepareKotlinIdeaImport").build()
+        val home = fixture.resolve("test-home").apply { mkdir() }
+        val result = runner(fixture, ":consumer:prepareKotlinIdeaImport", "-Pkore.mcp=true", "-Duser.home=${home.absolutePath}").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateJvmKoreMcp")?.outcome)
         assertTrue(result.tasks.none { it.path.substringAfterLast(':').startsWith("compile") })
         val generated = fixture.resolve("consumer/build/generated/kore/start/kotlin/com/ejemplo/sync/KoreStart.kt").readText()
         assertContains(generated, "package `com`.`ejemplo`.`sync`")

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -45,29 +46,49 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 	if project.MCP != nil && project.MCP.Port != nil {
 		port = *project.MCP.Port
 	}
-	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	logger := log.New(stderr, "", 0)
+	logMessage := func(message string) { logger.Println(message) }
 	build, task := projectSpecPaths(root, project)
 	bridge := &appBridge{
 		ctx: ctx, token: token, root: root, build: build, timeout: 35 * time.Second,
-		apps: make(map[string]*bridgeApp), log: func(message string) { fmt.Fprintln(stderr, message) },
+		apps: make(map[string]*bridgeApp), log: logMessage,
 	}
 	server := newKoreMCP(bridge, task)
 	httpServer := &http.Server{Handler: bridge, ReadHeaderTimeout: 5 * time.Second}
 	defer httpServer.Close()
-	go func() {
-		if err := httpServer.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-			bridge.log("MCP: terminó el listener local: " + err.Error())
-			cancel()
-		}
-	}()
-	bridge.log("MCP: WebSocket en " + listener.Addr().String())
+	go bridge.serveLocal(httpServer, func() (net.Listener, error) {
+		return net.Listen("tcp4", address)
+	}, 250*time.Millisecond)
+	go startADBReverse(ctx, root, port, logMessage)
 	return server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(os.Stdin), Writer: writerWithoutClose{stdout}})
+}
+
+func (b *appBridge) serveLocal(server *http.Server, listen func() (net.Listener, error), delay time.Duration) {
+	for b.ctx.Err() == nil {
+		listener, err := listen()
+		if err == nil {
+			b.bindFailed.Store(false)
+			b.log("MCP: WebSocket en " + listener.Addr().String())
+			if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+				b.log("MCP: terminó el listener local: " + err.Error())
+			}
+			return
+		}
+		if !b.bindFailed.Swap(true) {
+			b.log("MCP: no se pudo abrir el puente local, se reintentará: " + err.Error())
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-b.ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+			delay = min(2*delay, 8*time.Second)
+		}
+	}
 }
 
 type writerWithoutClose struct{ io.Writer }
@@ -220,6 +241,9 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	}
 	spec := func(id string, refresh bool) (json.RawMessage, error) {
 		if id != "" || len(bridge.listApps()) != 0 {
+			if err := bridge.unavailable(); err != nil {
+				return nil, err
+			}
 			app, err := bridge.selectApp(id)
 			if err != nil {
 				return nil, err
@@ -268,6 +292,9 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				}
 			}
 			add(tool, schema, func(ctx context.Context, args map[string]json.RawMessage) (any, error) {
+				if err := bridge.unavailable(); err != nil {
+					return nil, err
+				}
 				id, err := mcpString(args, "app")
 				if err != nil {
 					return nil, err
@@ -318,7 +345,12 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	}
 	bridge.changed()
 	add(mcpTool{name: "kore_apps", description: "Lista las sesiones de apps conectadas."}, nil,
-		func(context.Context, map[string]json.RawMessage) (any, error) { return bridge.listApps(), nil })
+		func(context.Context, map[string]json.RawMessage) (any, error) {
+			if err := bridge.unavailable(); err != nil {
+				return nil, err
+			}
+			return bridge.listApps(), nil
+		})
 	projectIndex := func(refresh bool) ([]docsEntry, error) {
 		path := filepath.Join(bridge.root, "docs", "kore", "index.jsonl")
 		file, err := statProjectFile(path)
@@ -401,7 +433,9 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	}
 	server.AddResource(&mcp.Resource{URI: specURI, Name: "Kore spec", MIMEType: "application/json"},
 		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			data, err := spec("", false)
+			cache.Lock()
+			defer cache.Unlock()
+			data, err := diskSpec(false)
 			if err != nil {
 				return nil, err
 			}

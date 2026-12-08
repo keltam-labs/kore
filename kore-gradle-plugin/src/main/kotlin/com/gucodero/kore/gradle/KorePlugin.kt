@@ -130,6 +130,7 @@ class KorePlugin : Plugin<Project> {
     ) {
         val plugins = pluginManager
         if (androidStart != null && kore.hostPackage != null) {
+            if (mcpEnabled()) guardMcpDistribution()
             androidStart.configure {
                 it.packageName.set(requireNotNull(applicationNamespace()))
                 it.delegatePackage.set(kore.hostPackage)
@@ -212,8 +213,8 @@ class KorePlugin : Plugin<Project> {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
+            if (mcp) guardMcpDistribution()
             if (androidStart == null && mcp) {
-                guardMcpDistribution()
                 val version = versions.getProperty("koreVersion")
                 val kmp = plugins.hasPlugin(KOTLIN_MULTIPLATFORM)
                 start.configure { it.mcp.set(true); it.mcpExpect.set(kmp) }
@@ -227,6 +228,7 @@ class KorePlugin : Plugin<Project> {
                     )
                     extensions.getByType(KotlinJvmProjectExtension::class.java).sourceSets.getByName("main")
                         .kotlin.srcDir(bridge.flatMap { it.outputDirectory })
+                    tasks.named("prepareKotlinIdeaImport").configure { it.dependsOn(bridge) }
                 }
             }
             if (androidStart != null) registerKoreSpecWithoutJvm()

@@ -28,6 +28,32 @@ import kotlin.test.assertTrue
 
 class KoreMcpTest {
     @Test
+    fun constructsPlatformBridgeClient() {
+        bridgeClient().close()
+    }
+
+    @Test
+    fun opensLoopbackBeforeTryingTheEmulatorFallback() = runTest {
+        val hosts = listOf("127.0.0.1", "10.0.2.2")
+        val attempts = mutableListOf<String>()
+        val loopback = openBridge(hosts) { host ->
+            attempts += host
+            host
+        }
+        assertEquals("127.0.0.1", loopback)
+        assertEquals(listOf("127.0.0.1"), attempts)
+
+        attempts.clear()
+        val fallback = openBridge(hosts) { host ->
+            attempts += host
+            if (host == "127.0.0.1") error("loopback no disponible")
+            host
+        }
+        assertEquals("10.0.2.2", fallback)
+        assertEquals(hosts, attempts)
+    }
+
+    @Test
     fun versionedHelloAndNavigationRoundTrip() {
         val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, nonce = "ab".repeat(32),
             name = "demo", platform = "desktop", version = "1")
@@ -146,6 +172,40 @@ class KoreMcpTest {
         advanceTimeBy(1_100)
         job.cancelAndJoin()
         assertEquals(listOf(0L, 250L, 750L, 1_000L), attempts)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun logsRepeatedFailuresSparinglyAndReportsChangesImmediately() = runTest {
+        val reported = mutableListOf<Triple<String, String, Int>>()
+        var stage = "apertura"
+        var attempts = 0
+        val job = launch {
+            retryBridge(
+                onFailure = { reason, count -> reported += Triple(stage, reason, count) },
+                stage = { stage },
+            ) { connected ->
+                attempts++
+                if (attempts <= 11) {
+                    connected()
+                    error("mensaje que no debe aparecer en el log")
+                }
+                stage = "autenticación"
+                when (attempts) {
+                    12 -> error("cambió la etapa")
+                    13 -> throw IllegalArgumentException("cambió el error")
+                    else -> awaitCancellation()
+                }
+            }
+        }
+        advanceTimeBy(5_000)
+        job.cancelAndJoin()
+        assertEquals(listOf(
+            Triple("apertura", "IllegalStateException", 1),
+            Triple("apertura", "IllegalStateException", 10),
+            Triple("autenticación", "IllegalStateException", 1),
+            Triple("autenticación", "IllegalArgumentException", 1),
+        ), reported)
     }
 
     @Test

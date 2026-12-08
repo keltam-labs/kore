@@ -194,7 +194,8 @@ El Kore spec añade `deepLink` como propiedad opcional de cada entrada en `scree
 patrón declarado y conserva `schemaVersion: 2`. El esquema y el generador de pantallas se
 actualizan juntos.
 
-El WebSocket app↔CLI usa el protocolo 2. Cada extremo genera un nonce aleatorio de 32 bytes.
+El WebSocket app↔CLI usa el protocolo 2. El puente usa el motor CIO de Ktor en Android y Desktop.
+Cada extremo genera un nonce aleatorio de 32 bytes.
 La CLI envía el suyo como `challenge`. La app responde con su nonce y prueba
 `HMAC-SHA256(token, "app|" + nonceCli + "|" + nonceApp)`. La CLI valida la prueba en tiempo
 constante, asigna un ID de sesión y devuelve su prueba
