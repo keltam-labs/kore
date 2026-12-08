@@ -11,6 +11,7 @@ import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.LlmClient
 import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.speech.DictationController
+import com.gucodero.kore.speech.DictationUpdate
 import com.gucodero.kore.speech.KoreSpeech
 import com.gucodero.kore.speech.SpeechAvailability
 import com.gucodero.kore.speech.SpeechError
@@ -69,7 +70,7 @@ public class AgentChatViewModel(
 
     private val recognizer = if (settings.voiceEnabled) speechRecognizer ?: KoreSpeech.recognizer() else null
     private val dictation = recognizer?.let { engine ->
-        DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = update@{ update ->
+        val onUpdate: (DictationUpdate) -> Unit = update@{ update ->
             if (dictationGeneration != captureGeneration) return@update
             val state = update.state
             setUiState {
@@ -85,7 +86,15 @@ public class AgentChatViewModel(
                     ),
                 )
             }
-        })
+        }
+        val finalTimeout = settings.voiceFinalTimeout
+        if (finalTimeout == null) {
+            DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate)
+        } else {
+            DictationController(
+                engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate, finalTimeout = finalTimeout,
+            )
+        }
     }
 
     private val voiceMode = recognizer?.let { engine ->

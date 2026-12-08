@@ -2,7 +2,6 @@ package com.gucodero.kore.speech
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -13,6 +12,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -23,7 +23,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param currentText devuelve el contenido actual del campo.
  * @param maxLength límite de caracteres del campo al añadir dictado. Lo tecleado se conserva aunque exceda el límite.
  * @param maxDuration tiempo máximo de una sesión, incluida la preparación.
- * @param finalTimeout espera del resultado final desde que se le pide al reconocedor.
+ * @param finalTimeout plazo para confirmar la parada o entregar el resultado. Por defecto depende de la cadencia.
+ * La primera señal [SpeechEvent.Transcribing] inicia un plazo completo para recibir el resultado.
  */
 public class DictationController(
     private val speechRecognizer: SpeechRecognizer,
@@ -33,7 +34,7 @@ public class DictationController(
     private val maxLength: Int = Int.MAX_VALUE,
     private val corrections: SpeechCorrections = SpeechCorrections.Identity,
     private val maxDuration: Duration = 5.minutes,
-    private val finalTimeout: Duration = 5.seconds,
+    private val finalTimeout: Duration = speechRecognizer.partialCadence.defaultFinalTimeout,
 ) {
 
     /** Cómo está el micrófono: el último estado que se avisó por [onUpdate]. */
@@ -70,6 +71,7 @@ public class DictationController(
         typedDuringDictation = false
         collecting = false
         val finalRequest = CompletableDeferred<Unit>()
+        val captureEnded = CompletableDeferred<Unit>()
         finalRequested = finalRequest
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -83,6 +85,7 @@ public class DictationController(
                             .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                             .takeWhile { event ->
                                 if (current != session) return@takeWhile false
+                                if (event == SpeechEvent.Transcribing) captureEnded.complete(Unit)
                                 if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
                                     finish(spoken = state.heard, error = event.error)
                                 } else {
@@ -94,11 +97,20 @@ public class DictationController(
                     }
                     if (collection.isActive) {
                         val timer = launch {
-                            if (withTimeoutOrNull(maxDuration) { finalRequest.await() } == null) {
+                            val closing = withTimeoutOrNull(maxDuration) {
+                                select<Unit> {
+                                    finalRequest.onAwait { }
+                                    captureEnded.onAwait { }
+                                }
+                            }
+                            if (closing == null) {
                                 expired = true
                                 requestFinal()
                             }
-                            delay(finalTimeout)
+                            // La primera confirmación de captura inicia un plazo completo para el final.
+                            if (withTimeoutOrNull(finalTimeout) { captureEnded.await() } != null) {
+                                delay(finalTimeout)
+                            }
                             finalTimedOut = true
                             collection.cancel()
                         }

@@ -26,6 +26,7 @@ import com.gucodero.kore.speech.FakeSpeechRecognizer
 import com.gucodero.kore.speech.SpeechAvailability
 import com.gucodero.kore.speech.SpeechError
 import com.gucodero.kore.speech.SpeechEvent
+import com.gucodero.kore.speech.SpeechPartialCadence
 import com.gucodero.kore.speech.SpeechRecognizer
 import com.gucodero.kore.speech.SpeechUnavailableReason
 import com.gucodero.kore.speech.VoiceModeController
@@ -57,6 +58,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AgentChatViewModelTest {
@@ -548,6 +550,60 @@ class AgentChatViewModelTest {
 
             assertFalse(uiState.voice.dictating)
             assertEquals("Borrador dictado", uiState.input)
+        }
+    }
+
+    @Test
+    fun givenChunkedDictation_whenFinalArrivesTwentySecondsAfterStop_thenUpdatesDraftWithoutError(): TestResult {
+        val speech = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        return withChat(ScriptedClient(), speech = speech) { clock ->
+            execUiIntent(UpdateInput("Borrador"))
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            clock.runCurrent()
+            speech.emit(SpeechEvent.Partial("dictado"))
+            clock.runCurrent()
+
+            execUiIntent(AgentChatUiIntent.StopDictation)
+            clock.runCurrent()
+            assertEquals(1, speech.stopCount)
+            speech.emit(SpeechEvent.Transcribing)
+            clock.runCurrent()
+            clock.advanceTimeBy(20_000)
+            clock.runCurrent()
+            assertTrue(uiState.voice.transcribing)
+
+            speech.emit(SpeechEvent.Final("dictado completo"))
+            clock.runCurrent()
+
+            assertEquals("Borrador dictado completo", uiState.input)
+            assertFalse(uiState.voice.dictating)
+            assertNull(uiState.voice.error)
+        }
+    }
+
+    @Test
+    fun givenConfiguredFinalTimeout_whenTranscribingRepeats_thenOnlyFirstSignalExtendsDictation(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        val config = AgentChatConfig(voiceFinalTimeout = 2.seconds)
+        return withChat(ScriptedClient(), config = config, speech = speech) { clock ->
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            clock.runCurrent()
+            execUiIntent(AgentChatUiIntent.StopDictation)
+            clock.runCurrent()
+
+            clock.advanceTimeBy(1_500)
+            speech.emit(SpeechEvent.Transcribing)
+            clock.runCurrent()
+            clock.advanceTimeBy(1_500)
+            speech.emit(SpeechEvent.Transcribing)
+            clock.runCurrent()
+            assertTrue(uiState.voice.transcribing)
+            assertNull(uiState.voice.error)
+
+            clock.advanceTimeBy(500)
+            clock.runCurrent()
+            assertFalse(uiState.voice.dictating)
+            assertEquals(SpeechError.FinalTimeout, uiState.voice.error)
         }
     }
 

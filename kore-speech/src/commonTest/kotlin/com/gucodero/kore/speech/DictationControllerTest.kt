@@ -478,6 +478,25 @@ class DictationControllerTest {
     }
 
     @Test
+    fun givenCapturaActiva_whenElMotorTranscribeSinPedirParar_thenIniciaLaEsperaDelFinal() = runTest {
+        val controller = controller(finalTimeout = 2.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+
+        advanceTimeBy(1_999)
+        runCurrent()
+        assertTrue(controller.state.isTranscribing)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(DictationState(), controller.state)
+        assertEquals(SpeechError.FinalTimeout, updates.last().error)
+        assertEquals(0, recognizer.stopCount)
+    }
+
+    @Test
     fun givenUnDictadoEnElTope_whenElFinalLlegaDuranteLaEspera_thenPublicaEseFinalUnaSolaVez() = runTest {
         val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
         controller.start(languageTag = "es")

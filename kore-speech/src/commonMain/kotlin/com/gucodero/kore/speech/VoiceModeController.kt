@@ -41,10 +41,7 @@ public class VoiceModeController(
     public var chunkedSilenceAllowance: Duration = 3.seconds,
 ) {
 
-    private val finalTimeout = finalTimeout ?: when (speechRecognizer.partialCadence) {
-        SpeechPartialCadence.Live -> 5.seconds
-        SpeechPartialCadence.Chunked -> 60.seconds
-    }
+    private val finalTimeout = finalTimeout ?: speechRecognizer.partialCadence.defaultFinalTimeout
 
     /** Cómo está el modo voz: el último estado que se avisó por [onUpdate]. */
     public var state: VoiceModeState = VoiceModeState()

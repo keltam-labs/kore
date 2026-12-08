@@ -19,7 +19,7 @@ public fun interface AgentChatApprovalPolicy {
 /**
  * Configuración opcional que la app puede registrar en Koin junto con su cliente del modelo.
  *
- * @property voiceFinalTimeout Plazo de parada y espera del resultado final del modo voz.
+ * @property voiceFinalTimeout Plazo de parada y espera del resultado final en dictado y modo voz.
  * Si es nulo, se usa el plazo del motor según su cadencia de parciales.
  */
 public data class AgentChatConfig(

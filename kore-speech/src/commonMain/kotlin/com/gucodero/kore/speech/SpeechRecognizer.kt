@@ -1,5 +1,7 @@
 package com.gucodero.kore.speech
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -47,3 +49,10 @@ public enum class SpeechPartialCadence {
     /** Actualizaciones por tramos que pueden tardar varios segundos. */
     Chunked,
 }
+
+/** Plazo por defecto para recibir la confirmación de parada o el resultado final. */
+internal val SpeechPartialCadence.defaultFinalTimeout: Duration
+    get() = when (this) {
+        SpeechPartialCadence.Live -> 5.seconds
+        SpeechPartialCadence.Chunked -> 60.seconds
+    }
