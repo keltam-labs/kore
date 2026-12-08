@@ -171,6 +171,7 @@ public class DictationController(
                         state = DictationState(isListening = true, isPreparing = true, isTranscribing = true, heard = state.heard),
                     ),
                 )
+            SpeechEvent.SpeechEnded -> Unit
             is SpeechEvent.Partial -> {
                 val spoken = corrections.correct(event.text)
                 update(

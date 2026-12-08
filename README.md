@@ -47,7 +47,7 @@ La documentación:
 | `com.gucodero.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
 | `com.gucodero.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
 | `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
-| `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. La fábrica base `KoreSpeech.recognizer()` informa que el reconocimiento está indisponible hasta que se configure un backend |
+| `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de dictado local para Android, iOS y Desktop |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
@@ -300,6 +300,11 @@ encuentre su instancia y que ningún nombre se repita.
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
 que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
 módulos de prueba está en [`fixtures/app/karma.config.d`](fixtures/app/karma.config.d/import-meta.js).
+
+### Voz en Web
+
+El navegador puede usar un servicio remoto para reconocer la voz. La app mantiene disponible la entrada de texto
+cuando el reconocimiento de voz no está disponible.
 
 ### Dictado local con Whisper
 

@@ -14,6 +14,9 @@ public interface SpeechRecognizer {
     /** Cambios de disponibilidad que la plataforma comunica espontáneamente. */
     public val availabilityChanges: Flow<SpeechAvailability> get() = emptyFlow()
 
+    /** Si es verdadero, el [SpeechEvent.Final] de cada sesión cierra la frase del usuario. */
+    public val endsWithUtterance: Boolean get() = false
+
     /** Frecuencia aproximada de los parciales. */
     public val partialCadence: SpeechPartialCadence get() = SpeechPartialCadence.Live
 

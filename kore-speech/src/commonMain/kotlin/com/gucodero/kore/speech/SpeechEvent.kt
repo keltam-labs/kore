@@ -14,6 +14,9 @@ public sealed interface SpeechEvent {
     /** La captura terminó y se está completando el resultado. */
     public data object Transcribing : SpeechEvent
 
+    /** El motor detectó el fin del habla durante la sesión. */
+    public data object SpeechEnded : SpeechEvent
+
     /** Transcripción provisional completa de esta sesión. */
     public data class Partial(val text: String) : SpeechEvent
 

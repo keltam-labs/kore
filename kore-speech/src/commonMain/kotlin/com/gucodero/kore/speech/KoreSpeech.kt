@@ -5,11 +5,13 @@ import kotlinx.coroutines.flow.flowOf
 
 /** Punto de entrada de la voz en Kore. */
 public object KoreSpeech {
-    /** Devuelve el reconocedor base, que informa indisponibilidad en todos los destinos. */
-    public fun recognizer(): SpeechRecognizer = UnavailableSpeechRecognizer
+    /** Devuelve el reconocedor del navegador en Web. Los demás destinos requieren un backend. */
+    public fun recognizer(): SpeechRecognizer = platformSpeechRecognizer()
 }
 
-private object UnavailableSpeechRecognizer : SpeechRecognizer {
+internal expect fun platformSpeechRecognizer(): SpeechRecognizer
+
+internal object UnavailableSpeechRecognizer : SpeechRecognizer {
     override val availability: SpeechAvailability.Unavailable =
         SpeechAvailability.Unavailable(SpeechUnavailableReason.BackendNotConfigured)
 

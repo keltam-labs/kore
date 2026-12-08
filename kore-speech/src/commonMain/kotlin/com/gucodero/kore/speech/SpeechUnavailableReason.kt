@@ -19,4 +19,7 @@ public enum class SpeechUnavailableReason {
 
     /** No hay una entrada de audio disponible. */
     NoMicrophone,
+
+    /** El navegador requiere un contexto seguro para acceder a la voz. */
+    InsecureContext,
 }
