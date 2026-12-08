@@ -138,7 +138,9 @@ public class KoreDriver(
                 put("intents", JsonArray(if (active.viewModel == null) emptyList() else intents(type).map { intent ->
                     buildJsonObject {
                         put("type", checkNotNull(intent.string("type")))
-                        intent.string("description")?.let { put("description", it) }
+                        val description = intent.string("description")
+                        (description?.takeUnless { it.isBlank() } ?: intent.obj("action")?.string("description")
+                            ?: description)?.let { put("description", it) }
                         intent.obj("inputSchema")?.let { put("inputSchema", it) }
                         put("navigatesTo", JsonArray(intent.obj("action")?.objects("navigatesTo").orEmpty()
                             .filter { it.string("type")?.let(::navigable) == true }))

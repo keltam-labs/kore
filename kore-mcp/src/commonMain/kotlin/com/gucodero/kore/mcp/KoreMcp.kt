@@ -2,8 +2,6 @@ package com.gucodero.kore.mcp
 
 import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.driver.KoreDriverException
-import com.gucodero.kore.driver.KoreDriverPolicy
-import com.gucodero.kore.navigation.KoreNavigation
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
@@ -38,7 +36,6 @@ internal fun HttpClientConfig<*>.configureBridge() {
 /** Punto de entrada del build de desarrollo. Comparte el ámbito de navegación de Koin. */
 public fun startKoreMcp(
     koin: Koin,
-    spec: () -> String,
     name: String,
     version: String,
     port: Int,
@@ -46,11 +43,7 @@ public fun startKoreMcp(
     hasJvm: Boolean,
 ): Job = CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
     val driver = try {
-        koin.getOrNull<KoreDriver>() ?: KoreDriver(
-            koin.getOrNull<KoreNavigation>() ?: KoreNavigation().also { koin.declare(it) },
-            spec(),
-            koin.getOrNull<KoreDriverPolicy>(),
-        )
+        koin.getOrNull<KoreDriver>() ?: return@launch
     } catch (_: Exception) {
         return@launch
     }
@@ -60,7 +53,7 @@ public fun startKoreMcp(
         return@launch
     }
     // Se conserva entre conexiones para no volver a publicar el búfer del router.
-    var seen = driver.historyJson()
+    var seen: List<JsonElement> = driver.historyJson().orEmpty()
     try {
         retryBridge { connected ->
             val session = withTimeout(5_000) { client.webSocketSession("ws://${bridgeHost()}:$port/") }
@@ -69,19 +62,19 @@ public fun startKoreMcp(
                     session.send(Frame.Text(bridgeJson.encodeToString(message)))
                 }
                 withTimeout(5_000) {
-                    send(BridgeMessage("hello", BridgeProtocol, token, name, bridgePlatform, version, hasJvm))
-                    val reply = session.incoming.receive() as? Frame.Text
-                    val response = reply?.let { bridgeJson.decodeFromString<BridgeMessage>(it.readText()) }
-                    check(response?.type == "hello_ok" && response.protocol == BridgeProtocol)
+                    authenticateBridge(
+                        token,
+                        BridgeMessage(type = "hello", protocol = BridgeProtocol, name = name,
+                            platform = bridgePlatform, version = version, hasJvm = hasJvm),
+                        receive = {
+                            val frame = session.incoming.receive() as Frame.Text
+                            bridgeJson.decodeFromString<BridgeMessage>(frame.readText())
+                        },
+                        send = ::send,
+                    )
                 }
                 connected()
-                val tools = driver.tools()
-                val specMessage = try {
-                    BridgeMessage(type = "spec", spec = driver.spec(), tools = tools)
-                } catch (error: KoreDriverException) {
-                    BridgeMessage(type = "spec", error = BridgeError(error.code, error.message.orEmpty()), tools = tools)
-                }
-                withTimeout(5_000) { send(specMessage) }
+                withTimeout(5_000) { send(driver.bridgeCatalog()) }
                 coroutineScope {
                     val calls = Semaphore(16)
                     val events = launch {
@@ -92,7 +85,7 @@ public fun startKoreMcp(
                         }
                         try {
                             history.collect {
-                                val snapshot = driver.historyJson()
+                                val snapshot = driver.historyJson() ?: return@collect
                                 for (event in newHistory(seen, snapshot)) {
                                     withTimeout(5_000) { send(BridgeMessage(type = "navigation", event = event)) }
                                     seen = (seen + event).takeLast(50)
@@ -137,8 +130,16 @@ public fun startKoreMcp(
     }
 }
 
-private suspend fun KoreDriver.historyJson(): List<JsonElement> =
-    (call("kore_history") as? JsonArray).orEmpty()
+internal suspend fun KoreDriver.historyJson(): JsonArray? = call("kore_history") as? JsonArray
+
+internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
+    val tools = tools()
+    return try {
+        BridgeMessage(type = "spec", spec = spec(), tools = tools)
+    } catch (error: KoreDriverException) {
+        BridgeMessage(type = "spec", error = BridgeError("forbidden", error.message.orEmpty()), tools = tools)
+    }
+}
 
 internal fun newHistory(previous: List<JsonElement>, current: List<JsonElement>): List<JsonElement> {
     val overlap = (minOf(previous.size, current.size) downTo 1).firstOrNull { count ->

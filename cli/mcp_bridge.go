@@ -2,8 +2,9 @@ package kore
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
-	"crypto/subtle"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -23,7 +24,7 @@ import (
 )
 
 const defaultMCPPort = 37941
-const bridgeProtocol = 1
+const bridgeProtocol = 2
 
 type mcpConfig struct {
 	Port   *int   `json:"port,omitempty"`
@@ -95,7 +96,8 @@ func (e bridgeError) Error() string { return e.Code + ": " + e.Message }
 type bridgeMessage struct {
 	Type      string          `json:"type,omitempty"`
 	Protocol  int             `json:"protocol,omitempty"`
-	Token     string          `json:"token,omitempty"`
+	Nonce     string          `json:"nonce,omitempty"`
+	Proof     string          `json:"proof,omitempty"`
 	Name      string          `json:"name,omitempty"`
 	Platform  string          `json:"platform,omitempty"`
 	Version   string          `json:"version,omitempty"`
@@ -107,6 +109,17 @@ type bridgeMessage struct {
 	Spec      json.RawMessage `json:"spec,omitempty"`
 	Event     json.RawMessage `json:"event,omitempty"`
 	Tools     []bridgeTool    `json:"tools,omitempty"`
+}
+
+func bridgeProof(token, role, first, second string) string {
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte(role + "|" + first + "|" + second))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func validBridgeNonce(nonce string) bool {
+	_, err := hex.DecodeString(nonce)
+	return len(nonce) == 64 && err == nil
 }
 
 type bridgeTool struct {
@@ -189,6 +202,12 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(16 << 20)
 	ctx, cancel := context.WithTimeout(b.ctx, 5*time.Second)
 	defer cancel()
+	var random [32]byte
+	rand.Read(random[:])
+	nonce := hex.EncodeToString(random[:])
+	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "challenge", Protocol: bridgeProtocol, Nonce: nonce}); err != nil {
+		return
+	}
 	var hello bridgeMessage
 	if err := wsjson.Read(ctx, conn, &hello); err != nil {
 		return
@@ -196,9 +215,10 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var rejection *bridgeError
 	switch {
 	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
-		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 1"}
-	case subtle.ConstantTimeCompare([]byte(hello.Token), []byte(b.token)) != 1:
-		rejection = &bridgeError{"unauthorized", "token MCP inválido"}
+		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 2"}
+	case !validBridgeNonce(hello.Nonce) || strings.EqualFold(hello.Nonce, nonce) ||
+		!hmac.Equal([]byte(hello.Proof), []byte(bridgeProof(b.token, "app", nonce, hello.Nonce))):
+		rejection = &bridgeError{"unauthorized", "prueba MCP inválida"}
 	case hello.Name == "" || hello.Platform == "" || hello.Version == "":
 		rejection = &bridgeError{"invalid_hello", "hello requiere name, platform y version"}
 	}
@@ -207,11 +227,11 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	app := &bridgeApp{
-		ID:   strconv.FormatUint(b.next.Add(1), 10),
+		ID:   "app-" + strconv.FormatUint(b.next.Add(1), 10),
 		Name: hello.Name, Platform: hello.Platform, Version: hello.Version,
 		conn: conn, done: make(chan struct{}), pending: make(map[string]chan bridgeMessage),
 	}
-	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID}); err != nil {
+	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID, Proof: bridgeProof(b.token, "cli", hello.Nonce, nonce)}); err != nil {
 		return
 	}
 	b.mu.Lock()
@@ -271,7 +291,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				b.changed()
 			}
 			if !hello.HasJVM && msg.Error == nil {
-				b.persist("kore-spec.json", msg.Spec)
+				b.persist("kore-spec-captured.json", msg.Spec)
 			}
 		case "navigation":
 			var event observedEvent
@@ -364,5 +384,5 @@ func (b *appBridge) writeEvent(name string, data json.RawMessage) error {
 	if err := root.Rename(tmp, path); err != nil {
 		return err
 	}
-	return root.WriteFile(filepath.Join(rel, "mcp-spec"), nil, 0600)
+	return nil
 }

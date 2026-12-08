@@ -194,6 +194,61 @@ class KorePluginTest {
     }
 
     @Test
+    fun `MCP bloquea distribuciones de Desktop y Web y permite tareas de desarrollo`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin {
+                jvm("desktop")
+                js { browser(); binaries.executable() }
+                wasmJs { browser(); binaries.executable() }
+            }
+            kore { app(); packageName.set("com.ejemplo.mcp") }
+            // Nombres de las tareas que instala Compose Desktop.
+            tasks.register("packageDmg")
+            tasks.register("createDistributable")
+            tasks.register("proguardReleaseJars")
+            tasks.register("desarrollo") { doLast { println("desarrollo") } }
+            """,
+        )
+        val home = fixture.resolve("test-home").apply { mkdir() }
+        val homeProperty = "-Duser.home=${home.absolutePath}"
+        for (name in listOf(
+            "packageDmg", "createDistributable", "proguardReleaseJars",
+            "jsBrowserProductionWebpack", "jsBrowserDistribution", "wasmJsBrowserDistribution",
+        )) {
+            val task = ":consumer:$name"
+            val result = runner(fixture, task, "-Pkore.mcp=true", homeProperty, "--dry-run").buildAndFail()
+            assertContains(result.output, "desactiva kore.mcp para empaquetar ($name)")
+        }
+        val dev = runner(fixture, ":consumer:desarrollo", "-Pkore.mcp=true", homeProperty).build()
+        assertEquals(TaskOutcome.SUCCESS, dev.task(":consumer:desarrollo")?.outcome)
+        val disabled = runner(fixture, ":consumer:packageDmg", "-Pkore.mcp=false", "--dry-run").build()
+        assertContains(disabled.output, ":consumer:packageDmg SKIPPED")
+    }
+
+    @Test
+    fun `koreSpec informa cuando la app carece de target JVM`() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.gucodero.kore") version "$koreVersion"
+            }
+            kotlin { js { browser() } }
+            kore { app(); packageName.set("com.ejemplo.web") }
+            """,
+        )
+        val result = runner(fixture, ":consumer:koreSpec", "-q").build()
+        assertContains(result.output, "kore-spec: sin-jvm")
+    }
+
+    @Test
     fun `la importacion KMP genera el arranque en el paquete configurado sin compilar`() {
         val fixture = fixture(
             """

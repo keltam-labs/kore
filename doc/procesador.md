@@ -114,6 +114,12 @@ Cada API debe encontrar su instancia y solo puede haber una por nombre y una por
 que llegan en varias pistas se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
 validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
 
+Con `kore.mcp=true`, el plugin pone `kore-driver` en el classpath del procesador de la app y
+de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados
+`@Serializable`. En el módulo app registra `KoreNavigation` y `KoreDriver` en Koin. El puente
+usa ese driver y el ámbito de navegación de la app. En un launcher Android separado, el
+arranque depurable obtiene el driver del Koin inicializado por el módulo compartido.
+
 ## Errores
 
 El procesador antepone `[Kore]`. Cuando hay un símbolo asociado, el mensaje apunta a ese símbolo.

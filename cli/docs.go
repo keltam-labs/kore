@@ -116,6 +116,8 @@ func readSpec(data []byte) (specDocument, error) {
 	return document, err
 }
 
+var errSpecWithoutJVM = errors.New("kore-spec: sin-jvm")
+
 func runSpecGradle(root, task string) (string, error) {
 	cmd := exec.Command(filepath.Join(root, "gradlew"), task, "-q", "--console=plain")
 	cmd.Dir = root
@@ -124,15 +126,23 @@ func runSpecGradle(root, task string) (string, error) {
 		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec o conecta la app depurable a kore mcp para exportarlo sin JVM", task, err, output)
 	}
 	var specPath string
+	withoutJVM := false
 	for line := range strings.SplitSeq(string(output), "\n") {
 		path, ok := strings.CutPrefix(strings.TrimSuffix(line, "\r"), "kore-spec: ")
 		if !ok {
 			continue
 		}
-		if !filepath.IsAbs(path) || specPath != "" {
+		if path == "sin-jvm" && specPath == "" && !withoutJVM {
+			withoutJVM = true
+			continue
+		}
+		if !filepath.IsAbs(path) || specPath != "" || withoutJVM {
 			return "", fmt.Errorf("./gradlew %s informó una ruta kore-spec inválida o ambigua: %q", task, path)
 		}
 		specPath = path
+	}
+	if withoutJVM {
+		return "", errSpecWithoutJVM
 	}
 	if specPath == "" {
 		return "", fmt.Errorf("./gradlew %s no informó la ruta del spec (kore-spec: <ruta absoluta>); usa --spec para indicar el archivo", task)
@@ -268,14 +278,15 @@ func projectSpecPaths(root string, project config) (build, task string) {
 }
 
 func projectSpecPath(root, build, task string) (string, error) {
-	// El puente escribe el mismo archivo, pero en proyectos sin JVM no hay tarea koreSpec.
-	captured := filepath.Join(build, "kore-spec.json")
-	if _, err := os.Stat(filepath.Join(build, "mcp-spec")); err == nil {
-		if _, err := os.Stat(captured); err == nil {
-			return captured, nil
-		}
+	path, err := runSpecGradle(root, task)
+	if !errors.Is(err, errSpecWithoutJVM) {
+		return path, err
 	}
-	return runSpecGradle(root, task)
+	captured := filepath.Join(build, "kore-spec-captured.json")
+	if _, statErr := os.Stat(captured); statErr != nil {
+		return "", fmt.Errorf("%w: conecta la app depurable a kore mcp para capturar el spec: %w", err, statErr)
+	}
+	return captured, nil
 }
 
 func docsPath(cwd, path string) string {

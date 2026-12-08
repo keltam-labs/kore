@@ -136,7 +136,9 @@ class KoreDriverDesktopTest {
         assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"$otherName"}""")))
         val toolsBefore = driver.tools()
         assertEquals(JsonPrimitive(true), panel["stateAvailable"])
-        assertEquals(JsonPrimitive("open"), panel.getValue("intents").jsonArray.single().jsonObject["type"])
+        val intent = panel.getValue("intents").jsonArray.single().jsonObject
+        assertEquals(JsonPrimitive("open"), intent["type"])
+        assertEquals(JsonPrimitive("Abre el panel protegido"), intent["description"])
 
         assertForbidden(driver.dispatch("secret", "{}", Panel).error)
         assertEquals("forbidden", errorCode(driver.call("kore_dispatch",

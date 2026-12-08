@@ -44,10 +44,11 @@ internal object AndroidKoreStart {
                 val appPackage = kore.packageName.map { it.trim() }.filter { it.isNotEmpty() }
                     .orElse(variant.namespace)
                 project.addMcpDependencies("${variant.name}Implementation", artifactVersion)
+                project.dependencies.add("${variant.name}Implementation", "com.gucodero.kore:kore-driver:$artifactVersion")
                 val bridge = project.registerMcpSource(
                     suffix, appPackage, artifactVersion,
                     hasJvm = hasJvm,
-                    actual = false, enabled = true, specPackage = kore.hostPackage,
+                    actual = false, enabled = true,
                 )
                 kotlin.addGeneratedSourceDirectory(bridge, GenerateKoreMcp::outputDirectory)
                 val manifest = project.tasks.register("generate${suffix}KoreMcpManifest", GenerateKoreMcpManifest::class.java) {

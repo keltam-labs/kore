@@ -114,9 +114,17 @@ internal fun Project.registerJvmKoreSpec(appPackage: String) {
 
 internal fun Project.registerMultiplatformKoreSpec(appPackage: String) {
     val target = extensions.getByType(KotlinMultiplatformExtension::class.java).targets
-        .filter { it.platformType == KotlinPlatformType.jvm }
+        .filter { it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidIfPresent(this) }
         .minWithOrNull(compareBy({ it.name != "desktop" }, { it.name }))
-    if (target != null) registerKoreSpec(appPackage, target)
+    if (target == null) registerKoreSpecWithoutJvm() else registerKoreSpec(appPackage, target)
+}
+
+internal fun Project.registerKoreSpecWithoutJvm() {
+    tasks.register("koreSpec") {
+        it.group = "documentation"
+        it.description = "Informa que la app carece de target JVM para exportar el Kore spec."
+        it.doLast { task -> task.logger.quiet("kore-spec: sin-jvm") }
+    }
 }
 
 private fun Project.registerKoreSpec(appPackage: String, target: KotlinTarget) {

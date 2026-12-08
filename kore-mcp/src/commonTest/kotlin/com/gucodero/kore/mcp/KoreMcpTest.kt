@@ -1,27 +1,39 @@
 package com.gucodero.kore.mcp
 
+import com.gucodero.kore.driver.KoreDriver
+import com.gucodero.kore.driver.KoreDriverPolicy
+import com.gucodero.kore.driver.KoreOperation
+import com.gucodero.kore.navigation.KoreNavigation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KoreMcpTest {
     @Test
     fun versionedHelloAndNavigationRoundTrip() {
-        val hello = BridgeMessage("hello", BridgeProtocol, "test-token", "demo", "desktop", "1")
+        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, nonce = "ab".repeat(32),
+            name = "demo", platform = "desktop", version = "1")
         val encoded = bridgeJson.encodeToString(hello)
-        assertTrue("\"protocol\":1" in encoded)
-        assertFalse("test-token" in hello.toString())
+        assertTrue("\"protocol\":2" in encoded)
+        assertFalse("\"token\"" in encoded)
         assertEquals(hello, bridgeJson.decodeFromString<BridgeMessage>(encoded))
 
         val event = bridgeJson.decodeFromString<BridgeMessage>(
@@ -29,6 +41,73 @@ class KoreMcpTest {
         )
         assertTrue(event.event is JsonObject)
         assertEquals(event, bridgeJson.decodeFromString<BridgeMessage>(bridgeJson.encodeToString(event)))
+    }
+
+    @Test
+    fun mutualHandshakeRejectsInvalidAndReplayedCliProofs() = runTest {
+        val token = "ab".repeat(32)
+        val nonceCli = "01".repeat(32)
+        val challenge = BridgeMessage(type = "challenge", protocol = BridgeProtocol, nonce = nonceCli)
+        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol)
+        assertEquals(
+            "faae2b61e7634548f44c185113a0116df65faab45f3796076393adadb369cd11",
+            bridgeProof(token, "app|$nonceCli|${"02".repeat(32)}"),
+        )
+
+        var previousReply: BridgeMessage? = null
+        var lastNonce = ""
+        suspend fun handshake(response: suspend (String) -> BridgeMessage) {
+            var sent: BridgeMessage? = null
+            authenticateBridge(token, hello, receive = {
+                val outgoing = sent
+                if (outgoing == null) challenge else response(checkNotNull(outgoing.nonce))
+            }, send = { outgoing ->
+                val nonce = checkNotNull(outgoing.nonce)
+                assertNotEquals(lastNonce, nonce)
+                lastNonce = nonce
+                assertEquals(bridgeProof(token, "app|$nonceCli|$nonce"), outgoing.proof)
+                assertFalse(token in bridgeJson.encodeToString(outgoing))
+                sent = outgoing
+            })
+        }
+
+        handshake { nonce ->
+            BridgeMessage(type = "hello_ok", protocol = BridgeProtocol, id = "app-1",
+                proof = bridgeProof(token, "cli|$nonce|$nonceCli")).also { previousReply = it }
+        }
+        assertFailsWith<IllegalStateException> {
+            handshake { checkNotNull(previousReply).copy(proof = "00".repeat(32)) }
+        }
+        assertFailsWith<IllegalStateException> {
+            // La CLI repite el challenge y su respuesta anterior, pero la app genera otro nonce.
+            handshake { checkNotNull(previousReply) }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {
+        val driver = KoreDriver(
+            KoreNavigation(),
+            """{"schemaVersion":2,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
+            KoreDriverPolicy { it != KoreOperation.History && it != KoreOperation.Spec },
+        )
+        assertNull(driver.historyJson())
+        val catalog = driver.bridgeCatalog()
+        assertNull(catalog.spec)
+        assertEquals("forbidden", catalog.error?.code)
+        val tools = checkNotNull(catalog.tools).map { it.name }
+        assertTrue("kore_screen" in tools)
+        assertFalse("kore_history" in tools)
+        assertFalse("kore_spec" in tools)
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val reply = handleBridgeCall(BridgeMessage(id = "1", name = "kore_screen"), driver::call)
+            assertNull(reply.error)
+            assertEquals("""{"screens":[]}""", reply.result.toString())
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

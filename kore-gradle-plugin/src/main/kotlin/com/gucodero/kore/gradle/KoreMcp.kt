@@ -94,7 +94,6 @@ abstract class GenerateKoreMcp : DefaultTask() {
     @get:Input abstract val port: Property<Int>
     @get:Input abstract val hasJvm: Property<Boolean>
     @get:Input abstract val actual: Property<Boolean>
-    @get:Input @get:Optional abstract val specPackage: Property<String>
     @get:InputFile
     @get:Optional
     @get:PathSensitive(PathSensitivity.NONE)
@@ -112,11 +111,10 @@ abstract class GenerateKoreMcp : DefaultTask() {
             require(token.length >= 64 && token.length % 2 == 0 && token.all { it in "0123456789abcdefABCDEF" }) {
                 "El token MCP debe contener al menos 32 bytes en hexadecimal."
             }
-            val spec = specPackage.orNull?.let { "${kotlinPackage(it)}.koreSpecToJson()" } ?: "koreSpecToJson()"
             val name = kotlinString(appName.get())
             val version = kotlinString(appVersion.get())
             """
-            com.gucodero.kore.mcp.startKoreMcp(koin, { $spec }, $name, $version, ${port.get()}, "$token", ${hasJvm.get()})
+            com.gucodero.kore.mcp.startKoreMcp(koin, $name, $version, ${port.get()}, "$token", ${hasJvm.get()})
             Unit
             """.trimIndent()
         }
@@ -143,7 +141,6 @@ internal fun Project.registerMcpSource(
     hasJvm: Provider<Boolean>,
     actual: Boolean,
     enabled: Boolean,
-    specPackage: String? = null,
 ): TaskProvider<GenerateKoreMcp> {
     val token = if (enabled) mcpToken() else null
     val port = if (enabled) mcpPort() else 37941
@@ -157,16 +154,13 @@ internal fun Project.registerMcpSource(
         it.port.set(port)
         it.hasJvm.set(hasJvm)
         it.actual.set(actual)
-        it.specPackage.set(specPackage)
         it.tokenFile.fileValue(token)
         it.outputDirectory.set(output)
     }
 }
 
 internal fun Project.addMcpDependencies(configuration: String, version: String) {
-    for (artifact in listOf("kore-driver", "kore-mcp")) {
-        dependencies.add(configuration, "com.gucodero.kore:$artifact:$version")
-    }
+    dependencies.add(configuration, "com.gucodero.kore:kore-mcp:$version")
 }
 
 internal fun Project.configureKmpMcp(packageName: String, version: String) {
@@ -186,7 +180,7 @@ internal fun Project.configureKmpMcp(packageName: String, version: String) {
     }
 }
 
-private fun org.jetbrains.kotlin.gradle.plugin.KotlinTarget.isMultiplatformAndroidIfPresent(project: Project) =
+internal fun org.jetbrains.kotlin.gradle.plugin.KotlinTarget.isMultiplatformAndroidIfPresent(project: Project) =
     platformType == KotlinPlatformType.androidJvm ||
         (project.pluginManager.hasPlugin("com.android.kotlin.multiplatform.library") && isMultiplatformAndroidTarget())
 
@@ -207,4 +201,26 @@ abstract class GenerateKoreMcpManifest : DefaultTask() {
             """.trimIndent(),
         )
     }
+}
+
+internal fun Project.guardMcpDistribution() {
+    tasks.configureEach { task ->
+        if (isMcpDistributionTask(task.name)) {
+            // Falla al armar el grafo, antes de ejecutar cualquier tarea de empaquetado.
+            task.dependsOn(providers.provider<Any> {
+                throw GradleException("Kore (${path}): desactiva kore.mcp para empaquetar (${task.name}).")
+            })
+        }
+    }
+}
+
+private val desktopFormats = listOf("dmg", "msi", "exe", "deb", "rpm", "pkg", "distributionforcurrentos", "uberjarforcurrentos")
+
+/** Tareas que producen lo que se distribuye: Compose Desktop y los bundles de producción de Web. */
+internal fun isMcpDistributionTask(name: String): Boolean {
+    val task = name.lowercase()
+    return (task.startsWith("package") && desktopFormats.any { task.endsWith(it) }) ||
+        task.startsWith("createdistributable") || task.startsWith("createreleasedistributable") ||
+        task.startsWith("proguardrelease") ||
+        task.endsWith("browserdistribution") || "browserproductionwebpack" in task
 }

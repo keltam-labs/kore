@@ -14,6 +14,9 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.client.core)
+            implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
+            implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
+            implementation("dev.whyoleg.cryptography:cryptography-random:0.6.0")
             // WebSockets forma parte de ktor-client-core.
         }
         named("androidMain").dependencies { implementation(libs.ktor.client.okhttp) }

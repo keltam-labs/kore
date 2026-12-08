@@ -1,6 +1,10 @@
 package com.gucodero.kore.mcp
 
 import com.gucodero.kore.driver.KoreTool
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.algorithms.HMAC
+import dev.whyoleg.cryptography.algorithms.SHA256
+import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -14,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-internal const val BridgeProtocol = 1
+internal const val BridgeProtocol = 2
 internal val bridgeJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -24,7 +28,8 @@ internal data class BridgeError(val code: String, val message: String)
 internal data class BridgeMessage(
     val type: String? = null,
     val protocol: Int? = null,
-    val token: String? = null,
+    val nonce: String? = null,
+    val proof: String? = null,
     val name: String? = null,
     val platform: String? = null,
     val version: String? = null,
@@ -37,9 +42,39 @@ internal data class BridgeMessage(
     val event: JsonElement? = null,
     val tools: List<KoreTool>? = null,
 ) {
-    // El hello contiene una credencial. La representación de depuración omite el contenido.
     override fun toString(): String = "BridgeMessage(type=$type, id=$id)"
 }
+
+internal suspend fun authenticateBridge(
+    token: String,
+    hello: BridgeMessage,
+    receive: suspend () -> BridgeMessage,
+    send: suspend (BridgeMessage) -> Unit,
+) {
+    val challenge = receive()
+    check(challenge.type == "challenge" && challenge.protocol == BridgeProtocol)
+    val nonceCli = checkNotNull(challenge.nonce)
+    check(nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" })
+    val nonceApp = CryptographyRandom.nextBytes(32).toHexString()
+    check(!nonceApp.equals(nonceCli, ignoreCase = true))
+    send(hello.copy(nonce = nonceApp, proof = bridgeProof(token, "app|$nonceCli|$nonceApp")))
+
+    val response = receive()
+    check(response.type == "hello_ok" && response.protocol == BridgeProtocol && !response.id.isNullOrEmpty())
+    val expected = bridgeProof(token, "cli|$nonceApp|$nonceCli")
+    val proof = checkNotNull(response.proof)
+    check(proof.length == expected.length)
+    var mismatch = 0
+    for (i in expected.indices) {
+        mismatch = mismatch or (expected[i].code xor proof[i].code)
+    }
+    check(mismatch == 0)
+}
+
+internal suspend fun bridgeProof(token: String, transcript: String): String =
+    CryptographyProvider.Default.get(HMAC).keyDecoder(SHA256)
+        .decodeFromByteArray(HMAC.Key.Format.RAW, token.encodeToByteArray())
+        .signatureGenerator().generateSignature(transcript.encodeToByteArray()).toHexString()
 
 internal suspend fun handleBridgeCall(
     request: BridgeMessage,

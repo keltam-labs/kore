@@ -38,8 +38,9 @@ plugin de Kore al launcher y declara `kore { androidHost("com.ejemplo.app") }` c
 la app compartida. Llama al `startKore` generado en el `namespace` del launcher. Los proyectos
 nuevos generados por `kore init` ya traen ese enlace.
 
-En Desktop y Web, deja desactivada la opción al publicar. En Web carga el build desde el servidor HTTP
-local de desarrollo y permite `ws://127.0.0.1:<puerto>` en `connect-src` si configuraste una política CSP.
+En Desktop y Web, `kore.mcp=true` impide ejecutar las tareas de empaquetado, distribución y release.
+Usa `-Pkore.mcp=false` para empaquetar. En Web, abre el servidor de desarrollo desde `localhost`
+o `127.0.0.1` para que el navegador habilite Web Crypto, y permite `ws://127.0.0.1:<puerto>` en `connect-src` si configuraste una política CSP.
 En el emulador Android el destino es `10.0.2.2`. Kore reconoce el emulador por el hardware
 `goldfish` o `ranchu` o el prefijo `generic` de `Build.FINGERPRINT`. Un dispositivo físico usa
 `127.0.0.1`, con el puerto redirigido mediante `adb reverse` si la CLI corre en la computadora.
@@ -49,20 +50,29 @@ En el emulador Android el destino es `10.0.2.2`. Kore reconoce el emulador por e
 | Herramienta | Argumentos y operación |
 |---|---|
 | `kore_apps` | Lista sesiones con `id`, `name`, `platform` y `version`. |
-| `kore_screen` | Consulta pantallas activas, introspección de estado e intents por host. |
-| `kore_dispatch` | Recibe `type`, `json`, `screen` y, opcionalmente, `host`. Toma `screen` de `kore_screen`. |
-| `kore_navigate` | Recibe `type` y `json`. Abre un destino por su nombre serial y pasa por los guards. |
-| `kore_back` | Retrocede en el `host` indicado o en el principal. |
+| `kore_screen` | Devuelve `app`, las pantallas activas, su estado disponible y los intents por host. |
+| `kore_dispatch` | Recibe `app`, `type`, `json`, `screen` y, opcionalmente, `host`. Toma `app` y `screen` de `kore_screen`. |
+| `kore_navigate` | Recibe `app`, `type` y `json`. Abre un destino por su nombre serial y pasa por los guards. |
+| `kore_back` | Recibe `app` y retrocede en el `host` indicado o en el principal. |
 | `kore_history` | Consulta el historial reciente visible a través del driver. |
-| `kore_spec` | Lee el spec de la app o el del proyecto. También existe el recurso `kore://spec`. |
-| `kore_find` | Busca `query` en el índice de documentación. |
+| `kore_spec` | Lee el spec de la app o el del proyecto. Para recargar el spec del proyecto, usa `refresh: true` con la app apagada. También existe el recurso `kore://spec`. |
+| `kore_find` | Busca `query` en el índice del proyecto. Acepta `refresh: true`. |
 | `kore_explain` | Lee la entrada del índice con el `id` indicado. |
 
-Con una sola app, puedes omitir `app`. Si hay varias, pasa el `id` de la sesión como `app` en
-las herramientas del driver y en `kore_spec`. Para escoger la sesión del spec usa la herramienta.
-Con la app apagada, `kore_spec` y el recurso leen el mismo archivo que `kore docs`.
-Las búsquedas usan `docs/kore/index.jsonl` si existe y generan el índice en memoria cuando falta.
+Con una sola app, puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`.
+Las mutaciones siempre requieren el ID de sesión. Si la app se reconecta, vuelve a consultar
+`kore_screen` para obtener el nuevo ID. Para escoger la sesión del spec, usa la herramienta
+`kore_spec`. Con la app apagada, la herramienta y el recurso leen el mismo spec que `kore docs`.
+
+`kore_find` y `kore_explain` consultan el proyecto aunque haya una app conectada. Leen
+`docs/kore/index.jsonl` si existe y, si falta, generan el índice en memoria desde el spec del
+proyecto. La CLI reutiliza el spec y el índice mientras sus archivos conserven la misma fecha
+de modificación. Usa `refresh: true` tras cambiar los targets o las fuentes que generan el spec.
+
 Las operaciones de la app respetan sus guards, las exclusiones del driver y `KoreDriverPolicy`.
+Si el catálogo de la sesión omite una herramienta, la CLI devuelve `forbidden`. Denegar el
+historial desactiva la captura de navegaciones de la app. Denegar el spec permite publicar
+el catálogo y mantiene privado el contenido del spec.
 
 ## Archivos, puerto y credencial
 
@@ -80,7 +90,9 @@ Puedes añadir este bloque a tu `kore.json` y volver a arrancar la CLI y compila
 
 `mcp.module` identifica el módulo que genera el spec, relativo a la raíz. Omítelo en proyectos de
 `kore init` o con la app en la raíz. El mismo directorio se usa en `kore docs --observed`.
-Si la app carece de target JVM, la CLI guarda el spec recibido en `build/kore/kore-spec.json` de ese módulo.
+Para el spec del proyecto, la CLI ejecuta `koreSpec` en Gradle. Si la tarea emite
+`kore-spec: sin-jvm`, lee `build/kore/kore-spec-captured.json` del módulo, que contiene el spec
+capturado al conectar la app. Los fallos de Gradle se informan al cliente.
 Los eventos de navegación se agregan a `build/kore/observed.jsonl`. Ejecuta `kore docs --observed`
 para incorporarlos a los diagramas.
 
@@ -92,20 +104,27 @@ distinto a cada uno.
 
 ## Protocolo del puente
 
-La app abre el WebSocket en `/` y envía `hello`. La CLI confirma la versión y devuelve un ID de
-sesión. Al rechazar el saludo, responde con `hello_error`, el objeto `error` y cierra la conexión.
+La app abre el WebSocket en `/`. La CLI envía un `challenge` con un nonce aleatorio. La app
+genera su propio nonce y envía `hello` con una prueba HMAC-SHA256 de
+`app|<nonceCli>|<nonceApp>`. La CLI verifica esa prueba y responde `hello_ok` con el ID de
+sesión y la prueba de `cli|<nonceApp>|<nonceCli>`. Cada extremo usa el texto UTF-8 del token
+local como clave y representa los 32 bytes del nonce y del HMAC en hexadecimal. Las pruebas se
+comparan en tiempo constante. El token permanece en los extremos.
 
 ```json
-{"type":"hello","protocol":1,"token":"<token local>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
-{"type":"hello_ok","protocol":1,"id":"1"}
-{"type":"hello_error","protocol":1,"error":{"code":"unsupported_protocol","message":"se requiere hello con protocol 1"}}
+{"type":"challenge","protocol":2,"nonce":"<nonceCli>"}
+{"type":"hello","protocol":2,"nonce":"<nonceApp>","proof":"<HMAC de app|nonceCli|nonceApp>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
+{"type":"hello_ok","protocol":2,"id":"app-1","proof":"<HMAC de cli|nonceApp|nonceCli>"}
 ```
 
-Tras el saludo, la app envía un evento `spec` con el spec v2 y las herramientas publicadas por el
-driver. Por ejemplo, una app sin módulos declarados puede publicar este spec.
+Si la CLI rechaza el saludo, envía `hello_error` y cierra la conexión. Si la app rechaza la
+prueba de la CLI, cierra la conexión y reintenta con espera. Tras verificar la prueba,
+la app puede publicar el catálogo, enviar eventos y atender llamadas.
 
 ```json
+{"type":"hello_error","protocol":2,"error":{"code":"unauthorized","message":"prueba MCP inválida"}}
 {"type":"spec","spec":{"schemaVersion":2,"modules":[]},"tools":[]}
+{"type":"spec","error":{"code":"forbidden","message":"Operación denegada por la política del driver"},"tools":[]}
 ```
 
 Cada llamada contiene un ID que la app devuelve en su respuesta. El plazo de ejecución

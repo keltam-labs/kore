@@ -204,21 +204,20 @@ class KorePlugin : Plugin<Project> {
             arg("kore.package", packageName.orEmpty())
             arg("kore.exclude", kore.excludedIds.joinToString(","))
         }
+        val mcp = mcpEnabled()
+        if (mcp && androidStart == null && (app || layer == null || layer == KoreLayer.Ui)) {
+            addKoreDependency(configurations.runtime, "kore-driver")
+        }
         if (app) {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
-            if (androidStart == null && mcpEnabled()) {
+            if (androidStart == null && mcp) {
+                guardMcpDistribution()
                 val version = versions.getProperty("koreVersion")
                 val kmp = plugins.hasPlugin(KOTLIN_MULTIPLATFORM)
                 start.configure { it.mcp.set(true); it.mcpExpect.set(kmp) }
                 if (kmp) {
-                    val commonDriver = this.configurations.getByName(configurations.runtime)
-                        .allDependencies.any { it.name in setOf("kore-driver", "kore-agent", "kore-mcp") }
-                    if (!commonDriver) {
-                        // KSP puede usar el classpath Desktop para generar fuentes compartidas con Android.
-                        extensions.getByType(KspExtension::class.java).arg("kore.mcp.platformOnly", "true")
-                    }
                     configureKmpMcp(appPackage, version)
                 } else {
                     addMcpDependencies(configurations.runtime, version)
@@ -230,6 +229,7 @@ class KorePlugin : Plugin<Project> {
                         .kotlin.srcDir(bridge.flatMap { it.outputDirectory })
                 }
             }
+            if (androidStart != null) registerKoreSpecWithoutJvm()
             pluginManager.withPlugin(KOTLIN_JVM) {
                 registerJvmKoreSpec(appPackage)
             }
