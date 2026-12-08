@@ -16,6 +16,8 @@ mkdir gradle
 cp "$repo/gradle/libs.versions.toml" gradle/
 cat > gradle.properties <<'PROPERTIES'
 android.useAndroidX=true
+# Empaquetar las bibliotecas nativas de Whisper en el APK no cabe en el heap por defecto de Gradle.
+org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
 org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_17_arm64,JAVA_HOME_21_arm64,JAVA_HOME_17_ARM64,JAVA_HOME_21_ARM64
 PROPERTIES
 
