@@ -1,0 +1,341 @@
+package com.gucodero.kore.agent.ui
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.gucodero.kore.DispatcherProvider
+import com.gucodero.kore.KoreDispatchers
+import com.gucodero.kore.agent.KoreAgentToolCall
+import com.gucodero.kore.agent.KoreAgentToolStatus
+import com.gucodero.kore.agent.LlmBlock
+import com.gucodero.kore.agent.LlmClient
+import com.gucodero.kore.agent.LlmRequest
+import com.gucodero.kore.agent.LlmResponse
+import com.gucodero.kore.agent.LlmStopReason
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.Approve
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.Cancel
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.Clear
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.Reject
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.Send
+import com.gucodero.kore.agent.ui.AgentChatUiIntent.UpdateInput
+import com.gucodero.kore.driver.KoreDriver
+import com.gucodero.kore.navigation.KoreNavigation
+import com.gucodero.kore.test.awaitCondition
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.runKoreTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AgentChatViewModelTest {
+    @Test
+    fun givenSlowModel_whenSendingTwice_thenThinksUntilTheOnlyReply(): TestResult {
+        val response = CompletableDeferred<LlmResponse>()
+        var requests = 0
+        return withChat(LlmClient {
+            requests++
+            response.await()
+        }) {
+            sendText("Hola")
+            awaitCondition { uiState.items.isNotEmpty() }
+            assertTrue(uiState.running)
+            assertTrue(uiState.thinking)
+            assertEquals(listOf(AgentChatItem.User("Hola")), uiState.items)
+            sendText("Siguiente")
+            response.complete(reply("Respuesta"))
+            awaitCondition { !uiState.running }
+            assertEquals(1, requests)
+            assertEquals("Siguiente", uiState.input)
+            assertEquals(AgentChatItem.Assistant("Respuesta"), uiState.items.last())
+            assertFalse(uiState.running)
+            assertFalse(uiState.thinking)
+        }
+    }
+
+    @Test
+    fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdle(): TestResult {
+        val llm = ScriptedClient(reply("No debe llegar"))
+        return withChat(llm, queueActions = true) {
+            execUiIntent(UpdateInput("Hola"))
+            execUiIntent(Send)
+            execUiIntent(Cancel)
+            awaitIdle(this)
+            assertFalse(uiState.running)
+            assertFalse(uiState.thinking)
+            assertTrue(uiState.items.isEmpty())
+            assertTrue(llm.requests.isEmpty())
+        }
+    }
+
+    @Test
+    fun givenDriverCatalog_whenSending_thenModelReceivesTheDriverToolNames(): TestResult {
+        val driver = KoreDriver(KoreNavigation(), """{"modules":[]}""")
+        val llm = ScriptedClient(reply("Listo"))
+        return withChat(llm, driver = driver) {
+            sendText("Consulta")
+            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant("Listo") }
+            val names = llm.requests.single().tools.map { it.name }
+            assertTrue(names.isNotEmpty())
+            assertEquals(driver.tools().map { it.name }, names)
+        }
+    }
+
+    @Test
+    fun givenDefaultPolicy_whenClassifyingDriverCalls_thenOnlyReadsAreFree() {
+        val policy = AgentChatApprovalPolicy.Default
+        for (name in listOf("kore_screen", "kore_history", "kore_spec")) {
+            assertFalse(policy.requiresApproval(KoreAgentToolCall("1", name, emptyArgs)))
+        }
+        for (name in listOf("kore_dispatch", "kore_navigate", "kore_back", "kore_find", "new_tool")) {
+            assertTrue(policy.requiresApproval(KoreAgentToolCall("1", name, emptyArgs)))
+        }
+    }
+
+    @Test
+    fun givenToolBatch_whenApprovingOneAndRejectingAnother_thenTheModelGetsBothResults(): TestResult {
+        val llm = ScriptedClient(
+            calls("kore_spec", "kore_back", "new_tool"),
+            reply("Terminé"),
+        )
+        return withChat(llm) {
+            sendText("Opera")
+            awaitCondition { uiState.pendingApproval != null }
+            val first = assertNotNull(uiState.pendingApproval)
+            assertEquals("kore_back", first.call.name)
+            assertFalse(uiState.thinking)
+            assertEquals(KoreAgentToolStatus.Succeeded, assertIs<AgentChatItem.Step>(uiState.items[1]).status)
+            execUiIntent(Approve(first.id))
+            awaitIdle(this)
+            awaitCondition { uiState.pendingApproval?.id != first.id && uiState.pendingApproval != null }
+            val second = assertNotNull(uiState.pendingApproval)
+            assertNotEquals(first.id, second.id)
+            execUiIntent(Approve(first.id))
+            awaitIdle(this)
+            assertEquals(second, uiState.pendingApproval)
+            execUiIntent(Reject(second.id))
+            awaitCondition { !uiState.running }
+            assertNull(uiState.pendingApproval)
+            assertEquals(5, uiState.items.size)
+            val denied = uiState.items.filterIsInstance<AgentChatItem.Step>().last()
+            assertEquals(KoreAgentToolStatus.Denied, denied.status)
+            assertEquals("new_tool", denied.description)
+            val results = llm.requests.last().messages.last().content.filterIsInstance<LlmBlock.ToolResult>()
+            assertEquals(3, results.size)
+            assertTrue(results.last().isError)
+            assertEquals("El usuario no permitió la herramienta", results.last().content)
+        }
+    }
+
+    @Test
+    fun givenCustomConfig_whenReadIsRejected_thenUsesThePolicyPromptAndStepLimit(): TestResult {
+        val llm = ScriptedClient(calls("kore_spec"))
+        val config = AgentChatConfig("Instrucciones de la app", 1, AgentChatApprovalPolicy { true })
+        return withChat(llm, config) {
+            sendText("Consulta")
+            awaitCondition { uiState.pendingApproval != null }
+            val pending = assertNotNull(uiState.pendingApproval)
+            execUiIntent(Reject(pending.id))
+            awaitCondition { !uiState.running }
+            assertEquals(config.systemPrompt, llm.requests.single().system)
+            assertEquals(KoreAgentToolStatus.Denied, uiState.items.filterIsInstance<AgentChatItem.Step>().single().status)
+            assertEquals("El agente alcanzó el límite de pasos (1)", uiState.error)
+        }
+    }
+
+    @Test
+    fun givenPendingApproval_whenCancelledAndSentAgain_thenIgnoresThePreviousTurn(): TestResult {
+        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply("Listo"))
+        return withChat(llm) {
+            sendText("Primero")
+            awaitCondition { uiState.pendingApproval != null }
+            val first = assertNotNull(uiState.pendingApproval)
+            execUiIntent(Cancel)
+            awaitIdle(this)
+            assertFalse(uiState.running)
+            assertNull(uiState.pendingApproval)
+            assertEquals(KoreAgentToolStatus.Cancelled, uiState.items.filterIsInstance<AgentChatItem.Step>().single().status)
+            sendText("Segundo")
+            awaitCondition { uiState.pendingApproval?.id != first.id && uiState.pendingApproval != null }
+            val second = assertNotNull(uiState.pendingApproval)
+            assertEquals(first.call.id, second.call.id)
+            assertNotEquals(first.id.turn, second.id.turn)
+            execUiIntent(Reject(first.id))
+            awaitIdle(this)
+            assertEquals(second, uiState.pendingApproval)
+            execUiIntent(Reject(second.id))
+            awaitCondition { !uiState.running }
+            assertFalse(uiState.running)
+        }
+    }
+
+    @Test
+    fun givenCancellationCleanup_whenSendingDuringClear_thenRejectsSendAndStartsAnEmptySession(): TestResult {
+        val cleaning = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val requests = mutableListOf<LlmRequest>()
+        val llm = LlmClient { request ->
+            requests += request
+            if (requests.size == 1) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        cleaning.complete(Unit)
+                        release.await()
+                    }
+                }
+            }
+            reply("Nueva sesión")
+        }
+        return withChat(llm) {
+            val scope = assertNotNull(viewModelScope.coroutineContext[Job])
+            val existingJobs = scope.children.toSet()
+            sendText("Antes")
+            awaitCondition { uiState.items.isNotEmpty() }
+            val activeTurn = scope.children.single { it !in existingJobs }
+            var inputAtCompletion: String? = null
+            // Corre al completar el turno, antes de que se reanude el join de Clear.
+            activeTurn.invokeOnCompletion {
+                updateInput(UpdateInput("Al terminar"))
+                send()
+                inputAtCompletion = uiState.input
+            }
+            execUiIntent(Clear)
+            try {
+                cleaning.await()
+                assertTrue(uiState.running)
+                assertEquals(listOf(AgentChatItem.User("Antes")), uiState.items)
+                execUiIntent(UpdateInput("Durante"))
+                execUiIntent(Send)
+                awaitCondition { uiState.input == "Durante" }
+                assertEquals(1, requests.size)
+            } finally {
+                release.complete(Unit)
+            }
+            awaitIdle(this)
+            assertEquals("Al terminar", inputAtCompletion)
+            assertEquals(AgentChatUiState(), uiState)
+            assertEquals(1, requests.size)
+            sendText("Después")
+            awaitCondition { !uiState.running }
+            assertEquals(listOf(LlmBlock.Text("Después")), requests.last().messages.single().content)
+            assertEquals(listOf(AgentChatItem.User("Después"), AgentChatItem.Assistant("Nueva sesión")), uiState.items)
+        }
+    }
+
+    @Test
+    fun givenApprovalWait_whenClearing_thenRejectsTheOldApprovalEvenIfTheModelReusesItsId(): TestResult {
+        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply("Listo"))
+        return withChat(llm) {
+            sendText("Primero")
+            awaitCondition { uiState.pendingApproval != null }
+            val previous = assertNotNull(uiState.pendingApproval)
+            execUiIntent(Clear)
+            awaitIdle(this)
+            assertEquals(AgentChatUiState(), uiState)
+            sendText("Segundo")
+            awaitCondition { uiState.pendingApproval != null }
+            val current = assertNotNull(uiState.pendingApproval)
+            assertEquals(previous.call.id, current.call.id)
+            execUiIntent(Approve(previous.id))
+            awaitIdle(this)
+            assertEquals(current, uiState.pendingApproval)
+            assertEquals(listOf(LlmBlock.Text("Segundo")), llm.requests.last().messages.single().content)
+            execUiIntent(Reject(current.id))
+            awaitCondition { !uiState.running }
+            assertFalse(uiState.running)
+        }
+    }
+
+    @Test
+    fun givenApprovalWait_whenViewModelScopeEnds_thenCancelsTheCall(): TestResult =
+        withChat(ScriptedClient(calls("kore_back"))) {
+            sendText("Atrás")
+            awaitCondition { uiState.pendingApproval != null }
+            viewModelScope.cancel()
+            viewModelScope.coroutineContext[Job]?.join()
+            assertNull(uiState.pendingApproval)
+            assertFalse(uiState.running)
+        }
+
+    private fun withChat(
+        llm: LlmClient,
+        config: AgentChatConfig? = null,
+        queueActions: Boolean = false,
+        driver: KoreDriver = KoreDriver(KoreNavigation(), """{"modules":[]}"""),
+        test: suspend AgentChatViewModel.() -> Unit,
+    ): TestResult = runKoreTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val bindings = module {
+            factory { SavedStateHandle() }
+            single { driver }
+            single<LlmClient> { llm }
+            if (config != null) single { config }
+        }
+        val app = koinApplication { modules(AgentChatKore().koinModule, bindings) }
+        val previous = KoreDispatchers.provider
+        if (queueActions) {
+            KoreDispatchers.provider = object : DispatcherProvider {
+                override val main = StandardTestDispatcher(testScheduler)
+            }
+        }
+        val vm = app.koin.get<AgentChatViewModel>()
+        try {
+            vm.test()
+        } finally {
+            vm.viewModelScope.cancel()
+            vm.viewModelScope.coroutineContext[Job]?.join()
+            app.close()
+            KoreDispatchers.provider = previous
+            Dispatchers.resetMain()
+        }
+    }
+
+    private suspend fun AgentChatViewModel.sendText(text: String) {
+        execUiIntent(UpdateInput(text))
+        execUiIntent(Send)
+        awaitIdle(this)
+    }
+
+    private class ScriptedClient(vararg replies: LlmResponse) : LlmClient {
+        private val script = replies.toList()
+        val requests = mutableListOf<LlmRequest>()
+
+        override suspend fun complete(request: LlmRequest): LlmResponse {
+            requests += request
+            return script[requests.lastIndex]
+        }
+    }
+
+    private companion object {
+        val emptyArgs = JsonObject(emptyMap())
+
+        fun reply(text: String) = LlmResponse(listOf(LlmBlock.Text(text)), LlmStopReason.EndTurn)
+
+        fun calls(vararg names: String) = LlmResponse(
+            names.mapIndexed { index, name -> LlmBlock.ToolUse("call-$index", name, emptyArgs) },
+            LlmStopReason.ToolUse,
+        )
+    }
+}

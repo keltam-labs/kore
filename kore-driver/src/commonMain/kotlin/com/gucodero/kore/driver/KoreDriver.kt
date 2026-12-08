@@ -138,9 +138,7 @@ public class KoreDriver(
                 put("intents", JsonArray(if (active.viewModel == null) emptyList() else intents(type).map { intent ->
                     buildJsonObject {
                         put("type", checkNotNull(intent.string("type")))
-                        val description = intent.string("description")
-                        (description?.takeUnless { it.isBlank() } ?: intent.obj("action")?.string("description")
-                            ?: description)?.let { put("description", it) }
+                        intentDescription(intent)?.let { put("description", it) }
                         intent.obj("inputSchema")?.let { put("inputSchema", it) }
                         put("navigatesTo", JsonArray(intent.obj("action")?.objects("navigatesTo").orEmpty()
                             .filter { it.string("type")?.let(::navigable) == true }))
@@ -339,6 +337,34 @@ public class KoreDriver(
         )
     }
 
+    /**
+     * Describe una llamada sin ejecutarla. Para un despacho usa el intent de la pantalla activa
+     * si los argumentos identifican esa misma entrada y el driver permite consultar el intent.
+     */
+    public suspend fun toolDescription(name: String, arguments: JsonObject): String =
+        withContext(Dispatchers.Main.immediate) {
+            val description = if (name == "kore_dispatch") dispatchDescription(arguments) else null
+            description?.takeUnless { it.isBlank() }
+                ?: tools().firstOrNull { it.name == name }?.description
+                ?: name
+        }
+
+    private suspend fun dispatchDescription(arguments: JsonObject): String? {
+        val type = arguments.string("type") ?: return null
+        val screen = arguments.string("screen") ?: return null
+        val name = arguments.string("host")
+        if ("host" in arguments && name == null) return null
+        val key = try {
+            host(name)
+        } catch (_: KoreDriverException) {
+            return null
+        }
+        val active = navigation.activeScreen(key) ?: return null
+        val route = active.route.type
+        if (active.id != screen || active.viewModel == null || !visible(route)) return null
+        return intents(route).firstOrNull { it.string("type") == type }?.let(::intentDescription)
+    }
+
     /** Ejecuta una herramienta con un objeto JSON. Los fallos se devuelven con un código estable. */
     public suspend fun call(name: String, argumentsJson: JsonElement = JsonObject(emptyMap())): JsonElement = try {
         executeTool(name, argumentsJson)
@@ -408,6 +434,11 @@ public class KoreDriver(
     private fun declaredIntents(route: String): List<JsonObject> = model(route)?.objects("intents").orEmpty()
 
     private fun intents(route: String): List<JsonObject> = declaredIntents(route).filter { dispatchable(route, it) }
+
+    private fun intentDescription(intent: JsonObject): String? {
+        val description = intent.string("description")
+        return description?.takeUnless { it.isBlank() } ?: intent.obj("action")?.string("description") ?: description
+    }
 
     private fun dispatchable(route: String, intent: JsonObject): Boolean {
         val type = intent.string("type") ?: return false
