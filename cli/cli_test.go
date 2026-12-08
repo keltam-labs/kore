@@ -349,7 +349,7 @@ func TestPlanRestoresRemovedFileOnFailure(t *testing.T) {
 	p.changes["anterior.md"] = &change{remove: true}
 	p.add("nuevo.md", []byte("generado"), 0644)
 	var r report
-	if err := p.prepare(false, &r); err != nil {
+	if err := p.prepare(true, &r); err != nil {
 		t.Fatal(err)
 	}
 	put(t, root, "nuevo.md", "archivo ajeno")

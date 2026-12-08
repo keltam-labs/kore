@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -68,6 +69,17 @@ func md(text string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\\", "&#92;",
 		"|", "&#124;", "`", "&#96;", "*", "&#42;", "_", "&#95;", "[", "&#91;", "]", "&#93;",
 		"#", "&#35;", "~", "&#126;").Replace(oneLine(text))
+}
+
+var paragraphMarker = regexp.MustCompile(`^([-+=]|[0-9]+[.)])`)
+
+func mdParagraph(text string) string {
+	text = md(text)
+	if marker := paragraphMarker.FindString(text); marker != "" {
+		last := len(marker) - 1
+		return marker[:last] + fmt.Sprintf("&#%d;", marker[last]) + text[len(marker):]
+	}
+	return text
 }
 
 func mdCode(value string) string {
@@ -311,7 +323,7 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 	for _, s := range feature.screens {
 		fmt.Fprintf(&out, "\n## %s\n\n%s\n\n", md(shortName(s.Route.Name)), mdCode(s.Route.Name))
 		if s.Description != "" {
-			fmt.Fprintf(&out, "%s\n\n", md(s.Description))
+			fmt.Fprintf(&out, "%s\n\n", mdParagraph(s.Description))
 		}
 		graph := graphs[s.Graph]
 		shell := graph.Shell
@@ -348,13 +360,13 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 		for _, model := range module.ViewModels {
 			fmt.Fprintf(&out, "\n## Intents de %s\n\n", md(model.Name))
 			if model.Description != "" {
-				fmt.Fprintf(&out, "%s\n\n", md(model.Description))
+				fmt.Fprintf(&out, "%s\n\n", mdParagraph(model.Description))
 			}
 			byName(model.Intents, func(intent specIntent) string { return intent.Type })
 			for _, intent := range model.Intents {
 				fmt.Fprintf(&out, "### %s\n\n%s\n\n", md(shortName(intent.Name)), mdCode(intent.Name))
 				if intent.Description != "" {
-					fmt.Fprintf(&out, "%s\n\n", md(intent.Description))
+					fmt.Fprintf(&out, "%s\n\n", mdParagraph(intent.Description))
 				}
 				var targets []string
 				for _, target := range intent.Action.NavigatesTo {

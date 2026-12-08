@@ -86,7 +86,7 @@ target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` ejecuta 
 `--spec` indica un archivo explícito y evita invocar Gradle.
 
 ```sh
-kore docs [--spec <archivo>] [--out docs/kore] [--observed [<archivo>]] [--check] [--force]
+kore docs [--spec <archivo>] [--out docs/kore] [--observed[=<archivo>]] [--check] [--force]
 ```
 
 `docs/kore/` se versiona. `index.md` lista features y grafos con su Shell y guards, y presenta un
@@ -96,12 +96,12 @@ acción, descripción, tabla de entrada derivada de `inputSchema`, `navigatesTo`
 Los flujos declarados por un ViewModel sin pantalla, como el de una Shell, parten de un nodo
 con su nombre calificado en el diagrama general y en los grafos de destino.
 Los diagramas Mermaid por grafo muestran los flujos declarados con aristas continuas y, con
-`--observed`, los observados con aristas punteadas que indican la causa y el host. Si se pasa
-`--observed` sin valor, se lee `build/kore/observed.jsonl` del módulo de la app si existe.
-`llms.txt` indexa las páginas. `.kore-docs.json` registra los archivos generados y permite retirar
-las páginas obsoletas. Si la salida coincide con un archivo existente ajeno al manifiesto, se
-requiere `--force` para reemplazarlo. En CI, `kore docs --check` compara también el manifiesto
-contra el spec actualizado. `kore init` documenta este check en `AGENTS.md`.
+`--observed`, los observados con aristas punteadas que indican la causa y el host. Indica la ruta con
+`--observed=<archivo>`. Con `--observed` sin valor, se lee `build/kore/observed.jsonl` del módulo de la app si existe.
+`llms.txt` indexa las páginas. `.kore-docs.json` registra los archivos generados y sus hashes SHA-256. La CLI lista las páginas retiradas
+que elimina. `--force` permite eliminar una página retirada que cambió o cuyo hash falta,
+reemplazar un archivo ajeno o reconstruir un manifiesto inválido. En CI, `kore docs --check`
+compara la salida registrada con el spec actualizado e ignora los archivos ajenos. `kore init` documenta este check en `AGENTS.md`.
 
 `index.jsonl` se genera con la documentación. Sus IDs usan los nombres calificados del grafo, la
 ruta o el caso de uso, con los prefijos `graph:`, `screen:` y `usecase:`. Las acciones usan

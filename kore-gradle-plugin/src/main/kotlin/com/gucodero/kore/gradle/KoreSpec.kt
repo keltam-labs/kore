@@ -52,8 +52,8 @@ abstract class GenerateKoreSpecMain : DefaultTask() {
             package $SPEC_PACKAGE;
 
             public final class $SPEC_MAIN {
-                public static void main(String[] args) {
-                    var output = new java.io.PrintStream(System.out, true, java.nio.charset.StandardCharsets.UTF_8);
+                public static void main(String[] args) throws java.io.UnsupportedEncodingException {
+                    java.io.PrintStream output = new java.io.PrintStream(System.out, true, "UTF-8");
                     System.setOut(System.err);
                     output.println(${appPackage.get()}.KoreModulesKt.koreSpecToJson());
                 }

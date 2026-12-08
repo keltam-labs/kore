@@ -55,14 +55,15 @@ func kotlinString(value string) string {
 }
 
 type change struct {
-	data    []byte
-	old     []byte
-	mode    fs.FileMode
-	oldMode fs.FileMode
-	exists  bool
-	edit    bool
-	replace bool
-	remove  bool
+	data          []byte
+	old           []byte
+	mode          fs.FileMode
+	oldMode       fs.FileMode
+	exists        bool
+	edit          bool
+	replace       bool
+	remove        bool
+	generatedHash string
 }
 
 type plan struct {
@@ -255,6 +256,10 @@ func (p *plan) prepare(force bool, r *report) error {
 		}
 		entry.old, entry.exists, entry.oldMode = old, true, info.Mode().Perm()
 		if entry.remove {
+			if !force && entry.generatedHash != fmt.Sprintf("%x", sha256.Sum256(old)) {
+				return fmt.Errorf("no se pudo eliminar %s: el contenido cambió o no tiene un hash registrado. Usa --force para eliminarlo", path)
+			}
+			r.Removed = append(r.Removed, path)
 			writes = append(writes, path)
 		} else if !bytes.Equal(old, entry.data) || entry.oldMode != entry.mode {
 			r.Modified = append(r.Modified, path)

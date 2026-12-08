@@ -73,12 +73,12 @@ Versiona la salida con su manifiesto `.kore-docs.json` y compruébala en CI.
 kore docs --check
 ```
 
-El check enumera los archivos faltantes, modificados y sobrantes sin cambiar la salida.
-Para actualizarla, ejecuta `kore docs`. La CLI retira las páginas de features eliminadas que
-figuran en el manifiesto. Usa `--force` si quieres reemplazar un archivo de salida existente
-que el manifiesto no registra.
+El check enumera los archivos generados faltantes, modificados y sobrantes e ignora los
+archivos ajenos. Al ejecutar `kore docs`, la CLI lista las páginas retiradas que elimina. Usa
+`--force` para eliminar una página retirada que cambió o cuyo hash falta en el manifiesto,
+reemplazar un archivo ajeno o reconstruir un manifiesto inválido.
 
-Usa `kore docs --observed navegaciones.jsonl` para añadir aristas punteadas con la causa y
+Usa `kore docs --observed=navegaciones.jsonl` para añadir aristas punteadas con la causa y
 el host de cada flujo observado. El archivo tiene un evento de `kore_history` por línea.
 Si pasas solo `--observed`, la CLI busca `build/kore/observed.jsonl` en el módulo de la app
 y lo lee si existe.

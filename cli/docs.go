@@ -3,6 +3,7 @@ package kore
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -21,13 +22,14 @@ import (
 )
 
 const docsUsage = `Uso:
-  kore docs [--spec <archivo>] [--out <directorio>] [--observed [<archivo>]] [--check] [--force]
+  kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
 
   --spec       Kore spec v2. Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
   --out        Directorio de salida. Por defecto, docs/kore en la raíz del proyecto.
-  --observed   Agrega navegaciones JSONL. Sin valor, usa build/kore/observed.jsonl de la app si existe.
+  --observed   Agrega navegaciones JSONL. Usa --observed=<archivo> para indicar la ruta.
+               Sin valor, lee build/kore/observed.jsonl de la app si existe.
   --check      Compara los archivos generados y .kore-docs.json, sin escribir.
-  --force      Permite reemplazar archivos que no figuran en .kore-docs.json.
+  --force      Permite reemplazar archivos ajenos, retirar páginas editadas y rehacer un manifiesto inválido.
 `
 
 //go:generate cp ../doc/kore-spec.schema.json kore-spec.schema.json
@@ -119,7 +121,7 @@ func runSpecGradle(root, task string) (string, error) {
 	cmd.Dir = root
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nSi la app no tiene target JVM, obtén el spec con kore mcp (fase siguiente) y pásalo con --spec", task, err, output)
+		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec", task, err, output)
 	}
 	var specPath string
 	for line := range strings.SplitSeq(string(output), "\n") {
@@ -149,7 +151,7 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	}
 	root, _, projectErr := findProject(cwd)
 	if projectErr != nil {
-		if !o.has("spec") {
+		if !o.has("spec") || !errors.Is(projectErr, errProjectNotFound) {
 			return r, projectErr
 		}
 		root = cwd
@@ -203,23 +205,36 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	if err != nil {
 		return r, err
 	}
-	next := docsManifest{Version: 1, Files: slices.Sorted(maps.Keys(files))}
+	next := docsManifest{
+		Version: 2,
+		Files:   slices.Sorted(maps.Keys(files)),
+		Hashes:  make(map[string]string, len(files)),
+	}
+	for name, content := range files {
+		next.Hashes[name] = fmt.Sprintf("%x", sha256.Sum256(content))
+	}
 	content, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return r, err
 	}
 	files[docsManifestName] = append(content, '\n')
-	if o.has("check") {
-		return r, checkDocs(out, files)
-	}
 	previous, manifest, err := readDocsManifest(out)
 	if err != nil {
-		return r, err
+		if !errors.Is(err, errInvalidDocsManifest) {
+			return r, err
+		}
+		if !o.has("force") || o.has("check") {
+			return r, fmt.Errorf("%w. Ejecuta kore docs con --force o borra %s", err, filepath.Join(out, docsManifestName))
+		}
+		previous = docsManifest{}
+	}
+	if o.has("check") {
+		return r, checkDocs(out, files, previous.Files)
 	}
 	p := makePlan(out)
 	for name, content := range files {
 		p.add(name, content, 0644)
-		p.changes[name].replace = o.has("force") || slices.Contains(previous.Files, name)
+		p.changes[name].replace = slices.Contains(previous.Files, name)
 	}
 	p.changes[docsManifestName].replace = false
 	if manifest != nil {
@@ -228,17 +243,18 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	}
 	for _, name := range previous.Files {
 		if _, keep := files[name]; !keep {
-			p.changes[name] = &change{remove: true}
+			p.changes[name] = &change{remove: true, generatedHash: previous.Hashes[name]}
 		}
 	}
-	if err := p.prepare(false, &r); err != nil {
+	if err := p.prepare(o.has("force"), &r); err != nil {
 		return r, err
 	}
 	// Publica el manifiesto después de actualizar las páginas que registra.
 	if i := slices.Index(p.paths, docsManifestName); i >= 0 {
 		p.paths = append(slices.Delete(p.paths, i, i+1), docsManifestName)
 	}
-	return r, p.write(&r)
+	err = p.write(&r)
+	return r, err
 }
 
 func docsPath(cwd, path string) string {
@@ -268,9 +284,13 @@ const docsManifestName = ".kore-docs.json"
 
 var encodedFeatureFile = regexp.MustCompile(`^feature-~([a-f0-9]{2})*\.md$`)
 
+var errInvalidDocsManifest = errors.New("manifiesto inválido")
+var docsHash = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
 type docsManifest struct {
-	Version int      `json:"version"`
-	Files   []string `json:"files"`
+	Version int               `json:"version"`
+	Files   []string          `json:"files"`
+	Hashes  map[string]string `json:"sha256,omitempty"`
 }
 
 func readDocsManifest(out string) (docsManifest, []byte, error) {
@@ -290,13 +310,28 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 	if err != nil {
 		return manifest, nil, err
 	}
+	invalid := fmt.Errorf("%w %s", errInvalidDocsManifest, path)
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		return manifest, nil, fmt.Errorf("manifiesto inválido %s: %w", path, err)
+		return manifest, data, fmt.Errorf("%w: %v", invalid, err)
 	}
-	if manifest.Version != 1 || manifest.Files == nil {
-		return manifest, nil, fmt.Errorf("versión o lista de archivos inválida en %s", path)
+	if (manifest.Version != 1 && manifest.Version != 2) || manifest.Files == nil {
+		return manifest, data, fmt.Errorf("%w: versión o lista de archivos inválida", invalid)
 	}
+	if manifest.Version == 2 && (manifest.Hashes == nil || len(manifest.Hashes) != len(manifest.Files)) {
+		return manifest, data, fmt.Errorf("%w: falta un hash por archivo", invalid)
+	}
+	if manifest.Version == 1 {
+		manifest.Hashes = nil
+	}
+	seen := make(map[string]bool)
 	for _, name := range manifest.Files {
+		if seen[name] {
+			return manifest, data, fmt.Errorf("%w: ruta repetida %q", invalid, name)
+		}
+		seen[name] = true
+		if manifest.Version == 2 && !docsHash.MatchString(manifest.Hashes[name]) {
+			return manifest, data, fmt.Errorf("%w: hash inválido para %q", invalid, name)
+		}
 		switch name {
 		case "index.md", "llms.txt", "index.jsonl":
 			continue
@@ -305,47 +340,42 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 		if name == featureFile(feature) || encodedFeatureFile.MatchString(name) {
 			continue
 		}
-		return manifest, nil, fmt.Errorf("ruta generada inválida en %s: %q", path, name)
+		return manifest, data, fmt.Errorf("%w: ruta generada inválida %q", invalid, name)
 	}
 	return manifest, data, nil
 }
 
-func checkDocs(out string, files map[string][]byte) error {
+func checkDocs(out string, files map[string][]byte, previous []string) error {
 	var differences []string
-	seen := make(map[string]bool)
-	err := fs.WalkDir(os.DirFS(out), ".", func(path string, entry fs.DirEntry, err error) error {
-		if path == "." && errors.Is(err, fs.ErrNotExist) {
-			return nil
+	for name, expected := range files {
+		path := filepath.Join(out, name)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			differences = append(differences, "falta "+name)
+			continue
 		}
 		if err != nil {
 			return err
 		}
-		expected, ok := files[path]
-		if !ok {
-			if !entry.IsDir() {
-				differences = append(differences, "sobra "+path)
-			}
-			return nil
-		}
-		seen[path] = true
-		if entry.Type().IsRegular() {
-			actual, err := os.ReadFile(filepath.Join(out, path))
+		if info.Mode().IsRegular() {
+			actual, err := os.ReadFile(path)
 			if err != nil {
 				return err
 			}
 			if bytes.Equal(expected, actual) {
-				return nil
+				continue
 			}
 		}
-		differences = append(differences, "modificado "+path)
-		return nil
-	})
-	if err != nil {
-		return err
+		differences = append(differences, "modificado "+name)
 	}
-	for _, path := range slices.Sorted(maps.Keys(files)) {
-		if !seen[path] {
-			differences = append(differences, "falta "+path)
+	for _, name := range previous {
+		if _, keep := files[name]; keep {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(out, name)); err == nil {
+			differences = append(differences, "sobra "+name)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
 	}
 	if len(differences) > 0 {

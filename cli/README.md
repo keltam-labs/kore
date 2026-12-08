@@ -62,7 +62,7 @@ un argumento `String` obligatorio en la ruta.
 ```sh
 kore docs
 kore docs --check
-kore docs --observed navegaciones.jsonl
+kore docs --observed=navegaciones.jsonl
 kore docs --spec kore-spec.json --out docs/kore
 ```
 
@@ -72,9 +72,10 @@ kore docs --spec kore-spec.json --out docs/kore
 `--spec` permite trabajar desde un archivo sin invocar Gradle.
 
 Versiona `docs/kore`, incluido `.kore-docs.json`, y ejecuta `kore docs --check` en CI.
-El check compara el manifiesto y las páginas generadas con el spec actualizado. Al regenerar,
-la CLI elimina las páginas registradas de features retiradas. Si un archivo de salida ya existe
-y el manifiesto no lo registra, usa `--force` solo si quieres reemplazarlo.
+El check compara el manifiesto y las páginas generadas con el spec actualizado e ignora los
+archivos ajenos. Al regenerar, la CLI lista las páginas retiradas que elimina. Usa `--force`
+para eliminar una página retirada que cambió o cuyo hash falta en el manifiesto, reemplazar
+un archivo ajeno o reconstruir un manifiesto inválido.
 
 `--observed` añade aristas punteadas con la causa y el host. Sin valor, lee
 `build/kore/observed.jsonl` del módulo de la app si existe. Cada línea contiene un evento de

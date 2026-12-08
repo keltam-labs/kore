@@ -26,7 +26,7 @@ const usage = `Uso:
   kore new datasource <feature> <Nombre> --remote|--local
   kore new api <feature> <Nombre>
   kore new test <feature> <Clase>
-  kore docs [--spec <archivo>] [--out <directorio>] [--observed [<archivo>]] [--check] [--force]
+  kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
   kore version
 
 Opciones de init y new: --dry-run, --json, --force
@@ -74,9 +74,8 @@ func parse(args []string) (options, error) {
 				return o, fmt.Errorf("falta el valor de --%s", flag)
 			}
 		case "observed":
-			if !inline && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
-				i++
-				value = args[i]
+			if inline && value == "" {
+				return o, errors.New("falta el valor de --observed")
 			}
 		default:
 			return o, fmt.Errorf("opción desconocida --%s", flag)
@@ -139,6 +138,8 @@ func (c config) validate() error {
 	return nil
 }
 
+var errProjectNotFound = errors.New("no se encontró kore.json, ejecuta kore init primero")
+
 func findProject(dir string) (string, config, error) {
 	for {
 		file := filepath.Join(dir, "kore.json")
@@ -155,7 +156,7 @@ func findProject(dir string) (string, config, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", config{}, errors.New("no se encontró kore.json, ejecuta kore init primero")
+			return "", config{}, errProjectNotFound
 		}
 		dir = parent
 	}
@@ -165,6 +166,7 @@ type report struct {
 	RollbackSkipped []string `json:"-"`
 	Created         []string `json:"created"`
 	Modified        []string `json:"modified"`
+	Removed         []string `json:"removed,omitempty"`
 	Next            []string `json:"next"`
 	Version         string   `json:"version,omitempty"`
 	Help            string   `json:"help,omitempty"`
@@ -209,6 +211,9 @@ func Run(args []string, cwd string, stdout, stderr io.Writer) int {
 	}
 	for _, path := range result.Modified {
 		fmt.Fprintln(stdout, "Modificar:", path)
+	}
+	for _, path := range result.Removed {
+		fmt.Fprintln(stdout, "Eliminar:", path)
 	}
 	for _, cmd := range result.Next {
 		fmt.Fprintln(stdout, "Siguiente:", cmd)

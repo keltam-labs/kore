@@ -24,7 +24,7 @@ func TestDocsGolden(t *testing.T) {
 			out := filepath.Join(root, variant)
 			args := []string{"docs", "--spec", spec, "--out", out}
 			if variant == "observed" {
-				args = append(args, "--observed", observed)
+				args = append(args, "--observed="+observed)
 			}
 			var stdout, stderr bytes.Buffer
 			if code := Run(args, cwd, &stdout, &stderr); code != 0 {
@@ -150,7 +150,9 @@ func TestDocsCheck(t *testing.T) {
 	}
 	check(args, 0)
 	check(append(args, "--check"), 0)
-	writeDocsFixture(t, filepath.Join(out, "anterior.md"), []byte("página manual"))
+	writeDocsFixture(t, filepath.Join(out, "README.md"), []byte("página manual"))
+	writeDocsFixture(t, filepath.Join(out, ".DS_Store"), nil)
+	check(append(args, "--check"), 0)
 	manifest := filepath.Join(out, docsManifestName)
 	content, err := os.ReadFile(manifest)
 	if err != nil {
@@ -162,7 +164,7 @@ func TestDocsCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeDocsFixture(t, filepath.Join(out, "index.md"), []byte("edición manual"))
-	check(append(args, "--check"), 1, "falta llms.txt", "modificado index.md", "sobra anterior.md")
+	check(append(args, "--check"), 1, "falta llms.txt", "modificado index.md")
 	if data, err := os.ReadFile(filepath.Join(out, "index.md")); err != nil || string(data) != "edición manual" {
 		t.Fatalf("--check alteró index.md: %q (%v)", data, err)
 	}
@@ -222,12 +224,14 @@ func TestDocsOwnership(t *testing.T) {
 	writeDocsFixture(t, specPath, []byte(`{"schemaVersion":2,"modules":[]}`))
 	stderr.Reset()
 	if Run(append(args, "--check"), root, &stdout, &stderr) == 0 ||
-		!strings.Contains(stderr.String(), "sobra feature-notes.md") {
+		!strings.Contains(stderr.String(), "sobra feature-notes.md") ||
+		strings.Contains(stderr.String(), "sobra feature-manual.md") {
 		t.Fatalf("faltó el aviso de feature retirada: %s", stderr.String())
 	}
 	stderr.Reset()
-	if Run(args, root, &stdout, &stderr) != 0 {
-		t.Fatal(stderr.String())
+	stdout.Reset()
+	if Run(args, root, &stdout, &stderr) != 0 || !strings.Contains(stdout.String(), "Eliminar: feature-notes.md") {
+		t.Fatalf("faltó informar la eliminación: %s %s", stdout.String(), stderr.String())
 	}
 	if _, err := os.Stat(filepath.Join(out, "feature-notes.md")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("la página retirada sigue presente: %v", err)
@@ -266,7 +270,7 @@ printf 'aviso\nkore-spec: %s/otra salida/kore-spec.json\n' "$PWD"
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	args := []string{"docs", "--observed"}
+	args := []string{"--observed", "docs"}
 	if Run(args, module, &stdout, &stderr) != 0 ||
 		Run(append(args, "--check"), module, &stdout, &stderr) != 0 {
 		t.Fatal(stderr.String())
@@ -291,7 +295,8 @@ printf 'aviso\nkore-spec: %s/otra salida/kore-spec.json\n' "$PWD"
 	stderr.Reset()
 	if Run(args, module, &stdout, &stderr) == 0 ||
 		!strings.Contains(stderr.String(), "./gradlew :apps:main:koreSpec falló") ||
-		!strings.Contains(stderr.String(), "fallo simulado") {
+		!strings.Contains(stderr.String(), "fallo simulado") ||
+		!strings.Contains(stderr.String(), "Pasa el spec con --spec") || strings.Contains(stderr.String(), "kore mcp") {
 		t.Fatalf("faltó el error de Gradle: %s", stderr.String())
 	}
 }
@@ -313,5 +318,137 @@ func writeDocsFixture(t *testing.T, path string, data []byte) {
 	}
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDocsProtectsRetiredPages(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		name := "editada"
+		if legacy {
+			name = "sin hash"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := tempProject(t)
+			spec, err := os.ReadFile("testdata/docs/spec.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			put(t, root, "spec.json", string(spec))
+			args := []string{"docs", "--spec", "spec.json"}
+			runDocsOK(t, root, args...)
+			out := filepath.Join(root, "docs", "kore")
+			page := "feature-notes.md"
+			if legacy {
+				page = "feature-access.md"
+				manifest, _, err := readDocsManifest(out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				manifest.Version, manifest.Hashes = 1, nil
+				data, err := json.Marshal(manifest)
+				if err != nil {
+					t.Fatal(err)
+				}
+				put(t, out, docsManifestName, string(data))
+			} else {
+				put(t, out, page, "edición manual")
+			}
+			put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+			before := snapshot(t, out, pathsIn(t, out))
+			runDocsError(t, root, "no se pudo eliminar "+page, args...)
+			runDocsError(t, root, "--force", args...)
+			if got := snapshot(t, out, pathsIn(t, out)); got != before {
+				t.Fatal("se modificó la salida pese al conflicto")
+			}
+			runDocsOK(t, root, append(args, "--force")...)
+			if _, err := os.Stat(filepath.Join(out, page)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("la página retirada sigue presente: %v", err)
+			}
+			runDocsOK(t, root, append(args, "--check")...)
+		})
+	}
+}
+
+func TestDocsInvalidManifestRecovery(t *testing.T) {
+	for _, invalid := range []string{
+		"{",
+		`{"version":1,"files":["../README.md"]}`,
+		`{"version":2,"files":["feature-ajena.md"],"sha256":{}}`,
+	} {
+		root := tempProject(t)
+		put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+		args := []string{"docs", "--spec", "spec.json"}
+		runDocsOK(t, root, args...)
+		out := filepath.Join(root, "docs", "kore")
+		put(t, out, docsManifestName, invalid)
+		put(t, out, "feature-ajena.md", "página manual")
+		runDocsError(t, root, "manifiesto inválido", args...)
+		runDocsError(t, root, "--force o borra", args...)
+		if got := string(read(t, out, docsManifestName)); got != invalid {
+			t.Fatalf("se alteró el manifiesto inválido: %s", got)
+		}
+		runDocsOK(t, root, append(args, "--force")...)
+		runDocsOK(t, root, append(args, "--check")...)
+		if got := string(read(t, out, "feature-ajena.md")); got != "página manual" {
+			t.Fatalf("se alteró un archivo ajeno: %s", got)
+		}
+	}
+}
+
+func TestDocsExplicitSpecReturnsProjectErrors(t *testing.T) {
+	root := tempProject(t)
+	put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+	args := []string{"docs", "--spec", "spec.json"}
+	runDocsOK(t, root, args...)
+	put(t, root, "kore.json", "{")
+	runDocsError(t, root, "kore.json inválido", args...)
+	put(t, root, "kore.json", `{"basePackage":"inválido","koreVersion":"0.7.0"}`)
+	runDocsError(t, root, "paquete inválido", args...)
+	if err := os.Remove(filepath.Join(root, "kore.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "kore.json"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	runDocsError(t, root, "no se pudo leer kore.json", args...)
+}
+
+func TestDocsObservedRequiresEqualsForPath(t *testing.T) {
+	root := tempProject(t)
+	runDocsError(t, root, "cantidad de argumentos incorrecta", "docs", "--observed", "observed.jsonl")
+	runDocsError(t, root, "falta el valor de --observed", "docs", "--observed=")
+}
+
+func TestDocsMarkdownParagraphMarkers(t *testing.T) {
+	for input, want := range map[string]string{
+		" - lista":    "&#45; lista",
+		"+ lista":     "&#43; lista",
+		"> cita":      "&gt; cita",
+		"===":         "&#61;==",
+		"# título":    "&#35; título",
+		"12. lista":   "12&#46; lista",
+		"12) lista":   "12&#41; lista",
+		"---":         "&#45;--",
+		"texto - fin": "texto - fin",
+	} {
+		if got := mdParagraph(input); got != want {
+			t.Errorf("mdParagraph(%q) = %q, se esperaba %q", input, got, want)
+		}
+	}
+}
+
+func runDocsOK(t *testing.T, root string, args ...string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if Run(args, root, &stdout, &stderr) != 0 {
+		t.Fatalf("%v: %s", args, stderr.String())
+	}
+}
+
+func runDocsError(t *testing.T, root, want string, args ...string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if Run(args, root, &stdout, &stderr) == 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), want) {
+		t.Fatalf("%v: salida %q, error %q, se esperaba %q", args, stdout.String(), stderr.String(), want)
 	}
 }
