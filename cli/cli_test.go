@@ -207,6 +207,15 @@ func TestNewGolden(t *testing.T) {
 	})
 }
 
+func TestScreenDefaultDeepLink(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "feature", "mi-perfil")
+
+	result := invoke(t, root, "new", "screen", "mi-perfil", "NoteDetail")
+	golden(t, "screen-default-deep-link", root, result)
+}
+
 func TestScreenDeepLink(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)

@@ -38,6 +38,7 @@ public class KoreDestination(
     internal val encodeRoute: ((Any) -> JsonObject)? = null,
     public val deepLink: String? = null,
     internal val routeDescriptor: SerialDescriptor? = null,
+    internal val encodeLinkArguments: ((Any) -> JsonObject)? = null,
 ) {
     public val guards: List<KClass<out KoreGuardKey>> = (graph.guards.map { it::class } + screenGuards).distinct()
 }
@@ -156,7 +157,12 @@ public class KoreDestinationRegistry(
      */
     public fun urlFor(route: KoreObservedRoute): String? {
         val link = linksByType[route.type] ?: return null
-        val url = link.url(route.arguments) ?: return null
+        val query = link.destination.encodeLinkArguments?.let { encode ->
+            val decoded = resolveRoute(route.type, route.arguments.toString()) as? KoreNavigationResult.Navigated
+                ?: return null
+            encode(decoded.route)
+        } ?: route.arguments
+        val url = link.url(route.arguments, query) ?: return null
         val resolved = resolveLink(url) as? KoreNavigationResult.Navigated ?: return null
         val destination = destination(resolved.route::class) ?: return null
         if (destination !== link.destination) return null

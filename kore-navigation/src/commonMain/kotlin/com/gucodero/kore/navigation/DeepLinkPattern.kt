@@ -2,7 +2,6 @@ package com.gucodero.kore.navigation
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -16,7 +15,21 @@ private const val HEX = "0123456789ABCDEF"
 
 internal class DeepLinkUrl(url: String) {
     private val address = url.substringBefore('#')
-    val path = authority.replaceFirst(scheme.replaceFirst(address.substringBefore('?'), ""), "").removePrefix("/").split('/')
+    private val protocol = scheme.find(address)?.value?.dropLast(1)?.lowercase()
+    private val pathAndAuthority = scheme.replaceFirst(address.substringBefore('?'), "")
+    private val urlAuthority = authority.find(pathAndAuthority)?.value.orEmpty()
+    private val pathname = pathAndAuthority.removePrefix(urlAuthority)
+    val path = (if (protocol == null || protocol == "http" || protocol == "https") {
+        pathname
+    } else {
+        val hostAndPort = urlAuthority.removePrefix("//").substringAfterLast('@')
+        val host = if (hostAndPort.startsWith('[')) {
+            hostAndPort.take(hostAndPort.indexOf(']') + 1)
+        } else {
+            hostAndPort.substringBefore(':')
+        }
+        host + pathname
+    }).removePrefix("/").split('/')
     val query = address.substringAfter('?', "")
 }
 
@@ -28,7 +41,9 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
     val specificity = fields.joinToString("") { if (it == null) "1" else "0" }
 
     fun matches(path: List<String>): Boolean = path.size == segments.size && segments.indices.all { index ->
-        fields[index] != null || runCatching { decodeComponent(path[index]) }.getOrNull() == segments[index]
+        val decoded = runCatching { decodeComponent(path[index]) }.getOrNull()
+        if (fields[index] == null) decoded == segments[index]
+        else decoded == null || decoded.isLinkSegment()
     }
 
     fun arguments(url: DeepLinkUrl): JsonObject {
@@ -38,6 +53,8 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
         }
         for (part in url.query.split('&').filter { it.isNotEmpty() }) {
             val field = decodeComponent(part.substringBefore('=').replace('+', ' '))
+            val descriptor = destination.routeDescriptor
+            if (descriptor != null && descriptor.getElementIndex(field) < 0) continue
             require(field.isNotEmpty()) { "La query contiene un nombre de argumento vacío" }
             require(field !in values) { "El argumento '$field' aparece más de una vez" }
             values[field] = if ('=' in part) {
@@ -47,16 +64,16 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
         return JsonObject(values)
     }
 
-    fun url(arguments: JsonObject): String? {
+    fun url(arguments: JsonObject, queryArguments: JsonObject): String? {
         val path = segments.mapIndexed { index, segment ->
             val field = fields[index] ?: return@mapIndexed segment
             val value = arguments[field] ?: return null
             if (value == JsonNull) return null
             val text = value.linkText()
-            if (text.isEmpty() || text == "." || text == "..") return null
+            if (!text.isLinkSegment()) return null
             encodeComponent(text)
         }.joinToString("/", prefix = "/")
-        val query = arguments.entries.filter { it.key !in fields }.joinToString("&") { (key, value) ->
+        val query = queryArguments.entries.filter { it.key !in fields }.joinToString("&") { (key, value) ->
             val name = encodeComponent(key)
             if (value == JsonNull) name else "$name=${encodeComponent(value.linkText())}"
         }
@@ -85,6 +102,8 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
         }
     }
 }
+
+private fun String.isLinkSegment(): Boolean = isNotEmpty() && this != "." && this != ".."
 
 private fun JsonElement.linkText(): String = if (this is JsonPrimitive) content else toString()
 

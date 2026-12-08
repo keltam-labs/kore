@@ -209,8 +209,8 @@ private fun MountedKoreNavHost(
         val bindHistory = LocalKoreBrowserHistoryBinder.current
         val deepLinks = LocalKoreDeepLinkQueue.current
         LaunchedEffect(navController, router, bindHistory, deepLinks) {
-            // La primera escritura del historial espera a que termine el enlace de arranque.
-            deepLinks.deliverInitialTo(router)
+            // Lee la URL de arranque antes de que el historial escriba en la barra.
+            launch(start = CoroutineStart.UNDISPATCHED) { deepLinks.deliverInitialTo(router) }
             launch(start = CoroutineStart.UNDISPATCHED) { bindHistory(navController, router) }
             deepLinks.deliverTo(router)
         }

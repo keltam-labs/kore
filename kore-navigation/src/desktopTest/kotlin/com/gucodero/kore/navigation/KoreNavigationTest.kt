@@ -609,7 +609,7 @@ class KoreNavigationTest {
         onNodeWithText("Inicio").assertIsDisplayed()
         onNodeWithText("Detalle del panel").assertDoesNotExist()
         runOnIdle {
-            assertEquals(false, historyBound)
+            assertTrue(historyBound)
             allowStart.complete(Unit)
         }
 
@@ -620,6 +620,56 @@ class KoreNavigationTest {
             assertEquals(PanelInicio, panel.previousBackStackEntry?.toRoute<PanelInicio>())
             assertEquals(Panel, navigation.history.value.single { it.cause == KoreNavigationCause.DeepLink }.host)
             assertTrue(historyBound)
+        }
+    }
+
+    @Test
+    fun givenMissingHost_whenInitialLinkWaits_thenProcessesOtherLinksAndRetriesAfterUnmount() = runComposeUiTest {
+        val mounted = mutableStateOf(true)
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        var bindings = 0
+        var urlReads = 0
+        val deepLinks = KoreDeepLinkQueue {
+            urlReads++
+            "/detalle-panel"
+        }
+        val registry = KoreDestinationRegistry(listOf(
+            destino<Inicio>("inicio") { BasicText("Inicio") },
+            destino<Salida>("salida", deepLink = "salida") { BasicText("Salida") },
+            destino<DetallePanel>("detalle-panel", graph = GrafoPanel, deepLink = "detalle-panel") {},
+        ))
+        iniciarKoin(registry)
+        val bindHistory: suspend (NavController, KoreHostRouter) -> Unit = { _, _ -> bindings++ }
+        setContent {
+            CompositionLocalProvider(
+                LocalKoreBrowserHistoryBinder provides bindHistory,
+                LocalKoreDeepLinkQueue provides deepLinks,
+            ) {
+                if (mounted.value) KoreNavHost(Inicio, registry = registry)
+            }
+        }
+
+        onNodeWithText("Inicio").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(1, bindings)
+            assertEquals(1, urlReads)
+            deepLinks.open("/salida")
+        }
+        onNodeWithText("Salida").assertIsDisplayed()
+        runOnIdle {
+            assertTrue(errors.isEmpty())
+            mounted.value = false
+        }
+        onNodeWithText("Salida").assertDoesNotExist()
+
+        runOnIdle { mounted.value = true }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        waitUntil(timeoutMillis = DEEP_LINK_HOST_TIMEOUT_MS + 3_000) { errors.isNotEmpty() }
+        runOnIdle {
+            assertEquals(2, bindings)
+            assertEquals(1, urlReads)
+            assertTrue(errors.single().message.orEmpty().contains("no se montó"))
         }
     }
 

@@ -472,11 +472,12 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenScreen_whenDeepLinkIsMissing_thenSuggestsRouteAndRequiredFields() = errorEnPantalla(
-        "[Kore] Falta deepLink en @KoreScreen. Usa deepLink = \"demo/detalle/{id}\"",
+        "[Kore] Falta deepLink en @KoreScreen. Usa deepLink = \"mi-perfil/note-detail/{id}\"",
         """
-        @Serializable data class DetalleRoute(val id: Int, val title: String = "")
-        @KoreScreen(DetalleRoute::class) @Composable fun detalle(model: Modelo) {}
+        @Serializable data class NoteDetailRoute(val id: Int, val title: String = "")
+        @KoreScreen(NoteDetailRoute::class) @Composable fun detalle(model: Modelo) {}
         """,
+        pkg = "demo.navigation.routes.mi_perfil",
     )
 
     @Test
@@ -515,7 +516,16 @@ class KoreScreenProcessorTest {
             @Serializable data class DetalleRoute(val id: Int, val title: String = "")
             @KoreScreen(DetalleRoute::class, deepLink = "demo/detalle/{id}") @Composable fun detalle(model: Modelo) {}
             object Consulta {
-                fun run(): String = com.gucodero.kore.generated.KoreSpec_pantallas.json
+                fun run(): String {
+                    val destination = com.gucodero.kore.generated.KoreDestinations_pantallas.destinations.single()
+                    val registry = KoreDestinationRegistry(listOf(destination))
+                    val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+                    val arguments = json.encodeToJsonElement(DetalleRoute.serializer(), DetalleRoute(42))
+                        as kotlinx.serialization.json.JsonObject
+                    val url = registry.urlFor(KoreObservedRoute(destination.serialName, arguments))
+                    check(url == "/demo/detalle/42") { "URL inesperada: " + url }
+                    return com.gucodero.kore.generated.KoreSpec_pantallas.json
+                }
             }
         """))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
@@ -524,8 +534,8 @@ class KoreScreenProcessorTest {
         assertEquals("demo/detalle/{id}", screen.getValue("deepLink").jsonPrimitive.content)
     }
 
-    private fun errorEnPantalla(message: String, extra: String) {
-        val result = module("pantallas", source("demo", extra))
+    private fun errorEnPantalla(message: String, extra: String, pkg: String = "demo") {
+        val result = module("pantallas", source(pkg, extra))
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, message)
     }

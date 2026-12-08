@@ -138,8 +138,9 @@ internal object ScreenResolver {
     private val linkField = Regex("[a-zA-Z0-9_][a-zA-Z0-9_.~-]*")
 
     private fun String.pathName(): String =
-        replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
-            .replace(Regex("[^a-z0-9_-]+"), "-").trim('-')
+        replace(Regex("([A-Z])([A-Z][a-z])"), "$1-$2")
+            .replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     private fun validateDeepLink(
         pattern: String,

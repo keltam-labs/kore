@@ -47,6 +47,10 @@ internal object DestinationGenerator {
             .apply {
                 addProperty(PropertySpec.builder("routeJson", json, KModifier.PRIVATE)
                     .initializer("%T {\n  useArrayPolymorphism = true\n  encodeDefaults = true\n}", json).build())
+                if (screens.any { it.deepLink != null }) {
+                    addProperty(PropertySpec.builder("linkJson", json, KModifier.PRIVATE)
+                        .initializer("%T(routeJson) { encodeDefaults = false }", json).build())
+                }
                 regexNames.forEach { (pattern, name) ->
                     addProperty(PropertySpec.builder(name, Regex::class, KModifier.PRIVATE)
                         .initializer("%T(%S)", Regex::class, pattern).build())
@@ -130,6 +134,10 @@ internal object DestinationGenerator {
             addStatement("readRoute = { %M<%T>(it) },", MemberName(NAVIGATION, "koreEntryRoute"), route)
             addStatement("encodeRoute = { routeJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
                 route, route, ClassName("kotlinx.serialization.json", "JsonObject"))
+            if (screen.deepLink != null) {
+                addStatement("encodeLinkArguments = { linkJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
+                    route, route, ClassName("kotlinx.serialization.json", "JsonObject"))
+            }
             add("decode = decode@{ json ->\n").indent()
             addStatement("val fields = routeJson.parseToJsonElement(json)")
             addStatement("val route = routeJson.decodeFromJsonElement(%T.serializer(), fields)", route)

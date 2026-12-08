@@ -381,6 +381,9 @@ var linkLiteral = regexp.MustCompile(`^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$`)
 var linkParameter = regexp.MustCompile(`^\{([A-Za-z0-9_][A-Za-z0-9_.~-]*)\}$`)
 var kotlinLinkName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 
+var linkAcronymBoundary = regexp.MustCompile(`([A-Z])([A-Z][a-z])`)
+var linkWordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
 func (g *generator) screen(m model) {
 	// El argumento de la anotación existe desde Kore 0.7.
 	legacy := strings.HasPrefix(m.KoreVersion, "0.6.")
@@ -389,7 +392,9 @@ func (g *generator) screen(m model) {
 		return
 	}
 	if !legacy && m.DeepLink == "" {
-		m.DeepLink = m.Feature + "/" + strings.ToLower(m.Name)
+		name := linkAcronymBoundary.ReplaceAllString(m.Name, "${1}-${2}")
+		name = linkWordBoundary.ReplaceAllString(name, "${1}-${2}")
+		m.DeepLink = m.Feature + "/" + strings.ToLower(name)
 	}
 	if m.DeepLink != "" {
 		seen := map[string]bool{}

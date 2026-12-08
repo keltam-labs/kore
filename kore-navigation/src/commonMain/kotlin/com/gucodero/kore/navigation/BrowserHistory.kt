@@ -30,36 +30,39 @@ internal class KoreBrowserHistory(
             if (stack.isEmpty()) return@collect
             val state = encode(stack)
             if (state != previousState) {
-                val url = stack.asReversed().firstNotNullOfOrNull { route ->
-                    registry.browserUrl(route)
-                } ?: "/"
-                val replace = previousState == null || replaceAfterRedirect
-                replaceAfterRedirect = false
-                write(state, url, replace)
-                previousState = state
+                writeStack(stack, state, replace = previousState == null || replaceAfterRedirect)
             }
         }
     }
 
+    private fun writeStack(stack: List<KoreObservedRoute>, state: String = encode(stack), replace: Boolean) {
+        val url = stack.asReversed().firstNotNullOfOrNull(registry::browserUrl) ?: "/"
+        replaceAfterRedirect = false
+        write(state, url, replace)
+        previousState = state
+    }
+
     fun restore(state: String?) {
         if (state == null || !state.startsWith(STATE_PREFIX)) return
+        val current = routes(controller.currentBackStack.value) ?: return
         val desired = try {
             Json.parseToJsonElement(state.removePrefix(STATE_PREFIX)).jsonArray.map {
                 val entry = it.jsonArray
                 KoreObservedRoute(entry[0].jsonPrimitive.content, entry[1].jsonObject)
             }
         } catch (_: IllegalArgumentException) {
-            return
+            return writeStack(current, replace = true)
         } catch (_: IndexOutOfBoundsException) {
-            return
+            return writeStack(current, replace = true)
         }
-        if (desired.isEmpty()) return
-        val current = routes(controller.currentBackStack.value) ?: return
+        if (desired.isEmpty()) return writeStack(current, replace = true)
         val common = current.zip(desired).takeWhile { (a, b) -> a == b }.size
         val routes = desired.drop(common).map { route ->
             val resolved = registry.resolveRoute(route.type, route.arguments.toString())
-            val target = (resolved as? KoreNavigationResult.Navigated)?.route ?: return
-            if (controller.graph.findNode(target::class) == null) return
+            val target = (resolved as? KoreNavigationResult.Navigated)?.route
+            if (target == null || controller.graph.findNode(target::class) == null) {
+                return writeStack(current, replace = true)
+            }
             target
         }
 

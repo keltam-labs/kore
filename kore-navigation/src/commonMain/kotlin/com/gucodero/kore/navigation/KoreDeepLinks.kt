@@ -16,11 +16,15 @@ public object KoreDeepLinks {
 
 internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
     private val initialHandled = MutableStateFlow(false)
-    private val pending = Channel<String>(Channel.UNLIMITED)
+    private val pending = Channel<String>(Channel.UNLIMITED, onUndeliveredElement = ::requeue)
+
+    private fun requeue(url: String) {
+        pending.trySend(url)
+    }
 
     fun open(url: String) {
         initialHandled.value = true
-        pending.trySend(url)
+        requeue(url)
     }
 
     suspend fun deliverInitialTo(router: KoreHostRouter) {
@@ -37,6 +41,7 @@ internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
         val result = try {
             router.open(url, waitForHost = true)
         } catch (error: CancellationException) {
+            requeue(url)
             throw error
         } catch (error: Throwable) {
             KoreNavigationResult.Failed(error)

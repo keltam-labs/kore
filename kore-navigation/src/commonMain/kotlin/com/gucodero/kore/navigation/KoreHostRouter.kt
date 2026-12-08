@@ -22,12 +22,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 import kotlin.reflect.KClass
 import kotlin.time.Clock
+
+internal const val DEEP_LINK_HOST_TIMEOUT_MS = 5_000L
 
 internal const val KORE_ENTRY_WAS_AUTHORIZED = "com.gucodero.kore.navigation.authorized"
 
@@ -56,7 +59,10 @@ public class KoreNavigation {
     public suspend fun navigate(type: String, json: String): KoreNavigationResult =
         withRouter { navigate(type, json) }
 
-    /** Abre una URL registrada, valida sus argumentos y ejecuta los guards del destino. */
+    /**
+     * Abre una URL registrada, valida sus argumentos y ejecuta los guards del destino.
+     * Con un esquema propio, `notasapp://notes/42` y `notasapp:///notes/42` abren el mismo camino.
+     */
     public suspend fun open(url: String): KoreNavigationResult = withRouter { open(url) }
 
     private suspend fun withRouter(action: suspend KoreHostRouter.() -> KoreNavigationResult): KoreNavigationResult =
@@ -234,9 +240,14 @@ internal class KoreHostRouter(
     internal suspend fun open(url: String, waitForHost: Boolean = false): KoreNavigationResult = withContext(uiContext) {
         val resolved = registry.resolveLink(url)
         if (waitForHost && resolved is KoreNavigationResult.Navigated) {
-            snapshotFlow {
-                hostForRoute(resolved.route::class)?.let(hosts::containsKey) == true
-            }.first { it }
+            val mounted = withTimeoutOrNull(DEEP_LINK_HOST_TIMEOUT_MS) {
+                snapshotFlow {
+                    hostForRoute(resolved.route::class)?.let(hosts::containsKey) == true
+                }.first { it }
+            }
+            if (mounted == null) return@withContext KoreNavigationResult.Failed(
+                IllegalStateException("El host de la ruta ${resolved.route::class} no se montó en ${DEEP_LINK_HOST_TIMEOUT_MS} ms"),
+            )
         }
         navigateResolved(resolved, KoreNavigationCause.DeepLink)
     }
