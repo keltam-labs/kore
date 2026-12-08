@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.TestScope
@@ -651,6 +652,51 @@ class VoiceModeControllerTest {
         assertEquals(listOf("Crea un contacto"), updates.mapNotNull { it.utterance })
         assertEquals(VoiceModePhase.Paused, controller.state.phase)
         assertEquals(1, chunked.listenCount)
+    }
+
+    @Test
+    fun givenUnFinalDentroDelPlazo_whenLaLimpiezaTarda_thenAceptaElTextoYEsperaParaReabrir() = runTest {
+        val finishCleanup = CompletableDeferred<Unit>()
+        var listenCount = 0
+        val engine = object : SpeechRecognizer by recognizer {
+            override fun listen(languageTag: String) = flow {
+                listenCount++
+                emit(SpeechEvent.Listening)
+                if (listenCount == 1) {
+                    try {
+                        emit(SpeechEvent.SpeechEnded)
+                        emit(SpeechEvent.Transcribing)
+                        delay(4999)
+                        emit(SpeechEvent.Final("Hola"))
+                    } finally {
+                        withContext(NonCancellable) { finishCleanup.await() }
+                    }
+                }
+                awaitCancellation()
+            }
+        }
+        val controller = controller(engine)
+        controller.start(languageTag = "es")
+
+        try {
+            runCurrent()
+            advanceTimeBy(5000)
+            runCurrent()
+            assertEquals(listOf("Hola"), updates.mapNotNull { it.utterance })
+            assertEquals(VoiceModePhase.Paused, controller.state.phase)
+
+            controller.resume()
+            runCurrent()
+            advanceTimeBy(5001)
+            runCurrent()
+            assertEquals(1, listenCount)
+            assertTrue(updates.none { it.retryError == SpeechError.FinalTimeout })
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+
+        runCurrent()
+        assertEquals(2, listenCount)
     }
 
     @Test

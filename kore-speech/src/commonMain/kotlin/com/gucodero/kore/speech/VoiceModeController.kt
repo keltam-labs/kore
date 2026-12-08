@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -82,8 +83,8 @@ public class VoiceModeController(
     private var finalJob: Job? = null
     private var captureEnded: Boolean = false
 
-    /** La colección vencida puede seguir liberando recursos después de cancelar su trabajo. */
-    private var expiredSession: Job? = null
+    /** La colección anterior puede seguir liberando recursos tras publicar el resultado. */
+    private var sessionCleanup: Job? = null
 
     /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
     public fun start(languageTag: String): Unit {
@@ -133,14 +134,13 @@ public class VoiceModeController(
         detector.recalibrate()
         if (!reopening) silenceJob?.cancel()
         val listening = scope.launch(start = CoroutineStart.LAZY) {
-            expiredSession?.join()
-            expiredSession = null
-            var text: String? = null
-            var failure: SpeechError? = null
+            sessionCleanup?.join()
+            sessionCleanup = null
+            var terminalReceived = false
             speechRecognizer.listen(checkNotNull(languageTag))
                 .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                 .takeWhile { event ->
-                    if (current != session) return@takeWhile false
+                    if (current != session || terminalReceived) return@takeWhile false
                     when (event) {
                         is SpeechEvent.Preparing -> {
                             idleJob?.cancel()
@@ -165,18 +165,20 @@ public class VoiceModeController(
                             finishUtterance()
                         }
                         is SpeechEvent.Partial -> onPartial(text = event.text)
-                        is SpeechEvent.Final -> text = event.text
-                        is SpeechEvent.Failure -> {
-                            if (event.error == SpeechError.Replaced) {
-                                shutDown(ended = VoiceModeEnd.Failed(error = event.error))
-                            } else {
-                                failure = event.error
-                            }
+                        is SpeechEvent.Final, is SpeechEvent.Failure -> {
+                            terminalReceived = true
+                            sessionCleanup = coroutineContext.job
+                            sessionJob = null
+                            onSessionEnd(
+                                text = (event as? SpeechEvent.Final)?.text,
+                                failure = (event as? SpeechEvent.Failure)?.error,
+                            )
+                            return@takeWhile false
                         }
                     }
-                    event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                    true
                 }.collect {}
-            if (current == session) onSessionEnd(text = text, failure = failure)
+            if (current == session && !terminalReceived) onSessionEnd(text = null, failure = null)
         }
         sessionJob = listening
         update(
@@ -313,12 +315,12 @@ public class VoiceModeController(
             carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
             else -> {
                 val retryError = failure ?: SpeechError.NoSpeech.takeIf { carried.isNotEmpty() }
-                if (timedOut) expiredSession = sessionJob
+                if (timedOut) sessionJob?.let { sessionCleanup = it }
                 closeSession()
                 if (idleJob?.isActive != true) armIdle()
                 sessionJob = scope.launch {
                     delay(RelistenDelay)
-                    expiredSession?.join()
+                    sessionCleanup?.join()
                     openSession(relistening = true)
                 }
                 update(VoiceModeUpdate(

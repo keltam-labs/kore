@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -499,6 +500,51 @@ class DictationControllerTest {
         assertEquals(DictationState(), controller.state)
         assertEquals(SpeechError.FinalTimeout, updates.last().error)
         assertEquals(0, recognizer.stopCount)
+    }
+
+    @Test
+    fun givenUnFinalDentroDelPlazo_whenLaLimpiezaTarda_thenAceptaElTextoYEsperaParaReabrir() = runTest {
+        val finishCleanup = CompletableDeferred<Unit>()
+        var listenCount = 0
+        val engine = object : SpeechRecognizer by recognizer {
+            override fun listen(languageTag: String) = flow {
+                listenCount++
+                emit(SpeechEvent.Listening)
+                if (listenCount == 1) {
+                    try {
+                        emit(SpeechEvent.Transcribing)
+                        delay(1999)
+                        emit(SpeechEvent.Final("Hola"))
+                    } finally {
+                        withContext(NonCancellable) { finishCleanup.await() }
+                    }
+                }
+                awaitCancellation()
+            }
+        }
+        val controller = controller(finalTimeout = 2.seconds, engine = engine)
+        controller.start(languageTag = "es")
+
+        try {
+            runCurrent()
+            advanceTimeBy(2000)
+            runCurrent()
+            assertEquals("Hola", field)
+            assertEquals("Hola", updates.single { it.isFinal }.text)
+            assertEquals(DictationState(), controller.state)
+
+            controller.start(languageTag = "es")
+            runCurrent()
+            advanceTimeBy(2001)
+            runCurrent()
+            assertEquals(1, listenCount)
+            assertTrue(updates.none { it.error == SpeechError.FinalTimeout })
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+
+        runCurrent()
+        assertEquals(2, listenCount)
     }
 
     @Test

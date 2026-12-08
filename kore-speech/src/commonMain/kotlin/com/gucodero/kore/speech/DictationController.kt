@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,8 +45,8 @@ public class DictationController(
     /** La sesión en curso: cancelarla descarta lo que falte y libera el micrófono. */
     private var job: Job? = null
 
-    /** La colección vencida puede seguir liberando el micrófono tras publicar el error. */
-    private var expiredCollection: Job? = null
+    /** La colección anterior puede seguir liberando el micrófono tras publicar el resultado. */
+    private var collectionCleanup: Job? = null
 
     /** Lo que había en el campo al empezar a dictar: cada parcial trae todo lo reconocido y se suma a esto. */
     private var textBefore: String = ""
@@ -78,29 +79,37 @@ public class DictationController(
         finalRequested = finalRequest
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                expiredCollection?.join()
+                collectionCleanup?.join()
                 if (current != session) return@launch
-                expiredCollection = null
+                collectionCleanup = null
                 var expired = false
                 coroutineScope {
+                    var timer: Job? = null
                     val collection = launch(start = CoroutineStart.UNDISPATCHED) {
                         collecting = true
                         speechRecognizer.listen(languageTag)
                             .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                             .takeWhile { event ->
-                                if (current != session) return@takeWhile false
+                                if (current != session || !collecting) return@takeWhile false
                                 if (event == SpeechEvent.Transcribing) captureEnded.complete(Unit)
+                                val terminal = event is SpeechEvent.Final || event is SpeechEvent.Failure
+                                if (terminal) {
+                                    timer?.cancel()
+                                    collectionCleanup = coroutineContext.job
+                                    job = null
+                                    collecting = false
+                                }
                                 if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
                                     finish(spoken = state.heard, error = event.error)
                                 } else {
                                     onEvent(event)
                                 }
-                                event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                                !terminal
                             }
                             .collect {}
                     }
-                    if (collection.isActive) {
-                        val timer = launch {
+                    if (collection.isActive && current == session && collecting) {
+                        val deadline = launch(start = CoroutineStart.LAZY) {
                             val closing = withTimeoutOrNull(maxDuration) {
                                 select<Unit> {
                                     finalRequest.onAwait { }
@@ -119,7 +128,7 @@ public class DictationController(
                                 session++
                                 job = null
                                 collecting = false
-                                expiredCollection = collection
+                                collectionCleanup = collection
                                 collection.cancel()
                                 if (expired) {
                                     finish(spoken = state.heard, error = SpeechError.FinalTimeout)
@@ -128,8 +137,10 @@ public class DictationController(
                                 }
                             }
                         }
+                        timer = deadline
+                        deadline.start()
                         collection.join()
-                        timer.cancel()
+                        deadline.cancel()
                     }
                 }
             } finally {
