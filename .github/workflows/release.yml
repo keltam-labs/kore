@@ -110,9 +110,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
+          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
           java-version: |
-            21
             17
+            21
       # v5 y no v6: ver el comentario de setup-gradle en ci.yml.
       - uses: gradle/actions/setup-gradle@v5
       # La misma caché de ~/.konan que el job build-macos de ci.yml, con la misma clave: el run del tag restaura la

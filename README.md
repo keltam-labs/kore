@@ -342,8 +342,9 @@ configurar, para que no apague iOS en silencio.
 
 Lo que hace falta en la máquina:
 
-- **Un JDK 17 o más nuevo** para arrancar `gradlew` (por ejemplo Temurin, o el JBR que trae Android Studio). El JDK
-  17 de las toolchains lo baja Gradle si falta. La versión de Java vive en `KORE_JVM_TOOLCHAIN`, en `build-logic`, y
+- **Un JDK 21 o más nuevo** para arrancar `gradlew` (por ejemplo Temurin, o el JBR que trae Android Studio): lint de
+  Android lo exige porque `kore-speech-whisper` apunta a Java 21. Los JDK 17 y 21 de las toolchains los baja Gradle si
+  faltan. La versión de Java vive en `KORE_JVM_TOOLCHAIN`, en `build-logic`, y
   se repite en `ci.yml` y `release.yml`.
 - **El Android SDK** con la plataforma de `compileSdk` (37), indicado con `ANDROID_HOME` o con `sdk.dir` en
   `local.properties` (que no se versiona).

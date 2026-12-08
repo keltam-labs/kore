@@ -31,9 +31,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
+          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
           java-version: |
-            21
             17
+            21
       # v5 y no v6: desde v6 la caché de setup-gradle es un componente propietario con sus propios términos de uso.
       # Pasar a v6 es aceptarlos; dependabot.yml no propone ese salto.
       - uses: gradle/actions/setup-gradle@v5
@@ -150,9 +151,10 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
+          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
           java-version: |
-            21
             17
+            21
       - uses: gradle/actions/setup-gradle@v5
       # Kotlin/Native guarda el compilador y su toolchain (LLVM, sysroots) en ~/.konan, fuera de lo que cachea
       # setup-gradle. Dependen de la versión de Kotlin y no del resto del catálogo, así que la clave lleva solo esa
