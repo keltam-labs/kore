@@ -22,6 +22,28 @@ class DictationControllerTest {
     private val updates = mutableListOf<DictationUpdate>()
 
     @Test
+    fun givenUnDictadoQueEsperaElFinal_whenOtraSesionLoReemplaza_thenSeApagaConElMotivo() = runTest {
+        val first = controller(maxDuration = 1.seconds)
+        val second = DictationController(recognizer, backgroundScope, currentText = { "" }, onUpdate = {})
+        first.start("es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial("Hola"))
+        runCurrent()
+        advanceTimeBy(1_001)
+        assertEquals(1, recognizer.stopCount)
+
+        second.start("en")
+        runCurrent()
+
+        assertEquals(DictationState(), first.state)
+        assertEquals(SpeechError.Replaced, updates.last().error)
+        assertFalse(updates.last().isFinal)
+        assertEquals("Hola", field)
+        assertTrue(second.state.isListening)
+        assertEquals(listOf("es", "en"), recognizer.languageTags)
+    }
+
+    @Test
     fun givenUnDictadoEnCurso_whenSeCancelaConLaBarra_thenElCampoVuelveAComoEstaba() = runTest {
         // Arrange
         var text = "Hola"

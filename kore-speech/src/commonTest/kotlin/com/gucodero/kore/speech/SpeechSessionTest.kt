@@ -6,10 +6,29 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SpeechSessionTest {
+    @Test
+    fun givenUnReconocedorFalso_whenSeConfiguranCapacidades_thenExponeLosValoresSolicitados() {
+        val defaults = FakeSpeechRecognizer()
+        assertFalse(defaults.endsWithUtterance)
+        assertFalse(defaults.replaysOverlap)
+        assertEquals(SpeechPartialCadence.Live, defaults.partialCadence)
+
+        val configured = FakeSpeechRecognizer(
+            endsWithUtterance = true,
+            replaysOverlap = true,
+            partialCadence = SpeechPartialCadence.Chunked,
+        )
+        assertTrue(configured.endsWithUtterance)
+        assertTrue(configured.replaysOverlap)
+        assertEquals(SpeechPartialCadence.Chunked, configured.partialCadence)
+    }
+
     @Test
     fun givenParcialRepetido_whenTerminaSinTexto_thenEmiteElUltimoParcialUnaVez() {
         val events = mutableListOf<SpeechEvent>()

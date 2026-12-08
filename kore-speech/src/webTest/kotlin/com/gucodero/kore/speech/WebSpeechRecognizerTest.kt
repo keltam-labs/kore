@@ -2,6 +2,7 @@ package com.gucodero.kore.speech
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -14,6 +15,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WebSpeechRecognizerTest {
@@ -87,7 +90,49 @@ class WebSpeechRecognizerTest {
         assertEquals(1, initial.aborts)
         assertEquals(1, replacement.aborts)
         assertEquals(0, replacement.stops)
+        assertEquals(listOf<SpeechEvent>(SpeechEvent.Failure(SpeechError.Replaced)), events)
+    }
+
+    @Test
+    fun givenUnArranqueSinCallbacks_whenVenceElPlazo_thenFallaYAborta() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge, startupTimeout = 1.seconds)
+        val events = mutableListOf<SpeechEvent>()
+        val job = launch { recognizer.listen("es-PE").toList(events) }
+        runCurrent()
+        val handle = bridge.handles.single()
+
+        advanceTimeBy(999)
         assertEquals(emptyList(), events)
+        assertEquals(0, handle.aborts)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(job.isCompleted)
+        assertEquals(listOf<SpeechEvent>(SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.NoRecognizer))), events)
+        assertEquals(1, handle.aborts)
+
+        handle.events.started()
+        recognizer.stop()
+        assertEquals(0, handle.stops)
+    }
+
+    @Test
+    fun givenUnResultadoAntesDelInicio_whenPasaElPlazo_thenConservaLaSesion() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge, startupTimeout = 1.seconds)
+        val events = mutableListOf<SpeechEvent>()
+        val job = launch { recognizer.listen("es-PE").toList(events) }
+        runCurrent()
+        val handle = bridge.handles.single()
+
+        handle.events.result(listOf(WebSpeechPart("Hola", false)))
+        advanceTimeBy(1_001)
+        assertEquals(0, handle.aborts)
+
+        handle.events.ended()
+        job.join()
+        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Final("Hola")), events)
     }
 
     @Test
@@ -101,17 +146,25 @@ class WebSpeechRecognizerTest {
             "no-speech" to SpeechError.NoSpeech,
             "language-not-supported" to SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported),
         )
-        for (code in expected.keys + "network") {
+        for ((code, hasPartial) in (expected.keys + "network").flatMap { listOf(it to false, it to true) }) {
             val events = mutableListOf<SpeechEvent>()
             val job = launch { recognizer.listen("en-GB").toList(events) }
             runCurrent()
-            bridge.handles.last().events.error(code)
-            bridge.handles.last().events.ended()
+            val handle = bridge.handles.last()
+            if (hasPartial) handle.events.result(listOf(WebSpeechPart("Hello", false)))
+            handle.events.error(code)
+            handle.events.ended()
             job.join()
 
-            val failure = assertIs<SpeechEvent.Failure>(events.single())
-            if (code == "network") assertIs<SpeechError.Failed>(failure.error)
-            else assertEquals(expected.getValue(code), failure.error)
+            assertEquals(if (hasPartial) listOf(SpeechEvent.Partial("Hello")) else emptyList(), events.dropLast(1))
+            if (code == "no-speech" && hasPartial) {
+                assertEquals(SpeechEvent.Final("Hello"), events.last())
+            } else {
+                val failure = assertIs<SpeechEvent.Failure>(events.last())
+                if (code == "network") assertIs<SpeechError.Failed>(failure.error)
+                else assertEquals(expected.getValue(code), failure.error)
+            }
+            assertEquals(1, handle.aborts)
         }
     }
 
@@ -139,7 +192,7 @@ class WebSpeechRecognizerTest {
         runCurrent()
         val reason = SpeechUnavailableReason.NoMicrophone
         assertEquals(SpeechEvent.Failure(SpeechError.Unavailable(reason)), recognizer.listen("es-PE").single())
-        bridge.microphone = null
+        bridge.microphone = true
         bridge.onDeviceChange?.invoke()
         runCurrent()
         job.cancelAndJoin()
@@ -149,6 +202,67 @@ class WebSpeechRecognizerTest {
             changes,
         )
         assertNull(bridge.onDeviceChange)
+    }
+
+    @Test
+    fun givenAusenciaEnCache_whenSeConectaUnMicrofonoYSeEscucha_thenAbreLaSesion() = runTest {
+        val bridge = FakeBridge().apply { microphone = false }
+        val recognizer = WebSpeechRecognizer(bridge)
+        assertEquals(SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone), recognizer.checkAvailability())
+        bridge.microphone = true
+
+        val events = mutableListOf<SpeechEvent>()
+        val job = launch { recognizer.listen("es-PE").toList(events) }
+        runCurrent()
+        bridge.handles.single().events.result(listOf(WebSpeechPart("Hola", true)))
+        job.join()
+
+        assertEquals(SpeechAvailability.Available, recognizer.availability)
+        assertEquals(listOf<SpeechEvent>(SpeechEvent.Final("Hola")), events)
+    }
+
+    @Test
+    fun givenUnaSesionActiva_whenSeRechazaOtra_thenLaPrimeraPuedeTerminar() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge)
+        val events = mutableListOf<SpeechEvent>()
+        val job = launch { recognizer.listen("es-PE").toList(events) }
+        runCurrent()
+        val handle = bridge.handles.single()
+        handle.events.started()
+        bridge.microphone = false
+        val reason = SpeechUnavailableReason.NoMicrophone
+        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
+
+        assertEquals(SpeechEvent.Failure(SpeechError.Unavailable(reason)), recognizer.listen("en-GB").single())
+        assertEquals(0, handle.aborts)
+        assertEquals(1, bridge.handles.size)
+        recognizer.stop()
+        assertEquals(1, handle.stops)
+        handle.events.result(listOf(WebSpeechPart("Hola", true)))
+        job.join()
+
+        assertEquals(listOf(SpeechEvent.Listening, SpeechEvent.Final("Hola")), events)
+    }
+
+    @Test
+    fun givenAusenciaConfirmada_whenVenceElSondeo_thenConservaElValorSinEmitirUnCambio() = runTest {
+        val bridge = FakeBridge().apply { microphone = false }
+        val recognizer = WebSpeechRecognizer(bridge)
+        val changes = mutableListOf<SpeechAvailability>()
+        val job = launch { recognizer.availabilityChanges.toList(changes) }
+        runCurrent()
+        val unavailable = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+        assertEquals(listOf<SpeechAvailability>(unavailable), changes)
+
+        bridge.microphone = true
+        bridge.probeDelayMillis = 2_000
+        bridge.onDeviceChange?.invoke()
+        advanceTimeBy(1_001)
+
+        assertEquals(unavailable, recognizer.availability)
+        assertEquals(listOf<SpeechAvailability>(unavailable), changes)
+        job.cancelAndJoin()
     }
 
     @Test
@@ -214,9 +328,13 @@ class WebSpeechRecognizerTest {
     ) : WebSpeechBridge {
         val handles = mutableListOf<FakeHandle>()
         var microphone: Boolean? = true
+        var probeDelayMillis: Long = 0
         var onDeviceChange: (() -> Unit)? = null
 
-        override suspend fun hasMicrophone(): Boolean? = microphone
+        override suspend fun hasMicrophone(): Boolean? {
+            delay(probeDelayMillis)
+            return microphone
+        }
 
         override fun observeDevices(onChange: () -> Unit): () -> Unit {
             onDeviceChange = onChange

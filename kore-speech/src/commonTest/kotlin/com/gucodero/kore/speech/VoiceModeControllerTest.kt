@@ -20,6 +20,33 @@ class VoiceModeControllerTest {
     private val updates = mutableListOf<VoiceModeUpdate>()
 
     @Test
+    fun givenDosControladoresConElMismoReconocedor_whenElSegundoEmpieza_thenElPrimeroSeApaga() = runTest {
+        val first = controller()
+        val second = VoiceModeController(recognizer, backgroundScope, onUpdate = {})
+        first.start("es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial("Texto desplazado"))
+        runCurrent()
+
+        second.start("en")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds + 1)
+        recognizer.emit(SpeechEvent.Partial("Still listening"))
+        runCurrent()
+
+        assertEquals(VoiceModeState(), first.state)
+        assertEquals(VoiceModeEnd.Failed(SpeechError.Replaced), updates.last().ended)
+        assertTrue(updates.none { it.utterance != null })
+        assertTrue(second.state.isOn)
+        assertEquals(VoiceModePhase.Listening, second.state.phase)
+        assertEquals("Still listening", second.state.heard)
+        assertEquals(listOf("es", "en"), recognizer.languageTags)
+        assertEquals(0, recognizer.stopCount)
+    }
+
+    @Test
     fun givenElModoVoz_whenElUsuarioHablaYHaceUnaPausaDe2S_thenPideElFinalEntregaLaFraseYQuedaEnPausa() = runTest {
         // Arrange
         val controller = controller()

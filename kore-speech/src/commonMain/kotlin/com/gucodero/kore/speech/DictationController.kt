@@ -79,7 +79,7 @@ public class DictationController(
                             .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                             .takeWhile { event ->
                                 if (current != session) return@takeWhile false
-                                if (expired && event is SpeechEvent.Failure) {
+                                if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
                                     finish(spoken = state.heard, error = event.error)
                                 } else {
                                     onEvent(event)

@@ -10,8 +10,8 @@ import com.gucodero.kore.speech.VoiceActivityDetector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
@@ -42,8 +42,9 @@ public class WhisperSpeechRecognizer internal constructor(
     private val permissionGranted: suspend () -> Boolean = { true },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) : SpeechRecognizer {
-    private class Session(val job: Job) {
+    private class Session {
         val stop = CompletableDeferred<Unit>()
+        val replaced = CompletableDeferred<Unit>()
     }
 
     private val active = MutableStateFlow<Session?>(null)
@@ -80,63 +81,80 @@ public class WhisperSpeechRecognizer internal constructor(
     /** Cancela la preparación de este backend. La siguiente solicitud puede reintentar. */
     public suspend fun cancelPreparation(): Unit = engine.cancelPreparation()
 
-    override fun listen(languageTag: String): Flow<SpeechEvent> = channelFlow {
-        val session = Session(currentCoroutineContext().job)
-        active.getAndUpdate { session }?.job?.cancel()
+    override fun listen(languageTag: String): Flow<SpeechEvent> = channelFlow<SpeechEvent> {
+        val session = Session()
+        active.getAndUpdate { session }?.replaced?.complete(Unit)
         try {
-            if (active.value !== session) return@channelFlow
-            withContext(dispatcher) {
-                val language = SpeechLocales.whisperLanguage(languageTag)
-                if (language == null) {
-                    send(SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported)))
-                    return@withContext
-                }
-                var preparing = false
-                try {
-                    val available = awaitBeforeStop(session) {
-                        if (engine.isSupported) {
-                            if (!permissionGranted()) throw MicrophoneDeniedException()
-                            presence.check()?.let { throw it }
-                        }
-                        availability
-                    }
-                    if (available == null) {
-                        send(SpeechEvent.Failure(SpeechError.NoSpeech))
-                        return@withContext
-                    }
-                    if (available is SpeechAvailability.Unavailable) {
-                        send(SpeechEvent.Failure(SpeechError.Unavailable(available.reason)))
-                        return@withContext
-                    }
-                    preparing = true
-                    val prepared = awaitBeforeStop(session) {
-                        prepare { trySend(SpeechEvent.Preparing(it)) }
-                    }
-                    val text = if (prepared != null) {
-                        preparing = false
-                        dictate(session, language) { send(it) }
-                    } else {
-                        null
-                    }
-                    send(
-                        if (text.isNullOrBlank()) SpeechEvent.Failure(SpeechError.NoSpeech)
-                        else SpeechEvent.Final(text),
-                    )
-                } catch (cancelled: CancellationException) {
-                    currentCoroutineContext().ensureActive()
-                    val failure = if (preparing) {
-                        WhisperSpeechErrors.fromModel(cancelledModelPreparation(cancelled))
-                    } else {
-                        WhisperSpeechErrors.fromAudio(cancelled)
-                    }
-                    send(SpeechEvent.Failure(failure))
-                } catch (error: Exception) {
-                    val failure = if (preparing) WhisperSpeechErrors.fromModel(error) else WhisperSpeechErrors.fromAudio(error)
-                    send(SpeechEvent.Failure(failure))
-                }
+            val recognition = async(dispatcher, start = CoroutineStart.LAZY) {
+                recognize(
+                    session = session,
+                    languageTag = languageTag,
+                    onPreparing = { trySend(SpeechEvent.Preparing(it)) },
+                    emit = { send(it) },
+                )
             }
+            // La primera cláusula evita arrancar una sesión que ya fue desplazada.
+            val result = select {
+                session.replaced.onAwait { null }
+                recognition.onAwait { it }
+            }
+            recognition.cancel()
+            val terminal = if (result != null && active.compareAndSet(session, null)) {
+                result
+            } else {
+                SpeechEvent.Failure(SpeechError.Replaced)
+            }
+            send(terminal)
         } finally {
             active.compareAndSet(session, null)
+        }
+    }.transformWhile { event ->
+        emit(event)
+        event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+    }
+
+    private suspend fun recognize(
+        session: Session,
+        languageTag: String,
+        onPreparing: (Float?) -> Unit,
+        emit: suspend (SpeechEvent) -> Unit,
+    ): SpeechEvent {
+        val language = SpeechLocales.whisperLanguage(languageTag)
+            ?: return SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported))
+        var preparing = false
+        return try {
+            val available = awaitBeforeStop(session) {
+                if (engine.isSupported) {
+                    if (!permissionGranted()) throw MicrophoneDeniedException()
+                    presence.check()?.let { throw it }
+                }
+                availability
+            } ?: return SpeechEvent.Failure(SpeechError.NoSpeech)
+            if (available is SpeechAvailability.Unavailable) {
+                return SpeechEvent.Failure(SpeechError.Unavailable(available.reason))
+            }
+            preparing = true
+            val prepared = awaitBeforeStop(session) {
+                prepare(onPreparing)
+            }
+            val text = if (prepared != null) {
+                preparing = false
+                dictate(session, language, emit)
+            } else {
+                null
+            }
+            if (text.isNullOrBlank()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(text)
+        } catch (cancelled: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            val failure = if (preparing) {
+                WhisperSpeechErrors.fromModel(cancelledModelPreparation(cancelled))
+            } else {
+                WhisperSpeechErrors.fromAudio(cancelled)
+            }
+            SpeechEvent.Failure(failure)
+        } catch (error: Exception) {
+            val failure = if (preparing) WhisperSpeechErrors.fromModel(error) else WhisperSpeechErrors.fromAudio(error)
+            SpeechEvent.Failure(failure)
         }
     }
 

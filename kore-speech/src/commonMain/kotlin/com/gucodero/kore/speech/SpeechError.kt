@@ -14,6 +14,9 @@ public sealed interface SpeechError {
     /** El servicio necesita conexión a la red. */
     public data object NoNetwork : SpeechError
 
+    /** Otra colección de escucha reemplazó esta sesión. */
+    public data object Replaced : SpeechError
+
     /** La sesión terminó sin voz reconocible. */
     public data object NoSpeech : SpeechError
 

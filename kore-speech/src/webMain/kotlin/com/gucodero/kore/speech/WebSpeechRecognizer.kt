@@ -1,5 +1,8 @@
 package com.gucodero.kore.speech
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +43,10 @@ internal interface WebSpeechEvents {
 
 internal data class WebSpeechPart(val text: String, val isFinal: Boolean)
 
-internal class WebSpeechRecognizer(private val bridge: WebSpeechBridge) : SpeechRecognizer {
+internal class WebSpeechRecognizer(
+    private val bridge: WebSpeechBridge,
+    private val startupTimeout: Duration = 8.seconds,
+) : SpeechRecognizer {
     private var microphonePresent: Boolean? = null
     private var deviceProbe = 0
     private var active: ListeningSession? = null
@@ -64,8 +70,9 @@ internal class WebSpeechRecognizer(private val bridge: WebSpeechBridge) : Speech
     override suspend fun checkAvailability(): SpeechAvailability {
         if (browserUnavailable == null) {
             val probe = ++deviceProbe
-            val present = withTimeoutOrNull(1_000) { bridge.hasMicrophone() }
-            if (probe == deviceProbe) microphonePresent = present
+            // Un sondeo sin respuesta conserva lo que se sabía; uno inconcluso (el navegador aún no lo sabe) lo borra.
+            val probed = withTimeoutOrNull(1_000) { Probed(bridge.hasMicrophone()) }
+            if (probe == deviceProbe && probed != null) microphonePresent = probed.present
         }
         return availability
     }
@@ -83,20 +90,24 @@ internal class WebSpeechRecognizer(private val bridge: WebSpeechBridge) : Speech
     override fun listen(languageTag: String): Flow<SpeechEvent> {
         requireLanguageTag(languageTag)
         return callbackFlow<SpeechEvent> {
-            active?.session?.cancel()
-            val availability = this@WebSpeechRecognizer.availability
+            val availability = if (microphonePresent == false) checkAvailability() else this@WebSpeechRecognizer.availability
             if (availability is SpeechAvailability.Unavailable) {
                 trySend(SpeechEvent.Failure(SpeechError.Unavailable(availability.reason)))
                 close()
                 return@callbackFlow
             }
 
+            active?.session?.fail(SpeechError.Replaced)
             val current = ListeningSession(emit = { trySend(it) }, close = { close() })
             active = current
             try {
                 val handle = bridge.create(languageTag, current)
                 current.handle = handle
                 handle.start()
+                withTimeoutOrNull(startupTimeout) { current.firstCallback.await() }
+                if (!current.firstCallback.isCompleted) {
+                    current.session.fail(SpeechError.Unavailable(SpeechUnavailableReason.NoRecognizer))
+                }
                 awaitClose()
             } finally {
                 current.session.cancel()
@@ -110,6 +121,7 @@ internal class WebSpeechRecognizer(private val bridge: WebSpeechBridge) : Speech
 
     private inner class ListeningSession(emit: (SpeechEvent) -> Unit, close: () -> Unit) : WebSpeechEvents {
         var handle: WebSpeechHandle? = null
+        val firstCallback = CompletableDeferred<Unit>()
         private var started = false
         private var stopping = false
         val session = SpeechSession(emit) {
@@ -128,22 +140,33 @@ internal class WebSpeechRecognizer(private val bridge: WebSpeechBridge) : Speech
         }
 
         override fun started() {
+            firstCallback.complete(Unit)
             if (started) return
             started = true
             session.ready()
         }
 
-        override fun speechEnded() = session.speechEnded()
+        override fun speechEnded() {
+            firstCallback.complete(Unit)
+            session.speechEnded()
+        }
 
         override fun result(parts: List<WebSpeechPart>) {
+            firstCallback.complete(Unit)
             if (parts.isEmpty()) return
             val text = joinSpeechParts(parts.map { it.text })
             if (parts.all { it.isFinal }) session.final(text) else session.partial(text)
         }
 
-        override fun error(code: String) = session.fail(webSpeechError(code), recoverPartial = false)
+        override fun error(code: String) {
+            firstCallback.complete(Unit)
+            session.fail(webSpeechError(code))
+        }
 
-        override fun ended() = session.end()
+        override fun ended() {
+            firstCallback.complete(Unit)
+            session.end()
+        }
     }
 }
 
@@ -156,3 +179,6 @@ private fun webSpeechError(code: String): SpeechError = when (code) {
     "network" -> SpeechError.Failed(IllegalStateException("Falló el servicio de reconocimiento del navegador (network)"))
     else -> SpeechError.Failed(IllegalStateException("Falló el reconocimiento del navegador ($code)"))
 }
+
+/** Resultado de un sondeo que sí respondió: [present] es nulo si el navegador no puede saberlo aún. */
+private class Probed(val present: Boolean?)

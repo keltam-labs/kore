@@ -32,8 +32,8 @@ internal class SpeechSession(
 
     fun end() = final("")
 
-    fun fail(error: SpeechError, recoverPartial: Boolean = true) {
-        if (error == SpeechError.NoSpeech && recoverPartial) end() else finish(SpeechEvent.Failure(error))
+    fun fail(error: SpeechError) {
+        if (error == SpeechError.NoSpeech) end() else finish(SpeechEvent.Failure(error))
     }
 
     fun cancel() = finish(null)

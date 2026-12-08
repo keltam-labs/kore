@@ -89,7 +89,7 @@ internal fun testBrowserMicrophone(install: () -> BrowserSpeechFixture) = runTes
         assertEquals(absent, availability())
         assertEquals(
             listOf(SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.NoMicrophone))),
-            recognizer.listen("es-PE").toList(),
+            withContext(Dispatchers.Default) { recognizer.listen("es-PE").toList() },
         )
         assertEquals(0, browser.starts())
 

@@ -145,7 +145,13 @@ public class VoiceModeController(
                         SpeechEvent.SpeechEnded -> finishUtterance()
                         is SpeechEvent.Partial -> onPartial(text = event.text)
                         is SpeechEvent.Final -> text = event.text
-                        is SpeechEvent.Failure -> failure = event.error
+                        is SpeechEvent.Failure -> {
+                            if (event.error == SpeechError.Replaced) {
+                                shutDown(ended = VoiceModeEnd.Failed(error = event.error))
+                            } else {
+                                failure = event.error
+                            }
+                        }
                     }
                     event !is SpeechEvent.Final && event !is SpeechEvent.Failure
                 }.collect {}
