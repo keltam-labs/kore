@@ -40,7 +40,7 @@ import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
 
-@KoreScreen(route = NoteDetailRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Actualiza la pantalla NoteDetail", deepLink = "mi-perfil/note-detail")
+@KoreScreen(route = NoteDetailRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Actualiza la pantalla NoteDetail", deepLink = "mi-perfil/note-detail/{id}/{note-title}")
 @Composable
 fun NoteDetailScreen(viewModel: NoteDetailViewModel) = NoteDetailContent { viewModel }
 
@@ -111,4 +111,7 @@ package com.ejemplo.notas.navigation.routes.mi_perfil
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object NoteDetailRoute
+data class NoteDetailRoute(
+    val id: String,
+    @kotlinx.serialization.SerialName("note-title") val _arg2: String,
+)

@@ -14,8 +14,8 @@ y contiene `@KoreModel`, `@Action` y el runtime MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `SOURCE` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa el parámetro `description` de `@KoreScreen`. El parámetro `description` de `@KoreModel` está deprecado. |
-| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. |
+| `@KoreModel` | `CLASS` | `BINARY` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa el parámetro `description` de `@KoreScreen`. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. |
 | `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
 | `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
 | `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
@@ -34,7 +34,7 @@ esta tabla se importan desde `com.gucodero.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |
@@ -43,7 +43,7 @@ esta tabla se importan desde `com.gucodero.kore.navigation`.
 | `@KoreGuard` | `CLASS` | `SOURCE` | Vincula una clave a una clase concreta que implementa `Guard` y que Koin construye. |
 | `@KoreTransition` | `CLASS` | `SOURCE` | Vincula una clave propia a un objeto que implementa `NavTransition`. |
 
-Consulta [Navegación](/kore/guias/navegacion/) y [Navegación avanzada](/kore/guias/navegacion-avanzada/).
+Consulta [Navegación](/kore/guias/navegacion/) y [Navegación avanzada](/kore/guias/navegacion-avanzada/). Para configurar URLs, consulta [Deep links](/kore/guias/deep-links/).
 
 ## Campos del Kore spec
 

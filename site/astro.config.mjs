@@ -30,6 +30,7 @@ const sidebar = [
 			{ slug: 'guias/compose' },
 			{ slug: 'guias/navegacion' },
 			{ slug: 'guias/navegacion-avanzada' },
+			{ slug: 'guias/deep-links' },
 			{ slug: 'guias/driver' },
 			{ slug: 'guias/mcp' },
 			{ slug: 'guias/agente' },
@@ -47,6 +48,7 @@ const sidebar = [
 		items: [
 			{ slug: 'referencia/anotaciones' },
 			{ slug: 'referencia/cli' },
+			{ slug: 'referencia/kore-json' },
 			{ slug: 'referencia/kore-spec' },
 			{ slug: 'referencia/plugin' },
 			{ slug: 'referencia/ksp' },

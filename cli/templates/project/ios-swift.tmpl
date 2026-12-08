@@ -11,7 +11,10 @@ struct KoreIOSApp: App {
     var body: some Scene {
         WindowGroup {
             KotlinView().ignoresSafeArea(.keyboard)
-        }
+{{if .ReceiveLinks}}                .onOpenURL { url in
+                    MainViewControllerKt.openDeepLink(url: url.absoluteString)
+                }
+{{end}}        }
     }
 }
 

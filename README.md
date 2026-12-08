@@ -22,12 +22,13 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-Instala Kore **0.6.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+Instala Kore **0.7.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
 - [Usar Kore](doc/guia.md): una pantalla de punta a punta, del contrato MVI al registro en Koin.
 - [El procesador](doc/procesador.md): qué genera y cada error `[Kore]` de compilación.
+- [Deep links](site/src/content/docs/guias/deep-links.md) para abrir pantallas desde URLs en Android, iOS, Desktop y Web.
 - [MCP de desarrollo](site/src/content/docs/guias/mcp.md) para consultar el proyecto y operar una app depurable.
 - [Usar el driver](site/src/content/docs/guias/driver.md) para consultar y operar la app en proceso.
 - [Integrar el agente](site/src/content/docs/guias/agente.md) para operar la app con un asistente embebido.
@@ -37,7 +38,7 @@ La documentación:
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin y de campos del Kore spec |
+| `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
 | `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
@@ -58,6 +59,10 @@ Descarga `kore` desde [GitHub Releases](https://github.com/gucodero/kore/release
 go install github.com/gucodero/kore/cli/cmd/kore@vX.Y.Z
 kore init Notas --package com.ejemplo.notas
 ```
+
+`kore docs` genera documentación y diagramas desde el Kore spec. `kore docs --check` comprueba
+la salida en CI. `kore mcp` sirve el spec y el índice a un cliente MCP y se conecta a la app
+depurable si habilitas el puente.
 
 Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cli/).
 
@@ -105,7 +110,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.6.0"
+        id("com.gucodero.kore") version "0.7.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

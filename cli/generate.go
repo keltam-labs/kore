@@ -25,9 +25,10 @@ type generator struct {
 type model struct {
 	config
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
-	IOSBundleID, Graph, Shell, Host, DeepLink                           string
+	IOSBundleID, Graph, Shell, Host, DeepLink, WebBasePath              string
 	LinkFields                                                          []linkField
-	Web, MavenLocal, Example, Params, Result, MCPHost                   bool
+	RouteArgs                                                           []string
+	Web, MavenLocal, Example, Params, Result, MCPHost, ReceiveLinks     bool
 }
 
 func supportsMCPHost(version string) bool {
@@ -66,7 +67,7 @@ func (g *generator) kotlin(module, set, name, template string, m model) {
 
 func initProject(o options, cwd string) (generator, error) {
 	var g generator
-	if err := o.validate(2, "package", "dir", "web", "no-shell", "maven-local", "kore-version"); err != nil {
+	if err := o.validate(2, "package", "dir", "web", "no-shell", "maven-local", "kore-version", "link-scheme", "link-domains", "web-base-path"); err != nil {
 		return g, err
 	}
 	name := o.args[1]
@@ -94,12 +95,35 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	if o.has("web") {
 		g.cfg.Targets = append(g.cfg.Targets, "web")
+		basePath := defaultWebBasePath
+		if o.has("web-base-path") {
+			basePath = o.flags["web-base-path"]
+		}
+		g.cfg.Web = &webConfig{BasePath: &basePath}
+	} else if o.has("web-base-path") {
+		return g, errors.New("--web-base-path requiere --web")
 	}
 	if err := g.cfg.validate(); err != nil {
 		return g, err
 	}
 	if err := requireNavigationVersion(g.cfg.KoreVersion); err != nil {
 		return g, err
+	}
+	receiveLinks := supportsDeepLinks(g.cfg.KoreVersion)
+	if o.has("web-base-path") && !receiveLinks {
+		return g, errors.New("--web-base-path requiere Kore 0.7.0 o posterior")
+	}
+	if receiveLinks {
+		g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
+		if o.has("link-domains") {
+			g.cfg.DeepLinks.Domains = strings.Split(o.flags["link-domains"], ",")
+		}
+		if err := g.cfg.DeepLinks.validate(); err != nil {
+			return g, err
+		}
+		g.cfg.setDeepLinkDefaults()
+	} else if o.has("link-scheme") || o.has("link-domains") {
+		return g, errors.New("--link-scheme y --link-domains requieren Kore 0.7.0 o posterior")
 	}
 	data, err := json.MarshalIndent(g.cfg, "", "  ")
 	if err != nil {
@@ -109,6 +133,10 @@ func initProject(o options, cwd string) (generator, error) {
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
 	m.MCPHost = supportsMCPHost(m.KoreVersion)
+	m.ReceiveLinks = receiveLinks
+	if receiveLinks {
+		g.render(app+"/iosApp/Info.plist", "ios-plist", m)
+	}
 	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
 	if !m.MavenLocal {
 		g.render(".github/workflows/ci.yml", "ci", m)
@@ -140,6 +168,10 @@ func initProject(o options, cwd string) (generator, error) {
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
 	if m.Web {
+		if receiveLinks {
+			m.WebBasePath = *g.cfg.Web.BasePath
+		}
+		g.render(app+"/webpack.config.d/history-api-fallback.js", "history-api-fallback", m)
 		for _, target := range []string{"jsMain", "wasmJsMain"} {
 			g.kotlin(app, target, "Main", "web", m)
 			g.render(app+"/src/"+target+"/resources/index.html", "web-index", m)
@@ -201,7 +233,7 @@ func newComponent(o options, cwd string) (generator, error) {
 	case "feature":
 		count = 3
 	case "screen":
-		allowed = []string{"description", "graph", "shell", "deep-link"}
+		allowed = []string{"description", "graph", "shell", "deep-link", "route-args"}
 	case "graph":
 		count = 3
 		allowed = []string{"shell", "host"}
@@ -292,6 +324,20 @@ func newComponent(o options, cwd string) (generator, error) {
 		m := g.model(feature, "ui", name)
 		m.Description = o.flags["description"]
 		m.DeepLink = o.flags["deep-link"]
+		if o.has("route-args") {
+			if o.has("deep-link") {
+				return g, errors.New("elige --route-args o --deep-link")
+			}
+			for _, name := range strings.Split(o.flags["route-args"], ",") {
+				if !linkParameter.MatchString("{" + name + "}") {
+					return g, fmt.Errorf("argumento de ruta inválido: %q", name)
+				}
+				if slices.Contains(m.RouteArgs, name) {
+					return g, fmt.Errorf("argumento de ruta repetido: %s", name)
+				}
+				m.RouteArgs = append(m.RouteArgs, name)
+			}
+		}
 		if !o.has("description") {
 			m.Description = "Actualiza la pantalla " + name
 		}
@@ -394,15 +440,22 @@ var linkWordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
 func (g *generator) screen(m model) {
 	// El argumento de la anotación existe desde Kore 0.7.
-	legacy := strings.HasPrefix(m.KoreVersion, "0.6.")
-	if legacy && m.DeepLink != "" {
+	deepLinks := supportsDeepLinks(m.KoreVersion)
+	if !deepLinks && len(m.RouteArgs) > 0 {
+		g.err = errors.New("--route-args requiere Kore 0.7.0 o posterior")
+		return
+	}
+	if !deepLinks && m.DeepLink != "" {
 		g.err = errors.New("--deep-link requiere Kore 0.7.0 o posterior")
 		return
 	}
-	if !legacy && m.DeepLink == "" {
+	if deepLinks && m.DeepLink == "" {
 		name := linkAcronymBoundary.ReplaceAllString(m.Name, "${1}-${2}")
 		name = linkWordBoundary.ReplaceAllString(name, "${1}-${2}")
 		m.DeepLink = m.Feature + "/" + strings.ToLower(name)
+		for _, field := range m.RouteArgs {
+			m.DeepLink += "/{" + field + "}"
+		}
 	}
 	if m.DeepLink != "" {
 		seen := map[string]bool{}

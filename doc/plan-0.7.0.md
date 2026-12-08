@@ -12,8 +12,8 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 | 2. Deep links | Hecha |
 | 3. Driver | Hecha |
 | 4. Agente embebido | Pendiente (falta la prueba con la API real) |
-| 5. MCP de desarrollo, spec y docs | Pendiente |
-| 6. CLI, documentación y release | Pendiente |
+| 5. MCP de desarrollo, spec y docs | Hecho |
+| 6. CLI, documentación y release | Fusionada (#68); falta el tag v0.7.0 |
 
 ## Decisiones tomadas
 

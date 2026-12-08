@@ -6,7 +6,8 @@ import android.util.Log
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 
-internal actual fun bridgeClient(): HttpClient = HttpClient(CIO) { configureBridge() }
+// CIO permite configurar el límite de 16 MiB por frame.
+internal actual fun bridgeClient(): HttpClient = HttpClient(CIO) { configureBridge(engineFrameLimit = true) }
 internal actual val bridgePlatform: String = "android"
 
 internal actual fun bridgeHosts(): List<String> = androidBridgeHosts(

@@ -15,9 +15,10 @@ import (
 var version = "0.7.0"
 
 const usage = `Uso:
-  kore init <nombre> --package <com.ejemplo.app> [--web] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local]
+  kore init <nombre> --package <com.ejemplo.app> [--web [--web-base-path <ruta>]] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local] [--link-scheme <esquema>] [--link-domains <dominio,...>]
+    Para desplegar Web en una subruta (como GitHub Pages de proyecto), usa --web-base-path con Kore 0.7.0 o posterior.
   kore new feature <nombre>
-  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón>]
+  kore new screen <feature> <Nombre> [--graph <Grafo>] [--shell <Clave>] [--description <texto>] [--deep-link <patrón> | --route-args <campo,...>]
     Cada marcador {campo} de --deep-link genera un argumento obligatorio de la ruta.
   kore new graph <Nombre> [--shell <Clave>] [--host <Clave>]
   kore new shell <Nombre>
@@ -63,7 +64,7 @@ func parse(args []string) (options, error) {
 			if inline {
 				return o, fmt.Errorf("--%s no recibe un valor", flag)
 			}
-		case "spec", "out", "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link":
+		case "spec", "out", "package", "dir", "kore-version", "description", "graph", "shell", "host", "deep-link", "route-args", "link-scheme", "link-domains", "web-base-path":
 			if !inline {
 				i++
 				if i == len(args) || strings.HasPrefix(args[i], "--") {
@@ -102,14 +103,23 @@ func (o options) validate(count int, allowed ...string) error {
 }
 
 type config struct {
-	Name        string     `json:"name,omitempty"`
-	BasePackage string     `json:"basePackage"`
-	KoreVersion string     `json:"koreVersion"`
-	Targets     []string   `json:"targets"`
-	MCP         *mcpConfig `json:"mcp,omitempty"`
+	Name        string           `json:"name,omitempty"`
+	BasePackage string           `json:"basePackage"`
+	KoreVersion string           `json:"koreVersion"`
+	Targets     []string         `json:"targets"`
+	Web         *webConfig       `json:"web,omitempty"`
+	DeepLinks   *deepLinksConfig `json:"deepLinks,omitempty"`
+	MCP         *mcpConfig       `json:"mcp,omitempty"`
 }
 
+type webConfig struct {
+	BasePath *string `json:"basePath,omitempty"`
+}
+
+const defaultWebBasePath = "/"
+
 var (
+	webBasePath = regexp.MustCompile(`^/([^/?#\\[:cntrl:]][^?#\\[:cntrl:]]*/)?$`)
 	projectName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 	featureName = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$`)
 	className   = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
@@ -127,6 +137,14 @@ func identifier(name string) string {
 }
 
 func (c config) validate() error {
+	if c.Web != nil && c.Web.BasePath != nil && !webBasePath.MatchString(*c.Web.BasePath) {
+		return fmt.Errorf("web.basePath debe ser una ruta del sitio que empiece y termine en /: %q", *c.Web.BasePath)
+	}
+	if c.DeepLinks != nil {
+		if err := c.DeepLinks.validate(); err != nil {
+			return err
+		}
+	}
 	if c.MCP != nil {
 		if err := c.MCP.validate(); err != nil {
 			return err
@@ -157,7 +175,17 @@ func findProject(dir string) (string, config, error) {
 			if err := json.Unmarshal(data, &c); err != nil {
 				return "", c, fmt.Errorf("kore.json inválido: %w", err)
 			}
-			return dir, c, c.validate()
+			err := c.validate()
+			if err == nil {
+				c.setDeepLinkDefaults()
+				if c.Web == nil && slices.Contains(c.Targets, "web") {
+					c.Web = &webConfig{}
+				}
+				if c.Web != nil && c.Web.BasePath == nil {
+					c.Web.BasePath = new(defaultWebBasePath)
+				}
+			}
+			return dir, c, err
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			return "", config{}, fmt.Errorf("no se pudo leer kore.json: %w", err)

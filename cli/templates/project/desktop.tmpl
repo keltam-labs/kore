@@ -2,10 +2,18 @@ package {{.BasePackage}}
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+{{if .ReceiveLinks}}import com.gucodero.kore.navigation.KoreDeepLinks
+import java.net.URI
 
+fun main(args: Array<String>) {
+    startKore()
+    args.firstOrNull()?.let { url ->
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) KoreDeepLinks.open(url)
+    }
+{{else}}
 fun main() {
     startKore()
-    application {
+{{end}}    application {
         Window(onCloseRequest = ::exitApplication, title = {{quote .Project}}) {
             App()
         }

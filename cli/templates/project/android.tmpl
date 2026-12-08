@@ -1,10 +1,12 @@
 package {{.BasePackage}}
 
 import android.app.Application
-import android.os.Bundle
+{{if .ReceiveLinks}}import android.content.Intent
+{{end}}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-{{if .MCPHost}}import {{.BasePackage}}.android.startKore as startAndroidKore
+{{if .ReceiveLinks}}import com.gucodero.kore.navigation.KoreDeepLinks
+{{end}}{{if .MCPHost}}import {{.BasePackage}}.android.startKore as startAndroidKore
 {{end}}
 class KoreApplication : Application() {
     override fun onCreate() {
@@ -16,6 +18,16 @@ class KoreApplication : Application() {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { App() }
+{{if .ReceiveLinks}}        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            intent.dataString?.let(KoreDeepLinks::open)
+        }
+{{end}}        setContent { App() }
     }
+{{if .ReceiveLinks}}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.dataString?.let(KoreDeepLinks::open)
+    }
+{{end -}}
 }

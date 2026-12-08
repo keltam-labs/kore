@@ -144,6 +144,8 @@ func TestInitGolden(t *testing.T) {
 		{"init", []string{"--package", "com.mi_empresa.app"}},
 		{"init-no-shell", []string{"--package", "com.ejemplo.notas", "--no-shell"}},
 		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
+		{"init-web-subruta", []string{"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/"}},
+		{"init-web-legacy", []string{"--package", "com.ejemplo.notas", "--web", "--kore-version", "0.6.3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -157,6 +159,134 @@ func TestInitGolden(t *testing.T) {
 				if err != nil || info.Mode().Perm()&0100 == 0 {
 					t.Fatalf("gradlew debe ser ejecutable: %v", err)
 				}
+			}
+		})
+	}
+}
+
+func TestInitWebBasePath(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		flags    []string
+		wantPath string
+		wantBase string
+	}{
+		{"default", nil, "/", `<base href="/">`},
+		{"subruta", []string{"--web-base-path", "/mi-app/"}, "/mi-app/", `<base href="/mi-app/">`},
+		{"legacy", []string{"--kore-version", "0.6.3"}, "/", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, append([]string{"--web"}, tc.flags...)...)
+			var cfg config
+			if err := json.Unmarshal(read(t, root, "kore.json"), &cfg); err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Web == nil || cfg.Web.BasePath == nil || *cfg.Web.BasePath != tc.wantPath {
+				t.Fatalf("falta web.basePath = %q en kore.json", tc.wantPath)
+			}
+			for _, target := range []string{"jsMain", "wasmJsMain"} {
+				index := string(read(t, root, app+"/src/"+target+"/resources/index.html"))
+				if tc.wantBase == "" && strings.Contains(index, "<base") ||
+					tc.wantBase != "" && !strings.Contains(index, tc.wantBase) {
+					t.Fatalf("%s: base inesperada en index.html: %s", target, index)
+				}
+				if !strings.Contains(index, `<script src="main.js"></script>`) {
+					t.Fatalf("%s: falta la referencia relativa a main.js", target)
+				}
+			}
+		})
+	}
+	failCommand(t, tempProject(t), "--web-base-path requiere Kore 0.7.0 o posterior", "init", "Notas",
+		"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/", "--kore-version", "0.6.3")
+	for _, invalid := range []string{"mi-app/", "/mi-app", "//otro.example/"} {
+		failCommand(t, tempProject(t), "web.basePath", "init", "Notas", "--package", "com.ejemplo.notas",
+			"--web", "--web-base-path", invalid)
+	}
+}
+
+func TestInitDeepLinks(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root, "--link-scheme", "notas", "--link-domains", "notas.example,www.notas.example")
+	_, cfg, err := findProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DeepLinks.Scheme != "notas" || !slices.Equal(cfg.DeepLinks.Domains, []string{"notas.example", "www.notas.example"}) {
+		t.Fatalf("configuración incorrecta: %+v", cfg.DeepLinks)
+	}
+	manifest := string(read(t, root, app+"/androidApp/src/main/AndroidManifest.xml"))
+	if strings.Count(manifest, `android:autoVerify="true"`) != 2 {
+		t.Fatalf("debe haber un filtro verificado por dominio: %s", manifest)
+	}
+	for _, value := range []string{`android:scheme="notas"`, `android:host="notas.example"`, `android:host="www.notas.example"`} {
+		if !strings.Contains(manifest, value) {
+			t.Fatalf("falta %s en el manifiesto", value)
+		}
+	}
+	plist := string(read(t, root, app+"/iosApp/Info.plist"))
+	if !strings.Contains(plist, "<string>notas</string>") {
+		t.Fatal("falta el esquema elegido en Info.plist")
+	}
+	legacy := tempProject(t)
+	put(t, legacy, "kore.json", `{"basePackage":"com.mi_empresa.app","koreVersion":"0.6.0"}`)
+	_, cfg, err = findProject(legacy)
+	if err != nil || cfg.DeepLinks.Scheme != "com.mi-empresa.app" {
+		t.Fatalf("esquema predeterminado para kore.json anterior: %+v, %v", cfg.DeepLinks, err)
+	}
+}
+
+func TestDeepLinkVersionCompatibility(t *testing.T) {
+	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
+	for _, tc := range []struct {
+		version string
+		want    bool
+	}{
+		{"0.6.99+build", false},
+		{"0.06.1", false},
+		{"0.7.0-rc1", true},
+		{"0.7.0-rc1+build", true},
+		{"0.7.0-SNAPSHOT", true},
+		{"0.7.0+build", true},
+		{"0.7.1-rc1", true},
+		{"0.10.0", true},
+		{"1.0.0", true},
+		{"0.0.0-local", true},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, "--kore-version", tc.version)
+			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
+			if got := bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)); got != tc.want {
+				t.Fatalf("deepLink inicial = %t, se esperaba %t", got, tc.want)
+			}
+			var cfg config
+			if err := json.Unmarshal(read(t, root, "kore.json"), &cfg); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.want {
+				if cfg.DeepLinks != nil {
+					t.Fatal("init agregó deepLinks en una versión incompatible")
+				}
+				failCommand(t, tempProject(t), "requieren Kore 0.7.0 o posterior", "init", "Notas",
+					"--package", "com.ejemplo.notas", "--kore-version", tc.version, "--link-scheme", "notas")
+				failCommand(t, root, "--route-args requiere Kore 0.7.0 o posterior", "new", "screen",
+					"notes", "NoteDetail", "--route-args", "id")
+				failCommand(t, root, "--deep-link requiere Kore 0.7.0 o posterior", "new", "screen",
+					"notes", "NoteDetail", "--deep-link", "notes/{id}")
+				invoke(t, root, "new", "screen", "notes", "NoteDetail")
+				if bytes.Contains(read(t, root, screenDir+"notedetail/NoteDetailScreen.kt"), []byte("deepLink")) {
+					t.Fatal("new screen agregó deepLink en una versión incompatible")
+				}
+				return
+			}
+			if cfg.DeepLinks == nil || cfg.DeepLinks.Scheme != "com.ejemplo.notas" {
+				t.Fatalf("esquema predeterminado incorrecto: %+v", cfg.DeepLinks)
+			}
+			invoke(t, root, "new", "screen", "notes", "NoteDetail", "--route-args", "id")
+			if !bytes.Contains(read(t, root, screenDir+"notedetail/NoteDetailScreen.kt"),
+				[]byte(`deepLink = "notes/note-detail/{id}"`)) {
+				t.Fatal("falta el patrón parametrizado de NoteDetail")
 			}
 		})
 	}
@@ -212,8 +342,10 @@ func TestScreenDefaultDeepLink(t *testing.T) {
 	initForTest(t, root)
 	invoke(t, root, "new", "feature", "mi-perfil")
 
-	result := invoke(t, root, "new", "screen", "mi-perfil", "NoteDetail")
+	result := invoke(t, root, "new", "screen", "mi-perfil", "NoteDetail", "--route-args", "id,note-title")
 	golden(t, "screen-default-deep-link", root, result)
+	failCommand(t, root, "argumento de ruta repetido: id", "new", "screen", "mi-perfil", "Otra",
+		"--route-args", "id,note-title,id")
 }
 
 func TestScreenDeepLink(t *testing.T) {
@@ -418,6 +550,9 @@ func TestInvalidArguments(t *testing.T) {
 		{"falta --package", []string{"init", "Notas"}},
 		{"falta el valor de --package", []string{"init", "Notas", "--package"}},
 		{"paquete inválido", []string{"init", "Notas", "--package", "com.class.app"}},
+		{"deepLinks.scheme", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-scheme", "https"}},
+		{"deepLinks.domains", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-domains", "https://notas.example"}},
+		{"dominio repetido", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-domains", "notas.example,notas.example"}},
 		{"versión inválida", []string{"init", "Notas", "--package", "com.ejemplo.app", "--kore-version", "a"}},
 		{"nombre de proyecto inválido", []string{"init", "../Notas", "--package", "com.ejemplo.app"}},
 		{"nombre de feature inválido", []string{"new", "feature", "Mi_Feature"}},

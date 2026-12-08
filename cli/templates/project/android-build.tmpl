@@ -26,7 +26,8 @@ plugins {
 
 dependencies {
     implementation(project(":apps:main"))
-    implementation(libs.androidx.activity.compose)
+{{if .ReceiveLinks}}    implementation(libs.kore.navigation)
+{{end}}    implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.koin.core)
 }

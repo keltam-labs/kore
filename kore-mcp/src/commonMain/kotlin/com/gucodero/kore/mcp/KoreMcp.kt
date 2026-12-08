@@ -47,8 +47,12 @@ internal fun checkBridgeMain(dispatcher: CoroutineDispatcher): Boolean = try {
 
 private const val bridgeFrameLimit = 16 * 1024 * 1024
 
-internal fun HttpClientConfig<*>.configureBridge() {
-    install(WebSockets) { maxFrameSize = bridgeFrameLimit.toLong() }
+/**
+ * Solo CIO admite cambiar el tamaño máximo de frame: OkHttp y el motor Js lanzan al abrir la sesión. Los demás motores
+ * dependen de la comprobación común de [decodeBridgeMessage].
+ */
+internal fun HttpClientConfig<*>.configureBridge(engineFrameLimit: Boolean) {
+    install(WebSockets) { if (engineFrameLimit) maxFrameSize = bridgeFrameLimit.toLong() }
     install(HttpTimeout) { connectTimeoutMillis = 5_000 }
 }
 

@@ -4,11 +4,25 @@
         android:name="{{.BasePackage}}.KoreApplication"
         android:label="{{.Project}}"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="{{.BasePackage}}.MainActivity" android:exported="true">
+        <activity android:name="{{.BasePackage}}.MainActivity" android:exported="true"{{if .ReceiveLinks}} android:launchMode="singleTop"{{end}}>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+{{if .ReceiveLinks}}            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="{{.DeepLinks.Scheme}}" />
+            </intent-filter>
+{{range .DeepLinks.Domains}}            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="{{.}}" />
+            </intent-filter>
+{{end}}{{end}}        </activity>
     </application>
 </manifest>

@@ -6,6 +6,10 @@
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
   Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
   Usa `--shell <Clave>` para agregar `@InShell`.
+{{if .ReceiveLinks}}  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
+  `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
+  o `--deep-link 'notes/detalle/{id}'` para elegir el patrón.
+{{end -}}
 - Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
 - Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
@@ -16,4 +20,8 @@
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
   En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
-- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
+{{if .MCPHost}}- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
+  o configura tu cliente MCP para ejecutar `kore mcp --dir /ruta/al/proyecto` por stdio.
+  Para conectar una app depurable, agrega `kore.mcp=true` a `local.properties` o pasa
+  `-Pkore.mcp=true` al arrancar. Usa `kore_apps` para comprobar la conexión.
+{{end}}- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
