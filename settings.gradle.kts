@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    // Baja el JDK 17 de las toolchains si la máquina no lo tiene.
+    // Baja el JDK de las toolchains si la máquina no lo tiene.
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
@@ -31,6 +31,7 @@ include(
     ":kore-driver",
     ":kore-agent",
     ":kore-speech",
+    ":kore-speech-whisper",
     ":kore-mcp",
     ":kore-ktorfit",
     ":kore-compiler",

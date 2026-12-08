@@ -26,7 +26,14 @@ kotlinpoet = "2.4.0"
 # tests; Gradle usa la mayor de las dos versiones de KSP): se sube junto con Kotlin y KSP.
 kctfork = "0.16.0"
 
+llamatik = "2.1.0"
+androidx-activity = "1.13.0"
+okio = "3.18.1"
+
 [libraries]
+llamatik-core = { module = "com.llamatik:core", version.ref = "llamatik" }
+androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 kotlin-compose-compiler = { module = "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable", version.ref = "kotlin" }
 kotlin-serialization-compiler = { module = "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.11.0" }

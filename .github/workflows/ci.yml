@@ -31,7 +31,9 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            21
+            17
       # v5 y no v6: desde v6 la caché de setup-gradle es un componente propietario con sus propios términos de uso.
       # Pasar a v6 es aceptarlos; dependabot.yml no propone ese salto.
       - uses: gradle/actions/setup-gradle@v5
@@ -50,7 +52,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-annotations kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-speech kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
+          for artefacto in kore kore-annotations kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-speech kore-speech-whisper kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
@@ -68,7 +70,24 @@ jobs:
             echo "::error::Falta el marcador del plugin o su dependencia en $pom"
             fallo=1
           fi
+          for artefacto in kore-speech kore-speech-whisper; do
+            archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.module"
+            if [[ "$artefacto" == kore-speech ]]; then
+              esperado='["js","wasm"]'
+            else
+              esperado='[]'
+            fi
+            if ! jq -e --argjson esperado "$esperado" '
+              [.variants[].attributes["org.jetbrains.kotlin.platform.type"] | select(. == "js" or . == "wasm")]
+              | unique == $esperado
+            ' "$archivo" >/dev/null; then
+              echo "::error::Variantes Web inesperadas en $archivo"
+              fallo=1
+            fi
+          done
           exit "$fallo"
+      - name: Consumir los artefactos de voz desde Maven local
+        run: bash .github/scripts/check-speech-consumers.sh
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod
@@ -131,7 +150,9 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            21
+            17
       - uses: gradle/actions/setup-gradle@v5
       # Kotlin/Native guarda el compilador y su toolchain (LLVM, sysroots) en ~/.konan, fuera de lo que cachea
       # setup-gradle. Dependen de la versión de Kotlin y no del resto del catálogo, así que la clave lleva solo esa
@@ -150,7 +171,7 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
       # kore.ios=true explícito: si gradle.properties quedara con false, este job dejaría de probar iOS en verde.
-      - run: ./gradlew build -Pkore.ios=true --console=plain
+      - run: ./gradlew build :kore-speech-whisper:publishToMavenLocal -Pkore.ios=true --console=plain
       # Como en el job build, los reportes de tests quedan como artefacto si algo falla.
       - name: Subir los reportes de tests
         if: failure()
