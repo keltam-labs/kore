@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 /**
  * Una librería KMP de Kore: Android, iOS (salvo con `kore.ios=false`, ver [koreIosEnabled]), Desktop
  * (`jvm("desktop")`), `js` y `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
+ * El backend Whisper solo publica los targets con implementación nativa.
  */
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -23,6 +24,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 
         val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
         val iosEnabled = koreIosEnabled()
+        val hasWebTargets = name != "kore-speech-whisper"
 
         extensions.configure<KotlinMultiplatformExtension> {
             jvmToolchain(KORE_JVM_TOOLCHAIN)
@@ -54,12 +56,14 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                     executionTask.configure { systemProperty("java.awt.headless", "true") }
                 }
             }
-            js {
-                browser()
-            }
-            @OptIn(ExperimentalWasmDsl::class)
-            wasmJs {
-                browser()
+            if (hasWebTargets) {
+                js {
+                    browser()
+                }
+                @OptIn(ExperimentalWasmDsl::class)
+                wasmJs {
+                    browser()
+                }
             }
 
             sourceSets.getByName("commonTest").dependencies {

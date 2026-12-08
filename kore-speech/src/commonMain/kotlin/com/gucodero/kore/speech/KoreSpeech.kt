@@ -21,8 +21,12 @@ private object UnavailableSpeechRecognizer : SpeechRecognizer {
     override fun stop() = Unit
 }
 
-// Comprueba la sintaxis BCP 47; el motor decide qué etiquetas admite.
-internal fun requireLanguageTag(languageTag: String) {
+/**
+ * Valida la sintaxis BCP 47 para los backends de voz. Cada motor decide qué etiquetas admite.
+ *
+ * @throws IllegalArgumentException si la etiqueta tiene una sintaxis inválida.
+ */
+public fun requireLanguageTag(languageTag: String) {
     require(
         languageTag.matches(LanguageTagShape) ||
             (languageTag.all { it.code < 128 } && languageTag.lowercase() in GrandfatheredLanguageTags),

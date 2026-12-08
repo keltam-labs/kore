@@ -48,6 +48,7 @@ La documentación:
 | `com.gucodero.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
 | `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
 | `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. La fábrica base `KoreSpeech.recognizer()` informa que el reconocimiento está indisponible hasta que se configure un backend |
+| `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de dictado local para Android, iOS y Desktop |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
@@ -72,7 +73,8 @@ Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cl
 - **Kotlin** 2.5 o más nuevo (Kore se compila con Kotlin 2.5.0).
 - **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
   Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
-- **JDK 17** o más nuevo en JVM y Android: es el nivel de bytecode de los artefactos.
+- **JDK 17** o más nuevo en JVM y Android para los artefactos base. El backend opcional
+  `kore-speech-whisper` requiere Android API 26 y JVM 21.
 - **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
   1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
   (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.13.0 (`runtime` y `ui`) y
@@ -298,6 +300,34 @@ encuentre su instancia y que ningún nombre se repita.
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
 que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
 módulos de prueba está en [`fixtures/app/karma.config.d`](fixtures/app/karma.config.d/import-meta.js).
+
+### Dictado local con Whisper
+
+Agrega `com.gucodero.kore:kore-speech-whisper` en los source sets Android, iOS o Desktop.
+Crea un reconocedor en el punto de entrada de cada plataforma e inyéctalo como `SpeechRecognizer`
+en tu código compartido. Usa `KoreSpeechWhisper.recognizer(config)` en iOS y Desktop y
+`KoreSpeechWhisper.recognizer(context, config)` en Android.
+
+Conserva una instancia por app. Puedes llamar a `prepare { progress -> … }` al habilitar voz,
+o dejar que `listen("es-PE")` inicie la preparación y emita `SpeechEvent.Preparing`. El motor
+usa el idioma base de cada etiqueta BCP 47. Cancelar la colección libera el micrófono y permite
+que la descarga continúe. Usa `cancelPreparation()` para cancelar la descarga. La próxima
+preparación reutiliza el archivo si coincide con el tamaño y el SHA-256.
+
+`WhisperConfig` permite indicar un `WhisperModel` multilingüe con URL, tamaño y SHA-256,
+y elegir un directorio privado de caché. Por defecto se descarga Small Q5_1 en Android e iOS
+y Large V3 Turbo Q5_0 en Desktop. La caché usa el directorio de la app en los móviles
+y el directorio de caché del usuario en Desktop. El audio se procesa localmente.
+
+- **Android.** El manifest del backend declara `RECORD_AUDIO`. Crea
+  `AndroidMicrophonePermission(activity)` durante `onCreate` y llama a `request()` desde una
+  acción del usuario antes de escuchar.
+- **iOS.** Incluye `NSMicrophoneUsageDescription` en el `Info.plist` de la app y pide acceso
+  con `IosMicrophonePermission.request()`.
+- **Desktop.** Whisper está disponible en macOS con Apple Silicon, Windows x64 y Linux x64.
+  Para una app empaquetada en macOS, incluye `NSMicrophoneUsageDescription` y, si usa App Sandbox,
+  habilita el entitlement de entrada de audio `com.apple.security.device.audio-input`.
+  Si el sistema entrega silencio digital, la sesión informa `SpeechError.NoAudio`.
 
 ## Desarrollo
 
