@@ -2,12 +2,15 @@ package com.gucodero.kore.speech
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DictationControllerTest {
@@ -451,7 +454,112 @@ class DictationControllerTest {
         assertEquals("Hola mundo para María.", field)
     }
 
-    private fun TestScope.controller(maxLength: Int = Int.MAX_VALUE) = DictationController(
+    @Test
+    fun givenUnDictadoEnElTope_whenElFinalLlegaDuranteLaEspera_thenPublicaEseFinalUnaSolaVez() = runTest {
+        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "Hola"))
+        runCurrent()
+
+        advanceTimeBy(1_001)
+        assertEquals(1, recognizer.stopCount)
+        assertTrue(controller.state.isListening)
+        recognizer.emit(SpeechEvent.Final(text = "Hola Mundo"))
+        runCurrent()
+        advanceTimeBy(1_000)
+
+        assertEquals("Hola mundo", updates.filter { it.isFinal }.single().text)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoConUnParcial_whenElMotorNoEnviaElFinalAlVencerElTope_thenFinalizaConElUltimoParcial() = runTest {
+        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial(text = "Hola Mundo"))
+        runCurrent()
+
+        advanceTimeBy(1_001)
+        assertEquals(1, recognizer.stopCount)
+        assertTrue(updates.none { it.isFinal })
+        advanceTimeBy(1_000)
+        recognizer.emit(SpeechEvent.Final(text = "Resultado tardío"))
+        runCurrent()
+
+        val final = updates.filter { it.isFinal }.single()
+        assertEquals("Hola mundo", final.text)
+        assertTrue(final.needsReview)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoSinParciales_whenVenceElTopeYNoLlegaElFinal_thenPublicaUnFinalSinRevision() = runTest {
+        field = "Texto existente"
+        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        advanceTimeBy(2_001)
+
+        assertEquals(1, recognizer.stopCount)
+        val final = updates.filter { it.isFinal }.single()
+        assertEquals("Texto existente", final.text)
+        assertFalse(final.needsReview)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnModeloPreparandose_whenSePideParar_thenCancelaLaColeccionYQuedaInactivo() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Preparing(progress = 0.5f))
+        runCurrent()
+
+        controller.stop()
+        assertEquals(DictationState(), controller.state)
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final(text = "Resultado tardío"))
+        runCurrent()
+
+        assertEquals(0, recognizer.stopCount)
+        assertEquals("", field)
+        assertTrue(updates.none { it.isFinal })
+    }
+
+    @Test
+    fun givenTextoEnElCampo_whenLlegaUnFinalVacio_thenConservaLoEscritoSinMarcarRevision() = runTest {
+        field = "Texto existente"
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final(text = "  "))
+        runCurrent()
+
+        val final = updates.filter { it.isFinal }.single()
+        assertEquals("Texto existente", final.text)
+        assertFalse(final.needsReview)
+    }
+
+    @Test
+    fun givenEspacioSoloParaElSeparador_whenLlegaUnFinalConTexto_thenNoMarcaRevision() = runTest {
+        field = "Hola"
+        val controller = controller(maxLength = 5)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final(text = "mundo"))
+        runCurrent()
+
+        assertFalse(updates.filter { it.isFinal }.single().needsReview)
+    }
+
+    private fun TestScope.controller(
+        maxLength: Int = Int.MAX_VALUE,
+        maxDuration: Duration = 300.seconds,
+        finalTimeout: Duration = 5.seconds,
+    ) = DictationController(
         speechRecognizer = recognizer,
         scope = backgroundScope,
         currentText = { field },
@@ -461,6 +569,8 @@ class DictationControllerTest {
             update.text?.let { field = it }
         },
         maxLength = maxLength,
+        maxDuration = maxDuration,
+        finalTimeout = finalTimeout,
     )
 
     private companion object {

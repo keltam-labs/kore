@@ -2,14 +2,16 @@ package com.gucodero.kore.speech
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Incorpora parciales y finales a un campo editable. Conserva las ediciones del usuario
@@ -19,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param currentText devuelve el contenido actual del campo.
  * @param maxLength límite de caracteres del campo al añadir dictado. Lo tecleado se conserva aunque exceda el límite.
  * @param maxDuration tiempo máximo de una sesión, incluida la preparación.
+ * @param finalTimeout espera del resultado final al vencer [maxDuration].
  */
 public class DictationController(
     private val speechRecognizer: SpeechRecognizer,
@@ -28,6 +31,7 @@ public class DictationController(
     private val maxLength: Int = Int.MAX_VALUE,
     private val corrections: SpeechCorrections = SpeechCorrections.Identity,
     private val maxDuration: Duration = 5.minutes,
+    private val finalTimeout: Duration = 5.seconds,
 ) {
 
     /** Cómo está el micrófono: el último estado que se avisó por [onUpdate]. */
@@ -51,7 +55,7 @@ public class DictationController(
     /** El número de la última sesión: solo el fin de esa apaga el micrófono. */
     private var session: Int = 0
     private var collecting: Boolean = false
-    private var stopBeforeCollection: Boolean = false
+    private var stopRequested: Boolean = false
 
     /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
     public fun start(languageTag: String): Unit {
@@ -63,21 +67,40 @@ public class DictationController(
         lastDictated = textBefore
         typedDuringDictation = false
         collecting = false
-        stopBeforeCollection = false
+        stopRequested = false
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                if (current != session || stopBeforeCollection) return@launch
-                withTimeoutOrNull(maxDuration) {
-                    collecting = true
-                    speechRecognizer.listen(languageTag)
-                        .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
-                        .takeWhile { event ->
-                            if (current != session) return@takeWhile false
-                            onEvent(event)
-                            event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                if (current != session) return@launch
+                var expired = false
+                coroutineScope {
+                    val collection = launch(start = CoroutineStart.UNDISPATCHED) {
+                        collecting = true
+                        speechRecognizer.listen(languageTag)
+                            .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                            .takeWhile { event ->
+                                if (current != session) return@takeWhile false
+                                if (expired && event is SpeechEvent.Failure) {
+                                    finish(spoken = state.heard, error = event.error)
+                                } else {
+                                    onEvent(event)
+                                }
+                                event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                            }
+                            .collect {}
+                    }
+                    if (collection.isActive) {
+                        val timer = launch {
+                            delay(maxDuration)
+                            expired = true
+                            requestFinal()
+                            delay(finalTimeout)
+                            collection.cancel()
                         }
-                        .collect {}
+                        collection.join()
+                        timer.cancel()
+                    }
                 }
+                if (current == session && state.isListening && expired) finish(spoken = state.heard)
             } finally {
                 if (current == session) {
                     job = null
@@ -91,14 +114,20 @@ public class DictationController(
         listening.start()
     }
 
-    /** Pide el final del dictado activo o impide el arranque si la sesión aún no se abrió. */
+    /** Pide el final del dictado activo o cancela la sesión si aún se está preparando. */
     public fun stop(): Unit {
         if (!state.isListening) return
-        if (collecting) {
-            speechRecognizer.stop()
+        if (!collecting || (state.isPreparing && !state.isTranscribing)) {
+            cancel()
         } else {
-            stopBeforeCollection = true
+            requestFinal()
         }
+    }
+
+    private fun requestFinal() {
+        if (stopRequested) return
+        stopRequested = true
+        speechRecognizer.stop()
     }
 
     /** Corta el dictado sin esperar el final (al enviar, salir o perder el permiso): el campo queda como está. */
@@ -151,29 +180,33 @@ public class DictationController(
                     ),
                 )
             }
-            is SpeechEvent.Final -> {
-                val text = dictated(spoken = corrections.correct(event.text))
-                update(
-                    DictationUpdate(
-                        state = DictationState(),
-                        text = text,
-                        isFinal = true,
-                        needsReview = !typedDuringDictation && text.isNotBlank(),
-                    ),
-                )
-            }
+            is SpeechEvent.Final -> finish(spoken = corrections.correct(event.text))
             is SpeechEvent.Failure -> {
                 update(DictationUpdate(state = DictationState(), error = event.error))
             }
         }
     }
 
+    private fun finish(spoken: String, error: SpeechError? = null) {
+        val current = currentText()
+        val canAppend = current.startsWith(lastDictated)
+        val text = dictated(spoken = spoken, current = current)
+        update(
+            DictationUpdate(
+                state = DictationState(),
+                text = text,
+                isFinal = true,
+                needsReview = !typedDuringDictation && canAppend && lastDictated.removePrefix(textBefore).isNotBlank(),
+                error = error,
+            ),
+        )
+    }
+
     /**
      * El campo con lo reconocido hasta ahora ([spoken]) en lugar del parcial anterior. Si el usuario escribió después del
      * último parcial, lo suyo queda a continuación; si editó lo dictado, su texto queda tal cual.
      */
-    private fun dictated(spoken: String): String {
-        val current = currentText()
+    private fun dictated(spoken: String, current: String = currentText()): String {
         if (!current.startsWith(lastDictated)) return current
         val typed = current.removePrefix(lastDictated)
         val available = maxLength.coerceAtLeast(0) - typed.length

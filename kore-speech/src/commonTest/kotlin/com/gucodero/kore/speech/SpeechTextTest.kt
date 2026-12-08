@@ -17,10 +17,17 @@ class SpeechTextTest {
     @Test
     fun givenUnCampoConTexto_whenSeDicta_thenLoDictadoVaAlFinalSeparadoPorUnEspacio() {
         // Act
-        val text = "Saco harina del almacen  ".withDictation(spoken = "y amaso")
+        val text = "Saco harina del almacen".withDictation(spoken = "y amaso")
 
         // Assert
         assertEquals("Saco harina del almacen y amaso", text)
+    }
+
+    @Test
+    fun givenUnCampoQueTerminaEnBlanco_whenSeDicta_thenConservaLosEspaciosYElSaltoDeLinea() {
+        assertEquals("Ingredientes  harina", "Ingredientes  ".withDictation(spoken = "harina"))
+        assertEquals("Ingredientes\nharina", "Ingredientes\n".withDictation(spoken = "harina"))
+        assertEquals("\nharina", "\n".withDictation(spoken = "harina"))
     }
 
     @Test

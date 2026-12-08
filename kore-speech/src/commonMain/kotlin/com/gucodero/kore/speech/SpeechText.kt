@@ -1,14 +1,14 @@
 package com.gucodero.kore.speech
 
 /**
- * Añade lo dictado al final del campo, dejando un espacio entre ambos textos.
+ * Añade lo dictado al final del campo, respetando los espacios en blanco que ya escribió el usuario.
  */
 internal fun String.withDictation(spoken: String): String {
     val dictated = spoken.trim()
     return when {
         dictated.isEmpty() -> this
-        isBlank() -> dictated
-        else -> "${trimEnd()} $dictated"
+        isEmpty() || last().isWhitespace() -> this + dictated
+        else -> "$this $dictated"
     }
 }
 
@@ -41,6 +41,8 @@ internal fun continueSpeech(carried: String, next: String, replaysOverlap: Boole
 
 /** Una palabra para comparar: sin mayúsculas ni la puntuación que el reconocedor le haya pegado. */
 private fun String.comparisonKey(): String = lowercase().trim { !it.isLetterOrDigit() }
+
+internal fun String.wordCount(): Int = if (isBlank()) 0 else trim().split(SpeechWhitespace).size
 
 private val SpeechWhitespace = Regex("\\s+")
 

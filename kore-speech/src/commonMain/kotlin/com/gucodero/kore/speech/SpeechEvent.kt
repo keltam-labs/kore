@@ -5,7 +5,7 @@ public sealed interface SpeechEvent {
     /** El motor se prepara. [progress] va de 0 a 1 o es nulo si no se conoce. */
     public data class Preparing(val progress: Float? = null) : SpeechEvent
 
-    /** El reconocedor está listo para escuchar. */
+    /** El reconocedor está listo para escuchar. Este evento es opcional. */
     public data object Listening : SpeechEvent
 
     /** Nivel de entrada normalizado entre 0 y 1, cuando el motor lo ofrece. */

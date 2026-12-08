@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -584,6 +585,162 @@ class VoiceModeControllerTest {
         // Assert
         assertEquals("Hola mundo", heard)
         assertEquals("Hola mundo", updates.mapNotNull { it.utterance }.single())
+    }
+
+    @Test
+    fun givenPreparandoSinEventoListening_whenLlegaUnParcialYHaySilencio_thenCierraLaFrase() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Preparing(progress = 0.5f))
+        recognizer.emit(SpeechEvent.Partial(text = "Hola mundo"))
+        runCurrent()
+
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+        assertNull(controller.state.progress)
+        advanceTimeBy(2_001)
+        assertEquals(1, recognizer.stopCount)
+        recognizer.emit(SpeechEvent.Final(text = "Hola mundo"))
+        runCurrent()
+        assertEquals("Hola mundo", updates.mapNotNull { it.utterance }.single())
+    }
+
+    @Test
+    fun givenUnIdleCorto_whenLaPreparacionTardaMas_thenLaEsperaEmpiezaAlEscuchar() = runTest {
+        val controller = controller().apply { idleTimeout = 500.milliseconds }
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Preparing(progress = 0.2f))
+        runCurrent()
+
+        advanceTimeBy(600)
+        recognizer.emit(SpeechEvent.Preparing(progress = 0.8f))
+        runCurrent()
+        assertEquals(VoiceModePhase.Preparing, controller.state.phase)
+        assertEquals(0.8f, controller.state.progress)
+        assertTrue(updates.none { it.ended != null })
+        recognizer.emit(SpeechEvent.Listening)
+        runCurrent()
+        advanceTimeBy(499)
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+        advanceTimeBy(2)
+        assertEquals(VoiceModeEnd.Idle, updates.last().ended)
+    }
+
+    @Test
+    fun givenUnIdleVencidoAlPedirElFinal_whenSeRepiteNoSpeech_thenTerminaPorInactividad() = runTest {
+        val controller = controller().apply {
+            idleTimeout = 500.milliseconds
+            silence = VoiceSilence(base = 100.milliseconds)
+        }
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Level(value = 0.03f))
+        recognizer.emit(SpeechEvent.Level(value = 0.5f))
+        recognizer.emit(SpeechEvent.Level(value = 0.5f))
+        runCurrent()
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+        advanceTimeBy(550)
+        assertEquals(1, recognizer.stopCount)
+        assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
+
+        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoSpeech))
+        runCurrent()
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds + 1)
+        assertEquals(2, recognizer.listenCount)
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoSpeech))
+        runCurrent()
+        advanceTimeBy(150)
+        assertEquals(VoiceModeEnd.Idle, updates.last().ended)
+    }
+
+    @Test
+    fun givenUnMotorQueOmiteListening_whenRepiteNoSpeech_thenLosReintentosNoPosponenElIdle() = runTest {
+        val controller = controller().apply { idleTimeout = 500.milliseconds }
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoSpeech))
+        runCurrent()
+        advanceTimeBy(301)
+        assertEquals(2, recognizer.listenCount)
+        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoSpeech))
+        runCurrent()
+        advanceTimeBy(200)
+
+        assertEquals(VoiceModeEnd.Idle, updates.last().ended)
+        assertFalse(controller.state.isOn)
+    }
+
+    @Test
+    fun givenUnPicoDeNivel_whenHayUnCeroEntreDosPicos_thenLaRachaDeVozEmpiezaDeNuevo() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        for (level in listOf(0.03f, 0.5f, 0f, 0.5f)) {
+            recognizer.emit(SpeechEvent.Level(value = level))
+        }
+        runCurrent()
+        assertEquals(VoiceModePhase.Preparing, controller.state.phase)
+
+        recognizer.emit(SpeechEvent.Level(value = 0.5f))
+        runCurrent()
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+    }
+
+    @Test
+    fun givenParcialesConNivelBajo_whenLleganPalabrasSeparadasPorTabuladorYSalto_thenReiniciaLaPausa() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Level(value = 0.03f))
+        recognizer.emit(SpeechEvent.Partial(text = "Crea  tareas"))
+        runCurrent()
+        advanceTimeBy(1_500)
+
+        recognizer.emit(SpeechEvent.Partial(text = "Crea\ttareas\nurgentes"))
+        runCurrent()
+        advanceTimeBy(501)
+        assertEquals(0, recognizer.stopCount)
+        advanceTimeBy(1_500)
+        assertEquals(1, recognizer.stopCount)
+    }
+
+    @Test
+    fun givenUnMotorPorTramosSinNiveles_whenTardaEnEmitirOtroParcial_thenEsperaLaHolguraConfigurada() = runTest {
+        val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        val controller = controller(recognizer = chunked).apply { chunkedSilenceAllowance = 1.seconds }
+        controller.start(languageTag = "es")
+        runCurrent()
+        chunked.emit(SpeechEvent.Partial(text = "Crea tareas"))
+        runCurrent()
+        advanceTimeBy(2_500)
+        assertEquals(0, chunked.stopCount)
+
+        chunked.emit(SpeechEvent.Partial(text = "Crea tareas urgentes"))
+        runCurrent()
+        advanceTimeBy(2_999)
+        assertEquals(0, chunked.stopCount)
+        advanceTimeBy(2)
+        assertEquals(1, chunked.stopCount)
+    }
+
+    @Test
+    fun givenUnMotorPorTramosEnLaHolgura_whenLlegaUnNivelSinVoz_thenCierraSinEsperarMas() = runTest {
+        val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        val controller = controller(recognizer = chunked)
+        controller.start(languageTag = "es")
+        runCurrent()
+        chunked.emit(SpeechEvent.Partial(text = "Crea tareas"))
+        runCurrent()
+        advanceTimeBy(2_001)
+        assertEquals(0, chunked.stopCount)
+
+        chunked.emit(SpeechEvent.Level(value = 0.03f))
+        runCurrent()
+        assertEquals(1, chunked.stopCount)
     }
 
     private fun TestScope.controller(recognizer: SpeechRecognizer = this@VoiceModeControllerTest.recognizer) = VoiceModeController(
