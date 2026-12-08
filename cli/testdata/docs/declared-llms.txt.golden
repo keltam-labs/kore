@@ -1,0 +1,10 @@
+# Documentación de Kore
+
+> Pantallas, navegación y contratos de la app generados a partir del Kore spec.
+
+## Páginas
+
+- [Índice](index.md): Features y grafos de navegación.
+- [access](feature-access.md): Pantallas, intents y casos de uso de access.
+- [apps.main](feature-apps.main.md): Pantallas, intents y casos de uso de apps.main.
+- [notes](feature-notes.md): Pantallas, intents y casos de uso de notes.

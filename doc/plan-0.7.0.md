@@ -11,7 +11,7 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 | 1. Runtime | Hecha |
 | 2. Deep links | Hecha |
 | 3. Driver | Hecha |
-| 4. Agente embebido | Pendiente |
+| 4. Agente embebido | Pendiente (falta la prueba con la API real) |
 | 5. MCP de desarrollo, spec y docs | Pendiente |
 | 6. CLI, documentación y release | Pendiente |
 
@@ -79,24 +79,34 @@ esas aristas con una marca que las distingue de las declaradas.
 ### Spec en disco, documentación e índice (A6, A7, A8)
 
 La tarea `koreSpec` genera un main mínimo que imprime `koreSpecToJson()`. El plugin lo ejecuta con
-el classpath JVM de la app y escribe `build/kore/kore-spec.json`. Así obtiene los guards, la Shell,
+el classpath JVM de la app y escribe `kore/kore-spec.json` bajo `layout.buildDirectory`. Así obtiene los guards, la Shell,
 la transición y los hosts de los grafos a partir del constructor de `KoreGraph`. En una app sin
-target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` busca el archivo y ejecuta
-`./gradlew koreSpec` si falta. `--spec` indica un archivo explícito.
+target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` ejecuta la tarea incremental
+`koreSpec` del módulo de la app y lee la ruta que anuncia con el prefijo `kore-spec: `.
+`--spec` indica un archivo explícito y evita invocar Gradle.
 
 ```sh
-kore docs [--spec <archivo>] [--out docs/kore] [--observed] [--check]
+kore docs [--spec <archivo>] [--out docs/kore] [--observed[=<archivo>]] [--check] [--force]
 ```
 
 `docs/kore/` se versiona. `index.md` lista features y grafos con su Shell y guards, y presenta un
 diagrama de flujo. Cada feature tiene una página con la descripción de sus pantallas, ruta y
 argumentos, grafo, Shell y guards efectivos, `deepLink` y campos de estado. Cada intent incluye su
 acción, descripción, tabla de entrada derivada de `inputSchema`, `navigatesTo` y `returnsResult`.
-Los diagramas Mermaid por grafo muestran los flujos declarados y, con `--observed`, los observados.
-`llms.txt` indexa las páginas. `--check` falla si los archivos generados difieren de los versionados.
-`kore init` documenta este check en `AGENTS.md`.
+Los flujos declarados por un ViewModel sin pantalla, como el de una Shell, parten de un nodo
+con su nombre calificado en el diagrama general y en los grafos de destino.
+Los diagramas Mermaid por grafo muestran los flujos declarados con aristas continuas y, con
+`--observed`, los observados con aristas punteadas que indican la causa y el host. Indica la ruta con
+`--observed=<archivo>`. Con `--observed` sin valor, se lee `build/kore/observed.jsonl` del módulo de la app si existe.
+`llms.txt` indexa las páginas. `.kore-docs.json` registra los archivos generados y sus hashes SHA-256. La CLI lista las páginas retiradas
+que elimina. `--force` permite eliminar una página retirada que cambió o cuyo hash falta,
+reemplazar un archivo ajeno o reconstruir un manifiesto inválido. En CI, `kore docs --check`
+compara la salida registrada con el spec actualizado e ignora los archivos ajenos. `kore init` documenta este check en `AGENTS.md`.
 
-`index.jsonl` se genera con la documentación. La CLI lo consulta por texto con `kore_find(query)`
+`index.jsonl` se genera con la documentación. Sus IDs usan los nombres calificados del grafo, la
+ruta o el caso de uso, con los prefijos `graph:`, `screen:` y `usecase:`. Las acciones usan
+`action:<ViewModel calificado>.<acción>:<intent calificado>` para que cada intent conserve su
+identidad y su esquema de entrada. La CLI consulta el índice por texto con `kore_find(query)`
 y recupera una entrada por ID con `kore_explain(id)`.
 
 ### Declaración y resolución de deep links (A9)
@@ -188,14 +198,28 @@ herramienta lleva un identificador, nombre y argumentos JSON. La respuesta usa e
 identificador y contiene el resultado JSON o un error. La sesión permite consultar el spec y
 recoger navegaciones observadas.
 
+En f5b, `kore mcp` escribirá las navegaciones observadas en `build/kore/observed.jsonl` del
+módulo de la app. Cada línea es un objeto JSON con la forma de `KoreNavigationEvent` que devuelve
+`kore_history`. `host` es la clave del host como cadena. `from` es una ruta o `null` para una
+entrada inicial y `to` es siempre una ruta. Cada ruta lleva su nombre serial en `type` y un
+objeto `arguments`, vacío cuando no hay argumentos. `cause` es el nombre de
+`KoreNavigationCause` y `moment` es un instante RFC 3339. `viewModel` y `action` son cadenas
+opcionales cuando la navegación se atribuye a una acción.
+
+```jsonl
+{"host":"com.gucodero.kore.navigation.MainHost","from":{"type":"notes","arguments":{}},"to":{"type":"detail","arguments":{"id":7}},"cause":"Action","moment":"2026-01-01T12:00:00Z","viewModel":"com.ejemplo.notes.NotesViewModel","action":"open"}
+```
+
 `docs/kore/index.jsonl` contiene un objeto por línea y una entrada por grafo, pantalla, intent con
 su acción y caso de uso. Cada objeto tiene `id` estable, `kind`, `module`, `title`, `text` con un
 párrafo en lenguaje natural y `links` con los IDs relacionados. Añade `schema` cuando aplica y
-`source` con el archivo si KSP lo conoce. Los siguientes objetos muestran los IDs de una pantalla y su acción.
+`source` con el archivo si KSP lo conoce. Cada ID deriva de la declaración calificada. El ID de
+una acción siempre incluye el nombre calificado de su intent. Los siguientes objetos muestran los IDs de una
+pantalla y su acción.
 
 ```jsonl
-{"id":"screen:notes.NoteRoute","kind":"screen","module":"notes","title":"Detalle de nota","text":"Muestra la nota seleccionada.","links":["action:notes.NotesViewModel.open"]}
-{"id":"action:notes.NotesViewModel.open","kind":"action","module":"notes","title":"Abrir nota","text":"Abre el detalle de la nota indicada.","links":["screen:notes.NoteRoute"]}
+{"id":"screen:com.ejemplo.notes.NoteRoute","kind":"screen","module":"notes","title":"Detalle de nota","text":"Muestra la nota seleccionada.","links":["action:com.ejemplo.notes.NotesViewModel.open:com.ejemplo.notes.NotesIntent.Open"]}
+{"id":"action:com.ejemplo.notes.NotesViewModel.open:com.ejemplo.notes.NotesIntent.Open","kind":"action","module":"notes","title":"Abrir nota","text":"Abre el detalle de la nota indicada.","links":["screen:com.ejemplo.notes.NoteRoute"]}
 ```
 
 | Herramienta MCP | Operación |

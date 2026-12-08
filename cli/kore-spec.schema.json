@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kore spec",
+  "description": "Inventario generado por Kore. El spec de un módulo contiene solo sus declaraciones. El de una app contiene además los módulos descubiertos.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/module"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "modules"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "module": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "screens": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/screen" }
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "implementation": { "type": "string" }
+            },
+            "required": ["key", "implementation"],
+            "additionalProperties": false
+          }
+        },
+        "shells": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/shell" }
+        },
+        "graphs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/graph" }
+        },
+        "viewModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/viewModel"
+          }
+        },
+        "useCases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/callable"
+          }
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        },
+        "dataSources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        },
+        "apis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/api"
+          }
+        },
+        "substates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "viewModels",
+        "useCases",
+        "repositories",
+        "dataSources",
+        "apis",
+        "substates"
+      ],
+      "additionalProperties": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Documento JSON Schema draft 2020-12 del payload. Sus referencias locales se resuelven desde este objeto. Los campos sellados serializables describen sus variantes en oneOf, con prefixItems para el nombre serial y el objeto de la variante.",
+      "properties": {
+        "$schema": { "const": "https://json-schema.org/draft/2020-12/schema" },
+        "type": { "const": "object" },
+        "description": { "type": "string" },
+        "properties": { "type": "object" },
+        "required": { "type": "array", "items": { "type": "string" } },
+        "additionalProperties": { "const": false },
+        "$defs": { "type": "object" }
+      },
+      "required": ["$schema", "type", "properties", "required", "additionalProperties"],
+      "additionalProperties": false
+    },
+    "shell": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "function": { "type": "string" }
+      },
+      "required": ["key", "function"],
+      "additionalProperties": false
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "driver": { "const": false },
+        "route": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "type": { "type": "string" }
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false
+        },
+        "graph": { "type": "string" },
+        "kind": { "enum": ["Screen", "Dialog", "BottomSheet"] },
+        "deepLink": { "type": "string" },
+        "guards": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "shell": { "type": ["string", "null"] },
+        "transition": { "type": "string" },
+        "description": { "type": "string" },
+        "viewModel": { "type": "string" },
+        "inputSchema": { "$ref": "#/$defs/inputSchema" }
+      },
+      "required": ["route", "graph", "kind", "description", "viewModel", "inputSchema"],
+      "additionalProperties": false
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "guards": { "type": "array", "items": { "type": "string" } },
+        "shell": { "type": "string" },
+        "host": { "type": "string" },
+        "compactHost": { "type": "string" },
+        "transition": { "type": "string" }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "viewModel": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "dispatchable": {
+          "type": "boolean",
+          "description": "Indica si Kore generó un decodificador. La raíz sellada y las hojas concretas requieren @Serializable y el módulo requiere kotlinx-serialization-json. El serializer del plugin de Kotlin se busca al decodificar."
+        },
+        "uiState": {
+          "description": "Sus fields son las propiedades con backing field, sin delegación y que no son privadas.",
+          "$ref": "#/$defs/shape"
+        },
+        "intents": {
+          "description": "Cada variante concreta aparece una vez. Su action corresponde a la primera rama compatible del despacho generado.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/intent"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          }
+        },
+        "substates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "description": "Substates anidados en el ViewModel. La lista del módulo incluye también los declarados fuera del ViewModel."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "dispatchable",
+        "uiState",
+        "intents",
+        "effects",
+        "substates"
+      ],
+      "additionalProperties": false
+    },
+    "intent": {
+      "type": "object",
+      "description": "Variante concreta de un intent. La acción puede atender un supertipo sellado.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Nombre serial del intent, tomado de @SerialName o del nombre calificado."
+        },
+        "description": {
+          "type": "string"
+        },
+        "inputSchema": { "$ref": "#/$defs/inputSchema" },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/intentField"
+          }
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "description",
+        "inputSchema",
+        "fields",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "driver": { "const": false },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "navigatesTo": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "Nombre calificado de la ruta." },
+              "type": { "type": "string", "description": "Nombre serial de la ruta." }
+            },
+            "required": ["name", "type"],
+            "additionalProperties": false
+          }
+        },
+        "returnsResult": {
+          "type": "array",
+          "items": { "type": "string", "description": "Nombre calificado del tipo de resultado." }
+        },
+        "navigates": {
+          "const": true,
+          "description": "La acción recibe un Navigator."
+        },
+        "handles": {
+          "type": "string",
+          "description": "Nombre calificado del intent que declara la acción, que puede ser un supertipo sealed."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "handles",
+        "navigatesTo",
+        "returnsResult"
+      ],
+      "additionalProperties": false
+    },
+    "shape": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Tipo Kotlin legible por KSP, con argumentos y nulabilidad cuando están disponibles. ? indica un tipo sin resolver."
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "intentField": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Clave JSON para un intent serializable, incluido @SerialName. Las propiedades @Transient se omiten. Para un intent sin @Serializable, es el nombre del parámetro Kotlin."
+        },
+        "type": {
+          "type": "string",
+          "description": "Tipo Kotlin del campo."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Indica si el campo debe enviarse. Un valor por defecto permite omitirlo salvo con @Required."
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "callable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "params",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "registeredTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "registeredTypes"
+      ],
+      "additionalProperties": false
+    },
+    "api": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/endpoint"
+          }
+        },
+        "ktorfit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "endpoints"
+      ],
+      "additionalProperties": false
+    },
+    "endpoint": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "method",
+        "path",
+        "params",
+        "result"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

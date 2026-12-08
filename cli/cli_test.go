@@ -322,7 +322,7 @@ func TestRollbackPreservesExternalEdits(t *testing.T) {
 	for _, path := range []string{"editado.kt", "nuevo.kt"} {
 		put(t, root, path, "edición ajena")
 	}
-	err := p.rollback(written, &r)
+	err := p.rollback(written, nil, &r)
 	if err == nil || !strings.Contains(err.Error(), "editado.kt") || !strings.Contains(err.Error(), "nuevo.kt") {
 		t.Fatalf("error de rollback: %v", err)
 	}
@@ -339,6 +339,28 @@ func TestRollbackPreservesExternalEdits(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(root, "nuevo-intacto.kt")); !os.IsNotExist(err) {
 		t.Errorf("no se eliminó el archivo nuevo intacto: %v", err)
+	}
+}
+
+func TestPlanRestoresRemovedFileOnFailure(t *testing.T) {
+	root := tempProject(t)
+	put(t, root, "anterior.md", "original")
+	p := makePlan(root)
+	p.changes["anterior.md"] = &change{remove: true}
+	p.add("nuevo.md", []byte("generado"), 0644)
+	var r report
+	if err := p.prepare(true, &r); err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "nuevo.md", "archivo ajeno")
+	if err := p.write(&r); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("se esperaba un conflicto al escribir: %v", err)
+	}
+	if got := string(read(t, root, "anterior.md")); got != "original" {
+		t.Fatalf("no se restauró el archivo retirado: %q", got)
+	}
+	if got := string(read(t, root, "nuevo.md")); got != "archivo ajeno" {
+		t.Fatalf("se alteró el archivo ajeno: %q", got)
 	}
 }
 

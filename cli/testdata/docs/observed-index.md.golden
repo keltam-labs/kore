@@ -1,0 +1,74 @@
+# Documentación de Kore
+
+## Features
+
+- [access](feature-access.md)
+- [apps.main](feature-apps.main.md)
+- [notes](feature-notes.md)
+
+## Grafos
+
+### Public
+
+`com.ejemplo.routes.Public`
+
+- Shell: —
+- Guards: —
+- Host: com.gucodero.kore.navigation.MainHost
+- Host compacto: —
+- Transición: —
+
+### Session
+
+`com.ejemplo.routes.Session`
+
+- Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
+- Guards: Auth (`com.ejemplo.routes.Auth`)
+- Host: com.gucodero.kore.navigation.MainHost
+- Host compacto: com.ejemplo.routes.Compact
+- Transición: com.gucodero.kore.navigation.SlideHorizontal
+
+## Navegación general
+
+```mermaid
+flowchart LR
+  n0["com.ejemplo.shell.SessionViewModel"]
+  n1["Inicio"]
+  n2["DetailRoute"]
+  n3["LoginRoute"]
+  n4["NotesRoute"]
+  n0 --> |"signOut"| n3
+  n1 -.-> |"DeepLink (com.gucodero.kore.navigation.MainHost)"| n4
+  n2 --> |"open"| n2
+  n2 -.-> |"GuardRedirect (com.gucodero.kore.navigation.MainHost)"| n3
+  n4 --> |"open"| n2
+```
+
+### Flujo de Public
+
+`com.ejemplo.routes.Public`
+
+```mermaid
+flowchart LR
+  n0["com.ejemplo.shell.SessionViewModel"]
+  n1["DetailRoute"]
+  n2["LoginRoute"]
+  n0 --> |"signOut"| n2
+  n1 -.-> |"GuardRedirect (com.gucodero.kore.navigation.MainHost)"| n2
+```
+
+### Flujo de Session
+
+`com.ejemplo.routes.Session`
+
+```mermaid
+flowchart LR
+  n0["Inicio"]
+  n1["DetailRoute"]
+  n2["LoginRoute"]
+  n3["NotesRoute"]
+  n0 -.-> |"DeepLink (com.gucodero.kore.navigation.MainHost)"| n3
+  n1 --> |"open"| n1
+  n1 -.-> |"GuardRedirect (com.gucodero.kore.navigation.MainHost)"| n2
+  n3 --> |"open"| n1
+```

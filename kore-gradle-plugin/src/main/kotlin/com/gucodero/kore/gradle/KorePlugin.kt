@@ -204,6 +204,12 @@ class KorePlugin : Plugin<Project> {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
+            pluginManager.withPlugin(KOTLIN_JVM) {
+                registerJvmKoreSpec(appPackage)
+            }
+            pluginManager.withPlugin(KOTLIN_MULTIPLATFORM) {
+                registerMultiplatformKoreSpec(appPackage)
+            }
         } else {
             androidStart?.configure { it.enabled = false }
         }

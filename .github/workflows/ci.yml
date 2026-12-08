@@ -97,6 +97,7 @@ jobs:
           cd "$temporal"
           "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
           cd Notas
+          bash "$GITHUB_WORKSPACE/.github/scripts/check-init-spec.sh" "$kore"
           "$kore" new feature perfil
           "$kore" new shell Perfil
           "$kore" new graph Cuenta --shell SessionShell --host MainHost
