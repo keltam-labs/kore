@@ -311,11 +311,66 @@ class AgentChatViewModelTest {
         val unavailable = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
         val speech = FakeSpeechRecognizer(unavailable)
         return withChat(ScriptedClient(), speech = speech) {
+            awaitIdle(this)
+            assertNull(uiState.voice.error)
             execUiIntent(AgentChatUiIntent.StartDictation)
             awaitIdle(this)
             assertEquals(unavailable, uiState.voice.availability)
             assertEquals(SpeechError.Unavailable(unavailable.reason), uiState.voice.error)
             assertEquals(0, speech.listenCount)
+        }
+    }
+
+    @Test
+    fun givenVoiceError_whenTypingSendingOrStartingCapture_thenClearsTheError(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(reply("Respuesta")), speech = speech) { clock ->
+            fun failVoice() {
+                enableVoiceMode()
+                clock.runCurrent()
+                speech.emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+                clock.runCurrent()
+                assertEquals(SpeechError.PermissionDenied, uiState.voice.error)
+            }
+
+            failVoice()
+            updateInput(UpdateInput("Borrador"))
+            assertNull(uiState.voice.error)
+
+            failVoice()
+            send()
+            clock.runCurrent()
+            assertNull(uiState.voice.error)
+            assertEquals(AgentChatItem.User("Borrador"), uiState.items.first())
+
+            failVoice()
+            startDictation()
+            clock.runCurrent()
+            assertNull(uiState.voice.error)
+            cancelDictation()
+
+            failVoice()
+            enableVoiceMode()
+            clock.runCurrent()
+            assertNull(uiState.voice.error)
+            assertTrue(uiState.voice.modeActive)
+        }
+    }
+
+    @Test
+    fun givenVoiceRetryError_whenDisablingVoiceMode_thenClearsTheError(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), speech = speech, config = AgentChatConfig(voiceFinalTimeout = 1.seconds)) { clock ->
+            enableVoiceMode()
+            clock.runCurrent()
+            speech.emit(SpeechEvent.Transcribing)
+            clock.runCurrent()
+            clock.advanceTimeBy(1_001)
+            assertEquals(SpeechError.FinalTimeout, uiState.voice.error)
+
+            disableVoiceMode()
+            assertEquals(VoiceModePhase.Off, uiState.voice.mode)
+            assertNull(uiState.voice.error)
         }
     }
 
@@ -367,7 +422,8 @@ class AgentChatViewModelTest {
             speech.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
             clock.runCurrent()
 
-            assertEquals(SpeechError.NoSpeech, uiState.voice.error)
+            assertNull(uiState.voice.error)
+            assertTrue(uiState.voice.listening)
             assertEquals(1, speech.listenCount)
             clock.advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
             clock.runCurrent()
@@ -418,7 +474,7 @@ class AgentChatViewModelTest {
     }
 
     private fun assertIncompleteVoiceContinuationIsDiscarded(
-        expectedError: SpeechError = SpeechError.NoSpeech,
+        expectedError: SpeechError? = null,
         finish: (FakeSpeechRecognizer, TestScope) -> Unit,
     ): TestResult {
         val speech = FakeSpeechRecognizer()

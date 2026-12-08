@@ -160,10 +160,8 @@ public class VoiceModeController(
                             }
                             update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
                         }
-                        SpeechEvent.SpeechEnded -> {
-                            voiceInSession = true
-                            finishUtterance()
-                        }
+                        // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
+                        SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
                         is SpeechEvent.Partial -> onPartial(text = event.text)
                         is SpeechEvent.Final, is SpeechEvent.Failure -> {
                             terminalReceived = true
@@ -191,6 +189,7 @@ public class VoiceModeController(
     private fun onLevel(level: Float) {
         firstLevel.complete(Unit)
         val isVoice = detector.isVoice(level)
+        if (isVoice) voiceInSession = true
         if (isVoice && !stopRequested &&
             (state.phase == VoiceModePhase.Preparing || state.phase == VoiceModePhase.Listening)
         ) {
@@ -270,11 +269,11 @@ public class VoiceModeController(
     }
 
     /** El usuario terminó de hablar: lo oído se entrega o, si esta sesión oyó algo, se pide su final. */
-    private fun finishUtterance() {
+    private fun finishUtterance(waitForTerminal: Boolean = false) {
         when {
             stopRequested -> Unit
             // Se cierra con el texto acumulado si la reapertura no detectó voz.
-            carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
+            !waitForTerminal && carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
             state.phase == VoiceModePhase.Listening -> {
                 stopRequested = true
                 val current = session
@@ -303,7 +302,10 @@ public class VoiceModeController(
         val timedOut = failure == SpeechError.FinalTimeout
         val fatal = failure?.takeUnless { it == SpeechError.NoSpeech || timedOut }
         when {
-            fatal != null -> shutDown(ended = VoiceModeEnd.Failed(error = fatal))
+            fatal != null -> {
+                if (carried.isNotEmpty() && !voiceInSession) deliver(utterance = carried)
+                shutDown(ended = VoiceModeEnd.Failed(error = fatal))
+            }
             confirmed.isNotEmpty() -> {
                 val heard = phrase(next = confirmed)
                 if (stopRequested || speechRecognizer.endsWithUtterance) {

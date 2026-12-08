@@ -974,6 +974,84 @@ class VoiceModeControllerTest {
         assertEquals(1, chunked.stopCount)
     }
 
+    @Test
+    fun givenPrefijoConfirmado_whenLaContinuacionFallaSinVoz_thenEntregaAntesDeApagarse() =
+        assertFatalContinuation(deliversPrefix = true)
+
+    @Test
+    fun givenPrefijoConfirmado_whenLaContinuacionTranscribeYFalla_thenDescartaLaFrase() =
+        assertFatalContinuation(deliversPrefix = false)
+
+    private fun assertFatalContinuation(deliversPrefix: Boolean) = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final("Hola Mundo"))
+        advanceTimeBy(101)
+        assertEquals(2, recognizer.listenCount)
+
+        if (!deliversPrefix) {
+            recognizer.emit(SpeechEvent.Listening)
+            recognizer.emit(SpeechEvent.SpeechEnded)
+            recognizer.emit(SpeechEvent.Transcribing)
+        }
+        recognizer.emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+        runCurrent()
+
+        assertEquals(if (deliversPrefix) listOf("Hola mundo") else emptyList(), updates.mapNotNull { it.utterance })
+        if (deliversPrefix) assertEquals("Hola mundo", updates[updates.lastIndex - 1].utterance)
+        assertEquals(VoiceModeEnd.Failed(SpeechError.PermissionDenied), updates.last().ended)
+        assertEquals(VoiceModePhase.Off, controller.state.phase)
+    }
+
+    @Test
+    fun givenPrefijoConfirmado_whenSoloLleganSpeechEndedYNoSpeech_thenEntregaElPrefijo() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Final("Hola Mundo"))
+        advanceTimeBy(101)
+        assertEquals(2, recognizer.listenCount)
+
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.SpeechEnded)
+        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        runCurrent()
+
+        assertEquals(listOf("Hola mundo"), updates.mapNotNull { it.utterance })
+        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+    }
+
+    @Test
+    fun givenUnFalloDentroDelPlazo_whenLaLimpiezaTarda_thenSeApagaConElFalloOriginal() = runTest {
+        val finishCleanup = CompletableDeferred<Unit>()
+        val engine = object : SpeechRecognizer by recognizer {
+            override fun listen(languageTag: String) = flow {
+                try {
+                    emit(SpeechEvent.Listening)
+                    emit(SpeechEvent.Transcribing)
+                    delay(4999)
+                    emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+                } finally {
+                    withContext(NonCancellable) { finishCleanup.await() }
+                }
+            }
+        }
+        val controller = controller(engine)
+        controller.start(languageTag = "es")
+
+        try {
+            runCurrent()
+            advanceTimeBy(10_001)
+            assertEquals(listOf(VoiceModeEnd.Failed(SpeechError.PermissionDenied)), updates.mapNotNull { it.ended })
+            assertEquals(VoiceModePhase.Off, controller.state.phase)
+            assertTrue(updates.none { it.retryError == SpeechError.FinalTimeout })
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+        runCurrent()
+    }
+
     private fun TestScope.controller(recognizer: SpeechRecognizer = this@VoiceModeControllerTest.recognizer) = VoiceModeController(
         speechRecognizer = recognizer,
         scope = backgroundScope,

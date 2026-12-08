@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolStatus
 
-import com.gucodero.kore.speech.SpeechAvailability
 import com.gucodero.kore.speech.SpeechError
 import com.gucodero.kore.speech.SpeechUnavailableReason
 
@@ -423,7 +422,6 @@ public object AgentChatDefaults {
 
 private fun AgentChatStrings.voiceError(voice: AgentChatVoiceState): String? {
     val unavailable = (voice.error as? SpeechError.Unavailable)?.reason
-        ?: (voice.availability as? SpeechAvailability.Unavailable)?.reason
     return when {
         voice.error == SpeechError.PermissionDenied -> voicePermissionDenied
         unavailable == SpeechUnavailableReason.NoMicrophone -> voiceNoMicrophone

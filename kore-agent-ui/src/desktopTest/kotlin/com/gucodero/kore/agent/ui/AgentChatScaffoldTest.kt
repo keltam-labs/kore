@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.KoreAgentToolStatus
+import com.gucodero.kore.speech.SpeechError
+import com.gucodero.kore.speech.SpeechUnavailableReason
 import com.gucodero.kore.speech.SpeechAvailability
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -270,6 +272,27 @@ class AgentChatScaffoldTest {
             val notice = onNodeWithText(strings.voiceListening)
             if (size < 56.dp) notice.assertDoesNotExist() else notice.assertExists()
         }
+    }
+
+    @Test
+    fun vozNoDisponibleOcultaLosControlesYSoloAnunciaUnIntentoFallido() = runComposeUiTest {
+        val reason = SpeechUnavailableReason.NoMicrophone
+        var state by mutableStateOf(AgentChatUiState(
+            voice = AgentChatVoiceState(availability = SpeechAvailability.Unavailable(reason)),
+        ))
+        setContent {
+            Box(Modifier.size(300.dp, 120.dp)) {
+                AgentChatDefaults.Input(state, {}, AgentChatStyle())
+            }
+        }
+
+        onNodeWithContentDescription(strings.startDictation).assertDoesNotExist()
+        onNodeWithContentDescription(strings.enableVoiceMode).assertDoesNotExist()
+        onNodeWithText(strings.voiceNoMicrophone).assertDoesNotExist()
+
+        runOnIdle { state = state.copy(voice = state.voice.copy(error = SpeechError.Unavailable(reason))) }
+        onNodeWithText(strings.voiceNoMicrophone).assertIsDisplayed()
+        onNodeWithContentDescription(strings.enableVoiceMode).assertDoesNotExist()
     }
 
     @Test

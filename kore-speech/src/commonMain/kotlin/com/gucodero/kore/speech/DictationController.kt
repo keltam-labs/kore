@@ -99,7 +99,15 @@ public class DictationController(
                                     job = null
                                     collecting = false
                                 }
-                                if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
+                                if (event is SpeechEvent.Failure && event.error == SpeechError.NoSpeech &&
+                                    lastDictated.removePrefix(textBefore).isNotBlank() && currentText().startsWith(lastDictated)
+                                ) {
+                                    if (expired) {
+                                        finish(spoken = state.heard)
+                                    } else {
+                                        update(DictationUpdate(state = DictationState()))
+                                    }
+                                } else if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
                                     finish(spoken = state.heard, error = event.error)
                                 } else {
                                     onEvent(event)
@@ -107,6 +115,12 @@ public class DictationController(
                                 !terminal
                             }
                             .collect {}
+                        if (expired && current == session && collecting) {
+                            timer?.cancel()
+                            job = null
+                            collecting = false
+                            finish(spoken = state.heard)
+                        }
                     }
                     if (collection.isActive && current == session && collecting) {
                         val deadline = launch(start = CoroutineStart.LAZY) {

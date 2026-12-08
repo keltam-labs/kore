@@ -408,6 +408,7 @@ class DictationControllerTest {
         // Assert
         assertEquals("", controller.state.heard)
         assertEquals("amaso", field)
+        assertEquals(null, updates.last().error)
     }
 
     @Test
@@ -640,6 +641,26 @@ class DictationControllerTest {
         val final = updates.filter { it.isFinal }.single()
         assertEquals("Hola mundo", final.text)
         assertEquals(SpeechError.FinalTimeout, final.error)
+        assertTrue(final.needsReview)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
+    fun givenUnDictadoEnElTope_whenElMotorCierraSinTerminal_thenConsolidaElParcial() = runTest {
+        val controller = controller(maxDuration = 1.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial("Hola Mundo"))
+        runCurrent()
+
+        advanceTimeBy(1_001)
+        assertEquals(1, recognizer.stopCount)
+        recognizer.end()
+        runCurrent()
+
+        val final = updates.filter { it.isFinal }.single()
+        assertEquals("Hola mundo", final.text)
+        assertEquals(null, final.error)
         assertTrue(final.needsReview)
         assertEquals(DictationState(), controller.state)
     }

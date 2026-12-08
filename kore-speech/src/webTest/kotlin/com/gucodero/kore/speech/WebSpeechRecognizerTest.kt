@@ -318,6 +318,54 @@ class WebSpeechRecognizerTest {
         assertEquals(0, handle.stops)
     }
 
+    @Test
+    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElModoVozDescartaLaFrase() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge)
+        val updates = mutableListOf<VoiceModeUpdate>()
+        val voice = VoiceModeController(recognizer, backgroundScope, { updates += it })
+        voice.start("es")
+        runCurrent()
+        val handle = bridge.handles.single()
+        handle.events.started()
+        handle.events.result(listOf(WebSpeechPart("Hola", false)))
+        runCurrent()
+        assertEquals("Hola", voice.state.heard)
+
+        handle.events.ended()
+        runCurrent()
+
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", voice.state.heard)
+        assertEquals(VoiceModePhase.Listening, voice.state.phase)
+    }
+
+    @Test
+    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElDictadoLoConservaSinError() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge)
+        val updates = mutableListOf<DictationUpdate>()
+        var draft = "Borrador"
+        val dictation = DictationController(recognizer, backgroundScope, currentText = { draft }, onUpdate = {
+            updates += it
+            it.text?.let { text -> draft = text }
+        })
+        dictation.start("es")
+        runCurrent()
+        val handle = bridge.handles.single()
+        handle.events.started()
+        handle.events.result(listOf(WebSpeechPart("Hola", false)))
+        runCurrent()
+        assertEquals("Borrador Hola", draft)
+
+        handle.events.ended()
+        runCurrent()
+
+        assertEquals("Borrador Hola", draft)
+        assertFalse(dictation.state.isListening)
+        assertTrue(updates.none { it.error != null })
+    }
+
     private class FakeBridge(
         override var isSupported: Boolean = true,
         override var isSecureContext: Boolean = true,

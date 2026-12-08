@@ -103,7 +103,9 @@ public class AgentChatViewModel(
             val failure = when (val end = update.ended) {
                 is VoiceModeEnd.Failed -> end.error
                 VoiceModeEnd.Idle -> SpeechError.NoSpeech
-                null -> update.retryError
+                null -> update.retryError?.takeUnless {
+                    it == SpeechError.NoSpeech && update.state.heard.isBlank()
+                }
             }
             setUiState {
                 copy(voice = voice.copy(
@@ -114,13 +116,14 @@ public class AgentChatViewModel(
                     partial = update.state.heard,
                     error = when {
                         failure != null -> failure
-                        update.state.heard.isNotBlank() || update.utterance != null -> null
+                        phase == VoiceModePhase.Off || update.retryError == SpeechError.NoSpeech ||
+                            update.state.heard.isNotBlank() || update.utterance != null -> null
                         else -> voice.error
                     },
                 ))
             }
-            if (failure == null && voiceModeGeneration == captureGeneration) {
-                update.utterance?.let { startTurn(it, fromDraft = false) }
+            if (voiceModeGeneration == captureGeneration) {
+                update.utterance?.let(::sendVoiceUtterance)
             }
         }, finalTimeout = settings.voiceFinalTimeout)
     }
@@ -196,19 +199,24 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.UpdateInput::class)
     public fun updateInput(intent: AgentChatUiIntent.UpdateInput) {
-        setUiState { copy(input = intent.text) }
+        setUiState { copy(input = intent.text, voice = voice.copy(error = null)) }
         dictation?.onUserTyped()
     }
 
     @Action(AgentChatUiIntent.Send::class)
     public fun send() {
+        setUiState { copy(voice = voice.copy(error = null)) }
         startTurn(uiState.input, fromDraft = true)
     }
 
-    private fun startTurn(text: String, fromDraft: Boolean) {
-        if (!sessionMutex.tryLock()) return
+    private fun sendVoiceUtterance(text: String) {
+        if (!startTurn(text, fromDraft = false)) voiceMode?.resume()
+    }
+
+    private fun startTurn(text: String, fromDraft: Boolean): Boolean {
+        if (!sessionMutex.tryLock()) return false
         try {
-            if (turn?.isCompleted == false || text.isBlank()) return
+            if (turn?.isCompleted == false || text.isBlank()) return false
             cancelDictation()
             voiceMode?.pause()
             val session = agent
@@ -236,6 +244,7 @@ public class AgentChatViewModel(
             sessionMutex.unlock()
         }
         turn?.start()
+        return true
     }
 
     @Action(AgentChatUiIntent.Cancel::class)
