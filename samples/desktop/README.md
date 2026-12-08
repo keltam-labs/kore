@@ -19,20 +19,49 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 El plugin `com.gucodero.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
 Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paquete de la app. Las features declaran la red con
 `implementation`. La app depende de las dos features y sus módulos generados incluyen el de red. Las pruebas de
-la app llaman a `startKore { modules(serverModule(server)) }` con el servidor de mentira y controlan la respuesta del reinicio para probar que Notas
-recarga aun si se vuelve antes de que termine.
+la app registran el servidor de mentira y el cliente falso del chat con la voz desactivada.
+
+```kotlin
+startKore {
+    modules(serverModule(server), notesChatModule(FakeNotesLlm(), AgentChatConfig(voiceEnabled = false)))
+}
+```
+
+Las pruebas controlan la respuesta del reinicio para comprobar que Notas recarga aun si se vuelve
+antes de que termine.
 
 En «Acerca de», el guard de «Detalles del servidor» comprueba que el servidor responda. Si falla,
 el host vuelve a Notas con la pila limpia. «Marcar como leído» vuelve a «Acerca de» y entrega un
 intent de resultado que muestra la confirmación en esa entrada.
 
-## Probar el agente
+## Probar el chat
 
-Con `ANTHROPIC_API_KEY` presente en el entorno, ejecuta:
+Ejecuta la muestra con JDK 21. Abre «Chat» sobre Notas. La app elige su cliente al arrancar.
+Sin `ANTHROPIC_API_KEY`, el cliente falso responde a estos mensajes:
+
+- «Consulta las notas» lee la pantalla con `kore_screen`.
+- «Añade: Compras» pide confirmar el cambio de borrador y luego el guardado.
+- «Limpia las notas» pide confirmar el borrado de cada nota.
+
+Aprueba las dos solicitudes de una nota y comprueba que aparece en la lista. Repite con otro texto
+y rechaza una solicitud. La segunda nota no debe aparecer. Si rechazas el guardado, el borrador
+sigue editable. Usa `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run` para forzar
+el modo sin red. Con la variable definida en el entorno, la misma tarea usa el cliente real de
+`kore-agent`. El servidor de Notas es simulado en ambos casos.
 
 ```bash
-./gradlew :samples:desktop:app:runAgent
+./gradlew :samples:desktop:app:run
+./gradlew :samples:desktop:app:run --args="--styled-chat"
+./gradlew :samples:desktop:app:run --args="--custom-chat"
+./gradlew :samples:desktop:app:run --args="--voice"
 ```
 
-La muestra abre Notas, pide al agente crear «Compras» e imprime la conversación en la terminal.
-Comprueba que «Compras» aparece en la ventana. El servidor de notas sigue siendo local y simulado.
+La primera variante monta `AgentChat` con configuración explícita. La segunda usa
+`AgentChatScaffold` con colores y cabecera propios. La tercera observa `AgentChatViewModel`
+y dibuja su propia interfaz de texto. Los tres ejemplos se compilan con la app.
+`--voice` habilita Whisper en las variantes con controles de Kore. Al iniciar el dictado o el
+modo voz por primera vez, el backend prepara el modelo y lo guarda en caché.
+
+Las pruebas de la app cubren estado cargado, error de carga, consulta y operaciones aprobadas o
+rechazadas con el cliente falso. `NotesUiState` publica la variante del recurso, los datos y
+el mensaje de error mediante un serializer local.

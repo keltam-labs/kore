@@ -1,0 +1,78 @@
+---
+title: Dictado y modo voz
+description: Captura texto y frases por turno en Android, iOS, Desktop y Web.
+---
+
+Agrega `kore-speech` a `commonMain.dependencies` o a `dependencies` en una app JVM.
+Usa la misma versión que el resto de Kore.
+
+```kotlin
+implementation("com.gucodero.kore:kore-speech:0.8.0")
+```
+
+Usa `KoreSpeech.recognizer()` en Web JS y Wasm. En Android, iOS y Desktop, inyecta un
+`SpeechRecognizer` de la plataforma. Para usar Whisper, añade la siguiente dependencia solo
+en los source sets de esas plataformas.
+
+```kotlin
+implementation("com.gucodero.kore:kore-speech-whisper:0.8.0")
+```
+
+| Plataforma | Motor, instalación y permisos |
+|---|---|
+| Android | Whisper requiere minSdk 26. Crea `KoreSpeechWhisper.recognizer(context)`. El manifest del backend declara `RECORD_AUDIO`. Crea `AndroidMicrophonePermission(activity)` en `onCreate` y llama a `request()` desde una acción del usuario antes de escuchar. |
+| iOS | Crea `KoreSpeechWhisper.recognizer()`. Añade `NSMicrophoneUsageDescription` al `Info.plist` de la app y solicita acceso con `IosMicrophonePermission.request()` antes de escuchar. |
+| Desktop | Usa JVM 21 con Whisper y crea `KoreSpeechWhisper.recognizer()`. El backend admite macOS con Apple Silicon, Windows x64 y Linux x64. Al empaquetar en macOS, incluye `NSMicrophoneUsageDescription` y habilita `com.apple.security.device.audio-input` si usas App Sandbox. Comprueba el acceso al micrófono en el sistema. |
+| Web JS y Wasm | `KoreSpeech.recognizer()` detecta `SpeechRecognition` o `webkitSpeechRecognition`. Sirve la app en un contexto seguro y comienza desde un gesto del usuario. El navegador gestiona el permiso y puede usar un servicio remoto para reconocer la voz. |
+
+Inicia la escucha en Android e iOS cuando `request()` devuelva `true`.
+El módulo base mantiene Android 24 y JVM 17. Conserva la entrada de texto cuando el motor
+no esté disponible o se deniegue el permiso.
+
+## Preparar Whisper
+
+Conserva una instancia del reconocedor por app. El audio se procesa localmente. La primera
+sesión puede descargar el modelo. Observa `SpeechEvent.Preparing` para informar el progreso
+o llama a `prepare { progress -> … }` al habilitar voz. El backend comprueba el tamaño y SHA-256
+del modelo y reutiliza la caché válida. `WhisperConfig` permite elegir el modelo y su caché.
+Cancelar la escucha libera el micrófono. Usa `cancelPreparation()` si también quieres cancelar
+la descarga.
+
+## Dictar y recoger frases
+
+Usa una etiqueta BCP 47 como `es-PE` al iniciar una sesión. Web recibe la etiqueta completa y
+Whisper toma el idioma base. Los controladores se ejecutan en el ámbito de la UI y se llaman
+desde el mismo contexto serializado que procesa sus actualizaciones.
+
+```kotlin
+val dictation = DictationController(
+    speechRecognizer = recognizer,
+    scope = scope,
+    currentText = { text },
+    onUpdate = { update -> update.text?.let { text = it } },
+)
+// Desde el botón de dictado:
+dictation.start("es-PE")
+```
+
+Cuando el usuario teclee durante el dictado, actualiza el texto y llama a `onUserTyped()`.
+Usa `stop()` para pedir el resultado final y `cancel()` para cancelar la sesión.
+
+```kotlin
+val voiceMode = VoiceModeController(
+    speechRecognizer = recognizer,
+    scope = scope,
+    onUpdate = { update -> update.utterance?.let { onPhrase(it) } },
+)
+// Desde el botón de modo voz:
+voiceMode.start("es-PE")
+```
+
+`VoiceModeController` entrega frases al detectar silencio. Ajusta el criterio con
+`VoiceSilence`. La app decide qué hacer con cada frase y puede usar `pause()` y `resume()`
+mientras atiende un turno. Detén la captura al salir de la UI. Mantén una sola sesión sobre
+el reconocedor. Si consumes `SpeechRecognizer.listen()` directamente, recoge sus eventos y
+cancela la colección para liberar la captura.
+
+Para reunir estas acciones con la conversación y las confirmaciones, consulta la
+[guía del chat](/kore/guias/kore-agent-ui/).

@@ -34,6 +34,8 @@ const sidebar = [
 			{ slug: 'guias/driver' },
 			{ slug: 'guias/mcp' },
 			{ slug: 'guias/agente' },
+			{ slug: 'guias/kore-agent-ui' },
+			{ slug: 'guias/kore-speech' },
 			{ slug: 'guias/substates' },
 			{ slug: 'guias/carga-errores' },
 			{ slug: 'guias/senales' },

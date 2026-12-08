@@ -13,9 +13,9 @@ La 0.8.0 incorpora dictado y modo voz en `kore-speech`, y una interfaz de conver
 | 2. Whisper por plataforma | Hecha (#72) |
 | 3. Voz en Web | Hecha (#74) |
 | 4. ViewModel del chat | Hecha (#75) |
-| 5. Componentes y burbuja | Pendiente |
-| 6. Voz en el chat | Pendiente |
-| 7. Muestra y documentación | Pendiente |
+| 5. Componentes y burbuja | Hecha (#76) |
+| 6. Voz en el chat | Hecha (#77) |
+| 7. Muestra y documentación | En curso |
 
 ## Decisiones tomadas
 
@@ -226,7 +226,7 @@ fase incluye sus pruebas específicas, además del build.
 - **Hecho cuando.** Los tres modos muestran el mismo estado y la burbuja sigue
   accesible al cambiar el tamaño de la ventana.
 
-### 6. Voz en el chat
+### 6. Voz en el chat · Hecha (#77)
 
 - **Entregable.** Dictado que actualiza el borrador y modo manos libres que envía una
   frase al detectar silencio. La escucha se pausa mientras el agente procesa o espera
@@ -238,7 +238,7 @@ fase incluye sus pruebas específicas, además del build.
 - **Hecho cuando.** Se puede conversar por voz sin perder el control manual ni
   ejecutar mutaciones pendientes de confirmación.
 
-### 7. Muestra y documentación
+### 7. Muestra y documentación · En curso
 
 - **Entregable.** Muestra Desktop con burbuja sobre Notas y ejemplos de uso directo,
   estilo propio y solo ViewModel. `NotesUiState` y `Note` pasan a `@Serializable`.

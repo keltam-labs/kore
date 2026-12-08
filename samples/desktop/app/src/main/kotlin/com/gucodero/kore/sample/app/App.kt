@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
@@ -12,10 +13,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import com.gucodero.kore.Action
 import com.gucodero.kore.KoreModel
@@ -41,7 +48,10 @@ import com.gucodero.kore.sample.notes.NotesRoute
  * mostrar) y la navegación entre las pantallas.
  */
 @Composable
-internal fun App(navController: NavHostController = rememberNavController()) = MaterialTheme {
+internal fun App(
+    navController: NavHostController = rememberNavController(),
+    chat: @Composable () -> Unit = {},
+) = MaterialTheme {
     GlobalUiSubstate(
         substates = {
             DialogUiSubstate<ErrorNotice> { notice ->
@@ -56,9 +66,32 @@ internal fun App(navController: NavHostController = rememberNavController()) = M
         },
     ) {
         Surface {
-            KoreNavHost(start = NotesRoute, navController = navController)
+            Box(Modifier.fillMaxSize()) {
+                KoreNavHost(start = NotesRoute, navController = navController)
+                ChatOwner { chat() }
+            }
         }
     }
+}
+
+/** Desktop también puede montar la app en una composición sin propietario de ViewModels. */
+@Composable
+private fun ChatOwner(content: @Composable () -> Unit) {
+    val parent = LocalViewModelStoreOwner.current
+    if (parent != null) {
+        content()
+        return
+    }
+
+    val owner = remember {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) {
+        onDispose { owner.viewModelStore.clear() }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
 }
 
 @KoreShell(NotesShell::class)

@@ -21,6 +21,7 @@ import org.koin.dsl.module
  */
 internal class FakeServer(
     private val latency: Duration = 400.milliseconds,
+    private val failNotesLoad: Boolean = false,
     private val beforeReset: suspend () -> Unit = {},
 ) {
     private val initial = listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")
@@ -44,7 +45,11 @@ internal class FakeServer(
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath.trim('/')
         return when (request.url.host to request.method) {
-            "notas.example" to HttpMethod.Get -> respond(notes.joinToString("\n") { (id, text) -> "$id|$text" })
+            "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
+                respond("Error de prueba", HttpStatusCode.InternalServerError)
+            } else {
+                respond(notes.joinToString("\n") { (id, text) -> "$id|$text" })
+            }
             "notas.example" to HttpMethod.Post -> {
                 val text = (request.body as TextContent).text
                 val note = nextId++ to text

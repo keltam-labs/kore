@@ -146,7 +146,9 @@ class NotesViewModel(
     }
 }
 
+@Serializable
 data class NotesUiState(
+    @Serializable(with = NotesResourceSerializer::class)
     val notes: ResourceState<List<Note>> = noneResource(),
     @Description("Texto de la nota que se está editando")
     val draft: String = "",
