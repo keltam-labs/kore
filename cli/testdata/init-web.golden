@@ -622,7 +622,10 @@ fun main() {
 </html>
 === apps/main/webpack.config.d/history-api-fallback.js ===
 if (config.devServer) {
-    config.devServer.historyApiFallback = true;
+    config.devServer.historyApiFallback = {
+        disableDotRule: true,
+        htmlAcceptHeaders: ["text/html", "application/xhtml+xml"],
+    };
 }
 === build.gradle.kts ===
 plugins {
@@ -1298,6 +1301,9 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
     "desktop",
     "web"
   ],
+  "web": {
+    "basePath": "/"
+  },
   "deepLinks": {
     "scheme": "com.ejemplo.notas"
   }

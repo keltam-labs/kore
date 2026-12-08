@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <base href="/">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .WebBasePath}}    <base href="{{htmlEscape .WebBasePath}}">
+{{end}}    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{.Project}}</title>
 </head>
 <body>

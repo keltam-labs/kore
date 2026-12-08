@@ -260,15 +260,30 @@ copiarla o recargarla. Los diálogos, las hojas y `NO_LINK` conservan la URL de 
 URL vuelve a `/`.
 
 `kore init --web` activa `historyApiFallback` en el servidor de desarrollo de JS
-y Wasm. El HTML generado usa `<base href="/">` para cargar `main.js` desde la raíz
-incluso al pegar una URL como `/notes/detalle/42`.
+y Wasm. El fallback admite rutas con puntos, como `/notes/release-1.2`, y solo
+reescribe solicitudes de navegación que aceptan HTML. Los recursos como `main.js`
+y los archivos `.wasm` se sirven como archivos.
 
-En producción, configura el servidor para devolver `index.html` al solicitar
-directamente una ruta de la app. Por ejemplo, sirve primero los archivos
-existentes y aplica una reescritura interna de `/notes/*` a `/index.html`. La URL
-original queda en el navegador para que Kore abra la pantalla.
+### Desplegar en una subruta
 
-En GitHub Pages, copia `index.html` a `404.html` en la raíz del sitio publicado.
-Pages sirve ese HTML en la URL solicitada con estado HTTP 404. Si publicas en
-`https://usuario.github.io/mi-app/`, ajusta `<base href="/mi-app/">` antes de
-copiar el HTML para que ambos archivos carguen los recursos del sitio.
+Para publicar bajo `/mi-app/`, genera el proyecto así:
+
+```sh
+kore init Notas --package com.ejemplo.notas --web --web-base-path /mi-app/
+```
+
+Desde Kore 0.7, la plantilla escribe `<base href="/mi-app/">` en los dos
+`index.html` y guarda la ruta en `web.basePath` de `kore.json`. Por defecto usa
+`/`. Con Kore 0.6.x el HTML conserva la carga relativa. Si ya generaste el proyecto,
+actualiza la base en los archivos `index.html` de `jsMain` y `wasmJsMain`.
+
+Publica los archivos en esa subruta y configura el servidor para servir primero
+los recursos existentes y reescribir las rutas de navegación de la app a
+`/mi-app/index.html`. El navegador carga los recursos desde `/mi-app/` incluso
+al recargar `/mi-app/notes/42`. Kore lee el patrón `notes/{id}` debajo de la base
+y escribe las URLs del historial dentro de `/mi-app/`.
+
+En GitHub Pages, si publicas en `https://usuario.github.io/mi-app/`, usa
+`--web-base-path /mi-app/` y copia el `index.html` generado a `404.html` junto a
+él en la raíz de los archivos publicados. Pages sirve ese HTML en la URL
+solicitada con estado HTTP 404.

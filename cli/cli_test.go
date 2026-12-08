@@ -162,6 +162,45 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
+func TestInitWebBasePath(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		flags    []string
+		wantPath string
+		wantBase string
+	}{
+		{"default", nil, "/", `<base href="/">`},
+		{"subruta", []string{"--web-base-path", "/mi-app/"}, "/mi-app/", `<base href="/mi-app/">`},
+		{"legacy", []string{"--kore-version", "0.6.3"}, "/", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, append([]string{"--web"}, tc.flags...)...)
+			var cfg config
+			if err := json.Unmarshal(read(t, root, "kore.json"), &cfg); err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Web == nil || cfg.Web.BasePath == nil || *cfg.Web.BasePath != tc.wantPath {
+				t.Fatalf("falta web.basePath = %q en kore.json", tc.wantPath)
+			}
+			for _, target := range []string{"jsMain", "wasmJsMain"} {
+				index := string(read(t, root, app+"/src/"+target+"/resources/index.html"))
+				if tc.wantBase == "" && strings.Contains(index, "<base") ||
+					tc.wantBase != "" && !strings.Contains(index, tc.wantBase) {
+					t.Fatalf("%s: base inesperada en index.html: %s", target, index)
+				}
+				if !strings.Contains(index, `<script src="main.js"></script>`) {
+					t.Fatalf("%s: falta la referencia relativa a main.js", target)
+				}
+			}
+		})
+	}
+	for _, invalid := range []string{"mi-app/", "/mi-app", "//otro.example/"} {
+		failCommand(t, tempProject(t), "web.basePath", "init", "Notas", "--package", "com.ejemplo.notas",
+			"--web", "--web-base-path", invalid)
+	}
+}
+
 func TestInitDeepLinks(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root, "--link-scheme", "notas", "--link-domains", "notas.example,www.notas.example")

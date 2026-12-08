@@ -6,6 +6,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 var files embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"htmlEscape":         html.EscapeString,
 	"quote":              kotlinString,
 	"split":              strings.Fields,
 	"featurePackageName": featurePackageName,

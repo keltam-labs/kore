@@ -25,7 +25,7 @@ type generator struct {
 type model struct {
 	config
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
-	IOSBundleID, Graph, Shell, Host, DeepLink                           string
+	IOSBundleID, Graph, Shell, Host, DeepLink, WebBasePath              string
 	LinkFields                                                          []linkField
 	RouteArgs                                                           []string
 	Web, MavenLocal, Example, Params, Result, MCPHost, ReceiveLinks     bool
@@ -67,7 +67,7 @@ func (g *generator) kotlin(module, set, name, template string, m model) {
 
 func initProject(o options, cwd string) (generator, error) {
 	var g generator
-	if err := o.validate(2, "package", "dir", "web", "no-shell", "maven-local", "kore-version", "link-scheme", "link-domains"); err != nil {
+	if err := o.validate(2, "package", "dir", "web", "no-shell", "maven-local", "kore-version", "link-scheme", "link-domains", "web-base-path"); err != nil {
 		return g, err
 	}
 	name := o.args[1]
@@ -95,6 +95,13 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	if o.has("web") {
 		g.cfg.Targets = append(g.cfg.Targets, "web")
+		basePath := defaultWebBasePath
+		if o.has("web-base-path") {
+			basePath = o.flags["web-base-path"]
+		}
+		g.cfg.Web = &webConfig{BasePath: &basePath}
+	} else if o.has("web-base-path") {
+		return g, errors.New("--web-base-path requiere --web")
 	}
 	if err := g.cfg.validate(); err != nil {
 		return g, err
@@ -158,6 +165,9 @@ func initProject(o options, cwd string) (generator, error) {
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
 	if m.Web {
+		if receiveLinks {
+			m.WebBasePath = *g.cfg.Web.BasePath
+		}
 		g.copy(app+"/webpack.config.d/history-api-fallback.js", "project/history-api-fallback.js", 0644)
 		for _, target := range []string{"jsMain", "wasmJsMain"} {
 			g.kotlin(app, target, "Main", "web", m)
