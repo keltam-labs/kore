@@ -55,6 +55,7 @@ public data class KoreNavigationEvent(
 /** Entrada activa y su ViewModel si ya existe en el almacén de la entrada. */
 @KoreInternalApi
 public data class KoreActiveScreen(
+    public val id: String,
     public val route: KoreObservedRoute,
     public val viewModel: KoreViewModel<*, *, *>?,
 )

@@ -50,6 +50,12 @@ public class KoreNavigation {
         router?.activeScreen(host)
     }
 
+    /** Identifica la entrada activa y autorizada sin decodificar sus argumentos. */
+    @KoreInternalApi
+    public suspend fun activeScreenId(host: KoreHostKey): String? = withContext(Dispatchers.Main.immediate) {
+        router?.activeEntry(host)?.id
+    }
+
     /** Devuelve las claves de los hosts montados en este ámbito. */
     @KoreInternalApi
     public suspend fun activeHosts(): List<KoreHostKey> = withContext(Dispatchers.Main.immediate) {
@@ -287,8 +293,8 @@ internal class KoreHostRouter(
         val controller = checkNotNull(hosts[host]?.controller) { "El host no está montado" }
         val actual = execute(controller, NavCommand.Back("KoreNavigation", "back", null), describeBack = true)
         if (actual == null) return KoreNavigationResult.Cancelled
-        return actual.route?.takeIf { actual.applied }?.let { KoreNavigationResult.Navigated(it) }
-            ?: KoreNavigationResult.Failed(IllegalStateException("No hay un destino al que volver"))
+        if (!actual.applied) return KoreNavigationResult.Failed(IllegalStateException("No hay un destino al que volver"))
+        return actual.route?.let { KoreNavigationResult.Navigated(it) } ?: KoreNavigationResult.Applied
     }
 
     internal suspend fun navigate(type: String, json: String): KoreNavigationResult = withContext(uiContext) {
@@ -514,11 +520,11 @@ internal class KoreHostRouter(
             val current = target.currentBackStackEntry
             val isBack = command is NavCommand.Back || command is NavCommand.BackTo
             val applied = redirectedByGuard || !isBack || before !== current
-            val finalRoute = allowed ?: if (describeBack && applied && current != null) {
-                registry.destination(current.destination)?.readRoute?.invoke(current)
-            } else null
             val finalDestination = if (redirectedByGuard) registry.destination(allowed::class)
                 else current?.destination?.let(registry::destination)
+            val finalRoute = allowed ?: if (describeBack && applied && current != null && finalDestination != null) {
+                reportFailures { registry.typedRoute(finalDestination, current) }
+            } else null
             Execution(finalRoute, redirectedByGuard, applied, finalDestination?.serialName)
         }
     }
@@ -548,14 +554,18 @@ internal class KoreHostRouter(
         if (current != null && registry.destination(route::class)?.guards?.isNotEmpty() == true) current.allow()
     }
 
-    @OptIn(KoreInternalApi::class)
-    fun activeScreen(host: KoreHostKey): KoreActiveScreen? {
+    fun activeEntry(host: KoreHostKey): NavBackStackEntry? {
         val controller = hosts[host]?.controller ?: return null
         val entry = activation(controller)?.entry ?: return null
-        if (!isAuthorized(controller, entry)) return null
+        return entry.takeIf { isAuthorized(controller, it) }
+    }
+
+    @OptIn(KoreInternalApi::class)
+    fun activeScreen(host: KoreHostKey): KoreActiveScreen? {
+        val entry = activeEntry(host) ?: return null
         val destination = registry.destination(entry.destination) ?: return null
         val route = registry.observedRoute(destination, entry)
-        return KoreActiveScreen(route, entry.liveKoreViewModel(destination.viewModel))
+        return KoreActiveScreen(entry.id, route, entry.liveKoreViewModel(destination.viewModel))
     }
 
     private inline fun applyObserved(

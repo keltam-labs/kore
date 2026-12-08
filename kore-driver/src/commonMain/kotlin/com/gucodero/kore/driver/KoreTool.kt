@@ -3,6 +3,7 @@ package com.gucodero.kore.driver
 import com.gucodero.kore.navigation.KoreNavigationResult
 import com.gucodero.kore.navigation.KoreObservedRoute
 import com.gucodero.kore.navigation.NavCommand
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -25,11 +26,15 @@ private val intentTypeSchema = buildJsonObject {
     put("type", "string")
     put("description", "Uno de los intents que kore_screen devuelve para el host.")
 }
+private val screenSchema = buildJsonObject {
+    put("type", "string")
+    put("description", "El identificador screen que kore_screen devuelve para el host.")
+}
 private val jsonSchema = buildJsonObject { put("type", "object") }
 
 private fun typeSchema(types: List<String>) = buildJsonObject {
     put("type", "string")
-    put("enum", JsonArray(types.sorted().map(::JsonPrimitive)))
+    put("enum", JsonArray(types.sorted().map { JsonPrimitive(it) }))
 }
 
 private fun schema(vararg required: Pair<String, JsonObject>, host: Boolean = false): JsonObject = buildJsonObject {
@@ -54,7 +59,7 @@ internal fun driverTools(
     if (screens) add(KoreTool("kore_screen", "Consulta las pantallas activas y sus intents.", schema()))
     if (dispatch) add(KoreTool(
         "kore_dispatch", "Ejecuta un intent de la pantalla activa del host.",
-        schema("type" to intentTypeSchema, "json" to jsonSchema, host = true),
+        schema("type" to intentTypeSchema, "json" to jsonSchema, "screen" to screenSchema, host = true),
     ))
     if (navigate.isNotEmpty()) add(KoreTool(
         "kore_navigate", "Abre un destino por nombre serial y argumentos.",
@@ -68,7 +73,7 @@ internal fun driverTools(
 internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): JsonElement {
     val (required, optional) = when (name) {
         "kore_screen", "kore_history", "kore_spec" -> emptySet<String>() to emptySet()
-        "kore_dispatch" -> setOf("type", "json") to setOf("host")
+        "kore_dispatch" -> setOf("type", "json", "screen") to setOf("host")
         "kore_navigate" -> setOf("type", "json") to emptySet()
         "kore_back" -> emptySet<String>() to setOf("host")
         else -> throw KoreDriverException("unknown_tool", "La herramienta «$name» no existe")
@@ -80,7 +85,10 @@ internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): J
     val hostName = if ("host" in arguments) arguments.string("host") ?: throw invalidArguments() else null
     return when (name) {
         "kore_screen" -> screens()
-        "kore_dispatch" -> dispatch(type, json, host(hostName)).toDriverJson(this)
+        "kore_dispatch" -> {
+            val screen = arguments.string("screen") ?: throw invalidArguments()
+            dispatch(type, json, host(hostName), screen).toDriverJson(this)
+        }
         "kore_navigate" -> navigate(type, json).toDriverJson(this)
         "kore_back" -> back(host(hostName)).toDriverJson(this)
         "kore_history" -> JsonArray(history().value.map { event ->
@@ -148,12 +156,20 @@ private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): J
 private suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver): JsonObject = when (val result = outcome) {
     is KoreNavigationResult.Navigated -> buildJsonObject {
         put("status", "navigated")
-        put("route", driver.describeRoute(result.route))
+        val route = try {
+            driver.describeRoute(result.route)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            JsonNull
+        }
+        put("route", route)
     }
     null -> buildJsonObject {
         put("status", "navigated")
         put("excluded", true)
     }
+    KoreNavigationResult.Applied -> buildJsonObject { put("status", "navigated") }
     KoreNavigationResult.Cancelled -> buildJsonObject { put("status", "cancelled") }
     is KoreNavigationResult.Failed -> result.error.toDriverJson()
     is KoreNavigationResult.InvalidArguments -> {

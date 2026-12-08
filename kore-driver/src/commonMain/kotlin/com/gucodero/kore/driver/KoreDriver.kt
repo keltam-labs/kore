@@ -18,7 +18,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -127,6 +130,7 @@ public class KoreDriver(
             val state = active.viewModel?.let { encodeState(it, it.uiState) }
             buildJsonObject {
                 put("host", driverName(host))
+                put("screen", active.id)
                 put("route", active.route.toDriverJson())
                 put("stateAvailable", state != null)
                 put("state", state ?: JsonNull)
@@ -147,18 +151,23 @@ public class KoreDriver(
 
     /**
      * Espera la acción y las confirmaciones del router dentro de un plazo compartido.
-     * El vencimiento limita la espera. Las órdenes ya encoladas conservan su turno.
+     * Si se indica [screen], usa el identificador devuelto por [screens]. Si la entrada cambió
+     * antes de empezar a atender el intent, devuelve `stale`.
+     * Con `timeout_not_started` se puede reintentar. Con `timeout_running`, evita reintentar:
+     * el intent sigue en curso y sus fallos posteriores llegan a `UncaughtIntentErrors`.
+     * Las órdenes de navegación ya encoladas conservan su turno.
      */
     public suspend fun dispatch(
         type: String,
         json: String,
         host: KoreHostKey = MainHost,
+        screen: String? = null,
         timeout: Duration = 5.seconds,
     ): KoreDriverDispatchResult {
-        if (timeout <= Duration.ZERO) return KoreDriverDispatchResult(error = KoreDispatchTimeoutException(timeout))
+        if (timeout <= Duration.ZERO) return KoreDriverDispatchResult(error = KoreDispatchTimeoutException(timeout, started = false))
         val started = TimeSource.Monotonic.markNow()
         return withContext(Dispatchers.Main.immediate) {
-            dispatchActive(type, json, host, timeout, started)
+            dispatchActive(type, json, host, screen, timeout, started)
         }
     }
 
@@ -167,13 +176,32 @@ public class KoreDriver(
         type: String,
         json: String,
         host: String,
+        screen: String? = null,
         timeout: Duration = 5.seconds,
-    ): KoreDriverDispatchResult = dispatch(type, json, host(host), timeout)
+    ): KoreDriverDispatchResult = dispatch(type, json, host(host), screen, timeout)
+
+    /** Despacha con un plazo explícito en el host dado. */
+    public suspend fun dispatch(
+        type: String, json: String, host: KoreHostKey, timeout: Duration,
+    ): KoreDriverDispatchResult = dispatch(type, json, host, screen = null, timeout = timeout)
+
+    /** Despacha con un plazo explícito en el host identificado por nombre. */
+    public suspend fun dispatch(
+        type: String, json: String, host: String, timeout: Duration,
+    ): KoreDriverDispatchResult = dispatch(type, json, host, screen = null, timeout = timeout)
+
+    private suspend fun requireScreen(host: KoreHostKey, screen: String?) {
+        if (screen != null && screen != navigation.activeScreenId(host)) {
+            throw KoreDriverException("stale", "La instancia de pantalla ya no está activa en el host")
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun dispatchActive(
-        type: String, json: String, host: KoreHostKey, timeout: Duration, started: TimeSource.Monotonic.ValueTimeMark,
+        type: String, json: String, host: KoreHostKey, screen: String?,
+        timeout: Duration, started: TimeSource.Monotonic.ValueTimeMark,
     ): KoreDriverDispatchResult = try {
+        requireScreen(host, screen)
         val active = navigation.activeScreen(host) ?: throw unavailable()
         val route = active.route.type
         if (!visible(route)) throw denied()
@@ -182,8 +210,25 @@ public class KoreDriver(
         if (!dispatchable(route, intent)) throw denied()
         val viewModel = active.viewModel ?: throw unavailable()
         val remaining = timeout - started.elapsedNow()
-        if (remaining <= Duration.ZERO) throw KoreDispatchTimeoutException(timeout)
-        val result = viewModel.dispatchAwaiting(type, json, remaining)
+        if (remaining <= Duration.ZERO) throw KoreDispatchTimeoutException(timeout, started = false)
+        val checked = MutableStateFlow(false)
+        val result = try {
+            viewModel.dispatchAwaiting(type, json, remaining) {
+                requireScreen(host, screen)
+                checked.value = true
+            }
+        } catch (error: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            // La entrada pudo salir de la pila y cancelar el ViewModel antes de atender la cola.
+            if (!checked.value) requireScreen(host, screen)
+            throw error
+        }
+        val actionError = when (val error = result.error) {
+            is KoreDispatchTimeoutException -> KoreDispatchTimeoutException(timeout, error.started)
+            else -> error
+        }
+        if (actionError is KoreDriverException && actionError.code == "stale") throw actionError
+        if (actionError is KoreDispatchTimeoutException && !actionError.started) throw actionError
         val commands = result.navigationCommands
         val budget = timeout - started.elapsedNow()
         if (budget > Duration.ZERO && commands.isNotEmpty()) {
@@ -213,14 +258,12 @@ public class KoreDriver(
             KoreDriverOrder(
                 command.takeUnless { hideOrder }, status,
                 if (hideOrder) null else outcome?.error
-                    ?: if (outcome == null) KoreDispatchTimeoutException(timeout) else null,
+                    ?: if (outcome == null) KoreDriverException("timeout", "La orden no terminó en $timeout") else null,
             )
         }
         if (reachedExcluded) {
-            KoreDriverDispatchResult(navigation = orders)
+            KoreDriverDispatchResult(navigation = orders, error = actionError.takeIf { it is KoreDispatchTimeoutException })
         } else {
-            val actionError = if (result.error is KoreDispatchTimeoutException) KoreDispatchTimeoutException(timeout)
-                else result.error
             val encoded = runCatching { encodeState(viewModel, result.state) }
             val encodingError = encoded.exceptionOrNull()
             if (encodingError is CancellationException) throw encodingError
@@ -387,7 +430,7 @@ internal fun Throwable.driverCode(): String = when (this) {
     is KoreDriverException -> code
     is KoreIntentDecodingException -> "decoding"
     is KoreIntentValidationException -> "validation"
-    is KoreDispatchTimeoutException -> "timeout"
+    is KoreDispatchTimeoutException -> if (started) "timeout_running" else "timeout_not_started"
     else -> "execution"
 }
 

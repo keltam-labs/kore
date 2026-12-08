@@ -168,7 +168,7 @@ class AppTest {
         val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
         assertNull(edit.error)
         awaitText("Nota vía driver")
-        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{}}""").jsonObject
+        val added = driver.call("kore_dispatch", """{"type":"com.gucodero.kore.sample.notes.NotesUiIntent.Add","json":{},"screen":${screen.getValue("screen")}}""").jsonObject
         assertNull(added["error"])
         awaitText("Nota agregada: Nota vía driver")
     }

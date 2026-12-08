@@ -1,5 +1,7 @@
 package com.gucodero.kore.driver
 
+import com.gucodero.kore.KoreDispatchTimeoutException
+import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.navigation.KoreNavigation
 import com.gucodero.kore.navigation.KoreNavigationResult
 import kotlinx.coroutines.Dispatchers
@@ -19,8 +21,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, KoreInternalApi::class)
 class KoreDriverTest {
     @BeforeTest
     fun configurarMain() {
@@ -43,13 +46,18 @@ class KoreDriverTest {
         val tool = Json.encodeToJsonElement(KoreTool.serializer(), tools[1]).jsonObject
         val schema = tool.getValue("inputSchema").jsonObject
         assertEquals(JsonPrimitive(false), schema["additionalProperties"])
-        assertEquals(listOf(JsonPrimitive("type"), JsonPrimitive("json")), schema.getValue("required").jsonArray.toList())
+        assertEquals(JsonArray(listOf("type", "json", "screen").map { JsonPrimitive(it) }), schema.getValue("required").jsonArray)
         val properties = schema.getValue("properties").jsonObject
         val type = properties.getValue("type").jsonObject
         assertEquals(JsonPrimitive("string"), type["type"])
         assertEquals(JsonPrimitive("Uno de los intents que kore_screen devuelve para el host."), type["description"])
         assertEquals(setOf("type", "description"), type.keys)
         assertEquals(JsonPrimitive("object"), properties.getValue("json").jsonObject["type"])
+        assertEquals(JsonPrimitive("string"), properties.getValue("screen").jsonObject["type"])
+        assertEquals(
+            JsonPrimitive("El identificador screen que kore_screen devuelve para el host."),
+            properties.getValue("screen").jsonObject["description"],
+        )
         assertEquals(JsonPrimitive("string"), properties.getValue("host").jsonObject["type"])
         assertEquals(Json.parseToJsonElement("""{"screens":[]}"""), driver.call("kore_screen"))
         assertEquals(JsonArray(emptyList()), driver.call("kore_history"))
@@ -85,6 +93,13 @@ class KoreDriverTest {
     }
 
     @Test
+    fun elCodigoDelPlazoIndicaSiEsSeguroReintentar() = runTest {
+        val driver = KoreDriver(KoreNavigation(), driverSpec)
+        assertEquals("timeout_not_started", driver.dispatch("open", "{}", timeout = Duration.ZERO).error?.driverCode())
+        assertEquals("timeout_running", KoreDispatchTimeoutException(Duration.ZERO, started = true).driverCode())
+    }
+
+    @Test
     fun erroresDeHerramientasTienenUnCodigoEstable() = runTest {
         val driver = KoreDriver(KoreNavigation(), driverSpec)
         assertEquals("unknown_tool", errorCode(driver.call("kore_find")))
@@ -93,7 +108,9 @@ class KoreDriverTest {
         assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", """{"type":17,"json":{}}""")))
         assertEquals("unknown_host", errorCode(driver.call("kore_back", """{"host":"Otro"}""")))
         assertEquals("unknown_route", errorCode(driver.call("kore_navigate", """{"type":"otro","json":{}}""")))
-        assertEquals("unavailable", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{}}""")))
+        assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{}}""")))
+        assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":42}""")))
+        assertEquals("stale", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":"anterior"}""")))
     }
 }
 

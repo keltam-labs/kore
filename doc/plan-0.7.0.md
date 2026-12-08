@@ -201,7 +201,7 @@ párrafo en lenguaje natural y `links` con los IDs relacionados. Añade `schema`
 | Herramienta MCP | Operación |
 |---|---|
 | `kore_screen` | Consulta las pantallas activas con `screens()`. |
-| `kore_dispatch` | Despacha un intent con `dispatch(type, json, host)`. |
+| `kore_dispatch` | Despacha un intent con `dispatch(type, json, host, screen)`. `screen` es obligatorio en la herramienta y sale de `kore_screen`. |
 | `kore_navigate`, `kore_back` | Navegan por tipo y argumentos o retroceden en el host. |
 | `kore_history` | Consulta `history`. |
 | `kore_spec` | Lee el spec, también disponible como recurso `kore://spec`. |

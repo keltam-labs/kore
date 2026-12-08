@@ -23,5 +23,10 @@ public data class KoreDispatchResult(
 
 /** Venció el plazo para esperar el resultado del despacho. */
 @KoreInternalApi
-public class KoreDispatchTimeoutException(public val timeout: Duration) :
-    IllegalStateException("El despacho no terminó en $timeout")
+public class KoreDispatchTimeoutException(
+    public val timeout: Duration,
+    /** Indica que la cola ya había empezado a atender el intent al vencer el plazo. */
+    public val started: Boolean,
+) : IllegalStateException(
+    if (started) "El despacho no terminó en $timeout" else "El despacho no empezó en $timeout",
+)

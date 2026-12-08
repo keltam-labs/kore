@@ -14,12 +14,15 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.INFINITE
 import kotlin.time.Duration.Companion.milliseconds
@@ -181,6 +184,32 @@ class KoreDispatchAwaitingTest {
     }
 
     @Test
+    fun givenPausedIntentQueue_whenDeadlineExpires_thenSkipsTheExpiredIntent() = runKoreTest {
+        val queue = TestCoroutineScheduler()
+        val previous = KoreDispatchers.provider
+        KoreDispatchers.provider = object : DispatcherProvider {
+            override val main = StandardTestDispatcher(queue)
+        }
+        val model = try {
+            Model()
+        } finally {
+            KoreDispatchers.provider = previous
+        }
+        val handled = mutableListOf<Int>()
+        model.bind { handled += it.value }
+
+        val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
+        assertFalse(assertIs<KoreDispatchTimeoutException>(result.error).started)
+        queue.runCurrent()
+        assertEquals(emptyList(), handled)
+        assertTrue(model.pendingWork.isIdle)
+
+        model.dispatch("set", "1")
+        queue.runCurrent()
+        assertEquals(listOf(1), handled)
+    }
+
+    @Test
     fun givenSlowAction_whenDeadlineExpires_thenReturnsTimeoutAndActionCanFinish() = runKoreTest {
         val model = Model()
         model.bind {
@@ -190,7 +219,9 @@ class KoreDispatchAwaitingTest {
         }
 
         val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
-        assertEquals("El despacho no terminó en 10ms", assertIs<KoreDispatchTimeoutException>(result.error).message)
+        val timeout = assertIs<KoreDispatchTimeoutException>(result.error)
+        assertTrue(timeout.started)
+        assertEquals("El despacho no terminó en 10ms", timeout.message)
         assertEquals(State(0), result.state)
         assertEquals(listOf<UiEffect>(Effect(1)), result.effects)
         awaitIdle(model)
@@ -211,7 +242,7 @@ class KoreDispatchAwaitingTest {
             }
 
             val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
-            assertIs<KoreDispatchTimeoutException>(result.error)
+            assertTrue(assertIs<KoreDispatchTimeoutException>(result.error).started)
             assertEquals(emptyList(), errors)
             resume.complete(Unit)
             awaitIdle(model)

@@ -16,20 +16,32 @@ está ocupado, conserva un router propio. Obtén `KoreDriver` de Koin.
 
 ## Consultar y despachar
 
-Llama a `screens()` desde una corrutina. Cada entrada de `screens` contiene el host, la ruta con nombre
-serial y argumentos, y los intents disponibles con su `inputSchema` y `navigatesTo`. Si KSP generó
+Llama a `screens()` desde una corrutina. Cada pantalla visible incluye el `host`, el identificador de
+instancia `screen`, la ruta con nombre serial y argumentos, y los intents disponibles con su
+`inputSchema` y `navigatesTo`. Si KSP generó
 un encoder para el `UiState` con `@Serializable`, la entrada contiene su valor en `state`.
 En los demás casos, `stateAvailable` es `false` y `stateShape` describe el estado según el spec.
 
 ```kotlin
 val driver = koin.get<KoreDriver>()
-val screens = driver.screens()
-val result = driver.dispatch("update-draft", """{"text":"Comprar pan"}""")
+val main = driver.screens().getValue("screens").jsonArray.map { it.jsonObject }
+    .first { it["host"]?.jsonPrimitive?.content == MainHost.serialName }
+val result = driver.dispatch("update-draft", """{"text":"Comprar pan"}""",
+    screen = main.getValue("screen").jsonPrimitive.content)
 ```
 
 `dispatch` usa el host principal por defecto. Devuelve el estado posterior, los efectos Kotlin y el desenlace de
-cada orden de navegación. Para elegir otro host, usa el identificador de `screens()` como `host`. El plazo incluye la espera en la cola de intents y en el router. Una orden cuyo desenlace
-aún se desconoce al vencer el plazo se marca `timed_out`. Las órdenes ya encoladas conservan su turno.
+cada orden de navegación. Para elegir otro host, usa el identificador de `screens()` como `host`. En Kotlin,
+`screen` es opcional. Cuando lo pasas, el driver verifica la instancia al atender el intent en la cola.
+Si la instancia cambió, devuelve `stale`. Vuelve a consultar la pantalla antes de despachar.
+
+El plazo incluye la espera en la cola de intents y en el router.
+
+- `timeout_not_started` significa que el intent se retiró de la cola. Es seguro reintentar.
+- `timeout_running` significa que el intent ya había empezado. Evita reintentar. Si la acción falla después
+  del plazo, el error llega a `UncaughtIntentErrors`.
+- Una orden de navegación cuyo desenlace aún se desconoce aparece como `timed_out`. Conserva su turno
+  en el router.
 `navigate(type, json)` y `back(host)` pasan por los guards. En Kotlin, su resultado contiene el desenlace en `outcome` cuando el destino
 es visible. `history()` entrega un flujo con las navegaciones visibles y `spec()` devuelve el contrato
 estático de la app.
@@ -42,7 +54,7 @@ en texto y devuelve JSON. Los fallos llevan `error.code` y `error.message`.
 | Herramienta | Argumentos |
 | --- | --- |
 | `kore_screen` | `{}` |
-| `kore_dispatch` | `type`, `json` y `host` opcional |
+| `kore_dispatch` | `type`, `json`, `screen` y `host` opcional |
 | `kore_navigate` | `type` y `json` |
 | `kore_back` | `host` opcional |
 | `kore_history` | `{}` |
@@ -50,9 +62,9 @@ en texto y devuelve JSON. Los fallos llevan `error.code` y `error.message`.
 
 En las herramientas, `json` es el objeto de argumentos y `host` es el identificador calificado que
 devuelve `screens()`. La clave usa su nombre calificado o el que genera KSP para su grafo.
-También puedes declarar un `serialName` único en la clave. Para `kore_dispatch`, `type` es uno de los intents que
-`kore_screen` devuelve para el host. El esquema de la herramienta se mantiene al cambiar de pantalla
-y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
+También puedes declarar un `serialName` único en la clave. Para `kore_dispatch`, toma el valor obligatorio de
+`screen` y elige el `type` entre los intents que `kore_screen` devuelve para ese mismo host. El esquema de la
+herramienta se mantiene al cambiar de pantalla y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
 
 `@Action(driver = false)` excluye una acción. `@KoreScreen(driver = false)` excluye una pantalla.
 Registra un `KoreDriverPolicy` en Koin para evaluar permisos en cada consulta y ejecución. Sin ese
