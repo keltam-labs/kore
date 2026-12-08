@@ -1,9 +1,7 @@
 package com.gucodero.kore.speech.whisper
 
-import com.gucodero.kore.speech.SpeechError
 import javax.sound.sampled.LineUnavailableException
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -51,14 +49,13 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenAccesoDenegado_whenSeCompruebaLaEntrada_thenInformaPermissionDenied() {
+    fun givenAccesoDenegado_whenSeCompruebaLaEntrada_thenLoConservaParaLaSesion() {
         val denied = SecurityException()
         val error = assertFailsWith<MicrophoneDeniedException> {
             DesktopMicrophone.checkCapture { throw denied }
         }
-
         assertSame(denied, error.cause)
-        assertEquals(SpeechError.PermissionDenied, WhisperSpeechErrors.fromAudio(error))
+        assertFalse(DesktopMicrophone.checkCapture { throw IllegalArgumentException() })
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.gucodero.kore.speech.whisper
 
+import kotlinx.coroutines.CancellationException
 
 /**
  * Acumula PCM en ventanas de hasta 30 segundos. Las ventanas completas se fijan y los
@@ -56,12 +57,12 @@ internal class LiveTranscription(
             repeat(toFix) {
                 // Cada ventana sale de la cola solo con su texto fijo: si la pasada falla, sigue pendiente.
                 val closedWindow = closed.first()
-                fixed += if (closedWindow.hasVoice) transcribe(closedWindow.audio()) else ""
+                fixed += if (closedWindow.hasVoice) closedWindow.transcribe(closedWindow.audio(), transcribe) else ""
                 closed.removeFirst()
                 // El texto en curso era de la primera de estas ventanas: se reemplaza por su transcripcion completa.
                 current = ""
             }
-            if (audio != null) current = transcribe(audio)
+            if (audio != null) current = snapshotWindow.transcribe(audio, transcribe)
         } catch (failed: Exception) {
             if (audio != null) snapshotWindow.restoreSnapshot()
             throw failed
@@ -72,6 +73,9 @@ internal class LiveTranscription(
     /** Cierra la ventana en curso (si tiene audio) y empieza otra. */
     private fun close() {
         if (window.size == 0) return
+        if (closed.size == MAX_PENDING_WINDOWS) {
+            throw LiveTranscriptionFailure("Whisper no pudo procesar las $MAX_PENDING_WINDOWS ventanas de audio pendientes a tiempo")
+        }
         closed.addLast(window)
         window = Window(windowSamples)
     }
@@ -79,6 +83,23 @@ internal class LiveTranscription(
     /** Hasta [capacity] muestras de audio, con lo que se sabe de su voz. */
     private class Window(capacity: Int) {
         private val samples = FloatArray(capacity)
+        private var consecutiveFailures = 0
+
+        suspend fun transcribe(audio: FloatArray, infer: suspend (FloatArray) -> String): String {
+            try {
+                return infer(audio).also { consecutiveFailures = 0 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (++consecutiveFailures > MAX_WINDOW_RETRIES) {
+                    throw LiveTranscriptionFailure(
+                        "Whisper no pudo transcribir la misma ventana de audio tras $MAX_WINDOW_RETRIES reintentos",
+                        error,
+                    )
+                }
+                throw error
+            }
+        }
 
         var size = 0
             private set
@@ -131,6 +152,12 @@ internal class LiveTranscription(
         }
     }
 }
+
+private const val MAX_PENDING_WINDOWS = 3
+private const val MAX_WINDOW_RETRIES = 2
+
+/** El dictado no puede continuar sin perder audio o repetir indefinidamente la inferencia. */
+internal class LiveTranscriptionFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** Cuanto se escucha antes de la primera pasada: con menos de un segundo, Whisper no entrega nada. */
 internal const val FIRST_LIVE_UPDATE_MS = 1_000L

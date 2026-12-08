@@ -35,9 +35,9 @@ internal object DesktopMicrophone : PcmMicrophone {
 
     internal fun checkCapture(probe: () -> Boolean): Boolean = try {
         probe()
-    } catch (e: SecurityException) {
-        throw MicrophoneDeniedException(e)
-    } catch (e: IllegalArgumentException) {
+    } catch (denied: SecurityException) {
+        throw MicrophoneDeniedException(denied)
+    } catch (_: Exception) {
         false
     }
 

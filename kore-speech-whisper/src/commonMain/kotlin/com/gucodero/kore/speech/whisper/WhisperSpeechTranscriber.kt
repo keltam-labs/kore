@@ -1,6 +1,8 @@
 package com.gucodero.kore.speech.whisper
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Transcribe PCM mono de 16 kHz normalizado entre −1 y 1, sin abrir el micrófono. */
 public class WhisperSpeechTranscriber internal constructor(
@@ -17,7 +19,12 @@ public class WhisperSpeechTranscriber internal constructor(
             ?: return Result.failure(IllegalArgumentException("Whisper no admite el idioma «$languageTag»"))
         if (samples.isEmpty()) return Result.success("")
         return try {
-            engine.prepare(onPreparing)
+            try {
+                engine.prepare(onPreparing)
+            } catch (cancelled: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                throw cancelledModelPreparation(cancelled)
+            }
             val text = buildList {
                 var start = 0
                 while (start < samples.size) {
@@ -29,7 +36,8 @@ public class WhisperSpeechTranscriber internal constructor(
             }.filter(String::isNotBlank).joinToString(" ")
             Result.success(text)
         } catch (cancelled: CancellationException) {
-            throw cancelled
+            currentCoroutineContext().ensureActive()
+            Result.failure(cancelled)
         } catch (error: Exception) {
             Result.failure(error)
         }

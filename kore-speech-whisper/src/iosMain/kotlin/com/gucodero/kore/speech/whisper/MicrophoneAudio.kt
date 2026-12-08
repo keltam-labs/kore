@@ -14,11 +14,16 @@ import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryOptions
 import platform.AVFAudio.AVAudioSessionCategoryRecord
 import platform.AVFAudio.AVAudioSessionModeMeasurement
-import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.setActive
 import platform.Foundation.NSError
 
-/** El microfono: la sesion de audio en modo grabacion y el `AVAudioEngine` que lo lee. */
+/**
+ * Captura con `AVAudioEngine` y configura la sesión compartida en modo de grabación.
+ * Durante el dictado, la categoría de grabación puede interrumpir la reproducción de la app
+ * anfitriona. Al cerrar, se restaura la configuración previa si Whisper la cambió. iOS no
+ * expone el estado de activación previo, por lo que la app anfitriona gestiona la desactivación
+ * de su sesión y la reanudación de la reproducción.
+ */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class MicrophoneAudio {
 
@@ -34,26 +39,32 @@ internal class MicrophoneAudio {
 
     /** Empieza a leer el microfono y pasa cada buffer a [onBuffer], en el hilo de audio. Devuelve el fallo, o null. */
     fun start(onBuffer: (AVAudioPCMBuffer) -> Unit): Throwable? {
-        previousSession = PreviousAudioSession(
+        val previous = PreviousAudioSession(
             category = audioSession.category,
             mode = audioSession.mode,
             options = audioSession.categoryOptions,
         )
-        val sessionReady = attempt { error ->
-            audioSession.setCategory(
-                category = AVAudioSessionCategoryRecord,
-                mode = AVAudioSessionModeMeasurement,
-                options = 0u,
-                error = error,
-            )
-        } ?: attempt { error ->
+        if (previous.category != AVAudioSessionCategoryRecord ||
+            previous.mode != AVAudioSessionModeMeasurement ||
+            previous.options != 0uL
+        ) {
+            attempt { error ->
+                audioSession.setCategory(
+                    category = AVAudioSessionCategoryRecord,
+                    mode = AVAudioSessionModeMeasurement,
+                    options = 0u,
+                    error = error,
+                )
+            }?.let { return it }
+            previousSession = previous
+        }
+        attempt { error ->
             audioSession.setActive(
                 active = true,
                 withOptions = 0u,
                 error = error,
             )
-        }
-        if (sessionReady != null) return sessionReady
+        }?.let { return it }
         val input = engine.inputNode
         val format = input.outputFormatForBus(BUS)
         if (format.sampleRate <= 0 || format.channelCount == 0u) return NoMicrophoneException()
@@ -76,14 +87,9 @@ internal class MicrophoneAudio {
         }
     }
 
-    /** Deja de leer, devuelve el audio a las demas apps y la sesion de audio a como estaba antes de dictar. */
+    /** Detiene la captura y restaura la configuración que cambió [start]. */
     fun release() {
         stop()
-        audioSession.setActive(
-            active = false,
-            withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation,
-            error = null,
-        )
         previousSession?.let { previous ->
             audioSession.setCategory(
                 category = previous.category,

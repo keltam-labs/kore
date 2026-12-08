@@ -27,18 +27,24 @@ internal class AndroidPcmMicrophone(private val context: Context) : PcmMicrophon
         if (!hasMicrophonePermission(context)) throw MicrophoneDeniedException()
         val minBuffer = AudioRecord.getMinBufferSize(WhisperAudio.SAMPLE_RATE, CHANNEL, ENCODING)
         if (minBuffer <= 0) throw NoMicrophoneException()
-        val record = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            WhisperAudio.SAMPLE_RATE,
-            CHANNEL,
-            ENCODING,
-            maxOf(minBuffer, PcmMicrophone.CHUNK_BYTES * 4),
-        )
+        val record = createAndroidAudioRecord {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                WhisperAudio.SAMPLE_RATE,
+                CHANNEL,
+                ENCODING,
+                maxOf(minBuffer, PcmMicrophone.CHUNK_BYTES * 4),
+            )
+        }
         try {
             if (record.state != AudioRecord.STATE_INITIALIZED) throw MicrophoneBusyException()
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw MicrophoneBusyException()
-            Stream(record)
+            AndroidPcmStream(
+                readPcm = { buffer, offset, size -> record.read(buffer, offset, size, AudioRecord.READ_NON_BLOCKING) },
+                stop = record::stop,
+                release = record::release,
+            )
         } catch (error: Exception) {
             record.release()
             if (error is SecurityException) throw MicrophoneDeniedException(error)
@@ -46,37 +52,56 @@ internal class AndroidPcmMicrophone(private val context: Context) : PcmMicrophon
         }
     }
 
-    private class Stream(private val record: AudioRecord) : PcmAudioStream {
-
-        private var isClosed = false
-
-        override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
-            var filled = 0
-            while (filled < buffer.size) {
-                val read = record.read(buffer, filled, buffer.size - filled, AudioRecord.READ_NON_BLOCKING)
-                check(read >= 0) { "AudioRecord no pudo leer el micrófono ($read)" }
-                filled += read
-                if (read == 0) delay(10)
-            }
-            filled
-        }
-
-        override suspend fun close() {
-            if (isClosed) return
-            isClosed = true
-            withContext(Dispatchers.IO) {
-                try {
-                    record.stop()
-                } finally {
-                    record.release()
-                }
-            }
-        }
-    }
-
     private companion object {
         val microphoneLock = Mutex()
         const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
         const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
+    }
+}
+
+internal inline fun <T> createAndroidAudioRecord(create: () -> T): T = try {
+    create()
+} catch (error: IllegalArgumentException) {
+    throw NoMicrophoneException(error)
+} catch (error: SecurityException) {
+    throw MicrophoneDeniedException(error)
+}
+
+internal class AndroidPcmStream(
+    private val readPcm: (ByteArray, Int, Int) -> Int,
+    private val stop: () -> Unit,
+    private val release: () -> Unit,
+) : PcmAudioStream {
+    private var isClosed = false
+    private var reachedEnd = false
+
+    override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
+        if (reachedEnd) return@withContext -1
+        var filled = 0
+        while (filled < buffer.size) {
+            val read = readPcm(buffer, filled, buffer.size - filled)
+            when {
+                read == AudioRecord.ERROR_DEAD_OBJECT -> {
+                    reachedEnd = true
+                    return@withContext if (filled == 0) -1 else filled
+                }
+                read < 0 -> throw MicrophoneBusyException(IllegalStateException("AudioRecord.read devolvió $read"))
+                read == 0 -> delay(10)
+                else -> filled += read
+            }
+        }
+        filled
+    }
+
+    override suspend fun close() {
+        if (isClosed) return
+        isClosed = true
+        withContext(Dispatchers.IO) {
+            try {
+                if (!reachedEnd) stop()
+            } finally {
+                release()
+            }
+        }
     }
 }

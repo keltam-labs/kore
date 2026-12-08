@@ -1,6 +1,7 @@
 package com.gucodero.kore.speech.whisper
 
 import android.content.Context
+import android.os.Build
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
@@ -21,7 +22,13 @@ public object KoreSpeechWhisper {
 }
 
 internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(OkHttp, configure)
-internal actual fun isWhisperSupported(): Boolean = true
+internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(Build.SUPPORTED_ABIS)
+
+// Los directorios jni/ del AAR de Llamatik 2.1.0 que contienen libwhisper.so.
+internal fun isWhisperSupported(abis: Array<out String>): Boolean =
+    abis.any { it in whisperAbis }
+
+private val whisperAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 internal actual fun isNativeLoadFailure(error: Throwable): Boolean = error is LinkageError
 
 internal actual val whisperFileSystem: FileSystem get() = FileSystem.SYSTEM

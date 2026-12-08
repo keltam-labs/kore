@@ -17,6 +17,7 @@ internal object SpeechLocales {
         }
         val language = tag.substringBefore('-').lowercase()
         return when (language) {
+            "nb" -> "no"
             "iw" -> "he"
             "in" -> "id"
             "ji" -> "yi"

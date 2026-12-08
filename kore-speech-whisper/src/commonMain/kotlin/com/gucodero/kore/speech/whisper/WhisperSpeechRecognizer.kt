@@ -94,8 +94,11 @@ public class WhisperSpeechRecognizer internal constructor(
                 var preparing = false
                 try {
                     val available = awaitBeforeStop(session) {
-                        if (engine.isSupported && !permissionGranted()) throw MicrophoneDeniedException()
-                        checkAvailability()
+                        if (engine.isSupported) {
+                            if (!permissionGranted()) throw MicrophoneDeniedException()
+                            presence.check()?.let { throw it }
+                        }
+                        availability
                     }
                     if (available == null) {
                         send(SpeechEvent.Failure(SpeechError.NoSpeech))
@@ -120,7 +123,13 @@ public class WhisperSpeechRecognizer internal constructor(
                         else SpeechEvent.Final(text),
                     )
                 } catch (cancelled: CancellationException) {
-                    throw cancelled
+                    currentCoroutineContext().ensureActive()
+                    val failure = if (preparing) {
+                        WhisperSpeechErrors.fromModel(cancelledModelPreparation(cancelled))
+                    } else {
+                        WhisperSpeechErrors.fromAudio(cancelled)
+                    }
+                    send(SpeechEvent.Failure(failure))
                 } catch (error: Exception) {
                     val failure = if (preparing) WhisperSpeechErrors.fromModel(error) else WhisperSpeechErrors.fromAudio(error)
                     send(SpeechEvent.Failure(failure))
@@ -179,6 +188,8 @@ public class WhisperSpeechRecognizer internal constructor(
                             withContext(NonCancellable) { live.update(transcribe) }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
+                        } catch (failed: LiveTranscriptionFailure) {
+                            throw failed
                         } catch (_: Exception) {
                             // La ventana queda pendiente para la siguiente pasada o para el final.
                             null

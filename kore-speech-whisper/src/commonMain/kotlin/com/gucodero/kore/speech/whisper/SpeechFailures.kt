@@ -2,6 +2,7 @@ package com.gucodero.kore.speech.whisper
 
 import com.gucodero.kore.speech.SpeechError
 import com.gucodero.kore.speech.SpeechUnavailableReason
+import kotlinx.coroutines.CancellationException
 
 /** Traduce los fallos de Whisper (modelo, microfono y transcripcion) a [SpeechError]. */
 internal object WhisperSpeechErrors {
@@ -48,6 +49,9 @@ internal class MicrophoneSilentException :
 
 /** El modelo de voz no se pudo descargar, instalar o cargar. Se traduce a [SpeechError.ModelDownloadFailed]. */
 internal open class ModelDownloadException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+internal fun cancelledModelPreparation(cause: CancellationException): ModelDownloadException =
+    ModelDownloadException("Se canceló la preparación del modelo de Whisper", cause)
 
 /** No se pudo llegar al servidor del modelo. Se traduce a [SpeechError.NoNetwork]. */
 internal class ModelNetworkException(cause: Throwable? = null) :

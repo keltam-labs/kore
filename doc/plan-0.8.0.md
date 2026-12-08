@@ -10,7 +10,7 @@ La 0.8.0 incorpora dictado y modo voz en `kore-speech`, y una interfaz de conver
 | Fase | Estado |
 |---|---|
 | 1. Base de voz | Hecha (#71) |
-| 2. Whisper por plataforma | Pendiente |
+| 2. Whisper por plataforma | Hecha (#72) |
 | 3. Voz en Web | Pendiente |
 | 4. ViewModel del chat | Pendiente |
 | 5. Componentes y burbuja | Pendiente |

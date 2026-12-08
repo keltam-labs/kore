@@ -11,7 +11,12 @@ import okio.FileSystem
 
 /** Crea el backend Whisper local para iOS. */
 public object KoreSpeechWhisper {
-    /** Crea un reconocedor. La app declara `NSMicrophoneUsageDescription` en su Info.plist. */
+    /**
+     * Crea un reconocedor. La app declara `NSMicrophoneUsageDescription` en su Info.plist.
+     * El modo de grabación puede interrumpir la reproducción durante el dictado. Al terminar,
+     * se restaura la configuración de audio que cambió Whisper y la sesión sigue activa.
+     * La app decide cuándo reanudar su reproducción o desactivar la sesión compartida.
+     */
     @OptIn(ExperimentalForeignApi::class)
     public fun recognizer(config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer {
         val cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String

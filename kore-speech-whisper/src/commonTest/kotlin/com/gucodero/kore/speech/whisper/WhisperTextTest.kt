@@ -72,6 +72,14 @@ class WhisperTextTest {
         assertEquals("Crea un contacto para mi empresa hoy.", WhisperText.withoutHintEcho("Crea un contacto para mi empresa hoy.", HINT))
     }
 
+    @Test
+    fun givenCoincidenciaParcialDePalabras_whenSeComparaConLaPista_thenConservaElDictado() {
+        val text = "Crea una orden de compra"
+        assertEquals(text, WhisperText.withoutHintEcho(text, "Crea una orden de compras"))
+        assertEquals(text, WhisperText.withoutHintEcho(text, "Recrea una orden de compra"))
+        assertEquals("", WhisperText.withoutHintEcho(text, "Por favor, crea una orden de compra hoy"))
+    }
+
     private companion object {
         /** Una pista de Whisper como la de una app: frases como las que se dicen. */
         const val HINT = "Crea un contacto. Créame un proveedor. Crea una cotización, un comprobante, una receta y una " +

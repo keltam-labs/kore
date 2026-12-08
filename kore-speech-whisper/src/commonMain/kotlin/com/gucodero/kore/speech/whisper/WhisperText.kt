@@ -37,7 +37,7 @@ internal object WhisperText {
     fun withoutHintEcho(text: String, hint: String): String {
         val words = text.comparableWords()
         if (words.size < MIN_ECHO_WORDS) return text
-        val isEcho = hint.comparableWords().joinToString(" ").contains(words.joinToString(" "))
+        val isEcho = hint.comparableWords().windowed(words.size).any { it == words }
         return if (isEcho) "" else text
     }
 

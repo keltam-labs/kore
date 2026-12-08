@@ -6,6 +6,8 @@ version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
 : "${version:?Falta kore.version en gradle.properties}"
 agp=$(sed -n 's/^agp = "\(.*\)"$/\1/p' "$repo/gradle/libs.versions.toml")
 : "${agp:?Falta agp en gradle/libs.versions.toml}"
+foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
+: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 cd "$project"
@@ -14,7 +16,7 @@ mkdir gradle
 cp "$repo/gradle/libs.versions.toml" gradle/
 cat > gradle.properties <<'PROPERTIES'
 android.useAndroidX=true
-org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64
+org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_17_arm64,JAVA_HOME_21_arm64,JAVA_HOME_17_ARM64,JAVA_HOME_21_ARM64
 PROPERTIES
 
 cat > build.gradle.kts <<GRADLE
@@ -24,13 +26,17 @@ plugins {
 }
 GRADLE
 
-cat > settings.gradle.kts <<'GRADLE'
+cat > settings.gradle.kts <<GRADLE
 pluginManagement {
     repositories {
         google()
         mavenCentral()
         gradlePluginPortal()
     }
+}
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "$foojay"
 }
 
 dependencyResolutionManagement {

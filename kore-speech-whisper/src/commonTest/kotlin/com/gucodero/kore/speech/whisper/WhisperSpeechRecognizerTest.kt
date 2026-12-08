@@ -6,6 +6,7 @@ import com.gucodero.kore.speech.SpeechEvent
 import com.gucodero.kore.speech.SpeechPartialCadence
 import com.gucodero.kore.speech.SpeechUnavailableReason
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -24,6 +25,81 @@ import kotlin.test.assertIs
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WhisperSpeechRecognizerTest {
+    @Test
+    fun givenTwoActiveCallers_whenPreparationIsCancelled_thenBothReceiveFailures() = runTest {
+        val fixture = fixture()
+        fixture.engine.sharedModel = SharedModel<Unit>(backgroundScope) { awaitCancellation() }
+        val listening = async { fixture.recognizer.listen("es").toList() }
+        val transcribing = async { fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "es") }
+        runCurrent()
+        assertFalse(listening.isCompleted)
+        assertFalse(transcribing.isCompleted)
+
+        fixture.recognizer.cancelPreparation()
+
+        val events = listening.await()
+        assertEquals(listOf(SpeechEvent.Failure(SpeechError.ModelDownloadFailed)), events.filterIsInstance<SpeechEvent.Failure>())
+        assertEquals(SpeechEvent.Failure(SpeechError.ModelDownloadFailed), events.last())
+        assertIs<ModelDownloadException>(transcribing.await().exceptionOrNull())
+        assertEquals(0, fixture.microphone.opens)
+    }
+
+    @Test
+    fun givenCallerCancellation_whenPreparing_thenTranscriberPropagatesCancellation() = runTest {
+        val fixture = fixture()
+        val download = CompletableDeferred<Unit>()
+        fixture.engine.sharedModel = SharedModel(backgroundScope) { download.await() }
+        var returned = false
+        val caller = launch {
+            fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "es")
+            returned = true
+        }
+        runCurrent()
+        caller.cancelAndJoin()
+        assertFalse(returned)
+
+        download.complete(Unit)
+        assertEquals("texto", fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "es").getOrThrow())
+    }
+
+    @Test
+    fun givenBlockedMicrophone_whenCheckingThenListening_thenAvailableAndPermissionDenied() = runTest {
+        val fixture = fixture()
+        fixture.microphone.probeError = MicrophoneDeniedException()
+        assertEquals(SpeechAvailability.Available, fixture.recognizer.checkAvailability())
+        assertEquals(SpeechAvailability.Available, fixture.recognizer.availabilityChanges.first())
+        assertEquals(listOf(SpeechEvent.Failure(SpeechError.PermissionDenied)), fixture.recognizer.listen("es").toList())
+        assertEquals(0, fixture.engine.preparations)
+        assertEquals(0, fixture.microphone.opens)
+    }
+
+    @Test
+    fun givenFailingPresenceProbe_whenChecking_thenReportsUnknownDeviceAsUnavailable() = runTest {
+        val fixture = fixture()
+        fixture.microphone.probeError = IllegalStateException("No se pudo consultar el dispositivo")
+        assertEquals(
+            SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone),
+            fixture.recognizer.checkAvailability(),
+        )
+    }
+
+    @Test
+    fun givenNorwegianLocales_whenMapping_thenUsesWhisperLanguageCodes() {
+        assertEquals("no", SpeechLocales.whisperLanguage("nb-NO"))
+        assertEquals("nn", SpeechLocales.whisperLanguage("nn-NO"))
+    }
+
+    @Test
+    fun givenRecordedVoice_whenMicrophoneReachesEnd_thenTranscribesAndEmitsFinal() = runTest {
+        val fixture = fixture()
+        fixture.microphone.endAfterVoice = true
+
+        val events = fixture.recognizer.listen("es").toList()
+
+        assertEquals(SpeechEvent.Final("texto"), events.last())
+        assertEquals(1, fixture.microphone.closes)
+    }
+
     @Test
     fun givenDeniedPermission_whenListening_thenFailsBeforePreparingOrOpening() = runTest {
         val fixture = fixture(permissionGranted = false)
@@ -71,6 +147,27 @@ class WhisperSpeechRecognizerTest {
 
         assertEquals(2, fixture.microphone.opens)
         assertEquals(2, fixture.microphone.closes)
+    }
+
+    @Test
+    fun givenEngineThatAlwaysFails_whenListening_thenStopsAfterTwoRetriesAndReleasesMicrophone() = runTest {
+        val fixture = fixture()
+        val engineError = WhisperException("Falló la inferencia")
+        fixture.engine.inferenceError = engineError
+
+        val events = fixture.recognizer.listen("es").toList()
+
+        val failure = assertIs<SpeechEvent.Failure>(events.last())
+        val error = assertIs<SpeechError.Failed>(failure.error)
+        val exhausted = assertIs<LiveTranscriptionFailure>(error.cause)
+        // Al recuperar la traza, las corrutinas pueden copiar la excepción y encadenar la original: se busca en la cadena.
+        val cause = generateSequence(exhausted.cause) { it.cause }.filterIsInstance<WhisperException>().first()
+        assertEquals(engineError.message, cause.message)
+        assertEquals(1, events.count { it is SpeechEvent.Failure })
+        assertEquals(1, fixture.engine.preparations)
+        assertEquals(listOf("es", "es", "es"), fixture.engine.languages)
+        assertEquals(1, fixture.microphone.closes)
+        assertFalse(fixture.microphone.lock.isLocked)
     }
 
     @Test
@@ -197,6 +294,7 @@ class WhisperSpeechRecognizerTest {
 
     private class RecordingEngine(override val isSupported: Boolean) : WhisperEngine {
         var sharedModel: SharedModel<Unit>? = null
+        var inferenceError: WhisperException? = null
         var preparations = 0
         val languages = mutableListOf<String>()
 
@@ -210,10 +308,13 @@ class WhisperSpeechRecognizerTest {
             }
         }
 
-        override suspend fun cancelPreparation() = Unit
+        override suspend fun cancelPreparation() {
+            sharedModel?.cancel()
+        }
 
         override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
             languages += language
+            inferenceError?.let { throw it }
             return "texto"
         }
     }
@@ -225,7 +326,13 @@ class WhisperSpeechRecognizerTest {
 
         var present = true
 
-        override fun isAvailable(): Boolean = present
+        var probeError: Exception? = null
+        var endAfterVoice = false
+
+        override fun isAvailable(): Boolean {
+            probeError?.let { throw it }
+            return present
+        }
 
         override suspend fun open(): PcmAudioStream {
             opens++
@@ -233,7 +340,10 @@ class WhisperSpeechRecognizerTest {
                 var blocks = 0
 
                 override suspend fun read(buffer: ByteArray): Int {
-                    if (!silent && blocks >= 3) awaitCancellation()
+                    if (!silent && blocks >= 3) {
+                        if (endAfterVoice) return -1
+                        awaitCancellation()
+                    }
                     buffer.fill(if (silent || blocks == 0) 0 else 16)
                     if (!silent && blocks == 0) buffer[0] = 1
                     blocks++

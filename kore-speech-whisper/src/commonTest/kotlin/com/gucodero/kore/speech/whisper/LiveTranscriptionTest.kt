@@ -262,6 +262,16 @@ class LiveTranscriptionTest {
     }
 
     @Test
+    fun givenTresVentanasCerradasPendientes_whenSeLlenaOtra_thenFallaAlCerrar() = runTest {
+        live.append(voice(30), hasVoice = true)
+
+        assertFailsWith<LiveTranscriptionFailure> {
+            live.append(voice(10), hasVoice = true)
+        }
+        assertEquals(emptyList<Int>(), calls)
+    }
+
+    @Test
     fun givenLoQueTardoLaPasada_whenSeCalculaLaEspera_thenEsIgualAEllaDentroDeSusLimites() {
         // Assert
         assertEquals(MIN_LIVE_UPDATE_MS, liveUpdateDelayMs(lastPassMs = 0))

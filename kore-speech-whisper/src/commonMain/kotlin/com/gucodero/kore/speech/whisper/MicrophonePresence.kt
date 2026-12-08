@@ -10,7 +10,16 @@ internal class MicrophonePresence(private val probe: () -> Boolean) {
     val lastKnown: Boolean? get() = present.value
     val changes = present.filterNotNull()
 
-    fun check() {
-        present.value = probe()
+    /** La denegación confirma que hay entrada, pero impide escuchar. */
+    fun check(): MicrophoneDeniedException? {
+        try {
+            present.value = probe()
+        } catch (denied: MicrophoneDeniedException) {
+            present.value = true
+            return denied
+        } catch (_: Exception) {
+            present.value = false
+        }
+        return null
     }
 }

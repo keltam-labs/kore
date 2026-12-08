@@ -1,23 +1,29 @@
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+
 plugins {
-    id("kore.kmp-library")
+    id("kore.kmp-library") apply false
 }
+
+extra["kore.webTargets"] = false
+apply(plugin = "kore.kmp-library")
 
 description = "Kore: reconocimiento de voz local con Whisper"
 
-kotlin {
+configure<KotlinMultiplatformExtension> {
     jvmToolchain(21)
-    android {
+    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryExtension>("android") {
         minSdk = 26
     }
 
     sourceSets {
-        commonMain.dependencies {
+        getByName("commonMain").dependencies {
             api(project(":kore-speech"))
             implementation(libs.llamatik.core)
             implementation(libs.ktor.client.core)
             implementation(libs.okio)
         }
-        androidMain.dependencies {
+        getByName("androidMain").dependencies {
             api(libs.androidx.activity)
             implementation(libs.ktor.client.okhttp)
         }
