@@ -20,6 +20,9 @@ public sealed interface SpeechError {
     /** La sesión terminó sin voz reconocible. */
     public data object NoSpeech : SpeechError
 
+    /** Venció la espera del resultado final de la sesión. */
+    public data object FinalTimeout : SpeechError
+
     /** La captura solo entregó silencio digital. */
     public data object NoAudio : SpeechError
 

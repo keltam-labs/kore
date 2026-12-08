@@ -132,7 +132,7 @@ class WebSpeechRecognizerTest {
 
         handle.events.ended()
         job.join()
-        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Final("Hola")), events)
+        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Failure(SpeechError.NoSpeech)), events)
     }
 
     @Test
@@ -157,13 +157,9 @@ class WebSpeechRecognizerTest {
             job.join()
 
             assertEquals(if (hasPartial) listOf(SpeechEvent.Partial("Hello")) else emptyList(), events.dropLast(1))
-            if (code == "no-speech" && hasPartial) {
-                assertEquals(SpeechEvent.Final("Hello"), events.last())
-            } else {
-                val failure = assertIs<SpeechEvent.Failure>(events.last())
-                if (code == "network") assertIs<SpeechError.Failed>(failure.error)
-                else assertEquals(expected.getValue(code), failure.error)
-            }
+            val failure = assertIs<SpeechEvent.Failure>(events.last())
+            if (code == "network") assertIs<SpeechError.Failed>(failure.error)
+            else assertEquals(expected.getValue(code), failure.error)
             assertEquals(1, handle.aborts)
         }
     }
@@ -320,6 +316,54 @@ class WebSpeechRecognizerTest {
         assertEquals(VoiceModePhase.Paused, voice.state.phase)
         assertEquals(1, bridge.handles.size)
         assertEquals(0, handle.stops)
+    }
+
+    @Test
+    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElModoVozDescartaLaFrase() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge)
+        val updates = mutableListOf<VoiceModeUpdate>()
+        val voice = VoiceModeController(recognizer, backgroundScope, { updates += it })
+        voice.start("es")
+        runCurrent()
+        val handle = bridge.handles.single()
+        handle.events.started()
+        handle.events.result(listOf(WebSpeechPart("Hola", false)))
+        runCurrent()
+        assertEquals("Hola", voice.state.heard)
+
+        handle.events.ended()
+        runCurrent()
+
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", voice.state.heard)
+        assertEquals(VoiceModePhase.Listening, voice.state.phase)
+    }
+
+    @Test
+    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElDictadoLoConservaSinError() = runTest {
+        val bridge = FakeBridge()
+        val recognizer = WebSpeechRecognizer(bridge)
+        val updates = mutableListOf<DictationUpdate>()
+        var draft = "Borrador"
+        val dictation = DictationController(recognizer, backgroundScope, currentText = { draft }, onUpdate = {
+            updates += it
+            it.text?.let { text -> draft = text }
+        })
+        dictation.start("es")
+        runCurrent()
+        val handle = bridge.handles.single()
+        handle.events.started()
+        handle.events.result(listOf(WebSpeechPart("Hola", false)))
+        runCurrent()
+        assertEquals("Borrador Hola", draft)
+
+        handle.events.ended()
+        runCurrent()
+
+        assertEquals("Borrador Hola", draft)
+        assertFalse(dictation.state.isListening)
+        assertTrue(updates.none { it.error != null })
     }
 
     private class FakeBridge(

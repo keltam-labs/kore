@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,9 @@ public fun AgentChat(
     strings: AgentChatStrings = AgentChatStrings(),
 ) {
     val model = agentChatViewModel(rememberAgentChatOwner(), config)
+    DisposableEffect(model, mode) {
+        onDispose { model.onChatHidden() }
+    }
     val state by model.uiStateFlow.collectAsState()
     val onIntent = model::execUiIntent
     when (mode) {
@@ -85,7 +89,7 @@ public fun AgentChat(
         ) {
             AgentChatScaffold(state, onIntent, Modifier.widthIn(max = 520.dp).fillMaxSize(), style, strings)
         }
-        AgentChatMode.Bubble -> ChatBubble(state, onIntent, modifier, style, strings)
+        AgentChatMode.Bubble -> ChatBubble(state, onIntent, modifier, style, strings, onHidden = model::onChatHidden)
     }
 }
 
@@ -100,6 +104,7 @@ internal fun ChatBubble(
     style: AgentChatStyle,
     strings: AgentChatStrings,
     insets: WindowInsets = WindowInsets.safeDrawing,
+    onHidden: () -> Unit = { onIntent(AgentChatUiIntent.StopListening) },
 ) {
     var view by rememberSaveable { mutableStateOf(BubbleView.Launcher) }
     var edge by rememberSaveable { mutableStateOf(DockEdge.End) }
@@ -218,6 +223,7 @@ internal fun ChatBubble(
                         horizontalArrangement = Arrangement.spacedBy(style.gap),
                     ) {
                         ChatButton("−", headerStyle, Modifier.focusRequester(headerFocus), description = strings.minimize) {
+                            onHidden()
                             view = BubbleView.Tab
                             restoreFocus = true
                         }
@@ -229,6 +235,7 @@ internal fun ChatBubble(
                             view = if (expanded) BubbleView.Conversation else BubbleView.Panel
                         }
                         ChatButton("×", headerStyle, description = strings.close) {
+                            onHidden()
                             view = BubbleView.Launcher
                             restoreFocus = true
                         }

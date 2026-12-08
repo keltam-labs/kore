@@ -4,6 +4,9 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.KoreAgentToolStatus
+import com.gucodero.kore.speech.SpeechAvailability
+import com.gucodero.kore.speech.SpeechError
+import com.gucodero.kore.speech.VoiceModePhase
 
 /** Estado del chat durante la vida de su ViewModel. */
 public data class AgentChatUiState(
@@ -13,7 +16,22 @@ public data class AgentChatUiState(
     val pendingApproval: AgentChatApproval? = null,
     val error: String? = null,
     val thinking: Boolean = false,
+    val voice: AgentChatVoiceState = AgentChatVoiceState(),
 ) : UiState
+
+/** Estado de voz del chat. [availability] es nula cuando la configuración apaga la voz. */
+public data class AgentChatVoiceState(
+    val availability: SpeechAvailability? = null,
+    val dictating: Boolean = false,
+    val mode: VoiceModePhase = VoiceModePhase.Off,
+    val listening: Boolean = false,
+    val preparing: Boolean = false,
+    val transcribing: Boolean = false,
+    val partial: String = "",
+    val error: SpeechError? = null,
+) {
+    public val modeActive: Boolean get() = mode != VoiceModePhase.Off
+}
 
 /** Entradas visibles de la conversación. */
 public sealed interface AgentChatItem {
@@ -40,4 +58,11 @@ public sealed interface AgentChatUiIntent : UiIntent {
     public data class Approve(val id: AgentChatApprovalId) : AgentChatUiIntent
     public data class Reject(val id: AgentChatApprovalId) : AgentChatUiIntent
     public data object Clear : AgentChatUiIntent
+    public data object StartDictation : AgentChatUiIntent
+    public data object StopDictation : AgentChatUiIntent
+    public data object CancelDictation : AgentChatUiIntent
+    public data object EnableVoiceMode : AgentChatUiIntent
+    public data object DisableVoiceMode : AgentChatUiIntent
+    /** Cierra la captura al ocultar el chat y conserva su sesión de conversación. */
+    public data object StopListening : AgentChatUiIntent
 }

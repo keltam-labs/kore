@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -59,8 +58,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolStatus
+
+import com.gucodero.kore.speech.SpeechError
+import com.gucodero.kore.speech.SpeechUnavailableReason
 
 /** Piezas reutilizables del chat hechas con Compose Foundation. */
 public object AgentChatDefaults {
@@ -285,56 +288,105 @@ public object AgentChatDefaults {
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = maxHeight
             val compact = maxWidth < 200.dp
-            val short = maxHeight < 56.dp
-            val compactButtonWidth = minOf(40.dp, maxWidth / 3)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    value = state.input,
-                    onValueChange = { onIntent(AgentChatUiIntent.UpdateInput(it)) },
-                    enabled = !state.running,
-                    maxLines = if (short) 1 else 4,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        if (canSend) onIntent(AgentChatUiIntent.Send)
-                    }),
-                    interactionSource = interaction,
-                    textStyle = style.body.copy(color = style.text),
-                    cursorBrush = SolidColor(style.accent),
-                    modifier = Modifier.weight(1f)
-                        .semantics { contentDescription = strings.input }
-                        .onPreviewKeyEvent { event ->
-                            val sendKey = (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
-                                !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
-                            if (sendKey && event.type == KeyEventType.KeyDown && canSend) onIntent(AgentChatUiIntent.Send)
-                            sendKey
-                        },
-                    decorationBox = { editor ->
-                        Box(
-                            Modifier.heightIn(min = style.controlSize).clip(style.controlShape).background(style.container)
-                                .border(if (focused) 2.dp else 0.dp, if (focused) style.accent else style.container, style.controlShape)
-                                .padding(horizontal = style.gap, vertical = if (short) minOf(4.dp, style.gap) else style.gap),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (state.input.isEmpty()) {
-                                Box(Modifier.clearAndSetSemantics {}) {
-                                    BasicText(strings.input, style = style.body.copy(color = style.secondaryText))
+            val short = available < 56.dp
+            val voice = state.voice
+            val showVoice = voice.availability?.isAvailable == true
+            val compactButtonWidth = minOf(40.dp, maxWidth / (if (showVoice) 5 else 3))
+            val controls = if (available < style.controlSize || compact) style.copy(
+                controlSize = minOf(style.controlSize, 36.dp),
+                gap = minOf(style.gap, 4.dp),
+            ) else style
+            val status = when {
+                voice.preparing -> strings.voicePreparing
+                voice.transcribing -> strings.voiceTranscribing
+                voice.listening -> strings.voiceListening
+                voice.modeActive -> strings.voicePaused
+                else -> ""
+            }
+            val failure = strings.voiceError(voice)
+            val notice = failure ?: listOf(status, voice.partial).filter { it.isNotBlank() }.joinToString(" · ")
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        value = state.input,
+                        onValueChange = { onIntent(AgentChatUiIntent.UpdateInput(it)) },
+                        enabled = !state.running,
+                        maxLines = if (short) 1 else 4,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = {
+                            if (canSend) onIntent(AgentChatUiIntent.Send)
+                        }),
+                        interactionSource = interaction,
+                        textStyle = style.body.copy(color = style.text),
+                        cursorBrush = SolidColor(style.accent),
+                        modifier = Modifier.weight(1f)
+                            .semantics { contentDescription = strings.input }
+                            .onPreviewKeyEvent { event ->
+                                val sendKey = (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
+                                    !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+                                if (sendKey && event.type == KeyEventType.KeyDown && canSend) onIntent(AgentChatUiIntent.Send)
+                                sendKey
+                            },
+                        decorationBox = { editor ->
+                            Box(
+                                Modifier.heightIn(min = controls.controlSize).clip(style.controlShape).background(style.container)
+                                    .border(if (focused) 2.dp else 0.dp, if (focused) style.accent else style.container, style.controlShape)
+                                    .padding(horizontal = style.gap, vertical = if (short) minOf(4.dp, style.gap) else style.gap),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (state.input.isEmpty()) {
+                                    Box(Modifier.clearAndSetSemantics {}) {
+                                        BasicText(strings.input, style = style.body.copy(color = style.secondaryText))
+                                    }
                                 }
+                                editor()
                             }
-                            editor()
+                        },
+                    )
+                    if (showVoice) {
+                        val voiceButton = Modifier.width(if (compact) compactButtonWidth else controls.controlSize)
+                        ChatButton(
+                            if (voice.dictating) "■" else "🎙",
+                            controls,
+                            voiceButton,
+                            description = if (voice.dictating) strings.stopDictation else strings.startDictation,
+                            enabled = !state.running,
+                        ) {
+                            onIntent(if (voice.dictating) AgentChatUiIntent.StopDictation else AgentChatUiIntent.StartDictation)
                         }
-                    },
-                )
-                // Reserva para el control de voz de la fase 6.
-                if (!compact) Spacer(Modifier.width(style.controlSize))
-                val label = if (state.running) strings.cancel else strings.send
-                ChatButton(
-                    if (compact) (if (state.running) "×" else "↑") else label,
-                    style,
-                    modifier = if (compact) Modifier.width(compactButtonWidth) else Modifier,
-                    description = if (compact) label else null,
-                    enabled = state.running || canSend,
-                ) { onIntent(if (state.running) AgentChatUiIntent.Cancel else AgentChatUiIntent.Send) }
+                        ChatButton(
+                            if (voice.modeActive) "■" else "◉",
+                            controls,
+                            voiceButton,
+                            description = if (voice.modeActive) strings.disableVoiceMode else strings.enableVoiceMode,
+                            enabled = !state.running || voice.modeActive,
+                        ) {
+                            onIntent(if (voice.modeActive) AgentChatUiIntent.DisableVoiceMode else AgentChatUiIntent.EnableVoiceMode)
+                        }
+                    }
+                    val label = if (state.running) strings.cancel else strings.send
+                    ChatButton(
+                        if (compact) (if (state.running) "×" else "↑") else label,
+                        controls,
+                        modifier = if (compact) Modifier.width(compactButtonWidth) else Modifier,
+                        description = if (compact) label else null,
+                        enabled = state.running || canSend,
+                    ) { onIntent(if (state.running) AgentChatUiIntent.Cancel else AgentChatUiIntent.Send) }
+                }
+                if (!short && notice.isNotEmpty()) {
+                    BasicText(
+                        notice,
+                        Modifier.semantics {
+                            if (failure != null) error(failure)
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                        style.body.copy(color = if (failure == null) style.secondaryText else style.error),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -365,6 +417,20 @@ public object AgentChatDefaults {
             },
             style.body.copy(color = style.error),
         )
+    }
+}
+
+private fun AgentChatStrings.voiceError(voice: AgentChatVoiceState): String? {
+    val unavailable = (voice.error as? SpeechError.Unavailable)?.reason
+    return when {
+        voice.error == SpeechError.PermissionDenied -> voicePermissionDenied
+        unavailable == SpeechUnavailableReason.NoMicrophone -> voiceNoMicrophone
+        unavailable == SpeechUnavailableReason.LanguageNotSupported -> voiceUnsupportedLanguage
+        voice.error == SpeechError.NoSpeech -> voiceNoSpeech
+        voice.error == SpeechError.NoAudio -> voiceNoMicrophone
+        voice.error is SpeechError.Unavailable -> voiceUnavailable
+        voice.error != null -> voiceFailed
+        else -> null
     }
 }
 

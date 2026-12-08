@@ -43,6 +43,10 @@ internal interface WebSpeechEvents {
 
 internal data class WebSpeechPart(val text: String, val isFinal: Boolean)
 
+/**
+ * Si el navegador termina tras emitir solo parciales, no hay un [SpeechEvent.Final]:
+ * el modo voz descarta la frase y el dictado conserva el parcial en el borrador.
+ */
 internal class WebSpeechRecognizer(
     private val bridge: WebSpeechBridge,
     private val startupTimeout: Duration = 8.seconds,

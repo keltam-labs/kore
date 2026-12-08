@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -16,12 +17,17 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Entrega una frase por turno y queda en pausa hasta que la app llama a [resume].
+ * Entrega una frase por turno, compuesta solo por texto de [SpeechEvent.Final], y queda en pausa
+ * hasta que la app llama a [resume]. Los parciales se muestran durante la escucha y se descartan
+ * al cerrar la sesión. Si una continuación con voz queda sin confirmar, se descarta la frase
+ * completa y se vuelve a escuchar tras [RelistenDelay] mientras el modo siga activo.
  * Llama a sus métodos desde el mismo contexto serializado que usa [scope] para entregar [onUpdate].
  *
  * @param idleTimeout tiempo de escucha sin voz antes de apagar el modo.
  * @param maxUtterance duración permitida desde la primera señal de voz.
- * @param finalTimeout tiempo para recibir el resultado tras cerrar la captura.
+ * @param finalTimeout plazo para confirmar la parada o entregar el resultado desde [SpeechRecognizer.stop].
+ * La primera confirmación [SpeechEvent.Transcribing] inicia un nuevo plazo de la misma duración para
+ * recibir el final. Por defecto son 5 segundos para motores Live y 60 para Chunked.
  * @param chunkedSilenceAllowance espera adicional entre tramos cuando el motor no da niveles.
  */
 public class VoiceModeController(
@@ -32,9 +38,11 @@ public class VoiceModeController(
     public var idleTimeout: Duration = DefaultIdleTimeout,
     public var maxUtterance: Duration = DefaultMaxUtterance,
     private val corrections: SpeechCorrections = SpeechCorrections.Identity,
-    private val finalTimeout: Duration = 5_000.milliseconds,
+    finalTimeout: Duration? = null,
     public var chunkedSilenceAllowance: Duration = 3.seconds,
 ) {
+
+    private val finalTimeout = finalTimeout ?: speechRecognizer.partialCadence.defaultFinalTimeout
 
     /** Cómo está el modo voz: el último estado que se avisó por [onUpdate]. */
     public var state: VoiceModeState = VoiceModeState()
@@ -58,7 +66,7 @@ public class VoiceModeController(
     /** El reconocedor de esta sesión da el nivel del micrófono. */
     private var firstLevel = CompletableDeferred<Unit>()
 
-    /** Lo oído de esta frase en las sesiones que ya terminaron. */
+    /** El texto confirmado de esta frase en las sesiones que ya terminaron. */
     private var carried: String = ""
 
     /** El último parcial de esta sesión: uno igual no es voz nueva. */
@@ -73,6 +81,10 @@ public class VoiceModeController(
     private var detector = newDetector()
     private var languageTag: String? = null
     private var finalJob: Job? = null
+    private var captureEnded: Boolean = false
+
+    /** La colección anterior puede seguir liberando recursos tras publicar el resultado. */
+    private var sessionCleanup: Job? = null
 
     /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
     public fun start(languageTag: String): Unit {
@@ -117,16 +129,18 @@ public class VoiceModeController(
         lastPartial = ""
         voiceInSession = false
         stopRequested = false
+        captureEnded = false
         // el ruido de la sala sigue siendo el mismo: empezar de cero tomaría como ruido a quien ya está hablando
         detector.recalibrate()
         if (!reopening) silenceJob?.cancel()
         val listening = scope.launch(start = CoroutineStart.LAZY) {
-            var text: String? = null
-            var failure: SpeechError? = null
+            sessionCleanup?.join()
+            sessionCleanup = null
+            var terminalReceived = false
             speechRecognizer.listen(checkNotNull(languageTag))
                 .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                 .takeWhile { event ->
-                    if (current != session) return@takeWhile false
+                    if (current != session || terminalReceived) return@takeWhile false
                     when (event) {
                         is SpeechEvent.Preparing -> {
                             idleJob?.cancel()
@@ -138,24 +152,31 @@ public class VoiceModeController(
                         }
                         is SpeechEvent.Level -> onLevel(level = event.value)
                         SpeechEvent.Transcribing -> {
+                            voiceInSession = true
                             silenceJob?.cancel()
-                            armFinalTimeout()
+                            if (!captureEnded) {
+                                captureEnded = true
+                                armFinalTimeout()
+                            }
                             update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
                         }
-                        SpeechEvent.SpeechEnded -> finishUtterance()
+                        // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
+                        SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
                         is SpeechEvent.Partial -> onPartial(text = event.text)
-                        is SpeechEvent.Final -> text = event.text
-                        is SpeechEvent.Failure -> {
-                            if (event.error == SpeechError.Replaced) {
-                                shutDown(ended = VoiceModeEnd.Failed(error = event.error))
-                            } else {
-                                failure = event.error
-                            }
+                        is SpeechEvent.Final, is SpeechEvent.Failure -> {
+                            terminalReceived = true
+                            sessionCleanup = coroutineContext.job
+                            sessionJob = null
+                            onSessionEnd(
+                                text = (event as? SpeechEvent.Final)?.text,
+                                failure = (event as? SpeechEvent.Failure)?.error,
+                            )
+                            return@takeWhile false
                         }
                     }
-                    event !is SpeechEvent.Final && event !is SpeechEvent.Failure
+                    true
                 }.collect {}
-            if (current == session) onSessionEnd(text = text, failure = failure)
+            if (current == session && !terminalReceived) onSessionEnd(text = null, failure = null)
         }
         sessionJob = listening
         update(
@@ -168,6 +189,7 @@ public class VoiceModeController(
     private fun onLevel(level: Float) {
         firstLevel.complete(Unit)
         val isVoice = detector.isVoice(level)
+        if (isVoice) voiceInSession = true
         if (isVoice && !stopRequested &&
             (state.phase == VoiceModePhase.Preparing || state.phase == VoiceModePhase.Listening)
         ) {
@@ -185,16 +207,14 @@ public class VoiceModeController(
         val hasLevels = firstLevel.isCompleted
         val startsListening = state.phase == VoiceModePhase.Preparing && !stopRequested
         lastPartial = partial
+        voiceInSession = true
         when {
             startsListening -> onVoice()
             stopRequested || state.phase != VoiceModePhase.Listening -> Unit
             hasLevels && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked -> Unit
             // Los parciales también detectan voz cuando el nivel es bajo o no está disponible.
             !hasLevels || hasNewWords -> onVoice()
-            silenceJob?.isActive != true -> {
-                voiceInSession = true
-                armSilence()
-            }
+            silenceJob?.isActive != true -> armSilence()
         }
         val listening = if (startsListening) {
             state.copy(phase = VoiceModePhase.Listening, progress = null)
@@ -228,7 +248,7 @@ public class VoiceModeController(
         idleJob?.cancel()
         idleJob = scope.launch {
             delay(idleTimeout)
-            if (stopRequested) {
+            if (stopRequested || state.phase == VoiceModePhase.Transcribing) {
                 armIdle()
                 return@launch
             }
@@ -249,11 +269,11 @@ public class VoiceModeController(
     }
 
     /** El usuario terminó de hablar: lo oído se entrega o, si esta sesión oyó algo, se pide su final. */
-    private fun finishUtterance() {
+    private fun finishUtterance(waitForTerminal: Boolean = false) {
         when {
             stopRequested -> Unit
             // Se cierra con el texto acumulado si la reapertura no detectó voz.
-            carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
+            !waitForTerminal && carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
             state.phase == VoiceModePhase.Listening -> {
                 stopRequested = true
                 val current = session
@@ -266,49 +286,50 @@ public class VoiceModeController(
     }
 
     private fun armFinalTimeout() {
-        if (finalJob?.isActive == true) return
+        finalJob?.cancel()
         val current = session
         finalJob = scope.launch {
             delay(finalTimeout)
             if (current != session) return@launch
-            val heard = phrase()
-            if (heard.isNotEmpty()) {
-                deliver(utterance = heard)
-            } else {
-                session++
-                sessionJob?.cancel()
-                onSessionEnd(text = null, failure = null)
-            }
+            onSessionEnd(text = null, failure = SpeechError.FinalTimeout)
         }
     }
 
     private fun onSessionEnd(text: String?, failure: SpeechError?) {
         finalJob?.cancel()
         finalJob = null
-        val heard = phrase(next = text?.trim().orEmpty().ifEmpty { lastPartial })
-        val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
+        val confirmed = text?.trim().orEmpty()
+        val timedOut = failure == SpeechError.FinalTimeout
+        val fatal = failure?.takeUnless { it == SpeechError.NoSpeech || timedOut }
         when {
-            heard.isEmpty() && fatal != null -> {
+            fatal != null -> {
+                if (carried.isNotEmpty() && !voiceInSession) deliver(utterance = carried)
                 shutDown(ended = VoiceModeEnd.Failed(error = fatal))
             }
-            // no se oyó nada (o el reconocedor cortó tras un silencio): se vuelve a escuchar, sin girar en vacío
-            heard.isEmpty() -> {
-                silenceJob?.cancel()
-                utteranceJob?.cancel()
-                stopRequested = false
+            confirmed.isNotEmpty() -> {
+                val heard = phrase(next = confirmed)
+                if (stopRequested || speechRecognizer.endsWithUtterance) {
+                    deliver(utterance = heard)
+                } else {
+                    carryOn(heard = heard)
+                }
+            }
+            carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
+            else -> {
+                val retryError = failure ?: SpeechError.NoSpeech.takeIf { carried.isNotEmpty() }
+                if (timedOut) sessionJob?.let { sessionCleanup = it }
+                closeSession()
                 if (idleJob?.isActive != true) armIdle()
                 sessionJob = scope.launch {
                     delay(RelistenDelay)
+                    sessionCleanup?.join()
                     openSession(relistening = true)
                 }
-                update(state.copy(phase = VoiceModePhase.Listening, level = null, heard = "", progress = null))
+                update(VoiceModeUpdate(
+                    state = state.copy(phase = VoiceModePhase.Listening, level = null, heard = "", progress = null),
+                    retryError = retryError,
+                ))
             }
-            stopRequested || (speechRecognizer.endsWithUtterance && !text.isNullOrBlank()) -> deliver(utterance = heard)
-            // lo oído sale igual; si el fallo sigue, la próxima sesión apaga el modo con su aviso
-            fatal != null -> {
-                deliver(utterance = heard)
-            }
-            else -> carryOn(heard = heard)
         }
     }
 

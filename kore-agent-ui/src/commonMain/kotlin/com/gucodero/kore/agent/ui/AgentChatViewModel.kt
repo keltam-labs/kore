@@ -10,9 +10,22 @@ import com.gucodero.kore.agent.KoreAgentMessage
 import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.LlmClient
 import com.gucodero.kore.driver.KoreDriver
+import com.gucodero.kore.speech.DictationController
+import com.gucodero.kore.speech.DictationUpdate
+import com.gucodero.kore.speech.KoreSpeech
+import com.gucodero.kore.speech.SpeechAvailability
+import com.gucodero.kore.speech.SpeechError
+import com.gucodero.kore.speech.SpeechRecognizer
+import com.gucodero.kore.speech.SpeechUnavailableReason
+import com.gucodero.kore.speech.VoiceModeController
+import com.gucodero.kore.speech.VoiceModeEnd
+import com.gucodero.kore.speech.VoiceModePhase
+import com.gucodero.kore.speech.requireLanguageTag
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,6 +33,9 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Conserva la sesión del agente en el ámbito del propietario que monta el chat.
  * Koin obtiene [config] si la app la registró. Cuando falta usa [AgentChatConfig].
+ * Koin puede aportar [speechRecognizer]. Por defecto se usa [KoreSpeech.recognizer].
+ * El dictado añade al final del borrador. Escribir durante el dictado solicita su final.
+ * La captura se cancela al limpiar el propietario del ViewModel.
  * Cancel y Clear mantienen el turno ocupado hasta publicar el resultado de una herramienta
  * que ya empezó a modificar la app. Clear reinicia la conversación después.
  */
@@ -29,7 +45,15 @@ public class AgentChatViewModel(
     private val driver: KoreDriver,
     private val llm: LlmClient,
     config: AgentChatConfig?,
+    speechRecognizer: SpeechRecognizer?,
 ) : KoreViewModel<AgentChatUiState, AgentChatUiIntent, UiEffect>(savedStateHandle, { AgentChatUiState() }) {
+    public constructor(
+        savedStateHandle: SavedStateHandle,
+        driver: KoreDriver,
+        llm: LlmClient,
+        config: AgentChatConfig?,
+    ) : this(savedStateHandle, driver, llm, config, speechRecognizer = null)
+
     private val settings = config ?: AgentChatConfig()
     private val sessionMutex = Mutex()
     private var agent = newSession()
@@ -40,23 +64,167 @@ public class AgentChatViewModel(
     private var approval: ApprovalWait? = null
     private val descriptions = mutableMapOf<Int, String>()
 
+    private var captureGeneration = 0L
+    private var dictationGeneration = 0L
+    private var voiceModeGeneration = 0L
+
+    private val recognizer = if (settings.voiceEnabled) speechRecognizer ?: KoreSpeech.recognizer() else null
+    private val dictation = recognizer?.let { engine ->
+        val onUpdate: (DictationUpdate) -> Unit = update@{ update ->
+            if (dictationGeneration != captureGeneration) return@update
+            val state = update.state
+            setUiState {
+                copy(
+                    input = update.text ?: input,
+                    voice = voice.copy(
+                        dictating = state.isListening,
+                        listening = state.isListening && !state.isPreparing && !state.isTranscribing,
+                        preparing = state.isPreparing && !state.isTranscribing,
+                        transcribing = state.isTranscribing,
+                        partial = state.heard,
+                        error = update.error ?: voice.error,
+                    ),
+                )
+            }
+        }
+        val finalTimeout = settings.voiceFinalTimeout
+        if (finalTimeout == null) {
+            DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate)
+        } else {
+            DictationController(
+                engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate, finalTimeout = finalTimeout,
+            )
+        }
+    }
+
+    private val voiceMode = recognizer?.let { engine ->
+        VoiceModeController(engine, viewModelScope, onUpdate = { update ->
+            val phase = update.state.phase
+            val failure = when (val end = update.ended) {
+                is VoiceModeEnd.Failed -> end.error
+                VoiceModeEnd.Idle -> SpeechError.NoSpeech
+                null -> update.retryError?.takeUnless {
+                    it == SpeechError.NoSpeech && update.state.heard.isBlank()
+                }
+            }
+            setUiState {
+                copy(voice = voice.copy(
+                    mode = phase,
+                    listening = phase == VoiceModePhase.Listening,
+                    preparing = phase == VoiceModePhase.Preparing,
+                    transcribing = phase == VoiceModePhase.Transcribing,
+                    partial = update.state.heard,
+                    error = when {
+                        failure != null -> failure
+                        phase == VoiceModePhase.Off || update.retryError == SpeechError.NoSpeech ||
+                            update.state.heard.isNotBlank() || update.utterance != null -> null
+                        else -> voice.error
+                    },
+                ))
+            }
+            if (voiceModeGeneration == captureGeneration) {
+                update.utterance?.let(::sendVoiceUtterance)
+            }
+        }, finalTimeout = settings.voiceFinalTimeout)
+    }
+
+    init {
+        recognizer?.let { engine ->
+            setUiState { copy(voice = voice.copy(availability = engine.availability)) }
+            viewModelScope.launch {
+                engine.availabilityChanges.collect { availability ->
+                    if (!availability.isAvailable) stopListening()
+                    setUiState { copy(voice = voice.copy(availability = availability)) }
+                }
+            }
+        }
+    }
+
+    @Action(AgentChatUiIntent.StartDictation::class)
+    public fun startDictation() {
+        if (!canStartListening() || dictation?.state?.isListening == true) return
+        voiceMode?.stop()
+        dictationGeneration = captureGeneration
+        dictation?.start(settings.voiceLanguageTag)
+    }
+
+    @Action(AgentChatUiIntent.StopDictation::class)
+    public fun stopDictation() {
+        dictation?.stop()
+    }
+
+    @Action(AgentChatUiIntent.CancelDictation::class)
+    public fun cancelDictation() {
+        dictationGeneration = captureGeneration
+        dictation?.cancel()
+    }
+
+    @Action(AgentChatUiIntent.EnableVoiceMode::class)
+    public fun enableVoiceMode() {
+        if (!canStartListening() || voiceMode?.state?.isOn == true) return
+        cancelDictation()
+        voiceModeGeneration = captureGeneration
+        voiceMode?.start(settings.voiceLanguageTag)
+    }
+
+    @Action(AgentChatUiIntent.DisableVoiceMode::class)
+    public fun disableVoiceMode() {
+        voiceMode?.stop()
+    }
+
+    /** Invalida la captura al ocultar o desmontar el chat. Llámalo desde el hilo de UI. */
+    public fun onChatHidden() {
+        captureGeneration++
+        execUiIntent(AgentChatUiIntent.StopListening)
+    }
+
+    @Action(AgentChatUiIntent.StopListening::class)
+    public fun stopListening() {
+        cancelDictation()
+        disableVoiceMode()
+    }
+
+    private fun canStartListening(): Boolean {
+        if (recognizer == null || clearing || turn?.isCompleted == false) return false
+        val availability = recognizer.availability
+        val failure = when {
+            availability is SpeechAvailability.Unavailable -> SpeechError.Unavailable(availability.reason)
+            runCatching { requireLanguageTag(settings.voiceLanguageTag) }.isFailure ->
+                SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported)
+            else -> null
+        }
+        setUiState { copy(voice = voice.copy(availability = availability, error = failure)) }
+        return failure == null
+    }
+
     @Action(AgentChatUiIntent.UpdateInput::class)
     public fun updateInput(intent: AgentChatUiIntent.UpdateInput) {
-        setUiState { copy(input = intent.text) }
+        setUiState { copy(input = intent.text, voice = voice.copy(error = null)) }
+        dictation?.onUserTyped()
     }
 
     @Action(AgentChatUiIntent.Send::class)
     public fun send() {
-        if (!sessionMutex.tryLock()) return
+        setUiState { copy(voice = voice.copy(error = null)) }
+        startTurn(uiState.input, fromDraft = true)
+    }
+
+    private fun sendVoiceUtterance(text: String) {
+        if (!startTurn(text, fromDraft = false)) voiceMode?.resume()
+    }
+
+    private fun startTurn(text: String, fromDraft: Boolean): Boolean {
+        if (!sessionMutex.tryLock()) return false
         try {
-            if (turn?.isCompleted == false || uiState.input.isBlank()) return
-            val text = uiState.input
+            if (turn?.isCompleted == false || text.isBlank()) return false
+            cancelDictation()
+            voiceMode?.pause()
             val session = agent
             turnId++
             turnStart = session.messages.value.size
-            turn = viewModelScope.launch {
+            turn = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 setUiState {
-                    copy(input = if (input == text) "" else input, error = null, running = true, thinking = true)
+                    copy(input = if (fromDraft && input == text) "" else input, error = null, running = true, thinking = true)
                 }
                 val observer = launch { session.messages.collect { project(session, it) } }
                 try {
@@ -64,15 +232,24 @@ public class AgentChatViewModel(
                 } finally {
                     observer.cancel()
                     project(session, session.messages.value, running = clearing)
+                    if (!clearing) {
+                        turn = null
+                        if (viewModelScope.isActive && voiceModeGeneration == captureGeneration) {
+                            voiceMode?.resume()
+                        }
+                    }
                 }
             }
         } finally {
             sessionMutex.unlock()
         }
+        turn?.start()
+        return true
     }
 
     @Action(AgentChatUiIntent.Cancel::class)
     public suspend fun cancel() {
+        stopListening()
         turn?.cancelAndJoin()
     }
 
@@ -89,12 +266,13 @@ public class AgentChatViewModel(
     @Action(AgentChatUiIntent.Clear::class)
     public suspend fun clearConversation(): Unit = sessionMutex.withLock {
         clearing = true
+        stopListening()
         try {
             turn?.cancelAndJoin()
             turn = null
             descriptions.clear()
             agent = newSession()
-            setUiState(AgentChatUiState())
+            setUiState(AgentChatUiState(voice = AgentChatVoiceState(availability = recognizer?.availability)))
         } finally {
             clearing = false
         }

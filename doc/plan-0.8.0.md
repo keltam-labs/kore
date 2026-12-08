@@ -57,7 +57,7 @@ la entrada de texto cuando la voz está deshabilitada o no disponible.
 
 El motor Whisper se publica como backend opcional `kore-speech-whisper` para Android, iOS y
 Desktop. `kore-agent-ui` depende de `kore-speech`, que incluye Web y acepta un reconocedor
-inyectado. Las apps que habilitan Whisper añaden su backend, lo pasan a la configuración y
+inyectado. Las apps que habilitan Whisper añaden su backend, lo registran como `SpeechRecognizer` en Koin y
 adoptan minSdk 26 en Android o JVM 21 en Desktop. El runtime, el chat de texto y las apps sin
 ese backend conservan minSdk 24 y JVM 17. Tampoco reciben los binarios nativos ni descargan el modelo.
 En Web basta habilitar el reconocedor del navegador. La fábrica de Whisper prepara el modelo
@@ -216,7 +216,7 @@ fase incluye sus pruebas específicas, además del build.
 - **Hecho cuando.** Una app obtiene el ViewModel de Koin y completa un turno con
   confirmación sin registrar el chat en navegación.
 
-### 5. Componentes y burbuja
+### 5. Componentes y burbuja · Hecha (#76)
 
 - **Entregable.** Scaffold, defaults, estilo, textos, Markdown y los tres modos de montaje.
 - **Tests.** Sustituir cada slot y verificar renderizado de espera, mensajes, pasos y
