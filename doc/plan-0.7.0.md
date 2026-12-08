@@ -79,13 +79,14 @@ esas aristas con una marca que las distingue de las declaradas.
 ### Spec en disco, documentación e índice (A6, A7, A8)
 
 La tarea `koreSpec` genera un main mínimo que imprime `koreSpecToJson()`. El plugin lo ejecuta con
-el classpath JVM de la app y escribe `build/kore/kore-spec.json`. Así obtiene los guards, la Shell,
+el classpath JVM de la app y escribe `kore/kore-spec.json` bajo `layout.buildDirectory`. Así obtiene los guards, la Shell,
 la transición y los hosts de los grafos a partir del constructor de `KoreGraph`. En una app sin
-target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` busca el archivo y ejecuta
-`./gradlew koreSpec` si falta. `--spec` indica un archivo explícito.
+target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` ejecuta la tarea incremental
+`koreSpec` del módulo de la app y lee la ruta que anuncia con el prefijo `kore-spec: `.
+`--spec` indica un archivo explícito y evita invocar Gradle.
 
 ```sh
-kore docs [--spec <archivo>] [--out docs/kore] [--observed [<archivo>]] [--check]
+kore docs [--spec <archivo>] [--out docs/kore] [--observed [<archivo>]] [--check] [--force]
 ```
 
 `docs/kore/` se versiona. `index.md` lista features y grafos con su Shell y guards, y presenta un
@@ -97,8 +98,9 @@ con su nombre calificado en el diagrama general y en los grafos de destino.
 Los diagramas Mermaid por grafo muestran los flujos declarados con aristas continuas y, con
 `--observed`, los observados con aristas punteadas que indican la causa y el host. Si se pasa
 `--observed` sin valor, se lee `build/kore/observed.jsonl` del módulo de la app si existe.
-`llms.txt` indexa las páginas. `--check` compara los archivos versionados con los que produce el
-spec elegido. En CI, ejecuta `./gradlew koreSpec` antes de `kore docs --check` para comprobarlos
+`llms.txt` indexa las páginas. `.kore-docs.json` registra los archivos generados y permite retirar
+las páginas obsoletas. Si la salida coincide con un archivo existente ajeno al manifiesto, se
+requiere `--force` para reemplazarlo. En CI, `kore docs --check` compara también el manifiesto
 contra el spec actualizado. `kore init` documenta este check en `AGENTS.md`.
 
 `index.jsonl` se genera con la documentación. Sus IDs usan los nombres calificados del grafo, la

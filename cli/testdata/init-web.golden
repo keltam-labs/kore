@@ -26,9 +26,9 @@ node_modules/
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin Kore infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe las acciones en `@Action`. Declara intents serializables.
-- Genera la documentación con `./gradlew koreSpec` y luego `kore docs`. Versiona `docs/kore`.
-  Al regenerar, retira las páginas de las features eliminadas. En CI ejecuta `./gradlew koreSpec`
-  antes de `kore docs --check` para comprobar la documentación contra el spec actualizado.
+- Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
+  La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
+  En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
 - Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
 === README.md ===
 # Notas

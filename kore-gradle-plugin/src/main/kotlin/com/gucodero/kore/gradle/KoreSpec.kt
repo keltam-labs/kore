@@ -9,6 +9,7 @@ import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
@@ -95,6 +96,18 @@ abstract class ExportKoreSpec @Inject constructor(private val exec: ExecOperatio
     }
 }
 
+/** Informa la ruta aunque la exportación ya esté al día. */
+@DisableCachingByDefault(because = "Solo informa la ruta del spec")
+abstract class ReportKoreSpec : DefaultTask() {
+    @get:Internal
+    abstract val specFile: RegularFileProperty
+
+    @TaskAction
+    fun report() {
+        logger.quiet("kore-spec: ${specFile.get().asFile.absolutePath}")
+    }
+}
+
 internal fun Project.registerJvmKoreSpec(appPackage: String) {
     registerKoreSpec(appPackage, extensions.getByType(KotlinJvmProjectExtension::class.java).target)
 }
@@ -131,9 +144,7 @@ private fun Project.registerKoreSpec(appPackage: String, target: KotlinTarget) {
         it.options.encoding = "UTF-8"
         it.options.compilerArgs.add("-proc:none")
     }
-    tasks.register("koreSpec", ExportKoreSpec::class.java) {
-        it.group = "documentation"
-        it.description = "Exporta el Kore spec de la app a build/kore/kore-spec.json."
+    val export = tasks.register("exportKoreSpec", ExportKoreSpec::class.java) {
         it.runtimeClasspath.from(
             compile.flatMap { task -> task.destinationDirectory },
             compilation.output.allOutputs,
@@ -141,5 +152,11 @@ private fun Project.registerKoreSpec(appPackage: String, target: KotlinTarget) {
         )
         it.launcher.set(launcher)
         it.specFile.set(layout.buildDirectory.file("kore/kore-spec.json"))
+    }
+    tasks.register("koreSpec", ReportKoreSpec::class.java) {
+        it.group = "documentation"
+        it.description = "Exporta el Kore spec de la app e informa su ruta."
+        it.dependsOn(export)
+        it.specFile.set(export.flatMap { task -> task.specFile })
     }
 }

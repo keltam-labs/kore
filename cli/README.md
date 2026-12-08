@@ -67,14 +67,14 @@ kore docs --spec kore-spec.json --out docs/kore
 ```
 
 `kore docs` valida el spec v2 y genera `index.md`, una página por feature, diagramas Mermaid,
-`llms.txt` e `index.jsonl`. Busca `build/kore/kore-spec.json` en el módulo de la app
-(`apps/main` en un proyecto creado con `kore init`) y ejecuta su tarea Gradle `koreSpec` si
-falta. `--spec` permite trabajar desde un archivo sin detectar el proyecto ni invocar Gradle.
+`llms.txt` e `index.jsonl`. Ejecuta la tarea incremental `koreSpec` del módulo de la app
+(`apps/main` en un proyecto creado con `kore init`) y lee la ruta que Gradle informa.
+`--spec` permite trabajar desde un archivo sin invocar Gradle.
 
-Versiona `docs/kore` y ejecuta `./gradlew koreSpec` seguido de `kore docs --check` en CI para
-comparar la salida con el spec actualizado. El check reutiliza el spec elegido si ya existe y
-enumera archivos faltantes, modificados y sobrantes sin cambiar el directorio de salida. Al regenerar, retira del directorio los archivos
-de features eliminadas.
+Versiona `docs/kore`, incluido `.kore-docs.json`, y ejecuta `kore docs --check` en CI.
+El check compara el manifiesto y las páginas generadas con el spec actualizado. Al regenerar,
+la CLI elimina las páginas registradas de features retiradas. Si un archivo de salida ya existe
+y el manifiesto no lo registra, usa `--force` solo si quieres reemplazarlo.
 
 `--observed` añade aristas punteadas con la causa y el host. Sin valor, lee
 `build/kore/observed.jsonl` del módulo de la app si existe. Cada línea contiene un evento de

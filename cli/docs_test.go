@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -144,17 +144,24 @@ func TestDocsCheck(t *testing.T) {
 		}
 	}
 	out := filepath.Join(root, "docs", "kore")
-	check(append(args, "--check"), 1, "falta index.md", "falta llms.txt")
+	check(append(args, "--check"), 1, "falta index.md", "falta llms.txt", "falta .kore-docs.json")
 	if _, err := os.Stat(out); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("--check creó el directorio de salida: %v", err)
 	}
 	check(args, 0)
 	check(append(args, "--check"), 0)
+	writeDocsFixture(t, filepath.Join(out, "anterior.md"), []byte("página manual"))
+	manifest := filepath.Join(out, docsManifestName)
+	content, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeDocsFixture(t, manifest, append(content, '\n'))
+	check(append(args, "--check"), 1, "modificado .kore-docs.json")
 	if err := os.Remove(filepath.Join(out, "llms.txt")); err != nil {
 		t.Fatal(err)
 	}
 	writeDocsFixture(t, filepath.Join(out, "index.md"), []byte("edición manual"))
-	writeDocsFixture(t, filepath.Join(out, "anterior.md"), []byte("sobrante"))
 	check(append(args, "--check"), 1, "falta llms.txt", "modificado index.md", "sobra anterior.md")
 	if data, err := os.ReadFile(filepath.Join(out, "index.md")); err != nil || string(data) != "edición manual" {
 		t.Fatalf("--check alteró index.md: %q (%v)", data, err)
@@ -178,7 +185,62 @@ func TestDocsInvalidSpec(t *testing.T) {
 	}
 }
 
+func TestDocsOwnership(t *testing.T) {
+	root := tempProject(t)
+	spec, err := os.ReadFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	specPath := filepath.Join(root, "spec.json")
+	writeDocsFixture(t, specPath, spec)
+	out := filepath.Join(root, "docs", "kore")
+	index := filepath.Join(out, "index.md")
+	writeDocsFixture(t, index, []byte("índice manual"))
+	args := []string{"docs", "--spec", "spec.json"}
+	var stdout, stderr bytes.Buffer
+	if Run(args, root, &stdout, &stderr) == 0 ||
+		!strings.Contains(stderr.String(), "index.md") || !strings.Contains(stderr.String(), "--force") {
+		t.Fatalf("faltó el error de colisión: %s", stderr.String())
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "index.md" {
+		t.Fatalf("la colisión alteró la salida: %v (%v)", entries, err)
+	}
+	if data, err := os.ReadFile(index); err != nil || string(data) != "índice manual" {
+		t.Fatalf("la colisión alteró index.md: %q (%v)", data, err)
+	}
+
+	stderr.Reset()
+	if Run(append(args, "--force"), root, &stdout, &stderr) != 0 {
+		t.Fatal(stderr.String())
+	}
+	if data, err := os.ReadFile(index); err != nil || string(data) == "índice manual" {
+		t.Fatalf("--force debe reemplazar index.md: %q (%v)", data, err)
+	}
+	manual := filepath.Join(out, "feature-manual.md")
+	writeDocsFixture(t, manual, []byte("página manual"))
+	writeDocsFixture(t, specPath, []byte(`{"schemaVersion":2,"modules":[]}`))
+	stderr.Reset()
+	if Run(append(args, "--check"), root, &stdout, &stderr) == 0 ||
+		!strings.Contains(stderr.String(), "sobra feature-notes.md") {
+		t.Fatalf("faltó el aviso de feature retirada: %s", stderr.String())
+	}
+	stderr.Reset()
+	if Run(args, root, &stdout, &stderr) != 0 {
+		t.Fatal(stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(out, "feature-notes.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("la página retirada sigue presente: %v", err)
+	}
+	if data, err := os.ReadFile(manual); err != nil || string(data) != "página manual" {
+		t.Fatalf("se alteró la página manual: %q (%v)", data, err)
+	}
+}
+
 func TestDocsProjectSpec(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("el wrapper simulado requiere sh")
+	}
 	root := tempProject(t)
 	writeDocsFixture(t, filepath.Join(root, "kore.json"), []byte(`{"basePackage":"com.ejemplo.app","koreVersion":"0.7.0"}`))
 	module := filepath.Join(root, app)
@@ -193,34 +255,44 @@ func TestDocsProjectSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := 0
-	generate := func(dir, task string) error {
-		calls++
-		if dir != root || task != ":apps:main:koreSpec" {
-			return fmt.Errorf("Gradle recibió %q, %q", dir, task)
-		}
-		writeDocsFixture(t, filepath.Join(build, "kore-spec.json"), spec)
-		return nil
-	}
-	o, err := parse([]string{"docs", "--observed"})
-	if err != nil {
+	writeDocsFixture(t, filepath.Join(build, "kore-spec.json"), []byte("spec viejo"))
+	writeDocsFixture(t, filepath.Join(root, "otra salida", "kore-spec.json"), spec)
+	gradle := filepath.Join(root, "gradlew")
+	if err := os.WriteFile(gradle, []byte(`#!/bin/sh
+test "$1" = ":apps:main:koreSpec" || exit 1
+printf 'llamada\n' >> llamadas
+printf 'aviso\nkore-spec: %s/otra salida/kore-spec.json\n' "$PWD"
+`), 0755); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 {
-		if _, err := runDocs(o, module, generate, report{}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if calls != 1 {
-		t.Fatalf("se esperaba una llamada al ejecutor, hubo %d", calls)
+	var stdout, stderr bytes.Buffer
+	args := []string{"docs", "--observed"}
+	if Run(args, module, &stdout, &stderr) != 0 ||
+		Run(append(args, "--check"), module, &stdout, &stderr) != 0 {
+		t.Fatal(stderr.String())
 	}
 	index, err := os.ReadFile(filepath.Join(root, "docs", "kore", "index.md"))
 	if err != nil || !bytes.Contains(index, []byte("GuardRedirect")) {
 		t.Fatalf("faltan los eventos observados: %s (%v)", index, err)
 	}
-	o.flags["spec"] = "ausente.json"
-	if _, err := runDocs(o, module, generate, report{}); !errors.Is(err, os.ErrNotExist) || calls != 1 {
-		t.Fatalf("un --spec explícito ausente debe fallar sin ejecutar Gradle: %v (%d llamadas)", err, calls)
+	stderr.Reset()
+	if Run(append(args, "--spec", "ausente.json"), module, &stdout, &stderr) == 0 ||
+		!strings.Contains(stderr.String(), "ausente.json") {
+		t.Fatalf("faltó el error por el spec explícito ausente: %s", stderr.String())
+	}
+	calls, err := os.ReadFile(filepath.Join(root, "llamadas"))
+	if err != nil || string(calls) != "llamada\nllamada\n" {
+		t.Fatalf("Gradle debe ejecutarse cada vez que se omite --spec: %q (%v)", calls, err)
+	}
+
+	if err := os.WriteFile(gradle, []byte("#!/bin/sh\necho 'fallo simulado' >&2\nexit 3\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	if Run(args, module, &stdout, &stderr) == 0 ||
+		!strings.Contains(stderr.String(), "./gradlew :apps:main:koreSpec falló") ||
+		!strings.Contains(stderr.String(), "fallo simulado") {
+		t.Fatalf("faltó el error de Gradle: %s", stderr.String())
 	}
 }
 

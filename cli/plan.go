@@ -61,6 +61,8 @@ type change struct {
 	oldMode fs.FileMode
 	exists  bool
 	edit    bool
+	replace bool
+	remove  bool
 }
 
 type plan struct {
@@ -226,6 +228,9 @@ func (p *plan) prepare(force bool, r *report) error {
 			return err
 		}
 		info, err := os.Lstat(absolute)
+		if errors.Is(err, os.ErrNotExist) && entry.remove {
+			continue
+		}
 		if errors.Is(err, os.ErrNotExist) && !entry.edit {
 			r.Created = append(r.Created, path)
 			writes = append(writes, path)
@@ -237,7 +242,7 @@ func (p *plan) prepare(force bool, r *report) error {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("%s debe ser un archivo regular", path)
 		}
-		if !entry.edit && !force {
+		if !entry.edit && !force && !entry.replace && !entry.remove {
 			conflicts = append(conflicts, path)
 			continue
 		}
@@ -249,7 +254,9 @@ func (p *plan) prepare(force bool, r *report) error {
 			return fmt.Errorf("%s cambió durante la planificación", path)
 		}
 		entry.old, entry.exists, entry.oldMode = old, true, info.Mode().Perm()
-		if !bytes.Equal(old, entry.data) || entry.oldMode != entry.mode {
+		if entry.remove {
+			writes = append(writes, path)
+		} else if !bytes.Equal(old, entry.data) || entry.oldMode != entry.mode {
 			r.Modified = append(r.Modified, path)
 			writes = append(writes, path)
 		}
@@ -265,15 +272,16 @@ func (p *plan) write(r *report) (err error) {
 	var dirs, written []string
 	staged := make(map[string]string)
 	defer func() {
+		if err != nil {
+			err = errors.Join(err, p.rollback(written, staged, r))
+		}
 		for _, path := range staged {
 			os.Remove(path)
 		}
-		if err == nil {
-			return
-		}
-		err = errors.Join(err, p.rollback(written, r))
-		for i := len(dirs) - 1; i >= 0; i-- {
-			os.Remove(dirs[i])
+		if err != nil {
+			for i := len(dirs) - 1; i >= 0; i-- {
+				os.Remove(dirs[i])
+			}
 		}
 	}()
 
@@ -288,8 +296,12 @@ func (p *plan) write(r *report) (err error) {
 			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
 		}
 		staged[path] = file.Name()
-		_, writeErr := file.Write(entry.data)
-		if err := errors.Join(writeErr, file.Chmod(entry.mode), file.Close()); err != nil {
+		data, mode := entry.data, entry.mode
+		if entry.remove {
+			data, mode = entry.old, entry.oldMode
+		}
+		_, writeErr := file.Write(data)
+		if err := errors.Join(writeErr, file.Chmod(mode), file.Close()); err != nil {
 			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
 		}
 	}
@@ -297,11 +309,19 @@ func (p *plan) write(r *report) (err error) {
 		entry := p.changes[path]
 		absolute := filepath.Join(p.root, path)
 		if entry.exists {
+			info, statErr := os.Lstat(absolute)
+			if statErr != nil || !info.Mode().IsRegular() {
+				return fmt.Errorf("%s cambió durante la escritura", path)
+			}
 			current, err := os.ReadFile(absolute)
 			if err != nil || !bytes.Equal(current, entry.old) {
 				return fmt.Errorf("%s cambió durante la escritura", path)
 			}
-			if err := os.Rename(staged[path], absolute); err != nil {
+			if entry.remove {
+				if err := os.Remove(absolute); err != nil {
+					return fmt.Errorf("no se pudo eliminar %s: %w", path, err)
+				}
+			} else if err := os.Rename(staged[path], absolute); err != nil {
 				return fmt.Errorf("no se pudo reemplazar %s: %w", path, err)
 			}
 		} else if err := p.create(staged[path], absolute, entry); err != nil {
@@ -336,7 +356,7 @@ func (p *plan) create(staged, absolute string, entry *change) error {
 	return err
 }
 
-func (p *plan) rollback(written []string, r *report) error {
+func (p *plan) rollback(written []string, staged map[string]string, r *report) error {
 	var err error
 	for i := len(written) - 1; i >= 0; i-- {
 		path := written[i]
@@ -345,6 +365,14 @@ func (p *plan) rollback(written []string, r *report) error {
 		if checkErr := checkParents(filepath.Dir(absolute)); checkErr != nil {
 			r.RollbackSkipped = append(r.RollbackSkipped, path)
 			err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, checkErr))
+			continue
+		}
+		if entry.remove {
+			original := &change{data: entry.old, mode: entry.oldMode}
+			if restoreErr := p.create(staged[path], absolute, original); restoreErr != nil {
+				r.RollbackSkipped = append(r.RollbackSkipped, path)
+				err = errors.Join(err, fmt.Errorf("no se pudo restaurar %s: %w", path, restoreErr))
+			}
 			continue
 		}
 		info, statErr := os.Lstat(absolute)

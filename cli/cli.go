@@ -26,7 +26,7 @@ const usage = `Uso:
   kore new datasource <feature> <Nombre> --remote|--local
   kore new api <feature> <Nombre>
   kore new test <feature> <Clase>
-  kore docs [--spec <archivo>] [--out <directorio>] [--observed [<archivo>]] [--check]
+  kore docs [--spec <archivo>] [--out <directorio>] [--observed [<archivo>]] [--check] [--force]
   kore version
 
 Opciones de init y new: --dry-run, --json, --force
@@ -238,7 +238,7 @@ func execute(o options, cwd string) (report, error) {
 	var err error
 	switch o.args[0] {
 	case "docs":
-		return runDocs(o, cwd, runSpecGradle, r)
+		return runDocs(o, cwd, r)
 	case "init":
 		g, err = initProject(o, cwd)
 	case "new":
