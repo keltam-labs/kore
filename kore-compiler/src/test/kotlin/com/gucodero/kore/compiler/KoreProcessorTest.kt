@@ -252,6 +252,7 @@ class KoreProcessorTest {
         assertContains(dispatch, "isI.A->viewModel.ab(intent,viewModel.navigatorForAction(")
         assertContains(dispatch, "isI.B->viewModel.ab(intent,viewModel.navigatorForAction(")
         assertContains(dispatch, "isI.G->viewModel.g(viewModel.navigatorForAction(")
+        assertEquals(3, Regex(",coroutineContext,?\\)").findAll(dispatch).count())
     }
 
     @Test

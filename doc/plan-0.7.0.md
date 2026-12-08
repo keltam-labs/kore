@@ -44,8 +44,10 @@ carece de serializer, `screens()` lo indica y entrega su forma según el spec. K
 `KoreDriver.dispatch(type, json, host)` espera el fin de la acción o el vencimiento del plazo. Devuelve
 el estado posterior, los `UiEffect` emitidos, las órdenes de navegación con su resultado y el error
 de decodificación, validación o ejecución cuando corresponde. `KoreViewModel` incorpora
-`dispatchAwaiting` con `@KoreInternalApi` sobre la misma cola que usa el despacho público. `dispatch(type, json)` conserva su firma y su
-comportamiento.
+`dispatchAwaiting` con `@KoreInternalApi` sobre la misma cola que usa el despacho público.
+En la fase 1, `dispatchAwaiting` devuelve las órdenes emitidas. En la fase 3, `KoreDriver` correlaciona
+cada orden con su desenlace en el router dentro del plazo (aplicada, redirigida, cancelada o rechazada).
+`dispatch(type, json)` conserva su firma y su comportamiento.
 
 ### Límites del driver y del puente (A4)
 
@@ -66,7 +68,7 @@ y la CLI exige un token válido. La CLI queda en la máquina de desarrollo y el 
 las últimas 50 navegaciones efectivas en memoria. `KoreNavigation.history` las expone como
 `StateFlow<List<KoreNavigationEvent>>`. Cada evento registra host, ruta de origen, ruta final,
 momento y causa. Las causas cubren acción de ViewModel, redirect de guard, back, Atrás del sistema o
-del navegador, navegación por texto y deep link.
+del navegador, navegación externa (como Adelante o una llamada directa al controlador), navegación por texto y deep link.
 
 `kore mcp` puede guardar eventos en `build/kore/observed.jsonl`. `kore docs --observed` incorpora
 esas aristas con una marca que las distingue de las declaradas.
@@ -208,7 +210,7 @@ de proyecto usan el spec y el índice en disco.
 ### 1. Runtime
 
 - **Entregable.** Historial y pantalla activa por host en `KoreHostRouter`. `dispatchAwaiting`
-  en `KoreViewModel`. Retiro de `KoreModel.description` del runtime, KSP y sus fixtures.
+  en `KoreViewModel`, con las órdenes emitidas. Retiro de `KoreModel.description` del runtime, KSP y sus fixtures.
 - **Tests.** En `kore/commonTest`, verificar la cola, el estado posterior, el alcance de los efectos
   por despacho, los errores de decodificación, validación y acción, y el vencimiento del plazo.
   En `kore-navigation/desktopTest`, montar dos hosts y comprobar la entrada activa, los redirects,
@@ -236,7 +238,8 @@ de proyecto usan el spec y el índice en disco.
 ### 3. Driver
 
 - **Entregable.** `KoreDriver` en `commonMain`, registro de Koin, encoder generado bajo opt-in,
-  herramientas fijas y filtros por anotación y `allow`.
+  herramientas fijas y filtros por anotación y `allow`. El driver correlaciona las órdenes que
+  devuelve el runtime con su desenlace en el router dentro del plazo (aplicada, redirigida, cancelada o rechazada).
 - **Tests.** Compilar fixtures KSP con y sin el módulo. Comparar la generación para estados serializables
   y el aviso y la forma del spec para los demás. En `commonTest`, verificar esquemas y resultados
   JSON de `tools()` y `call()`, y rechazar operaciones excluidas incluso por llamada directa.

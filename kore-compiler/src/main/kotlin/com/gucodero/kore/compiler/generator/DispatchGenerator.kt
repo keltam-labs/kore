@@ -59,11 +59,12 @@ internal object DispatchGenerator {
                         if (action.takesIntent) add(CodeBlock.of("intent"))
                         if (action.takesNavigator) {
                             add(CodeBlock.of(
-                                "viewModel.navigatorForAction(%S, %S, %L, %L)",
+                                "viewModel.navigatorForAction(%S, %S, %L, %L, %M)",
                                 spec.viewModel.canonicalName,
                                 action.functionName,
                                 classSet(action.navigatesTo.map { it.type }),
                                 classSet(action.returnsResult),
+                                MemberName("kotlin.coroutines", "coroutineContext"),
                             ))
                         }
                     }

@@ -10,7 +10,6 @@ import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Variance
 import com.google.devtools.ksp.symbol.Visibility
-import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ActionSpec
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -125,8 +124,7 @@ internal object KoreSpecResolver {
 
         put("name", declaration.displayName())
         put("dispatchable", model.spec.dispatchable)
-        put("description", screenDescription
-            ?: (declaration.findAnnotation(KoreNames.KORE_MODEL)?.argument("description") as? String).orEmpty())
+        put("description", screenDescription.orEmpty())
         putJsonObject("uiState") {
             put("name", typeName(state))
             putJsonArray("fields") {

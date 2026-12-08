@@ -107,7 +107,9 @@ public fun KoreNavigationScope(
 ): Unit {
     val compact = rememberUpdatedState(LocalKoreCompact.current)
     val scope = rememberCoroutineScope()
-    val router = remember(registry, scope) { KoreHostRouter(registry, scope) { compact.value } }
+    val router = remember(registry, scope, navigation) {
+        KoreHostRouter(registry, scope, navigation?.historyBuffer) { compact.value }
+    }
     DisposableEffect(router, navigation) {
         check(navigation?.router == null) { "KoreNavigation ya está conectado a un ámbito" }
         navigation?.router = router
@@ -151,7 +153,7 @@ public fun KoreNavHost(
         }
         router.registry !== registry || host in mountedKeys -> {
             val scope = rememberCoroutineScope()
-            val nestedRouter = remember(registry, router, scope) { KoreHostRouter(registry, scope, router.isCompact) }
+            val nestedRouter = remember(registry, router, scope) { KoreHostRouter(registry, scope, isCompact = router.isCompact) }
             ProvideKoreHostRouter(nestedRouter) {
                 MountedKoreNavHost(start, navController, graphs, host, transition, registry)
             }
@@ -195,7 +197,7 @@ private fun MountedKoreNavHost(
     } ?: start
     DisposableEffect(router, host, navController) {
         val unmount = router.mount(host, navController)
-        router.approveStart(navController, initial, allowed)
+        router.approveStart(navController, start, initial, allowed)
         onDispose { unmount() }
     }
     val historyBound = LocalKoreBrowserHistoryBound.current
@@ -287,9 +289,7 @@ internal fun KoreHostRouter.authorizes(controller: NavController, entry: NavBack
     if (active != null) {
         LaunchedEffect(this, controller, active) { approve(controller, active) }
     }
-    if (active?.approval == KoreHostRouter.Approval.Allowed) return true
-    return (active == null || active.approval == KoreHostRouter.Approval.Failed) &&
-        entry.savedStateHandle.get<Boolean>(KORE_ENTRY_WAS_AUTHORIZED) == true
+    return isAuthorized(controller, entry)
 }
 
 /** Lee la ruta tipada para los guards de una entrada generada. */

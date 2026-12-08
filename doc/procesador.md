@@ -199,7 +199,6 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | Mensaje | Qué hacer | Cuándo sale |
 |---|---|---|
 | Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos. | Agregar `kore-navigation` al módulo para generar destinos. | El módulo declara pantallas y carece del artefacto de navegación. |
-| KoreModel.description está obsoleto. Usa @KoreScreen(description = …). | Declarar la descripción en `@KoreScreen`. | Un ViewModel declara `description` en `@KoreModel`. |
 
 ### Intents serializables
 

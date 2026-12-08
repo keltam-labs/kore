@@ -1,5 +1,6 @@
 package com.gucodero.kore.navigation
 
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -38,20 +39,25 @@ internal fun NavBackStackEntry.bindKoreResultTarget(type: KClass<out ViewModel>)
 internal fun NavBackStackEntry.deliverKoreResult(command: NavCommand.Back, model: KClass<*>? = null) {
     val target = resultTarget()
     target.pending.addLast(command)
-    // El registro describe el mismo tipo con el que koinViewModel accede al ViewModelStore.
-    @Suppress("UNCHECKED_CAST")
-    val type = target.type ?: model as? KClass<out ViewModel>
+    val type = target.type ?: model
     if (type != null) drainResults(target, type)
 }
 
-@OptIn(KoreInternalApi::class)
-private fun NavBackStackEntry.drainResults(target: ResultTarget, type: KClass<out ViewModel>) {
-    if (target.pending.isEmpty()) return
-    val receiver = try {
-        ViewModelProvider.create(this, lookupOnly)[type] as KoreViewModel<*, *, *>
+/** El registro describe el mismo tipo con el que Koin accede al almacén de la entrada. */
+@Suppress("UNCHECKED_CAST")
+internal fun NavBackStackEntry.liveKoreViewModel(model: KClass<*>): KoreViewModel<*, *, *>? {
+    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return null
+    return try {
+        ViewModelProvider.create(this, lookupOnly)[model as KClass<out ViewModel>] as? KoreViewModel<*, *, *>
     } catch (_: ReceiverNotCreated) {
-        return
+        null
     }
+}
+
+@OptIn(KoreInternalApi::class)
+private fun NavBackStackEntry.drainResults(target: ResultTarget, type: KClass<*>) {
+    if (target.pending.isEmpty()) return
+    val receiver = liveKoreViewModel(type) ?: return
     while (target.pending.isNotEmpty()) {
         val command = target.pending.removeFirst()
         val result = checkNotNull(command.result)

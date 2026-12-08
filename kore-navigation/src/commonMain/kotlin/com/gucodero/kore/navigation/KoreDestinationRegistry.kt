@@ -7,6 +7,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreIntentViolation
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -29,6 +30,7 @@ public class KoreDestination(
     public val transition: KClass<out KoreTransitionKey>? = null,
     screenGuards: List<KClass<out KoreGuardKey>> = emptyList(),
     internal val readRoute: ((NavBackStackEntry) -> Any)? = null,
+    internal val encodeRoute: ((Any) -> JsonObject)? = null,
 ) {
     public val guards: List<KClass<out KoreGuardKey>> = (graph.guards.map { it::class } + screenGuards).distinct()
 }
@@ -63,7 +65,7 @@ public class KoreDestinationRegistry(
     ): Pair<KoreHostRouter, () -> Unit> {
         val standalone = standaloneRouters.getOrPut(controller) {
             val scope = CoroutineScope(context.minusKey(Job))
-            StandaloneRouter(scope, KoreHostRouter(this, scope, isCompact))
+            StandaloneRouter(scope, KoreHostRouter(this, scope, isCompact = isCompact))
         }
         standalone.users++
         val unobserve = standalone.router.observe(controller)

@@ -445,14 +445,6 @@
 			"context": "El módulo declara pantallas y carece del artefacto de navegación."
 		},
 		{
-			"message": "[Kore] KoreModel.description está obsoleto. Usa @KoreScreen(description = …).",
-			"correction": "Declarar la descripción en `@KoreScreen`.",
-			"group": "Navegación",
-			"severity": "warning",
-			"anchor": "kore-0ef82fce4720",
-			"context": "Un ViewModel declara `description` en `@KoreModel`."
-		},
-		{
 			"message": "[Kore] Falta kotlinx-serialization-json en el módulo de `<raíz>`. El despacho por type y JSON queda deshabilitado.",
 			"correction": "Agregar `kotlinx-serialization-json` al módulo.",
 			"group": "Intents serializables",

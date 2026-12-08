@@ -6,6 +6,15 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `KoreNavigation.history` publica las últimas 50 navegaciones efectivas del ámbito, con host, rutas, causa y momento.
+  `External` identifica cambios como Adelante del navegador o una navegación directa con `NavController`.
+
+### Eliminado
+
+- `KoreModel.description`. La descripción del ViewModel en el Kore spec se toma de `@KoreScreen`.
+
 ## [0.6.0] - 2026-12-07
 
 Kore conecta las acciones del ViewModel con pantallas y grafos de navegación tipados en Compose Multiplatform.

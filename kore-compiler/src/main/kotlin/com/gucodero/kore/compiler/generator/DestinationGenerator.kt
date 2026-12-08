@@ -46,7 +46,7 @@ internal object DestinationGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
                 addProperty(PropertySpec.builder("routeJson", json, KModifier.PRIVATE)
-                    .initializer("%T { useArrayPolymorphism = true }", json).build())
+                    .initializer("%T {\n  useArrayPolymorphism = true\n  encodeDefaults = true\n}", json).build())
                 regexNames.forEach { (pattern, name) ->
                     addProperty(PropertySpec.builder(name, Regex::class, KModifier.PRIVATE)
                         .initializer("%T(%S)", Regex::class, pattern).build())
@@ -124,6 +124,8 @@ internal object DestinationGenerator {
                 add("),\n")
             }
             addStatement("readRoute = { %M<%T>(it) },", MemberName(NAVIGATION, "koreEntryRoute"), route)
+            addStatement("encodeRoute = { routeJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
+                route, route, ClassName("kotlinx.serialization.json", "JsonObject"))
             add("decode = decode@{ json ->\n").indent()
             addStatement("val fields = routeJson.parseToJsonElement(json)")
             addStatement("val route = routeJson.decodeFromJsonElement(%T.serializer(), fields)", route)

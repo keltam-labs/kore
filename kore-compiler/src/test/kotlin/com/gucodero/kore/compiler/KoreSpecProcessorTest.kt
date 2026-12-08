@@ -30,7 +30,6 @@ class KoreSpecProcessorTest {
         val feature = compile(
             featureSource(
                 "notes",
-                model = """@KoreModel(description = "Edita \"notas\"\nSincrónicas")""",
                 description = ", description = \"Guarda la nota\"",
             ),
             SourceFile.kotlin("Layers.kt", """
@@ -62,7 +61,7 @@ class KoreSpecProcessorTest {
         assertEquals("notes.NotesViewModel", vm.string("name"))
         assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
         assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
-        assertEquals("Edita \"notas\"\nSincrónicas", vm.string("description"))
+        assertEquals("", vm.string("description"))
         val stateField = vm.getValue("uiState").jsonObject.objects("fields").single()
         assertEquals("title", stateField.string("name"))
         assertEquals("kotlin.String", stateField.string("type"))
@@ -817,7 +816,7 @@ class KoreSpecProcessorTest {
         assertFalse("navigates" in other)
     }
 
-    private fun featureSource(pkg: String, model: String = "@KoreModel", description: String = "") =
+    private fun featureSource(pkg: String, description: String = "") =
         SourceFile.kotlin("Feature.kt", """
             package $pkg
             import androidx.lifecycle.SavedStateHandle
@@ -834,7 +833,7 @@ class KoreSpecProcessorTest {
             }
             sealed interface Effect : UiEffect { data object Saved : Effect }
 
-            $model
+            @KoreModel
             class NotesViewModel(handle: SavedStateHandle) :
                 KoreViewModel<State, Intent, Effect>(handle, { State() }) {
                 data object Confirm : UiSubstate

@@ -1,7 +1,6 @@
 package com.gucodero.kore.compiler
 
 import com.google.devtools.ksp.getVisibility
-import com.google.devtools.ksp.isDefault
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
@@ -118,12 +117,6 @@ internal class KoreProcessor(
                 null
             } else {
                 ViewModelResolver.resolve(declaration, resolver, logger)
-            }
-        }
-        viewModels.forEach { model ->
-            val annotation = model.declaration.findAnnotation(KoreNames.KORE_MODEL)
-            if (annotation?.arguments.orEmpty().any { it.name?.asString() == "description" && !it.isDefault() }) {
-                logger.warn("[Kore] KoreModel.description está obsoleto. Usa @KoreScreen(description = …).", annotation)
             }
         }
         val instances = KtorfitResolver.instances(annotated, resolver, logger)
