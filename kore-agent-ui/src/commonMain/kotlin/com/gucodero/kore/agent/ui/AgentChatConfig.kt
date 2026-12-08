@@ -2,6 +2,7 @@ package com.gucodero.kore.agent.ui
 
 import com.gucodero.kore.KoreModule
 import com.gucodero.kore.agent.KoreAgentToolCall
+import kotlin.time.Duration
 
 /** Decide qué llamadas deben esperar la confirmación del usuario antes de llegar al driver. */
 public fun interface AgentChatApprovalPolicy {
@@ -15,7 +16,12 @@ public fun interface AgentChatApprovalPolicy {
     }
 }
 
-/** Configuración opcional que la app puede registrar en Koin junto con su cliente del modelo. */
+/**
+ * Configuración opcional que la app puede registrar en Koin junto con su cliente del modelo.
+ *
+ * @property voiceFinalTimeout Plazo de parada y espera del resultado final del modo voz.
+ * Si es nulo, se usa el plazo del motor según su cadencia de parciales.
+ */
 public data class AgentChatConfig(
     val systemPrompt: String = "Ayuda al usuario a operar la app con las herramientas disponibles. " +
         "Consulta la pantalla activa antes de despachar un intent y respeta las denegaciones.",
@@ -23,6 +29,7 @@ public data class AgentChatConfig(
     val approvalPolicy: AgentChatApprovalPolicy = AgentChatApprovalPolicy.Default,
     val voiceEnabled: Boolean = true,
     val voiceLanguageTag: String = "es",
+    val voiceFinalTimeout: Duration? = null,
 )
 
 /**

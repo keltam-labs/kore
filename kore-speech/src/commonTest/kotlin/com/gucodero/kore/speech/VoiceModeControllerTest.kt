@@ -1,6 +1,11 @@
 package com.gucodero.kore.speech
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -627,17 +632,88 @@ class VoiceModeControllerTest {
     }
 
     @Test
-    fun givenUnParcial_whenVenceLaEsperaDelFinal_thenDescartaElParcialYVuelveAEscuchar() = runTest {
+    fun givenUnMotorChunked_whenElFinalLlegaTrasVeinteSegundosDeTranscripcion_thenEntregaUnSoloTurno() = runTest {
+        val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        val controller = controller(chunked)
+        controller.start(languageTag = "es")
+        runCurrent()
+        chunked.emit(SpeechEvent.Listening)
+        chunked.emit(SpeechEvent.SpeechEnded)
+        runCurrent()
+
+        assertEquals(1, chunked.stopCount)
+        chunked.emit(SpeechEvent.Transcribing)
+        runCurrent()
+        advanceTimeBy(20_000)
+        chunked.emit(SpeechEvent.Final("Crea un contacto"))
+        runCurrent()
+
+        assertEquals(listOf("Crea un contacto"), updates.mapNotNull { it.utterance })
+        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+        assertEquals(1, chunked.listenCount)
+    }
+
+    @Test
+    fun givenUnaSesionVencida_whenLaCancelacionTarda_thenReabreAlTerminarLaCancelacion() = runTest {
+        val cleaningUp = CompletableDeferred<Unit>()
+        val finishCleanup = CompletableDeferred<Unit>()
+        var listenCount = 0
+        val engine = object : SpeechRecognizer by recognizer {
+            override fun listen(languageTag: String) = flow {
+                listenCount++
+                try {
+                    emit(SpeechEvent.Listening)
+                    emit(SpeechEvent.Transcribing)
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        cleaningUp.complete(Unit)
+                        finishCleanup.await()
+                    }
+                }
+            }
+        }
+        val controller = controller(engine)
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        try {
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertTrue(cleaningUp.isCompleted)
+            assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
+            advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+            runCurrent()
+            assertEquals(1, listenCount)
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+
+        runCurrent()
+        assertEquals(2, listenCount)
+        assertTrue(updates.none { it.utterance != null })
+    }
+
+    @Test
+    fun givenUnMotorLive_whenRepiteTranscribing_thenVenceALosCincoSegundosDeLaPrimeraConfirmacion() = runTest {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
         recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
+        recognizer.emit(SpeechEvent.SpeechEnded)
+        runCurrent()
+        advanceTimeBy(4_000)
         recognizer.emit(SpeechEvent.Transcribing)
         runCurrent()
 
-        advanceTimeBy(5_000)
+        advanceTimeBy(4_999)
+        recognizer.emit(SpeechEvent.Transcribing)
         runCurrent()
+        assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
 
+        advanceTimeBy(1)
+        runCurrent()
         assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
         advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
         runCurrent()

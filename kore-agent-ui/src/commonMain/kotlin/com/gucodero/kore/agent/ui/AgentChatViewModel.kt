@@ -113,7 +113,7 @@ public class AgentChatViewModel(
             if (failure == null && voiceModeGeneration == captureGeneration) {
                 update.utterance?.let { startTurn(it, fromDraft = false) }
             }
-        })
+        }, finalTimeout = settings.voiceFinalTimeout)
     }
 
     init {

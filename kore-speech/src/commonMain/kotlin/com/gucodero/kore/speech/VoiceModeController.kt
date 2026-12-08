@@ -24,7 +24,9 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @param idleTimeout tiempo de escucha sin voz antes de apagar el modo.
  * @param maxUtterance duración permitida desde la primera señal de voz.
- * @param finalTimeout tiempo para recibir el resultado tras cerrar la captura.
+ * @param finalTimeout plazo para confirmar la parada o entregar el resultado desde [SpeechRecognizer.stop].
+ * La primera confirmación [SpeechEvent.Transcribing] inicia un nuevo plazo de la misma duración para
+ * recibir el final. Por defecto son 5 segundos para motores Live y 60 para Chunked.
  * @param chunkedSilenceAllowance espera adicional entre tramos cuando el motor no da niveles.
  */
 public class VoiceModeController(
@@ -35,9 +37,14 @@ public class VoiceModeController(
     public var idleTimeout: Duration = DefaultIdleTimeout,
     public var maxUtterance: Duration = DefaultMaxUtterance,
     private val corrections: SpeechCorrections = SpeechCorrections.Identity,
-    private val finalTimeout: Duration = 5_000.milliseconds,
+    finalTimeout: Duration? = null,
     public var chunkedSilenceAllowance: Duration = 3.seconds,
 ) {
+
+    private val finalTimeout = finalTimeout ?: when (speechRecognizer.partialCadence) {
+        SpeechPartialCadence.Live -> 5.seconds
+        SpeechPartialCadence.Chunked -> 60.seconds
+    }
 
     /** Cómo está el modo voz: el último estado que se avisó por [onUpdate]. */
     public var state: VoiceModeState = VoiceModeState()
@@ -76,6 +83,10 @@ public class VoiceModeController(
     private var detector = newDetector()
     private var languageTag: String? = null
     private var finalJob: Job? = null
+    private var captureEnded: Boolean = false
+
+    /** La colección vencida puede seguir liberando recursos después de cancelar su trabajo. */
+    private var expiredSession: Job? = null
 
     /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
     public fun start(languageTag: String): Unit {
@@ -120,10 +131,13 @@ public class VoiceModeController(
         lastPartial = ""
         voiceInSession = false
         stopRequested = false
+        captureEnded = false
         // el ruido de la sala sigue siendo el mismo: empezar de cero tomaría como ruido a quien ya está hablando
         detector.recalibrate()
         if (!reopening) silenceJob?.cancel()
         val listening = scope.launch(start = CoroutineStart.LAZY) {
+            expiredSession?.join()
+            expiredSession = null
             var text: String? = null
             var failure: SpeechError? = null
             speechRecognizer.listen(checkNotNull(languageTag))
@@ -143,7 +157,10 @@ public class VoiceModeController(
                         SpeechEvent.Transcribing -> {
                             voiceInSession = true
                             silenceJob?.cancel()
-                            armFinalTimeout()
+                            if (!captureEnded) {
+                                captureEnded = true
+                                armFinalTimeout()
+                            }
                             update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
                         }
                         SpeechEvent.SpeechEnded -> {
@@ -271,7 +288,7 @@ public class VoiceModeController(
     }
 
     private fun armFinalTimeout() {
-        if (finalJob?.isActive == true) return
+        finalJob?.cancel()
         val current = session
         finalJob = scope.launch {
             delay(finalTimeout)
@@ -299,10 +316,12 @@ public class VoiceModeController(
             carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
             else -> {
                 val retryError = failure ?: SpeechError.NoSpeech.takeIf { carried.isNotEmpty() }
+                if (timedOut) expiredSession = sessionJob
                 closeSession()
                 if (idleJob?.isActive != true) armIdle()
                 sessionJob = scope.launch {
                     delay(RelistenDelay)
+                    expiredSession?.join()
                     openSession(relistening = true)
                 }
                 update(VoiceModeUpdate(
