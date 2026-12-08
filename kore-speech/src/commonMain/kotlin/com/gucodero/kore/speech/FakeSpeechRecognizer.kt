@@ -1,0 +1,59 @@
+package com.gucodero.kore.speech
+
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
+/**
+ * Reconocedor de prueba controlado por [emit] y [end]. Úsalo desde el contexto serializado
+ * en el que se colecciona el flujo.
+ */
+public class FakeSpeechRecognizer(
+    override val availability: SpeechAvailability = SpeechAvailability.Available,
+    override val partialCadence: SpeechPartialCadence = SpeechPartialCadence.Live,
+    override val replaysOverlap: Boolean = false,
+) : SpeechRecognizer {
+    private var events: Channel<SpeechEvent>? = null
+    private val languages = mutableListOf<String>()
+
+    /** Etiquetas recibidas al comenzar cada colección, en orden. */
+    public val languageTags: List<String> get() = languages.toList()
+
+    /** Cantidad de colecciones iniciadas. */
+    public val listenCount: Int get() = languages.size
+
+    /** Cantidad de solicitudes de finalización. */
+    public var stopCount: Int = 0
+        private set
+
+    override fun listen(languageTag: String): Flow<SpeechEvent> = flow {
+        requireLanguageTag(languageTag)
+        events?.cancel()
+        val channel = Channel<SpeechEvent>(Channel.UNLIMITED)
+        events = channel
+        languages += languageTag
+        try {
+            for (event in channel) {
+                emit(event)
+                if (event is SpeechEvent.Final || event is SpeechEvent.Failure) break
+            }
+        } finally {
+            channel.cancel()
+            if (events === channel) events = null
+        }
+    }
+
+    override fun stop() {
+        if (events != null) stopCount++
+    }
+
+    /** Encola un evento si hay una sesión activa. */
+    public fun emit(event: SpeechEvent): Unit {
+        events?.trySend(event)
+    }
+
+    /** Cierra la sesión activa sin un evento terminal. */
+    public fun end(): Unit {
+        events?.close()
+    }
+}
