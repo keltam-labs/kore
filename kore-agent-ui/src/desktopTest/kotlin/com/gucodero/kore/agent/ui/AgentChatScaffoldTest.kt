@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.gucodero.kore.agent.KoreAgentToolCall
 import com.gucodero.kore.agent.KoreAgentToolStatus
+import com.gucodero.kore.speech.SpeechAvailability
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -245,6 +246,29 @@ class AgentChatScaffoldTest {
             onNodeWithText(strings.approve).assertIsDisplayed().assertIsEnabled()
             onNodeWithText(strings.reject).assertIsDisplayed()
             onNodeWithContentDescription(strings.input).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+        }
+    }
+
+    @Test
+    fun conservaLaFilaDeEntradaAAmbosLadosDe56DpConAvisoDeVoz() = runComposeUiTest {
+        var height by mutableStateOf(55.dp)
+        val style = AgentChatStyle()
+        val state = AgentChatUiState(
+            voice = AgentChatVoiceState(availability = SpeechAvailability.Available, listening = true),
+        )
+        setContent {
+            Box(Modifier.size(300.dp, height)) {
+                AgentChatDefaults.Input(state, {}, style)
+            }
+        }
+
+        for (size in listOf(55.dp, 57.dp)) {
+            runOnIdle { height = size }
+            onNodeWithContentDescription(strings.input).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+            onNodeWithContentDescription(strings.startDictation).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+            onNodeWithText(strings.send).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+            val notice = onNodeWithText(strings.voiceListening)
+            if (size < 56.dp) notice.assertDoesNotExist() else notice.assertExists()
         }
     }
 

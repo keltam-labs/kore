@@ -52,6 +52,9 @@ import com.gucodero.kore.navigation.KoreNavigation
 import com.gucodero.kore.navigation.KoreNavigationResult
 import com.gucodero.kore.navigation.KoreNavigationScope
 import com.gucodero.kore.navigation.Main
+import com.gucodero.kore.speech.FakeSpeechRecognizer
+import com.gucodero.kore.speech.SpeechEvent
+import com.gucodero.kore.speech.SpeechRecognizer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
@@ -238,6 +241,47 @@ class AgentChatOwnerTest {
         }
         waitUntil(timeoutMillis = 5_000) { cancelled.isCompleted }
         runOnIdle { assertFalse(originalChat.viewModelScope.isActive) }
+    }
+
+    @Test
+    fun givenOpenMicrophone_whenClosingBubbleOrClearingParent_thenReleasesCapture() = runComposeUiTest {
+        val speech = FakeSpeechRecognizer()
+        startKoin {
+            modules(AgentChatKore().koinModule, module {
+                single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
+                single<SpeechRecognizer> { speech }
+                single<LlmClient> { LlmClient { error("El dictado no envía mensajes") } }
+            })
+        }
+        val parent = object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides parent) {
+                Box(Modifier.size(180.dp, 150.dp)) { AgentChat() }
+            }
+        }
+
+        onNodeWithContentDescription("Abrir chat").performClick()
+        onNodeWithContentDescription("Iniciar dictado").performClick()
+        waitUntil(timeoutMillis = 5_000) { speech.listenCount == 1 }
+        runOnIdle { speech.emit(SpeechEvent.Partial("una nota")) }
+        waitUntilExactlyOneExists(hasText("Escuchando… · una nota"), timeoutMillis = 5_000)
+        onNodeWithContentDescription("Cerrar chat").performClick()
+        onNodeWithContentDescription("Abrir chat").assertIsDisplayed()
+        runOnIdle {
+            speech.stop()
+            assertEquals(0, speech.stopCount)
+        }
+
+        onNodeWithContentDescription("Abrir chat").performClick()
+        onNodeWithContentDescription("Activar modo voz").performClick()
+        waitUntil(timeoutMillis = 5_000) { speech.listenCount == 2 }
+        runOnIdle { parent.viewModelStore.clear() }
+        runOnIdle {
+            speech.stop()
+            assertEquals(0, speech.stopCount)
+        }
     }
 
     private inline fun <reified R : Any> destination(label: String): KoreDestination = KoreDestination(

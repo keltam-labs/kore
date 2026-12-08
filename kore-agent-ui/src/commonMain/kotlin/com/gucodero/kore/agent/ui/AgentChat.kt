@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,9 @@ public fun AgentChat(
     strings: AgentChatStrings = AgentChatStrings(),
 ) {
     val model = agentChatViewModel(rememberAgentChatOwner(), config)
+    DisposableEffect(model, mode) {
+        onDispose { model.execUiIntent(AgentChatUiIntent.StopListening) }
+    }
     val state by model.uiStateFlow.collectAsState()
     val onIntent = model::execUiIntent
     when (mode) {
@@ -218,6 +222,7 @@ internal fun ChatBubble(
                         horizontalArrangement = Arrangement.spacedBy(style.gap),
                     ) {
                         ChatButton("−", headerStyle, Modifier.focusRequester(headerFocus), description = strings.minimize) {
+                            onIntent(AgentChatUiIntent.StopListening)
                             view = BubbleView.Tab
                             restoreFocus = true
                         }
@@ -229,6 +234,7 @@ internal fun ChatBubble(
                             view = if (expanded) BubbleView.Conversation else BubbleView.Panel
                         }
                         ChatButton("×", headerStyle, description = strings.close) {
+                            onIntent(AgentChatUiIntent.StopListening)
                             view = BubbleView.Launcher
                             restoreFocus = true
                         }

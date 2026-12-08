@@ -218,6 +218,37 @@ limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno ac
 Al recrear el proceso se restaura el estado guardado disponible y comienza una sesión nueva.
 Ambas funciones están en `com.gucodero.kore.agent.ui`.
 
+### Voz en el chat
+
+El chat ofrece dictado y modo voz si el motor está disponible. Desactiva ambos con
+`AgentChatConfig(voiceEnabled = false)` y configura el idioma con `voiceLanguageTag`
+(BCP 47, `es` por defecto). Registra `single<SpeechRecognizer> { recognizer }` en Koin
+para usar un backend propio como Whisper. Si falta ese registro, el chat usa
+`KoreSpeech.recognizer()`, que incorpora el motor web cuando el navegador lo admite.
+
+El dictado añade al final del borrador y conserva las ediciones de teclado.
+El modo voz envía cada frase al terminar de hablar, conserva el borrador y queda en pausa
+durante el turno, incluida la confirmación manual de herramientas. Cancelar, limpiar,
+minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, emite
+`AgentChatUiIntent.StopListening` al ocultarla.
+
+- **Android.** Declara `android.permission.RECORD_AUDIO` en el manifest de la app o
+  comprueba que el manifest combinado lo incluya desde el backend. Con Whisper, crea
+  `AndroidMicrophonePermission(activity)` en `onCreate` y llama a `request()` desde una
+  acción del usuario antes de enviar `StartDictation` o `EnableVoiceMode`.
+- **iOS.** Incluye `NSMicrophoneUsageDescription` en `Info.plist` y usa
+  `IosMicrophonePermission.request()` antes de escuchar con Whisper. Incluye
+  `NSSpeechRecognitionUsageDescription` y pide autorización de reconocimiento si el motor
+  usa el framework Speech de Apple. Whisper usa el micrófono mediante AVFoundation.
+- **Web.** El navegador solicita permiso al iniciar el reconocimiento y puede usar un
+  servicio remoto. La entrada de texto sigue disponible si el motor o el permiso fallan.
+
+Para solicitar el permiso desde el chat puedes sustituir el slot `input` de
+`AgentChatScaffold` e interceptar los dos intents de inicio, o pedirlo desde un control de
+la app antes de abrir el chat. Si la app delega el permiso a un motor propio, este debe
+solicitarlo al abrir `SpeechRecognizer.listen` y emitir `SpeechError.PermissionDenied`
+si se deniega.
+
 ### Configuración manual
 
 Aplica KSP y declara `com.gucodero.kore:kore` en `implementation` (JVM) o `commonMain` (multiplataforma).

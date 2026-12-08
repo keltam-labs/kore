@@ -20,6 +20,7 @@ kotlin {
             // La UI propia usa Foundation. Se conserva Material3 transitivo porque
             // kore-compose lo necesita para BottomSheetUiSubstate.
             api(project(":kore-agent"))
+            api(project(":kore-speech"))
             api(libs.compose.foundation)
             implementation(libs.koin.compose.viewmodel)
         }

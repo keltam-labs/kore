@@ -22,6 +22,13 @@ import com.gucodero.kore.navigation.KoreNavigation
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.runKoreTest
+import com.gucodero.kore.speech.FakeSpeechRecognizer
+import com.gucodero.kore.speech.SpeechAvailability
+import com.gucodero.kore.speech.SpeechError
+import com.gucodero.kore.speech.SpeechEvent
+import com.gucodero.kore.speech.SpeechRecognizer
+import com.gucodero.kore.speech.SpeechUnavailableReason
+import com.gucodero.kore.speech.VoiceModePhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -236,7 +243,7 @@ class AgentChatViewModelTest {
             }
             awaitIdle(this)
             assertEquals("Al terminar", inputAtCompletion)
-            assertEquals(AgentChatUiState(), uiState)
+            assertEquals(AgentChatUiState(), uiState.copy(voice = AgentChatVoiceState()))
             assertEquals(1, requests.size)
             sendText("Después")
             awaitCondition { !uiState.running }
@@ -254,7 +261,7 @@ class AgentChatViewModelTest {
             val previous = assertNotNull(uiState.pendingApproval)
             execUiIntent(Clear)
             awaitIdle(this)
-            assertEquals(AgentChatUiState(), uiState)
+            assertEquals(AgentChatUiState(), uiState.copy(voice = AgentChatVoiceState()))
             sendText("Segundo")
             awaitCondition { uiState.pendingApproval != null }
             val current = assertNotNull(uiState.pendingApproval)
@@ -280,11 +287,213 @@ class AgentChatViewModelTest {
             assertFalse(uiState.running)
         }
 
+    @Test
+    fun givenVoiceDisabled_whenStartingEitherMode_thenTextChatStillWorks(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(reply("Respuesta")), AgentChatConfig(voiceEnabled = false), speech = speech) {
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            sendText("Hola")
+            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant("Respuesta") }
+            assertNull(uiState.voice.availability)
+            assertEquals(0, speech.listenCount)
+        }
+    }
+
+    @Test
+    fun givenNoMicrophone_whenStartingDictation_thenShowsUnavailable(): TestResult {
+        val unavailable = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+        val speech = FakeSpeechRecognizer(unavailable)
+        return withChat(ScriptedClient(), speech = speech) {
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            awaitIdle(this)
+            assertEquals(unavailable, uiState.voice.availability)
+            assertEquals(SpeechError.Unavailable(unavailable.reason), uiState.voice.error)
+            assertEquals(0, speech.listenCount)
+        }
+    }
+
+    @Test
+    fun givenRecognizedPartial_whenTyping_thenPreservesDraftAndShowsSpeechFailures(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), speech = speech) {
+            execUiIntent(UpdateInput("Texto"))
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            awaitCondition { speech.listenCount == 1 }
+            speech.emit(SpeechEvent.Partial("dictado"))
+            awaitCondition { uiState.voice.partial == "dictado" }
+            assertEquals("Texto dictado", uiState.input)
+            execUiIntent(UpdateInput("Texto dictado tecleado"))
+            awaitCondition { speech.stopCount == 1 }
+            speech.emit(SpeechEvent.Final("dictado final"))
+            awaitCondition { !uiState.voice.dictating }
+            assertEquals("Texto dictado final tecleado", uiState.input)
+
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 2 }
+            speech.emit(SpeechEvent.Partial("Consulta incompleta"))
+            awaitCondition { uiState.voice.partial == "Consulta incompleta" }
+            speech.emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+            awaitCondition { uiState.voice.error == SpeechError.PermissionDenied }
+            assertFalse(uiState.voice.modeActive)
+            assertEquals("", uiState.voice.partial)
+            assertTrue(uiState.items.isEmpty())
+
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            awaitCondition { speech.listenCount == 3 }
+            speech.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+            awaitCondition { uiState.voice.error == SpeechError.NoSpeech }
+            assertEquals("Texto dictado final tecleado", uiState.input)
+        }
+    }
+
+    @Test
+    fun givenEitherVoiceMode_whenSwitchingOrStopping_thenOnlyTheCurrentModeListens(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), speech = speech) {
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            awaitCondition { speech.listenCount == 1 }
+            val oldDictation = speech.captureCallback()
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 2 }
+            val oldVoice = speech.captureCallback()
+            oldDictation(SpeechEvent.Final("Dictado anterior"))
+            assertFalse(uiState.voice.dictating)
+            assertTrue(uiState.voice.modeActive)
+            execUiIntent(AgentChatUiIntent.StartDictation)
+            awaitCondition { speech.listenCount == 3 }
+            val cancelledDictation = speech.captureCallback()
+            oldVoice(SpeechEvent.Final("Modo anterior"))
+            assertTrue(uiState.voice.dictating)
+            assertFalse(uiState.voice.modeActive)
+
+            execUiIntent(Cancel)
+            awaitIdle(this)
+            assertFalse(uiState.voice.dictating)
+            speech.stop()
+            assertEquals(0, speech.stopCount)
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 4 }
+            cancelledDictation(SpeechEvent.Final("Dictado cancelado"))
+            awaitIdle(this)
+            assertEquals("", uiState.input)
+            assertEquals("", uiState.voice.partial)
+            assertTrue(uiState.items.isEmpty())
+            execUiIntent(Clear)
+            awaitIdle(this)
+            assertFalse(uiState.voice.modeActive)
+            speech.stop()
+            assertEquals(0, speech.stopCount)
+        }
+    }
+
+    @Test
+    fun givenCompletedPhrase_whenTurnFinishes_thenSendsOnceAndResumesWithoutConsumingDraft(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        val response = CompletableDeferred<LlmResponse>()
+        var requests = 0
+        return withChat(LlmClient {
+            requests++
+            response.await()
+        }, speech = speech) {
+            execUiIntent(UpdateInput("Borrador"))
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 1 }
+            speech.emit(SpeechEvent.Listening)
+            speech.emit(SpeechEvent.Partial("Consulta"))
+            speech.emit(SpeechEvent.SpeechEnded)
+            awaitCondition { speech.stopCount == 1 }
+            speech.emit(SpeechEvent.Final("Consulta"))
+            speech.emit(SpeechEvent.Final("Duplicada"))
+            awaitCondition { requests == 1 }
+            assertEquals(VoiceModePhase.Paused, uiState.voice.mode)
+            assertFalse(uiState.voice.listening)
+            speech.stop()
+            assertEquals(1, speech.stopCount)
+            response.complete(reply("Respuesta"))
+            awaitCondition { speech.listenCount == 2 }
+            assertFalse(uiState.running)
+            assertEquals(1, requests)
+            assertEquals("Borrador", uiState.input)
+            assertEquals(listOf(AgentChatItem.User("Consulta"), AgentChatItem.Assistant("Respuesta")), uiState.items)
+        }
+    }
+
+    @Test
+    fun givenActiveVoice_whenManualSendArrivesFirst_thenSendsOnlyTheDraft(): TestResult =
+        raceManualAndVoice(manualFirst = true)
+
+    @Test
+    fun givenActiveVoice_whenVoiceFinalArrivesFirst_thenSendsOnlyThePhrase(): TestResult =
+        raceManualAndVoice(manualFirst = false)
+
+    private fun raceManualAndVoice(manualFirst: Boolean): TestResult {
+        val speech = FakeSpeechRecognizer(endsWithUtterance = true)
+        val response = CompletableDeferred<LlmResponse>()
+        var requests = 0
+        return withChat(LlmClient {
+            requests++
+            response.await()
+        }, speech = speech) {
+            execUiIntent(UpdateInput("Borrador"))
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 1 }
+            val callback = speech.captureCallback()
+            if (manualFirst) {
+                execUiIntent(Send)
+                awaitCondition { requests == 1 }
+                callback(SpeechEvent.Final("Consulta"))
+            } else {
+                callback(SpeechEvent.Final("Consulta"))
+                awaitCondition { requests == 1 }
+                execUiIntent(Send)
+            }
+            awaitIdle(this)
+            response.complete(reply("Respuesta"))
+            awaitCondition { speech.listenCount == 2 }
+            assertEquals(1, requests)
+            assertEquals(if (manualFirst) "" else "Borrador", uiState.input)
+            assertEquals(
+                listOf(AgentChatItem.User(if (manualFirst) "Borrador" else "Consulta"), AgentChatItem.Assistant("Respuesta")),
+                uiState.items,
+            )
+        }
+    }
+
+    @Test
+    fun givenVoiceApproval_whenCancelling_thenDoesNotResumeOrApprove(): TestResult =
+        stopVoiceApproval(Cancel)
+
+    @Test
+    fun givenVoiceApproval_whenClearing_thenDoesNotResumeOrApprove(): TestResult =
+        stopVoiceApproval(Clear)
+
+    private fun stopVoiceApproval(stop: AgentChatUiIntent): TestResult {
+        val speech = FakeSpeechRecognizer(endsWithUtterance = true)
+        val llm = ScriptedClient(calls("kore_dispatch"))
+        return withChat(llm, speech = speech) {
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            awaitCondition { speech.listenCount == 1 }
+            speech.emit(SpeechEvent.Final("Cambia la pantalla"))
+            awaitCondition { uiState.pendingApproval != null }
+            assertEquals(VoiceModePhase.Paused, uiState.voice.mode)
+            speech.emit(SpeechEvent.Final("Aprueba"))
+            assertNotNull(uiState.pendingApproval)
+            execUiIntent(stop)
+            awaitCondition { !uiState.running }
+            assertNull(uiState.pendingApproval)
+            assertFalse(uiState.voice.modeActive)
+            assertEquals(1, speech.listenCount)
+            assertEquals(1, llm.requests.size)
+        }
+    }
+
     private fun withChat(
         llm: LlmClient,
         config: AgentChatConfig? = null,
         queueActions: Boolean = false,
         driver: KoreDriver = KoreDriver(KoreNavigation(), """{"modules":[]}"""),
+        speech: SpeechRecognizer? = null,
         test: suspend AgentChatViewModel.() -> Unit,
     ): TestResult = runKoreTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
@@ -293,6 +502,7 @@ class AgentChatViewModelTest {
             single { driver }
             single<LlmClient> { llm }
             if (config != null) single { config }
+            if (speech != null) single<SpeechRecognizer> { speech }
         }
         val app = koinApplication { modules(AgentChatKore().koinModule, bindings) }
         val previous = KoreDispatchers.provider

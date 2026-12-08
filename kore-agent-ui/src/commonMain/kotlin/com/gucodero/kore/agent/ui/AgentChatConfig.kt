@@ -21,6 +21,8 @@ public data class AgentChatConfig(
         "Consulta la pantalla activa antes de despachar un intent y respeta las denegaciones.",
     val maxSteps: Int = 10,
     val approvalPolicy: AgentChatApprovalPolicy = AgentChatApprovalPolicy.Default,
+    val voiceEnabled: Boolean = true,
+    val voiceLanguageTag: String = "es",
 )
 
 /**

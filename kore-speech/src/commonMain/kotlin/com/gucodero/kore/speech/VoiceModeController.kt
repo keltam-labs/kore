@@ -288,7 +288,7 @@ public class VoiceModeController(
         val heard = phrase(next = text?.trim().orEmpty().ifEmpty { lastPartial })
         val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
         when {
-            heard.isEmpty() && fatal != null -> {
+            fatal != null -> {
                 shutDown(ended = VoiceModeEnd.Failed(error = fatal))
             }
             // no se oyó nada (o el reconocedor cortó tras un silencio): se vuelve a escuchar, sin girar en vacío
@@ -301,13 +301,13 @@ public class VoiceModeController(
                     delay(RelistenDelay)
                     openSession(relistening = true)
                 }
-                update(state.copy(phase = VoiceModePhase.Listening, level = null, heard = "", progress = null))
+                update(VoiceModeUpdate(
+                    state = state.copy(phase = VoiceModePhase.Listening, level = null, heard = "", progress = null),
+                    retryError = failure,
+                ))
             }
-            stopRequested || (speechRecognizer.endsWithUtterance && !text.isNullOrBlank()) -> deliver(utterance = heard)
-            // lo oído sale igual; si el fallo sigue, la próxima sesión apaga el modo con su aviso
-            fatal != null -> {
-                deliver(utterance = heard)
-            }
+            failure == SpeechError.NoSpeech || stopRequested ||
+                (speechRecognizer.endsWithUtterance && !text.isNullOrBlank()) -> deliver(utterance = heard)
             else -> carryOn(heard = heard)
         }
     }

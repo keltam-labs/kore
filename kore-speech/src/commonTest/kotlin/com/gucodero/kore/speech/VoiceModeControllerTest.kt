@@ -29,10 +29,12 @@ class VoiceModeControllerTest {
         recognizer.emit(SpeechEvent.Partial("Texto desplazado"))
         runCurrent()
 
+        val oldCallback = recognizer.captureCallback()
         second.start("en")
         runCurrent()
         recognizer.emit(SpeechEvent.Listening)
         advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds + 1)
+        oldCallback(SpeechEvent.Final("Final desplazado"))
         recognizer.emit(SpeechEvent.Partial("Still listening"))
         runCurrent()
 
@@ -206,6 +208,7 @@ class VoiceModeControllerTest {
         assertEquals(2, recognizer.listenCount)
         assertTrue(controller.state.isOn)
         assertTrue(updates.none { it.utterance != null || it.ended != null })
+        assertTrue(updates.any { it.retryError == SpeechError.NoSpeech })
     }
 
     @Test
@@ -553,22 +556,38 @@ class VoiceModeControllerTest {
     }
 
     @Test
-    fun givenLoOido_whenElReconocedorFalla_thenSeEntregaYNoSeApagaEnSilencio() = runTest {
-        // Arrange
+    fun givenLoOido_whenElReconocedorFalla_thenDescartaElParcialYMuestraElMotivo() = runTest {
+        val controller = controller()
+        for (failure in listOf(
+            SpeechError.PermissionDenied,
+            SpeechError.ServiceNotAllowed,
+            SpeechError.Unavailable(SpeechUnavailableReason.NoMicrophone),
+            SpeechError.NoNetwork,
+        )) {
+            controller.start(languageTag = "es")
+            runCurrent()
+            recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
+            recognizer.emit(SpeechEvent.SpeechEnded)
+            runCurrent()
+            recognizer.emit(SpeechEvent.Failure(failure))
+            runCurrent()
+
+            assertEquals(VoiceModeEnd.Failed(failure), updates.last().ended)
+            assertEquals(VoiceModeState(), controller.state)
+            assertTrue(updates.none { it.utterance != null })
+        }
+    }
+
+    @Test
+    fun givenLoOido_whenLlegaNoSpeech_thenEntregaElParcialUnaVez() = runTest {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
+        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
         runCurrent()
 
-        // Act
-        recognizer.emit(SpeechEvent.Failure(error = SpeechError.NoNetwork))
-        runCurrent()
-
-        // Assert
         assertEquals("Crea un contacto", updates.mapNotNull { it.utterance }.single())
-        assertTrue(updates.none { it.ended != null })
         assertEquals(VoiceModePhase.Paused, controller.state.phase)
     }
 

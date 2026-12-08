@@ -56,6 +56,12 @@ public class FakeSpeechRecognizer(
         events?.trySend(event)
     }
 
+    /** Captura el destino de un callback para invocarlo incluso después de cerrar o reemplazar la sesión. */
+    public fun captureCallback(): (SpeechEvent) -> Unit {
+        val channel = checkNotNull(events)
+        return { event -> channel.trySend(event) }
+    }
+
     /** Cierra la sesión activa sin un evento terminal. */
     public fun end(): Unit {
         events?.close()

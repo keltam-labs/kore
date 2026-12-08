@@ -14,6 +14,7 @@ import com.gucodero.kore.agent.ui.AgentChatConfig
 import com.gucodero.kore.agent.ui.AgentChatItem
 import com.gucodero.kore.agent.ui.AgentChatOwner
 import com.gucodero.kore.agent.ui.AgentChatUiState
+import com.gucodero.kore.agent.ui.AgentChatVoiceState
 import com.gucodero.kore.agent.ui.AgentChatUiIntent
 import com.gucodero.kore.agent.ui.AgentChatViewModel
 import com.gucodero.kore.agent.ui.agentChatViewModel
@@ -21,6 +22,9 @@ import com.gucodero.kore.agent.ui.rememberAgentChatOwner
 import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.navigation.KoreNavHost
 import com.gucodero.kore.navigation.KoreNavigationResult
+import com.gucodero.kore.speech.FakeSpeechRecognizer
+import com.gucodero.kore.speech.SpeechEvent
+import com.gucodero.kore.speech.SpeechRecognizer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +59,32 @@ class PublishedChatTest {
     @Test
     fun givenVisibleApproval_whenScreenChangesBeforeApproving_thenTheStepFailsAndTheTurnContinues() =
         checkPublishedDispatch(replaceScreen = true)
+
+    @Test
+    fun givenPublishedChatWithRecognizer_whenDictating_thenUsesTheKoinBinding() = runComposeUiTest {
+        val speech = FakeSpeechRecognizer()
+        val app = startChatConsumer(module {
+            single<SpeechRecognizer> { speech }
+            single<LlmClient> { LlmClient { error("El dictado solo edita el borrador") } }
+        })
+        var chatOwner: AgentChatOwner? = null
+        lateinit var chat: AgentChatViewModel
+        try {
+            app.koin.get<KoreDriver>()
+            setContent {
+                val owner = rememberAgentChatOwner()
+                chatOwner = owner
+                chat = agentChatViewModel(owner)
+            }
+            runOnIdle { chat.execUiIntent(AgentChatUiIntent.StartDictation) }
+            waitUntil(timeoutMillis = 5_000) { speech.listenCount == 1 }
+            runOnIdle { speech.emit(SpeechEvent.Final("Nota dictada")) }
+            waitUntil(timeoutMillis = 5_000) { chat.uiState.input == "Nota dictada" }
+        } finally {
+            chatOwner?.let { owner -> runOnUiThread { owner.viewModelStore.clear() } }
+            stopKoin()
+        }
+    }
 
     private fun checkPublishedDispatch(replaceScreen: Boolean) = runComposeUiTest {
         var chatOwner: AgentChatOwner? = null
@@ -250,7 +280,7 @@ class PublishedChatTest {
                 assertEquals(KoreAgentToolStatus.Succeeded, observedStatuses.last())
                 assertFalse(KoreAgentToolStatus.Cancelled in observedStatuses)
                 if (stop == AgentChatUiIntent.Clear) {
-                    assertEquals(AgentChatUiState(), chat.uiState)
+                    assertEquals(AgentChatUiState(), chat.uiState.copy(voice = AgentChatVoiceState()))
                 } else {
                     assertEquals(
                         KoreAgentToolStatus.Succeeded,
