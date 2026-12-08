@@ -8,7 +8,6 @@ import com.gucodero.kore.KoreModuleHint
 import com.gucodero.kore.navigation.KoreDestination
 import com.gucodero.kore.navigation.KoreDestinationRegistry
 import com.gucodero.kore.navigation.KoreGuardEntry
-import com.gucodero.kore.navigation.KoreNavigation
 import com.gucodero.kore.navigation.KoreShellEntry
 import com.gucodero.kore.navigation.KoreTransitionEntry
 import kotlin.OptIn
@@ -74,6 +73,5 @@ public object KoreModule__ctutorial_c11_x002dinyeccion_capp {
           ).also { viewModel -> viewModel.bindKoreIntents(null, { result -> result is TasksIntent.Add || result is TasksIntent.AskDelete || result is TasksIntent.Delete || result is TasksIntent.Draft || result is TasksIntent.Edit || result is TasksIntent.Init || result is TasksIntent.OpenRefresh || result is TasksIntent.Reload || result is TasksIntent.ReloadFromSignal || result is TasksIntent.Save }) { intent -> dispatchTasksViewModelIntent(viewModel, intent) } }
         }
         single(createdAtStart = true) { destinationRegistry }
-        single { KoreNavigation() }
       }
 }

@@ -21,7 +21,6 @@ import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -121,15 +120,16 @@ public class KoreDriver(
     /** Devuelve los hosts activos. Si la pantalla está excluida, expone solo el host y la marca de exclusión. */
     public suspend fun screens(): JsonObject = withContext(Dispatchers.Main.immediate) {
         val screens = navigation.activeHosts().mapNotNull { host ->
+            val name = driverName(host) ?: return@mapNotNull null
             val active = navigation.activeScreen(host) ?: return@mapNotNull null
             val type = active.route.type
             if (!visible(type)) return@mapNotNull buildJsonObject {
-                put("host", driverName(host))
+                put("host", name)
                 put("excluded", true)
             }
             val state = active.viewModel?.let { encodeState(it, it.uiState) }
             buildJsonObject {
-                put("host", driverName(host))
+                put("host", name)
                 put("screen", active.id)
                 put("route", active.route.toDriverJson())
                 put("stateAvailable", state != null)
@@ -211,17 +211,14 @@ public class KoreDriver(
         val viewModel = active.viewModel ?: throw unavailable()
         val remaining = timeout - started.elapsedNow()
         if (remaining <= Duration.ZERO) throw KoreDispatchTimeoutException(timeout, started = false)
-        val checked = MutableStateFlow(false)
         val result = try {
             viewModel.dispatchAwaiting(type, json, remaining) {
                 requireScreen(host, screen)
-                checked.value = true
             }
         } catch (error: CancellationException) {
             currentCoroutineContext().ensureActive()
-            // La entrada pudo salir de la pila y cancelar el ViewModel antes de atender la cola.
-            if (!checked.value) requireScreen(host, screen)
-            throw error
+            requireScreen(host, active.id)
+            throw unavailable()
         }
         val actionError = when (val error = result.error) {
             is KoreDispatchTimeoutException -> KoreDispatchTimeoutException(timeout, error.started)
@@ -257,12 +254,11 @@ public class KoreDriver(
             val hideOrder = excluded || excludedDestination || !visible(command)
             KoreDriverOrder(
                 command.takeUnless { hideOrder }, status,
-                if (hideOrder) null else outcome?.error
-                    ?: if (outcome == null) KoreDriverException("timeout", "La orden no terminó en $timeout") else null,
+                outcome?.error.takeUnless { hideOrder },
             )
         }
         if (reachedExcluded) {
-            KoreDriverDispatchResult(navigation = orders, error = actionError.takeIf { it is KoreDispatchTimeoutException })
+            KoreDriverDispatchResult(effects = result.effects, navigation = orders, error = actionError)
         } else {
             val encoded = runCatching { encodeState(viewModel, result.state) }
             val encodingError = encoded.exceptionOrNull()
@@ -366,7 +362,7 @@ public class KoreDriver(
             ?: throw KoreDriverException("unknown_host", "El host «$name» no está disponible o su nombre es ambiguo")
     }
 
-    internal suspend fun driverName(host: KoreHostKey): String {
+    internal suspend fun driverName(host: KoreHostKey): String? {
         host.serialName?.let { return it }
         for ((route, graph) in navigation.routeGraphs()) {
             val field = when (host) {
@@ -377,7 +373,7 @@ public class KoreDriver(
             val name = graphs[destinations[route]?.string("graph")]?.string(field)
             if (name != null && '.' in name) return name
         }
-        return host.qualifiedHostName() ?: error("El host debe declarar un nombre serial calificado")
+        return host.qualifiedHostName()
     }
 
     internal suspend fun describeRoute(route: Any): JsonElement {

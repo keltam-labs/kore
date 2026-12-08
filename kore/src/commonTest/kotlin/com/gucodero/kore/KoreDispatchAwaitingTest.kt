@@ -255,6 +255,28 @@ class KoreDispatchAwaitingTest {
         }
     }
 
+    @Test
+    fun givenValidationFailsAfterDeadline_whenItResumes_thenDoesNotReportAnUncaughtError() = runKoreTest {
+        val model = Model()
+        val resume = CompletableDeferred<Unit>()
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(it) }
+        try {
+            model.bind { error("La validación debía impedir la acción") }
+            val result = model.dispatchAwaiting("set", "1", 10.milliseconds) {
+                resume.await()
+                error("La instancia dejó de estar activa")
+            }
+
+            assertTrue(assertIs<KoreDispatchTimeoutException>(result.error).started)
+            resume.complete(Unit)
+            awaitIdle(model)
+            assertTrue(errors.isEmpty())
+        } finally {
+            UncaughtIntentErrors.uninstall()
+        }
+    }
+
     private data class State(val value: Int) : UiState
     private data class Intent(val value: Int) : UiIntent
     private data class Effect(val value: Int) : UiEffect

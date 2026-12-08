@@ -50,9 +50,9 @@ internal object KoinModuleGenerator {
             viewModels.sortedBy { it.viewModel.canonicalName }.map { viewModelDefinition(it, it.viewModel in stateEncoders) }
         val navigation = if (registerDestinations) listOf(
             CodeBlock.of("single(createdAtStart = true) { destinationRegistry }\n"),
-            CodeBlock.of("single { %T() }\n", KoreNames.KORE_NAVIGATION),
         ) else emptyList()
         val driver = if (registerDriver) listOf(
+            CodeBlock.of("single { %T() }\n", KoreNames.KORE_NAVIGATION),
             CodeBlock.of(
                 "single { %T(get(), koreSpec, getOrNull<%T>()) }\n",
                 KoreNames.KORE_DRIVER, KoreNames.KORE_DRIVER_POLICY,

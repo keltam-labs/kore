@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Row
 import com.gucodero.kore.driver.first.Panel
 import com.gucodero.kore.driver.second.Panel as OtherPanel
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
@@ -28,6 +30,7 @@ import com.gucodero.kore.navigation.KoreDestinationRegistry
 import com.gucodero.kore.navigation.KoreGraph
 import com.gucodero.kore.navigation.KoreGuardEntry
 import com.gucodero.kore.navigation.KoreGuardKey
+import com.gucodero.kore.navigation.KoreHostKey
 import com.gucodero.kore.navigation.MainHost
 import com.gucodero.kore.navigation.KoreNavHost
 import com.gucodero.kore.navigation.KoreNavigation
@@ -36,9 +39,12 @@ import com.gucodero.kore.navigation.KoreNavigationResult
 import com.gucodero.kore.navigation.KoreNavigationScope
 import com.gucodero.kore.navigation.Main
 import com.gucodero.kore.navigation.koreDestination
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -55,7 +61,9 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -69,7 +77,7 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun despachaPorHostYConfirmaLaOrdenRedirigida() = runComposeUiTest {
+    fun givenMultipleHosts_whenDispatchingToOne_thenReportsTheRedirectedNavigation() = runComposeUiTest {
         var redirect: Any? = null
         var allowTarget = true
         var allowDispatch = true
@@ -175,9 +183,12 @@ class KoreDriverDesktopTest {
         driver.navigate("panel", "{}")
         allowTarget = false
         onNodeWithText("panel").assertIsDisplayed()
-        val excludedDispatch = driver.dispatch("open", """{"hidden":true}""", panelName)
+        val excludedDispatch = driver.dispatch("open", """{"hidden":true,"failAfterNavigation":true}""", panelName)
         assertNull(excludedDispatch.state)
         assertNull(excludedDispatch.stateShape)
+        assertEquals(listOf(Changed), excludedDispatch.effects)
+        assertEquals("execution", excludedDispatch.error?.driverCode())
+        assertEquals("Fallo después de encolar la navegación", excludedDispatch.error?.message)
         assertNull(excludedDispatch.navigation.single().command)
         assertEquals(KoreOrderStatus.Applied, excludedDispatch.navigation.single().status)
         assertExcludedScreen(driver, panelName)
@@ -204,7 +215,7 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun rechazaUnaInstanciaAnteriorAunqueLaRutaSigaSiendoLaMisma() = runComposeUiTest {
+    fun givenReplacedScreenOnSameRoute_whenDispatchingToIt_thenReturnsStale() = runComposeUiTest {
         val queue = TestCoroutineScheduler()
         val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
         val koin = startKoin {
@@ -255,6 +266,135 @@ class KoreDriverDesktopTest {
         assertEquals(second, driver.screens().getValue("screens").jsonArray.single().jsonObject["screen"])
     }
 
+    @Test
+    fun givenSuspendingAction_whenItLeavesItsScreen_thenDispatchReturnsStale() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(navigation, driverSpec)
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
+        setContent { KoreNavHost(Home, registry = registry) }
+        onNodeWithText("main").assertIsDisplayed()
+        val first = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        assertIs<KoreNavigationResult.Navigated>(driver.navigate("main", "{}").outcome)
+        onNodeWithText("main").assertIsDisplayed()
+        val second = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        assertNotEquals(first, second)
+
+        coroutineScope {
+            val request = async(Dispatchers.Main.immediate) {
+                driver.call("kore_dispatch", """{"type":"open","json":{"back":true},"screen":$second}""")
+            }
+            waitUntil(timeoutMillis = 3_000) { request.isCompleted }
+            assertEquals("stale", errorCode(request.await()))
+        }
+        assertEquals(first, driver.screens().getValue("screens").jsonArray.single().jsonObject["screen"])
+    }
+
+    @Test
+    fun givenKoinNavigation_whenScopeReceivesAnotherInstance_thenRejectsIt() {
+        startNavigation()
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
+        val error = assertFailsWith<IllegalStateException> {
+            runComposeUiTest {
+                setContent { KoreNavigationScope(registry, navigation = KoreNavigation()) {} }
+                waitForIdle()
+            }
+        }
+        assertContains(error.message.orEmpty(), "[Kore]")
+        assertContains(error.message.orEmpty(), "koinInject<KoreNavigation>()")
+    }
+
+    @Test
+    fun givenTwoScopes_whenOwnerUnmounts_thenNextScopeKeepsItsStackAndTakesOver() = runComposeUiTest {
+        val navigation = startNavigation()
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main"), destination<Hidden>("hidden")))
+        val firstMounted = mutableStateOf(true)
+        setContent {
+            Row {
+                if (firstMounted.value) {
+                    KoreNavHost(Home, registry = registry)
+                }
+                KoreNavigationScope(registry, navigation = navigation) {
+                    KoreNavHost(Hidden)
+                }
+            }
+        }
+        onNodeWithText("main").assertIsDisplayed()
+        onNodeWithText("hidden").assertIsDisplayed()
+        assertEquals("main", navigation.activeScreen(MainHost)?.route?.type)
+        val before = navigation.activeScreenId(MainHost)
+
+        runOnIdle { firstMounted.value = false }
+        waitForIdle()
+        assertEquals("hidden", navigation.activeScreen(MainHost)?.route?.type)
+        assertNotEquals(before, navigation.activeScreenId(MainHost))
+        assertIs<KoreNavigationResult.Navigated>(navigation.navigate("main", "{}"))
+        assertEquals("main", navigation.history.value.last().to.type)
+        assertEquals(Hidden, assertIs<KoreNavigationResult.Navigated>(navigation.back()).route)
+    }
+
+    @Test
+    fun givenUnnamedHost_whenDriverQueriesHosts_thenOmitsItAndKeepsMainAccessible() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(navigation, driverSpec)
+        val unnamed = object : KoreHostKey {}
+        val graph = object : KoreGraph(host = unnamed) {}
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main"), destination<PanelHome>("panel", graph)))
+        setContent {
+            KoreNavigationScope(registry) {
+                Row {
+                    KoreNavHost(PanelHome, host = unnamed)
+                    KoreNavHost(Home)
+                }
+            }
+        }
+        onNodeWithText("panel").assertIsDisplayed()
+        assertTrue(unnamed in navigation.activeHosts())
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+        assertEquals(MainHost.serialName, screen.string("host"))
+        assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"${MainHost.serialName}"}""")))
+        assertEquals("unknown_host", errorCode(driver.call("kore_back", """{"host":"desconocido"}""")))
+    }
+
+    @Test
+    fun givenSuspendedGuard_whenOrderTimesOut_thenReportsTimeoutWithoutDispatchError() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(navigation, driverSpec)
+        val releaseGuard = CompletableDeferred<Unit>()
+        val registry = KoreDestinationRegistry(
+            listOf(destination<Home>("main"), destination<Protected>("protected", guarded = true)),
+            guards = listOf(KoreGuardEntry(Access::class) {
+                Guard {
+                    releaseGuard.await()
+                    GuardResult.Allow
+                }
+            }),
+        )
+        setContent { KoreNavHost(Home, registry = registry) }
+        onNodeWithText("main").assertIsDisplayed()
+
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        try {
+            val result = driver.call("kore_dispatch", """{"type":"open","json":{},"screen":$screen}""").jsonObject
+            assertNull(result["error"])
+            val order = result.getValue("navigation").jsonArray.single().jsonObject
+            assertEquals(setOf("status"), order.keys)
+            assertEquals("timed_out", order.string("status"))
+        } finally {
+            releaseGuard.complete(Unit)
+        }
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("protected", useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
+        onNodeWithText("protected", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    private fun startNavigation(): KoreNavigation = startKoin {
+        modules(module {
+            single { KoreNavigation() }
+            viewModel { Model(get()) }
+        })
+    }.koin.get()
+
     private suspend fun assertExcludedScreen(driver: KoreDriver, host: String) {
         val screen = driver.screens().getValue("screens").jsonArray.map { it.jsonObject }
             .single { it["host"] == JsonPrimitive(host) }
@@ -292,7 +432,12 @@ class KoreDriverDesktopTest {
     private object Access : KoreGuardKey
     private object PanelGraph : KoreGraph(host = Panel)
     private object OtherGraph : KoreGraph(host = OtherPanel)
-    private data class Open(val fail: Boolean = false, val hidden: Boolean = false) : UiIntent
+    private data class Open(
+        val fail: Boolean = false,
+        val hidden: Boolean = false,
+        val failAfterNavigation: Boolean = false,
+        val back: Boolean = false,
+    ) : UiIntent
     private data object Changed : UiEffect
     @Serializable private data class State(val count: Int = 0) : UiState
 
@@ -305,15 +450,28 @@ class KoreDriverDesktopTest {
                     if (json == """{"value":0}""") throw KoreIntentValidationException(
                         type, listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
                     )
-                    Open(fail = json == """{"fail":true}""", hidden = json == """{"hidden":true}""")
+                    val arguments = Json.parseToJsonElement(json).jsonObject
+                    Open(
+                        fail = arguments["fail"] == JsonPrimitive(true),
+                        hidden = arguments["hidden"] == JsonPrimitive(true),
+                        failAfterNavigation = arguments["failAfterNavigation"] == JsonPrimitive(true),
+                        back = arguments["back"] == JsonPrimitive(true),
+                    )
                 },
                 { it is Open },
             ) { intent ->
                 check(!intent.fail) { "Fallo de la acción de prueba" }
                 setUiState { copy(count = count + 1) }
                 sendUiEffect(Changed)
-                navigatorForAction("Model", "open", setOf(Protected::class, Target::class), emptySet(), currentCoroutineContext())
-                    .navigate(if (intent.hidden) Target else Protected)
+                val navigator = navigatorForAction(
+                    "Model", "open", setOf(Protected::class, Target::class), emptySet(), currentCoroutineContext(),
+                )
+                if (intent.back) {
+                    navigator.back()
+                    awaitCancellation()
+                }
+                navigator.navigate(if (intent.hidden) Target else Protected)
+                check(!intent.failAfterNavigation) { "Fallo después de encolar la navegación" }
             }
         }
     }

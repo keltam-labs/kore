@@ -29,7 +29,7 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCompilerApi::class)
 class KoreScreenProcessorTest {
     @Test
-    fun `registra el driver y el encoder solo con el artefacto y conserva las exclusiones en el spec`() {
+    fun givenScreens_whenCompiledWithDriver_thenRegistersDriverAndEncoderAndKeepsExclusions() {
         val fixture = source("demo", """
             @Serializable data class EstadoVisible(val count: Int = 0) : UiState
             @Serializable sealed interface IntentVisible : UiIntent {
@@ -64,13 +64,31 @@ class KoreScreenProcessorTest {
         val changed = with.generatedFiles().filter { (name, code) -> without.generatedFiles()[name] != code }
         val module = "KoreModule_driverfixture.kt"
         assertEquals(setOf(module, "KoreModules.kt"), changed.keys)
-        assertContains(without.generatedFiles().getValue(module), "single { KoreNavigation() }")
+        assertFalse("KoreNavigation" in without.generatedFiles().getValue(module))
+        assertContains(changed.getValue(module), "single { KoreNavigation() }")
         assertFalse(without.generatedFiles().values.any { "KoreDriver" in it || "bindDriverState" in it })
         assertContains(changed.getValue(module), "it.bindDriverState { state -> Json.encodeToString(state) }")
         assertContains(changed.getValue(module), "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }")
         assertContains(changed.getValue("KoreModules.kt"), "KoreModule_driverfixture.module")
         val spec = with.generatedFiles().getValue("KoreSpec_driverfixture.kt")
         assertEquals(2, Regex("""driver[^a-zA-Z]+false""").findAll(spec).count())
+    }
+
+    @Test
+    fun givenExternalViewModelWithoutDriver_whenCompilingScreen_thenWarnsAboutStatePublishing() {
+        val models = module("models", source("models", """
+            @Serializable data class EstadoExterno(val count: Int = 0) : UiState
+            sealed interface IntentExterno : UiIntent
+            @KoreModel class Externo(handle: SavedStateHandle) :
+                KoreViewModel<EstadoExterno, IntentExterno, UiEffect>(handle, { EstadoExterno() })
+        """))
+        val screens = module("screens", source("screens", """
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
+            @Composable fun inicio(model: models.Externo) {}
+        """), classpath = listOf(models.outputDirectory, File(System.getProperty("kore.driver.fixture"))))
+
+        assertEquals(ExitCode.OK, screens.exitCode, screens.messages)
+        assertContains(screens.messages, "Ese módulo necesita kore-driver para publicar el estado.")
     }
 
     @Test

@@ -284,13 +284,17 @@ internal class KoreProcessor(
 
         val stateEncoders = if (driverAvailable) {
             val modelsByName = viewModels.associateBy { it.spec.viewModel.canonicalName }
-            val externalStates = mutableMapOf<KSClassDeclaration, Boolean>()
             screens.filter { it.driver }.forEach { screen ->
                 val model = screen.viewModel.declaration.expandedDeclaration() as? KSClassDeclaration
                     ?: return@forEach
-                val serializable = modelsByName[model.qualifiedName?.asString()]?.serializableState
-                    ?: externalStates.getOrPut(model) { ViewModelResolver.hasSerializableState(model) }
-                if (!serializable) {
+                val local = modelsByName[model.qualifiedName?.asString()]
+                if (local == null && model.containingFile == null) {
+                    logger.warn(
+                        "[Kore] El ViewModel de la pantalla está en otro módulo. Ese módulo necesita kore-driver para publicar el estado.",
+                        screen.function,
+                    )
+                }
+                if (!(local?.serializableState ?: ViewModelResolver.hasSerializableState(model))) {
                     logger.warn("[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.", screen.function)
                 }
             }

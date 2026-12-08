@@ -91,9 +91,10 @@ internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): J
         }
         "kore_navigate" -> navigate(type, json).toDriverJson(this)
         "kore_back" -> back(host(hostName)).toDriverJson(this)
-        "kore_history" -> JsonArray(history().value.map { event ->
+        "kore_history" -> JsonArray(history().value.mapNotNull { event ->
+            val host = driverName(event.host) ?: return@mapNotNull null
             buildJsonObject {
-                put("host", driverName(event.host))
+                put("host", host)
                 put("from", event.from?.toDriverJson() ?: JsonNull)
                 put("to", event.to.toDriverJson())
                 put("cause", event.cause.name)
@@ -124,6 +125,9 @@ private fun Throwable.details(): JsonObject = buildJsonObject {
 
 private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): JsonObject {
     val orders = navigation.map { order ->
+        if (order.status == KoreOrderStatus.TimedOut) {
+            return@map buildJsonObject { put("status", "timed_out") }
+        }
         val command = order.command
         val route = when (command) {
             is NavCommand.Navigate -> command.route
@@ -136,7 +140,7 @@ private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): J
                 put("action", command.action)
                 put("kind", command::class.simpleName.orEmpty())
             }
-            put("status", if (order.status == KoreOrderStatus.TimedOut) "timed_out" else order.status.name.lowercase())
+            put("status", order.status.name.lowercase())
             route?.let { put("route", driver.describeRoute(it)) }
             order.error?.let { put("error", it.details()) }
         }

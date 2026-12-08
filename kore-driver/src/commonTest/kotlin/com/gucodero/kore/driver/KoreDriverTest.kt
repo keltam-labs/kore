@@ -36,7 +36,7 @@ class KoreDriverTest {
     }
 
     @Test
-    fun herramientasPublicanEsquemasYResultadosJson() = runTest {
+    fun givenDriverSpec_whenToolsAreQueried_thenPublishesSchemasAndJsonResults() = runTest {
         val driver = KoreDriver(KoreNavigation(), driverSpec)
         val tools = driver.tools()
         assertEquals(
@@ -65,7 +65,7 @@ class KoreDriverTest {
     }
 
     @Test
-    fun exclusionesYPermisosSeAplicanTambienEnLlamadasDirectas() = runTest {
+    fun givenDriverExclusionsAndPolicy_whenCallingToolsOrDriver_thenEnforcesBoth() = runTest {
         var allowNavigation = true
         val driver = KoreDriver(KoreNavigation(), driverSpec) {
             when (it) {
@@ -93,14 +93,14 @@ class KoreDriverTest {
     }
 
     @Test
-    fun elCodigoDelPlazoIndicaSiEsSeguroReintentar() = runTest {
+    fun givenDispatchDeadline_whenItExpires_thenCodeIndicatesWhetherRetryIsSafe() = runTest {
         val driver = KoreDriver(KoreNavigation(), driverSpec)
         assertEquals("timeout_not_started", driver.dispatch("open", "{}", timeout = Duration.ZERO).error?.driverCode())
         assertEquals("timeout_running", KoreDispatchTimeoutException(Duration.ZERO, started = true).driverCode())
     }
 
     @Test
-    fun erroresDeHerramientasTienenUnCodigoEstable() = runTest {
+    fun givenDriverTools_whenCalledWithInvalidRequests_thenReturnStableErrorCodes() = runTest {
         val driver = KoreDriver(KoreNavigation(), driverSpec)
         assertEquals("unknown_tool", errorCode(driver.call("kore_find")))
         assertEquals("invalid_arguments", errorCode(driver.call("kore_back", "{")))

@@ -460,25 +460,39 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
                         snapshot(error)
                     }
                     withDispatchCapture(null) {
-                        if (!result.complete(completed)) completed.error?.let { throw it }
+                        if (!result.complete(completed)) {
+                            completed.error?.takeUnless { it is BeforeActionFailure }?.let { throw it }
+                        }
                     }
                 }
             }
-            result.await().also { received = true }
+            val completed = result.await()
+            received = true
+            val validation = completed.error as? BeforeActionFailure
+            if (validation == null) completed else completed.copy(error = validation.failure)
         } finally {
             deadline?.cancel()
             claimed.compareAndSet(expect = false, update = true)
             result.cancel()
             // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
             if (!received && result.isCompleted && !result.isCancelled) {
-                result.getCompleted().error?.takeUnless { it is KoreDispatchTimeoutException }?.let(UncaughtIntentErrors::report)
+                result.getCompleted().error
+                    ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
+                    ?.let(UncaughtIntentErrors::report)
             }
         }
     }
 
+    private class BeforeActionFailure(val failure: Throwable) : RuntimeException(failure)
+
     private suspend fun decodeIntent(type: String, json: String, beforeAction: suspend () -> Unit = {}): I {
         val decoder = awaitIntentBinding().decoder
-        beforeAction()
+        try {
+            beforeAction()
+        } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            throw BeforeActionFailure(error)
+        }
         if (decoder == null) throw KoreIntentDecodingException(type, "El ViewModel no tiene decodificador de intents")
         return try {
             decoder.decode(type, json)

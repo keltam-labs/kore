@@ -114,23 +114,21 @@ public fun KoreNavigationScope(
 ): Unit {
     val compact = rememberUpdatedState(LocalKoreCompact.current)
     val scope = rememberCoroutineScope()
-    val access = navigation ?: if (LocalKoreHostRouter.current == null) {
-        KoinPlatform.getKoinOrNull()?.getOrNull<KoreNavigation>()
-    } else null
-    val router = remember(registry, scope, access, navigation) {
+    val outer = LocalKoreHostRouter.current == null
+    val shared = KoinPlatform.getKoinOrNull()?.getOrNull<KoreNavigation>()
+    check(navigation == null || shared == null || navigation === shared) {
+        "[Kore] Pasa koinInject<KoreNavigation>() o llama a KoreNavigationScope sin el parámetro navigation."
+    }
+    val access = navigation ?: shared.takeIf { outer }
+    val router = remember(registry, scope) {
         KoreHostRouter(registry, scope) { compact.value }
     }
-    DisposableEffect(router, access) {
-        if (navigation != null) {
-            check(navigation.router == null) { "KoreNavigation ya está conectado a un ámbito" }
+    DisposableEffect(router, access, outer) {
+        if (!outer || access !== shared) {
+            check(access?.router == null) { "[Kore] KoreNavigation ya está conectado a un ámbito" }
         }
-        val connected = access?.takeIf { it.router == null }
-        connected?.router = router
-        router.history = connected?.historyBuffer
-        onDispose {
-            connected?.router = null
-            router.history = null
-        }
+        val detach = access?.attach(router)
+        onDispose { detach?.invoke() }
     }
     ProvideKoreHostRouter(router, content)
 }

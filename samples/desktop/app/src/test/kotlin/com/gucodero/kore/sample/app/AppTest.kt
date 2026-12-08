@@ -152,7 +152,7 @@ class AppTest {
     }
 
     @Test
-    fun `consulta y opera Notas desde KoreDriver`() = runComposeUiTest {
+    fun givenNotesScreen_whenQueriedAndOperatedThroughDriver_thenExposesIntentsAndAddsNote() = runComposeUiTest {
         startApp()
         setContent { App() }
         awaitText("Comprar pan")

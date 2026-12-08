@@ -72,10 +72,10 @@ El módulo de Koin tiene, en este orden:
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo. Con `kore-driver` en el classpath del módulo, KSP agrega un encoder JSON
   para los ViewModels con `UiState` anotado con `@Serializable`.
-- **La navegación de la app**, si está presente `kore-navigation`, registra los destinos y un singleton
-  `KoreNavigation` que usa el ámbito exterior de la UI.
+- **La navegación de la app**, si está presente `kore-navigation`, registra los destinos.
 - **El driver**, si la app también tiene `kore-driver`, queda en el módulo de la app que carga `koreModules`.
-  Koin construye `KoreDriver` con el acceso compartido, `koreSpec` y el `KoreDriverPolicy` opcional.
+  KSP registra el singleton `KoreNavigation` que usa el ámbito exterior de la UI. Koin construye
+  `KoreDriver` con ese acceso compartido, `koreSpec` y el `KoreDriverPolicy` opcional.
 
 Las instancias de Ktorfit se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
 el nombre calificado de la interfaz, la clase o la función que genera el registro.

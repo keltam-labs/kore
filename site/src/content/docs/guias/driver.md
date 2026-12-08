@@ -12,7 +12,8 @@ implementation("com.gucodero.kore:kore-driver:0.7.0")
 La dependencia basta para activar la integración. `startKore()` carga el registro generado y el
 `KoreNavHost` exterior se conecta al mismo `KoreNavigation` que usa el driver. También puedes agrupar
 hosts hermanos en `KoreNavigationScope { … }`. Si otra ventana monta un ámbito mientras ese acceso
-está ocupado, conserva un router propio. Obtén `KoreDriver` de Koin.
+está ocupado, conserva un router propio. Al cerrar la ventana que usa el acceso compartido,
+la primera que siga esperando lo toma. Obtén `KoreDriver` de Koin.
 
 ## Consultar y despachar
 
@@ -41,7 +42,8 @@ El plazo incluye la espera en la cola de intents y en el router.
 - `timeout_running` significa que el intent ya había empezado. Evita reintentar. Si la acción falla después
   del plazo, el error llega a `UncaughtIntentErrors`.
 - Una orden de navegación cuyo desenlace aún se desconoce aparece como `timed_out`. Conserva su turno
-  en el router.
+  en el router. En JSON solo lleva el campo `status`.
+
 `navigate(type, json)` y `back(host)` pasan por los guards. En Kotlin, su resultado contiene el desenlace en `outcome` cuando el destino
 es visible. `history()` entrega un flujo con las navegaciones visibles y `spec()` devuelve el contrato
 estático de la app.
@@ -62,7 +64,7 @@ en texto y devuelve JSON. Los fallos llevan `error.code` y `error.message`.
 
 En las herramientas, `json` es el objeto de argumentos y `host` es el identificador calificado que
 devuelve `screens()`. La clave usa su nombre calificado o el que genera KSP para su grafo.
-También puedes declarar un `serialName` único en la clave. Para `kore_dispatch`, toma el valor obligatorio de
+También puedes declarar un `serialName` único en la clave. `screens()` omite los hosts sin nombre. Para `kore_dispatch`, toma el valor obligatorio de
 `screen` y elige el `type` entre los intents que `kore_screen` devuelve para ese mismo host. El esquema de la
 herramienta se mantiene al cambiar de pantalla y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
 
@@ -83,5 +85,5 @@ Una pantalla excluida oculta su ruta, argumentos, estado e intents. El driver re
 directamente a ella o despachar sus intents. Una acción permitida, un redirect de guard o Atrás pueden
 llegar a esa pantalla por decisión de la app. `screens()` muestra ese host como
 `{"host": …, "excluded": true}`. El despacho conserva el desenlace de cada orden y omite la ruta y
-el estado excluidos. `navigate` y `back` indican `excluded` cuando el destino final está excluido.
+el estado excluidos, pero conserva los efectos y el error de la acción. `navigate` y `back` indican `excluded` cuando el destino final está excluido.
 El acceso al spec y al historial tiene permisos propios.

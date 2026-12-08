@@ -38,11 +38,25 @@ internal fun KoreGraph.hostFor(compact: Boolean): KoreHostKey = if (compact) com
 
 /** Acceso al router de una ventana desde código que no participa en la composición. */
 public class KoreNavigation {
-    internal var router: KoreHostRouter? = null
-    internal val historyBuffer = MutableStateFlow<List<KoreNavigationEvent>>(emptyList())
+    private val mountedRouters = mutableListOf<KoreHostRouter>()
+    internal val router: KoreHostRouter? get() = mountedRouters.firstOrNull()
+    private val historyBuffer = MutableStateFlow<List<KoreNavigationEvent>>(emptyList())
 
     /** Últimas 50 navegaciones efectivas del ámbito, con la más reciente al final. */
     public val history: StateFlow<List<KoreNavigationEvent>> = historyBuffer.asStateFlow()
+
+    internal fun attach(router: KoreHostRouter): () -> Unit {
+        mountedRouters.add(router)
+        if (this.router === router) router.history = historyBuffer
+        return {
+            val wasOwner = this.router === router
+            mountedRouters.remove(router)
+            if (wasOwner) {
+                router.history = null
+                this.router?.history = historyBuffer
+            }
+        }
+    }
 
     /** Lee en el hilo de UI la entrada activa del [host], o devuelve null si no está disponible. */
     @KoreInternalApi
