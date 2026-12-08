@@ -88,8 +88,7 @@ class KoreAgentTest {
             listOf(
                 user("Hola"),
                 LlmMessage(LlmRole.Assistant, listOf(first)),
-                LlmMessage(LlmRole.User, listOf(LlmBlock.ToolResult(first.id, "{}", false))),
-                user("Sigue"),
+                LlmMessage(LlmRole.User, listOf(LlmBlock.ToolResult(first.id, "{}", false), LlmBlock.Text("Sigue"))),
             ),
             llm.requests.last().messages,
         )
@@ -115,10 +114,39 @@ class KoreAgentTest {
     }
 
     @Test
-    fun givenPendingSecondCall_whenCancelled_thenNextTurnHasNoOrphanedCall() = runTest {
-        val llm = FakeLlm(final, LlmResponse(listOf(first, second), LlmStopReason.ToolUse), final)
+    fun givenProviderFailsAfterToolBatch_whenUserSendsAgain_thenRetainsToolResult() = runTest {
+        val requests = mutableListOf<LlmRequest>()
+        val llm = LlmClient { request ->
+            requests += request
+            when (requests.size) {
+                1 -> LlmResponse(listOf(first), LlmStopReason.ToolUse)
+                2 -> error("Proveedor no disponible")
+                else -> final
+            }
+        }
+        val permissions = mutableListOf<String>()
+        val agent = KoreAgent(driver, llm, "", beforeCall = { permissions += it.id; true })
+
+        agent.send("Hola")
+        assertEquals(KoreAgentMessage.Error("Proveedor no disponible"), agent.messages.value.last())
+        agent.send("Sigue")
+
+        val result = LlmBlock.ToolResult(first.id, "{}", false)
+        val expected = listOf(user("Hola"), LlmMessage(LlmRole.Assistant, listOf(first)))
+        assertEquals(expected + LlmMessage(LlmRole.User, listOf(result)), requests[1].messages)
+        assertEquals(expected + LlmMessage(LlmRole.User, listOf(result, LlmBlock.Text("Sigue"))), requests[2].messages)
+        assertEquals(listOf(first.id), permissions)
+    }
+
+    @Test
+    fun givenPendingSecondCall_whenCancelled_thenNextTurnKeepsAllToolResults() = runTest {
+        val third = first.copy(id = "tercera")
+        val calls = listOf(first, second, third)
+        val llm = FakeLlm(final, LlmResponse(calls, LlmStopReason.ToolUse), final)
         val entered = CompletableDeferred<Unit>()
+        val permissions = mutableListOf<String>()
         val agent = KoreAgent(driver, llm, "", beforeCall = {
+            permissions += it.id
             if (it.id == second.id) {
                 entered.complete(Unit)
                 awaitCancellation()
@@ -136,10 +164,23 @@ class KoreAgentTest {
         assertEquals(KoreAgentToolStatus.Cancelled, agent.messages.value.filterIsInstance<KoreAgentMessage.ToolCall>().last().status)
         agent.send("Después")
 
+        val results = listOf(
+            LlmBlock.ToolResult(first.id, "{}", false),
+            LlmBlock.ToolResult(second.id, "Cancelado antes de ejecutar", true),
+            LlmBlock.ToolResult(third.id, "Cancelado antes de ejecutar", true),
+        )
         assertEquals(
-            listOf(user("Antes"), LlmMessage(LlmRole.Assistant, final.content), user("Después")),
+            listOf(
+                user("Antes"),
+                LlmMessage(LlmRole.Assistant, final.content),
+                user("Cancelar"),
+                LlmMessage(LlmRole.Assistant, calls),
+                LlmMessage(LlmRole.User, results + LlmBlock.Text("Después")),
+            ),
             llm.requests.last().messages,
         )
+        assertEquals(3, llm.requests.size)
+        assertEquals(listOf(first.id, second.id), permissions)
     }
 
     private suspend fun assertStopsBeforeCalling(reason: LlmStopReason, errorText: String) {

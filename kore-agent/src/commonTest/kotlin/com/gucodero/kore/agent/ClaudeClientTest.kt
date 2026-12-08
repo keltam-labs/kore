@@ -97,24 +97,29 @@ class ClaudeClientTest {
     }
 
     @Test
-    fun givenRetryAfterOn429And529_whenCompleted_thenWaitsAndRefreshesHeaders() = runTest {
-        val times = mutableListOf<Long>()
+    fun givenIdentityChangesAfter429_whenRetried_thenKeepsOriginalHeaders() = runTest {
+        val sessionHeaders = mutableMapOf(HttpHeaders.Authorization to "Bearer original")
+        var headerCalls = 0
         var calls = 0
         HttpClient(MockEngine { http ->
-            assertEquals((calls + 1).toString(), http.headers["X-Intento"])
+            assertEquals("Bearer original", http.headers[HttpHeaders.Authorization])
             when (++calls) {
-                1 -> respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "2"))
+                1 -> {
+                    sessionHeaders[HttpHeaders.Authorization] = "Bearer nueva"
+                    respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "2"))
+                }
                 2 -> respond("{}", HttpStatusCode(529, "Overloaded"), headersOf(HttpHeaders.RetryAfter, "3"))
                 else -> respond("""{"content":[],"stop_reason":"end_turn"}""")
             }
         }).use { http ->
             ClaudeClient(headers = {
-                times += currentTime
-                mapOf("X-Intento" to times.size.toString())
+                headerCalls++
+                sessionHeaders
             }, httpClient = http).complete(request)
         }
-        assertEquals(listOf(0L, 2_000L, 5_000L), times)
+        assertEquals(1, headerCalls)
         assertEquals(3, calls)
+        assertEquals(5_000L, currentTime)
     }
 
     @Test

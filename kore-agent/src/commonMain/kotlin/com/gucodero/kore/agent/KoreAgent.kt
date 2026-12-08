@@ -90,7 +90,8 @@ public class KoreAgent(
     }
 
     /**
-     * Solicita la cancelación del turno activo. El historial conserva los turnos confirmados.
+     * Solicita la cancelación del turno activo. El historial conserva las tandas de herramientas
+     * y sus resultados, con un error para cada llamada pendiente de la tanda interrumpida.
      * Las acciones ya realizadas en la app conservan su efecto.
      */
     public fun cancel() {
@@ -98,9 +99,15 @@ public class KoreAgent(
     }
 
     private suspend fun runTurn(text: String) {
-        // El turno se prepara aparte del historial confirmado. Así se puede retirar incluso si
-        // la cancelación llega entre dos llamadas o mientras el proveedor tiene el turno pausado.
-        val turn = (history + LlmMessage(LlmRole.User, listOf(LlmBlock.Text(text)))).toMutableList()
+        val turn = history.toMutableList()
+        val textBlock = LlmBlock.Text(text)
+        val last = turn.lastOrNull()
+        if (last?.role == LlmRole.User && last.content.any { it is LlmBlock.ToolResult }) {
+            // Los resultados deben quedar al principio del mensaje de usuario.
+            turn[turn.lastIndex] = last.copy(content = last.content + textBlock)
+        } else {
+            turn += LlmMessage(LlmRole.User, listOf(textBlock))
+        }
         repeat(maxSteps) {
             ensureTurnActive()
             val response = llm.complete(LlmRequest(system, turn.toList(), driver.tools()))
@@ -122,8 +129,29 @@ public class KoreAgent(
             if (response.stopReason == LlmStopReason.PauseTurn) return@repeat
 
             if (calls.isNotEmpty()) {
-                val results = calls.map { execute(it) }
-                turn += LlmMessage(LlmRole.User, results)
+                val results = mutableListOf<LlmBlock.ToolResult>()
+                val failure = try {
+                    for (call in calls) results += execute(call)
+                    null
+                } catch (error: Exception) {
+                    val cancelled = error is CancellationException
+                    val interrupted = visibleMessages.value.lastOrNull() as? KoreAgentMessage.ToolCall
+                    for (call in calls.drop(results.size)) {
+                        val message = when {
+                            !cancelled -> "Tanda interrumpida por un error"
+                            interrupted?.status == KoreAgentToolStatus.Running && interrupted.call.id == call.id ->
+                                "Cancelado durante la ejecución"
+                            else -> "Cancelado antes de ejecutar"
+                        }
+                        val result = LlmBlock.ToolResult(call.id, message, true)
+                        results += result
+                        publish(KoreAgentMessage.ToolResult(result))
+                    }
+                    error
+                }
+                turn += LlmMessage(LlmRole.User, results.toList())
+                history = turn.toList()
+                if (failure != null) throw failure
             }
             when (response.stopReason) {
                 LlmStopReason.EndTurn -> {
@@ -144,8 +172,6 @@ public class KoreAgent(
             }
         }
         ensureTurnActive()
-        // El último mensaje de usuario contiene los resultados de un lote completo.
-        if (turn.last().role == LlmRole.User) history = turn.toList()
         publish(KoreAgentMessage.Error("El agente alcanzó el límite de pasos ($maxSteps)"))
     }
 

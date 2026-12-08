@@ -33,7 +33,7 @@ public class ClaudeApiException(
  * Cliente HTTP de la API de mensajes de Claude.
  *
  * @param baseUrl URL base de la API o del backend de la app.
- * @param headers cabeceras de la app, calculadas antes de cada petición HTTP.
+ * @param headers cabeceras de la app, resueltas una vez por llamada a [complete] y reutilizadas en sus reintentos.
  * @param apiKey clave directa solo para desarrollo. En producción, el backend conserva la clave
  * y la app se autentica ante él con [headers].
  * @param model modelo que atiende la conversación.
@@ -58,9 +58,9 @@ public class ClaudeClient(
     /** Envía la conversación y devuelve la respuesta. Reintenta hasta dos veces los errores transitorios. */
     override suspend fun complete(request: LlmRequest): LlmResponse {
         val payload = payload(request).toString()
+        val extraHeaders = headers().toMap()
         var retries = 0
         while (true) {
-            val extraHeaders = headers()
             val response = client.post("${baseUrl.trimEnd('/')}/v1/messages") {
                 expectSuccess = false
                 contentType(ContentType.Application.Json)

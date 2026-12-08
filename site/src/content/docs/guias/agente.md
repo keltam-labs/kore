@@ -32,8 +32,9 @@ val agent = KoreAgent(
 ```
 
 En producción, el backend recibe `POST /llm/v1/messages`, autentica a la app y llama a Claude con
-la clave que guarda en el servidor. `headers` puede suspender y se evalúa en cada petición, incluidos
-los reintentos. En desarrollo puedes usar `ClaudeClient(apiKey = claveDelEntorno)` con la API directa.
+la clave que guarda en el servidor. `headers` puede suspender y se evalúa una vez por llamada a
+`complete`. Los reintentos reutilizan esas cabeceras.
+En desarrollo puedes usar `ClaudeClient(apiKey = claveDelEntorno)` con la API directa.
 Cierra el cliente con `client.close()` al terminar la sesión.
 
 - `agent.send(texto)` suspende hasta terminar el turno. Un segundo envío simultáneo falla con
@@ -43,8 +44,12 @@ Cierra el cliente con `client.close()` al terminar la sesión.
 - `beforeCall` puede suspender para pedir confirmación. Si devuelve `false`, el modelo recibe un
   resultado de error para esa llamada. Las restricciones del driver siguen aplicándose.
 - `maxSteps` limita las respuestas del modelo por turno, incluidas las pausas.
-- `agent.cancel()` cancela el turno activo y retira su historial del contexto del modelo.
-  Las acciones ya realizadas conservan su efecto y el progreso del turno queda en `messages`.
+- El historial conserva cada tanda de herramientas con sus resultados antes de volver a pedir una
+  respuesta al modelo. Si esa petición falla, el siguiente `send` añade el texto al mensaje que
+  contiene los últimos resultados.
+- `agent.cancel()` cancela el turno activo. Si interrumpe una tanda, el historial conserva los
+  resultados disponibles y registra un error por cada llamada que quedó sin resultado. Las
+  acciones ya realizadas conservan su efecto y el progreso del turno queda en `messages`.
 
 Para conectar otro proveedor, implementa `LlmClient.complete(request: LlmRequest): LlmResponse`.
 Traduce los roles, el contenido y las herramientas del request y devuelve los bloques del asistente
