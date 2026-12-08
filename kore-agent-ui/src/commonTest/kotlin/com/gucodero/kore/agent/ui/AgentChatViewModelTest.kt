@@ -380,6 +380,82 @@ class AgentChatViewModelTest {
     }
 
     @Test
+    fun givenConfirmedPrefixAndPartial_whenFinalTimesOut_thenStartsNoTurn(): TestResult =
+        assertIncompleteVoiceContinuationIsDiscarded { speech, clock ->
+            speech.emit(SpeechEvent.Transcribing)
+            clock.runCurrent()
+            clock.advanceTimeBy(5_000)
+        }
+
+    @Test
+    fun givenConfirmedPrefixAndPartial_whenNoSpeechArrives_thenStartsNoTurn(): TestResult =
+        assertIncompleteVoiceContinuationIsDiscarded { speech, _ ->
+            speech.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        }
+
+    @Test
+    fun givenConfirmedPrefixAndPartial_whenSessionClosesWithoutFinal_thenStartsNoTurn(): TestResult =
+        assertIncompleteVoiceContinuationIsDiscarded { speech, _ ->
+            speech.end()
+        }
+
+    @Test
+    fun givenConfirmedPrefix_whenReopenedSessionHearsSilence_thenSendsOnce(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        val llm = ScriptedClient(reply("Respuesta"))
+        return withChat(llm, speech = speech) { clock ->
+            reopenVoiceWithConfirmedPrefix(speech, clock)
+
+            clock.advanceTimeBy(5_001)
+            clock.runCurrent()
+
+            assertEquals(1, llm.requests.size)
+            assertEquals(listOf(AgentChatItem.User("Crea un contacto"), AgentChatItem.Assistant("Respuesta")), uiState.items)
+            assertNull(uiState.voice.error)
+        }
+    }
+
+    private fun assertIncompleteVoiceContinuationIsDiscarded(
+        finish: (FakeSpeechRecognizer, TestScope) -> Unit,
+    ): TestResult {
+        val speech = FakeSpeechRecognizer()
+        val llm = ScriptedClient(reply("Respuesta"))
+        return withChat(llm, speech = speech) { clock ->
+            reopenVoiceWithConfirmedPrefix(speech, clock)
+            speech.emit(SpeechEvent.Partial("para mi empresa"))
+            clock.runCurrent()
+            assertEquals("Crea un contacto para mi empresa", uiState.voice.partial)
+
+            finish(speech, clock)
+            clock.runCurrent()
+
+            assertEquals(SpeechError.NoSpeech, uiState.voice.error)
+            clock.advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+            clock.runCurrent()
+            assertEquals(3, speech.listenCount)
+            assertEquals("", uiState.voice.partial)
+            assertTrue(uiState.items.isEmpty())
+            assertFalse(uiState.running)
+            assertTrue(llm.requests.isEmpty())
+        }
+    }
+
+    private suspend fun AgentChatViewModel.reopenVoiceWithConfirmedPrefix(speech: FakeSpeechRecognizer, clock: TestScope) {
+        execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+        clock.runCurrent()
+        speech.emit(SpeechEvent.Listening)
+        speech.emit(SpeechEvent.Partial("Crea un contacto"))
+        speech.emit(SpeechEvent.Final("Crea un contacto"))
+        clock.runCurrent()
+        clock.advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds)
+        clock.runCurrent()
+        assertEquals(2, speech.listenCount)
+        speech.emit(SpeechEvent.Listening)
+        clock.runCurrent()
+        assertEquals("Crea un contacto", uiState.voice.partial)
+    }
+
+    @Test
     fun givenEitherVoiceMode_whenSwitchingOrStopping_thenOnlyTheCurrentModeListens(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(ScriptedClient(), speech = speech) {

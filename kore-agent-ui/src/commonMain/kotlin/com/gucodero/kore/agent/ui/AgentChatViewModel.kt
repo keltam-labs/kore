@@ -105,7 +105,9 @@ public class AgentChatViewModel(
                     },
                 ))
             }
-            update.utterance?.let { startTurn(it, fromDraft = false) }
+            if (failure == null) {
+                update.utterance?.let { startTurn(it, fromDraft = false) }
+            }
         })
     }
 
