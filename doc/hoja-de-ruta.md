@@ -4,6 +4,14 @@ Kore genera el despacho MVI y los registros de Koin para ViewModels, casos de us
 y APIs de Ktorfit. Comprueba la forma de las declaraciones al compilar. Descubre los módulos por sus pistas y la
 app los carga con `startKore()`. La [guía](guia.md) recorre estas piezas.
 
+## 0.8.0. Voz y chat del agente
+
+El [plan de la 0.8.0](plan-0.8.0.md) incorpora dos módulos opcionales. `kore-speech` ofrece dictado y
+modo voz con envío al detectar silencio. Usa Whisper local en Android, iOS y Desktop y Web Speech API
+en JS y Wasm. `kore-agent-ui` añade el ViewModel y los componentes para montar el chat como burbuja,
+panel o contenido embebido, con confirmación configurable para acciones que modifican la app. La muestra
+Desktop lo integra sobre Notas.
+
 ## Comprobación de la estructura
 
 El trabajo pendiente es comprobar la dirección de las dependencias entre capas. La presentación podrá usar casos de
