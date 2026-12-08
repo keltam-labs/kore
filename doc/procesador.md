@@ -175,6 +175,11 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | La ruta `<R>` de @KoreScreen debe ser @Serializable | Anotar la ruta y activar la serialización de Kotlin. |
 | La ruta `<R>` de @KoreScreen debe ser una clase concreta sin genéricos o un objeto | Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto. |
 | El grafo de @KoreScreen debe ser un objeto KoreGraph accesible | Declarar un objeto que extienda `KoreGraph`. |
+| Falta deepLink en @KoreScreen. Usa deepLink = "<patrón>" o KoreScreen.NO_LINK | Declarar el patrón sugerido, adaptarlo o excluir la pantalla con `KoreScreen.NO_LINK`. |
+| Patrón deepLink inválido: '<patrón>' | Usar segmentos literales o `{campo}` separados por `/`, sin esquema, host, query ni barra inicial y sin repetir campos. |
+| El campo '<campo>' de deepLink no existe en la ruta | Usar el nombre serial de un campo de la ruta. |
+| El campo obligatorio de deepLink necesita un nombre serial válido como marcador | Usar un nombre serial que se pueda escribir como `{campo}` en el camino. |
+| Faltan campos obligatorios en el camino de deepLink: <campos>. Usa deepLink = "<patrón>" | Agregar cada campo sin valor por defecto al camino como `{campo}`. La query admite los campos con valor por defecto. |
 | @WithTransition solo se admite en destinos de tipo Screen | Aplicar la transición a una pantalla. |
 | @InShell y @NoShell no se pueden usar en la misma pantalla | Elegir una de las dos anotaciones. |
 | @Guarded necesita una clave de guard accesible declarada como objeto | Declarar un objeto accesible que implemente `KoreGuardKey`. |

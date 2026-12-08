@@ -5,7 +5,7 @@ description: 'Consulta el inventario que genera Kore y los esquemas de entrada d
 
 ## Qué describe
 
-`@KoreScreen(description = "…")` describe un destino. `@Action(Intent::class, description = "…")`
+El parámetro `description` de `@KoreScreen` describe un destino. `@Action(Intent::class, description = "…")`
 describe la acción que atiende un intent. Para un ViewModel con varias pantallas descritas, la app
 usa la primera descripción no vacía en orden por nombre calificado de ruta. `@Description("…")`
 documenta variantes y campos de intents, objetos anidados y propiedades del estado.
@@ -20,7 +20,7 @@ repositorios, fuentes de datos, APIs y substates. Consulta el
 
 | Campo en un módulo | Contenido |
 |---|---|
-| `screens` | Destinos con `route.name` (nombre calificado), `route.type` (nombre serial), `graph`, `kind`, `description`, `viewModel` e `inputSchema` para sus argumentos. |
+| `screens` | Destinos con `route.name` (nombre calificado), `route.type` (nombre serial), `graph`, `kind`, `description`, `viewModel` e `inputSchema` para sus argumentos. Si declara un patrón, incluye `deepLink`. |
 | `graphs` | Grafos con `name`, `host`, `guards` y, cuando se declaran, `compactHost`, `shell` y `transition`. |
 | `shells` | Pares de clave (`key`) y composable (`function`). |
 | `guards` | Pares de clave (`key`) e implementación (`implementation`). |

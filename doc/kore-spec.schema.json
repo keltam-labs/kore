@@ -136,6 +136,7 @@
         },
         "graph": { "type": "string" },
         "kind": { "enum": ["Screen", "Dialog", "BottomSheet"] },
+        "deepLink": { "type": "string" },
         "guards": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
         "shell": { "type": ["string", "null"] },
         "transition": { "type": "string" },

@@ -1018,7 +1018,7 @@ import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 
-@KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Muestra las notas y permite agregar una nueva")
+@KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Muestra las notas y permite agregar una nueva", deepLink = "notes/notes")
 @Composable
 fun NotesScreen(viewModel: NotesViewModel) = NotesContent { viewModel }
 

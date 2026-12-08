@@ -5,12 +5,17 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.toRoute
 import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreIntentViolation
-import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
@@ -31,14 +36,19 @@ public class KoreDestination(
     screenGuards: List<KClass<out KoreGuardKey>> = emptyList(),
     internal val readRoute: ((NavBackStackEntry) -> Any)? = null,
     internal val encodeRoute: ((Any) -> JsonObject)? = null,
+    public val deepLink: String? = null,
+    internal val routeDescriptor: SerialDescriptor? = null,
+    internal val encodeLinkArguments: ((Any) -> JsonObject)? = null,
 ) {
     public val guards: List<KClass<out KoreGuardKey>> = (graph.guards.map { it::class } + screenGuards).distinct()
 }
 
-/** Resultado de resolver o abrir una ruta por su nombre serial y sus argumentos JSON. */
+/** Resultado de resolver o abrir una ruta mediante argumentos JSON o una URL. */
 public sealed interface KoreNavigationResult {
     public data class Navigated(public val route: Any) : KoreNavigationResult
     public data object UnknownRoute : KoreNavigationResult
+    /** La URL no coincide con un patrón registrado. */
+    public data object UnknownLink : KoreNavigationResult
     /** Otra orden o el sistema cambiaron el host antes de que se pudiera aplicar esta orden. */
     public data object Cancelled : KoreNavigationResult
     public data class Failed(public val error: Throwable) : KoreNavigationResult
@@ -89,6 +99,11 @@ public class KoreDestinationRegistry(
     public val graphs: List<KoreGraph> = this.destinations.map { it.graph }.distinct()
     private val bySerialName = this.destinations.associateBy { it.serialName }
 
+    private val links = this.destinations.mapNotNull { destination ->
+        destination.deepLink?.let { DeepLinkPattern(destination, it) }
+    }.sortedByDescending { it.specificity }
+    private val linksByType = links.associateBy { it.destination.serialName }
+
     private val byRoute = this.destinations.associateBy { it.route }
 
     internal fun destination(route: KClass<*>): KoreDestination? = byRoute[route]
@@ -102,6 +117,10 @@ public class KoreDestinationRegistry(
         } else null
 
     init {
+        links.groupBy { it.shape }.values.firstOrNull { it.size > 1 }?.let { duplicates ->
+            val names = duplicates.joinToString { "'${it.pattern}' (${it.destination.name})" }
+            throw IllegalArgumentException("Patrones deepLink duplicados: $names")
+        }
         require(guardsByKey.size == guards.size) { "Hay implementaciones de guard duplicadas" }
         graphs.forEach { graph ->
             graph.guards.forEach { key ->
@@ -131,16 +150,70 @@ public class KoreDestinationRegistry(
         }
     }
 
+    /**
+     * Construye una URL si al resolverla se recuperan el mismo destino y argumentos.
+     * Ante varios patrones compatibles, gana el que tiene un literal en el primer
+     * segmento en que difieren un literal y un marcador.
+     */
+    public fun urlFor(route: KoreObservedRoute): String? {
+        val link = linksByType[route.type] ?: return null
+        val query = link.destination.encodeLinkArguments?.let { encode ->
+            val decoded = resolveRoute(route.type, route.arguments.toString()) as? KoreNavigationResult.Navigated
+                ?: return null
+            encode(decoded.route)
+        } ?: route.arguments
+        val url = link.url(route.arguments, query) ?: return null
+        val resolved = resolveLink(url) as? KoreNavigationResult.Navigated ?: return null
+        val destination = destination(resolved.route::class) ?: return null
+        if (destination !== link.destination) return null
+        val observed = try {
+            observedRoute(destination, resolved.route)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            return null
+        }
+        return url.takeIf { observed == route }
+    }
+
+    internal fun resolveLink(url: String): KoreNavigationResult {
+        val address = DeepLinkUrl(url)
+        val link = links.firstOrNull { it.matches(address.path) } ?: return KoreNavigationResult.UnknownLink
+        return decodeArguments {
+            resolveRoute(link.destination.serialName, link.arguments(address).toString())
+        }
+    }
+
+    internal fun browserUrl(route: KoreObservedRoute): String? =
+        if (bySerialName[route.type]?.kind == DestinationKind.Screen) urlFor(route) else null
+
+    internal fun observedRoute(entry: NavBackStackEntry): KoreObservedRoute? {
+        val destination = destination(entry.destination) ?: return null
+        return observedRoute(destination, entry)
+    }
+
+    internal fun observedRoute(destination: KoreDestination, entry: NavBackStackEntry): KoreObservedRoute =
+        observedRoute(destination, destination.readRoute?.invoke(entry) ?: entry.toRoute<Any>(destination.route))
+
+    @OptIn(ExperimentalSerializationApi::class)
+    internal fun observedRoute(destination: KoreDestination, route: Any): KoreObservedRoute {
+        val arguments = destination.encodeRoute?.invoke(route)
+            ?: Json.encodeToJsonElement(serializer(destination.route, emptyList(), false), route) as JsonObject
+        return KoreObservedRoute(destination.serialName, arguments)
+    }
+
     /** Decodifica los argumentos de [type]. La orden de navegación se aplica por separado. */
     public fun resolveRoute(type: String, json: String): KoreNavigationResult {
         val destination = bySerialName[type] ?: return KoreNavigationResult.UnknownRoute
-        return try {
-            destination.decode(json)
+        return decodeArguments { destination.decode(json) }
+    }
+
+    private inline fun decodeArguments(decode: () -> KoreNavigationResult): KoreNavigationResult =
+        try {
+            decode()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             KoreNavigationResult.InvalidArguments(
                 listOf(KoreIntentViolation("", "json", error.message ?: "Argumentos inválidos")),
             )
         }
-    }
 }

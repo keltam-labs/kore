@@ -39,7 +39,7 @@ import com.gucodero.kore.compose.execUiIntent
 import com.gucodero.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.HistorialRoute
 
-@KoreScreen(route = HistorialRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Actualiza la pantalla Historial")
+@KoreScreen(route = HistorialRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Actualiza la pantalla Historial", deepLink = "notes/historial")
 @Composable
 fun HistorialScreen(viewModel: HistorialViewModel) = HistorialContent { viewModel }
 

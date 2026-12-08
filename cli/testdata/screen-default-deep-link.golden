@@ -1,0 +1,113 @@
+Creados: 5
+Modificados: 0
+=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailContract.kt ===
+package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+
+import com.gucodero.kore.UiEffect
+import com.gucodero.kore.UiIntent
+import com.gucodero.kore.UiState
+import kotlinx.serialization.Serializable
+
+data class NoteDetailUiState(val count: Int = 0) : UiState
+
+@Serializable
+sealed interface NoteDetailUiIntent : UiIntent {
+    @Serializable
+    data object Increment : NoteDetailUiIntent
+}
+
+sealed interface NoteDetailUiEffect : UiEffect
+=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailScreen.kt ===
+package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.gucodero.kore.KoreScreen
+import com.gucodero.kore.compose.ScreenPreview
+import com.gucodero.kore.compose.Stateful
+import com.gucodero.kore.compose.execUiIntent
+import com.gucodero.kore.compose.uiState
+import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
+
+@KoreScreen(route = NoteDetailRoute::class, graph = com.gucodero.kore.navigation.Main::class, description = "Actualiza la pantalla NoteDetail", deepLink = "mi-perfil/note-detail")
+@Composable
+fun NoteDetailScreen(viewModel: NoteDetailViewModel) = NoteDetailContent { viewModel }
+
+@Composable
+private fun NoteDetailContent(viewModel: @Composable () -> NoteDetailViewModel) = Stateful(handlerFactory = viewModel) {
+    val state by uiState()
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Contador: ${state.count}")
+        Button(onClick = { execUiIntent(NoteDetailUiIntent.Increment) }) { Text("Incrementar") }
+    }
+}
+
+@Preview
+@Composable
+private fun NoteDetailPreview() {
+    MaterialTheme {
+        ScreenPreview(NoteDetailUiState()) {
+            NoteDetailContent { error("La preview usa sus propios handlers") }
+        }
+    }
+}
+=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailViewModel.kt ===
+package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.Action
+import com.gucodero.kore.KoreModel
+import com.gucodero.kore.KoreViewModel
+
+// kore:test viewmodel
+@KoreModel
+class NoteDetailViewModel(
+    savedStateHandle: SavedStateHandle,
+) : KoreViewModel<NoteDetailUiState, NoteDetailUiIntent, NoteDetailUiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { NoteDetailUiState() },
+) {
+    @Action(NoteDetailUiIntent.Increment::class, description = "Incrementa el contador")
+    fun increment() {
+        setUiState { copy(count = count + 1) }
+    }
+}
+=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailViewModelTest.kt ===
+@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+
+package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+
+import androidx.lifecycle.SavedStateHandle
+import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.runKoreTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class NoteDetailViewModelTest {
+    @Test
+    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
+        val vm = NoteDetailViewModel(SavedStateHandle())
+        vm.bindKoreIntents { dispatchNoteDetailViewModelIntent(vm, it) }
+        vm.execUiIntent(NoteDetailUiIntent.Increment)
+        awaitIdle(vm)
+
+        assertEquals(1, vm.uiState.count)
+    }
+}
+=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/NoteDetailRoute.kt ===
+package com.ejemplo.notas.navigation.routes.mi_perfil
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data object NoteDetailRoute

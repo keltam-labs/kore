@@ -5,7 +5,7 @@ description: Declara rutas tipadas, abre destinos desde las acciones y monta el 
 
 ## Declara las rutas
 
-La integración usa Kore 0.6.0. En un proyecto por capas, coloca las rutas en `navigation/routes`. Usa un objeto serializable para
+Los ejemplos con `deepLink` requieren Kore 0.7.0. En un proyecto por capas, coloca las rutas en `navigation/routes`. Usa un objeto serializable para
 una ruta sin argumentos y una clase serializable para una ruta con datos. Activa el plugin de
 serialización de Kotlin en el módulo que declara las rutas. Los módulos que registran pantallas y
 el módulo que reúne los destinos usan `kore-navigation`.
@@ -25,6 +25,7 @@ de la entrada y lo entrega a la pantalla. Pásalo a `Stateful` con `handlerFacto
 
 ```kotlin title="NoteDetailScreen.kt"
 @KoreScreen(
+    deepLink = "notes/{id}",
     route = NoteDetailRoute::class,
     graph = Main::class,
     kind = DestinationKind.Screen,

@@ -45,3 +45,14 @@ test('llms-full conserva código, filas y enlaces de la documentación', async (
 	const cli = full.split('URL: https://gucodero.github.io/kore/referencia/cli/\n\n')[1].split('\n\n---\n\n')[0];
 	assert.doesNotMatch(cli, /\]\(https:\/\/gucodero\.github\.io\/kore\/referencia\/(?:anotaciones|errores)\/\)/);
 });
+
+test('Historial web documenta la URL inicial y cómo abrir enlaces externos', async () => {
+	const full = await readFile(new URL('../dist/llms-full.txt', import.meta.url), 'utf8');
+	const section = full.match(/\nHistorial web\n\n([\s\S]+?)\n\nDeep links\n/)?.[1];
+	assert.ok(section);
+	assert.match(section, /URL inicial/);
+	assert.match(section, /#deep-links/);
+	assert.match(section, /KoreNavigation\.open\(url\)/);
+	assert.match(section, /KoreDeepLinks\.open\(url\)/);
+	assert.doesNotMatch(section, /KoreNavigation\.navigate/);
+});

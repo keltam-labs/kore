@@ -25,7 +25,7 @@ import com.gucodero.kore.compose.uiState
 import com.gucodero.kore.sample.notes.AboutRoute
 import com.gucodero.kore.sample.notes.ServerInfoRoute
 
-@KoreScreen(route = AboutRoute::class, graph = NotesGraph::class, description = "Consulta el estado del servidor y reinicia las notas.")
+@KoreScreen(route = AboutRoute::class, deepLink = "notes/about", graph = NotesGraph::class, description = "Consulta el estado del servidor y reinicia las notas.")
 @Composable
 fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     val state by uiState()
@@ -50,7 +50,7 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
 }
 
 @Guarded(ServerAvailable::class)
-@KoreScreen(route = ServerInfoRoute::class, graph = NotesGraph::class, description = "Explica el servidor del ejemplo de escritorio.")
+@KoreScreen(route = ServerInfoRoute::class, deepLink = "notes/server", graph = NotesGraph::class, description = "Explica el servidor del ejemplo de escritorio.")
 @Composable
 internal fun ServerInfoScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

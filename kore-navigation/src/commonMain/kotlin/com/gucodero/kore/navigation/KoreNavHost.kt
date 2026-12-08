@@ -42,7 +42,9 @@ import com.gucodero.kore.DestinationKind
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreViewModel
 import com.gucodero.kore.compose.OnNavigation
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.mp.KoinPlatform
@@ -83,9 +85,11 @@ public fun KoreViewModel<*, *, *>.NavigateWithKore(): Unit =
 internal val LocalKoreHostRouter: ProvidableCompositionLocal<KoreHostRouter?> =
     staticCompositionLocalOf { null }
 
-internal val LocalKoreBrowserHistoryBinder = staticCompositionLocalOf<suspend (NavController) -> Unit> {
+internal val LocalKoreBrowserHistoryBinder = staticCompositionLocalOf<suspend (NavController, KoreHostRouter) -> Unit> {
     ::bindKoreBrowserHistory
 }
+
+internal val LocalKoreDeepLinkQueue = staticCompositionLocalOf { KoreDeepLinks.queue }
 
 private val LocalKoreBrowserHistoryBound = staticCompositionLocalOf { false }
 
@@ -195,15 +199,21 @@ private fun MountedKoreNavHost(
     val initial = allowed.takeIf { route ->
         router.hostForRoute(route::class) == host && destinations.any { it.route == route::class }
     } ?: start
-    DisposableEffect(router, host, navController) {
-        val unmount = router.mount(host, navController)
+    DisposableEffect(router, host, navController, start, initial, allowed) {
+        val unmount = router.mount(host, navController, start)
         router.approveStart(navController, start, initial, allowed)
         onDispose { unmount() }
     }
     val historyBound = LocalKoreBrowserHistoryBound.current
     if (host == MainHost && !historyBound) {
         val bindHistory = LocalKoreBrowserHistoryBinder.current
-        LaunchedEffect(navController, bindHistory) { bindHistory(navController) }
+        val deepLinks = LocalKoreDeepLinkQueue.current
+        LaunchedEffect(navController, router, bindHistory, deepLinks) {
+            // Lee la URL de arranque antes de que el historial escriba en la barra.
+            launch(start = CoroutineStart.UNDISPATCHED) { deepLinks.deliverInitialTo(router) }
+            launch(start = CoroutineStart.UNDISPATCHED) { bindHistory(navController, router) }
+            deepLinks.deliverTo(router)
+        }
     }
     CompositionLocalProvider(
         LocalMountedHostKeys provides (LocalMountedHostKeys.current + host),

@@ -19,6 +19,7 @@ internal data class ResolvedScreen(
     val kind: String,
     val description: String,
     val payload: IntentPayload,
+    val deepLink: String?,
     val shell: KSClassDeclaration?,
     val noShell: Boolean,
     val transition: KSClassDeclaration?,
@@ -91,6 +92,19 @@ internal object ScreenResolver {
             is KSDeclaration -> value.simpleName.asString()
             else -> value?.toString()?.substringAfterLast('.') ?: "Screen"
         }
+        val payload = IntentPayloadResolver(constraints).resolve(route)
+        val declaredLink = (annotation.argument("deepLink") as? String).orEmpty()
+        val deepLink = declaredLink.takeUnless { it.isEmpty() || it == "!no-link" }
+        if (deepLink != null) {
+            validateDeepLink(deepLink, payload, function, logger)
+        } else if (kind == "Screen" && declaredLink.isEmpty()) {
+            val name = route.simpleName.asString().removeSuffix("Route").ifEmpty { "screen" }.pathName()
+            val feature = route.packageName.asString().substringAfterLast('.').pathName()
+            val suggested = (listOfNotNull(feature.takeIf { it.isNotEmpty() }, name) +
+                payload.root.fields.filter { it.required && linkField.matches(it.name) }.map { "{${it.name}}" })
+                .joinToString("/")
+            logger.error("Falta deepLink en @KoreScreen. Usa deepLink = \"$suggested\" o KoreScreen.NO_LINK", function)
+        }
         val shell = navigationKey(function, "InShell", logger)
         if (kind != "Screen" && function.findAnnotation("$NAVIGATION_PACKAGE.WithTransition") != null) {
             logger.error("@WithTransition solo se admite en destinos de tipo Screen", function)
@@ -115,9 +129,49 @@ internal object ScreenResolver {
         }
         return ResolvedScreen(
             function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
-            (annotation.argument("description") as? String).orEmpty(), IntentPayloadResolver(constraints).resolve(route),
+            (annotation.argument("description") as? String).orEmpty(), payload, deepLink,
             shell, noShell, transition, guards,
         )
+    }
+
+    private val literalSegment = Regex("[a-zA-Z0-9_~-][a-zA-Z0-9._~-]*")
+    private val linkField = Regex("[a-zA-Z0-9_][a-zA-Z0-9_.~-]*")
+
+    private fun String.pathName(): String =
+        replace(Regex("([A-Z])([A-Z][a-z])"), "$1-$2")
+            .replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+    private fun validateDeepLink(
+        pattern: String,
+        payload: IntentPayload,
+        function: KSFunctionDeclaration,
+        logger: TrackingLogger,
+    ) {
+        val fields = mutableSetOf<String>()
+        for (segment in pattern.split('/')) {
+            if (literalSegment.matches(segment)) continue
+            val field = segment.removeSurrounding("{", "}")
+            if (field == segment || !linkField.matches(field) || !fields.add(field)) {
+                logger.error("Patrón deepLink inválido: '$pattern'", function)
+                return
+            }
+            if (payload.root.fields.none { it.name == field }) {
+                logger.error("El campo '$field' de deepLink no existe en la ruta", function)
+            }
+        }
+        val missing = payload.root.fields.filter { it.required && it.name !in fields }.map { it.name }
+        val usable = missing.filter(linkField::matches)
+        if (usable.size != missing.size) {
+            logger.error("El campo obligatorio de deepLink necesita un nombre serial válido como marcador", function)
+        }
+        if (usable.isNotEmpty()) {
+            val suggested = (listOf(pattern) + usable.map { "{$it}" }).joinToString("/")
+            logger.error(
+                "Faltan campos obligatorios en el camino de deepLink: ${usable.joinToString()}. Usa deepLink = \"$suggested\"",
+                function,
+            )
+        }
     }
 
     private fun navigationKey(function: KSFunctionDeclaration, name: String, logger: TrackingLogger): KSClassDeclaration? {

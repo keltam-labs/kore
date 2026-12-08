@@ -8,7 +8,7 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 
 | Fase | Estado |
 |---|---|
-| 1. Runtime | Pendiente |
+| 1. Runtime | Hecha |
 | 2. Deep links | Pendiente |
 | 3. Driver | Pendiente |
 | 4. Agente embebido | Pendiente |
@@ -108,14 +108,17 @@ excluye la pantalla de la resolución. Los diálogos y las hojas están exentos.
 0.6.0 de tipo `Screen` requieren migración para compilar. `kore new screen` genera un patrón con
 feature, nombre y argumentos obligatorios, como `notes/detalle/{id}`. `--deep-link` lo cambia.
 
-Los marcadores del camino corresponden a propiedades de la ruta. Los otros argumentos van en
-la query. KSP valida los campos y la presencia de los obligatorios sin valor por defecto.
-El registro de la app rechaza patrones duplicados al construirse.
+Los marcadores del camino usan los nombres seriales de las propiedades de la ruta. Cada campo
+sin valor por defecto debe aparecer en el camino como `{campo}`. La query admite los campos con
+valor por defecto que no estén en el camino. KSP valida los campos y sugiere un patrón si faltan
+marcadores obligatorios. El registro rechaza patrones duplicados y prioriza el literal en el
+primer segmento donde un patrón tiene un literal y el otro un marcador. `urlFor` publica una URL
+solo si al resolverla se recuperan el destino y los argumentos originales.
 
 `KoreNavigation.open(url)` resuelve el enlace a nombre serial y JSON. Reutiliza
 `KoreDestinationRegistry.resolveRoute(type, json)` y el camino de `navigate(type, json)` para
-validar argumentos y ejecutar guards y redirects. Abre sobre el destino inicial del grafo de
-la pantalla. Un enlace sin coincidencia devuelve `UnknownLink`.
+validar argumentos y ejecutar guards y redirects. Abre sobre el destino inicial del host de la
+pantalla. Si el inicio salió de la pila, vuelve a colocarlo debajo del destino. Un enlace sin coincidencia devuelve `UnknownLink`.
 
 ### Recepción y URL de Web (A10)
 
@@ -132,7 +135,8 @@ se configuran en `kore.json`. `kore init` genera los puntos de entrada de cada p
 La guía incluye los cuatro fragmentos para apps existentes. En Web, las implementaciones JS y Wasm
 de `BrowserHistory.kt` escriben el patrón de la pantalla activa, por ejemplo `/notes/42`, desde el
 `MainHost` más externo. Recargar o compartir abre esa pantalla a través de los guards.
-`NO_LINK`, los diálogos y las hojas conservan la URL de la pantalla inferior.
+`NO_LINK`, los diálogos y las hojas conservan la URL de la pantalla enlazable que siga debajo.
+Si la pila pierde su última pantalla enlazable, la barra vuelve a la raíz `/`.
 
 ### Descripción de ViewModel (A11)
 
@@ -228,7 +232,7 @@ de proyecto usan el spec y el índice en disco.
   que fallen por patrón ausente, campo desconocido o argumento requerido sin cubrir. En `commonTest`
   de navegación, verificar parámetros de camino y query, defaults, duplicados al construir el registro,
   argumentos inválidos y `UnknownLink`. En `desktopTest`, abrir un enlace antes del montaje y verificar
-  el inicio del grafo, la ruta final y un redirect de guard. En `jsTest`, ampliar `BrowserHistoryTest`
+  el inicio del host, la ruta final y un redirect de guard. En `jsTest`, ampliar `BrowserHistoryTest`
   con URL inicial, cambio de URL, Atrás y Adelante, overlays y host externo. Repetir la recarga y la
   navegación por historial en Chrome con JS y Wasm. Validar el spec exportado contra el esquema v2.
 - **Hecho cuando.** Un enlace abre la ruta validada y la URL de Web permite volver a la pantalla

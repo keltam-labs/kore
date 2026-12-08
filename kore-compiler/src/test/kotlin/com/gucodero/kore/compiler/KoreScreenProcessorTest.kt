@@ -42,11 +42,14 @@ class KoreScreenProcessorTest {
     @Test
     fun `publica destinos con grafo predeterminado y explícito`() {
         val result = module("pantallas", source("demo", """
-            @KoreScreen(route = Ruta::class, description = "Descripción de la pantalla")
+            @KoreScreen(route = Ruta::class, description = "Descripción de la pantalla", deepLink = "demo/ruta/{id}")
             @Composable fun inicio(model: Modelo, title: String = "") {}
             @KoreScreen(ZOtra::class, Secundario::class, kind = DestinationKind.Dialog)
             @Composable fun dialogo(model: Modelo) {}
             @Serializable @SerialName("otra") object ZOtra
+            @Serializable object Hoja
+            @KoreScreen(Hoja::class, Secundario::class, kind = DestinationKind.BottomSheet)
+            @Composable fun hoja(model: Modelo) {}
             object Sesion : KoreGuardKey
             object Marco : KoreShellKey
             object Otro {
@@ -75,13 +78,13 @@ class KoreScreenProcessorTest {
             @Serializable object Redundante
             @InShell(Marco::class)
             @WithTransition(Fade::class)
-            @KoreScreen(Redundante::class, Secundario::class)
+            @KoreScreen(Redundante::class, Secundario::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun redundante(model: Modelo) {}
             object Tercero : KoreGraph(shell = Otro.Marco)
             @Serializable object Respaldo
             @NoShell
             @WithTransition(Giro::class)
-            @KoreScreen(Respaldo::class, Tercero::class)
+            @KoreScreen(Respaldo::class, Tercero::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun respaldo(model: SinPantalla) {}
 
             object Consulta {
@@ -106,6 +109,8 @@ class KoreScreenProcessorTest {
             .getValue("modules").jsonArray.single().jsonObject
         val screens = spec.getValue("screens").jsonArray.map { it.jsonObject }
         val dialog = screens.single { it.getValue("kind").jsonPrimitive.content == "Dialog" }
+        val sheet = screens.single { it.getValue("kind").jsonPrimitive.content == "BottomSheet" }
+        assertFalse("deepLink" in sheet)
         val normal = screens.single { it.getValue("graph").jsonPrimitive.content == "com.gucodero.kore.navigation.Main" }
         assertEquals("demo.Secundario", dialog.getValue("graph").jsonPrimitive.content)
         assertEquals("otra", dialog.getValue("route").jsonObject.getValue("type").jsonPrimitive.content)
@@ -121,9 +126,12 @@ class KoreScreenProcessorTest {
         assertEquals("demo.Panel", graph.getValue("host").jsonPrimitive.content)
         assertEquals("com.gucodero.kore.navigation.MainHost", graph.getValue("compactHost").jsonPrimitive.content)
         assertEquals("com.gucodero.kore.navigation.Fade", graph.getValue("transition").jsonPrimitive.content)
+        assertEquals("demo/ruta/{id}", normal.getValue("deepLink").jsonPrimitive.content)
+        assertFalse("deepLink" in dialog)
         assertFalse("shell" in dialog)
         assertFalse("transition" in dialog)
         val redundant = screens.single { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content == "demo.Redundante" }
+        assertFalse("deepLink" in redundant)
         assertFalse("shell" in redundant)
         assertFalse("transition" in redundant)
         val noShell = screens.single { it.getValue("graph").jsonPrimitive.content == "demo.Tercero" }
@@ -154,7 +162,7 @@ class KoreScreenProcessorTest {
                 sealed interface Intent : UiIntent
                 @KoreModel
                 class Modelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-                @KoreScreen(Ruta::class) @Composable fun pantalla(model: Modelo) {}
+                @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(model: Modelo) {}
             """.trimIndent()),
             classpath = listOf(
                 KoreModuleHint::class.java, Module::class.java, KoreViewModel::class.java,
@@ -174,38 +182,38 @@ class KoreScreenProcessorTest {
 
     @Test
     fun `rechaza un composable sin ViewModel`() =
-        errorEnPantalla("Se encontraron 0", "@KoreScreen(Ruta::class) @Composable fun pantalla() {}")
+        errorEnPantalla("Se encontraron 0", "@KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla() {}")
 
     @Test
     fun `rechaza un composable con dos ViewModels`() =
-        errorEnPantalla("Se encontraron 2", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: Modelo) {}")
+        errorEnPantalla("Se encontraron 2", "@KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(a: Modelo, b: Modelo) {}")
 
     @Test
     fun `rechaza un ViewModel sin KoreModel`() = errorEnPantalla("clase concreta con @KoreModel", """
         class SinRegistro(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        @KoreScreen(Ruta::class) @Composable fun pantalla(model: SinRegistro) {}
+        @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(model: SinRegistro) {}
     """)
 
     @Test
     fun `rechaza un parámetro ViewModel abstracto`() = errorEnPantalla("clase concreta con @KoreModel", """
         abstract class Abstracto(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        @KoreScreen(Ruta::class) @Composable fun pantalla(model: Abstracto) {}
+        @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(model: Abstracto) {}
     """)
 
     @Test
     fun `rechaza un parámetro adicional obligatorio`() =
-        errorEnPantalla("necesita un valor por defecto", "@KoreScreen(Ruta::class) @Composable fun pantalla(a: Modelo, b: String) {}")
+        errorEnPantalla("necesita un valor por defecto", "@KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(a: Modelo, b: String) {}")
 
     @Test
     fun `rechaza una ruta sin serialización`() = errorEnPantalla("debe ser @Serializable", """
         class SinSerializar
-        @KoreScreen(SinSerializar::class) @Composable fun pantalla(a: Modelo) {}
+        @KoreScreen(SinSerializar::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(a: Modelo) {}
     """)
 
     @Test
     fun `rechaza una ruta privada`() = errorEnPantalla("debe ser accesible", """
         @Serializable private object Oculta
-        @KoreScreen(Oculta::class) @Composable fun pantalla(a: Modelo) {}
+        @KoreScreen(Oculta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(a: Modelo) {}
     """)
 
     @Test
@@ -220,16 +228,16 @@ class KoreScreenProcessorTest {
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             @KoreModel
             class OtroModelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-            @KoreScreen(Ruta::class, description = "Pantalla de base")
+            @KoreScreen(Ruta::class, description = "Pantalla de base", deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
         """))
         val bridge = module("puente", source("puente", """
             object Secundario : KoreGraph(listOf(base.Sesion), base.Marco)
             @InShell(base.Marco::class)
-            @KoreScreen(Ruta::class, Secundario::class, description = "Pantalla indirecta")
+            @KoreScreen(Ruta::class, Secundario::class, description = "Pantalla indirecta", deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: base.SinPantalla) {}
             @Serializable object Vacia
-            @KoreScreen(Vacia::class)
+            @KoreScreen(Vacia::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun vacia(model: base.OtroModelo) {}
         """), classpath = listOf(base.outputDirectory))
         val intermediary = compile(
@@ -241,7 +249,7 @@ class KoreScreenProcessorTest {
         )
         assertEquals(ExitCode.OK, intermediary.exitCode, intermediary.messages)
         val app = module("app", source("app", """
-            @KoreScreen(Ruta::class, description = "Pantalla directa")
+            @KoreScreen(Ruta::class, description = "Pantalla directa", deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
 
             object Consulta {
@@ -278,10 +286,10 @@ class KoreScreenProcessorTest {
     fun `rechaza una ruta registrada por varios módulos`() {
         val base = module("base", source("base", ""))
         val first = module("primero", source("primero", """
-            @KoreScreen(base.Ruta::class) @Composable fun pantalla(model: Modelo) {}
+            @KoreScreen(base.Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(model: Modelo) {}
         """), classpath = listOf(base.outputDirectory))
         val second = module("segundo", source("segundo", """
-            @KoreScreen(base.Ruta::class) @Composable fun pantalla(model: Modelo) {}
+            @KoreScreen(base.Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun pantalla(model: Modelo) {}
         """), classpath = listOf(base.outputDirectory))
         val app = module("app", source("app", ""),
             listOf(first.outputDirectory, second.outputDirectory, base.outputDirectory), app = true)
@@ -316,7 +324,7 @@ class KoreScreenProcessorTest {
     fun `rechaza InShell junto con NoShell`() = errorEnPantalla("@InShell y @NoShell", """
         object Marco : KoreShellKey
         @InShell(Marco::class) @NoShell
-        @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+        @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun inicio(model: Modelo) {}
     """)
 
     @Test
@@ -329,7 +337,7 @@ class KoreScreenProcessorTest {
         """.trimIndent()))
         assertEquals(ExitCode.OK, routes.exitCode, routes.messages)
         val feature = module("feature", source("feature", """
-            @KoreScreen(Ruta::class, rutas.Grafo::class)
+            @KoreScreen(Ruta::class, rutas.Grafo::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
         """), listOf(routes.outputDirectory))
         val app = module("app", source("app", """
@@ -361,7 +369,7 @@ class KoreScreenProcessorTest {
         val feature = module("feature", source("feature", """
             object Marco : KoreShellKey
             @InShell(Marco::class)
-            @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun inicio(model: Modelo) {}
         """))
         val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
@@ -390,7 +398,7 @@ class KoreScreenProcessorTest {
         val feature = module("feature", source("feature", """
             object Sesion : KoreGuardKey
             @Guarded(Sesion::class)
-            @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun inicio(model: Modelo) {}
         """))
         val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
@@ -403,7 +411,7 @@ class KoreScreenProcessorTest {
         object Sesion : KoreGuardKey
         @Guarded(Sesion::class)
         @Guarded(Sesion::class)
-        @KoreScreen(Ruta::class) @Composable fun inicio(model: Modelo) {}
+        @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun inicio(model: Modelo) {}
     """)
 
     @Test
@@ -445,7 +453,7 @@ class KoreScreenProcessorTest {
             @Guarded(Segundo::class)
             @Guarded(Primero::class)
             @Guarded(Tercero::class)
-            @KoreScreen(route = Ruta::class, graph = Grafo::class)
+            @KoreScreen(route = Ruta::class, graph = Grafo::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
 
             object Probe {
@@ -462,8 +470,72 @@ class KoreScreenProcessorTest {
         assertEquals("demo.Implementacion", guard.getValue("implementation").jsonPrimitive.content)
     }
 
-    private fun errorEnPantalla(message: String, extra: String) {
-        val result = module("pantallas", source("demo", extra))
+    @Test
+    fun givenScreen_whenDeepLinkIsMissing_thenSuggestsRouteAndRequiredFields() = errorEnPantalla(
+        "[Kore] Falta deepLink en @KoreScreen. Usa deepLink = \"mi-perfil/note-detail/{id}\"",
+        """
+        @Serializable data class NoteDetailRoute(val id: Int, val title: String = "")
+        @KoreScreen(NoteDetailRoute::class) @Composable fun detalle(model: Modelo) {}
+        """,
+        pkg = "demo.navigation.routes.mi_perfil",
+    )
+
+    @Test
+    fun givenPattern_whenFieldDoesNotExist_thenReportsField() = errorEnPantalla(
+        "[Kore] El campo 'otro' de deepLink no existe en la ruta",
+        """@KoreScreen(Ruta::class, deepLink = "demo/{otro}") @Composable fun detalle(model: Modelo) {}""",
+    )
+
+    @Test
+    fun givenPattern_whenItIncludesAnAuthority_thenRejectsIt() = errorEnPantalla(
+        "[Kore] Patrón deepLink inválido",
+        """@KoreScreen(Ruta::class, deepLink = "https://ejemplo.test/ruta") @Composable fun detalle(model: Modelo) {}""",
+    )
+
+    @Test
+    fun givenRequiredField_whenItHasNoUsableName_thenReportsUncoveredField() = errorEnPantalla(
+        "[Kore] El campo obligatorio de deepLink necesita un nombre serial válido como marcador",
+        """
+        @Serializable data class DetalleRoute(@SerialName("") val id: Int)
+        @KoreScreen(DetalleRoute::class, deepLink = "demo/detalle") @Composable fun detalle(model: Modelo) {}
+        """,
+    )
+
+    @Test
+    fun givenRequiredField_whenPatternOmitsIt_thenSuggestsIncludingItsSerialNameInThePath() = errorEnPantalla(
+        """[Kore] Faltan campos obligatorios en el camino de deepLink: note-id. Usa deepLink = "demo/{section}/{note-id}"""",
+        """
+        @Serializable data class DetalleRoute(val section: String, @SerialName("note-id") val id: Int, val title: String = "")
+        @KoreScreen(DetalleRoute::class, deepLink = "demo/{section}") @Composable fun detalle(model: Modelo) {}
+        """,
+    )
+
+    @Test
+    fun givenPatternWithRequiredFields_whenOptionalFieldIsOmitted_thenPublishesPattern() {
+        val result = module("pantallas", source("demo", """
+            @Serializable data class DetalleRoute(val id: Int, val title: String = "")
+            @KoreScreen(DetalleRoute::class, deepLink = "demo/detalle/{id}") @Composable fun detalle(model: Modelo) {}
+            object Consulta {
+                fun run(): String {
+                    val destination = com.gucodero.kore.generated.KoreDestinations_pantallas.destinations.single()
+                    val registry = KoreDestinationRegistry(listOf(destination))
+                    val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+                    val arguments = json.encodeToJsonElement(DetalleRoute.serializer(), DetalleRoute(42))
+                        as kotlinx.serialization.json.JsonObject
+                    val url = registry.urlFor(KoreObservedRoute(destination.serialName, arguments))
+                    check(url == "/demo/detalle/42") { "URL inesperada: " + url }
+                    return com.gucodero.kore.generated.KoreSpec_pantallas.json
+                }
+            }
+        """))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val module = KoreSpecProcessorTest().modules(result.run("demo.Consulta")).single()
+        val screen = module.getValue("screens").jsonArray.single().jsonObject
+        assertEquals("demo/detalle/{id}", screen.getValue("deepLink").jsonPrimitive.content)
+    }
+
+    private fun errorEnPantalla(message: String, extra: String, pkg: String = "demo") {
+        val result = module("pantallas", source(pkg, extra))
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, message)
     }
