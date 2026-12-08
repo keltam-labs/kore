@@ -5,14 +5,17 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
@@ -38,6 +41,7 @@ class ClaudeClientTest {
             assertEquals(ContentType.Application.Json, http.body.contentType)
             assertEquals("2026-10-21", http.headers["anthropic-version"])
             assertEquals("clave-de-prueba", http.headers["x-api-key"])
+            assertEquals("true", http.headers["anthropic-dangerous-direct-browser-access"])
             assertEquals("Bearer sesión", http.headers[HttpHeaders.Authorization])
             assertEquals("server-side-fallback-2026-07-01", http.headers["anthropic-beta"])
             val expectedMessages = if (calls == 1) {
@@ -84,6 +88,7 @@ class ClaudeClientTest {
         HttpClient(MockEngine { http ->
             assertEquals("https://api.anthropic.com/v1/messages", http.url.toString())
             assertNull(http.headers["x-api-key"])
+            assertNull(http.headers["anthropic-dangerous-direct-browser-access"])
             assertNull(http.headers["anthropic-beta"])
             val body = json(http.body.toByteArray().decodeToString())
             assertNull(body["fallbacks"])
@@ -120,6 +125,35 @@ class ClaudeClientTest {
         assertEquals(1, headerCalls)
         assertEquals(3, calls)
         assertEquals(5_000L, currentTime)
+    }
+
+    @Test
+    fun givenTransportFailures_whenRetried_thenUsesTheSameBackoffAsHttpErrors() = runTest {
+        var calls = 0
+        HttpClient(MockEngine { http ->
+            when (++calls) {
+                1 -> throw IOException("Conexión interrumpida")
+                2 -> throw HttpRequestTimeoutException(http)
+                else -> respond("""{"content":[],"stop_reason":"end_turn"}""")
+            }
+        }).use { http ->
+            assertEquals(LlmStopReason.EndTurn, ClaudeClient(httpClient = http).complete(request).stopReason)
+        }
+        assertEquals(3, calls)
+        assertEquals(750L, currentTime)
+    }
+
+    @Test
+    fun givenCancellation_whenCompleting_thenPropagatesWithoutRetry() = runTest {
+        var calls = 0
+        HttpClient(MockEngine {
+            calls++
+            throw CancellationException("Petición cancelada")
+        }).use { http ->
+            assertFailsWith<CancellationException> { ClaudeClient(httpClient = http).complete(request) }
+        }
+        assertEquals(1, calls)
+        assertEquals(0L, currentTime)
     }
 
     @Test

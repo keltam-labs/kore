@@ -4,8 +4,10 @@ import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.navigation.KoreNavigation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -105,6 +107,119 @@ class KoreAgentTest {
     }
 
     @Test
+    fun givenUnknownStop_whenResponseIncludesTools_thenRetainsThemWithErrorResults() = runTest {
+        assertStopsBeforeCalling(LlmStopReason.Other, "motivo desconocido")
+    }
+
+    @Test
+    fun givenStopWithoutCalls_whenUserSendsAgain_thenRetainsAssistantContent() = runTest {
+        val blocks = listOf(LlmBlock.Text("Respuesta parcial"))
+        val reasons = listOf(
+            LlmStopReason.Refusal, LlmStopReason.MaxTokens, LlmStopReason.Other,
+            LlmStopReason.ToolUse, LlmStopReason.PauseTurn,
+        )
+        for (reason in reasons) {
+            val llm = FakeLlm(LlmResponse(blocks, reason), final)
+            val agent = KoreAgent(driver, llm, "", maxSteps = 1)
+            agent.send("Hola")
+            assertIs<KoreAgentMessage.Error>(agent.messages.value.last())
+            agent.send("Sigue")
+            assertEquals(
+                listOf(user("Hola"), LlmMessage(LlmRole.Assistant, blocks), user("Sigue")),
+                llm.requests.last().messages,
+            )
+        }
+    }
+
+    @Test
+    fun givenFirstCompletionFails_whenUserSendsAgain_thenAppendsToThePreviousUserMessage() = runTest {
+        val requests = mutableListOf<LlmRequest>()
+        val agent = KoreAgent(driver, LlmClient { request ->
+            requests += request
+            if (requests.size == 1) error("Proveedor no disponible")
+            final
+        }, "")
+
+        agent.send("Hola")
+        assertEquals(KoreAgentMessage.Error("Proveedor no disponible"), agent.messages.value.last())
+        agent.send("Sigue")
+
+        assertEquals(
+            listOf(LlmMessage(LlmRole.User, listOf(LlmBlock.Text("Hola"), LlmBlock.Text("Sigue")))),
+            requests.last().messages,
+        )
+    }
+
+    @Test
+    fun givenInternalTimeout_whenCallerIsActive_thenReportsTurnError() = runTest {
+        val requests = mutableListOf<LlmRequest>()
+        val agent = KoreAgent(driver, LlmClient { request ->
+            requests += request
+            if (requests.size == 1) withTimeout(1) { awaitCancellation() }
+            final
+        }, "")
+
+        agent.send("Hola")
+        assertTrue("timed out" in assertIs<KoreAgentMessage.Error>(agent.messages.value.last()).message.lowercase())
+        agent.send("Sigue")
+        assertEquals(
+            listOf(LlmMessage(LlmRole.User, listOf(LlmBlock.Text("Hola"), LlmBlock.Text("Sigue")))),
+            requests.last().messages,
+        )
+    }
+
+    @Test
+    fun givenInternalTimeoutDuringPermission_whenUserSendsAgain_thenRetainsFailedToolResults() = runTest {
+        val blocks = listOf(first, second)
+        val llm = FakeLlm(LlmResponse(blocks, LlmStopReason.ToolUse), final)
+        val agent = KoreAgent(driver, llm, "", beforeCall = { withTimeout(1) { awaitCancellation() } })
+
+        agent.send("Hola")
+        val call = agent.messages.value.filterIsInstance<KoreAgentMessage.ToolCall>().single()
+        assertEquals(KoreAgentToolStatus.Failed, call.status)
+        assertIs<KoreAgentMessage.Error>(agent.messages.value.last())
+        agent.send("Sigue")
+
+        assertEquals(
+            listOf(
+                user("Hola"),
+                LlmMessage(LlmRole.Assistant, blocks),
+                LlmMessage(LlmRole.User, listOf(
+                    LlmBlock.ToolResult(first.id, "Tanda interrumpida por un error", true),
+                    LlmBlock.ToolResult(second.id, "Tanda interrumpida por un error", true),
+                    LlmBlock.Text("Sigue"),
+                )),
+            ),
+            llm.requests.last().messages,
+        )
+    }
+
+    @Test
+    fun givenCallerCancelsAsCompletionReturns_whenUserSendsAgain_thenRetainsEndTurn() = runTest {
+        val requests = mutableListOf<LlmRequest>()
+        lateinit var cancelCaller: () -> Unit
+        val agent = KoreAgent(driver, LlmClient { request ->
+            requests += request
+            if (requests.size == 1) cancelCaller()
+            final
+        }, "")
+
+        val turn = launch {
+            cancelCaller = { cancel() }
+            agent.send("Hola")
+        }
+        turn.join()
+        assertTrue(turn.isCancelled)
+        assertEquals(KoreAgentMessage.Error("Turno cancelado"), agent.messages.value.last())
+        agent.send("Sigue")
+
+        assertEquals(
+            listOf(user("Hola"), LlmMessage(LlmRole.Assistant, final.content), user("Sigue")),
+            requests.last().messages,
+        )
+    }
+
+    @Test
     fun givenPause_whenAgentContinues_thenSendsTheAssistantResponseWithoutExtraMessage() = runTest {
         val blocks = listOf(LlmBlock.Opaque(Json.parseToJsonElement("""{"type":"fallback","reason":"x"}""").jsonObject))
         val llm = FakeLlm(LlmResponse(blocks, LlmStopReason.PauseTurn), final)
@@ -184,12 +299,27 @@ class KoreAgentTest {
     }
 
     private suspend fun assertStopsBeforeCalling(reason: LlmStopReason, errorText: String) {
-        val llm = FakeLlm(LlmResponse(listOf(first), reason))
+        val blocks = listOf(LlmBlock.Text("Respuesta parcial"), first, second)
+        val llm = FakeLlm(LlmResponse(blocks, reason), final)
         val agent = KoreAgent(driver, llm, "", beforeCall = { error("La herramienta no debe ejecutarse") })
         agent.send("Hola")
         assertEquals(1, llm.requests.size)
         assertTrue(agent.messages.value.none { it is KoreAgentMessage.ToolCall })
-        assertTrue(errorText in assertIs<KoreAgentMessage.Error>(agent.messages.value.last()).message)
+        val error = assertIs<KoreAgentMessage.Error>(agent.messages.value.last())
+        assertTrue(errorText in error.message)
+        agent.send("Sigue")
+        assertEquals(
+            listOf(
+                user("Hola"),
+                LlmMessage(LlmRole.Assistant, blocks),
+                LlmMessage(LlmRole.User, listOf(
+                    LlmBlock.ToolResult(first.id, "No se ejecutó: ${error.message}", true),
+                    LlmBlock.ToolResult(second.id, "No se ejecutó: ${error.message}", true),
+                    LlmBlock.Text("Sigue"),
+                )),
+            ),
+            llm.requests.last().messages,
+        )
     }
 
     private fun user(text: String) = LlmMessage(LlmRole.User, listOf(LlmBlock.Text(text)))

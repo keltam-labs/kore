@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.JsonObject
 
 /** Llamada que la app puede autorizar antes de operar su interfaz. */
@@ -77,11 +78,12 @@ public class KoreAgent(
         try {
             publish(KoreAgentMessage.User(text))
             runTurn(text)
-        } catch (error: CancellationException) {
-            finishInterruptedCalls(KoreAgentToolStatus.Cancelled)
-            publish(KoreAgentMessage.Error("Turno cancelado"))
-            throw error
         } catch (error: Exception) {
+            if (error is CancellationException && !job.isActive) {
+                finishInterruptedCalls(KoreAgentToolStatus.Cancelled)
+                publish(KoreAgentMessage.Error("Turno cancelado"))
+                throw error
+            }
             finishInterruptedCalls(KoreAgentToolStatus.Failed)
             publish(KoreAgentMessage.Error(error.message ?: "Falló el turno del agente"))
         } finally {
@@ -102,31 +104,43 @@ public class KoreAgent(
         val turn = history.toMutableList()
         val textBlock = LlmBlock.Text(text)
         val last = turn.lastOrNull()
-        if (last?.role == LlmRole.User && last.content.any { it is LlmBlock.ToolResult }) {
+        if (last?.role == LlmRole.User) {
             // Los resultados deben quedar al principio del mensaje de usuario.
             turn[turn.lastIndex] = last.copy(content = last.content + textBlock)
         } else {
             turn += LlmMessage(LlmRole.User, listOf(textBlock))
         }
+        history = turn.toList()
         repeat(maxSteps) {
             ensureTurnActive()
             val response = llm.complete(LlmRequest(system, turn.toList(), driver.tools()))
-            ensureTurnActive()
             response.content.filterIsInstance<LlmBlock.Text>().forEach { publish(KoreAgentMessage.Assistant(it.text)) }
             val calls = response.content.filterIsInstance<LlmBlock.ToolUse>()
-            when {
-                response.stopReason == LlmStopReason.Refusal -> {
-                    if (calls.isEmpty()) history = turn + LlmMessage(LlmRole.Assistant, response.content)
-                    publish(KoreAgentMessage.Error("El modelo rechazó el turno"))
-                    return
-                }
-                response.stopReason == LlmStopReason.MaxTokens && calls.isNotEmpty() -> {
-                    publish(KoreAgentMessage.Error("El modelo alcanzó el límite de tokens con llamadas a herramientas"))
-                    return
-                }
+            if (response.content.isNotEmpty()) {
+                turn += LlmMessage(LlmRole.Assistant, response.content)
             }
-            turn += LlmMessage(LlmRole.Assistant, response.content)
-            if (response.stopReason == LlmStopReason.PauseTurn) return@repeat
+            val stopError = when (response.stopReason) {
+                LlmStopReason.Refusal -> "El modelo rechazó el turno"
+                LlmStopReason.MaxTokens -> "El modelo alcanzó el límite de tokens"
+                LlmStopReason.Other -> "El modelo terminó el turno con un motivo desconocido"
+                else -> null
+            }
+            val pause = response.stopReason == LlmStopReason.PauseTurn
+            if (stopError != null || pause) {
+                if (calls.isNotEmpty()) {
+                    val reason = stopError ?: "El modelo pausó el turno"
+                    val results = calls.map { LlmBlock.ToolResult(it.id, "No se ejecutó: $reason", true) }
+                    turn += LlmMessage(LlmRole.User, results)
+                    results.forEach { publish(KoreAgentMessage.ToolResult(it)) }
+                }
+                history = turn.toList()
+                ensureTurnActive()
+                if (stopError != null) {
+                    publish(KoreAgentMessage.Error(stopError))
+                    return
+                }
+                return@repeat
+            }
 
             if (calls.isNotEmpty()) {
                 val results = mutableListOf<LlmBlock.ToolResult>()
@@ -134,7 +148,7 @@ public class KoreAgent(
                     for (call in calls) results += execute(call)
                     null
                 } catch (error: Exception) {
-                    val cancelled = error is CancellationException
+                    val cancelled = error is CancellationException && !currentCoroutineContext().isActive
                     val interrupted = visibleMessages.value.lastOrNull() as? KoreAgentMessage.ToolCall
                     for (call in calls.drop(results.size)) {
                         val message = when {
@@ -152,24 +166,12 @@ public class KoreAgent(
                 turn += LlmMessage(LlmRole.User, results.toList())
                 history = turn.toList()
                 if (failure != null) throw failure
+            } else {
+                history = turn.toList()
             }
-            when (response.stopReason) {
-                LlmStopReason.EndTurn -> {
-                    ensureTurnActive()
-                    history = turn.toList()
-                    return
-                }
-                LlmStopReason.ToolUse -> check(calls.isNotEmpty()) { "El modelo indicó herramientas sin incluir llamadas" }
-                LlmStopReason.MaxTokens -> {
-                    history = turn.toList()
-                    publish(KoreAgentMessage.Error("El modelo alcanzó el límite de tokens"))
-                    return
-                }
-                else -> {
-                    publish(KoreAgentMessage.Error("El modelo terminó el turno con un motivo desconocido"))
-                    return
-                }
-            }
+            ensureTurnActive()
+            if (response.stopReason == LlmStopReason.EndTurn) return
+            check(calls.isNotEmpty()) { "El modelo indicó herramientas sin incluir llamadas" }
         }
         ensureTurnActive()
         publish(KoreAgentMessage.Error("El agente alcanzó el límite de pasos ($maxSteps)"))
