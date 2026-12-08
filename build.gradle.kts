@@ -18,6 +18,8 @@ allprojects {
             substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
             substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
             substitute(module("com.gucodero.kore:kore-navigation")).using(project(":kore-navigation"))
+            substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))
+            substitute(module("com.gucodero.kore:kore-mcp")).using(project(":kore-mcp"))
             substitute(module("com.gucodero.kore:kore-ktorfit")).using(project(":kore-ktorfit"))
             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
             substitute(module("com.gucodero.kore:kore-test")).using(project(":kore-test"))

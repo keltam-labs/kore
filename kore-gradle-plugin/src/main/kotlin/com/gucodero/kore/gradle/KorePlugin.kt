@@ -47,10 +47,7 @@ class KorePlugin : Plugin<Project> {
         var androidStart: TaskProvider<GenerateKoreStart>? = null
         plugins.withPlugin(ANDROID_APP) {
             val start = project.registerStart()
-            AndroidKoreStart.addGeneratedSources(project, start) {
-                val layer = kore.module(project.path).layer
-                layer == null || layer == KoreLayer.App
-            }
+            AndroidKoreStart.addGeneratedSources(project, start, kore, versions.getProperty("koreVersion"))
             androidStart = start
         }
 
@@ -132,6 +129,14 @@ class KorePlugin : Plugin<Project> {
         androidStart: TaskProvider<GenerateKoreStart>?,
     ) {
         val plugins = pluginManager
+        if (androidStart != null && kore.hostPackage != null) {
+            if (mcpEnabled()) guardMcpDistribution()
+            androidStart.configure {
+                it.packageName.set(requireNotNull(applicationNamespace()))
+                it.delegatePackage.set(kore.hostPackage)
+            }
+            return
+        }
         val layer = kore.module(path).layer
         val hasApplicationPlugin = plugins.hasPlugin("application") || plugins.hasPlugin(ANDROID_APP)
         if (hasApplicationPlugin && KoreModule.infer(path).layer != null && layer != KoreLayer.App) {
@@ -200,10 +205,33 @@ class KorePlugin : Plugin<Project> {
             arg("kore.package", packageName.orEmpty())
             arg("kore.exclude", kore.excludedIds.joinToString(","))
         }
+        val mcp = mcpEnabled()
+        if (mcp && androidStart == null && (app || layer == null || layer == KoreLayer.Ui)) {
+            addKoreDependency(configurations.runtime, "kore-driver")
+        }
         if (app) {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
+            if (mcp) guardMcpDistribution()
+            if (androidStart == null && mcp) {
+                val version = versions.getProperty("koreVersion")
+                val kmp = plugins.hasPlugin(KOTLIN_MULTIPLATFORM)
+                start.configure { it.mcp.set(true); it.mcpExpect.set(kmp) }
+                if (kmp) {
+                    configureKmpMcp(appPackage, version)
+                } else {
+                    addMcpDependencies(configurations.runtime, version)
+                    val bridge = registerMcpSource(
+                        "Jvm", providers.provider { appPackage }, version,
+                        hasJvm = providers.provider { true }, actual = false, enabled = true,
+                    )
+                    extensions.getByType(KotlinJvmProjectExtension::class.java).sourceSets.getByName("main")
+                        .kotlin.srcDir(bridge.flatMap { it.outputDirectory })
+                    tasks.named("prepareKotlinIdeaImport").configure { it.dependsOn(bridge) }
+                }
+            }
+            if (androidStart != null) registerKoreSpecWithoutJvm()
             pluginManager.withPlugin(KOTLIN_JVM) {
                 registerJvmKoreSpec(appPackage)
             }
@@ -220,6 +248,8 @@ class KorePlugin : Plugin<Project> {
         return tasks.register("generateKoreStart", GenerateKoreStart::class.java) { task ->
             task.description = "Genera las funciones startKore de la app."
             task.outputDirectory.set(directory)
+            task.mcp.convention(false)
+            task.mcpExpect.convention(false)
         }
     }
 

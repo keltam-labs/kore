@@ -67,7 +67,7 @@ class KoreScreenProcessorTest {
         assertFalse("KoreNavigation" in without.generatedFiles().getValue(module))
         assertContains(changed.getValue(module), "single { KoreNavigation() }")
         assertFalse(without.generatedFiles().values.any { "KoreDriver" in it || "bindDriverState" in it })
-        assertContains(changed.getValue(module), "it.bindDriverState { state -> Json.encodeToString(state) }")
+        assertContains(changed.getValue(module), "val stateJson = Json { encodeDefaults = true }; it.bindDriverState { state -> stateJson.encodeToString(state) }")
         assertContains(changed.getValue(module), "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }")
         assertContains(changed.getValue("KoreModules.kt"), "KoreModule_driverfixture.module")
         val spec = with.generatedFiles().getValue("KoreSpec_driverfixture.kt")

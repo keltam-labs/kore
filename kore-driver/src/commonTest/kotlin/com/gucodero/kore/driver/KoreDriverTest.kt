@@ -139,7 +139,7 @@ internal val driverSpec = """
         "viewModels":[{
           "name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
           "intents":[
-            {"type":"open","inputSchema":{"type":"object"},"action":{"navigatesTo":[{"type":"protected"}]}},
+            {"type":"open","description":"","inputSchema":{"type":"object"},"action":{"description":"Abre el panel protegido","navigatesTo":[{"type":"protected"}]}},
             {"type":"secret","inputSchema":{"type":"object"},"action":{"driver":false}}
           ]
         }]

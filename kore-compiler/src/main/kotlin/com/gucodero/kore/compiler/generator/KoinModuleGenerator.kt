@@ -338,7 +338,9 @@ internal object KoinModuleGenerator {
             .add(" { intent -> %M(viewModel, intent) } }", dispatch)
             .apply {
                 if (encodeState) add(
-                    ".also { it.bindDriverState { state -> %T.encodeToString(state) } }",
+                    // Con los valores por defecto, el agente ve el estado completo y no un objeto vacío.
+                    ".also { val stateJson = %T { encodeDefaults = true }; " +
+                        "it.bindDriverState { state -> stateJson.encodeToString(state) } }",
                     ClassName("kotlinx.serialization.json", "Json"),
                 )
             }

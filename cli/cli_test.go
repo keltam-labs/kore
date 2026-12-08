@@ -529,6 +529,29 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 	}
 }
 
+func TestInitMCPHostVersion(t *testing.T) {
+	for version, want := range map[string]bool{
+		"0.5.0": false, "0.6.1": false, "0.7.0": true, "0.0.0-local": true, "0.10.0": true, "1.0.0": true,
+	} {
+		t.Run(version, func(t *testing.T) {
+			if got := supportsMCPHost(version); got != want {
+				t.Fatalf("MCPHost = %t, se esperaba %t", got, want)
+			}
+			root := tempProject(t)
+			if version == "0.5.0" {
+				failCommand(t, root, "requiere 0.6.0 o posterior", "init", "Notas",
+					"--package", "com.ejemplo.notas", "--kore-version", version)
+				return
+			}
+			initForTest(t, root, "--kore-version", version)
+			script := read(t, root, "apps/main/androidApp/build.gradle.kts")
+			if got := bytes.Contains(script, []byte("androidHost(")); got != want {
+				t.Fatalf("androidHost generado = %t, se esperaba %t", got, want)
+			}
+		})
+	}
+}
+
 func TestNavigationRequiresCompatibleKore(t *testing.T) {
 	root := tempProject(t)
 	for _, version := range []string{"0.5.12", "0.6.0-rc1"} {

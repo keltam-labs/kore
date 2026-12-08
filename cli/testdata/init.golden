@@ -77,7 +77,10 @@ Consulta [AGENTS.md](AGENTS.md) para la estructura de módulos y sus convencione
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kore)
 }
+
+kore { androidHost("com.mi_empresa.app") }
 
 android {
     namespace = "com.mi_empresa.app.android"
@@ -125,11 +128,12 @@ import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import com.mi_empresa.app.android.startKore as startAndroidKore
 
 class KoreApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        startKore()
+        startAndroidKore()
     }
 }
 
@@ -849,6 +853,7 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import kotlinx.serialization.Serializable
 
+@Serializable
 data class NotesUiState(
     val notes: List<String> = emptyList(),
     val draft: String = "",

@@ -19,6 +19,7 @@ kore {
 | Opción | Efecto | Argumento KSP |
 |---|---|---|
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` y `kore.start=false` en apps. |
+| `androidHost("…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
 | `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
 | `testing()` | Agrega `kore-test` a las dependencias de test. | Ninguno. |
 | `ktorfit()` | Agrega `kore-ktorfit` y el procesador `ktorfit-ksp`. | Ninguno. |

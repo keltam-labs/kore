@@ -60,10 +60,12 @@ y el estado excluidos.
 
 `KorePlugin.kt` incorpora `kore-driver` y `kore-mcp` para debug cuando se activa `kore.mcp=true`
 en `local.properties` o con `-Pkore.mcp=true`. El puente queda fuera del build con la propiedad
-desactivada. En Android se limita a variantes depurables.
+desactivada. En Android se limita a variantes depurables. Con `kore.mcp` activo Gradle rechaza
+las tareas de distribución pedidas directamente y omite con un aviso las que llegan por dependencia,
+incluidas las que arrastran `build`, `assemble` o una tarea envoltorio como `releaseAll`.
 `startKore()` abre la conexión a `127.0.0.1` o a `10.0.2.2` en el emulador Android, en el puerto de
-`kore.json`. `kore mcp` crea `~/.kore/mcp/token`. El plugin incrusta el token en el build de debug
-y la CLI exige un token válido. La CLI queda en la máquina de desarrollo y el puente queda fuera de release.
+`kore.json`. `kore mcp` crea `~/.kore/mcp/token`. El plugin incrusta en el build de debug la identidad
+y la clave derivada del proyecto para autenticar ambos extremos.
 
 ### Navegaciones observadas (A5)
 
@@ -81,8 +83,9 @@ esas aristas con una marca que las distingue de las declaradas.
 La tarea `koreSpec` genera un main mínimo que imprime `koreSpecToJson()`. El plugin lo ejecuta con
 el classpath JVM de la app y escribe `kore/kore-spec.json` bajo `layout.buildDirectory`. Así obtiene los guards, la Shell,
 la transición y los hosts de los grafos a partir del constructor de `KoreGraph`. En una app sin
-target JVM, `kore mcp` guarda el spec al conectarse la app. `kore docs` ejecuta la tarea incremental
-`koreSpec` del módulo de la app y lee la ruta que anuncia con el prefijo `kore-spec: `.
+target JVM, `kore mcp` guarda el spec al conectarse la app en `build/kore/kore-spec-captured.json`.
+Para leer el spec del proyecto, la CLI ejecuta `koreSpec` en el módulo y lee la ruta que anuncia
+con el prefijo `kore-spec: `. Si Gradle emite `kore-spec: sin-jvm`, la CLI lee el spec capturado.
 `--spec` indica un archivo explícito y evita invocar Gradle.
 
 ```sh
@@ -192,11 +195,34 @@ El Kore spec añade `deepLink` como propiedad opcional de cada entrada en `scree
 patrón declarado y conserva `schemaVersion: 2`. El esquema y el generador de pantallas se
 actualizan juntos.
 
-El WebSocket app↔CLI intercambia mensajes JSON versionados. Al conectar, la app presenta su token
-y la versión del protocolo. La CLI valida ambos antes de aceptar la sesión. Cada llamada de
-herramienta lleva un identificador, nombre y argumentos JSON. La respuesta usa el mismo
-identificador y contiene el resultado JSON o un error. La sesión permite consultar el spec y
-recoger navegaciones observadas.
+El WebSocket app↔CLI usa el protocolo 3. El puente usa el motor CIO de Ktor en Android y Desktop.
+Gradle y la CLI calculan `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
+La entrada es el `basePackage` de `kore.json`, un byte NUL y el campo opcional `name` del mismo
+archivo, codificados en UTF-8. Si falta `name`, se usa una cadena vacía. Dos clones del mismo
+proyecto comparten identidad aunque estén en directorios distintos.
+Gradle y la CLI derivan la clave de 32 bytes con `HMAC-SHA256(token, "kore-mcp|" + projectId)`,
+usando el texto UTF-8 del token local. El plugin incrusta el ID y la clave derivada en el código
+de desarrollo. Para las pruebas del saludo se usan los bytes de la clave derivada.
+
+Cada extremo genera un nonce aleatorio de 32 bytes.
+La CLI envía el suyo como `challenge`. La app responde con `project`, su nonce y la prueba
+`HMAC-SHA256(clave, "app|" + nonceCli + "|" + nonceApp)`. La CLI valida la prueba en tiempo
+constante, asigna un ID de sesión y devuelve su prueba
+`HMAC-SHA256(clave, "cli|" + nonceApp + "|" + nonceCli)`. La app compara esa prueba en
+tiempo constante antes de publicar el catálogo, el spec, las navegaciones o atender llamadas.
+
+```json
+{"type":"challenge","protocol":3,"nonce":"<nonceCli en hex>"}
+{"type":"hello","protocol":3,"project":"<projectId>","nonce":"<nonceApp en hex>","proof":"<prueba app en hex>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
+{"type":"hello_ok","protocol":3,"id":"app-1","proof":"<prueba CLI en hex>"}
+```
+
+Si la CLI recibe un `project` distinto, envía `hello_error` con código `wrong_project`, registra
+el rechazo por stderr y cierra la conexión antes de asignar una sesión o persistir datos. Esto
+también ocurre si ambos proyectos usan el puerto por defecto `37941`. Tras un fallo de
+autenticación, el puente se desconecta y reintenta con espera. Las mutaciones reciben el ID de sesión devuelto por
+`kore_screen`. Cada llamada reenviada lleva su propio ID, nombre y argumentos. La respuesta
+repite ese ID y contiene un resultado JSON o un error.
 
 En f5b, `kore mcp` escribirá las navegaciones observadas en `build/kore/observed.jsonl` del
 módulo de la app. Cada línea es un objeto JSON con la forma de `KoreNavigationEvent` que devuelve
@@ -296,7 +322,7 @@ de proyecto usan el spec y el índice en disco.
 
 - **Entregable.** Tarea `koreSpec` en el plugin, generación de Markdown, Mermaid, `llms.txt` e índice JSONL,
   `kore mcp` por stdio con el SDK oficial de MCP para Go (`github.com/modelcontextprotocol/go-sdk`),
-  y puente `kore-mcp` con token.
+  y puente `kore-mcp` con clave por proyecto.
 - **Tests.** En `cli/`, ejecutar `go test ./...`. Comparar golden de índice, página de feature,
   tabla de argumentos, Mermaid con y sin eventos observados, `llms.txt` e `index.jsonl`. Probar
   `--check` con archivos vigentes, faltantes y modificados. Probar lectura de spec, búsqueda y

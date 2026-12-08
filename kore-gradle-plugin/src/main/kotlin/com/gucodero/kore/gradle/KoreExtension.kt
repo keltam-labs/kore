@@ -5,6 +5,14 @@ import org.gradle.api.provider.Property
 abstract class KoreExtension {
     abstract val packageName: Property<String>
 
+    internal var hostPackage: String? = null
+        private set
+
+    /** Delega el arranque de una app Android en el paquete de su módulo compartido. */
+    fun androidHost(sharedPackage: String) {
+        hostPackage = sharedPackage
+    }
+
     internal var isApp = false
         private set
     internal var withCompose = false

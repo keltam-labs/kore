@@ -238,6 +238,11 @@ class App : Application() {
 }
 ```
 
+Con un launcher Android separado y `kore { androidHost("com.ejemplo.app") }`, importa el
+`startKore` generado en el `namespace` del launcher. Ese arranque delega a la app compartida
+e inicia el puente en las variantes depurables habilitadas. Consulta la
+[guía MCP](../site/src/content/docs/guias/mcp.md).
+
 ### Proyectos multimódulo
 
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
