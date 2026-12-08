@@ -28,6 +28,7 @@ import com.gucodero.kore.speech.SpeechError
 import com.gucodero.kore.speech.SpeechEvent
 import com.gucodero.kore.speech.SpeechRecognizer
 import com.gucodero.kore.speech.SpeechUnavailableReason
+import com.gucodero.kore.speech.VoiceModeController
 import com.gucodero.kore.speech.VoiceModePhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -348,6 +352,34 @@ class AgentChatViewModelTest {
     }
 
     @Test
+    fun givenVoicePartial_whenNoSpeechArrives_thenListensAgainWithoutSendingOrStartingATurn(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        val llm = ScriptedClient(reply("Respuesta"))
+        return withChat(llm, speech = speech) { clock ->
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            clock.runCurrent()
+            assertEquals(1, speech.listenCount)
+            speech.emit(SpeechEvent.Partial("Consulta incompleta"))
+            clock.runCurrent()
+            assertEquals("Consulta incompleta", uiState.voice.partial)
+            speech.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+            clock.runCurrent()
+
+            assertEquals(SpeechError.NoSpeech, uiState.voice.error)
+            assertEquals(1, speech.listenCount)
+            clock.advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+            clock.runCurrent()
+            assertEquals(2, speech.listenCount)
+
+            assertTrue(uiState.voice.modeActive)
+            assertEquals("", uiState.voice.partial)
+            assertTrue(uiState.items.isEmpty())
+            assertFalse(uiState.running)
+            assertTrue(llm.requests.isEmpty())
+        }
+    }
+
+    @Test
     fun givenEitherVoiceMode_whenSwitchingOrStopping_thenOnlyTheCurrentModeListens(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(ScriptedClient(), speech = speech) {
@@ -494,7 +526,7 @@ class AgentChatViewModelTest {
         queueActions: Boolean = false,
         driver: KoreDriver = KoreDriver(KoreNavigation(), """{"modules":[]}"""),
         speech: SpeechRecognizer? = null,
-        test: suspend AgentChatViewModel.() -> Unit,
+        test: suspend AgentChatViewModel.(TestScope) -> Unit,
     ): TestResult = runKoreTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val bindings = module {
@@ -513,7 +545,7 @@ class AgentChatViewModelTest {
         }
         val vm = app.koin.get<AgentChatViewModel>()
         try {
-            vm.test()
+            vm.test(this)
         } finally {
             vm.viewModelScope.cancel()
             vm.viewModelScope.coroutineContext[Job]?.join()

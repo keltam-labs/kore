@@ -387,7 +387,7 @@ class DictationControllerTest {
     }
 
     @Test
-    fun givenLoOido_whenElReconocedorFalla_thenSeLimpia() = runTest {
+    fun givenLoOido_whenLlegaNoSpeech_thenLimpiaLaVistaYConservaElBorrador() = runTest {
         // Arrange
         val controller = controller()
         controller.start(languageTag = "es")
@@ -401,6 +401,7 @@ class DictationControllerTest {
 
         // Assert
         assertEquals("", controller.state.heard)
+        assertEquals("amaso", field)
     }
 
     @Test

@@ -26,14 +26,14 @@ internal class SpeechSession(
     }
 
     fun final(text: String) {
-        val result = text.trim().ifEmpty { heard }
+        val result = text.trim()
         finish(if (result.isEmpty()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(result))
     }
 
     fun end() = final("")
 
     fun fail(error: SpeechError) {
-        if (error == SpeechError.NoSpeech) end() else finish(SpeechEvent.Failure(error))
+        finish(SpeechEvent.Failure(error))
     }
 
     fun cancel() = finish(null)

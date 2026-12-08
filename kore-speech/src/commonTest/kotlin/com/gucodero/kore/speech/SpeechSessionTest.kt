@@ -30,7 +30,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenParcialRepetido_whenTerminaSinTexto_thenEmiteElUltimoParcialUnaVez() {
+    fun givenParcialRepetido_whenTerminaSinTexto_thenEmiteNoSpeechUnaVez() {
         val events = mutableListOf<SpeechEvent>()
         var finished = 0
         val session = SpeechSession({ events += it }, { finished++ })
@@ -41,7 +41,7 @@ class SpeechSessionTest {
         session.final("tardío")
         session.cancel()
 
-        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Final("Hola")), events)
+        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Failure(SpeechError.NoSpeech)), events)
         assertEquals(1, finished)
     }
 
@@ -101,7 +101,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenUnMotorSinRespuestaAlParar_whenVenceLaEsperaFinal_thenEntregaElParcialUnaVez() = runTest {
+    fun givenUnMotorSinRespuestaAlParar_whenVenceLaEsperaFinal_thenDescartaElParcialYAvisaQuePuedeReintentar() = runTest {
         val fake = FakeSpeechRecognizer()
         val updates = mutableListOf<VoiceModeUpdate>()
         val voice = VoiceModeController(fake, backgroundScope, { updates += it }, finalTimeout = 1.seconds)
@@ -111,12 +111,24 @@ class SpeechSessionTest {
         fake.emit(SpeechEvent.Partial("Hello"))
         runCurrent()
 
-        advanceTimeBy(3_001)
-        fake.emit(SpeechEvent.Final("Late"))
+        val oldCallback = fake.captureCallback()
+        advanceTimeBy(3_000)
         runCurrent()
 
+        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
+        assertEquals("", voice.state.heard)
+        assertEquals(VoiceModePhase.Listening, voice.state.phase)
+
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+        assertEquals(2, fake.listenCount)
+
+        val updateCount = updates.size
+        oldCallback(SpeechEvent.Final("Late"))
+        runCurrent()
+
+        assertEquals(updateCount, updates.size)
+        assertEquals(emptyList(), updates.mapNotNull { it.utterance })
         assertEquals(1, fake.stopCount)
-        assertEquals(listOf("Hello"), updates.mapNotNull { it.utterance })
-        assertEquals(VoiceModePhase.Paused, voice.state.phase)
     }
 }

@@ -508,7 +508,7 @@ class VoiceModeControllerTest {
     }
 
     @Test
-    fun givenUnaSesionQueCerroSolaSinFinal_whenSigueElSilencio_thenLoOidoNoSePierde() = runTest {
+    fun givenUnaSesionQueCerroSolaSinFinal_whenSigueElSilencio_thenDescartaElParcial() = runTest {
         // Arrange
         val controller = controller()
         controller.start(languageTag = "es")
@@ -523,7 +523,9 @@ class VoiceModeControllerTest {
         advanceTimeBy(2_500)
 
         // Assert
-        assertEquals("Hola", updates.mapNotNull { it.utterance }.single())
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", controller.state.heard)
+        assertEquals(2, recognizer.listenCount)
     }
 
     @Test
@@ -579,7 +581,7 @@ class VoiceModeControllerTest {
     }
 
     @Test
-    fun givenLoOido_whenLlegaNoSpeech_thenEntregaElParcialUnaVez() = runTest {
+    fun givenLoOido_whenLlegaNoSpeech_thenDescartaElParcialYVuelveAEscuchar() = runTest {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
@@ -587,8 +589,36 @@ class VoiceModeControllerTest {
         recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
         runCurrent()
 
-        assertEquals("Crea un contacto", updates.mapNotNull { it.utterance }.single())
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", controller.state.heard)
+        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        assertEquals(1, recognizer.listenCount)
+        runCurrent()
+        assertEquals(2, recognizer.listenCount)
+    }
+
+    @Test
+    fun givenUnParcial_whenVenceLaEsperaDelFinal_thenDescartaElParcialYVuelveAEscuchar() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
+        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+
+        assertTrue(updates.none { it.utterance != null })
+        assertEquals("", controller.state.heard)
+        assertEquals(VoiceModePhase.Listening, controller.state.phase)
+        assertEquals(2, recognizer.listenCount)
     }
 
     @Test

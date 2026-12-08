@@ -132,7 +132,7 @@ class WebSpeechRecognizerTest {
 
         handle.events.ended()
         job.join()
-        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Final("Hola")), events)
+        assertEquals(listOf(SpeechEvent.Partial("Hola"), SpeechEvent.Failure(SpeechError.NoSpeech)), events)
     }
 
     @Test
@@ -157,13 +157,9 @@ class WebSpeechRecognizerTest {
             job.join()
 
             assertEquals(if (hasPartial) listOf(SpeechEvent.Partial("Hello")) else emptyList(), events.dropLast(1))
-            if (code == "no-speech" && hasPartial) {
-                assertEquals(SpeechEvent.Final("Hello"), events.last())
-            } else {
-                val failure = assertIs<SpeechEvent.Failure>(events.last())
-                if (code == "network") assertIs<SpeechError.Failed>(failure.error)
-                else assertEquals(expected.getValue(code), failure.error)
-            }
+            val failure = assertIs<SpeechEvent.Failure>(events.last())
+            if (code == "network") assertIs<SpeechError.Failed>(failure.error)
+            else assertEquals(expected.getValue(code), failure.error)
             assertEquals(1, handle.aborts)
         }
     }

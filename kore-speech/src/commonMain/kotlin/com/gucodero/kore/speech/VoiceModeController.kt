@@ -16,7 +16,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Entrega una frase por turno y queda en pausa hasta que la app llama a [resume].
+ * Entrega una frase por turno, compuesta solo por texto de [SpeechEvent.Final], y queda en pausa
+ * hasta que la app llama a [resume]. Los parciales se muestran durante la escucha y se descartan
+ * al cerrar la sesión. Si llega [SpeechError.NoSpeech] sin texto confirmado, vuelve a escuchar
+ * tras [RelistenDelay] mientras el modo siga activo.
  * Llama a sus métodos desde el mismo contexto serializado que usa [scope] para entregar [onUpdate].
  *
  * @param idleTimeout tiempo de escucha sin voz antes de apagar el modo.
@@ -58,7 +61,7 @@ public class VoiceModeController(
     /** El reconocedor de esta sesión da el nivel del micrófono. */
     private var firstLevel = CompletableDeferred<Unit>()
 
-    /** Lo oído de esta frase en las sesiones que ya terminaron. */
+    /** El texto confirmado de esta frase en las sesiones que ya terminaron. */
     private var carried: String = ""
 
     /** El último parcial de esta sesión: uno igual no es voz nueva. */
@@ -271,13 +274,12 @@ public class VoiceModeController(
         finalJob = scope.launch {
             delay(finalTimeout)
             if (current != session) return@launch
-            val heard = phrase()
-            if (heard.isNotEmpty()) {
-                deliver(utterance = heard)
+            if (carried.isNotEmpty()) {
+                deliver(utterance = carried, retryError = SpeechError.NoSpeech)
             } else {
                 session++
                 sessionJob?.cancel()
-                onSessionEnd(text = null, failure = null)
+                onSessionEnd(text = null, failure = SpeechError.NoSpeech)
             }
         }
     }
@@ -285,14 +287,15 @@ public class VoiceModeController(
     private fun onSessionEnd(text: String?, failure: SpeechError?) {
         finalJob?.cancel()
         finalJob = null
-        val heard = phrase(next = text?.trim().orEmpty().ifEmpty { lastPartial })
+        val heard = phrase(next = text?.trim().orEmpty())
         val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
         when {
             fatal != null -> {
                 shutDown(ended = VoiceModeEnd.Failed(error = fatal))
             }
-            // no se oyó nada (o el reconocedor cortó tras un silencio): se vuelve a escuchar, sin girar en vacío
+            // Sin texto confirmado se vuelve a escuchar después de una espera.
             heard.isEmpty() -> {
+                lastPartial = ""
                 silenceJob?.cancel()
                 utteranceJob?.cancel()
                 stopRequested = false
@@ -328,7 +331,7 @@ public class VoiceModeController(
     }
 
     /** La frase terminó: sale una sola vez, con la corrección configurada, y el modo queda en pausa. */
-    private fun deliver(utterance: String) {
+    private fun deliver(utterance: String, retryError: SpeechError? = null) {
         val corrected = corrections.correct(utterance)
         closeSession()
         idleJob?.cancel()
@@ -337,6 +340,7 @@ public class VoiceModeController(
                 // la frase ya no es lo que se oye: sale en `utterance` y queda en la conversación
                 state = VoiceModeState(isOn = true, phase = VoiceModePhase.Paused),
                 utterance = corrected,
+                retryError = retryError,
             ),
         )
     }
