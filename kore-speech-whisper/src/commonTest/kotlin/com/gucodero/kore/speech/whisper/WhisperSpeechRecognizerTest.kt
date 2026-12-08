@@ -136,6 +136,29 @@ class WhisperSpeechRecognizerTest {
     }
 
     @Test
+    fun givenActiveCapture_whenReplaced_thenEmitsFailureAndHandsOffTheMicrophone() = runTest {
+        val fixture = fixture()
+        val firstEvents = mutableListOf<SpeechEvent>()
+        val secondEvents = mutableListOf<SpeechEvent>()
+        val first = launch { fixture.recognizer.listen("es").toList(firstEvents) }
+        runCurrent()
+        assertTrue(SpeechEvent.Listening in firstEvents)
+
+        val second = launch { fixture.recognizer.listen("en").toList(secondEvents) }
+        runCurrent()
+
+        assertTrue(first.isCompleted)
+        assertEquals(SpeechEvent.Failure(SpeechError.Replaced), firstEvents.last())
+        assertTrue(SpeechEvent.Listening in secondEvents)
+        assertFalse(second.isCompleted)
+        assertEquals(2, fixture.microphone.opens)
+        assertEquals(1, fixture.microphone.closes)
+
+        second.cancelAndJoin()
+        assertEquals(2, fixture.microphone.closes)
+    }
+
+    @Test
     fun givenActiveCapture_whenCancelling_thenReleasesMicrophoneForAnotherSession() = runTest {
         val fixture = fixture()
         val first = launch { fixture.recognizer.listen("es").collect {} }

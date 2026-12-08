@@ -142,9 +142,16 @@ public class VoiceModeController(
                             armFinalTimeout()
                             update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
                         }
+                        SpeechEvent.SpeechEnded -> finishUtterance()
                         is SpeechEvent.Partial -> onPartial(text = event.text)
                         is SpeechEvent.Final -> text = event.text
-                        is SpeechEvent.Failure -> failure = event.error
+                        is SpeechEvent.Failure -> {
+                            if (event.error == SpeechError.Replaced) {
+                                shutDown(ended = VoiceModeEnd.Failed(error = event.error))
+                            } else {
+                                failure = event.error
+                            }
+                        }
                     }
                     event !is SpeechEvent.Final && event !is SpeechEvent.Failure
                 }.collect {}
@@ -296,7 +303,7 @@ public class VoiceModeController(
                 }
                 update(state.copy(phase = VoiceModePhase.Listening, level = null, heard = "", progress = null))
             }
-            stopRequested -> deliver(utterance = heard)
+            stopRequested || (speechRecognizer.endsWithUtterance && !text.isNullOrBlank()) -> deliver(utterance = heard)
             // lo oído sale igual; si el fallo sigue, la próxima sesión apaga el modo con su aviso
             fatal != null -> {
                 deliver(utterance = heard)

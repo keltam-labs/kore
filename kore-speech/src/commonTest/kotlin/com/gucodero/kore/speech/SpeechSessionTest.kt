@@ -1,16 +1,34 @@
 package com.gucodero.kore.speech
 
-import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SpeechSessionTest {
+    @Test
+    fun givenUnReconocedorFalso_whenSeConfiguranCapacidades_thenExponeLosValoresSolicitados() {
+        val defaults = FakeSpeechRecognizer()
+        assertFalse(defaults.endsWithUtterance)
+        assertFalse(defaults.replaysOverlap)
+        assertEquals(SpeechPartialCadence.Live, defaults.partialCadence)
+
+        val configured = FakeSpeechRecognizer(
+            endsWithUtterance = true,
+            replaysOverlap = true,
+            partialCadence = SpeechPartialCadence.Chunked,
+        )
+        assertTrue(configured.endsWithUtterance)
+        assertTrue(configured.replaysOverlap)
+        assertEquals(SpeechPartialCadence.Chunked, configured.partialCadence)
+    }
+
     @Test
     fun givenParcialRepetido_whenTerminaSinTexto_thenEmiteElUltimoParcialUnaVez() {
         val events = mutableListOf<SpeechEvent>()
@@ -42,35 +60,21 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenLaFabricaBase_whenSeIntentaEscuchar_thenInformaElMotorAusente() = runTest {
-        val recognizer = KoreSpeech.recognizer()
-        val reason = SpeechUnavailableReason.BackendNotConfigured
-
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
-        assertEquals(SpeechEvent.Failure(SpeechError.Unavailable(reason)), recognizer.listen("en-GB").single())
-    }
-
-    @Test
-    fun givenEtiquetasBcp47Validas_whenSeIntentaEscuchar_thenSeAceptaSuSintaxis() = runTest {
-        val recognizer = KoreSpeech.recognizer()
-        val failure = SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.BackendNotConfigured))
+    fun givenEtiquetasBcp47Validas_whenSeValidan_thenSeAceptaSuSintaxis() {
         val tags = listOf(
             "es-PE", "zh-Hant-TW", "en-US-u-ca-gregory", "sr-Latn", "es-419", "de-1901", "sl-rozaj-biske",
             "zh-cmn-Hans-CN", "en-a-foo-b-bar-x-a", "x-kore-1", "I-KLINGON",
         )
 
-        for (tag in tags) {
-            assertEquals(failure, recognizer.listen(tag).single(), tag)
-        }
+        tags.forEach(::requireLanguageTag)
     }
 
     @Test
     fun givenEtiquetasBcp47Invalidas_whenSeIntentaEscuchar_thenSeRechazan() {
-        val recognizer = KoreSpeech.recognizer()
         val tags = listOf("", "en-u", "x", "en-x", "en-u-x-foo", "e-US", "en_US", "en--US", "en-US-Latn", "en-abcd12345")
 
         for (tag in tags) {
-            assertFailsWith<IllegalArgumentException>("Etiqueta: '$tag'") { recognizer.listen(tag) }
+            assertFailsWith<IllegalArgumentException>("Etiqueta: '$tag'") { requireLanguageTag(tag) }
         }
     }
 

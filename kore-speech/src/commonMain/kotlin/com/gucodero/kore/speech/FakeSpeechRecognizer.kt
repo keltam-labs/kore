@@ -12,6 +12,7 @@ public class FakeSpeechRecognizer(
     override val availability: SpeechAvailability = SpeechAvailability.Available,
     override val partialCadence: SpeechPartialCadence = SpeechPartialCadence.Live,
     override val replaysOverlap: Boolean = false,
+    override val endsWithUtterance: Boolean = false,
 ) : SpeechRecognizer {
     private var events: Channel<SpeechEvent>? = null
     private val languages = mutableListOf<String>()
@@ -28,7 +29,10 @@ public class FakeSpeechRecognizer(
 
     override fun listen(languageTag: String): Flow<SpeechEvent> = flow {
         requireLanguageTag(languageTag)
-        events?.cancel()
+        events?.let {
+            it.trySend(SpeechEvent.Failure(SpeechError.Replaced))
+            it.close()
+        }
         val channel = Channel<SpeechEvent>(Channel.UNLIMITED)
         events = channel
         languages += languageTag
