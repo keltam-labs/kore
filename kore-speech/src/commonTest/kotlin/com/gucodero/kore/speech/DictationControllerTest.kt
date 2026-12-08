@@ -196,6 +196,46 @@ class DictationControllerTest {
     }
 
     @Test
+    fun givenElPrimerAvisoDeDictado_whenSePideTerminar_thenNoSeAbreLaSesion() = runTest {
+        assertStartupStop { it.stop() }
+    }
+
+    @Test
+    fun givenElPrimerAvisoDeDictado_whenElUsuarioEscribe_thenNoSeAbreLaSesionYSeConservaElTexto() = runTest {
+        assertStartupStop {
+            field = "Texto tecleado"
+            it.onUserTyped()
+        }
+        assertEquals("Texto tecleado", field)
+    }
+
+    private fun TestScope.assertStartupStop(stop: (DictationController) -> Unit) {
+        lateinit var controller: DictationController
+        controller = DictationController(
+            speechRecognizer = recognizer,
+            scope = backgroundScope,
+            currentText = { field },
+            onUpdate = { update ->
+                updates += update
+                update.text?.let { field = it }
+                if (updates.size == 1) {
+                    assertTrue(update.state.isListening)
+                    stop(controller)
+                }
+            },
+        )
+
+        controller.start(languageTag = "es")
+        runCurrent()
+
+        assertEquals(2, updates.size)
+        assertEquals(DictationState(), updates.last().state)
+        assertEquals(DictationState(), controller.state)
+        assertEquals(0, recognizer.listenCount)
+        assertEquals(0, recognizer.stopCount)
+    }
+
+    @Test
     fun givenUnMaximoDeCaracteres_whenSeDictaDeMas_thenElCampoSeCortaEnElMaximo() = runTest {
         // Arrange
         val controller = controller(maxLength = MAX_LENGTH)

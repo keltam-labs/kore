@@ -421,16 +421,17 @@ class VoiceModeControllerTest {
     // --- una sesión que termina sola no termina la frase ---
 
     @Test
-    fun givenUnReconocedorQueCierraSoloAMitadDeLaFrase_whenSigueHablando_thenReabreYConcatenaSinPerderNiRepetir() = runTest {
+    fun givenUnReconocedorQueRepiteAudioAlReabrir_whenSigueHablando_thenReabreYConcatenaSinPerderNiRepetir() = runTest {
         // Arrange
-        val controller = controller()
+        val recognizer = FakeSpeechRecognizer(replaysOverlap = true)
+        val controller = controller(recognizer)
         controller.start(languageTag = "es")
         runCurrent()
         recognizer.emit(SpeechEvent.Listening)
         recognizer.emit(SpeechEvent.Partial(text = "Crea un contacto"))
         runCurrent()
 
-        // Act: Android cierra tras una pausa corta, sin que nadie se lo pida
+        // Act: el reconocedor cierra tras una pausa corta, sin que nadie se lo pida
         recognizer.emit(SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
         val afterCut = controller.state
@@ -585,7 +586,7 @@ class VoiceModeControllerTest {
         assertEquals("Hola mundo", updates.mapNotNull { it.utterance }.single())
     }
 
-    private fun TestScope.controller() = VoiceModeController(
+    private fun TestScope.controller(recognizer: SpeechRecognizer = this@VoiceModeControllerTest.recognizer) = VoiceModeController(
         speechRecognizer = recognizer,
         scope = backgroundScope,
         corrections = SpeechCorrections { it.replace("Mundo", "mundo") },

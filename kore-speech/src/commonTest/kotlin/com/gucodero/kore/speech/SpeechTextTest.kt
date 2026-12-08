@@ -50,16 +50,29 @@ class SpeechTextTest {
     }
 
     @Test
-    fun givenUnaSesionQueRepiteElFinalDeLaAnterior_whenSeContinua_thenNoDuplica() {
-        // Act / Assert
-        assertEquals("Crea un contacto para hoy", continueSpeech("Crea un contacto.", "un contacto para hoy"))
-        assertEquals("Crea un contacto", continueSpeech("Crea un contacto", "crea un contacto."))
-        assertEquals("Hola", continueSpeech("Hola", "hola"))
+    fun givenUnReconocedorSinSolapamiento_whenSeRepiteTexto_thenSeConservaLaRepeticion() {
+        assertEquals("muy muy", continueSpeech("muy", "muy"))
+        assertEquals(
+            "Crea un contacto un contacto para hoy",
+            continueSpeech("Crea un contacto", "un contacto para hoy"),
+        )
+        assertEquals("Crea el contacto el lunes", continueSpeech("Crea el contacto", "el lunes"))
     }
 
     @Test
-    fun givenUnaPalabraRepetidaAProposito_whenSeContinua_thenSeRespeta() {
-        // Act / Assert
-        assertEquals("Crea el contacto el lunes", continueSpeech("Crea el contacto", "el lunes"))
+    fun givenUnReconocedorConSolapamiento_whenSeRepiteTexto_thenSeQuitaLaCoincidencia() {
+        assertEquals("muy", continueSpeech("muy", "muy", replaysOverlap = true))
+        assertEquals(
+            "Crea un contacto para hoy",
+            continueSpeech("Crea un contacto.", "un contacto para hoy", replaysOverlap = true),
+        )
+        assertEquals(
+            "Crea un contacto",
+            continueSpeech("Crea un contacto", "crea un contacto.", replaysOverlap = true),
+        )
+        assertEquals(
+            "Crea el contacto el lunes",
+            continueSpeech("Crea el contacto", "el lunes", replaysOverlap = true),
+        )
     }
 }

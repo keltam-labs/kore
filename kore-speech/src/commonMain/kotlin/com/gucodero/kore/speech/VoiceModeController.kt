@@ -250,7 +250,7 @@ public class VoiceModeController(
     private fun onSessionEnd(text: String?, failure: SpeechError?) {
         finalJob?.cancel()
         finalJob = null
-        val heard = continueSpeech(carried = carried, next = text?.trim().orEmpty().ifEmpty { lastPartial })
+        val heard = phrase(next = text?.trim().orEmpty().ifEmpty { lastPartial })
         val fatal = failure?.takeIf { it != SpeechError.NoSpeech }
         when {
             heard.isEmpty() && fatal != null -> {
@@ -328,7 +328,8 @@ public class VoiceModeController(
     }
 
     /** Lo oído de la frase hasta ahora, con lo de las sesiones anteriores. */
-    private fun phrase(): String = continueSpeech(carried = carried, next = lastPartial)
+    private fun phrase(next: String = lastPartial): String =
+        continueSpeech(carried = carried, next = next, replaysOverlap = speechRecognizer.replaysOverlap)
 
     private fun String.wordCount(): Int = if (isBlank()) 0 else trim().split(' ').size
 

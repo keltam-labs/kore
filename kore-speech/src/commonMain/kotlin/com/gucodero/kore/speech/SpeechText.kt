@@ -18,14 +18,15 @@ internal fun joinSpeechParts(parts: List<String>): String =
 
 /**
  * Lo ya oído ([carried]) seguido de lo que oyó la sesión siguiente ([next]), para una frase que un reconocedor cortó a la
- * mitad: si [next] repite el final de [carried] (al reabrir, algunos reconocedores devuelven lo último), eso no se duplica.
- * Se necesitan al menos [MIN_OVERLAP_WORDS] palabras repetidas, o [next] entero: «sí, sí» dicho dos veces es de quien habla.
+ * mitad. Si [replaysOverlap] está activo, se quitan las coincidencias de al menos [MIN_OVERLAP_WORDS] palabras
+ * o de todo [next]. En los demás motores se conservan las repeticiones.
  */
-internal fun continueSpeech(carried: String, next: String): String {
+internal fun continueSpeech(carried: String, next: String, replaysOverlap: Boolean = false): String {
     val before = carried.trim()
     val after = next.trim()
     if (before.isEmpty()) return after
     if (after.isEmpty()) return before
+    if (!replaysOverlap) return "$before $after"
     val beforeWords = before.split(SpeechWhitespace)
     val afterWords = after.split(SpeechWhitespace)
     val beforeKeys = beforeWords.map { it.comparisonKey() }

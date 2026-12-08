@@ -50,6 +50,8 @@ public class DictationController(
 
     /** El número de la última sesión: solo el fin de esa apaga el micrófono. */
     private var session: Int = 0
+    private var collecting: Boolean = false
+    private var stopBeforeCollection: Boolean = false
 
     /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
     public fun start(languageTag: String): Unit {
@@ -60,9 +62,13 @@ public class DictationController(
         textBefore = currentText()
         lastDictated = textBefore
         typedDuringDictation = false
+        collecting = false
+        stopBeforeCollection = false
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                if (current != session || stopBeforeCollection) return@launch
                 withTimeoutOrNull(maxDuration) {
+                    collecting = true
                     speechRecognizer.listen(languageTag)
                         .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                         .takeWhile { event ->
@@ -75,6 +81,7 @@ public class DictationController(
             } finally {
                 if (current == session) {
                     job = null
+                    collecting = false
                     if (state.isListening) update(DictationUpdate(state = DictationState()))
                 }
             }
@@ -84,10 +91,14 @@ public class DictationController(
         listening.start()
     }
 
-    /** Pide el texto final: llega como el último evento de la sesión. Sin dictado en curso, no hace nada. */
+    /** Pide el final del dictado activo o impide el arranque si la sesión aún no se abrió. */
     public fun stop(): Unit {
         if (!state.isListening) return
-        speechRecognizer.stop()
+        if (collecting) {
+            speechRecognizer.stop()
+        } else {
+            stopBeforeCollection = true
+        }
     }
 
     /** Corta el dictado sin esperar el final (al enviar, salir o perder el permiso): el campo queda como está. */
@@ -107,11 +118,11 @@ public class DictationController(
         update(DictationUpdate(state = DictationState(), text = textBefore))
     }
 
-    /** El usuario escribió en el campo: si se está dictando, se pide el final una sola vez (no se cancela). */
+    /** El usuario escribió en el campo: detiene el dictado según [stop] una sola vez por sesión. */
     public fun onUserTyped(): Unit {
         if (!state.isListening || typedDuringDictation) return
         typedDuringDictation = true
-        speechRecognizer.stop()
+        stop()
     }
 
     private fun onEvent(event: SpeechEvent) {

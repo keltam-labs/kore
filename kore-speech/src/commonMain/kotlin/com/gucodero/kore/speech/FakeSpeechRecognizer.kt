@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flow
 public class FakeSpeechRecognizer(
     override val availability: SpeechAvailability = SpeechAvailability.Available,
     override val partialCadence: SpeechPartialCadence = SpeechPartialCadence.Live,
+    override val replaysOverlap: Boolean = false,
 ) : SpeechRecognizer {
     private var events: Channel<SpeechEvent>? = null
     private val languages = mutableListOf<String>()

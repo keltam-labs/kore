@@ -18,6 +18,12 @@ public interface SpeechRecognizer {
     public val partialCadence: SpeechPartialCadence get() = SpeechPartialCadence.Live
 
     /**
+     * Indica si el motor vuelve a procesar al comienzo de cada sesión el audio final de la anterior.
+     * Por defecto, cada sesión empieza con audio nuevo.
+     */
+    public val replaysOverlap: Boolean get() = false
+
+    /**
      * Abre una sesión por colección con la etiqueta BCP 47 [languageTag].
      * Una colección nueva reemplaza a la anterior. Cancelar la colección libera la captura.
      * Los parciales contienen todo el texto de la sesión. El final o fallo cierra el flujo.
