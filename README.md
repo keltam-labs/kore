@@ -47,6 +47,7 @@ La documentación:
 | `com.gucodero.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
 | `com.gucodero.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
 | `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
+| `com.gucodero.kore:kore-agent-ui` | Con tests | ViewModel del chat del agente con confirmación por herramienta. Es opcional |
 | `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de dictado local para Android, iOS y Desktop |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
@@ -196,6 +197,26 @@ class App : Application() {
 
 La [guía de proyectos multimódulo](doc/guia.md#proyectos-multimódulo) muestra las dependencias indirectas, cómo
 excluir módulos.
+
+### ViewModel del chat del agente
+
+Agrega `com.gucodero.kore:kore-agent-ui` a la app y registra tu `LlmClient` en Koin. Con
+`kore { app() }`, Kore descubre el módulo del chat al compilar y `startKore { … }` lo carga
+junto con los módulos de la app. Puedes registrar también un `AgentChatConfig`.
+
+Si la app controla su propio arranque de Koin, importa
+`com.gucodero.kore.agent.ui.koinModule` y carga `modules(AgentChatKore().koinModule)`
+en su bloque `startKoin`. Si ese bloque carga también `koreModules` para conservar
+los registros generados de la app, agrega
+`kore { exclude("com.gucodero.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
+
+En una composición que permanezca montada junto a `KoreNavHost`, llama a
+`rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner)`.
+El chat conserva su sesión en memoria al cambiar de destino y al recrear la composición
+con el mismo `LocalViewModelStoreOwner`, como al rotar la Activity en Android. Al
+limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno activo.
+Al recrear el proceso se restaura el estado guardado disponible y comienza una sesión nueva.
+Ambas funciones están en `com.gucodero.kore.agent.ui`.
 
 ### Configuración manual
 

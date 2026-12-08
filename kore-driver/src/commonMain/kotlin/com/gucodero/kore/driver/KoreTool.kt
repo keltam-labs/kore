@@ -70,7 +70,9 @@ internal fun driverTools(
     if (spec) add(KoreTool("kore_spec", "Consulta el Kore spec de la app.", schema()))
 }
 
-internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): JsonElement {
+internal data class ToolArguments(val type: String, val json: String, val screen: String, val host: String?)
+
+internal fun toolArguments(name: String, value: JsonElement): ToolArguments {
     val (required, optional) = when (name) {
         "kore_screen", "kore_history", "kore_spec" -> emptySet<String>() to emptySet()
         "kore_dispatch" -> setOf("type", "json", "screen") to setOf("host")
@@ -82,13 +84,16 @@ internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): J
     if (!arguments.keys.containsAll(required) || (arguments.keys - required - optional).isNotEmpty()) throw invalidArguments()
     val type = if ("type" in required) arguments.string("type") ?: throw invalidArguments() else ""
     val json = if ("json" in required) arguments.obj("json")?.toString() ?: throw invalidArguments() else "{}"
-    val hostName = if ("host" in arguments) arguments.string("host") ?: throw invalidArguments() else null
+    val screen = if ("screen" in required) arguments.string("screen") ?: throw invalidArguments() else ""
+    val host = if ("host" in arguments) arguments.string("host") ?: throw invalidArguments() else null
+    return ToolArguments(type, json, screen, host)
+}
+
+internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): JsonElement {
+    val (type, json, screen, hostName) = toolArguments(name, value)
     return when (name) {
         "kore_screen" -> screens()
-        "kore_dispatch" -> {
-            val screen = arguments.string("screen") ?: throw invalidArguments()
-            dispatch(type, json, host(hostName), screen).toDriverJson(this)
-        }
+        "kore_dispatch" -> dispatch(type, json, host(hostName), screen).toDriverJson(this)
         "kore_navigate" -> navigate(type, json).toDriverJson(this)
         "kore_back" -> back(host(hostName)).toDriverJson(this)
         "kore_history" -> JsonArray(history().value.mapNotNull { event ->

@@ -53,7 +53,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-annotations kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-speech kore-speech-whisper kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
+          for artefacto in kore kore-annotations kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
@@ -71,12 +71,12 @@ jobs:
             echo "::error::Falta el marcador del plugin o su dependencia en $pom"
             fallo=1
           fi
-          for artefacto in kore-speech kore-speech-whisper; do
+          for artefacto in kore-agent-ui kore-speech kore-speech-whisper; do
             archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.module"
-            if [[ "$artefacto" == kore-speech ]]; then
-              esperado='["js","wasm"]'
-            else
+            if [[ "$artefacto" == kore-speech-whisper ]]; then
               esperado='[]'
+            else
+              esperado='["js","wasm"]'
             fi
             if ! jq -e --argjson esperado "$esperado" '
               [.variants[].attributes["org.jetbrains.kotlin.platform.type"] | select(. == "js" or . == "wasm")]
@@ -89,6 +89,8 @@ jobs:
           exit "$fallo"
       - name: Consumir los artefactos de voz desde Maven local
         run: bash .github/scripts/check-speech-consumers.sh
+      - name: Consumir el chat publicado con arranque automático y manual
+        run: bash .github/scripts/check-agent-chat-consumers.sh
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod

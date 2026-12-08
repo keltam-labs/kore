@@ -2,7 +2,9 @@ package com.gucodero.kore.agent
 
 import com.gucodero.kore.driver.KoreDriver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
 /** Llamada que la app puede autorizar antes de operar su interfaz. */
@@ -71,6 +74,9 @@ public class KoreAgent(
     /**
      * Envía [text] y espera a que termine el turno. Falla si ya hay un turno activo.
      * Los fallos del modelo o de la ejecución se publican en [messages].
+     * Si se cancela antes de iniciar `kore_navigate`, `kore_back` o `kore_dispatch`, se omite la llamada.
+     * Una vez iniciada, se espera y publica su resultado en [messages] antes de terminar el turno,
+     * sin otra consulta al modelo. El despacho conserva su plazo del driver.
      */
     public suspend fun send(text: String): Unit = coroutineScope {
         val job = coroutineContext[Job]!!
@@ -94,7 +100,7 @@ public class KoreAgent(
     /**
      * Solicita la cancelación del turno activo. El historial conserva las tandas de herramientas
      * y sus resultados, con un error para cada llamada pendiente de la tanda interrumpida.
-     * Las acciones ya realizadas en la app conservan su efecto.
+     * Las herramientas que modifican la app conservan la garantía de [send] una vez iniciadas.
      */
     public fun cancel() {
         activeTurn.value?.cancel()
@@ -155,7 +161,7 @@ public class KoreAgent(
                             !cancelled -> "Tanda interrumpida por un error"
                             interrupted?.status == KoreAgentToolStatus.Running && interrupted.call.id == call.id ->
                                 "Cancelado durante la ejecución"
-                            else -> "Cancelado antes de ejecutar"
+                            else -> "No se ejecutó: turno cancelado"
                         }
                         val result = LlmBlock.ToolResult(call.id, message, true)
                         results += result
@@ -185,8 +191,20 @@ public class KoreAgent(
         val allowed = beforeCall(call)
         ensureTurnActive()
         val result = if (allowed) {
-            setCallStatus(index, call, KoreAgentToolStatus.Running)
-            val json = driver.call(call.name, call.input)
+            val json = if (call.name in appChangingTools) {
+                // Comprueba la cancelación en Main antes de publicar Running y entrar al driver.
+                val turnContext = currentCoroutineContext()
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.Main.immediate) {
+                        turnContext.ensureActive()
+                        setCallStatus(index, call, KoreAgentToolStatus.Running)
+                        driver.call(call.name, call.input)
+                    }
+                }
+            } else {
+                setCallStatus(index, call, KoreAgentToolStatus.Running)
+                driver.call(call.name, call.input)
+            }
             LlmBlock.ToolResult(call.id, json.toString(), json is JsonObject && "error" in json)
         } else {
             LlmBlock.ToolResult(call.id, "El usuario no permitió la herramienta", true)
@@ -222,3 +240,5 @@ public class KoreAgent(
         currentCoroutineContext().ensureActive()
     }
 }
+
+private val appChangingTools = setOf("kore_navigate", "kore_back", "kore_dispatch")

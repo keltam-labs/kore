@@ -1,15 +1,23 @@
 package com.gucodero.kore.agent
 
 import com.gucodero.kore.driver.KoreDriver
+import com.gucodero.kore.driver.KoreDriverPolicy
+import com.gucodero.kore.driver.KoreOperation
 import com.gucodero.kore.navigation.KoreNavigation
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +26,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class KoreAgentTest {
     private val driver = KoreDriver(KoreNavigation(), "{}")
     private val first = LlmBlock.ToolUse("primera", "kore_spec", JsonObject(emptyMap()))
@@ -281,8 +290,8 @@ class KoreAgentTest {
 
         val results = listOf(
             LlmBlock.ToolResult(first.id, "{}", false),
-            LlmBlock.ToolResult(second.id, "Cancelado antes de ejecutar", true),
-            LlmBlock.ToolResult(third.id, "Cancelado antes de ejecutar", true),
+            LlmBlock.ToolResult(second.id, "No se ejecutó: turno cancelado", true),
+            LlmBlock.ToolResult(third.id, "No se ejecutó: turno cancelado", true),
         )
         assertEquals(
             listOf(
@@ -296,6 +305,76 @@ class KoreAgentTest {
         )
         assertEquals(3, llm.requests.size)
         assertEquals(listOf(first.id, second.id), permissions)
+    }
+
+    @Test
+    fun givenDispatchWaitingForMain_whenCancelled_thenReportsThatItDidNotRun() = runTest {
+        val main = StandardTestDispatcher(testScheduler, "Main")
+        Dispatchers.setMain(main)
+        try {
+            val dispatch = first.copy(name = "kore_dispatch")
+            val llm = FakeLlm(LlmResponse(listOf(dispatch), LlmStopReason.ToolUse))
+            lateinit var agent: KoreAgent
+            agent = KoreAgent(driver, llm, "", beforeCall = {
+                launch(main) { agent.cancel() }
+                true
+            })
+
+            val turn = launch { agent.send("Despacha") }
+            turn.join()
+
+            assertTrue(turn.isCancelled)
+            val call = agent.messages.value.filterIsInstance<KoreAgentMessage.ToolCall>().single()
+            assertEquals(KoreAgentToolStatus.Cancelled, call.status)
+            val result = agent.messages.value.filterIsInstance<KoreAgentMessage.ToolResult>().single().result
+            assertEquals(LlmBlock.ToolResult(dispatch.id, "No se ejecutó: turno cancelado", true), result)
+            assertEquals(1, llm.requests.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun givenNavigateOrBackInsideTheDriver_whenCancelled_thenPublishesTheDriverResult() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val navigate = first.copy(
+                name = "kore_navigate",
+                input = Json.parseToJsonElement("""{"type":"home","json":{}}""").jsonObject,
+            )
+            val back = first.copy(name = "kore_back")
+            for (tool in listOf(navigate, back)) {
+                val llm = FakeLlm(LlmResponse(listOf(tool), LlmStopReason.ToolUse))
+                lateinit var agent: KoreAgent
+                val driver = KoreDriver(
+                    KoreNavigation(),
+                    """{"modules":[{"screens":[{"route":{"type":"home"}}]}]}""",
+                    KoreDriverPolicy {
+                        val status = (agent.messages.value.lastOrNull() as? KoreAgentMessage.ToolCall)?.status
+                        if ((it is KoreOperation.Navigate || it == KoreOperation.Back) &&
+                            status == KoreAgentToolStatus.Running
+                        ) agent.cancel()
+                        true
+                    },
+                )
+                agent = KoreAgent(driver, llm, "")
+
+                val turn = launch { agent.send("Navega") }
+                turn.join()
+
+                assertTrue(turn.isCancelled)
+                val call = agent.messages.value.filterIsInstance<KoreAgentMessage.ToolCall>().single()
+                assertEquals(KoreAgentToolStatus.Failed, call.status)
+                val result = agent.messages.value.filterIsInstance<KoreAgentMessage.ToolResult>().single().result
+                assertTrue(result.isError)
+                val error = Json.parseToJsonElement(result.content).jsonObject.getValue("error").jsonObject
+                assertEquals(JsonPrimitive("execution"), error["code"])
+                assertEquals(JsonPrimitive("El ámbito de navegación no está montado"), error["message"])
+                assertEquals(1, llm.requests.size)
+            }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     private suspend fun assertStopsBeforeCalling(reason: LlmStopReason, errorText: String) {
