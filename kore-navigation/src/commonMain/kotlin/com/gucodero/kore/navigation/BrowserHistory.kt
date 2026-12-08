@@ -10,16 +10,18 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal expect suspend fun bindKoreBrowserHistory(controller: NavController, registry: KoreDestinationRegistry)
+internal expect suspend fun bindKoreBrowserHistory(controller: NavController, router: KoreHostRouter)
 internal expect val browserInitialUrl: (() -> String)?
 
 internal class KoreBrowserHistory(
     private val controller: NavController,
-    private val registry: KoreDestinationRegistry,
+    private val router: KoreHostRouter,
     private val write: (state: String, url: String, replace: Boolean) -> Unit,
 ) {
     private var previousState: String? = null
+    private val registry = router.registry
     private var restoring = false
+    private var replaceAfterRedirect = false
 
     suspend fun collect() {
         controller.currentBackStack.collect { entries ->
@@ -31,7 +33,9 @@ internal class KoreBrowserHistory(
                 val url = stack.asReversed().firstNotNullOfOrNull { route ->
                     registry.browserUrl(route)
                 } ?: "/"
-                write(state, url, previousState == null)
+                val replace = previousState == null || replaceAfterRedirect
+                replaceAfterRedirect = false
+                write(state, url, replace)
                 previousState = state
             }
         }
@@ -59,7 +63,9 @@ internal class KoreBrowserHistory(
             target
         }
 
+        val previousActivation = router.activation(controller)
         previousState = state
+        replaceAfterRedirect = false
         restoring = true
         try {
             if (common == 0) {
@@ -68,6 +74,10 @@ internal class KoreBrowserHistory(
                 repeat(current.size - common) { controller.popBackStack() }
             }
             routes.forEach { controller.navigate(it) }
+            // El guard puede suspender. La marca pertenece solo a la activación restaurada.
+            router.activation(controller)?.takeIf { it !== previousActivation }?.let { restored ->
+                restored.onBrowserRedirect = { replaceAfterRedirect = true }
+            }
         } finally {
             restoring = false
         }

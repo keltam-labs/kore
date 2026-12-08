@@ -1,5 +1,6 @@
 package com.gucodero.kore.navigation
 
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.DialogNavigator
@@ -9,6 +10,7 @@ import androidx.navigation.createGraph
 import androidx.navigation.toRoute
 import com.gucodero.kore.DestinationKind
 import kotlinx.browser.window
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -53,7 +55,7 @@ class BrowserHistoryTest {
         ), guards = listOf(KoreGuardEntry(Private::class) { Guard { GuardResult.Redirect(Hidden) } }))
         val router = KoreHostRouter(registry, backgroundScope) { false }
         val unmount = router.mount(MainHost, controller, Home)
-        val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, registry) }
+        val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, router) }
         try {
             history.replaceState(null, "", "/notes/4?title=Inicial")
             val initialUrl = checkNotNull(browserInitialUrl).invoke()
@@ -112,6 +114,75 @@ class BrowserHistoryTest {
             runCurrent()
             assertNull(controller.previousBackStackEntry)
             assertEquals("/", window.location.pathname)
+        } finally {
+            binding.cancel()
+            unmount()
+            runCurrent()
+            history.replaceState(originalState, "", originalUrl)
+        }
+    }
+
+    @Test
+    fun givenRevokedAccess_whenGoingBack_thenReplacesProtectedEntryAndPreservesForward() = runTest {
+        val history = window.history
+        val originalUrl = window.location.href
+        val originalState = history.state
+        val decision = CompletableDeferred<GuardResult>()
+        var allowed = true
+        val registry = KoreDestinationRegistry(listOf(
+            destination<Home>("home", "notes"),
+            destination<Protected>("protected", "privado", guards = listOf(Private::class)),
+            destination<Exit>("exit", "salida"),
+            destination<Hidden>("login", "entrar"),
+        ), guards = listOf(KoreGuardEntry(Private::class) {
+            Guard { if (allowed) GuardResult.Allow else decision.await() }
+        }))
+        val controller = NavHostController()
+        // El guard lee el SavedStateHandle de la entrada: sin composición, el almacén se asigna a mano.
+        controller.setViewModelStore(ViewModelStore())
+        controller.navigatorProvider.addNavigator(ComposeNavigator())
+        controller.graph = controller.createGraph(startDestination = Home) {
+            composable<Home> {}
+            composable<Protected> {}
+            composable<Exit> {}
+            composable<Hidden> {}
+        }
+        val router = KoreHostRouter(registry, backgroundScope) { false }
+        val unmount = router.mount(MainHost, controller, Home)
+        val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, router) }
+        try {
+            runCurrent()
+            assertEquals(KoreNavigationResult.Navigated(Protected), router.open("/privado"))
+            runCurrent()
+            controller.navigate(Exit)
+            runCurrent()
+            val length = history.length
+            allowed = false
+
+            moveHistory(-1)
+            runCurrent()
+            assertEquals(Protected, controller.currentBackStackEntry?.toRoute<Protected>())
+            val restored = checkNotNull(router.activation(controller))
+            // El runner no compone. Se ejecuta el mismo check que dispara el destino al dibujarse.
+            val check = launch { router.approve(controller, restored) }
+            runCurrent()
+            assertEquals("/privado", window.location.pathname)
+            decision.complete(GuardResult.Redirect(Hidden))
+            check.join()
+            runCurrent()
+            assertEquals("/entrar", window.location.pathname)
+            assertEquals(length, history.length)
+
+            moveHistory(-1)
+            runCurrent()
+            assertEquals(Home, controller.currentBackStackEntry?.toRoute<Home>())
+            moveHistory(1)
+            runCurrent()
+            assertEquals(Hidden, controller.currentBackStackEntry?.toRoute<Hidden>())
+            moveHistory(1)
+            runCurrent()
+            assertEquals(Exit, controller.currentBackStackEntry?.toRoute<Exit>())
+            assertEquals("/salida", window.location.pathname)
         } finally {
             binding.cancel()
             unmount()

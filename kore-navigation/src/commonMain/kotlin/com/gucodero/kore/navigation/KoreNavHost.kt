@@ -85,7 +85,7 @@ public fun KoreViewModel<*, *, *>.NavigateWithKore(): Unit =
 internal val LocalKoreHostRouter: ProvidableCompositionLocal<KoreHostRouter?> =
     staticCompositionLocalOf { null }
 
-internal val LocalKoreBrowserHistoryBinder = staticCompositionLocalOf<suspend (NavController, KoreDestinationRegistry) -> Unit> {
+internal val LocalKoreBrowserHistoryBinder = staticCompositionLocalOf<suspend (NavController, KoreHostRouter) -> Unit> {
     ::bindKoreBrowserHistory
 }
 
@@ -208,11 +208,11 @@ private fun MountedKoreNavHost(
     if (host == MainHost && !historyBound) {
         val bindHistory = LocalKoreBrowserHistoryBinder.current
         val deepLinks = LocalKoreDeepLinkQueue.current
-        val navigation = remember(router) { KoreNavigation().also { it.router = router } }
-        LaunchedEffect(navController, navigation, bindHistory, deepLinks) {
-            deepLinks.enqueueInitial()
-            launch(start = CoroutineStart.UNDISPATCHED) { bindHistory(navController, registry) }
-            deepLinks.deliverTo(navigation)
+        LaunchedEffect(navController, router, bindHistory, deepLinks) {
+            // La primera escritura del historial espera a que termine el enlace de arranque.
+            deepLinks.deliverInitialTo(router)
+            launch(start = CoroutineStart.UNDISPATCHED) { bindHistory(navController, router) }
+            deepLinks.deliverTo(router)
         }
     }
     CompositionLocalProvider(

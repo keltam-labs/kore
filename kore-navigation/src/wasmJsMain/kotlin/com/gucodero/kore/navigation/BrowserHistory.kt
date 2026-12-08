@@ -10,9 +10,9 @@ import kotlin.js.toJsString
 internal actual val browserInitialUrl: (() -> String)? = { window.location.href }
 
 @OptIn(ExperimentalWasmJsInterop::class)
-internal actual suspend fun bindKoreBrowserHistory(controller: NavController, registry: KoreDestinationRegistry) {
+internal actual suspend fun bindKoreBrowserHistory(controller: NavController, router: KoreHostRouter) {
     val history = window.history
-    val binding = KoreBrowserHistory(controller, registry) { state, url, replace ->
+    val binding = KoreBrowserHistory(controller, router) { state, url, replace ->
         if (replace) history.replaceState(state.toJsString(), "", url)
         else history.pushState(state.toJsString(), "", url)
     }

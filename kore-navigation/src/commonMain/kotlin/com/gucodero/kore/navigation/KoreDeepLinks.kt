@@ -2,6 +2,7 @@ package com.gucodero.kore.navigation
 
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.UncaughtIntentErrors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -22,16 +23,24 @@ internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
         pending.trySend(url)
     }
 
-    fun enqueueInitial() {
+    suspend fun deliverInitialTo(router: KoreHostRouter) {
         val readUrl = readInitialUrl ?: return
-        if (initialHandled.compareAndSet(false, true)) pending.trySend(readUrl())
+        if (initialHandled.compareAndSet(false, true)) deliver(router, readUrl())
+    }
+
+    suspend fun deliverTo(router: KoreHostRouter) {
+        for (url in pending) deliver(router, url)
     }
 
     @OptIn(KoreInternalApi::class)
-    suspend fun deliverTo(navigation: KoreNavigation) {
-        for (url in pending) {
-            val result = navigation.open(url)
-            if (result is KoreNavigationResult.Failed) UncaughtIntentErrors.reportNavigationError(result.error)
+    private suspend fun deliver(router: KoreHostRouter, url: String) {
+        val result = try {
+            router.open(url, waitForHost = true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            KoreNavigationResult.Failed(error)
         }
+        if (result is KoreNavigationResult.Failed) UncaughtIntentErrors.reportNavigationError(result.error)
     }
 }

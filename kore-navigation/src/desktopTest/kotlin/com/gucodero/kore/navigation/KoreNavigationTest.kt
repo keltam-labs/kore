@@ -567,6 +567,63 @@ class KoreNavigationTest {
     }
 
     @Test
+    fun givenInitialLinkToSibling_whenItsStartGuardSuspends_thenDeliversAfterMount() = runComposeUiTest {
+        val checkingStart = CompletableDeferred<Unit>()
+        val allowStart = CompletableDeferred<Unit>()
+        val deepLinks = KoreDeepLinkQueue { "/detalle-panel" }
+        val navigation = KoreNavigation()
+        var historyBound = false
+        lateinit var panel: NavHostController
+        val registry = KoreDestinationRegistry(listOf(
+            destino<Inicio>("inicio", deepLink = "inicio") { BasicText("Inicio") },
+            destino<PanelInicio>("panel", graph = GrafoPanel, guards = listOf(Pantalla::class)) {
+                BasicText("Inicio del panel")
+            },
+            destino<DetallePanel>("detalle-panel", graph = GrafoPanel, deepLink = "detalle-panel") {
+                BasicText("Detalle del panel")
+            },
+        ), guards = listOf(KoreGuardEntry(Pantalla::class) {
+            Guard {
+                checkingStart.complete(Unit)
+                allowStart.await()
+                GuardResult.Allow
+            }
+        }))
+        iniciarKoin(registry)
+        setContent {
+            CompositionLocalProvider(
+                LocalKoreBrowserHistoryBinder provides { _, _ -> historyBound = true },
+                LocalKoreDeepLinkQueue provides deepLinks,
+            ) {
+                KoreNavigationScope(registry, navigation) {
+                    Row {
+                        KoreNavHost(Inicio)
+                        panel = rememberNavController()
+                        KoreNavHost(PanelInicio, panel, host = Panel)
+                    }
+                }
+            }
+        }
+
+        waitUntil { checkingStart.isCompleted }
+        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText("Detalle del panel").assertDoesNotExist()
+        runOnIdle {
+            assertEquals(false, historyBound)
+            allowStart.complete(Unit)
+        }
+
+        waitUntil { navigation.history.value.any { it.cause == KoreNavigationCause.DeepLink } }
+        onNodeWithText("Detalle del panel").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(DetallePanel, panel.currentBackStackEntry?.toRoute<DetallePanel>())
+            assertEquals(PanelInicio, panel.previousBackStackEntry?.toRoute<PanelInicio>())
+            assertEquals(Panel, navigation.history.value.single { it.cause == KoreNavigationCause.DeepLink }.host)
+            assertTrue(historyBound)
+        }
+    }
+
+    @Test
     fun givenNestedHosts_whenMountingAgain_thenOnlyOuterHostUsesBrowserHistory() = runComposeUiTest {
         val mounted = mutableStateOf(true)
         var initialUrl = "/fichas/42?titulo=Nota"
@@ -576,7 +633,7 @@ class KoreNavigationTest {
             initialUrl
         }
         val bound = mutableListOf<NavController>()
-        val bindHistory: suspend (NavController, KoreDestinationRegistry) -> Unit = { controller, _ ->
+        val bindHistory: suspend (NavController, KoreHostRouter) -> Unit = { controller, _ ->
             bound.add(controller)
         }
         lateinit var outer: NavHostController

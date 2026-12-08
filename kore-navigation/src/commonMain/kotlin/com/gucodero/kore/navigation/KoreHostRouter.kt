@@ -1,7 +1,9 @@
 package com.gucodero.kore.navigation
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -15,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -86,7 +89,7 @@ internal class KoreHostRouter(
     private val history: MutableStateFlow<List<KoreNavigationEvent>>? = null,
     internal val isCompact: () -> Boolean,
 ) {
-    private val hosts = mutableMapOf<KoreHostKey, MountedHost>()
+    private val hosts = mutableStateMapOf<KoreHostKey, MountedHost>()
     private val controllers = mutableStateOf<Map<NavController, ObservedController>>(emptyMap())
     private val orders = Mutex()
     private val uiContext = Dispatchers.Main.immediate
@@ -96,10 +99,12 @@ internal class KoreHostRouter(
     internal class Activation(val entry: NavBackStackEntry, val initial: Boolean) {
         var approval by mutableStateOf(Approval.Pending)
         var checking = false
+        var onBrowserRedirect: (() -> Unit)? = null
 
         fun allow() {
             entry.savedStateHandle[KORE_ENTRY_WAS_AUTHORIZED] = true
             approval = Approval.Allowed
+            onBrowserRedirect = null
         }
 
         fun deny() {
@@ -226,8 +231,14 @@ internal class KoreHostRouter(
         navigateResolved(registry.resolveRoute(type, json), KoreNavigationCause.Text)
     }
 
-    internal suspend fun open(url: String): KoreNavigationResult = withContext(uiContext) {
-        navigateResolved(registry.resolveLink(url), KoreNavigationCause.DeepLink)
+    internal suspend fun open(url: String, waitForHost: Boolean = false): KoreNavigationResult = withContext(uiContext) {
+        val resolved = registry.resolveLink(url)
+        if (waitForHost && resolved is KoreNavigationResult.Navigated) {
+            snapshotFlow {
+                hostForRoute(resolved.route::class)?.let(hosts::containsKey) == true
+            }.first { it }
+        }
+        navigateResolved(resolved, KoreNavigationCause.DeepLink)
     }
 
     private suspend fun navigateResolved(resolved: KoreNavigationResult, cause: KoreNavigationCause): KoreNavigationResult {
@@ -264,6 +275,7 @@ internal class KoreHostRouter(
                     }
                     val target = snapshot.requireTarget(controller, allowed::class, "KoreNavigation.revalidate")
                     if (snapshot.isCurrent(target)) {
+                        if (target === controller) active.onBrowserRedirect?.invoke()
                         redirect(target, controller, allowed)
                         if (target !== controller) active.deny()
                     } else {
@@ -288,6 +300,9 @@ internal class KoreHostRouter(
             }
         } finally {
             active.checking = false
+            if (active.approval != Approval.Pending || activation(controller) !== active) {
+                active.onBrowserRedirect = null
+            }
         }
     }
 

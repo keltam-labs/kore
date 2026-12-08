@@ -6,9 +6,9 @@ import org.w3c.dom.events.Event
 
 internal actual val browserInitialUrl: (() -> String)? = { window.location.href }
 
-internal actual suspend fun bindKoreBrowserHistory(controller: NavController, registry: KoreDestinationRegistry) {
+internal actual suspend fun bindKoreBrowserHistory(controller: NavController, router: KoreHostRouter) {
     val history = window.history
-    val binding = KoreBrowserHistory(controller, registry) { state, url, replace ->
+    val binding = KoreBrowserHistory(controller, router) { state, url, replace ->
         if (replace) history.replaceState(state, "", url)
         else history.pushState(state, "", url)
     }
