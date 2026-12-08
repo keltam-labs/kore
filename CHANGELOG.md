@@ -8,6 +8,8 @@ puede romper la API.
 
 ### Añadido
 
+- `kore-agent` integra un asistente en la app con las herramientas del driver, permisos por llamada y un cliente de Claude.
+
 - `kore-driver` consulta las pantallas activas y ejecuta intents y navegación en proceso, con herramientas JSON,
   guards y confirmación por orden. `driver = false` y el filtro `allow` limitan las operaciones disponibles.
 

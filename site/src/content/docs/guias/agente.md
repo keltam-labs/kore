@@ -1,0 +1,58 @@
+---
+title: Agente embebido
+description: Integra un asistente que consulta y opera tu app mediante las herramientas de Kore.
+---
+
+Agrega el módulo opcional en `commonMain` con la misma versión de Kore que usa la app:
+
+```kotlin
+implementation("com.gucodero.kore:kore-agent:0.7.0")
+```
+
+Crea un `KoreAgent` con el `KoreDriver` del ámbito de navegación de la app.
+El agente ofrece al modelo las herramientas del driver y ejecuta las llamadas en orden.
+La app aporta la interfaz, las instrucciones y los permisos.
+
+```kotlin
+import com.gucodero.kore.agent.ClaudeClient
+import com.gucodero.kore.agent.KoreAgent
+import com.gucodero.kore.driver.KoreDriver
+
+val client = ClaudeClient(
+    baseUrl = "https://api.miapp.com/llm",
+    headers = { mapOf("Authorization" to "Bearer ${session.token}") },
+)
+val agent = KoreAgent(
+    driver = koin.get<KoreDriver>(),
+    llm = client,
+    system = "Eres el asistente de Notas.",
+    maxSteps = 10,
+    beforeCall = { call -> confirmarEnLaApp(call) },
+)
+```
+
+En producción, el backend recibe `POST /llm/v1/messages`, autentica a la app y llama a Claude con
+la clave que guarda en el servidor. `headers` puede suspender y se evalúa una vez por llamada a
+`complete`. Los reintentos reutilizan esas cabeceras.
+Usa `ClaudeClient(apiKey = claveDelEntorno)` con la API directa solo en desarrollo. En el navegador,
+la clave queda expuesta en las peticiones.
+Cierra el cliente con `client.close()` al terminar la sesión.
+
+- `agent.send(texto)` suspende hasta terminar el turno. Un segundo envío simultáneo falla con
+  `IllegalStateException`.
+- `agent.messages` es un `StateFlow` con el texto, los estados de las llamadas, sus resultados y
+  los errores. La app puede recogerlo para mostrar el progreso.
+- `beforeCall` puede suspender para pedir confirmación. Si devuelve `false`, el modelo recibe un
+  resultado de error para esa llamada. Las restricciones del driver siguen aplicándose.
+- `maxSteps` limita las respuestas del modelo por turno, incluidas las pausas.
+- El historial conserva el mensaje del usuario y cada tanda de herramientas con sus resultados.
+  Si el último mensaje del historial es del usuario, el siguiente `send` añade su texto a ese
+  mensaje, después de los resultados que contenga.
+- `agent.cancel()` cancela el turno activo. Si interrumpe una tanda, el historial conserva los
+  resultados disponibles y registra un error por cada llamada que quedó sin resultado. Las
+  acciones ya realizadas conservan su efecto y el progreso del turno queda en `messages`.
+
+Para conectar otro proveedor, implementa `LlmClient.complete(request: LlmRequest): LlmResponse`.
+Traduce los roles, el contenido y las herramientas del request y devuelve los bloques del asistente
+con su `LlmStopReason`. Usa `LlmBlock.Opaque` para conservar bloques específicos del proveedor y
+devuélvelos íntegros cuando aparezcan en el historial.

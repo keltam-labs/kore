@@ -19,6 +19,7 @@ kore {
 
 dependencies {
     implementation(project(":kore-driver"))
+    implementation(project(":kore-agent"))
     implementation(project(":samples:desktop:navigation:routes"))
     implementation(project(":samples:desktop:feature:notes"))
     implementation(project(":samples:desktop:feature:about"))
@@ -42,4 +43,11 @@ val specSchema = rootProject.file("doc/kore-spec.schema.json")
 tasks.named<Test>("test") {
     inputs.file(specSchema)
     systemProperty("kore.spec.schema", specSchema.absolutePath)
+}
+
+tasks.register<JavaExec>("runAgent") {
+    group = "application"
+    description = "Prueba el agente de Notas con la API de Claude"
+    mainClass = "com.gucodero.kore.sample.app.AgentDemo"
+    classpath = sourceSets.main.get().runtimeClasspath
 }

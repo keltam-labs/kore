@@ -25,3 +25,14 @@ recarga aun si se vuelve antes de que termine.
 En «Acerca de», el guard de «Detalles del servidor» comprueba que el servidor responda. Si falla,
 el host vuelve a Notas con la pila limpia. «Marcar como leído» vuelve a «Acerca de» y entrega un
 intent de resultado que muestra la confirmación en esa entrada.
+
+## Probar el agente
+
+Con `ANTHROPIC_API_KEY` presente en el entorno, ejecuta:
+
+```bash
+./gradlew :samples:desktop:app:runAgent
+```
+
+La muestra abre Notas, pide al agente crear «Compras» e imprime la conversación en la terminal.
+Comprueba que «Compras» aparece en la ventana. El servidor de notas sigue siendo local y simulado.
