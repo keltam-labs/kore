@@ -6,7 +6,18 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.8.1] - 2026-12-08
+
+### Corregido
+
+- La publicación completa de la `0.8.0`, que quedó a medias. El código es el mismo de la `0.8.0`.
+- El job que publica tiene 4 horas: con los módulos de voz y chat, compilar, probar y subir superó el límite de 90
+  minutos y GitHub cortó la subida.
+
 ## [0.8.0] - 2026-12-08
+
+**Incompleta:** no se publicaron `kore-speech`, `kore-speech-whisper`, `kore-test`, `kore-compiler`, el plugin de
+Gradle ni parte de `kore-navigation`. Usar la `0.8.1`, que tiene el mismo código.
 
 ### Añadido
 
@@ -239,6 +250,7 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
 [Sin publicar]: https://github.com/gucodero/kore/compare/v0.8.0...HEAD
+[0.8.1]: https://github.com/gucodero/kore/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/gucodero/kore/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/gucodero/kore/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/gucodero/kore/compare/v0.5.0...v0.6.0

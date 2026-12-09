@@ -99,7 +99,9 @@ jobs:
   publish:
     needs: cli-build
     runs-on: macos-latest
-    timeout-minutes: 90
+    # Compilar y probar con iOS tarda unos 45 minutos y subir todo, más de una hora: con 90 minutos se cortó la
+    # subida de la v0.8.0.
+    timeout-minutes: 240
     permissions:
       contents: read
       packages: write
@@ -141,7 +143,7 @@ jobs:
       - name: Compilar y probar
         run: ./gradlew build publishToMavenLocal -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
       # Reutiliza lo que compiló el paso anterior. Un fallo de red a mitad de la subida igual deja la versión
-      # publicada a medias: el README dice cómo recuperarse.
+      # publicada a medias: GitHub Packages no deja volver a subirla, así que se publica la versión siguiente.
       #
       # GitHub Packages puede tardar más de 30 s en responder una subida. Con los plazos por defecto de Gradle (30 s),
       # Gradle reintenta un PUT que el servidor ya guardó, recibe un 409 y corta el release: le pasó a la v0.1.0. Por
