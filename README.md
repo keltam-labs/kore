@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-Instala Kore **0.8.0**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+Instala Kore **0.8.1**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -116,7 +116,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.8.0"
+        id("com.gucodero.kore") version "0.8.1"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
