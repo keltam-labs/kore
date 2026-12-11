@@ -1,6 +1,6 @@
 ---
 title: Artefactos y versiones
-description: 'Instala Kore 0.8.1 desde GitHub Packages y consulta los requisitos de sus artefactos.'
+description: 'Instala Kore 0.9.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
 ---
 
 ## Artefactos
@@ -19,9 +19,11 @@ Todos usan el grupo Maven `com.gucodero.kore`.
 | `kore-agent-ui` | ViewModel y componentes del chat, con confirmaciones, dictado y modo voz. Es opcional. [Guía del chat](/kore/guias/kore-agent-ui/). |
 | `kore-speech` | Contrato y controladores de voz multiplataforma, con reconocedor integrado en Web JS y Wasm. Es opcional. [Guía de voz](/kore/guias/kore-speech/). |
 | `kore-speech-whisper` | Reconocimiento local opcional en Android, iOS y Desktop. Requiere Android API 26 y JVM 21 en Desktop. [Guía de voz](/kore/guias/kore-speech/). |
-| `kore-test` | Helpers de ViewModel y reloj virtual para los tests. |
+| `kore-output` | Resultados tipados con `Output<T, E>`. |
+| `kore-sync` | Colas por clave para los repositorios generados. |
+| `kore-test` | Helpers de ViewModel, reloj virtual y `fakeHttpClient`. |
 | `kore-compiler` | Procesador KSP2, para la configuración de procesamiento. |
-| `kore-ktorfit` | Anotaciones de APIs e instancias, con el runtime de Ktorfit. |
+| `kore-networking` | Contratos HTTP, clientes Ktor y errores de red tipados. |
 | `kore-gradle-plugin` | Implementación del plugin Gradle `com.gucodero.kore`, publicado con su marcador. |
 
 ## Resolver desde GitHub Packages
@@ -31,7 +33,7 @@ Agrega el repositorio Maven `https://maven.pkg.github.com/gucodero/kore` en
 `com.gucodero.kore`. GitHub Packages exige autenticación para descargar Maven. En local usa
 `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`, con un token que tenga
 `read:packages`. En GitHub Actions, el ejemplo del README usa `GITHUB_ACTOR` y `GITHUB_TOKEN` con ese permiso.
-Instala Kore **0.8.1**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
+Instala Kore **0.9.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
 Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
 
 El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión.
@@ -48,4 +50,4 @@ El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne l
 | Desktop y Web | JVM en Desktop. `js` y `wasmJs` en navegador. |
 | Dependencias de `kore` | Coroutines 1.11.0, Lifecycle ViewModel y Saved State 2.11.0, Koin 4.2.2. |
 | Dependencias de `kore-compose` | Compose Multiplatform 1.13.0 y Koin Compose ViewModel 4.2.2. |
-| Dependencia de `kore-ktorfit` | `ktorfit-lib` 2.7.5. |
+| Dependencia de `kore-networking` | Ktor 3.6.2. |

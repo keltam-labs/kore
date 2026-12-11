@@ -12,9 +12,14 @@ documenta variantes y campos de intents, objetos anidados y propiedades del esta
 
 KSP genera un spec por módulo. La app reúne los specs descubiertos, incluidos los módulos
 indirectos, y expone `koreSpec` y `koreSpecToJson()` en su paquete. Ambos devuelven el mismo JSON.
-El spec de navegación usa `schemaVersion: 2`. La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
+El Kore spec usa `schemaVersion: 3`. La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
 repositorios, fuentes de datos, APIs y substates. Consulta el
 [esquema del Kore spec](https://github.com/gucodero/kore/blob/main/doc/kore-spec.schema.json).
+
+## Fuentes remotas
+
+`modules[].apis[]` identifica cada interfaz HTTP y su `client`. Una cadena vacía
+identifica el cliente por defecto.
 
 ## Navegación
 

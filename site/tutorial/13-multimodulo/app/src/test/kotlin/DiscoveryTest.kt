@@ -20,7 +20,6 @@ import tutorial.network.TaskResponses
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
 import tutorial.tasks.Task
-import tutorial.tasks.TasksApi
 import tutorial.tasks.TasksIntent
 import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksRepository
@@ -37,7 +36,6 @@ class DiscoveryTest {
                 single(named("tasks-base-url")) { "https://tareas.example/" }
             })
         }
-        val client = app.koin.get<HttpClient>()
         try {
             val koin = app.koin
             assertLayers(koin)
@@ -53,13 +51,12 @@ class DiscoveryTest {
             }
         } finally {
             stopKoin()
-            client.close()
             engine.close()
         }
     }
 
     private fun assertLayers(koin: Koin) {
-        assertSame(koin.get<TasksApi>(), koin.get<TasksApi>())
+        assertSame(koin.get<HttpClient>(), koin.get<HttpClient>())
         assertNotSame(koin.get<TasksRemoteDS>(), koin.get<TasksRemoteDS>())
         assertNotSame(koin.get<TasksRepository>(), koin.get<TasksRepository>())
         assertNotSame(koin.get<SaveTaskUC>(), koin.get<SaveTaskUC>())

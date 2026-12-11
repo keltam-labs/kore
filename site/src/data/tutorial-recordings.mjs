@@ -24,9 +24,14 @@ export const tutorialRecordings = {
 		sources('app', 'tutorial/KoreModules'),
 		sources('app', 'com/gucodero/kore/generated/KoreModule__ctutorial_c11_x002dinyeccion_capp'),
 	]),
-	'12-ktorfit': stage('app', taskDispatches('app')),
+	'12-red': stage('app', taskDispatches('app'), [
+		sources('app', 'tutorial/tasks/TasksRemoteDSImpl'),
+		sources('app', 'tutorial/tasks/TasksRepositoryQueued'),
+	]),
 	'13-multimodulo': stage('tasks', taskDispatches('tasks'), [
 		sources('app', 'tutorial/KoreModules'),
+		sources('tasks', 'tutorial/tasks/TasksRemoteDSImpl'),
+		sources('tasks', 'tutorial/tasks/TasksRepositoryQueued'),
 		sources('tasks', 'com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_ctasks'),
 		sources('network', 'com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork'),
 	]),

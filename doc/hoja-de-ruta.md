@@ -4,19 +4,11 @@ Kore genera el despacho MVI y los registros de Koin para ViewModels, casos de us
 y fuentes remotas HTTP. Comprueba la forma de las declaraciones al compilar. Descubre los módulos por sus pistas y la
 app los carga con `startKore()`. La [guía](guia.md) recorre estas piezas.
 
-## 0.8.0. Voz y chat del agente
+## Red y coordinación
 
-El [plan de la 0.8.0](plan-0.8.0.md) incorpora dos módulos opcionales. `kore-speech` ofrece dictado y
-modo voz con envío al detectar silencio. Usa Whisper local en Android, iOS y Desktop y Web Speech API
-en JS y Wasm. `kore-agent-ui` añade el ViewModel y los componentes para montar el chat como burbuja,
-panel o contenido embebido, con confirmación configurable para acciones que modifican la app. La muestra
-Desktop lo integra sobre Notas.
-
-## 0.9.0. Red y coordinación
-
-El [plan de la 0.9.0](plan-0.9.0.md) propone resultados tipados con `kore-output`, repositorios
-en cola con `kore-sync` y fuentes de datos remotas generadas sobre Ktor con
-`kore-networking`.
+Kore ofrece resultados tipados con `Output<T, E>`, repositorios en cola con
+`kore-sync` y fuentes HTTP generadas con `kore-networking`. Consulta el
+[plan de la 0.9.0](plan-0.9.0.md) y la [guía de clientes HTTP](guia.md#6-clientes-http).
 
 ## Comprobación de la estructura
 

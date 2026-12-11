@@ -5,7 +5,7 @@ package com.gucodero.kore.generated
 
 import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.KoreModuleHint
-import de.jensklingenberg.ktorfit.Ktorfit
+import com.gucodero.kore.sync.koreSyncModule
 import kotlin.OptIn
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -14,26 +14,26 @@ import org.koin.dsl.module
 import tutorial.tasks.RefreshIntent
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
-import tutorial.tasks.TasksApi
 import tutorial.tasks.TasksIntent
 import tutorial.tasks.TasksRemoteDS
+import tutorial.tasks.TasksRemoteDSImpl
 import tutorial.tasks.TasksRepository
 import tutorial.tasks.TasksRepositoryImpl
+import tutorial.tasks.TasksRepositoryQueued
 import tutorial.tasks.TasksViewModel
 import tutorial.tasks.TitlePolicy
-import tutorial.tasks.createTasksApi
 import tutorial.tasks.dispatchRefreshViewModelIntent
 import tutorial.tasks.dispatchTasksViewModelIntent
 import tutorial.tasks.taskTitlePolicy
 
 @KoreModuleHint(
   id = ":tutorial:13-multimodulo:tasks",
-  provided = [""],
-  providedBy = [":tutorial:13-multimodulo:network"],
-  requiredBy = ["tutorial.tasks.TasksApi"],
-  required = [""],
-  requiredFrom = [":tutorial:13-multimodulo:tasks"],
   includes = [":tutorial:13-multimodulo:network"],
+  httpClients = [""],
+  httpClientsBy = [":tutorial:13-multimodulo:network"],
+  remoteClients = [""],
+  remoteClientsBy = ["tutorial.tasks.TasksRemoteDS"],
+  remoteClientModules = [":tutorial:13-multimodulo:tasks"],
   hasSpec = true,
   hasDestinations = true,
   destinationModules = [":tutorial:13-multimodulo:tasks", ":tutorial:13-multimodulo:tasks"],
@@ -42,15 +42,15 @@ import tutorial.tasks.taskTitlePolicy
 )
 public object KoreModule__ctutorial_c13_x002dmultimodulo_ctasks {
   public val module: Module = module {
-    includes(KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.module)
-    single<TasksApi> { get<Ktorfit>().createTasksApi() }
+    includes(KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.module, koreSyncModule)
     factory<TitlePolicy>(named("task-title")) { taskTitlePolicy() }
-    factory { TasksRemoteDS(
-        api = get(),
+    factory<TasksRemoteDS> { TasksRemoteDSImpl(
+        client = get(),
+        errorMapper = getOrNull(),
     ) }
-    factory<TasksRepository> { TasksRepositoryImpl(
+    factory<TasksRepository> { TasksRepositoryQueued(TasksRepositoryImpl(
         remote = get(),
-    ) }
+    ), get()) }
     factory { SaveTaskUC(
         repository = get(),
         policy = get(named("task-title")),

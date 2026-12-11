@@ -150,7 +150,7 @@ la app puede publicar el catálogo, enviar eventos y atender llamadas.
 
 ```json
 {"type":"hello_error","protocol":3,"error":{"code":"wrong_project","message":"la app pertenece a otro proyecto"}}
-{"type":"spec","spec":{"schemaVersion":2,"modules":[]},"tools":[]}
+{"type":"spec","spec":{"schemaVersion":3,"modules":[]},"tools":[]}
 {"type":"spec","error":{"code":"forbidden","message":"Operación denegada por la política del driver"},"tools":[]}
 ```
 

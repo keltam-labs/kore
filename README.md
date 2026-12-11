@@ -22,8 +22,7 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-La versión publicada es **0.8.1**. Las fuentes remotas HTTP de esta guía corresponden a la
-0.9.0 en desarrollo. Consulta el [CHANGELOG](CHANGELOG.md).
+Esta documentación corresponde a **Kore 0.9.0**. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -120,7 +119,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.8.1"
+        id("com.gucodero.kore") version "0.9.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

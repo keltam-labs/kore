@@ -1,5 +1,8 @@
 # 13-multimodulo
 
+`:network` registra el cliente de Ktor y `:tasks` declara la fuente HTTP y los
+mappers. `:app` descubre los módulos al compilar.
+
 Desde la raíz de Kore, con JDK 17 y el SDK Android configurado:
 
 ```sh

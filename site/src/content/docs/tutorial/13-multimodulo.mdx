@@ -13,7 +13,7 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '13-multimodulo';
 
-`:app` depende de `:tasks`, que depende de `:network`. La feature conserva las capas y registra los destinos de Tareas y Sincronización. Red proporciona el cliente y la instancia de Ktorfit. La app también usa `:network` para las clases que serializa el servidor de desarrollo.
+`:app` depende de `:tasks`, que depende de `:network`. La feature conserva las capas y registra los destinos de Tareas y Sincronización. `:network` registra el cliente HTTP y contiene los DTO que usa el servidor de desarrollo. `:tasks` declara la interfaz remota y los mappers.
 
 ## Sigue el descubrimiento desde la app
 
@@ -23,10 +23,10 @@ export const step = '13-multimodulo';
 
 El punto de entrada llama a `startKore`, que carga los módulos generados. La app aporta el motor HTTP y la URL base.
 
-<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" lines={[13, 19]} />
+<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" lines={[12, 28]} />
 
-La pista generada en `:network` usa `provided = [""]` para indicar que aporta la
-instancia de Ktorfit por defecto, sin nombre. El módulo de `:tasks` incluye el módulo
+La pista generada en `:network` usa `httpClients = [""]` para indicar que aporta el
+cliente HTTP por defecto. El módulo de `:tasks` incluye el módulo
 de red, y `:app` carga la feature a través de `koreModules`.
 
 <TutorialCode step={step} file="network/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.kt" excerpt={{ from: '@KoreModuleHint(', through: 'includes = [],' }} />

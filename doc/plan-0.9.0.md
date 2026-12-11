@@ -16,7 +16,7 @@ Propuesto
 | 4. Base de red | Hecha |
 | 5. Fuentes de datos remotas | Hecha |
 | 6. Salida de Ktorfit | Hecha |
-| 7. Documentación y release | Propuesta |
+| 7. Documentación y release | Hecha |
 
 ## Decisiones tomadas
 
@@ -380,25 +380,45 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   CLI con y sin Web (sin Ktorfit) y las pruebas de UI de la muestra contra `FakeServer`, que
   recorren Notas y el reinicio desde Estado.
 
-### 7. Documentación y release
+### 7. Documentación y release (Hecha)
 
-- **Entregable.** Guías de resultado, coordinación, red y migración desde 0.8.x.
+- **Entregable.** Guías de resultado, coordinación y red, y guía de migración en el CHANGELOG.
   El CHANGELOG indica que los repositorios pasan a correr en cola. La CLI pasa a
   0.9.0 y se actualiza `llms.txt` si aplica.
 - **Archivos.** `site/`, `doc/`, `README.md`, `CHANGELOG.md`, `cli/` y la
   configuración de versión.
-- **Verificación.** Build, consumidores publicados de `.github/scripts/`,
-  `npm run verify` desde `site/` y `go test ./...` desde `cli/`. Comprobar que
-  los ejemplos de migración compilan y que la CLI informa la versión del release.
+- **Verificación.** Desde la raíz del repositorio:
+
+  ```bash
+  ./gradlew build publishToMavenLocal -Pkore.ios=false
+  bash .github/scripts/check-output-consumers.sh
+  bash .github/scripts/check-sync-consumers.sh
+  bash .github/scripts/check-networking-consumers.sh
+  bash .github/scripts/check-networking-consumers.sh --kmp
+  ./gradlew -p site/tutorial/12-red -Pkore.ios=false :app:test
+  ./gradlew -p site/tutorial/13-multimodulo -Pkore.ios=false :app:test :tasks:test
+  (cd site && npm ci && npm run diagnostics && npm run record && npm run verify && npm test)
+  (cd cli && go test ./... && go run ./cmd/kore version)
+
+  raiz=$(pwd)
+  temporal=$(mktemp -d)
+  (cd cli && go build -o "$temporal/kore" ./cmd/kore)
+  "$temporal/kore" init Notas --dir "$temporal/notas" --package com.ejemplo.notas --web --kore-version 0.0.0-local --maven-local
+  (cd "$temporal/notas" && bash "$raiz/.github/scripts/check-init-spec.sh" "$temporal/kore")
+  ```
+
+  Los tests de los pasos 12 y 13 compilan los ejemplos del tutorial de red y multimódulo.
+  La CLI informa `0.9.0`. En macOS, ejecuta el build con `-Pkore.ios=true` y
+  `bash .github/scripts/check-networking-consumers.sh --kmp-ios`.
 
 ## Riesgos
 
 | Riesgo | Mitigación |
 |---|---|
-| Los repositorios existentes pasan a correr en cola por defecto desde la 0.9.0. | Explicar el cambio en el CHANGELOG y en la guía de migración. |
+| Los repositorios existentes pasan a correr en cola por defecto desde la 0.9.0. | Explicar el cambio en la guía de migración en el CHANGELOG. |
 | Una función que nunca termina, como un sondeo o una conexión abierta, bloquea las siguientes. Un ciclo entre repositorios que vuelve a la misma función también puede bloquear la cola. | Marcar con `@Concurrent` las operaciones que mantienen la cola ocupada o vuelven a entrar en ella. |
 | Las llamadas que la implementación hace sobre `this` evitan el envoltorio. | Documentar el límite y probar las llamadas desde la interfaz y desde la implementación. |
 | OkHttp, Darwin, CIO, JS y Wasm lanzan excepciones de red distintas. | Probar la clasificación de conectividad y timeouts en todos los motores. Comprobar también la cancelación. |
 | La resolución de `@DtoMapper` depende de otros archivos del módulo. | Declarar las dependencias en KSP y verificar la regeneración incremental al cambiar los mappers. |
 | Mantener anotaciones HTTP propias amplía la superficie que cubría Ktorfit. | Acotar las anotaciones y formatos a B4 y cubrir sus combinaciones con pruebas de generación y petición. |
-| La retirada de Ktorfit rompe a quien lo usa en 0.8.x. | Publicar una guía para migrar cliente, DTO, cuerpo, mapper y tratamiento de errores. |
+| La retirada de Ktorfit rompe a quien lo usa en 0.8.x. | Explicar cómo migrar cliente, DTO, cuerpo, mapper y tratamiento de errores en la guía de migración en el CHANGELOG. |

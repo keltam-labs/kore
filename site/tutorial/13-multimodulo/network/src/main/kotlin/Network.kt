@@ -1,29 +1,21 @@
 package tutorial.network
 
 import com.gucodero.kore.Named
-import com.gucodero.kore.Single
-import com.gucodero.kore.ktorfit.KtorfitInstance
-import de.jensklingenberg.ktorfit.Ktorfit
+import com.gucodero.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 
-@Single
-fun taskClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
-    expectSuccess = true
-    install(ContentNegotiation) { json() }
-}
-
-data class TaskEndpoint(val url: String)
-
-@Single
-fun taskEndpoint(@Named("tasks-base-url") url: String): TaskEndpoint = TaskEndpoint(url)
-
-@KtorfitInstance
-fun taskKtorfit(client: HttpClient, endpoint: TaskEndpoint): Ktorfit =
-    Ktorfit.Builder().baseUrl(endpoint.url).httpClient(client).build()
+@HttpClientInstance
+fun taskClient(engine: HttpClientEngine, @Named("tasks-base-url") baseUrl: String): HttpClient =
+    HttpClient(engine) {
+        expectSuccess = true
+        defaultRequest { url(baseUrl) }
+        install(ContentNegotiation) { json() }
+    }
 
 @Serializable
 data class TaskPayload(val id: Int, val title: String)

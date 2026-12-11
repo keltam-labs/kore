@@ -23,15 +23,21 @@ test('encuentra mensajes del procesador con nombres concretos', () => {
 	}
 });
 
-test('encuentra diagnósticos de Ktorfit con listas, cantidades y origen opcional', () => {
-	const duplicate = '[Kore] Hay N instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: …';
-	assert.deepEqual(find('[Kore] Hay 2 instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: app.notes.a, app.notes.b')
-		.map(({ message }) => message), [duplicate]);
-
-	const missing = '[Kore] @Api `<X>` (de `<id>`) pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance';
-	const report = '[Kore] @Api app.AppApi pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance';
-	for (const query of [report, report.replace(' pide', ' (de app.AppKore) pide')]) {
-		assert.deepEqual(find(query).map(({ message }) => message), [missing]);
+test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () => {
+	const cases = [
+		['El HttpClient con nombre "status" se declara más de una vez: app.a, app.b',
+			'El HttpClient con nombre "`<n>`" se declara más de una vez: …'],
+		['@RemoteDS app.NotesRemoteDS pide el HttpClient por defecto (de :notes), pero ni la app ni sus features lo declaran con @HttpClientInstance',
+			'@RemoteDS `<X>` pide el HttpClient por defecto (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance'],
+		['@RemoteDS app.NotesRemoteDS.list debe devolver NetworkOutput<T>',
+			'@RemoteDS `<X>` debe devolver NetworkOutput<T>'],
+		['@DtoMapper app.toNota debe llamarse toNote',
+			'@DtoMapper `<X>` debe llamarse `<nombre>`'],
+		['@QueueKey app.NotesRepositoryImpl.delete(id) requiere un tipo con igualdad estructural',
+			'@QueueKey `<X>`(`<p>`) requiere un tipo con igualdad estructural'],
+	];
+	for (const [query, template] of cases) {
+		assert.deepEqual(find(`[Kore] ${query}`).map(({ message }) => message), [`[Kore] ${template}`]);
 	}
 });
 

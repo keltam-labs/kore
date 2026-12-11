@@ -8,7 +8,7 @@ Agrega `kore-agent-ui` a la app. En Android, iOS, Desktop y Web puedes ponerlo e
 Alinea la versión con la del resto de Kore.
 
 ```kotlin
-implementation("com.gucodero.kore:kore-agent-ui:0.8.1")
+implementation("com.gucodero.kore:kore-agent-ui:0.9.0")
 ```
 
 La app aporta un `LlmClient` y el `KoreDriver` de su navegación. Registra el cliente en Koin

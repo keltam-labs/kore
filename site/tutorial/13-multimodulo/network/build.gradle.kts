@@ -10,7 +10,7 @@ kotlin {
 }
 
 kore {
-    ktorfit()
+    networking()
 }
 
 dependencies {

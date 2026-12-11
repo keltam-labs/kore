@@ -66,12 +66,12 @@ arranque falla con `allowOverride(false)`. Para reemplazar una definición de Ko
 El plugin usa la ruta Gradle como id. Cada módulo publica una pista compilada con ese id, su
 módulo de Koin y los ids que ya incluye. KSP lee las pistas visibles en el classpath de compilación.
 Cuando la red llega de forma indirecta a través de `implementation`, la pista de la feature conserva
-los datos necesarios para cargarla y validar Ktorfit. El paquete de `startKore` y `koreModules` en este ejemplo viene
+los datos necesarios para cargarla y validar los clientes HTTP. El paquete de `startKore` y `koreModules` en este ejemplo viene
 del `group`; si lo quieres fijar explícitamente, usa `packageName.set(…)`.
 
 `exclude(…)` recibe ids de pistas. Si una pista que conservas ya incluye el id, debes excluir
 también esa pista o recompilar el módulo sin la inclusión. Gradle conserva sus dependencias.
-El filtro afecta los módulos de Koin que se cargan y su validación de Ktorfit.
+El filtro afecta los módulos de Koin que se cargan y la validación de sus clientes HTTP.
 
 La [demo Desktop](https://github.com/gucodero/kore/blob/main/samples/desktop/README.md) usa un motor HTTP simulado en memoria que registra con `serverModule`.
 

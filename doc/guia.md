@@ -378,6 +378,16 @@ Para un tipo de fuente propio, declara una anotación con `@DataSource` y un nom
 Las clases de casos de uso, repositorios y fuentes son concretas, públicas o `internal`, sin parámetros de tipo ni
 `inner`. Su constructor primario también es público o `internal`.
 
+Las funciones `suspend` del contrato del repositorio pasan por el envoltorio de cola por defecto.
+Las funciones sin `suspend` y las que devuelven `Flow` o un subtipo pasan directo. La clave por
+defecto incluye el nombre calificado de la interfaz, el nombre de la función, los tipos de sus
+parámetros y los límites de sus parámetros genéricos. `@QueueKey` y `@SharedQueue` solo se admiten
+en funciones en cola. `@Concurrent` hace que una función encolable pase directo. En la clase, se
+aplica a todas las funciones. Si una función que ya pasa directo por su firma o por la anotación
+de clase declara `@Concurrent`, el procesador emite un error. Consulta
+[Coordinación](../site/src/content/docs/guias/coordinacion.mdx) y
+[Resultado](../site/src/content/docs/guias/resultado.mdx).
+
 ### Lo que se inyecta sin capa
 
 - **`@Single`** comparte una instancia, creada la primera vez que se pide. Sirve para una caché o una sesión.

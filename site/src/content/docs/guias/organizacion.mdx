@@ -66,7 +66,7 @@ negocio se declaran en el dominio de la feature que los mantiene.
 | Proyecto | Qué contiene |
 |---|---|
 | `domain` | Modelos, reglas, interfaces de repositorio como `NotesRepository` y casos de uso anotados con `@UseCase`, como `AddNoteUC`. Un caso de uso puede declarar `Params` y `Result` anidados o tipos propios con prefijo del caso de uso, como `AddNoteParams` y `AddNoteResult`. Usa `operator fun invoke`. |
-| `data` | Implementaciones anotadas con `@Repository`, como `NotesRepositoryImpl`, que implementa `NotesRepository`. Incluye las fuentes `@LocalDS` y `@RemoteDS` con el sufijo correspondiente, APIs de Ktorfit, DTO y mappers. Una anotación propia con `@DataSource` termina en `DS` y su nombre es el sufijo de la clase que registra. |
+| `data` | Implementaciones anotadas con `@Repository`, como `NotesRepositoryImpl`, que implementa `NotesRepository` y puede devolver `Output<T, E>`. Incluye las fuentes `@LocalDS` y `@RemoteDS` con el sufijo correspondiente, contratos HTTP, DTO y mappers. Una anotación propia con `@DataSource` termina en `DS` y su nombre es el sufijo de la clase que registra. |
 | `ui` | Pantallas Compose, contratos de estado, intent y efecto, ViewModels con `@KoreModel` y acciones con `@Action`. Aquí se registran los destinos de la feature. |
 
 El dominio usa `kore-annotations` y el registro de Koin. Mantén Compose, lifecycle y clientes HTTP
@@ -102,7 +102,7 @@ infracción. El [plugin](/kore/referencia/plugin/) permite elegir `Strict` (fall
 | Caso de uso | En `domain/commonTest`, llama a `invoke` con una entrada y comprueba la regla de negocio. |
 | Mapper | En `data/commonTest`, transforma un DTO y comprueba el modelo de dominio. |
 | Repositorio | En `data/commonTest`, conecta el repositorio real con sus fuentes y comprueba el resultado a través de su contrato de dominio. |
-| API | En `data/commonTest`, usa la API real de Ktorfit con `MockEngine` de Ktor para comprobar método, ruta y decodificación. |
+| API | En `data/commonTest`, prueba la implementación generada con `fakeHttpClient` para comprobar método, ruta y decodificación. |
 | DI | Carga los módulos de Koin del escenario y resuelve los contratos, casos de uso o ViewModels que conecta el registro generado. |
 | UI | En `desktopTest`, usa `runComposeUiTest` para comprobar lo que muestra la pantalla y las interacciones. |
 
