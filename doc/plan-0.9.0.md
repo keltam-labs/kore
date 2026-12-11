@@ -10,7 +10,7 @@ Propuesto
 
 | Fase | Estado |
 |---|---|
-| 1. Resultado tipado | Propuesta |
+| 1. Resultado tipado | Hecha |
 | 2. Colas por clave | Propuesta |
 | 3. Repositorios en cola | Propuesta |
 | 4. Base de red | Propuesta |
@@ -32,7 +32,7 @@ Propuesto
   Va en data. El dominio queda libre de Ktor.
 
 `Output` ofrece `isSuccess()` e `isFailure()` con contratos, `onSuccess`, `onFailure` y
-`onFailure<reified F>` para reaccionar solo al subtipo de error indicado. Incluye `map`,
+`onFailure(Subtipo::class)` para reaccionar solo al subtipo de error indicado sin perder el tipo al encadenar. Incluye `map`,
 `mapFailure`, `mapEach` para `Output<List<T>, E>`, `flatMap`, `fold`, `getOrNull`,
 `errorOrNull` y `toUnit`.
 

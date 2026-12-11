@@ -26,6 +26,7 @@ rootProject.name = "kore"
 include(
     ":kore",
     ":kore-annotations",
+    ":kore-output",
     ":kore-compose",
     ":kore-navigation",
     ":kore-driver",
