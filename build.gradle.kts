@@ -17,6 +17,7 @@ allprojects {
             substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
             substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
             substitute(module("com.gucodero.kore:kore-output")).using(project(":kore-output"))
+            substitute(module("com.gucodero.kore:kore-sync")).using(project(":kore-sync"))
             substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
             substitute(module("com.gucodero.kore:kore-navigation")).using(project(":kore-navigation"))
             substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))
