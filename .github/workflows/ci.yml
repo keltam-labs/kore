@@ -1,6 +1,8 @@
 name: CI
 
-# build corre en cada PR, en cada push a main y a mano. Comprueba Linux sin iOS y la publicación en Maven local.
+# Los jobs con Gradle corren en el runner propio de la Mac de Pablo (etiqueta kore): en un repo privado, los runners
+# hospedados del plan Free no tienen memoria para el build y gastan minutos.
+# build corre en cada PR, en cada push a main y a mano. Compila sin iOS y comprueba la publicación en Maven local.
 # build-macos corre solo a mano (workflow_dispatch) e incluye iOS. El release compila y prueba iOS antes de publicar.
 on:
   pull_request:
@@ -19,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, kore]
     # La CLI genera otro proyecto y su primer build descarga el wrapper y compila también para Web.
     timeout-minutes: 60
     steps:
@@ -34,18 +36,9 @@ jobs:
       # v5 y no v6: desde v6 la caché de setup-gradle es un componente propietario con sus propios términos de uso.
       # Pasar a v6 es aceptarlos; dependabot.yml no propone ese salto.
       - uses: gradle/actions/setup-gradle@v5
-      # En un repo privado, los runners del plan Free tienen menos memoria (Ubuntu: 2 núcleos y 7 GB). Los jvmargs
-      # del repo (4 GB para Gradle y 3 GB para el daemon de Kotlin) no caben y el runner mata el build. Las
-      # propiedades del usuario de Gradle tienen precedencia sobre las del proyecto y también llegan a los consumidores.
-      - name: Ajustar la memoria de Gradle al runner
-        run: |
-          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$gradle_home"
-          {
-            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
-            echo 'kotlin.daemon.jvmargs=-Xmx2g'
-            echo 'org.gradle.workers.max=2'
-          } >> "$gradle_home/gradle.properties"
+        with:
+          # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
+          cache-disabled: true
       # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
@@ -161,9 +154,7 @@ jobs:
 
   build-macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    # La primera corrida, sin caché, baja el compilador de Kotlin/Native y su toolchain; con caché tarda bastante
-    # menos.
+    runs-on: [self-hosted, kore]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -175,34 +166,9 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v5
-      # En un repo privado, los runners del plan Free tienen menos memoria (Ubuntu: 2 núcleos y 7 GB). Los jvmargs
-      # del repo (4 GB para Gradle y 3 GB para el daemon de Kotlin) no caben y el runner mata el build. Las
-      # propiedades del usuario de Gradle tienen precedencia sobre las del proyecto y también llegan a los consumidores.
-      - name: Ajustar la memoria de Gradle al runner
-        run: |
-          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-          mkdir -p "$gradle_home"
-          {
-            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
-            echo 'kotlin.daemon.jvmargs=-Xmx2g'
-            echo 'org.gradle.workers.max=2'
-          } >> "$gradle_home/gradle.properties"
-      # Kotlin/Native guarda el compilador y su toolchain (LLVM, sysroots) en ~/.konan, fuera de lo que cachea
-      # setup-gradle. Dependen de la versión de Kotlin y no del resto del catálogo, así que la clave lleva solo esa
-      # versión. Sin restore-keys: restaurar la de otra versión y guardarla con la nueva arrastraría las dos.
-      - name: Leer la versión de Kotlin
-        id: kotlin
-        run: |
-          version=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
-          if [[ -z "$version" ]]; then
-            echo "::error::No encontré la versión de Kotlin en gradle/libs.versions.toml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+          # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
+          cache-disabled: true
       # kore.ios=true explícito: si gradle.properties quedara con false, este job dejaría de probar iOS en verde.
       - run: ./gradlew build :kore-speech-whisper:publishToMavenLocal -Pkore.ios=true --console=plain
       # Como en el job build, los reportes de tests quedan como artefacto si algo falla.
