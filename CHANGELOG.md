@@ -6,6 +6,11 @@ puede romper la API.
 
 ## [Sin publicar]
 
+### Añadido
+
+- `kore-output` ofrece resultados tipados con `Output<T, E>` y sus extensiones. El plugin lo instala en todas las
+  capas salvo Navigation.
+
 ## [0.8.1] - 2026-12-08
 
 ### Corregido

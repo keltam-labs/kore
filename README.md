@@ -42,6 +42,7 @@ La documentación:
 |---|---|---|
 | `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
 | `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.gucodero.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
@@ -164,6 +165,7 @@ kore {
 ```
 
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
+También agrega `kore-output` en todas las capas salvo Navigation.
 El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
 Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
 `packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
@@ -199,6 +201,22 @@ class App : Application() {
 
 La [guía de proyectos multimódulo](doc/guia.md#proyectos-multimódulo) muestra las dependencias indirectas, cómo
 excluir módulos.
+
+### Resultados tipados
+
+En dominio, un contrato de repositorio puede declarar sus datos y los errores de la app con `Output<T, E>`.
+
+```kotlin
+import com.gucodero.kore.output.Output
+
+sealed interface NotesError {
+    data object NotesUnavailable : NotesError
+}
+
+interface NotesRepository {
+    suspend fun notes(): Output<List<Note>, NotesError>
+}
+```
 
 ### ViewModel del chat del agente
 
