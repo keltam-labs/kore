@@ -6,6 +6,8 @@ puede romper la API.
 
 ## [Sin publicar]
 
+## [0.9.0] - 2026-12-11
+
 ### Añadido
 
 - `kore-networking` incorpora `NetworkOutput`, `NetworkError`, `safeApiCall`, `NetworkErrorMapper` y
@@ -20,12 +22,15 @@ puede romper la API.
   capas salvo Navigation.
 - `kore-sync` ofrece colas por clave para el código generado y registra una instancia en Koin.
 - `@Concurrent`, `@QueueKey` y `@SharedQueue` configuran las colas de los repositorios.
+- Guías de Resultado, Coordinación y Red. Los pasos de red
+  y multimódulo del tutorial usan la generación HTTP y resultados tipados.
 
 ### Cambiado
 
 - Las funciones `suspend` de la interfaz de un `@Repository` corren en cola por defecto.
-  Las que devuelven `Flow` o un subtipo pasan directo.
-
+  Las que devuelven `Flow` o un subtipo pasan directo. Usa `@Concurrent` para conservar la ejecución concurrente.
+- El Kore spec usa el esquema v3 y publica el cliente HTTP en `apis[].client`.
+- La CLI 0.9.0 genera proyectos para Kore 0.9.0 o posterior y usa 0.9.0 por defecto.
 - `kore init` configura un cliente Ktor con `@HttpClientInstance`. `kore new api` genera una interfaz
   `@RemoteDS`, su modelo de dominio, el DTO, el mapper y una prueba con `fakeHttpClient`.
 - La muestra Desktop usa clientes HTTP por defecto y con nombre, resultados tipados y cuerpos JSON.
@@ -34,7 +39,66 @@ puede romper la API.
 ### Eliminado
 
 - El módulo `kore-ktorfit`, la opción `ktorfit()` y las anotaciones `@Api`, `@KtorfitInstance` y
-  `@KtorfitManifest`.
+  `@KtorfitManifest`, el procesador de Ktorfit y la interfaz intermedia de API.
+
+### Migrar desde 0.8.x
+
+Actualiza juntos el plugin, el procesador y los artefactos de Kore. Usa la CLI 0.9.0
+con proyectos en Kore 0.9.0 y conserva la CLI 0.8.x para proyectos en esa serie.
+
+| En 0.8.x | En 0.9.0 |
+|---|---|
+| `kore { ktorfit() }` y el procesador de Ktorfit | `kore { networking() }`. Retira las dependencias directas de Ktorfit y su procesador. |
+| `@KtorfitInstance fun notesKtorfit(): Ktorfit` | `@HttpClientInstance fun notesClient(): HttpClient` |
+| `@KtorfitInstance(name = "status")` y `@Api(ktorfit = "status")` | `@HttpClientInstance("status")` y `@RemoteDS(client = "status")`. Omite el nombre para el cliente por defecto. |
+| `schemaVersion: 2` y `apis[].ktorfit` | `schemaVersion: 3` y `apis[].client`. La cadena vacía identifica el cliente por defecto. |
+
+Conserva los motores y plugins del cliente. Configura la URL base en `defaultRequest`
+e instala `ContentNegotiation` con `json()`. Para HTTP, reúne la interfaz de Ktorfit y su
+adaptador en una interfaz `@RemoteDS`. Conserva la clase `@RemoteDS` si implementa un SDK
+o un protocolo propio.
+
+En 0.8.x, `NotesApi` recibe y devuelve DTO y el adaptador los convierte:
+
+```kotlin
+@Api
+interface NotesApi {
+    @POST("notes")
+    suspend fun add(@Body draft: DraftNoteDto): NoteDto
+}
+
+@RemoteDS
+class NotesRemoteDS(private val api: NotesApi) {
+    suspend fun add(draft: DraftNote): Note =
+        api.add(DraftNoteDto(draft.text)).let { Note(it.id, it.text) }
+}
+```
+
+En 0.9.0, importa las anotaciones HTTP de `com.gucodero.kore.networking`, conserva
+`@Serializable` en los DTO y declara las conversiones con `@DtoMapper`:
+
+```kotlin
+@RemoteDS
+interface NotesRemoteDS {
+    @Post("notes")
+    suspend fun add(@Body draft: DraftNote): NetworkOutput<Note>
+}
+
+@DtoMapper
+fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text)
+
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(id, text)
+```
+
+Inyecta la interfaz en el repositorio. Donde capturas excepciones HTTP, trata el
+resultado tipado. Por ejemplo, usa `remote.add(draft).mapFailure { NotesError.Unavailable }`
+en el repositorio y `onFailure { … }` en el ViewModel. La cancelación se sigue propagando.
+
+Las funciones `suspend` de un repositorio corren en cola por defecto, salvo las que
+devuelven `Flow` o un subtipo. Para conservar la ejecución simultánea, aplica
+`@Concurrent` a la función encolable o a la clase. Revisa las operaciones que mantienen
+ocupado el turno y las que vuelven a entrar en la misma cola.
 
 ## [0.8.1] - 2026-12-08
 
@@ -279,7 +343,8 @@ La primera versión. Cinco artefactos con la misma versión, en el GitHub Packag
 - La documentación: [Usar Kore](doc/guia.md), [El procesador](doc/procesador.md) y
   [Testear un ViewModel](doc/testear.md), y la app de ejemplo de [`samples/desktop`](samples/desktop/README.md).
 
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.8.0...HEAD
+[Sin publicar]: https://github.com/gucodero/kore/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/gucodero/kore/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/gucodero/kore/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/gucodero/kore/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/gucodero/kore/compare/v0.6.0...v0.7.0

@@ -107,3 +107,9 @@ configura ese dispatcher por tu cuenta.
 Consulta las pruebas completas de la demo en [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt) y las del runtime en [ViewModelScopeTest.kt](https://github.com/gucodero/kore/blob/main/kore/src/commonTest/kotlin/com/gucodero/kore/ViewModelScopeTest.kt).
 
 Para el contrato completo, consulta [Testear un ViewModel en el repositorio](https://github.com/gucodero/kore/blob/main/doc/testear.md).
+
+## Fuentes HTTP
+
+`fakeHttpClient` de `kore-test` permite comprobar la petición, los mappers y el
+`NetworkOutput` de una interfaz `@RemoteDS` sin abrir una conexión. El test instancia
+la implementación generada y cierra el cliente. Consulta [Pruebas de red](/kore/guias/red/#pruebas).

@@ -2,7 +2,6 @@ package tutorial.tasks
 
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.Action
-import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.AppSignal
 import com.gucodero.kore.KoreModel
 import com.gucodero.kore.KoreViewModel
@@ -11,8 +10,12 @@ import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
 import com.gucodero.kore.handler.disableUiSubstate
+import com.gucodero.kore.navigation.Navigator
+import com.gucodero.kore.networking.NetworkOutput
 import com.gucodero.kore.onSignal
-import kotlinx.coroutines.CancellationException
+import com.gucodero.kore.output.getOrNull
+import com.gucodero.kore.output.map
+import com.gucodero.kore.output.onFailure
 import kotlin.time.Duration.Companion.seconds
 
 data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "") : UiState
@@ -64,15 +67,10 @@ class TasksViewModel(
     suspend fun reloadFromSignal() = load()
 
     private suspend fun load() {
-        disableUiSubstate<Failure>()
         isLoading = true
         try {
-            val tasks = repository.reload()
+            val tasks = request { repository.reload() } ?: return
             setUiState { copy(tasks = tasks) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            Failure("No se pudo completar la petición").enableOrReplace()
         } finally {
             isLoading = false
         }
@@ -89,7 +87,7 @@ class TasksViewModel(
         if (title.isEmpty()) return
         setUiState { copy(draft = "") }
         val task = request {
-            saveTask(title)?.task
+            saveTask(title).map { it?.task }
         } ?: run {
             setUiState { if (draft.isEmpty()) copy(draft = title) else this }
             return
@@ -106,7 +104,7 @@ class TasksViewModel(
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        val task = request { saveTask(intent.title, intent.id)?.task } ?: return
+        val task = request { saveTask(intent.title, intent.id).map { it?.task } } ?: return
         setUiState { copy(tasks = tasks.map { if (it.id == task.id) task else it }) }
         disableUiSubstate<EditTask>()
         Notice("Tarea editada").enable(3.seconds)
@@ -125,16 +123,11 @@ class TasksViewModel(
         Notice("Tarea borrada").enable(3.seconds)
     }
 
-    private suspend fun <T> request(send: suspend () -> T): T? {
+    private suspend fun <T> request(send: suspend () -> NetworkOutput<T>): T? {
         disableUiSubstate<Failure>()
-        return try {
-            send()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            Failure("No se pudo completar la petición").enableOrReplace()
-            null
-        }
+        return send()
+            .onFailure { Failure("No se pudo completar la petición").enableOrReplace() }
+            .getOrNull()
     }
 }
 

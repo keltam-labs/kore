@@ -20,6 +20,14 @@ test('los índices para agentes incluyen todas las páginas publicadas', async (
 		assert.ok(index.includes(`](${url}): `), `Falta ${url} en llms.txt`);
 		assert.ok(full.includes(`URL: ${url}\n\n`), `Falta ${url} en llms-full.txt`);
 	}
+	for (const guide of ['resultado', 'coordinacion', 'red']) {
+		assert.ok(index.includes(`](${origin}guias/${guide}/): `));
+	}
+	assert.ok(index.includes(`](${origin}tutorial/12-red/): `));
+	assert.doesNotMatch(index, /\/guias\/ktorfit\/|\/tutorial\/12-ktorfit\//);
+	for (const output of [index, full]) {
+		assert.doesNotMatch(output, /\/guias\/migracion-0-9\//);
+	}
 	assert.match(full, /fun dispatchTasksViewModelIntent/);
 	assert.doesNotMatch(index, /\/muestra\//);
 });

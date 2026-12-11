@@ -6,7 +6,7 @@ description: Integra un asistente que consulta y opera tu app mediante las herra
 Agrega el módulo opcional en `commonMain` con la misma versión de Kore que usa la app:
 
 ```kotlin
-implementation("com.gucodero.kore:kore-agent:0.8.1")
+implementation("com.gucodero.kore:kore-agent:0.9.0")
 ```
 
 Crea un `KoreAgent` con el `KoreDriver` del ámbito de navegación de la app.

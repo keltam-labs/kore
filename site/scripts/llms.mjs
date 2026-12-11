@@ -1,4 +1,5 @@
 // Usa las páginas renderizadas para incluir los ejemplos y los diagnósticos que aporta MDX.
+// El menú de Astro fija el orden de las guías y los pasos del tutorial en ambos índices.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';

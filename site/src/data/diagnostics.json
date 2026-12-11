@@ -4,9 +4,22 @@
 		"ViewModels": [
 			"Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.annotation` o `org.koin.core.annotation`. Si KSP no puede resolver la anotación, comprueba el nombre corto."
 		],
-		"Ktorfit": [
-			"El módulo que define un alias de `@Api` necesita un id. El plugin lo asigna con la ruta Gradle.",
-			"En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app."
+		"Clientes HTTP de Ktor": [
+			"Activa `networking()` en el módulo que declara funciones `@HttpClientInstance`. Cada función debe ser de primer nivel, pública o `internal`, sin sobrecargas, receptor, parámetros de tipo ni suspensión, y devolver un `io.ktor.client.HttpClient` no nulo. Kore resuelve los parámetros obligatorios en Koin, respeta `@Named` y deja que Kotlin aplique los valores por defecto. El nombre vacío o compuesto solo de espacios registra el cliente sin calificador. Un nombre explícito usa `named(name)`. La app comprueba que cada nombre y el cliente por defecto aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature guardan los registros para esa comprobación."
+		],
+		"Fuentes remotas HTTP": [
+			"Activa `networking()` en el módulo de datos. Una interfaz accesible pública o `internal`, sin genéricos ni propiedades, se llama `<Base>RemoteDS`. Cada función abstracta es `suspend`, declara un método HTTP y devuelve `NetworkOutput<T>` o su tipo expandido, `Output<T, NetworkError>`. Las funciones con implementación se heredan como helpers.",
+			"```kotlin @RemoteDS(client = \"notes\") interface NotesRemoteDS { @Get(\"notes/{id}\") @Headers(\"Accept: application/json\") suspend fun note(@Path id: String, @Query tag: List<String>?): NetworkOutput<Note>",
+			"@Post(\"notes\") suspend fun create(@Body draft: DraftNote): NetworkOutput<Note> }",
+			"@Serializable data class NoteDto(val text: String)",
+			"@DtoMapper fun NoteDto.toNote(): Note = Note(text)",
+			"@DtoMapper fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text) ```",
+			"Kore escribe `internal class NotesRemoteDSImpl` en el paquete de la interfaz y registra `factory<NotesRemoteDS> { NotesRemoteDSImpl(get(named(\"notes\")), getOrNull()) }`. Para una interfaz anidada, Kore concatena los nombres simples con guiones bajos, como `Outer_NotesRemoteDSImpl`. El cliente se declara con `@HttpClientInstance(\"notes\")` en un módulo que la app carga. Con `@RemoteDS` sin nombre, la fábrica pide el cliente declarado con `@HttpClientInstance` sin nombre. La app valida ambos requisitos al leer las pistas y los manifiestos. Una clase anotada sigue el registro por constructor.",
+			"- `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`. Método y ruta relativa a la URL base de Ktor, sin `/` inicial. - `@Path`. Sustituye cada marcador `{nombre}` por un valor codificado como segmento. - `@Query`. Añade un valor a la query, repite el nombre por cada elemento de un `Iterable` y omite parámetros nulos. - `@Header`. Añade una cabecera dinámica si el parámetro tiene valor. - `@Headers`. Añade las cabeceras fijas de la función con el formato `\"Nombre: valor\"`. - `@Body`. Envía un cuerpo JSON con el plugin ContentNegotiation del cliente. - `@Url`. Usa una URL completa como `String` o `Url`. La anotación de método lleva una ruta vacía.",
+			"`@Path`, `@Query` y `@Header` usan el nombre del parámetro de Kotlin si se omite su argumento. Kore envuelve la petición en `safeApiCall` con el `NetworkErrorMapper` opcional de Koin. Comprueba el estado antes de decodificar la respuesta. Para `NetworkOutput<Unit>`, omite la decodificación.",
+			"El Kore spec v3 publica el nombre del cliente en `apis[].client`.",
+			"`@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que devuelve `Page<Note>` se llama `toPage`. La función carece de parámetros de valor, de tipo y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos completos.",
+			"- Para `NetworkOutput<T>`, Kore busca mappers que devuelven `T` y cuyo receptor es serializable. Para `List<T>`, busca primero un mapper de la lista y luego uno de `T` para cada elemento. Con un mapper compatible, Kore decodifica el receptor y aplica el mapper. Sin candidatos, decodifica directamente el tipo declarado si es serializable. - Para `@Body`, Kore busca mappers cuyo receptor coincide con el tipo del parámetro y cuyo retorno es serializable. Con un mapper compatible, envía el retorno. Sin candidatos, envía directamente el tipo declarado si es serializable. - El mapper compatible tiene prioridad aunque el tipo declarado sea serializable. Si hay varios candidatos en la misma búsqueda, Kore informa la ambigüedad y enumera sus firmas. - Para un cuerpo, una respuesta o un elemento de lista anulable, Kore busca por su tipo no nulo y aplica el mapper con `?.let`. Un cuerpo nulo se envía como JSON `null`. - Los tipos que viajan por JSON incluyen clases `@Serializable`, enums, primitivos y colecciones `List`, `Set` y `Map` con argumentos serializables. En el nivel superior, Kore pasa `String` y `ByteArray` por un árbol JSON para que ContentNegotiation del cliente los procese como cadena JSON y arreglo de bytes, respectivamente. - Los fallos de un mapper de DTO producen `NetworkError.Serialization`. La cancelación se propaga."
 		],
 		"Fuentes de datos": [
 			"El módulo que registra una fuente de datos necesita un id. La anotación propia con `@DataSource` puede declararse en un módulo aparte sin id."
@@ -18,7 +31,7 @@
 			"Estos mensajes valen para las clases con `@UseCase`, `@Repository`, una anotación de fuente de datos, `@Single` o `@Factory`."
 		],
 		"Conflictos y duplicados": [
-			"Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye las interfaces de repositorio y de API, los ViewModels, las clases de casos de uso y de fuentes, las definiciones sin capa con sus `binds` y retornos, y las instancias de Ktorfit. Los duplicados entre instancias de Ktorfit tienen sus propios mensajes y también se comprueban entre módulos al compilar la app. Para los demás registros, la comprobación de Kore se limita al módulo que los declara.",
+			"Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye las interfaces de repositorio y de fuentes remotas, los ViewModels, las clases de casos de uso y de fuentes, las definiciones sin capa con sus `binds` y retornos, y los clientes HTTP. Al compilar la app, Kore también comprueba los duplicados entre módulos para `@HttpClientInstance`. Los clientes `HttpClient` que la app registra con `@Single` o `@Factory` se comprueban solo dentro del módulo que los declara, igual que los demás registros generales.",
 			"`<qualifier>` vale `sin name` o `con name = \"<nombre>\"`. Las anotaciones `@Single` y `@Factory` de Koin Annotations se identifican por su nombre calificado en `org.koin.core.annotation`."
 		]
 	},
@@ -596,102 +609,326 @@
 			"anchor": "kore-c3cf0b6bf667"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance va sobre una función que devuelve Ktorfit",
-			"correction": "Ponerla sobre una función",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance va sobre una función que devuelve HttpClient",
+			"correction": "Anotar la función que crea el cliente",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-7a5d976295d8"
+			"anchor": "kore-0c0420a2b56f"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance `<X>` debe ser una función de primer nivel",
-			"correction": "Sacarla de la clase u `object`",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` debe ser una función de primer nivel",
+			"correction": "Moverla fuera de la clase o del objeto",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-5c813b67b41f"
+			"anchor": "kore-cab287abeb82"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado",
-			"correction": "Quitar `private`",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado",
+			"correction": "Darle visibilidad pública o interna",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-166e58a4de46"
+			"anchor": "kore-6d4dabc6f904"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance `<X>` no puede ser de extensión ni genérica",
-			"correction": "Hacerla una función común",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` no puede ser de extensión ni genérica",
+			"correction": "Quitar el receptor y los parámetros de tipo",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-9b107dd63665"
+			"anchor": "kore-5d43bbeef829"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance `<X>` debe devolver Ktorfit",
-			"correction": "Devolver un `Ktorfit` no nulo",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` no puede ser suspend: Koin la llama desde un bloque sin suspensión",
+			"correction": "Crear el cliente desde una función sin suspensión",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-3940cd52ec1f"
+			"anchor": "kore-3156c408fbdb"
 		},
 		{
-			"message": "[Kore] @KtorfitInstance `<X>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
-			"correction": "Darle un nombre propio en el paquete",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` debe devolver HttpClient",
+			"correction": "Devolver el tipo de Ktor sin nulabilidad",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-8e1bcf1eaa5e"
+			"anchor": "kore-ad5f3a1b9375"
 		},
 		{
-			"message": "[Kore] `<X>` lleva N anotaciones de @Api (@Api o un alias): una interfaz lleva una sola",
-			"correction": "Dejar una",
-			"group": "Ktorfit",
+			"message": "[Kore] @HttpClientInstance `<X>` tiene sobrecargas",
+			"correction": "Darle un nombre único en el paquete",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-3375512e6836"
+			"anchor": "kore-3324118ad0ae"
 		},
 		{
-			"message": "[Kore] @Api `<X>` debe ser una interfaz de Ktorfit",
-			"correction": "Ponerla sobre la interfaz",
-			"group": "Ktorfit",
+			"message": "[Kore] El HttpClient por defecto se declara más de una vez: …",
+			"correction": "Dar un nombre a los demás clientes",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-db0f1843ce07"
+			"anchor": "kore-b7af23534bf9"
 		},
 		{
-			"message": "[Kore] @Api `<X>` debe ser de primer nivel: Ktorfit la crea con `create<X>()` en su paquete",
-			"correction": "Sacarla de la clase que la contiene",
-			"group": "Ktorfit",
+			"message": "[Kore] El HttpClient con nombre \"`<n>`\" se declara más de una vez: …",
+			"correction": "Cambiar uno de los nombres que enumera el diagnóstico",
+			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"anchor": "kore-89780d69dc4c"
+			"anchor": "kore-c53572d4ea69"
 		},
 		{
-			"message": "[Kore] @Api `<X>` debe ser pública o internal: la usa el módulo de Koin generado",
-			"correction": "Quitar `private`",
-			"group": "Ktorfit",
+			"message": "[Kore] @RemoteDS `<X>` necesita kore-networking. Activa networking() en el plugin de Kore",
+			"correction": "Activar `networking()`.",
+			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"anchor": "kore-54228a525745"
+			"anchor": "kore-64ec35cde19e"
 		},
 		{
-			"message": "[Kore] La instancia de Ktorfit \"`<n>`\" se declara más de una vez: …",
-			"correction": "Cambiar el nombre de una; el mensaje lista dónde está cada una, también en las features",
-			"group": "Ktorfit",
+			"message": "[Kore] @RemoteDS `<X>` debe llamarse <Base>RemoteDS",
+			"correction": "Dar el sufijo `RemoteDS` a la interfaz.",
+			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"anchor": "kore-55b0adb4ba4f"
+			"anchor": "kore-098f592c24eb"
 		},
 		{
-			"message": "[Kore] Hay N instancias de Ktorfit por defecto (@KtorfitInstance sin name), y solo puede haber una: …",
-			"correction": "Darle `name` a las demás",
-			"group": "Ktorfit",
+			"message": "[Kore] @RemoteDS `<X>` requiere una interfaz pública o internal accesible y sin genéricos",
+			"correction": "Declarar una interfaz accesible sin parámetros de tipo.",
+			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"anchor": "kore-d979adcd0bad"
+			"anchor": "kore-bf6a165adf74"
 		},
 		{
-			"message": "[Kore] @Api `<X>` (de `<id>`) pide la instancia de Ktorfit \"`<n>`\", pero ni la app ni sus features la declaran con @KtorfitInstance",
-			"correction": "Declarar la instancia nombrada en un módulo que se cargue.",
-			"group": "Ktorfit",
+			"message": "[Kore] @RemoteDS `<X>` no admite propiedades",
+			"correction": "Declarar operaciones mediante funciones.",
+			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"anchor": "kore-f7c23f48a535"
+			"anchor": "kore-2b536946d401"
 		},
 		{
-			"message": "[Kore] @Api `<X>` (de `<id>`) pide la instancia de Ktorfit por defecto, pero ni la app ni sus features la declaran con @KtorfitInstance",
-			"correction": "Declarar una instancia por defecto en un módulo que se cargue.",
-			"group": "Ktorfit",
+			"message": "[Kore] @RemoteDS `<X>` solo admite client en una interfaz",
+			"correction": "Quitar `client` de la clase.",
+			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"anchor": "kore-45b9b04a87fd"
+			"anchor": "kore-939a4610cef2"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` debe ser suspend",
+			"correction": "Declarar la función con `suspend`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-6dbe2cf14183"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere una función accesible, sin receptor, genéricos ni parámetros de contexto",
+			"correction": "Ajustar la firma del contrato.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-834f086a8e06"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere exactamente una anotación de método HTTP",
+			"correction": "Elegir un método HTTP.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-0c97c404b704"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` debe devolver NetworkOutput<T>",
+			"correction": "Usar `NetworkOutput<T>` o `Output<T, NetworkError>`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-d7c00f07e2c9"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere parámetros con nombre",
+			"correction": "Declarar los nombres de los parámetros.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-76332e406e35"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` el parámetro `<p>` requiere exactamente una anotación HTTP de parámetro",
+			"correction": "Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-368918c07c51"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` no puede resolver el tipo de `<p>`",
+			"correction": "Resolver el tipo del parámetro en el módulo.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-c78d7a5d9a69"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` el parámetro `<p>` no admite vararg",
+			"correction": "Usar un parámetro regular. Para `@Query` se admite un `Iterable`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-daad85e86554"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Path requiere un parámetro no nulo",
+			"correction": "Quitar la nulabilidad del segmento.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-4afa7c4bc64e"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Url requiere un String o Url no nulo",
+			"correction": "Usar uno de esos tipos para la URL dinámica.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-b528a6ccc621"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Header tiene un nombre inválido: `<nombre>`",
+			"correction": "Usar un nombre de cabecera HTTP válido.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-a6821001521b"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` admite un solo @Url",
+			"correction": "Conservar un parámetro de URL dinámica.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-fff2b30cc3b6"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Url requiere una ruta vacía",
+			"correction": "Omitir la ruta del método HTTP.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-c653be1356ff"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` una ruta vacía requiere @Url",
+			"correction": "Declarar una ruta relativa o una URL dinámica.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-2d122ba6b07b"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere una ruta relativa a la URL base, sin / inicial",
+			"correction": "Usar una ruta como `notes/{id}`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-2f3d5223d83b"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere una ruta HTTP relativa con marcadores {nombre}",
+			"correction": "Mover la URL completa a `@Url` y los parámetros de consulta a `@Query`.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-f59edc42c6dd"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` repite un nombre de @Path",
+			"correction": "Usar un parámetro por marcador.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-a81c981257a0"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` tiene marcadores sin @Path: …",
+			"correction": "Añadir el parámetro que reemplaza cada marcador.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-e2725be6ebce"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` tiene @Path sin marcador: …",
+			"correction": "Añadir los marcadores a la ruta o ajustar los parámetros.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-c5d6b98e50bc"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` admite un solo @Body",
+			"correction": "Agrupar los campos del cuerpo en un DTO.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-342b6bd89355"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Get no admite @Body",
+			"correction": "Usar parámetros de consulta o un método que admita cuerpo.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-073fa3bffd18"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` @Delete no admite @Body",
+			"correction": "Usar parámetros de ruta o un método que admita cuerpo.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-e33d66f1145b"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` tiene un @Headers mal formado: `<cabecera>`. Usa \"Nombre: valor\"",
+			"correction": "Ajustar el formato y el nombre de la cabecera fija.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-322d2717d833"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere un @Body serializable. Declara @DtoMapper fun … con retorno serializable",
+			"correction": "Usar un tipo serializable o convertir el cuerpo con un mapper.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-3dcf495adf32"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` requiere una respuesta serializable. Declara @DtoMapper fun … con receptor serializable",
+			"correction": "Usar un tipo serializable o convertir la respuesta con un mapper.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-767201505445"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` tiene un @DtoMapper de respuesta ambiguo: …",
+			"correction": "Conservar un mapper para ese retorno exacto.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-fa537b70882e"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` tiene un @DtoMapper de cuerpo ambiguo: …",
+			"correction": "Conservar un mapper para ese receptor exacto.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-90da08d3bde1"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` pide el HttpClient por defecto (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance",
+			"correction": "Registrar el cliente por defecto o seleccionar un cliente con nombre.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-97008e46c40c"
+		},
+		{
+			"message": "[Kore] @RemoteDS `<X>` pide el HttpClient con nombre \"`<n>`\" (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance",
+			"correction": "Registrar el cliente solicitado en un módulo que cargue la app.",
+			"group": "Fuentes remotas HTTP",
+			"severity": "error",
+			"anchor": "kore-07f4f36b2f07"
+		},
+		{
+			"message": "[Kore] @DtoMapper `<X>` debe ser una extensión de primer nivel pública o internal, sin parámetros, genéricos ni suspend",
+			"correction": "Ajustar la función a la firma de mapper.",
+			"group": "Mappers DTO",
+			"severity": "error",
+			"anchor": "kore-189a48a650e3"
+		},
+		{
+			"message": "[Kore] @DtoMapper `<X>` requiere tipos de receptor y retorno resueltos",
+			"correction": "Resolver ambos tipos en el módulo.",
+			"group": "Mappers DTO",
+			"severity": "error",
+			"anchor": "kore-dfeb7cfb6603"
+		},
+		{
+			"message": "[Kore] @DtoMapper `<X>` debe llamarse `<nombre>`",
+			"correction": "Usar `to` seguido del nombre simple del retorno.",
+			"group": "Mappers DTO",
+			"severity": "error",
+			"anchor": "kore-3654aaa3768c"
 		},
 		{
 			"message": "[Kore] @UseCase `<X>` debe llamarse <Base>UC",
@@ -748,6 +985,111 @@
 			"group": "Repositorios",
 			"severity": "error",
 			"anchor": "kore-3b62a2e6f8b9"
+		},
+		{
+			"message": "[Kore] @Concurrent `<X>` va en una implementación @Repository",
+			"correction": "Mover la anotación a la implementación del repositorio o su función.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-9950c934dd51"
+		},
+		{
+			"message": "[Kore] @QueueKey `<X>` va en una implementación @Repository",
+			"correction": "Aplicar la anotación a un parámetro de una sobrescritura del repositorio.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-0d073359fb4b"
+		},
+		{
+			"message": "[Kore] @SharedQueue `<X>` va en una implementación @Repository",
+			"correction": "Aplicar la anotación a una sobrescritura del repositorio.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-af0c1cb2e4cc"
+		},
+		{
+			"message": "[Kore] @Concurrent `<X>` debe sobrescribir una función de `<repositorio>`",
+			"correction": "Aplicar la anotación a una sobrescritura del contrato.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-0cf2250f333d"
+		},
+		{
+			"message": "[Kore] @QueueKey `<X>` debe sobrescribir una función de `<repositorio>`",
+			"correction": "Aplicar la anotación a una sobrescritura del contrato.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-81081afa0456"
+		},
+		{
+			"message": "[Kore] @SharedQueue `<X>` debe sobrescribir una función de `<repositorio>`",
+			"correction": "Aplicar la anotación a una sobrescritura del contrato.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-4484f6372c8e"
+		},
+		{
+			"message": "[Kore] @Concurrent `<X>` sobra: la función ya pasa directo",
+			"correction": "Quitar la anotación redundante.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-87c66c4b8f7f"
+		},
+		{
+			"message": "[Kore] @QueueKey `<X>` requiere una función en cola",
+			"correction": "Usar la anotación en un parámetro de una función en cola.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-483b98b7a9d2"
+		},
+		{
+			"message": "[Kore] @SharedQueue `<X>` requiere una función en cola",
+			"correction": "Usar la anotación en una función en cola.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-34e41b5cc0b6"
+		},
+		{
+			"message": "[Kore] @QueueKey `<X>`(`<p>`) requiere un tipo con igualdad estructural",
+			"correction": "Usar un tipo admitido y conservar su igualdad y hash durante la llamada.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-590c50b134ea"
+		},
+		{
+			"message": "[Kore] @SharedQueue `<X>` necesita una clase marcadora con nombre calificado",
+			"correction": "Declarar un tipo marcador con nombre calificado.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-7f2222cdf0cf"
+		},
+		{
+			"message": "[Kore] @SharedQueue `<X>`: las funciones con `<marcador>` comparten cola solo si usan los mismos @QueueKey (cantidad y tipos en el mismo orden) o ninguno",
+			"correction": "Alinear la cantidad y los tipos de las claves en orden.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-1da93e41b575"
+		},
+		{
+			"message": "[Kore] @Repository `<X>` necesita kore-sync: aplica el plugin de Kore o agrega kore-sync al classpath. @Concurrent saca la función de la cola",
+			"correction": "Aplicar el plugin o agregar el artefacto al classpath.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-ebe5a1352d4a"
+		},
+		{
+			"message": "[Kore] @Repository `<X>` tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
+			"correction": "Marcar la función con `@Concurrent`.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-5bf79ce20b95"
+		},
+		{
+			"message": "[Kore] @Repository `<X>` no puede generar `<tipo>`: …",
+			"correction": "Resolver el conflicto con el nombre del envoltorio generado.",
+			"group": "Repositorios",
+			"severity": "error",
+			"anchor": "kore-18d4655d5656"
 		},
 		{
 			"message": "[Kore] La anotación @DataSource `<X>` debe terminar en DS",

@@ -7,7 +7,7 @@ Agrega `kore-speech` a `commonMain.dependencies` o a `dependencies` en una app J
 Usa la misma versión que el resto de Kore.
 
 ```kotlin
-implementation("com.gucodero.kore:kore-speech:0.8.1")
+implementation("com.gucodero.kore:kore-speech:0.9.0")
 ```
 
 Usa `KoreSpeech.recognizer()` en Web JS y Wasm. En Android, iOS y Desktop, inyecta un
@@ -15,7 +15,7 @@ Usa `KoreSpeech.recognizer()` en Web JS y Wasm. En Android, iOS y Desktop, inyec
 en los source sets de esas plataformas.
 
 ```kotlin
-implementation("com.gucodero.kore:kore-speech-whisper:0.8.1")
+implementation("com.gucodero.kore:kore-speech-whisper:0.9.0")
 ```
 
 | Plataforma | Motor, instalación y permisos |

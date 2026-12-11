@@ -107,6 +107,7 @@ classpath de compilación. El módulo generado usa `includes(…)` con sus módu
   `httpClientsBy` conserva los ids de origen en el mismo orden.
 - `remoteClients` enumera los clientes HTTP que piden las interfaces remotas, con `""` para el cliente por defecto.
   `remoteClientsBy` conserva el nombre calificado de cada interfaz en el mismo orden.
+  `remoteClientModules` enumera sus ids de origen en el mismo orden que `remoteClientsBy`.
 
 La app valida que cada interfaz remota encuentre su cliente entre todos los módulos que carga,
 incluidas las dependencias indirectas. Solo puede haber un cliente por nombre y uno por defecto.
@@ -288,13 +289,13 @@ guardan los registros para esa comprobación.
 |---|---|
 | @HttpClientInstance va sobre una función que devuelve HttpClient | Anotar la función que crea el cliente |
 | @HttpClientInstance `<X>` debe ser una función de primer nivel | Moverla fuera de la clase o del objeto |
-| @HttpClientInstance `<X>` debe ser pública o internal | Darle visibilidad pública o interna |
+| @HttpClientInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado | Darle visibilidad pública o interna |
 | @HttpClientInstance `<X>` no puede ser de extensión ni genérica | Quitar el receptor y los parámetros de tipo |
-| @HttpClientInstance `<X>` no puede ser suspend | Crear el cliente desde una función sin suspensión |
+| @HttpClientInstance `<X>` no puede ser suspend: Koin la llama desde un bloque sin suspensión | Crear el cliente desde una función sin suspensión |
 | @HttpClientInstance `<X>` debe devolver HttpClient | Devolver el tipo de Ktor sin nulabilidad |
 | @HttpClientInstance `<X>` tiene sobrecargas | Darle un nombre único en el paquete |
-| El HttpClient por defecto se declara más de una vez | Dar un nombre a los demás clientes |
-| El HttpClient con nombre "`<n>`" se declara más de una vez | Cambiar uno de los nombres que enumera el diagnóstico |
+| El HttpClient por defecto se declara más de una vez: … | Dar un nombre a los demás clientes |
+| El HttpClient con nombre "`<n>`" se declara más de una vez: … | Cambiar uno de los nombres que enumera el diagnóstico |
 
 ### Fuentes remotas HTTP
 
@@ -332,23 +333,20 @@ en un módulo que la app carga. Con `@RemoteDS` sin nombre, la fábrica pide el 
 declarado con `@HttpClientInstance` sin nombre. La app valida ambos requisitos al leer
 las pistas y los manifiestos. Una clase anotada sigue el registro por constructor.
 
-| Anotación | Qué declara |
-|---|---|
-| `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | Método y ruta relativa a la URL base de Ktor, sin `/` inicial. |
-| `@Path` | Sustituye cada marcador `{nombre}` por un valor codificado como segmento. |
-| `@Query` | Añade un valor a la query, repite el nombre por cada elemento de un `Iterable` y omite parámetros nulos. |
-| `@Header` | Añade una cabecera dinámica si el parámetro tiene valor. |
-| `@Headers` | Añade las cabeceras fijas de la función con el formato `"Nombre: valor"`. |
-| `@Body` | Envía un cuerpo JSON con el plugin ContentNegotiation del cliente. |
-| `@Url` | Usa una URL completa como `String` o `Url`. La anotación de método lleva una ruta vacía. |
+- `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`. Método y ruta relativa a la URL base de Ktor, sin `/` inicial.
+- `@Path`. Sustituye cada marcador `{nombre}` por un valor codificado como segmento.
+- `@Query`. Añade un valor a la query, repite el nombre por cada elemento de un `Iterable` y omite parámetros nulos.
+- `@Header`. Añade una cabecera dinámica si el parámetro tiene valor.
+- `@Headers`. Añade las cabeceras fijas de la función con el formato `"Nombre: valor"`.
+- `@Body`. Envía un cuerpo JSON con el plugin ContentNegotiation del cliente.
+- `@Url`. Usa una URL completa como `String` o `Url`. La anotación de método lleva una ruta vacía.
 
 `@Path`, `@Query` y `@Header` usan el nombre del parámetro de Kotlin si se omite su argumento.
 Kore envuelve la petición en `safeApiCall` con el `NetworkErrorMapper` opcional de Koin.
 Comprueba el estado antes de decodificar la respuesta. Para `NetworkOutput<Unit>`, omite la
 decodificación.
 
-El Kore spec v3 publica el nombre del cliente en `apis[].client`. El lector de la CLI
-acepta también el spec v2 y lee `apis[].ktorfit` como nombre del cliente.
+El Kore spec v3 publica el nombre del cliente en `apis[].client`.
 
 `@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo
 que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que
@@ -375,21 +373,48 @@ y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos c
 
 | Diagnóstico | Cómo resolverlo |
 |---|---|
-| `@RemoteDS` necesita kore-networking | Activar `networking()` en el plugin de Kore. |
-| `@RemoteDS` debe llamarse `<Base>RemoteDS`, requiere una interfaz accesible o no admite propiedades | Darle el sufijo, visibilidad pública o interna y declarar solo funciones en la interfaz. |
-| `@RemoteDS` solo admite `client` en una interfaz | Quitar `client` de la clase. |
-| La función debe ser `suspend`, requiere exactamente una anotación de método HTTP o debe devolver `NetworkOutput<T>` | Ajustar la firma del contrato. |
-| El parámetro requiere exactamente una anotación HTTP de parámetro | Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`. |
-| La ruta debe ser relativa a la URL base y carecer de `/` inicial | Usar una ruta como `notes/{id}` para conservar el prefijo de la URL base. |
-| Hay marcadores sin `@Path`, `@Path` sin marcador o un nombre repetido | Emparejar cada marcador con un único parámetro no anulable. |
-| Admite un solo `@Body` o el método no lo admite | Enviar un único cuerpo con POST, PUT o PATCH. |
-| Admite un solo `@Url`, `@Url` requiere una ruta vacía o una ruta vacía requiere `@Url` | Elegir una ruta relativa o un parámetro con una URL completa. |
-| Tiene un `@Headers` mal formado o un nombre inválido en `@Header` | Usar nombres de cabecera válidos y el formato `"Nombre: valor"` para las cabeceras fijas. |
-| Requiere una respuesta o un cuerpo serializable | Usar un tipo serializable o declarar un mapper como el que sugiere el mensaje. |
-| El `@DtoMapper` tiene una firma o nombre inválidos | Declarar una extensión de primer nivel pública o `internal` y usar el nombre indicado. |
-| El `@DtoMapper` es ambiguo para un retorno | Conservar una sola extensión para ese retorno exacto. El mensaje enumera las candidatas. |
-| El `@DtoMapper` de cuerpo es ambiguo | Conservar una sola extensión para el receptor que necesita ese `@Body`. |
-| La interfaz pide un HttpClient que la app y sus features no declaran | Declarar el cliente por defecto con `@HttpClientInstance` o indicar el nombre solicitado en la anotación. |
+| @RemoteDS `<X>` necesita kore-networking. Activa networking() en el plugin de Kore | Activar `networking()`. |
+| @RemoteDS `<X>` debe llamarse <Base>RemoteDS | Dar el sufijo `RemoteDS` a la interfaz. |
+| @RemoteDS `<X>` requiere una interfaz pública o internal accesible y sin genéricos | Declarar una interfaz accesible sin parámetros de tipo. |
+| @RemoteDS `<X>` no admite propiedades | Declarar operaciones mediante funciones. |
+| @RemoteDS `<X>` solo admite client en una interfaz | Quitar `client` de la clase. |
+| @RemoteDS `<X>` debe ser suspend | Declarar la función con `suspend`. |
+| @RemoteDS `<X>` requiere una función accesible, sin receptor, genéricos ni parámetros de contexto | Ajustar la firma del contrato. |
+| @RemoteDS `<X>` requiere exactamente una anotación de método HTTP | Elegir un método HTTP. |
+| @RemoteDS `<X>` debe devolver NetworkOutput<T> | Usar `NetworkOutput<T>` o `Output<T, NetworkError>`. |
+| @RemoteDS `<X>` requiere parámetros con nombre | Declarar los nombres de los parámetros. |
+| @RemoteDS `<X>` el parámetro `<p>` requiere exactamente una anotación HTTP de parámetro | Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`. |
+| @RemoteDS `<X>` no puede resolver el tipo de `<p>` | Resolver el tipo del parámetro en el módulo. |
+| @RemoteDS `<X>` el parámetro `<p>` no admite vararg | Usar un parámetro regular. Para `@Query` se admite un `Iterable`. |
+| @RemoteDS `<X>` @Path requiere un parámetro no nulo | Quitar la nulabilidad del segmento. |
+| @RemoteDS `<X>` @Url requiere un String o Url no nulo | Usar uno de esos tipos para la URL dinámica. |
+| @RemoteDS `<X>` @Header tiene un nombre inválido: `<nombre>` | Usar un nombre de cabecera HTTP válido. |
+| @RemoteDS `<X>` admite un solo @Url | Conservar un parámetro de URL dinámica. |
+| @RemoteDS `<X>` @Url requiere una ruta vacía | Omitir la ruta del método HTTP. |
+| @RemoteDS `<X>` una ruta vacía requiere @Url | Declarar una ruta relativa o una URL dinámica. |
+| @RemoteDS `<X>` requiere una ruta relativa a la URL base, sin / inicial | Usar una ruta como `notes/{id}`. |
+| @RemoteDS `<X>` requiere una ruta HTTP relativa con marcadores {nombre} | Mover la URL completa a `@Url` y los parámetros de consulta a `@Query`. |
+| @RemoteDS `<X>` repite un nombre de @Path | Usar un parámetro por marcador. |
+| @RemoteDS `<X>` tiene marcadores sin @Path: … | Añadir el parámetro que reemplaza cada marcador. |
+| @RemoteDS `<X>` tiene @Path sin marcador: … | Añadir los marcadores a la ruta o ajustar los parámetros. |
+| @RemoteDS `<X>` admite un solo @Body | Agrupar los campos del cuerpo en un DTO. |
+| @RemoteDS `<X>` @Get no admite @Body | Usar parámetros de consulta o un método que admita cuerpo. |
+| @RemoteDS `<X>` @Delete no admite @Body | Usar parámetros de ruta o un método que admita cuerpo. |
+| @RemoteDS `<X>` tiene un @Headers mal formado: `<cabecera>`. Usa "Nombre: valor" | Ajustar el formato y el nombre de la cabecera fija. |
+| @RemoteDS `<X>` requiere un @Body serializable. Declara @DtoMapper fun … con retorno serializable | Usar un tipo serializable o convertir el cuerpo con un mapper. |
+| @RemoteDS `<X>` requiere una respuesta serializable. Declara @DtoMapper fun … con receptor serializable | Usar un tipo serializable o convertir la respuesta con un mapper. |
+| @RemoteDS `<X>` tiene un @DtoMapper de respuesta ambiguo: … | Conservar un mapper para ese retorno exacto. |
+| @RemoteDS `<X>` tiene un @DtoMapper de cuerpo ambiguo: … | Conservar un mapper para ese receptor exacto. |
+| @RemoteDS `<X>` pide el HttpClient por defecto (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance | Registrar el cliente por defecto o seleccionar un cliente con nombre. |
+| @RemoteDS `<X>` pide el HttpClient con nombre "`<n>`" (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance | Registrar el cliente solicitado en un módulo que cargue la app. |
+
+### Mappers DTO
+
+| Mensaje | Qué hacer |
+|---|---|
+| @DtoMapper `<X>` debe ser una extensión de primer nivel pública o internal, sin parámetros, genéricos ni suspend | Ajustar la función a la firma de mapper. |
+| @DtoMapper `<X>` requiere tipos de receptor y retorno resueltos | Resolver ambos tipos en el módulo. |
+| @DtoMapper `<X>` debe llamarse `<nombre>` | Usar `to` seguido del nombre simple del retorno. |
 
 ### Casos de uso
 
@@ -408,14 +433,21 @@ y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos c
 |---|---|
 | @Repository `<X>` debe llamarse <Base>RepositoryImpl | Darle una base y el sufijo `RepositoryImpl` |
 | @Repository `<X>` debe implementar directamente una única interfaz `<nombre esperado>` | Implementar directamente una interfaz con el nombre de la clase sin `Impl` |
-| `@Concurrent`, `@QueueKey` o `@SharedQueue` va en una implementación @Repository | Mover la anotación a la clase del repositorio, su sobrescritura de la interfaz o su parámetro, según corresponda |
-| La declaración debe sobrescribir una función de la interfaz | Aplicar la anotación a una sobrescritura del contrato del repositorio |
-| @Concurrent sobra: la función ya pasa directo | Quitar la anotación si la función pasa directo por su firma o por `@Concurrent` en la clase |
-| @QueueKey o @SharedQueue requiere una función en cola | Quitar la anotación si la función pasa directo por su firma o por `@Concurrent` |
-| @QueueKey requiere un tipo con igualdad estructural | Usar un tipo admitido y conservar la igualdad y el hash durante la llamada |
-| @SharedQueue necesita una clase marcadora con nombre calificado | Declarar un tipo marcador con nombre calificado |
-| @Repository necesita kore-sync | Aplicar el plugin de Kore o agregar `kore-sync` al classpath. `@Concurrent` saca la función de la cola |
-| @Repository tiene una firma que Kore no puede reproducir | Marcar la función con `@Concurrent`. Por ejemplo, para una extensión miembro, una función con parámetros de contexto o un tipo `T & Any` |
+| @Concurrent `<X>` va en una implementación @Repository | Mover la anotación a la implementación del repositorio o su función. |
+| @QueueKey `<X>` va en una implementación @Repository | Aplicar la anotación a un parámetro de una sobrescritura del repositorio. |
+| @SharedQueue `<X>` va en una implementación @Repository | Aplicar la anotación a una sobrescritura del repositorio. |
+| @Concurrent `<X>` debe sobrescribir una función de `<repositorio>` | Aplicar la anotación a una sobrescritura del contrato. |
+| @QueueKey `<X>` debe sobrescribir una función de `<repositorio>` | Aplicar la anotación a una sobrescritura del contrato. |
+| @SharedQueue `<X>` debe sobrescribir una función de `<repositorio>` | Aplicar la anotación a una sobrescritura del contrato. |
+| @Concurrent `<X>` sobra: la función ya pasa directo | Quitar la anotación redundante. |
+| @QueueKey `<X>` requiere una función en cola | Usar la anotación en un parámetro de una función en cola. |
+| @SharedQueue `<X>` requiere una función en cola | Usar la anotación en una función en cola. |
+| @QueueKey `<X>`(`<p>`) requiere un tipo con igualdad estructural | Usar un tipo admitido y conservar su igualdad y hash durante la llamada. |
+| @SharedQueue `<X>` necesita una clase marcadora con nombre calificado | Declarar un tipo marcador con nombre calificado. |
+| @SharedQueue `<X>`: las funciones con `<marcador>` comparten cola solo si usan los mismos @QueueKey (cantidad y tipos en el mismo orden) o ninguno | Alinear la cantidad y los tipos de las claves en orden. |
+| @Repository `<X>` necesita kore-sync: aplica el plugin de Kore o agrega kore-sync al classpath. @Concurrent saca la función de la cola | Aplicar el plugin o agregar el artefacto al classpath. |
+| @Repository `<X>` tiene una firma que Kore no puede reproducir: marca la función con @Concurrent | Marcar la función con `@Concurrent`. |
+| @Repository `<X>` no puede generar `<tipo>`: … | Resolver el conflicto con el nombre del envoltorio generado. |
 
 ### Fuentes de datos
 

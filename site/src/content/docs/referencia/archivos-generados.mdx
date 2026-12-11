@@ -8,6 +8,8 @@ El comentario inicial identifica si el archivo lo generó el procesador KSP o el
 | Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
+| `NotesRepositoryQueued.kt` | Envoltorio que ordena las llamadas en cola. | En el paquete de la implementación del repositorio, `internal`. |
+| `<Base>RemoteDSImpl.kt` | Implementación HTTP de la interfaz `@RemoteDS`. Los nombres de interfaces anidadas se unen con guiones bajos. | En el paquete de la interfaz, `internal`. |
 | `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
 | `KoreModules.kt`, en la app | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 | `KoreStart.kt`, en la app con el plugin | `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication`. | Público, en el paquete configurado en Gradle. |
@@ -33,20 +35,21 @@ el procesador termina sin generar archivos.
 
 El módulo de Koin tiene, en este orden:
 
-- **Cada `@KtorfitInstance`** como `single<Ktorfit> { función(param = get(), …) }`, con `named("…")` si tiene
-  nombre.
-- **Cada `@Api`** como `single<Interfaz> { get<Ktorfit>().createInterfaz() }`, con el `named("…")` de su instancia si
-  no es la por defecto.
+- **Cada `@HttpClientInstance`** como `single<HttpClient>`, con `named("…")` si tiene
+  nombre. Koin cierra el cliente al cerrar su registro.
 - **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
   indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
-- **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
-- **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
+- **Cada fuente de datos de clase** como fábrica del tipo concreto. Para una interfaz
+  `@RemoteDS`, registra `factory<NotesRemoteDS> { NotesRemoteDSImpl(get(), getOrNull()) }`
+  con el cliente que pide la interfaz y un mapper de errores opcional.
+- **Cada `@Repository`** como fábrica de su interfaz. Si tiene funciones en cola, crea
+  `NotesRepositoryQueued` con la implementación y las colas de `koreSyncModule`.
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo.
 
-Las instancias de Ktorfit se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
+Los clientes HTTP se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
 el nombre calificado de la interfaz, la clase o la función que genera el registro.
 
 En una clase con `binds`, el último supertipo se agrega con `bind Tipo::class`. Los anteriores se agregan con
@@ -67,20 +70,21 @@ El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 defini
 hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
 de un método de la JVM.
 
-## Las pistas y la validación de Ktorfit
+## Las pistas y la validación de clientes HTTP
 
 KSP lee los `object` compilados con `@KoreModuleHint` en el paquete fijo de las dependencias visibles en el
 classpath de compilación. El módulo generado usa `includes(…)` con sus módulos de Koin, ordenados por id. El
 `object` conserva la misma instancia de `Module` aunque Koin llegue a ella por dos rutas.
 
 - `id` identifica el módulo e `includes` enumera los ids incluidos directa e indirectamente.
-- `provided` enumera las instancias de Ktorfit declaradas; `providedBy` conserva sus ids de origen.
-- `requiredBy` y `required` enumeran las APIs que necesitan una instancia que su módulo no declara y el nombre de
-  esa instancia. `requiredFrom` conserva el id del módulo que declara cada API. `""` indica la instancia por defecto.
+- `httpClients` enumera los clientes declarados y `httpClientsBy` sus ids de origen.
+- `remoteClients` enumera los clientes solicitados y `remoteClientsBy` sus interfaces.
+  `remoteClientModules` enumera los ids de origen en el mismo orden que `remoteClientsBy`.
+  `""` identifica el cliente HTTP por defecto.
 
-La app valida sus registros de Ktorfit junto con los de todo lo que carga, incluidas las dependencias indirectas.
-Cada API debe encontrar su instancia y solo puede haber una por nombre y una por defecto. Los registros de Ktorfit
-que llegan en varias pistas se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
+La app valida los clientes en todos los módulos que carga. Cada interfaz remota encuentra
+su cliente y solo se permite uno por nombre y uno por defecto. Las pistas que repiten un
+registro se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
 validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
 
 En la demo Desktop, la ruta `:samples:desktop:feature:notes` produce

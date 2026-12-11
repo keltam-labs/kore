@@ -15,7 +15,7 @@ kotlin {
 kore {
     compose()
     testing()
-    ktorfit()
+    networking()
 }
 
 dependencies {

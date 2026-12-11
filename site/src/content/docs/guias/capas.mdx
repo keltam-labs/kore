@@ -3,47 +3,29 @@ title: Capas e inyección
 description: 'Separa las reglas del dominio, los datos y las dependencias de infraestructura.'
 ---
 
-Cuando el usuario agrega una nota, `NotesViewModel` llama a `AddNoteUC`. El caso de uso limpia el texto
-y pide al repositorio que lo guarde.
+Sigue el recorrido del repositorio al caso de uso y al ViewModel en la
+[guía de Resultado](/kore/guias/resultado/#del-repositorio-a-la-interfaz-de-usuario).
 
 ## Casos de uso
 
-```kotlin title="AddNoteUC.kt"
-@UseCase
-class AddNoteUC(private val repository: NotesRepository) {
-    suspend operator fun invoke(text: String): AddNoteResult =
-        AddNoteResult(repository.add(text.trim()))
-}
-
-data class AddNoteResult(val note: Note)
-```
-
-Kore registra `AddNoteUC` como `factory`. Koin pide el repositorio al construirlo.
+Kore registra cada clase `@UseCase` como `factory`. Koin resuelve sus dependencias al construirla.
 
 Una clase `@UseCase` termina en `UC`, expone un solo `operator fun invoke` público y deja privados los
 demás miembros declarados, salvo sobrescrituras. El procesador comprueba el nombre de los tipos del mismo
 paquete. Admite como máximo un parámetro de ese paquete y lo espera con el nombre de la base seguido de
 `Params`. Para el resultado espera la base seguida de `Result`, incluso dentro de envoltorios como
-`Result` o `Flow`. Consulta el [diagnóstico sobre el nombre de los casos de uso](/kore/referencia/errores/#kore-e7c78b507995).
+`Output` o `Flow`. Consulta el [diagnóstico sobre el nombre de los casos de uso](/kore/referencia/errores/#kore-e7c78b507995).
 
 ## Repositorios y fuentes de datos
 
-```kotlin title="NotesRepositoryImpl.kt"
-@Repository
-class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
-    override suspend fun notes(): List<Note> = remote.notes()
+El repositorio implementa directamente la interfaz con el nombre de la clase sin `Impl`. Koin crea una
+`factory<NotesRepository>` que aplica la [cola](/kore/guias/coordinacion/) a las funciones elegibles.
+La firma del dominio puede expresar datos y errores con [Output](/kore/guias/resultado/).
 
-    override suspend fun add(text: String): Note = remote.add(text)
-
-    override suspend fun delete(id: Int) = remote.delete(id)
-}
-```
-
-El repositorio se registra como `factory<NotesRepository>`. Implementa directamente la interfaz con el nombre
-de la clase sin `Impl`. Para acceso remoto y local, usa `@RemoteDS` y `@LocalDS`, respectivamente, y termina
-el nombre de la clase con ese mismo sufijo. También puedes declarar una anotación propia con `@DataSource`.
-Su nombre acaba en `DS` y se convierte en el sufijo de la clase que la use. Las fuentes se registran como
-`factory` del tipo concreto.
+Usa `@RemoteDS` para la fuente remota y `@LocalDS` para la local. Las clases llevan el mismo sufijo
+que su anotación y se registran como `factory` del tipo concreto. Una interfaz HTTP `@RemoteDS`
+se registra como fábrica de la interfaz. Una anotación propia con `@DataSource` termina en `DS` y
+da su sufijo a la clase que la usa.
 
 ## Registros sin capa
 
@@ -66,4 +48,4 @@ el qualifier al pedido. Los parámetros con valor por defecto se omiten.
 
 La demo tiene versiones completas en [AddNoteUC.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/domain/AddNoteUC.kt), [NotesRepositoryImpl.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/data/NotesRepositoryImpl.kt). Las reglas del procesador se prueban en [LayersProcessorTest.kt](https://github.com/gucodero/kore/blob/main/kore-compiler/src/test/kotlin/com/gucodero/kore/compiler/LayersProcessorTest.kt).
 
-Sigue con [Ktorfit](/kore/guias/ktorfit/) para ver cómo se registra `NotesApi`.
+Sigue con [Red](/kore/guias/red/) para ver cómo se registra `NotesRemoteDS`.

@@ -39,7 +39,8 @@ for (const raw of lines.slice(start + 1)) {
 	const [message, correction, context] = columns;
 	if (!line.endsWith('|') || columns.some((cell) => !cell)) fail(`fila inválida: ${line}`);
 	if (!severity) {
-		if (!group || message !== 'Mensaje' || correction !== 'Qué hacer'
+		if (!group || !['Mensaje', 'Diagnóstico'].includes(message)
+			|| !['Qué hacer', 'Cómo resolverlo'].includes(correction)
 			|| (columns.length !== 2 && (columns.length !== 3 || context !== 'Cuándo sale'))) {
 			fail(`cabecera inesperada: ${line}`);
 		}

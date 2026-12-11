@@ -5,62 +5,59 @@ import com.gucodero.kore.Named
 import com.gucodero.kore.RemoteDS
 import com.gucodero.kore.Repository
 import com.gucodero.kore.UseCase
-import com.gucodero.kore.ktorfit.Api
-import de.jensklingenberg.ktorfit.http.Body
-import de.jensklingenberg.ktorfit.http.DELETE
-import de.jensklingenberg.ktorfit.http.GET
-import de.jensklingenberg.ktorfit.http.Headers
-import de.jensklingenberg.ktorfit.http.POST
-import de.jensklingenberg.ktorfit.http.PUT
-import de.jensklingenberg.ktorfit.http.Path
+import com.gucodero.kore.networking.Body
+import com.gucodero.kore.networking.Delete
+import com.gucodero.kore.networking.DtoMapper
+import com.gucodero.kore.networking.Get
+import com.gucodero.kore.networking.NetworkOutput
+import com.gucodero.kore.networking.Path
+import com.gucodero.kore.networking.Post
+import com.gucodero.kore.networking.Put
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.output.map
 import tutorial.network.TaskPayload
 import tutorial.network.TaskTitle
 
 data class Task(val id: Int, val title: String)
+data class TaskDraft(val title: String)
 
-@Api
-interface TasksApi {
-    @GET("tasks")
-    suspend fun list(): List<TaskPayload>
+@DtoMapper
+fun TaskPayload.toTask(): Task = Task(id, title)
 
-    @Headers("Content-Type: application/json")
-    @POST("tasks")
-    suspend fun add(@Body title: TaskTitle): TaskPayload
-
-    @Headers("Content-Type: application/json")
-    @PUT("tasks/{id}")
-    suspend fun edit(@Path("id") id: Int, @Body title: TaskTitle): TaskPayload
-
-    @DELETE("tasks/{id}")
-    suspend fun delete(@Path("id") id: Int)
-}
+@DtoMapper
+fun TaskDraft.toTaskTitle(): TaskTitle = TaskTitle(title)
 
 @RemoteDS
-class TasksRemoteDS(private val api: TasksApi) {
-    suspend fun list(): List<Task> = api.list().map { it.toTask() }
-    suspend fun add(title: String): Task = api.add(TaskTitle(title)).toTask()
-    suspend fun edit(id: Int, title: String): Task = api.edit(id, TaskTitle(title)).toTask()
-    suspend fun delete(id: Int) = api.delete(id)
+interface TasksRemoteDS {
+    @Get("tasks")
+    suspend fun list(): NetworkOutput<List<Task>>
 
-    private fun TaskPayload.toTask() = Task(id, title)
+    @Post("tasks")
+    suspend fun add(@Body draft: TaskDraft): NetworkOutput<Task>
+
+    @Put("tasks/{id}")
+    suspend fun edit(@Path id: Int, @Body draft: TaskDraft): NetworkOutput<Task>
+
+    @Delete("tasks/{id}")
+    suspend fun delete(@Path id: Int): NetworkOutput<Unit>
 }
 
 interface TasksRepository {
-    suspend fun reload(): List<Task>
-    suspend fun add(title: String): Task
-    suspend fun edit(id: Int, title: String): Task
-    suspend fun delete(id: Int)
+    suspend fun reload(): NetworkOutput<List<Task>>
+    suspend fun add(title: String): NetworkOutput<Task>
+    suspend fun edit(id: Int, title: String): NetworkOutput<Task>
+    suspend fun delete(id: Int): NetworkOutput<Unit>
 }
 
 @Repository
 class TasksRepositoryImpl(private val remote: TasksRemoteDS) : TasksRepository {
-    override suspend fun reload(): List<Task> = remote.list()
+    override suspend fun reload(): NetworkOutput<List<Task>> = remote.list()
 
-    override suspend fun add(title: String): Task = remote.add(title)
+    override suspend fun add(title: String): NetworkOutput<Task> = remote.add(TaskDraft(title))
 
-    override suspend fun edit(id: Int, title: String): Task = remote.edit(id, title)
+    override suspend fun edit(id: Int, title: String): NetworkOutput<Task> = remote.edit(id, TaskDraft(title))
 
-    override suspend fun delete(id: Int) = remote.delete(id)
+    override suspend fun delete(id: Int): NetworkOutput<Unit> = remote.delete(id)
 }
 
 class TitlePolicy {
@@ -74,10 +71,10 @@ data class SaveTaskResult(val task: Task)
 
 @UseCase
 class SaveTaskUC(private val repository: TasksRepository, @Named("task-title") private val policy: TitlePolicy) {
-    suspend operator fun invoke(title: String, id: Int? = null): SaveTaskResult? {
+    suspend operator fun invoke(title: String, id: Int? = null): NetworkOutput<SaveTaskResult?> {
         val normalized = policy.normalize(title)
-        if (normalized.isBlank()) return null
+        if (normalized.isBlank()) return Output.Success(null)
         val task = if (id == null) repository.add(normalized) else repository.edit(id, normalized)
-        return SaveTaskResult(task)
+        return task.map(::SaveTaskResult)
     }
 }

@@ -5,32 +5,39 @@ package tutorial.tasks
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.gucodero.kore.handler.getUiSubstate
+import com.gucodero.kore.networking.NetworkOutput
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.output.getOrNull
 import com.gucodero.kore.test.awaitCondition
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.collectNavigation
+import com.gucodero.kore.test.fakeHttpClient
 import com.gucodero.kore.test.runKoreTest
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodedPath
+import io.ktor.http.headersOf
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import tutorial.network.TaskResponses
+import tutorial.network.taskClient
+import tutorial.recorder.Observer
+import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import tutorial.network.TaskResponses
-import tutorial.network.TaskEndpoint
-import tutorial.network.taskClient
-import tutorial.network.taskKtorfit
-import tutorial.recorder.Observer
-import tutorial.recorder.Timeline
-import tutorial.recorder.recordEffects
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -45,19 +52,34 @@ class TasksTest {
     }
 
     @Test
+    fun readsTasksThroughHttp() = runTest {
+        fakeHttpClient { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("/tasks", request.url.encodedPath)
+            respond(
+                """[{"id":1,"title":"Comprar pan"}]""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }.use { client ->
+            val remote = TasksRemoteDSImpl(client, null)
+            assertEquals(Output.Success(listOf(Task(1, "Comprar pan"))), remote.list())
+        }
+    }
+
+    @Test
     fun titlesRoundTripThroughJson() = runTest {
         val engine = TaskResponses().engine()
-        val client = taskClient(engine)
+        val client = taskClient(engine, "https://tareas.example/")
         try {
-            val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client, TaskEndpoint("https://tareas.example/")).createTasksApi()))
+            val repository = TasksRepositoryImpl(TasksRemoteDSImpl(client, null))
             val save = SaveTaskUC(repository, TitlePolicy())
             repository.reload()
             val added = Task(3, "a\rb")
             val edited = added.copy(title = "a\nb")
-            assertEquals(added, save(added.title)?.task)
-            assertEquals(initial + added, repository.reload())
-            assertEquals(edited, save(edited.title, edited.id)?.task)
-            assertEquals(initial + edited, repository.reload())
+            assertEquals(added, save(added.title).getOrNull()?.task)
+            assertEquals(initial + added, repository.reload().getOrNull())
+            assertEquals(edited, save(edited.title, edited.id).getOrNull()?.task)
+            assertEquals(initial + edited, repository.reload().getOrNull())
         } finally {
             client.close()
             engine.close()
@@ -71,8 +93,8 @@ class TasksTest {
             if (fail.get()) throw IOException("Sin conexión")
             HttpStatusCode.OK
         }
-        val client = taskClient(engine)
-        val repository = TasksRepositoryImpl(TasksRemoteDS(taskKtorfit(client, TaskEndpoint("https://tareas.example/")).createTasksApi()))
+        val client = taskClient(engine, "https://tareas.example/")
+        val repository = TasksRepositoryImpl(TasksRemoteDSImpl(client, null))
         val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
         vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
         try {
@@ -99,9 +121,8 @@ class TasksTest {
         val engine = TaskResponses().engine {
             if (++requests == 1) response.await() else HttpStatusCode.OK
         }
-        val client = taskClient(engine)
-        val api = taskKtorfit(client, TaskEndpoint("https://tareas.example/")).createTasksApi()
-        val repository = TasksRepositoryImpl(TasksRemoteDS(api))
+        val client = taskClient(engine, "https://tareas.example/")
+        val repository = TasksRepositoryImpl(TasksRemoteDSImpl(client, null))
         val vm = TasksViewModel(SavedStateHandle(), repository, SaveTaskUC(repository, TitlePolicy()))
         val sync = RefreshViewModel(SavedStateHandle())
         val observer = observe(vm)
@@ -165,11 +186,11 @@ class TasksTest {
 
             val added = Task(3, "Ordenar el escritorio")
             val edited = added.copy(title = "Ordenar la mesa")
-            assertEquals(added, repository.add(added.title))
-            assertEquals(edited, repository.edit(added.id, edited.title))
-            assertEquals(initial + edited, repository.reload())
+            assertEquals(added, repository.add(added.title).getOrNull())
+            assertEquals(edited, repository.edit(added.id, edited.title).getOrNull())
+            assertEquals(initial + edited, repository.reload().getOrNull())
             repository.delete(added.id)
-            assertEquals(initial, repository.reload())
+            assertEquals(initial, repository.reload().getOrNull())
         } finally {
             vm.viewModelScope.cancel()
             sync.viewModelScope.cancel()
@@ -293,18 +314,19 @@ private class MemoryTasks : TasksRepository {
     private var tasks = initial
     private var nextId = 3
 
-    override suspend fun reload() = tasks
-    override suspend fun add(title: String): Task {
+    override suspend fun reload(): NetworkOutput<List<Task>> = Output.Success(tasks)
+    override suspend fun add(title: String): NetworkOutput<Task> {
         val task = Task(nextId++, title)
         tasks = tasks + task
-        return task
+        return Output.Success(task)
     }
-    override suspend fun edit(id: Int, title: String): Task {
+    override suspend fun edit(id: Int, title: String): NetworkOutput<Task> {
         val task = Task(id, title)
         tasks = tasks.map { if (it.id == id) task else it }
-        return task
+        return Output.Success(task)
     }
-    override suspend fun delete(id: Int) {
+    override suspend fun delete(id: Int): NetworkOutput<Unit> {
         tasks = tasks.filterNot { it.id == id }
+        return Output.Success(Unit)
     }
 }

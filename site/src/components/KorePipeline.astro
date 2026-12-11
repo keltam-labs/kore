@@ -59,13 +59,13 @@ const stages = multi ? [
 	},
 	{
 		name: 'La feature publica su pista',
-		text: 'Kore genera un módulo para tasks. Su pista declara que el módulo incluye network, que provee la instancia de Ktorfit.',
+		text: 'Kore genera un módulo para tasks. Su pista declara que el módulo incluye network, que provee el cliente HTTP.',
 		phase: 'Compilación',
 		files: [tutorial(step13, generated(step13, 'KoreModule__ctutorial_c13_x002dmultimodulo_ctasks.kt'), '@KoreModuleHint(', 'includes(KoreModule')],
 	},
 	{
 		name: 'KSP descubre las pistas',
-		text: 'El procesador busca objetos compilados en el paquete de pistas y lee su anotación. La app puede validar las dependencias de Ktorfit con esos datos.',
+		text: 'El procesador busca objetos compilados en el paquete de pistas y lee su anotación. La app puede validar los clientes HTTP requeridos con esos datos.',
 		phase: 'Compilación',
 		files: [source(compiler + 'resolver/ModuleHintResolver.kt', hintResolver, 'fun discover(', '.toList()')],
 	},
@@ -107,7 +107,7 @@ const stages = multi ? [
 		name: 'Kore genera el registro en Koin',
 		text: 'La definición viewModel crea la instancia y conecta su despacho con bindKoreIntents. El extracto generado del paso 11 muestra el registro cuando TasksViewModel ya recibe sus dependencias de Koin.',
 		phase: 'Compilación',
-		files: [tutorial(step11, generated(step11, 'KoreModule__ctutorial_c11_x002dinyeccion_capp.kt'), 'viewModel {\n          TasksViewModel(', '\n        }')],
+		files: [tutorial(step11, generated(step11, 'KoreModule__ctutorial_c11_x002dinyeccion_capp.kt'), 'viewModel {\n      TasksViewModel(', '\n    }')],
 	},
 	{
 		name: 'Stateful pide el ViewModel a Koin',

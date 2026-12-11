@@ -1,0 +1,62 @@
+---
+title: Coordinación
+description: Configura las colas que ordenan las llamadas a un repositorio.
+---
+
+Las funciones `suspend` de la interfaz de un `@Repository`, incluidas las heredadas, corren en cola.
+Las funciones sin `suspend` y las que devuelven `Flow` o un subtipo pasan directo. Cada llamada
+espera su turno por clave y obtiene su propio resultado. La espera es cancelable y el turno se
+libera al terminar, incluso si la operación lanza una excepción.
+
+La clave por defecto incluye el nombre calificado de la interfaz, el nombre de la función,
+los tipos de sus parámetros y los límites de sus parámetros genéricos. Las sobrecargas
+tienen claves distintas. Aplica las anotaciones de cola en la implementación:
+
+- `@Concurrent` hace que una función encolable pase directo. En la clase, se aplica a todas las
+  funciones. En una función que ya pasa directo por su firma o por la anotación de clase,
+  el procesador emite un error.
+- `@QueueKey` añade a la clave el valor del parámetro. Por ejemplo, dos llamadas para la misma
+  nota esperan su turno mientras las de notas distintas pueden avanzar en paralelo.
+- `@SharedQueue(Marker::class)` comparte la base de la clave entre funciones que usan ese marcador,
+  incluso en repositorios distintos. En una compilación, deben declarar la misma cantidad y
+  tipos de parámetros `@QueueKey` en el mismo orden, o prescindir de ellos todas.
+
+`@QueueKey` y `@SharedQueue` solo se admiten en funciones en cola.
+
+```kotlin
+private object NoteWrites
+
+@Repository
+class NotesRepositoryImpl(private val local: NotesLocalDS) : NotesRepository {
+    @Concurrent
+    override suspend fun notes(): List<Note> = local.notes()
+
+    @SharedQueue(NoteWrites::class)
+    override suspend fun save(@QueueKey id: String, text: String) = local.save(id, text)
+
+    @SharedQueue(NoteWrites::class)
+    override suspend fun delete(@QueueKey id: String) = local.delete(id)
+}
+```
+
+Los valores de `@QueueKey` admiten primitivos, `String`, enums, clases `data` y `value`, y
+`data object`, también anulables. Conserva su igualdad y su hash durante la espera y la ejecución.
+
+## Envoltorio generado
+
+Kore genera `internal class NotesRepositoryQueued` junto a la implementación. El envoltorio
+implementa la interfaz por delegación y sobrescribe las funciones en cola. Koin lo crea como
+`factory<NotesRepository>` y las instancias comparten las colas de `koreSyncModule`. Si todas
+las funciones pasan directo, la fábrica crea la implementación directamente.
+
+```kotlin
+factory<NotesRepository> {
+    NotesRepositoryQueued(NotesRepositoryImpl(local = get()), get())
+}
+```
+
+Una llamada sobre `this` en la implementación evita el envoltorio. Una función que mantiene
+abierta una conexión o un sondeo ocupa el turno hasta terminar. Una llamada que vuelve al
+envoltorio con la misma clave y espera su resultado bloquea la cola, que es no reentrante.
+Usa `@Concurrent` en la operación que debe pasar directo. Las extensiones miembro, las funciones
+con parámetros de contexto y las firmas con tipos `T & Any` también requieren `@Concurrent`.

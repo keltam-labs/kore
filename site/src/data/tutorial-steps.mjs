@@ -11,6 +11,6 @@ export const tutorialSteps = [
 	{ slug: '09-tests', title: 'Pruebas', summary: 'Comprueba estados, efectos y temporizadores con kore-test.' },
 	{ slug: '10-capas', title: 'Capas', summary: 'Extrae casos de uso, repositorios y fuentes de datos.' },
 	{ slug: '11-inyeccion', title: 'Inyección', summary: 'Declara registros con @Single, @Factory y @Named.' },
-	{ slug: '12-ktorfit', title: 'Ktorfit', summary: 'Conecta una API y prueba sus respuestas con un motor HTTP simulado.' },
+	{ slug: '12-red', title: 'Red', summary: 'Conecta una API y prueba sus respuestas con un motor HTTP simulado.' },
 	{ slug: '13-multimodulo', title: 'Multimódulo', summary: 'Separa la app, las features y la red, y arranca con startKore().' },
 ];

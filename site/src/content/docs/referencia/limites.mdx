@@ -9,7 +9,9 @@ description: 'Consulta los límites de plataformas, generación, persistencia y 
 |---|---|
 | Android con el plugin | Admite apps con Kotlin integrado de AGP 9 y módulos con Kotlin Multiplatform. Para los requisitos de runtime, consulta [Compatibilidad](/kore/referencia/versiones/#compatibilidad). |
 | iOS | Los binarios se publican para dispositivo ARM64 y simulador ARM64. Los builds iOS del repo requieren macOS. |
-| Web | Los targets `js` y `wasmJs` apuntan al navegador. Si tus tests traen Ktor y fallan por `import.meta`, consulta el ajuste de Karma en el [README](https://github.com/gucodero/kore/blob/main/README.md#ktorfit). |
+| Repositorios | Las colas son no reentrantes y las llamadas sobre `this` evitan el envoltorio. Consulta [Coordinación](/kore/guias/coordinacion/). |
+| Fuentes HTTP | El contrato generado admite cuerpos JSON. Para multipart, formularios o streaming usa Ktor directamente en una clase `@RemoteDS`. |
+| Web | Los targets `js` y `wasmJs` apuntan al navegador. Si tus tests traen Ktor y fallan por `import.meta`, consulta el ajuste de Karma en el [README](https://github.com/gucodero/kore/blob/main/README.md#fuentes-de-datos-remotas). |
 | KSP | Analiza las declaraciones del módulo en la primera ronda y descubre las pistas compiladas que ve en el classpath. |
 | Capas | El procesador comprueba la forma y los nombres de las declaraciones. La dirección entre capas sigue en la [hoja de ruta](https://github.com/gucodero/kore/blob/main/doc/hoja-de-ruta.md). |
 
