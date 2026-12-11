@@ -53,7 +53,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-ktorfit kore-compiler kore-test kore-gradle-plugin; do
+          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-ktorfit kore-networking kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
@@ -71,7 +71,7 @@ jobs:
             echo "::error::Falta el marcador del plugin o su dependencia en $pom"
             fallo=1
           fi
-          for artefacto in kore-output kore-sync kore-agent-ui kore-speech kore-speech-whisper; do
+          for artefacto in kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
             archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.module"
             if [[ "$artefacto" == kore-speech-whisper ]]; then
               esperado='[]'
@@ -95,6 +95,8 @@ jobs:
         run: bash .github/scripts/check-output-consumers.sh
       - name: Consumir las colas por clave desde Maven local
         run: bash .github/scripts/check-sync-consumers.sh
+      - name: Consumir la base de red desde Maven local
+        run: bash .github/scripts/check-networking-consumers.sh
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod

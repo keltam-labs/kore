@@ -23,6 +23,7 @@ internal fun KSDeclaration.registrationAnnotations(): List<String> =
 private val directRegistrations = setOf(
     "$NAVIGATION_PACKAGE.KoreGuard",
     KoreNames.KORE_MODEL, KoreNames.USE_CASE, KoreNames.REPOSITORY, KoreNames.SINGLE, KoreNames.FACTORY, KoreNames.KTORFIT_INSTANCE,
+    KoreNames.HTTP_CLIENT_INSTANCE,
 )
 
 internal fun KSDeclaration.reportRegistrationConflicts(registrations: List<String>, logger: TrackingLogger) {

@@ -178,6 +178,7 @@ class KorePlugin : Plugin<Project> {
             addKoreDependency(configurations.runtime, "kore-navigation")
         }
         if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
+        if (kore.withNetworking) addKoreDependency(configurations.runtime, "kore-networking")
         if (kore.withKtorfit) {
             addKoreDependency(configurations.runtime, "kore-ktorfit")
             dependencies.add(

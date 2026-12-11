@@ -12,8 +12,8 @@ internal data class ApiSpec(
     val createFunction: MemberName get() = MemberName(api.packageName, "create${api.simpleName}")
 }
 
-/** Una función `@KtorfitInstance`: la instancia por defecto si [name] es nulo, o la de ese nombre. Sus [params] se piden a Koin. */
-internal data class KtorfitInstanceSpec(
+/** Una función que crea un cliente: la instancia por defecto si [name] es nulo, o la de ese nombre. Sus [params] se piden a Koin. */
+internal data class ClientInstanceSpec(
     val function: MemberName,
     val name: String?,
     val params: List<InjectedParamSpec>,
@@ -95,15 +95,15 @@ internal object KtorfitWiring {
         }
     }
 
-    private fun duplicates(instances: List<ProvidedInstance>): List<Problem> {
-        val problems = mutableListOf<Problem>()
-        val defaults = instances.filter { it.name == null }
-        if (defaults.size > 1) problems += Problem.MultipleDefaults(defaults.map { it.origin })
-        instances.filter { it.name != null }
-            .groupBy { it.name!! }
-            .filterValues { it.size > 1 }
-            .toSortedMap()
-            .forEach { (name, same) -> problems += Problem.DuplicateName(name, same.map { it.origin }) }
-        return problems
-    }
+    private fun duplicates(instances: List<ProvidedInstance>): List<Problem> =
+        duplicateInstances(instances).map { (name, origins) ->
+            if (name == null) Problem.MultipleDefaults(origins) else Problem.DuplicateName(name, origins)
+        }
 }
+
+/** Los nombres de instancia repetidos, con sus orígenes y el registro por defecto primero. */
+internal fun duplicateInstances(instances: List<ProvidedInstance>): List<Pair<String?, List<String>>> =
+    instances.groupBy({ it.name }, { it.origin })
+        .filterValues { it.size > 1 }
+        .toList()
+        .sortedBy { (name, _) -> name.orEmpty() }

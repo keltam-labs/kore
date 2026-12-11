@@ -29,6 +29,8 @@ dependencies {
     testImplementation(project(":kore"))
     testImplementation(project(":kore-sync"))
     testImplementation(project(":kore-ktorfit"))
+    testImplementation(project(":kore-networking"))
+    testImplementation(libs.ktor.client.mock)
 }
 
 val specSchema = rootProject.file("doc/kore-spec.schema.json")

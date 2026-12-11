@@ -98,6 +98,7 @@ class KorePluginTest {
                 app()
                 packageName.set("com.ejemplo.kmp")
                 ktorfit()
+                networking()
                 testing()
             }
             ${diagnostics("commonMainImplementation", "kspCommonMainMetadata", "commonTestImplementation")}
@@ -112,7 +113,7 @@ class KorePluginTest {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-ktorfit"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
+        val runtime = listOf(coordinate("kore"), coordinate("kore-ktorfit"), coordinate("kore-networking"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
         val ktorfit = "de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion"
         assertContains(result.output, "processors=${coordinate("kore-compiler")},$ktorfit")
@@ -1103,7 +1104,7 @@ class KorePluginTest {
         val fixture = layeredFixture(
             extra = mapOf(
                 ":features:notes:domain" to diagnostics,
-                ":features:notes:data" to "kore { ktorfit() }\n$diagnostics",
+                ":features:notes:data" to "kore {\n    ktorfit()\n    networking()\n}\n$diagnostics",
                 ":features:notes:ui" to diagnostics,
                 ":navigation:routes" to diagnostics,
                 ":apps:desktop" to diagnostics,
@@ -1129,7 +1130,7 @@ class KorePluginTest {
         assertContains(domain.output, "kore.app=false")
 
         val data = runner(fixture, ":features:notes:data:diagnose").build()
-        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore-networking")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
 
         val ui = runner(fixture, ":features:notes:ui:diagnose").build()

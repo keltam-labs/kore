@@ -19,7 +19,7 @@ androidx-lifecycle = "2.11.0"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktorfit = "2.7.5"
-# La de Ktor que trae ktorfit-lib: para el motor simulado y el JSON del tutorial y las pruebas. Se sube junto con Ktorfit.
+# Alineada con la versión de Ktor que trae ktorfit-lib. Se sube junto con Ktorfit.
 ktor = "3.6.2"
 kotlinpoet = "2.4.0"
 # Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los

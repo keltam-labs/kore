@@ -13,7 +13,7 @@ Propuesto
 | 1. Resultado tipado | Hecha |
 | 2. Colas por clave | Hecha |
 | 3. Repositorios en cola | Hecha |
-| 4. Base de red | Propuesta |
+| 4. Base de red | Hecha |
 | 5. Fuentes de datos remotas | Propuesta |
 | 6. Salida de Ktorfit | Propuesta |
 | 7. Documentación y release | Propuesta |
@@ -29,7 +29,8 @@ Propuesto
   colas y sus anotaciones. El plugin lo instala en todos los módulos donde configura
   el procesador. Su módulo registra las colas en Koin (B2).
 - `kore-networking` usa Ktor Client, kotlinx.serialization y `kore-output`. Contiene
-  `NetworkError`, `NetworkOutput<T>`, `safeApiCall`, `NetworkErrorMapper`, `@DtoMapper` y las anotaciones HTTP.
+  `NetworkError`, `NetworkOutput<T>`, `safeApiCall`, `NetworkErrorMapper` y `@HttpClientInstance`.
+  La fase 5 añade `@DtoMapper` y las anotaciones HTTP.
   Va en data. El dominio queda libre de Ktor.
 
 `Output` ofrece `isSuccess()` e `isFailure()` con contratos, `onSuccess`, `onFailure` y
@@ -109,8 +110,8 @@ en Koin como `factory` de la interfaz, por ejemplo `factory<NotesRemoteDS>`.
 En una clase, `@RemoteDS` conserva su comportamiento actual. La app escribe la implementación
 para casos como websockets y SDKs de terceros.
 
-Kore retira `kore-ktorfit`, `@Api`, `@KtorfitInstance`, `@KtorfitManifest` y la interfaz
-intermedia. En el plugin, `networking()` sustituye a `ktorfit()` e instala `kore-networking`.
+La fase 4 añade `networking()` al plugin para instalar `kore-networking`. En la fase 6
+Kore retira `ktorfit()`, `kore-ktorfit`, `@Api`, `@KtorfitInstance`, `@KtorfitManifest` y la interfaz intermedia.
 
 ```kotlin
 @RemoteDS
@@ -181,11 +182,13 @@ directamente, sin inyección.
 
 ```kotlin
 suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T>
+suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend () -> T): NetworkOutput<T>
+fun HttpResponse.requireSuccess(): HttpResponse
 inline fun <reified T> NetworkError.Http.decodeBody(json: Json = Json): T?
 ```
 
 `safeApiCall` es público para llamadas manuales. Una respuesta 2xx produce `Success`.
-Para conservar la firma genérica, la llamada obtiene y valida el `HttpResponse` dentro
+Para conservar la firma genérica, la llamada obtiene y valida el `HttpResponse` con `requireSuccess()` dentro
 del bloque, antes de decodificarlo. La generación incluye esa comprobación y
 `safeApiCall` traduce también las excepciones de respuesta que produce `expectSuccess`.
 Una llamada manual con `expectSuccess = false` aplica la misma comprobación explícita.
@@ -203,10 +206,12 @@ Una llamada manual con `expectSuccess = false` aplica la misma comprobación exp
 - `Unexpected(cause: Throwable)` conserva cualquier otra `Exception`.
 
 `CancellationException` se relanza siempre, incluida la cancelación al leer el cuerpo.
-Los `Error` se propagan. Los contratos JSON de error, el token vencido y la sesión
+Los `Error` se propagan. En JS y Wasm, el envoltorio de rechazo de `fetch`
+que usa Ktor se trata como fallo de conectividad. Los contratos JSON de error, el token vencido y la sesión
 son decisiones de la app. El repositorio puede traducirlos con `mapFailure`. También
 puede registrar un `NetworkErrorMapper` opcional en Koin para que el código generado
-lo aplique a cada fallo de red. `Http` ya contiene las cabeceras, incluido el
+lo pase a `safeApiCall(mapper) { … }`. La sobrecarga llama a `NetworkErrorMapper.map`
+una vez por fallo y propaga cualquier excepción del mapper. `Http` ya contiene las cabeceras, incluido el
 identificador de traza si el servidor lo envía.
 
 ### Una sola ronda de generación (B7)
@@ -289,16 +294,23 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   generados con `allowOverride(false)` y comprueba que las instancias comparten colas,
   incluso entre repositorios, y que las llamadas directas y las de claves distintas pueden solaparse.
 
-### 4. Base de red
+### 4. Base de red (Hecha)
 
 - **Entregable.** `NetworkError`, `safeApiCall` por plataforma, `NetworkErrorMapper`,
   `@HttpClientInstance` y `fakeHttpClient`. Ktorfit sigue disponible durante la migración.
-- **Archivos.** `kore-networking/`, `kore-test/`, `settings.gradle.kts`, catálogo de versiones,
-  `kore-compiler/` y `kore-gradle-plugin/`.
-- **Verificación.** Con `MockEngine`, cubrir 2xx, 4xx/5xx con y sin `expectSuccess`,
-  cuerpo de error ilegible, timeout, fallo de red simulado, JSON inválido y cancelación.
-  Verificar el registro del cliente por defecto y con nombre. Probar la clasificación
-  de fallos reales en los motores de cada plataforma.
+- **Archivos.** `kore-networking/`, `kore-test/`, `kore-compiler/`, `kore-gradle-plugin/`,
+  configuración de publicación y `.github/scripts/check-networking-consumers.sh`.
+- **Verificación.** MockEngine cubre 2xx, 4xx/5xx con las dos formas de validación, cuerpo
+  ilegible, timeout, IO, JSON inválido, cancelación y traducción de errores. Desktop y
+  Android Host tienen pruebas con OkHttp contra un puerto cerrado y un servidor local que
+  acepta la conexión sin responder. JS y Wasm tienen una prueba con el motor del navegador
+  contra `127.0.0.1:65534`, que debe quedar sin un servicio a la escucha. Queda por ejecutar
+  estas suites fuera del sandbox y confirmar el acceso a loopback en ChromeHeadless. En iOS,
+  CI debe ejecutar en el simulador las pruebas comunes y las de clasificación de errores
+  Darwin. La prueba con el motor Darwin real queda para el simulador en CI. El compilador
+  cubre firmas, alias, cierre de clientes y duplicados por pistas y manifiestos. TestKit
+  comprueba la instalación en KMP. CI comprueba los artefactos de Maven local y ejecuta el
+  consumidor con los clientes por defecto y con nombre de una feature.
 
 ### 5. `@RemoteDS` en interfaces
 

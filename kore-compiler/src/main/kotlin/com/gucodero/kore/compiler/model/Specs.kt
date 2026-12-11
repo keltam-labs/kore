@@ -60,7 +60,11 @@ internal sealed interface EntryPointSpec {
  * El manifiesto de un `@KoreModule`: la clase `<Entrada>Manifest` que Kore genera junto a él, con `@KoreManifest` y,
  * si la feature usa `kore-ktorfit`, `@KtorfitManifest` con sus instancias ([ktorfit]).
  */
-internal data class KoreManifestSpec(val module: ClassName, val ktorfit: KtorfitManifestSpec? = null) {
+internal data class KoreManifestSpec(
+    val module: ClassName,
+    val ktorfit: KtorfitManifestSpec? = null,
+    val httpClients: List<String?> = emptyList(),
+) {
     val manifestClass: ClassName get() = manifestClassOf(module)
 
     companion object {

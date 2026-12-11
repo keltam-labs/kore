@@ -44,7 +44,7 @@ La documentación:
 | `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
 | `com.gucodero.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
-| `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
+| `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Incluye `fakeHttpClient` para pruebas HTTP sin red. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
 | `com.gucodero.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
@@ -54,6 +54,7 @@ La documentación:
 | `com.gucodero.kore:kore-agent-ui` | Con tests | ViewModel y componentes del chat en burbuja, panel o embebido, con confirmación por herramienta, dictado y modo voz. Es opcional |
 | `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
+| `com.gucodero.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
 | `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
@@ -160,6 +161,7 @@ kore {
     app()
     packageName.set("com.ejemplo.app")
     // compose()   // agrega kore-compose
+    // networking() // agrega kore-networking para llamadas HTTP con Ktor
     // ktorfit()   // agrega kore-ktorfit y el procesador de Ktorfit
     // testing()   // agrega kore-test a las dependencias de test
 }

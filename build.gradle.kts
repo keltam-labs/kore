@@ -23,6 +23,7 @@ allprojects {
             substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))
             substitute(module("com.gucodero.kore:kore-mcp")).using(project(":kore-mcp"))
             substitute(module("com.gucodero.kore:kore-ktorfit")).using(project(":kore-ktorfit"))
+            substitute(module("com.gucodero.kore:kore-networking")).using(project(":kore-networking"))
             substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
             substitute(module("com.gucodero.kore:kore-test")).using(project(":kore-test"))
         }

@@ -29,6 +29,8 @@ import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ProvidedInstance
 import com.gucodero.kore.compiler.model.RequiredInstance
 import com.gucodero.kore.compiler.resolver.DataSourceResolver
+import com.gucodero.kore.compiler.model.duplicateInstances
+import com.gucodero.kore.compiler.resolver.ClientInstanceResolver
 import com.gucodero.kore.compiler.resolver.DefinitionResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
 import com.gucodero.kore.compiler.resolver.IntentConstraints
@@ -42,8 +44,8 @@ import com.gucodero.kore.compiler.resolver.RegistrationKey
 import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.RepositoryQueueResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
+import com.gucodero.kore.compiler.resolver.ResolvedClientInstance
 import com.gucodero.kore.compiler.resolver.ResolvedEntryPoint
-import com.gucodero.kore.compiler.resolver.ResolvedKtorfitInstance
 import com.gucodero.kore.compiler.resolver.ScreenResolver
 import com.gucodero.kore.compiler.resolver.TrackingLogger
 import com.gucodero.kore.compiler.resolver.UseCaseResolver
@@ -94,6 +96,7 @@ internal class KoreProcessor(
         }.toMap()
 
         val annotated = (viewModelDeclarations + KtorfitResolver.annotatedSymbols(resolver) +
+            resolver.getSymbolsWithAnnotation(KoreNames.HTTP_CLIENT_INSTANCE).toList() +
             useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys +
             navigationBindings.filter { it.guard != null }.map { it.implementation }).preferActualDeclarations()
         val selected = annotated.toSet()
@@ -128,6 +131,9 @@ internal class KoreProcessor(
             }
         }
         val instances = KtorfitResolver.instances(annotated, resolver, logger)
+        val httpClients = ClientInstanceResolver.resolve(
+            annotated, resolver, logger, KoreNames.HTTP_CLIENT_INSTANCE, KoreNames.HTTP_CLIENT,
+        )
         val apis = KtorfitResolver.apis(annotated, logger)
         val registrations = apis.map { RegistrationKey(it.spec.api.canonicalName) to it.declaration } +
             (definitions + sourcesOfData + repositories + useCases).flatMap { definition ->
@@ -140,7 +146,10 @@ internal class KoreProcessor(
         val ktorfitRegistrations = instances.map {
             RegistrationKey(KoreNames.KTORFIT.canonicalName, it.spec.name) to it.declaration
         }
-        reportRegistrationDuplicates(registrations, ktorfitRegistrations, logger)
+        val httpRegistrations = httpClients.map {
+            RegistrationKey(KoreNames.HTTP_CLIENT.canonicalName, it.spec.name) to it.declaration
+        }
+        reportRegistrationDuplicates(registrations, ktorfitRegistrations + httpRegistrations, logger)
         val startOption = options["kore.start"]
         if (startOption != null && startOption != "true" && startOption != "false") {
             logger.error("kore.start solo acepta true o false", entryPoint?.declaration)
@@ -181,16 +190,20 @@ internal class KoreProcessor(
         }
 
         val provided = instances.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
+        val providedHttp = httpClients.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
         val apiSpecs = apis.map { it.spec }
         val localRequired = KtorfitWiring.requirementsOf(provided, apiSpecs)
         val manifest = (entry as? EntryPointSpec.Feature)?.let { feature ->
             val ktorfit = if (instances.isEmpty() && apis.isEmpty()) null
             else KtorfitManifestSpec(provided.map { it.name }, localRequired)
-            KoreManifestSpec(feature.entry, ktorfit)
+            KoreManifestSpec(feature.entry, ktorfit, providedHttp.map { it.name })
         }
 
         val node = entryPoint?.declaration
-        if (!isApp) report(KtorfitWiring.checkFeature(provided), node, instances, apis)
+        if (!isApp) {
+            report(KtorfitWiring.checkFeature(provided), node, instances, apis)
+            reportHttpClientDuplicates(providedHttp, node, httpClients)
+        }
         val constraints = IntentConstraints(logger, resolver).also { it.validateLocal(resolver) }
         val navigationAvailable = resolver.getClassDeclarationByName(
             resolver.getKSNameFromString(DestinationGenerator.registry.canonicalName),
@@ -217,6 +230,7 @@ internal class KoreProcessor(
 
         val included = if (explicitApp == null) discover(visibleHints, node) else emptyList()
         val explicitHints = mutableListOf<ModuleHint>()
+        val manifestHttpClients = mutableListOf<ProvidedInstance>()
         if (explicitApp != null) {
             val resolvedApp = requireNotNull(entryPoint)
             val hintsByEntry = visibleHints.groupBy { it.featureEntry }
@@ -237,6 +251,9 @@ internal class KoreProcessor(
             }
             if (!logger.hasErrors) {
                 report(KtorfitWiring.checkApp(provided, apiSpecs, manifests, explicitHints), node, instances, apis)
+                manifests.flatMapTo(manifestHttpClients) { manifest ->
+                    manifest.httpClients.map { ProvidedInstance(it, manifest.module.canonicalName) }
+                }
             }
         } else if (isApp && !logger.hasErrors) {
             report(KtorfitWiring.checkApp(provided, apiSpecs, emptyList(), included), node, instances, apis, localId = id)
@@ -245,6 +262,9 @@ internal class KoreProcessor(
         if (logger.hasErrors) return emptyList()
 
         val dependenciesWithSpec = included + explicitHints
+        val dependencyClients = (dependenciesWithSpec.flatMap { it.httpClients } + manifestHttpClients).distinct()
+        if (isApp) reportHttpClientDuplicates(providedHttp + dependencyClients, node, httpClients)
+        if (logger.hasErrors) return emptyList()
         val destinations = localDestinations + dependenciesWithSpec.flatMap { it.destinations }.distinct()
         reportDestinationDuplicates(if (isApp) destinations else localDestinations, node)
         if (logger.hasErrors) return emptyList()
@@ -275,6 +295,7 @@ internal class KoreProcessor(
             hasDestinations = hasLocalDestinations || dependenciesWithSpec.any { it.hasDestinations },
             destinations = destinations.distinct(),
             featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
+            httpClients = providedHttp.map { it.copy(origin = id) } + dependencyClients,
             provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
             required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
             includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
@@ -313,7 +334,7 @@ internal class KoreProcessor(
                 viewModels.flatMap { it.files } +
                 screens.mapNotNull { it.function.containingFile } +
                 navigationBindings.mapNotNull { it.implementation.containingFile } +
-                instances.mapNotNull { it.declaration.containingFile } +
+                (instances + httpClients).mapNotNull { it.declaration.containingFile } +
                 apis.mapNotNull { it.declaration.containingFile } +
                 (useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys)
                     .mapNotNull { it.containingFile }
@@ -330,6 +351,7 @@ internal class KoreProcessor(
             included = included,
             viewModels = viewModels.map { it.spec },
             ktorfitInstances = instances.map { it.spec },
+            httpClients = httpClients.map { it.spec },
             apis = apis.map { it.spec },
             generalDefinitions = definitions.map { it.spec } + navigationBindings.mapNotNull { it.guard },
             dataSources = sourcesOfData.map { it.spec },
@@ -369,7 +391,7 @@ internal class KoreProcessor(
         }
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +
-                instances.mapNotNull { it.declaration.containingFile } +
+                (instances + httpClients).mapNotNull { it.declaration.containingFile } +
                 apis.mapNotNull { it.declaration.containingFile }
             ManifestGenerator.generate(it)
                 .writeTo(codeGenerator, Dependencies(aggregating = true, *manifestSources.distinct().toTypedArray()))
@@ -434,6 +456,14 @@ internal class KoreProcessor(
                 )
                 null
             }
+            ManifestLookup.HttpClientUnreadable -> {
+                logger.error(
+                    "${module.canonicalName} usa kore-networking: la app también tiene que depender de kore-networking para " +
+                        "validar sus clientes HTTP",
+                    entryPoint.declaration,
+                )
+                null
+            }
             ManifestLookup.KtorfitUnreadable -> {
                 logger.error(
                     "${module.canonicalName} usa kore-ktorfit: la app también tiene que depender de kore-ktorfit para " +
@@ -451,7 +481,7 @@ internal class KoreProcessor(
     private fun report(
         problems: List<KtorfitWiring.Problem>,
         entryPoint: KSNode?,
-        instances: List<ResolvedKtorfitInstance>,
+        instances: List<ResolvedClientInstance>,
         apis: List<ResolvedApi>,
         localId: String? = null,
     ) {
@@ -483,10 +513,22 @@ internal class KoreProcessor(
         }
     }
 
-    /** Las `@KtorfitInstance` de este módulo entre [origins]; si todas son de features, el punto de entrada. */
+    private fun reportHttpClientDuplicates(
+        provided: List<ProvidedInstance>,
+        entryPoint: KSNode?,
+        instances: List<ResolvedClientInstance>,
+    ) {
+        duplicateInstances(provided).forEach { (qualifier, origins) ->
+            val name = qualifier?.let { "con nombre \"$it\"" } ?: "por defecto"
+            val message = "El HttpClient $name se declara más de una vez: ${origins.joinToString()}"
+            nodesOf(origins, instances, entryPoint).forEach { logger.error(message, it) }
+        }
+    }
+
+    /** Las funciones que crean clientes de este módulo entre [origins]; si todas son de features, el punto de entrada. */
     private fun nodesOf(
         origins: List<String>,
-        instances: List<ResolvedKtorfitInstance>,
+        instances: List<ResolvedClientInstance>,
         entryPoint: KSNode?,
     ): List<KSNode?> =
         instances.filter { it.spec.function.canonicalName in origins }

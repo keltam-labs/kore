@@ -8,6 +8,10 @@ puede romper la API.
 
 ### Añadido
 
+- `kore-networking` incorpora `NetworkOutput`, `NetworkError`, `safeApiCall`, `NetworkErrorMapper` y
+  `@HttpClientInstance` para llamadas HTTP con Ktor y registro de clientes en Koin.
+- `networking()` en el plugin agrega `kore-networking`.
+- `fakeHttpClient` en `kore-test` simula peticiones con `MockEngine` y configura la conversión JSON.
 - `kore-output` ofrece resultados tipados con `Output<T, E>` y sus extensiones. El plugin lo instala en todas las
   capas salvo Navigation.
 - `kore-sync` ofrece colas por clave para el código generado y registra una instancia en Koin.
