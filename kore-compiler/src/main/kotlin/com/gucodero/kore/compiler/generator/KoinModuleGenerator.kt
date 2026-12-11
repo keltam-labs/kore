@@ -216,6 +216,10 @@ internal object KoinModuleGenerator {
                     addMember("httpClients = %L", annotationArray(hint.httpClients.map { it.name.orEmpty() }))
                     addMember("httpClientsBy = %L", annotationArray(hint.httpClients.map { it.origin }))
                 }
+                if (hint.remoteClients.isNotEmpty()) {
+                    addMember("remoteClients = %L", annotationArray(hint.remoteClients.map { it.client.orEmpty() }))
+                    addMember("remoteClientsBy = %L", annotationArray(hint.remoteClients.map { it.contract }))
+                }
                 hint.featureEntry?.let { addMember("featureEntry = %S", it) }
                 if (hint.hasSpec) addMember("hasSpec = true")
                 if (hint.navigationKeys.isNotEmpty()) {

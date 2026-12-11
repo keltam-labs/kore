@@ -9,6 +9,7 @@ import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.Modifier
+import com.gucodero.kore.compiler.KoreNames
 import java.net.URI
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +24,7 @@ private const val SERIALIZATION = "kotlinx.serialization."
 private fun KSAnnotated.serialAnnotation(name: String) = findAnnotation(SERIALIZATION + name)
 internal fun KSAnnotated.serialName() = serialAnnotation("SerialName")?.argument("value") as? String
 private fun KSAnnotated.hasCustomSerializer(): Boolean {
-    val serializer = serialAnnotation("Serializable")?.argument("with") as? KSType ?: return false
+    val serializer = findAnnotation(KoreNames.SERIALIZABLE)?.argument("with") as? KSType ?: return false
     return serializer.declaration.displayName() != SERIALIZATION + "KSerializer"
 }
 
@@ -161,7 +162,7 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
 
     private fun shape(declaration: KSClassDeclaration, owner: KSType): PayloadObject {
         declaration.containingFile?.let(files::add)
-        val serializable = declaration.serialAnnotation("Serializable") != null
+        val serializable = declaration.findAnnotation(KoreNames.SERIALIZABLE) != null
         val parameters = declaration.primaryConstructor?.parameters.orEmpty()
         val properties = declaration.getDeclaredProperties().associateBy { it.simpleName.asString() }
         val constructor = parameters.filter { it.isVal || it.isVar }.associateBy { it.name?.asString().orEmpty() }
@@ -169,7 +170,7 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
             val inherited = declaration.superTypes.mapNotNull {
                 it.resolve().declaration.expandedDeclaration() as? KSClassDeclaration
             }.firstOrNull { parent ->
-                parent.classKind == ClassKind.CLASS && parent.serialAnnotation("Serializable") != null
+                parent.classKind == ClassKind.CLASS && parent.findAnnotation(KoreNames.SERIALIZABLE) != null
             }?.let { parent -> shape(parent, owner).fields }.orEmpty()
             val names = constructor.keys.toList() + (properties.keys - constructor.keys).sorted()
             inherited + names.mapNotNull { name ->
@@ -223,7 +224,7 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
                 if (entries.isEmpty()) PayloadValue("string", nullable) else PayloadValue("string", nullable, enumValues = entries)
             }
             declaration is KSClassDeclaration && Modifier.SEALED in declaration.modifiers &&
-                declaration.serialAnnotation("Serializable") != null -> {
+                declaration.findAnnotation(KoreNames.SERIALIZABLE) != null -> {
                 val variants = sealedVariants(declaration).sortedBy { it.displayName() }.associate { variant ->
                     (variant.serialName() ?: variant.displayName()) to value(variant.asStarProjectedType())
                 }
@@ -235,7 +236,7 @@ internal class IntentPayloadResolver(private val constraints: IntentConstraints)
                 PayloadValue(unknownType = typeName(type))
             }
             declaration is KSClassDeclaration && (declaration.isConcreteClass() || declaration.classKind == ClassKind.OBJECT)
-                && Modifier.VALUE !in declaration.modifiers && declaration.serialAnnotation("Serializable") != null -> {
+                && Modifier.VALUE !in declaration.modifiers && declaration.findAnnotation(KoreNames.SERIALIZABLE) != null -> {
                 val key = typeName(type.makeNotNullable())
                 when {
                     active[declaration] == key || key in definitions -> PayloadValue(nullable = nullable, ref = key)

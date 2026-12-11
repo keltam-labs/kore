@@ -244,7 +244,7 @@ internal object ViewModelResolver {
             }
         }
         routes.forEach { route ->
-            if (route.findAnnotation("kotlinx.serialization.Serializable") == null) {
+            if (route.findAnnotation(KoreNames.SERIALIZABLE) == null) {
                 logger.error("La ruta ${route.displayName()} de navigatesTo en la @Action $name debe ser @Serializable", function)
                 valid = false
             }
@@ -292,7 +292,7 @@ internal object ViewModelResolver {
         val required = (listOf(root) + declarations.filter {
             Modifier.SEALED !in it.modifiers && Modifier.ABSTRACT !in it.modifiers && it.classKind != ClassKind.INTERFACE
         }).distinctBy { it.displayName() }
-        val missing = required.filter { it.findAnnotation("kotlinx.serialization.Serializable") == null }
+        val missing = required.filter { it.findAnnotation(KoreNames.SERIALIZABLE) == null }
         if (missing.isEmpty()) {
             val json = resolver.getKSNameFromString("kotlinx.serialization.json.Json")
             if (resolver.getClassDeclarationByName(json) != null) return true

@@ -7,6 +7,7 @@ import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -20,6 +21,7 @@ import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.KoreSpecGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
 import com.gucodero.kore.compiler.generator.QueuedRepositoryGenerator
+import com.gucodero.kore.compiler.generator.RemoteDataSourceGenerator
 import com.gucodero.kore.compiler.model.DestinationHint
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
@@ -28,10 +30,12 @@ import com.gucodero.kore.compiler.model.KtorfitWiring
 import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ProvidedInstance
 import com.gucodero.kore.compiler.model.RequiredInstance
+import com.gucodero.kore.compiler.model.RemoteClientRequirement
 import com.gucodero.kore.compiler.resolver.DataSourceResolver
 import com.gucodero.kore.compiler.model.duplicateInstances
 import com.gucodero.kore.compiler.resolver.ClientInstanceResolver
 import com.gucodero.kore.compiler.resolver.DefinitionResolver
+import com.gucodero.kore.compiler.resolver.DtoMapperResolver
 import com.gucodero.kore.compiler.resolver.EntryPointResolver
 import com.gucodero.kore.compiler.resolver.IntentConstraints
 import com.gucodero.kore.compiler.resolver.KoreSpecResolver
@@ -41,6 +45,8 @@ import com.gucodero.kore.compiler.resolver.ManifestResolver
 import com.gucodero.kore.compiler.resolver.ModuleHintResolver
 import com.gucodero.kore.compiler.resolver.NavigationBindings
 import com.gucodero.kore.compiler.resolver.RegistrationKey
+import com.gucodero.kore.compiler.resolver.RemoteDataSourceResolver
+import com.gucodero.kore.compiler.resolver.ResolvedDefinition
 import com.gucodero.kore.compiler.resolver.RepositoryResolver
 import com.gucodero.kore.compiler.resolver.RepositoryQueueResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
@@ -50,6 +56,7 @@ import com.gucodero.kore.compiler.resolver.ScreenResolver
 import com.gucodero.kore.compiler.resolver.TrackingLogger
 import com.gucodero.kore.compiler.resolver.UseCaseResolver
 import com.gucodero.kore.compiler.resolver.ViewModelResolver
+import com.gucodero.kore.compiler.resolver.argument
 import com.gucodero.kore.compiler.resolver.expandedDeclaration
 import com.gucodero.kore.compiler.resolver.findAnnotation
 import com.gucodero.kore.compiler.resolver.hasKoinViewModel
@@ -111,9 +118,22 @@ internal class KoreProcessor(
         val queues = RepositoryQueueResolver(resolver, logger).also { it.validatePlacement() }
         val repositories = repositoryDeclarations.distinct().filter { it in selected }
             .mapNotNull { RepositoryResolver.resolve(it, queues, logger) }
-        val sourcesOfData = dataSources.filterKeys { it in selected }.mapNotNull { (declaration, annotations) ->
-            DataSourceResolver.resolve(declaration, annotations, logger)
+        val (remoteContracts, classSources) = dataSources.filterKeys { it in selected }.entries.partition { (declaration, _) ->
+            declaration.classKind == ClassKind.INTERFACE && declaration.findAnnotation(KoreNames.REMOTE_DS) != null
         }
+        val remoteResolver = RemoteDataSourceResolver(resolver, logger, DtoMapperResolver.resolve(resolver, logger))
+        val remoteSources = remoteContracts.mapNotNull { (declaration, annotations) ->
+            if (annotations.size > 1) {
+                DataSourceResolver.reportMultiple(declaration, annotations, logger)
+                null
+            } else {
+                val client = declaration.findAnnotation(KoreNames.REMOTE_DS)?.argument("client") as? String
+                remoteResolver.resolve(declaration, client.orEmpty())
+            }
+        }
+        val sourcesOfData = classSources.mapNotNull { (declaration, annotations) ->
+            DataSourceResolver.resolve(declaration, annotations, logger)
+        } + remoteSources.map { ResolvedDefinition(it.spec.definition(), it.declaration, setOf(it.spec.contract.canonicalName)) }
         val definitions = definitionDeclarations.distinct().filter { it in selected }.flatMap { declaration ->
             listOfNotNull(declaration.findAnnotation(KoreNames.SINGLE), declaration.findAnnotation(KoreNames.FACTORY))
                 .mapNotNull { DefinitionResolver.resolve(declaration, it, resolver, logger) }
@@ -191,12 +211,15 @@ internal class KoreProcessor(
 
         val provided = instances.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
         val providedHttp = httpClients.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
+        val localRemoteClients = remoteSources.map { source ->
+            RemoteClientRequirement(source.spec.client, source.spec.contract.canonicalName)
+        }
         val apiSpecs = apis.map { it.spec }
         val localRequired = KtorfitWiring.requirementsOf(provided, apiSpecs)
         val manifest = (entry as? EntryPointSpec.Feature)?.let { feature ->
             val ktorfit = if (instances.isEmpty() && apis.isEmpty()) null
             else KtorfitManifestSpec(provided.map { it.name }, localRequired)
-            KoreManifestSpec(feature.entry, ktorfit, providedHttp.map { it.name })
+            KoreManifestSpec(feature.entry, ktorfit, providedHttp.map { it.name }, localRemoteClients)
         }
 
         val node = entryPoint?.declaration
@@ -231,6 +254,7 @@ internal class KoreProcessor(
         val included = if (explicitApp == null) discover(visibleHints, node) else emptyList()
         val explicitHints = mutableListOf<ModuleHint>()
         val manifestHttpClients = mutableListOf<ProvidedInstance>()
+        val manifestRemoteClients = mutableListOf<RemoteClientRequirement>()
         if (explicitApp != null) {
             val resolvedApp = requireNotNull(entryPoint)
             val hintsByEntry = visibleHints.groupBy { it.featureEntry }
@@ -251,6 +275,7 @@ internal class KoreProcessor(
             }
             if (!logger.hasErrors) {
                 report(KtorfitWiring.checkApp(provided, apiSpecs, manifests, explicitHints), node, instances, apis)
+                manifests.flatMapTo(manifestRemoteClients) { it.remoteClients }
                 manifests.flatMapTo(manifestHttpClients) { manifest ->
                     manifest.httpClients.map { ProvidedInstance(it, manifest.module.canonicalName) }
                 }
@@ -263,7 +288,21 @@ internal class KoreProcessor(
 
         val dependenciesWithSpec = included + explicitHints
         val dependencyClients = (dependenciesWithSpec.flatMap { it.httpClients } + manifestHttpClients).distinct()
-        if (isApp) reportHttpClientDuplicates(providedHttp + dependencyClients, node, httpClients)
+        val remoteClients = (localRemoteClients + dependenciesWithSpec.flatMap { it.remoteClients } + manifestRemoteClients).distinct()
+        if (isApp) {
+            val availableClients = providedHttp + dependencyClients
+            reportHttpClientDuplicates(availableClients, node, httpClients)
+            val names = availableClients.map { it.name }.toSet()
+            val declarations = remoteSources.associate { it.spec.contract.canonicalName to it.declaration }
+            remoteClients.filterNot { it.client in names }.forEach { requirement ->
+                val client = requirement.client?.let { "con nombre \"$it\"" } ?: "por defecto"
+                logger.error(
+                    "@RemoteDS ${requirement.contract} pide el HttpClient $client, " +
+                        "pero ni la app ni sus features lo declaran con @HttpClientInstance",
+                    declarations[requirement.contract] ?: node,
+                )
+            }
+        }
         if (logger.hasErrors) return emptyList()
         val destinations = localDestinations + dependenciesWithSpec.flatMap { it.destinations }.distinct()
         reportDestinationDuplicates(if (isApp) destinations else localDestinations, node)
@@ -296,6 +335,7 @@ internal class KoreProcessor(
             destinations = destinations.distinct(),
             featureEntry = (entry as? EntryPointSpec.Feature)?.entry?.canonicalName,
             httpClients = providedHttp.map { it.copy(origin = id) } + dependencyClients,
+            remoteClients = remoteClients,
             provided = (provided.map { it.copy(origin = id) } + included.flatMap { it.provided }).distinct(),
             required = (localRequired.map { RequiredInstance(it, id) } + included.flatMap { it.required }).distinct(),
             includes = included.flatMap { listOf(it.id) + it.includes }.distinct().sorted(),
@@ -342,6 +382,11 @@ internal class KoreProcessor(
         val dependencies = Dependencies(aggregating = true, *sources.toTypedArray())
         repositories.mapNotNull { it.spec.queued }.forEach { queued ->
             QueuedRepositoryGenerator.generate(queued).writeTo(codeGenerator, dependencies)
+        }
+        remoteSources.forEach { source ->
+            // También depende de la incorporación de un mapper que antes no existía.
+            RemoteDataSourceGenerator.generate(source.spec)
+                .writeTo(codeGenerator, Dependencies(aggregating = true, *source.files.toTypedArray()))
         }
         KoinModuleGenerator.generate(
             hint = hint,
@@ -392,7 +437,8 @@ internal class KoreProcessor(
         manifest?.let {
             val manifestSources = listOfNotNull(entryPoint.declaration.containingFile) +
                 (instances + httpClients).mapNotNull { it.declaration.containingFile } +
-                apis.mapNotNull { it.declaration.containingFile }
+                apis.mapNotNull { it.declaration.containingFile } +
+                remoteSources.mapNotNull { it.declaration.containingFile }
             ManifestGenerator.generate(it)
                 .writeTo(codeGenerator, Dependencies(aggregating = true, *manifestSources.distinct().toTypedArray()))
         }

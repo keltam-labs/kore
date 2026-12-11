@@ -6,6 +6,7 @@ import com.gucodero.kore.fixtures.notes.NotesReads
 import com.gucodero.kore.fixtures.notes.NotesRemote
 import com.gucodero.kore.fixtures.notes.NotesUiIntent
 import com.gucodero.kore.fixtures.notes.NotesViewModel
+import com.gucodero.kore.fixtures.notes.StatusRemoteDS
 import com.gucodero.kore.fixtures.notes.data.NotesMemoryDS
 import com.gucodero.kore.fixtures.notes.data.NotesRemoteDS
 import com.gucodero.kore.fixtures.notes.data.NotesRepositoryImpl
@@ -13,11 +14,16 @@ import com.gucodero.kore.fixtures.notes.domain.NotesRepository
 import com.gucodero.kore.fixtures.notes.domain.ReadNotesParams
 import com.gucodero.kore.fixtures.notes.domain.ReadNotesResult
 import com.gucodero.kore.fixtures.notes.domain.ReadNotesUC
+import com.gucodero.kore.output.Output
 import com.gucodero.kore.test.awaitIdle
+import com.gucodero.kore.test.fakeHttpClient
 import com.gucodero.kore.test.runKoreTest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
@@ -95,6 +101,25 @@ class WiringTest {
             assertNotSame(reader, koin.get<NotesReader>())
             assertSame(reads, reader.reads)
             assertEquals(response, reader.reads.lastRead)
+        } finally {
+            application.close()
+            client.close()
+        }
+    }
+
+    @Test
+    fun givenGeneratedRemoteContract_whenTheAppCallsIt_thenUsesTheNamedClient() = runTest {
+        val client = fakeHttpClient { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("https://api.example/status", request.url.toString())
+            respond("\"disponible\"", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        val application = koinApplication {
+            modules(AppKore().koinModules + module { single { StatusClientConfig(client) } })
+        }
+        try {
+            val remote = application.koin.get<StatusRemoteDS>()
+            assertEquals(Output.Success("disponible"), remote.status("https://api.example/status"))
         } finally {
             application.close()
             client.close()

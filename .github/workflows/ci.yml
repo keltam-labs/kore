@@ -97,6 +97,8 @@ jobs:
         run: bash .github/scripts/check-sync-consumers.sh
       - name: Consumir la base de red desde Maven local
         run: bash .github/scripts/check-networking-consumers.sh
+      - name: Consumir la base de red desde Maven local en KMP
+        run: bash .github/scripts/check-networking-consumers.sh --kmp
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod

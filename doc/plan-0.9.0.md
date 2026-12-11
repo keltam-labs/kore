@@ -14,7 +14,7 @@ Propuesto
 | 2. Colas por clave | Hecha |
 | 3. Repositorios en cola | Hecha |
 | 4. Base de red | Hecha |
-| 5. Fuentes de datos remotas | Propuesta |
+| 5. Fuentes de datos remotas | Hecha |
 | 6. Salida de Ktorfit | Propuesta |
 | 7. Documentación y release | Propuesta |
 
@@ -105,8 +105,10 @@ en todas las capas y en módulos sin capa.
 ### Fuentes de datos remotas sobre Ktor (B4)
 
 La interfaz `<Base>RemoteDS` lleva `@RemoteDS` y reúne el contrato HTTP y el data source.
-Kore genera `internal class <Base>RemoteDSImpl(client: HttpClient)` sobre Ktor y la registra
-en Koin como `factory` de la interfaz, por ejemplo `factory<NotesRemoteDS>`.
+Kore genera `internal class <Base>RemoteDSImpl(client: HttpClient, errorMapper: NetworkErrorMapper?)`
+sobre Ktor y la registra
+en Koin como `factory` de la interfaz, por ejemplo `factory<NotesRemoteDS>`. Para interfaces
+anidadas, une los nombres simples con guiones bajos.
 En una clase, `@RemoteDS` conserva su comportamiento actual. La app escribe la implementación
 para casos como websockets y SDKs de terceros.
 
@@ -121,24 +123,28 @@ interface NotesRemoteDS {
 }
 ```
 
-`@Get`, `@Post`, `@Put`, `@Patch` y `@Delete` reciben una ruta relativa con
+`@Get`, `@Post`, `@Put`, `@Patch` y `@Delete` reciben una ruta relativa sin `/` inicial, con
 `{placeholders}`. `@Path("name")` enlaza un segmento. `@Query("name")` omite valores
-nulos y repite el parámetro para listas. `@Header("name")` agrega una cabecera dinámica.
-`@Headers("A: b", …)` declara cabeceras fijas en la función. `@Body` usa el JSON de
+nulos y repite el parámetro para cualquier `Iterable`. `@Header("name")` agrega una cabecera
+dinámica cuando tiene valor. Las tres anotaciones toman el nombre del parámetro de Kotlin
+si el argumento queda vacío. `@Headers("A: b", …)` declara cabeceras fijas en la función. `@Body` usa el JSON de
 ContentNegotiation del cliente. `@Url` recibe una URL completa dinámica.
 Multipart, formularios y streaming quedan fuera de la 0.9.0.
 
-Cada función de la interfaz es `suspend`, lleva una sola anotación de método HTTP
-y devuelve `NetworkOutput<T>`, alias de `Output<T, NetworkError>`. El compilador
+Cada función abstracta de la interfaz es `suspend`, lleva una sola anotación de método HTTP
+y devuelve `NetworkOutput<T>`, alias de `Output<T, NetworkError>`. Las funciones con
+implementación se heredan como helpers. El compilador
 rechaza cualquier otra firma. Si la interfaz tiene funciones HTTP y al módulo le falta
 `kore-networking`, el diagnóstico indica que se active `networking()` en el plugin.
 También señala placeholders sin `@Path`, `@Path` sin placeholder, dos `@Body`,
-`@Body` en GET, parámetros sin anotación y el uso simultáneo de `@Url` y una ruta.
+`@Body` en GET o DELETE, parámetros sin anotación, propiedades en el contrato,
+cabeceras fijas mal formadas y el uso simultáneo de `@Url` y una ruta.
 
 `@HttpClientInstance(name: String = "")` marca una función de primer nivel que devuelve
 `HttpClient`. Kore la registra como `single<HttpClient>`. El nombre vacío usa el cliente
 sin calificador. Un nombre explícito usa `named(name)`. La interfaz elige ese cliente
 con una constante, como en `@RemoteDS(client = STATUS_CLIENT)`.
+Las pistas y los manifiestos llevan el requisito, con o sin nombre, a la validación de la app.
 La app configura la URL base y plugins como ContentNegotiation, auth y logging en el cliente.
 
 ### Mappers con `@DtoMapper` (B5)
@@ -155,23 +161,29 @@ fun NoteDto.toNote(): Note = Note(id, text)
 fun NewNote.toNewNoteDto(): NewNoteDto = NewNoteDto(text)
 ```
 
-- **Respuesta.** Para `NetworkOutput<T>`, Kore busca un mapper cuyo retorno sea `T`.
-  Decodifica el tipo del receptor y aplica la función. Para `NetworkOutput<List<T>>`,
-  decodifica una lista del tipo del receptor y mapea cada elemento. Si el retorno
-  es genérico, compara el tipo completo. Por ejemplo, para `Page<Note>` decodifica
-  `PageDto<NoteDto>` si ese es el receptor del mapper. Sin mapper, `T` debe ser
-  `@Serializable` y se decodifica directamente. `Unit` no lee el cuerpo.
-- **Cuerpo.** Para un `@Body` de tipo `P`, Kore busca un mapper cuyo receptor sea `P`
-  y envía su retorno. Sin mapper, `P` debe ser `@Serializable`.
+- **Respuesta.** Para `NetworkOutput<T>`, Kore decodifica directamente si `T` es
+  serializable. Si necesita un mapper, busca por el retorno y decodifica el tipo
+  del receptor. Para `List<T>`, el mapper de la lista completa tiene prioridad sobre
+  el mapeo de cada elemento. La comparación conserva los argumentos de tipo. Para
+  `Page<Note>`, Kore decodifica `PageDto<NoteDto>` si es el receptor del mapper.
+  `Unit` no lee el cuerpo.
+- **Cuerpo.** Kore envía el tipo serializable directamente. Si necesita un mapper,
+  lo busca por el receptor y envía su retorno. Solo informa receptores ambiguos
+  cuando un `@Body` necesita ese receptor.
+- **Nulabilidad.** Kore busca el mapper por el tipo no nulo y lo aplica con `?.let`.
+  El cuerpo nulo viaja como JSON `null`.
 
-El compilador exige una extensión visible para el código generado, sin parámetros,
-sin `suspend` y con el nombre `to<NombreSimpleDelRetorno>`. Si dos mappers producen
-el mismo tipo de respuesta o parten del mismo tipo de cuerpo, el error lista los
-candidatos. Si hace falta un mapper, el error muestra la firma exacta a escribir.
+Kore admite `@Serializable` con argumentos serializables, enums, primitivos y
+colecciones `List`, `Set` y `Map` con argumentos serializables. Para los cuerpos y
+respuestas `String` y `ByteArray`, ContentNegotiation procesa un árbol JSON como
+cadena y arreglo de bytes. El compilador exige una extensión de primer nivel,
+pública o `internal`, sin parámetros de valor, de tipo ni de contexto, sin `suspend`
+y con el nombre `to<NombreSimpleDelRetorno>`. Ante una ambigüedad, enumera las candidatas.
 
 Kore busca mappers solo en el módulo del data source. Los DTO y sus mappers viven
 en el módulo de datos de la feature. El procesador declara que el archivo generado
-depende de los archivos de los mappers para que KSP incremental lo regenere.
+es agregador y depende de los archivos de la interfaz y los mappers usados. Esto incluye
+la incorporación de un mapper que antes no existía.
 
 El mapper corre dentro de `safeApiCall`. Si lanza una excepción, el resultado es
 `NetworkError.Serialization`, con la regla de cancelación de B6. Un mapeo que requiere
@@ -230,7 +242,7 @@ El compilador resuelve también las funciones `@HttpClientInstance`.
 
 `KoinModuleGenerator` usa los modelos de la misma ronda. Registra las fábricas con
 envoltorio, las fábricas de interfaces remotas y los `single<HttpClient>`. El módulo de
-`kore-sync` entra una vez en el conjunto que carga la app. Salen los registros de
+`kore-sync` entra una vez en el conjunto que carga la app. En la fase 6 salen los registros de
 Ktorfit con `single<Ktorfit>` y `create<Interfaz>()`, sus datos en los manifiestos
 y la resolución de `KtorfitResolver`.
 
@@ -312,17 +324,20 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   comprueba la instalación en KMP. CI comprueba los artefactos de Maven local y ejecuta el
   consumidor con los clientes por defecto y con nombre de una feature.
 
-### 5. `@RemoteDS` en interfaces
+### 5. `@RemoteDS` en interfaces (Hecha)
 
 - **Entregable.** Anotaciones HTTP, generación de `RemoteDSImpl`, resolución de
   `@DtoMapper` y validaciones.
 - **Archivos.** `kore-annotations/`, `kore-networking/`, `kore-compiler/`, `fixtures/`
   y `.github/scripts/`.
-- **Verificación.** Pruebas del compilador para firmas inválidas, rutas y registros.
-  Con `fakeHttpClient`, comprobar petición, cliente elegido, retorno, mapeo de cuerpos,
-  listas y tipos genéricos, y traducción opcional del error. Verificar que KSP regenera
-  el data source al cambiar un mapper. Compilar y probar un consumidor KMP de artefactos
-  publicados en Android, iOS, Desktop, JS y Wasm.
+- **Verificación.** `./gradlew :kore-compiler:test`,
+  `./gradlew build publishToMavenLocal -Pkore.ios=false`,
+  `bash .github/scripts/check-networking-consumers.sh` y
+  `bash .github/scripts/check-networking-consumers.sh --kmp`.
+  Pasaron en local; el consumidor KMP corre las pruebas en Android host, Desktop, JS y Wasm,
+  con el plugin de Compose en el módulo de la app porque `app()` agrega `kore-compose`. En
+  macOS, CI corre `./gradlew build publishToMavenLocal -Pkore.ios=true` y
+  `bash .github/scripts/check-networking-consumers.sh --kmp-ios`.
 
 ### 6. Salida de Ktorfit
 

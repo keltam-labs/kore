@@ -64,6 +64,7 @@ internal data class KoreManifestSpec(
     val module: ClassName,
     val ktorfit: KtorfitManifestSpec? = null,
     val httpClients: List<String?> = emptyList(),
+    val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {
     val manifestClass: ClassName get() = manifestClassOf(module)
 

@@ -1,0 +1,424 @@
+package com.gucodero.kore.compiler
+
+import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
+import com.tschuchort.compiletesting.SourceFile
+import java.io.File
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCompilerApi::class)
+class RemoteDataSourceProcessorTest {
+    @Test
+    fun givenHttpContractAndMappers_whenResolvedFromKoin_thenSendsRequestsAndMapsResults() {
+        val result = compile(
+            source("""
+                @KoreModule class NotesModule
+
+                @HttpClientInstance("notes")
+                fun notesClient(clients: Clients): HttpClient = clients.notes
+                class Clients(val notes: HttpClient)
+
+                typealias NoteResult = NetworkOutput<Note>
+                typealias PageResult<T> = Output<Page<T>, NetworkError>
+                @RemoteDS(client = "notes")
+                interface NotesRemoteDS {
+                    @Get("notes/{id}")
+                    @Headers("Accept: application/json", "X-Static: a:b")
+                    suspend fun note(
+                        @Path id: String,
+                        @Query("tag") tags: Iterable<String?>?,
+                        @Query omitted: String?,
+                        @Header("X-Token") token: String?,
+                        @Header absent: String?,
+                    ): NoteResult
+
+                    @Get("notes") suspend fun notes(): NetworkOutput<List<Note>>
+                    @Get("page") suspend fun page(): PageResult<Note>
+                    @Post("notes") suspend fun create(@Body draft: Draft): NetworkOutput<Note>
+                    @Put("notes") suspend fun replace(@Body plain: Plain): NetworkOutput<Plain>
+                    @Post("dto") suspend fun dto(@Body dto: NoteDto): NetworkOutput<DraftDto>
+                    @Post("nullable") suspend fun nullable(@Body draft: Draft?): NetworkOutput<Note?>
+                    @Post("echo") suspend fun echo(@Body text: String): NetworkOutput<String>
+                    @Post("bytes") suspend fun bytes(@Body bytes: ByteArray): NetworkOutput<ByteArray>
+                    @Get("kinds") suspend fun kinds(): NetworkOutput<Map<String, Set<Kind>>>
+
+                    suspend fun suspendHelper() = "suspend"
+                    @Get("/ignored") fun helper() = "helper"
+
+                    @Patch("notes") suspend fun patch(): NetworkOutput<Unit>
+                    @Delete suspend fun remove(@Url url: String): NetworkOutput<Unit>
+                    @Get("missing") suspend fun missing(): NetworkOutput<Note>
+                    @Get("invalid") suspend fun invalid(): NetworkOutput<Note>
+                    @Get("cancelled") suspend fun cancelled(): NetworkOutput<Note>
+                }
+
+                enum class Kind { FIRST }
+                object Nested {
+                    @RemoteDS(client = "notes")
+                    interface NotesRemoteDS {
+                        @Get("notes") suspend fun notes(): NetworkOutput<List<Note>>
+                    }
+                }
+
+                object Check {
+                    fun run(): String = runBlocking {
+                        val headers = headersOf(HttpHeaders.ContentType, "application/json")
+                        val fake = fakeHttpClient(expectSuccess = false) { request ->
+                            val path = request.url.encodedPath
+                            when (request.method to path) {
+                                HttpMethod.Get to "/api/notes/a%2Fb%20%252F%3A" -> {
+                                    check(request.url.host == "example.test")
+                                    check(request.url.parameters.getAll("tag") == listOf("a & b", "c"))
+                                    check("omitted" !in request.url.parameters.names())
+                                    check(request.headers["X-Token"] == "token" && request.headers["absent"] == null)
+                                    check(request.headers["Accept"] == "application/json")
+                                    check(request.headers["X-Static"] == "a:b")
+                                    respond("{\"text\":\"one\"}", headers = headers)
+                                }
+                                HttpMethod.Get to "/api/notes" ->
+                                    respond("[{\"text\":\"one\"},{\"text\":\"two\"}]", headers = headers)
+                                HttpMethod.Get to "/api/page" ->
+                                    respond("{\"item\":{\"text\":\"one\"}}", headers = headers)
+                                HttpMethod.Post to "/api/notes" -> {
+                                    check(request.body.contentType == ContentType.Application.Json)
+                                    check(request.body.toByteArray().decodeToString() == "{\"text\":\"draft\"}")
+                                    respond("{\"text\":\"created\"}", headers = headers)
+                                }
+                                HttpMethod.Put to "/api/notes" -> {
+                                    check(request.body.toByteArray().decodeToString() == "{\"id\":5}")
+                                    respond("{\"id\":6}", headers = headers)
+                                }
+                                HttpMethod.Post to "/api/dto" -> {
+                                    check(request.body.toByteArray().decodeToString() == "{\"text\":\"raw\"}")
+                                    respond("{\"text\":\"unchanged\"}", headers = headers)
+                                }
+                                HttpMethod.Post to "/api/nullable" -> {
+                                    val text = request.body.toByteArray().decodeToString()
+                                    check(text == "null" || text == "{\"text\":\"draft\"}")
+                                    respond(text, headers = headers)
+                                }
+                                HttpMethod.Post to "/api/echo" -> {
+                                    check(request.body.contentType == ContentType.Application.Json)
+                                    val text = request.body.toByteArray().decodeToString()
+                                    check(text == "\"quoted \\\"value\\\"\"")
+                                    respond(text, headers = headers)
+                                }
+                                HttpMethod.Post to "/api/bytes" -> {
+                                    val text = request.body.toByteArray().decodeToString()
+                                    check(text == "[1,-2]")
+                                    respond(text, headers = headers)
+                                }
+                                HttpMethod.Get to "/api/kinds" -> respond("{\"notes\":[\"FIRST\"]}", headers = headers)
+                                HttpMethod.Patch to "/api/notes" -> respond("no es JSON", headers = headers)
+                                HttpMethod.Delete to "/elsewhere" -> {
+                                    check(request.url.host == "other.test" && request.url.parameters["x"] == "y")
+                                    respond("", HttpStatusCode.NoContent)
+                                }
+                                HttpMethod.Get to "/api/missing" -> respond("ausente", HttpStatusCode.NotFound)
+                                HttpMethod.Get to "/api/invalid" -> respond("{\"text\":\"invalid\"}", headers = headers)
+                                HttpMethod.Get to "/api/cancelled" -> respond("{\"text\":\"cancelled\"}", headers = headers)
+                                else -> error("Petición inesperada: " + request.method + " " + request.url)
+                            }
+                        }
+                        val client = fake.config {
+                            defaultRequest { url("https://example.test/api/") }
+                        }
+                        var errors = 0
+                        val application = koinApplication {
+                            allowOverride(false)
+                            modules(NotesModule().koinModule, module {
+                                single { Clients(client) }
+                                single<NetworkErrorMapper> {
+                                    NetworkErrorMapper { error ->
+                                        errors++
+                                        if (error is NetworkError.Http) error.copy(body = error.body.uppercase()) else error
+                                    }
+                                }
+                            })
+                        }
+                        try {
+                            val remote = application.koin.get<NotesRemoteDS>()
+                            check(remote !== application.koin.get<NotesRemoteDS>())
+                            check(remote.note("a/b %2F:", listOf("a & b", null, "c"), null, "token", null) == Output.Success(Note("ONE")))
+                            check(remote.notes() == Output.Success(listOf(Note("ONE"), Note("TWO"))))
+                            check(remote.page() == Output.Success(Page(Note("ONE"))))
+                            check(remote.create(Draft(" draft ")) == Output.Success(Note("CREATED")))
+                            check(remote.replace(Plain(5)) == Output.Success(Plain(6)))
+                            check(remote.dto(NoteDto("raw")) == Output.Success(DraftDto("unchanged")))
+                            check(remote.nullable(null) == Output.Success(null))
+                            check(remote.nullable(Draft(" draft ")) == Output.Success(Note("DRAFT")))
+                            check(remote.echo("quoted \"value\"") == Output.Success("quoted \"value\""))
+                            val bytes = remote.bytes(byteArrayOf(1, -2)) as Output.Success
+                            check(bytes.data.contentEquals(byteArrayOf(1, -2)))
+                            check(remote.kinds() == Output.Success(mapOf("notes" to setOf(Kind.FIRST))))
+                            check(remote.helper() == "helper" && remote.suspendHelper() == "suspend")
+                            check(application.koin.get<Nested.NotesRemoteDS>().notes() == remote.notes())
+                            check(remote.patch() == Output.Success(Unit))
+                            check(remote.remove("https://other.test/elsewhere?x=y") == Output.Success(Unit))
+                            val http = (remote.missing() as Output.Failure).error as NetworkError.Http
+                            check(http.code == 404 && http.body == "AUSENTE")
+                            val mapping = (remote.invalid() as Output.Failure).error as NetworkError.Serialization
+                            check(mapping.cause is IllegalStateException && mapping.cause.message == "mapper")
+                            val body = (remote.create(Draft("")) as Output.Failure).error as NetworkError.Serialization
+                            check(body.cause is IllegalArgumentException)
+                            try {
+                                remote.cancelled()
+                                error("Falta propagar la cancelación")
+                            } catch (_: CancellationException) {
+                                check(errors == 3)
+                            }
+                            "ok"
+                        } finally {
+                            application.close()
+                            client.close()
+                            fake.close()
+                        }
+                    }
+                }
+            """),
+            source("""
+                data class Note(val text: String)
+                data class Draft(val text: String)
+                data class Other(val id: Int)
+                data class Page<T>(val item: T)
+                @Serializable data class NoteDto(val text: String)
+                @Serializable data class DraftDto(val text: String)
+                @Serializable data class OtherDto(val id: Int)
+                @Serializable data class PageDto<T>(val item: T)
+                @Serializable data class Plain(val id: Int)
+                @DtoMapper internal fun NoteDto.toNote(): Note {
+                    if (text == "cancelled") throw CancellationException("mapper")
+                    check(text != "invalid") { "mapper" }
+                    return Note(text.uppercase())
+                }
+                @DtoMapper fun NoteDto.toPlain(): Plain = error("receptor sin uso")
+                @DtoMapper fun PageDto<NoteDto>.toPage(): Page<Note> = Page(item.toNote())
+                @JvmName("toOtherPage")
+                @DtoMapper fun PageDto<OtherDto>.toPage(): Page<Other> = Page(Other(item.id))
+                @DtoMapper fun Draft.toDraftDto(): DraftDto {
+                    require(text.isNotBlank())
+                    return DraftDto(text.trim())
+                }
+            """, file = "Mappers.kt"),
+            configure = { compilerPluginRegistrars = listOf(SerializationComponentRegistrar()) },
+        )
+
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val generated = result.generatedFiles()
+        assertContains(generated.getValue("NotesRemoteDSImpl.kt"), "internal class NotesRemoteDSImpl")
+        assertContains(generated.getValue("Nested_NotesRemoteDSImpl.kt"), "internal class Nested_NotesRemoteDSImpl")
+        assertContains(generated.values.joinToString("\n"), "factory<NotesRemoteDS>")
+        assertContains(generated.values.joinToString("\n"), "client = get(named(\"notes\"))")
+        assertEquals("ok", result.run("notes.Check"))
+    }
+
+    @Test
+    fun givenInvalidHttpContracts_whenProcessed_thenReportsEachRule() {
+        val result = compile(source("""
+            @RemoteDS interface Invalid {
+                @Get("x") suspend fun get(): NetworkOutput<Unit>
+            }
+            @RemoteDS interface FieldsRemoteDS { val value: Int }
+            @RemoteDS(client = "notes") class ClassRemoteDS
+            @RemoteDS(client = "") class ExplicitDefaultRemoteDS
+            @RemoteDS interface BrokenRemoteDS {
+                @Get("x") fun sync(): NetworkOutput<Unit>
+                suspend fun missing(): NetworkOutput<Unit>
+                @Get("x") @Post("x") suspend fun twoMethods(): NetworkOutput<Unit>
+                @Get("x") suspend fun result(): String
+                @Get("x") suspend fun wrongError(): Output<String, Int>
+                @Get("x/{id}") suspend fun missingPath(): NetworkOutput<Unit>
+                @Get("x") suspend fun extraPath(@Path id: String): NetworkOutput<Unit>
+                @Get("x/{id}") suspend fun nullablePath(@Path id: String?): NetworkOutput<Unit>
+                @Get("x/{id}") suspend fun duplicatePath(@Path id: String, @Path("id") other: String): NetworkOutput<Unit>
+                @Get("/x") suspend fun absolutePath(): NetworkOutput<Unit>
+                @Get("x/{id") suspend fun malformedPath(): NetworkOutput<Unit>
+                @Post("x") suspend fun twoBodies(@Body x: String, @Body y: String): NetworkOutput<Unit>
+                @Get("x") suspend fun getBody(@Body x: String): NetworkOutput<Unit>
+                @Delete("x") suspend fun deleteBody(@Body x: String): NetworkOutput<Unit>
+                @Get("x") suspend fun noBinding(x: String): NetworkOutput<Unit>
+                @Get("x") suspend fun conflicting(@Query @Header x: String): NetworkOutput<Unit>
+                @Get("x") suspend fun twoUrls(@Url x: String, @Url y: String): NetworkOutput<Unit>
+                @Get("x") suspend fun urlAndPath(@Url x: String): NetworkOutput<Unit>
+                @Get suspend fun emptyPath(): NetworkOutput<Unit>
+                @Get suspend fun wrongUrlType(@Url x: Int): NetworkOutput<Unit>
+                @Get("x") suspend fun dynamicHeader(@Header("If Match") x: String): NetworkOutput<Unit>
+                @Get("x") @Headers("sin separador") suspend fun headers(): NetworkOutput<Unit>
+                @Get("x") suspend fun unserializable(): NetworkOutput<Plain>
+                @Post("x") suspend fun unserializableBody(@Body input: Plain): NetworkOutput<Unit>
+            }
+            class Plain
+        """), options = featureOptions)
+
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        for ((function, message) in mapOf(
+            "sync" to "debe ser suspend",
+            "missing" to "requiere exactamente una anotación de método HTTP",
+            "twoMethods" to "requiere exactamente una anotación de método HTTP",
+            "result" to "debe devolver NetworkOutput<T>",
+            "wrongError" to "debe devolver NetworkOutput<T>",
+            "missingPath" to "tiene marcadores sin @Path: id",
+            "extraPath" to "tiene @Path sin marcador: id",
+            "nullablePath" to "@Path requiere un parámetro no nulo",
+            "duplicatePath" to "repite un nombre de @Path",
+            "absolutePath" to "requiere una ruta relativa a la URL base, sin / inicial",
+            "malformedPath" to "requiere una ruta HTTP relativa con marcadores {nombre}",
+            "twoBodies" to "admite un solo @Body",
+            "getBody" to "@Get no admite @Body",
+            "deleteBody" to "@Delete no admite @Body",
+            "noBinding" to "el parámetro x requiere exactamente una anotación HTTP de parámetro",
+            "conflicting" to "el parámetro x requiere exactamente una anotación HTTP de parámetro",
+            "twoUrls" to "admite un solo @Url",
+            "urlAndPath" to "@Url requiere una ruta vacía",
+            "emptyPath" to "una ruta vacía requiere @Url",
+            "wrongUrlType" to "@Url requiere un String o Url no nulo",
+            "dynamicHeader" to "@Header tiene un nombre inválido",
+            "headers" to "tiene un @Headers mal formado",
+            "unserializable" to "requiere una respuesta serializable",
+            "unserializableBody" to "requiere un @Body serializable",
+        )) {
+            assertContains(result.messages, "[Kore] @RemoteDS notes.BrokenRemoteDS.$function $message")
+        }
+        assertContains(result.messages, "@RemoteDS notes.Invalid debe llamarse <Base>RemoteDS")
+        assertContains(result.messages, "@RemoteDS notes.FieldsRemoteDS no admite propiedades")
+        assertContains(result.messages, "@RemoteDS notes.ClassRemoteDS solo admite client en una interfaz")
+        assertContains(result.messages, "@RemoteDS notes.ExplicitDefaultRemoteDS solo admite client en una interfaz")
+        assertContains(result.messages, "fun PlainDto.toPlain(): notes.Plain")
+        assertContains(result.messages, "fun notes.Plain.toPlainDto(): PlainDto")
+    }
+
+    @Test
+    fun givenInvalidAndAmbiguousDtoMappers_whenProcessed_thenReportsExpectedNamesAndCandidates() {
+        val result = compile(source("""
+            class Note
+            @Serializable class BodyData
+            class First
+            @Serializable class Second
+            @DtoMapper fun First.toNote(): Note = Note()
+            @DtoMapper fun Second.toNote(): Note = Note()
+            @DtoMapper fun First.toBodyData(): BodyData = BodyData()
+            @DtoMapper fun First.toSecond(): Second = Second()
+            @DtoMapper fun Second.wrong(): BodyData = BodyData()
+            @DtoMapper fun missingReceiver(): Int = 0
+            @DtoMapper private fun String.toInt(): Int = 0
+            @DtoMapper fun String.toLong(unused: Int): Long = 0
+            @DtoMapper suspend fun String.toBoolean(): Boolean = false
+            @DtoMapper fun <T> T.toString(): String = ""
+            class Container { @DtoMapper fun String.toChar(): Char = 'a' }
+            fun enclosing() { @DtoMapper fun String.toByte(): Byte = 0 }
+            @RemoteDS interface BrokenRemoteDS {
+                @Get("x") suspend fun read(): NetworkOutput<List<Note>>
+                @Post("x") suspend fun write(@Body value: First): NetworkOutput<Unit>
+            }
+        """), options = featureOptions)
+
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "@DtoMapper notes.wrong debe llamarse toBodyData")
+        for (name in listOf("missingReceiver", "toInt", "toLong", "toBoolean", "toString", "Container.toChar")) {
+            assertContains(result.messages, "@DtoMapper notes.$name debe ser una extensión de primer nivel")
+        }
+        assertContains(result.messages, "@DtoMapper toByte debe ser una extensión de primer nivel")
+        assertContains(result.messages, "ambiguo para el retorno notes.Note")
+        assertContains(result.messages, "read tiene un @DtoMapper de respuesta ambiguo: ")
+        assertContains(result.messages, "notes.toNote (notes.First): notes.Note")
+        assertContains(result.messages, "notes.toNote (notes.Second): notes.Note")
+        assertContains(result.messages, "write tiene un @DtoMapper de cuerpo ambiguo")
+    }
+
+    @Test
+    fun givenNamedClientInAFeatureContract_whenCompilingApp_thenValidatesAgainstLoadedModules() {
+        val feature = compile(source("""
+            @RemoteDS(client = "notes")
+            interface NotesRemoteDS { @Get("notes") suspend fun notes(): NetworkOutput<List<Int>> }
+            @RemoteDS
+            interface DefaultRemoteDS { @Get("notes") suspend fun notes(): NetworkOutput<Unit> }
+        """), options = featureOptions)
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+
+        val options = mapOf("kore.app" to "true", "kore.package" to "app")
+        val missing = compile(source("", pkg = "app"), classpath = listOf(feature.outputDirectory), options = options)
+        assertEquals(ExitCode.COMPILATION_ERROR, missing.exitCode, missing.messages)
+        assertContains(missing.messages, "@RemoteDS notes.NotesRemoteDS pide el HttpClient con nombre \"notes\"")
+
+        assertContains(missing.messages, "@RemoteDS notes.DefaultRemoteDS pide el HttpClient por defecto")
+
+        val available = compile(
+            source("""
+                @HttpClientInstance("notes") fun client(): HttpClient = error("sin cliente")
+                @HttpClientInstance fun defaultClient(): HttpClient = error("sin cliente")
+            """, pkg = "app"),
+            classpath = listOf(feature.outputDirectory),
+            options = options,
+        )
+        assertEquals(ExitCode.OK, available.exitCode, available.messages)
+    }
+
+    @Test
+    fun givenLegacyManifestWithRemoteRequirement_whenCompilingApp_thenReportsMissingClient() {
+        val feature = compile(source("""
+            class NotesModule
+            val NotesModule.koinModule get() = module {}
+            @OptIn(KoreInternalApi::class)
+            @KoreManifest
+            @HttpClientManifest(provided = [], required = [""], requiredBy = ["notes.NotesRemoteDS"])
+            class NotesModuleManifest
+        """))
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertError(
+            "@RemoteDS notes.NotesRemoteDS pide el HttpClient por defecto",
+            source("@Kore(modules = [notes.NotesModule::class]) class App", pkg = "app"),
+            classpath = listOf(feature.outputDirectory),
+        )
+    }
+
+    @Test
+    fun givenModuleWithoutNetworking_whenProcessingRemoteInterface_thenSuggestsPluginOption() {
+        val classpath = System.getProperty("java.class.path").split(File.pathSeparator)
+            .filterNot { "kore-networking" in it }
+            .map(::File)
+        val result = compile(
+            SourceFile.kotlin("Contract.kt", """
+                package notes
+                import com.gucodero.kore.RemoteDS
+                @RemoteDS interface NotesRemoteDS { suspend fun notes(): Unit }
+            """.trimIndent()),
+            classpath = classpath,
+            inheritClassPath = false,
+            options = featureOptions,
+        )
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "@RemoteDS notes.NotesRemoteDS necesita kore-networking. Activa networking()")
+    }
+
+    private val featureOptions = mapOf("kore.moduleId" to ":notes")
+
+    private fun source(body: String, file: String = "Notes.kt", pkg: String = "notes"): SourceFile =
+        SourceFile.kotlin(file, """
+            package $pkg
+
+            import com.gucodero.kore.*
+            import com.gucodero.kore.networking.*
+            import com.gucodero.kore.output.Output
+            import io.ktor.client.HttpClient
+            import io.ktor.client.engine.mock.respond
+            import io.ktor.client.engine.mock.toByteArray
+            import io.ktor.client.plugins.defaultRequest
+            import io.ktor.http.ContentType
+            import io.ktor.http.HttpHeaders
+            import io.ktor.http.HttpMethod
+            import io.ktor.http.HttpStatusCode
+            import io.ktor.http.encodedPath
+            import io.ktor.http.headersOf
+            import com.gucodero.kore.test.fakeHttpClient
+            import kotlinx.coroutines.CancellationException
+            import kotlinx.coroutines.runBlocking
+            import kotlinx.serialization.Serializable
+            import org.koin.dsl.koinApplication
+            import org.koin.dsl.module
+
+            ${body.trimIndent()}
+        """.trimIndent())
+}

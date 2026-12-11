@@ -1,5 +1,6 @@
 package com.gucodero.kore.networking
 
+import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.output.Output
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -35,6 +36,7 @@ public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend (
         if (failure is CancellationException) throw failure
         val causes = failure.causes()
         when {
+            failure is DtoMappingException -> NetworkError.Serialization(failure.failure)
             failure is HttpStatusException -> failure.response.toNetworkError()
             failure is ResponseException -> failure.response.toNetworkError()
             causes.any {
@@ -61,6 +63,19 @@ public fun HttpResponse.requireSuccess(): HttpResponse {
     if (!status.isSuccess()) throw HttpStatusException(this)
     return this
 }
+
+/** Conserva la clasificación de los fallos de un mapper de DTO en el código generado. */
+@KoreInternalApi
+public fun <T> mapNetworkDto(block: () -> T): T = try {
+    block()
+} catch (failure: CancellationException) {
+    throw failure
+} catch (failure: Exception) {
+    if (failure.causes().any { it is Error }) throw failure
+    throw DtoMappingException(failure)
+}
+
+private class DtoMappingException(val failure: Exception) : Exception(failure)
 
 private class HttpStatusException(val response: HttpResponse) : Exception("Estado HTTP ${response.status.value}")
 

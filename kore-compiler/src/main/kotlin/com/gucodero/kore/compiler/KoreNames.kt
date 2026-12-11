@@ -76,8 +76,30 @@ internal object KoreNames {
     val KOIN_ON_CLOSE = MemberName("org.koin.dsl", "onClose")
     val KOIN_BIND = MemberName("org.koin.dsl", "bind")
     val KOIN_NAMED = MemberName("org.koin.core.qualifier", "named")
-    val HTTP_CLIENT_MANIFEST = ClassName("$KORE_PACKAGE.networking", "HttpClientManifest")
-    const val HTTP_CLIENT_INSTANCE = "$KORE_PACKAGE.networking.HttpClientInstance"
+    private const val NETWORKING_PACKAGE = "$KORE_PACKAGE.networking"
+    const val DTO_MAPPER = "$NETWORKING_PACKAGE.DtoMapper"
+    const val HTTP_HEADERS = "$NETWORKING_PACKAGE.Headers"
+    val HTTP_METHOD_ANNOTATIONS = listOf("Get", "Post", "Put", "Patch", "Delete")
+        .associateWith { "$NETWORKING_PACKAGE.$it" }
+    const val HTTP_PATH = "$NETWORKING_PACKAGE.Path"
+    const val HTTP_QUERY = "$NETWORKING_PACKAGE.Query"
+    const val HTTP_HEADER = "$NETWORKING_PACKAGE.Header"
+    const val HTTP_BODY = "$NETWORKING_PACKAGE.Body"
+    const val HTTP_URL = "$NETWORKING_PACKAGE.Url"
+    val NETWORK_OUTPUT = ClassName(NETWORKING_PACKAGE, "NetworkOutput")
+    // NetworkOutput se expande a Output<T, NetworkError> en KSP.
+    val OUTPUT = ClassName("$KORE_PACKAGE.output", "Output")
+    val NETWORK_ERROR = ClassName(NETWORKING_PACKAGE, "NetworkError")
+    val NETWORK_ERROR_MAPPER = ClassName(NETWORKING_PACKAGE, "NetworkErrorMapper")
+    val SAFE_API_CALL = MemberName(NETWORKING_PACKAGE, "safeApiCall")
+    val REQUIRE_SUCCESS = MemberName(NETWORKING_PACKAGE, "requireSuccess")
+    val MAP_NETWORK_DTO = MemberName(NETWORKING_PACKAGE, "mapNetworkDto")
+    val ENCODE_NETWORK_SCALAR = MemberName(NETWORKING_PACKAGE, "encodeNetworkScalar")
+    val DECODE_NETWORK_SCALAR = MemberName(NETWORKING_PACKAGE, "decodeNetworkScalar")
+    val JSON_ELEMENT = ClassName("kotlinx.serialization.json", "JsonElement")
+    val JSON_NULL = ClassName("kotlinx.serialization.json", "JsonNull")
+    val HTTP_CLIENT_MANIFEST = ClassName(NETWORKING_PACKAGE, "HttpClientManifest")
+    const val HTTP_CLIENT_INSTANCE = "$NETWORKING_PACKAGE.HttpClientInstance"
     val HTTP_CLIENT = ClassName("io.ktor.client", "HttpClient")
     val KTORFIT = ClassName("de.jensklingenberg.ktorfit", "Ktorfit")
 }
