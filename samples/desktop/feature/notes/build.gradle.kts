@@ -12,7 +12,7 @@ kotlin {
 
 kore {
     compose()
-    ktorfit()
+    networking()
     testing()
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -167,6 +168,26 @@ func TestDocsCheck(t *testing.T) {
 	check(append(args, "--check"), 1, "falta llms.txt", "modificado index.md")
 	if data, err := os.ReadFile(filepath.Join(out, "index.md")); err != nil || string(data) != "edición manual" {
 		t.Fatalf("--check alteró index.md: %q (%v)", data, err)
+	}
+}
+
+func TestReadSpecAcceptsBothClientFields(t *testing.T) {
+	for _, tc := range []struct {
+		version int
+		field   string
+	}{{2, "ktorfit"}, {3, "client"}} {
+		data := fmt.Appendf(nil, `{"schemaVersion":%d,"modules":[{
+			"id":":feature:notes","screens":[],"shells":[],"graphs":[],"viewModels":[],
+			"useCases":[],"repositories":[],"dataSources":[],"substates":[],
+			"apis":[{"name":"notes.NotesRemoteDS","%s":"notes","endpoints":[]}]
+		}]}`, tc.version, tc.field)
+		spec, err := readSpec(data)
+		if err != nil {
+			t.Fatalf("spec v%d: %v", tc.version, err)
+		}
+		if got := spec.Modules[0].APIs[0].Client; got != "notes" {
+			t.Fatalf("spec v%d: cliente = %q", tc.version, got)
+		}
 	}
 }
 

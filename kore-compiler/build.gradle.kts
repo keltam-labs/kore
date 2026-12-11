@@ -28,7 +28,6 @@ dependencies {
     testImplementation(project(":kore-navigation"))
     testImplementation(project(":kore"))
     testImplementation(project(":kore-sync"))
-    testImplementation(project(":kore-ktorfit"))
     testImplementation(project(":kore-networking"))
     testImplementation(project(":kore-test"))
     testImplementation(libs.ktor.client.mock)

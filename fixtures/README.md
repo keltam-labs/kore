@@ -6,20 +6,17 @@ Dos módulos Gradle que no se publican: una feature (`:fixtures:feature`, con un
 
 - que el código generado en `commonMain` se ve y compila en todos los targets (Android, iOS, Desktop, `js` y
   `wasmJs`);
-- que la app lee el manifiesto de la feature desde su dependencia ya compilada, con su `@KtorfitManifest`;
-- que el registro de una `@Api` llama a la función que genera Ktorfit: la feature corre también el procesador de
-  Ktorfit, y la app declara la instancia que pide su `NotesRemote`;
-- que la interfaz `StatusRemoteDS` genera una fábrica de Koin en la feature y usa el cliente HTTP con nombre
-  que registra la app. La prueba usa `fakeHttpClient`;
+- que la app lee el manifiesto compilado de la feature y valida sus requisitos de clientes HTTP;
+- que `NotesRemoteDS` usa el cliente por defecto de la app y convierte el DTO al modelo de la feature
+  con `@DtoMapper`, y que `StatusRemoteDS` usa el cliente con nombre. Ambas pruebas usan `fakeHttpClient`;
 - que Koin resuelve el caso de uso, el repositorio por su interfaz y las fuentes de datos, incluida una anotación
   propia que la app lee de la feature compilada, y respeta los ciclos de vida de `@Single` y `@Factory`;
 - que una pantalla con `Stateful<VM>` de `kore-compose` (`HomeScreen`) compila en cada target junto al código
   generado;
-- que, al correr, el registro generado crea los ViewModels de los dos módulos y sus intents llegan a cada `@Action`
-  y la `@Api` de la feature se crea con la instancia de la app (`WiringTest`, en `commonTest`, que corre en cada target).
+- que, al correr, el registro generado crea los ViewModels de los dos módulos y sus intents llegan a cada `@Action` (`WiringTest`, en `commonTest`, que corre en cada target).
 
-La configuración de KSP de cada `build.gradle.kts` es la que documenta el README en «El procesador» y «Ktorfit». El
-`karma.config.d` de la app es el ajuste para probar en el navegador un módulo que trae Ktor (ver «Ktorfit»).
+La configuración de KSP de cada `build.gradle.kts` es la que documenta el README en «El procesador» y «Fuentes de datos remotas». El
+`karma.config.d` de la app es el ajuste para probar en el navegador un módulo que trae Ktor (ver «Fuentes de datos remotas»).
 
 `agent-chat-consumer` aporta las fuentes que el script `.github/scripts/check-agent-chat-consumers.sh`
 copia a dos apps Desktop. Tras `./gradlew publishToMavenLocal -Pkore.ios=false`, ambas usan el

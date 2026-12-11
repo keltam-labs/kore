@@ -3,12 +3,12 @@ package com.gucodero.kore.fixtures.app
 import androidx.lifecycle.SavedStateHandle
 import com.gucodero.kore.fixtures.notes.NotesReader
 import com.gucodero.kore.fixtures.notes.NotesReads
-import com.gucodero.kore.fixtures.notes.NotesRemote
+import com.gucodero.kore.fixtures.notes.Note
+import com.gucodero.kore.fixtures.notes.NotesRemoteDS
 import com.gucodero.kore.fixtures.notes.NotesUiIntent
 import com.gucodero.kore.fixtures.notes.NotesViewModel
 import com.gucodero.kore.fixtures.notes.StatusRemoteDS
 import com.gucodero.kore.fixtures.notes.data.NotesMemoryDS
-import com.gucodero.kore.fixtures.notes.data.NotesRemoteDS
 import com.gucodero.kore.fixtures.notes.data.NotesRepositoryImpl
 import com.gucodero.kore.fixtures.notes.domain.NotesRepository
 import com.gucodero.kore.fixtures.notes.domain.ReadNotesParams
@@ -18,11 +18,10 @@ import com.gucodero.kore.output.Output
 import com.gucodero.kore.test.awaitIdle
 import com.gucodero.kore.test.fakeHttpClient
 import com.gucodero.kore.test.runKoreTest
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,8 +35,7 @@ import org.koin.dsl.module
 
 /**
  * El registro que genera Kore, en cada target: Koin crea los ViewModels de la app y de la feature con sus
- * dependencias, cada intent llega a su `@Action` por el despacho generado, y la `@Api` de la feature se crea con la
- * instancia de Ktorfit que declara la app.
+ * dependencias. Cada intent llega a su `@Action` y el registro generado conecta cada fuente con su cliente HTTP.
  */
 class WiringTest {
 
@@ -72,18 +70,19 @@ class WiringTest {
     }
 
     @Test
-    fun givenAppKoinModules_whenResolvingLayers_thenUsesTheAppKtorfitInstanceAndRegistersCustomSources() = runTest {
-        val client = HttpClient(MockEngine) {
-            engine { addHandler { request -> respond("GET ${request.url}") } }
+    fun givenAppKoinModules_whenResolvingLayers_thenUsesTheDefaultHttpClientAndRegistersCustomSources() = runTest {
+        val response = "Notas remotas"
+        val client = fakeHttpClient { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("/notes", request.url.encodedPath)
+            respond("""{"text":"$response"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val application = koinApplication {
-            modules(AppKore().koinModules + module { single { client } })
+            modules(AppKore().koinModules + module { single { NotesClientConfig(client) } })
         }
         val koin = application.koin
-        val response = "GET https://api.example/notes"
         try {
-            assertEquals(response, koin.get<NotesRemote>().notes())
-            assertEquals(response, koin.get<NotesRemoteDS>().notes())
+            assertEquals(Output.Success(Note(response)), koin.get<NotesRemoteDS>().notes())
             val repository = koin.get<NotesRepository>()
             assertEquals(response, repository.notes())
             assertEquals("Notas", repository.cachedNotes())

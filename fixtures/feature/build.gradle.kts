@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Como en el resto del repo: sin iOS solo con kore.ios=false.
@@ -47,7 +48,6 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":kore"))
             implementation(project(":kore-sync"))
-            implementation(project(":kore-ktorfit"))
             implementation(project(":kore-networking"))
         }
     }
@@ -57,8 +57,6 @@ dependencies {
     // El procesador corre una sola vez, sobre commonMain. En un proyecto que usa Kore publicado:
     // add("kspCommonMainMetadata", libs.kore.compiler)
     add("kspCommonMainMetadata", project(":kore-compiler"))
-    // El de Ktorfit, en la misma tarea: genera create<Interfaz>() para cada @Api, que el módulo de Koin llama.
-    add("kspCommonMainMetadata", libs.ktorfit.ksp)
 }
 
 // Todo lo que lee las fuentes de commonMain espera al código generado: cada compilación de Kotlin y las tareas de KSP

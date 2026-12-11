@@ -235,7 +235,7 @@ class DiscoveryProcessorTest {
     }
 
     @Test
-    fun givenIndirectApiWithoutInstance_whenAppIsCompiled_thenReportsOriginalModuleId() {
+    fun givenIndirectRemoteSourceWithoutClient_whenAppIsCompiled_thenReportsContract() {
         val a = feature(
             ":feature:network",
             SourceFile.kotlin(
@@ -243,33 +243,27 @@ class DiscoveryProcessorTest {
                 """
                 package network
 
-                import com.gucodero.kore.ktorfit.Api
-                import de.jensklingenberg.ktorfit.Ktorfit
+                import com.gucodero.kore.RemoteDS
+                import com.gucodero.kore.networking.Get
+                import com.gucodero.kore.networking.NetworkOutput
 
-                @Api(ktorfit = "auth") interface AuthApi
-                fun Ktorfit.createAuthApi(): AuthApi = object : AuthApi {}
+                @RemoteDS(client = "auth")
+                interface AuthRemoteDS {
+                    @Get("auth") suspend fun auth(): NetworkOutput<String>
+                }
                 """,
             ),
         )
         val b = feature(":summary", empty, classpath = listOf(a.outputDirectory))
-        val withoutKtorfit = System.getProperty("java.class.path").split(File.pathSeparator)
-            .map(::File).filterNot { "ktorfit" in it.name }
-        val appClasspath = withoutKtorfit + b.outputDirectory
-        val app = compile(empty, classpath = appClasspath, inheritClassPath = false, options = appOptions)
+        val appClasspath = listOf(b.outputDirectory)
+        val app = compile(empty, classpath = appClasspath, options = appOptions)
 
-        assertFailure(app, "@Api network.AuthApi (de :feature:network) pide la instancia de Ktorfit \"auth\"")
-        assertOk(
-            compile(
-                empty,
-                classpath = appClasspath,
-                inheritClassPath = false,
-                options = appOptions + ("kore.exclude" to ":summary"),
-            ),
-        )
+        assertFailure(app, "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :feature:network)")
+        assertOk(compile(empty, classpath = appClasspath, options = appOptions + ("kore.exclude" to ":summary")))
     }
 
     @Test
-    fun givenKtorfitInstanceReachedTwice_whenAppIsCompiled_thenValidatesItOnce() {
+    fun givenHttpClientInstanceReachedTwice_whenAppIsCompiled_thenValidatesItOnce() {
         val a = feature(
             ":network",
             SourceFile.kotlin(
@@ -277,10 +271,10 @@ class DiscoveryProcessorTest {
                 """
                 package network
 
-                import com.gucodero.kore.ktorfit.KtorfitInstance
-                import de.jensklingenberg.ktorfit.Ktorfit
+                import com.gucodero.kore.networking.HttpClientInstance
+                import io.ktor.client.HttpClient
 
-                @KtorfitInstance(name = "auth") fun auth(): Ktorfit = error("Solo se valida el registro")
+                @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Solo se valida el registro")
                 """,
             ),
         )
@@ -293,14 +287,14 @@ class DiscoveryProcessorTest {
             """
             package app
 
-            import com.gucodero.kore.ktorfit.KtorfitInstance
-            import de.jensklingenberg.ktorfit.Ktorfit
+            import com.gucodero.kore.networking.HttpClientInstance
+            import io.ktor.client.HttpClient
 
-            @KtorfitInstance(name = "auth") fun auth(): Ktorfit = error("Solo se valida el registro")
+            @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Solo se valida el registro")
             """,
         )
         val app = compile(duplicate, classpath = appClasspath, options = appOptions + ("kore.moduleId" to ":app"))
-        assertFailure(app, "La instancia de Ktorfit \"auth\" se declara más de una vez: app.auth, :network")
+        assertFailure(app, "El HttpClient con nombre \"auth\" se declara más de una vez: app.auth, :network")
     }
 
     @Test
@@ -456,24 +450,24 @@ class DiscoveryProcessorTest {
     }
 
     @Test
-    fun givenDuplicateLocalKtorfitInstancesInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
+    fun givenDuplicateLocalHttpClientInstancesInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
         val app = compile(
             SourceFile.kotlin(
                 "Instances.kt",
                 """
                 package app
 
-                import com.gucodero.kore.ktorfit.KtorfitInstance
-                import de.jensklingenberg.ktorfit.Ktorfit
+                import com.gucodero.kore.networking.HttpClientInstance
+                import io.ktor.client.HttpClient
 
-                @KtorfitInstance(name = "auth") fun first(): Ktorfit = error("Solo se valida el registro")
-                @KtorfitInstance(name = "auth") fun second(): Ktorfit = error("Solo se valida el registro")
+                @HttpClientInstance(name = "auth") fun first(): HttpClient = error("Solo se valida el registro")
+                @HttpClientInstance(name = "auth") fun second(): HttpClient = error("Solo se valida el registro")
                 """,
             ),
             options = appOptions,
         )
 
-        val diagnostic = """La instancia de Ktorfit "auth" se declara más de una vez"""
+        val diagnostic = """El HttpClient con nombre "auth" se declara más de una vez"""
         assertFailure(app, diagnostic)
         val errors = app.messages.lineSequence().filter { "[Kore]" in it }.toList()
         assertEquals(2, errors.size, app.messages)
@@ -492,7 +486,7 @@ class DiscoveryProcessorTest {
     }
 
     @Test
-    fun givenExplicitFeatureWithIndirectApi_whenInstanceIsMissing_thenReportsOriginalId() {
+    fun givenExplicitFeatureWithIndirectRemoteSource_whenClientIsMissing_thenReportsContract() {
         val network = feature(
             ":network",
             SourceFile.kotlin(
@@ -500,11 +494,14 @@ class DiscoveryProcessorTest {
                 """
                 package network
 
-                import com.gucodero.kore.ktorfit.Api
-                import de.jensklingenberg.ktorfit.Ktorfit
+                import com.gucodero.kore.RemoteDS
+                import com.gucodero.kore.networking.Get
+                import com.gucodero.kore.networking.NetworkOutput
 
-                @Api(ktorfit = "auth") interface AuthApi
-                fun Ktorfit.createAuthApi(): AuthApi = object : AuthApi {}
+                @RemoteDS(client = "auth")
+                interface AuthRemoteDS {
+                    @Get("auth") suspend fun auth(): NetworkOutput<String>
+                }
                 """,
             ),
         )
@@ -512,7 +509,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             explicitApp("summary.SummaryKore::class", summary.outputDirectory),
-            "@Api network.AuthApi (de :network) pide la instancia de Ktorfit \"auth\"",
+            "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :network)",
         )
     }
 
@@ -523,7 +520,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             explicitApp("summary.SummaryKore::class", summary.outputDirectory, body = authInstance),
-            """La instancia de Ktorfit "auth" se declara más de una vez: app.auth, :network""",
+            """El HttpClient con nombre "auth" se declara más de una vez: app.auth, :network""",
         )
     }
 
@@ -567,8 +564,8 @@ class DiscoveryProcessorTest {
     )
 
     private val authInstance = """
-        @com.gucodero.kore.ktorfit.KtorfitInstance(name = "auth")
-        fun auth(): de.jensklingenberg.ktorfit.Ktorfit = error("Solo se valida el registro")
+        @com.gucodero.kore.networking.HttpClientInstance(name = "auth")
+        fun auth(): io.ktor.client.HttpClient = error("Solo se valida el registro")
     """.trimIndent()
 
     private fun intermediate(a: JvmCompilationResult): JvmCompilationResult = feature(

@@ -144,3 +144,11 @@ private val errors = mutableListOf<Throwable>()
   (`viewModel.viewModelScope.cancel()`, con la extensión de androidx).
 - **`KoreDispatchers.provider` es uno solo para todo el proceso.** Los tests que lo cambian no corren en paralelo
   dentro del mismo proceso.
+
+### Fuentes remotas HTTP
+
+Usa `fakeHttpClient` para responder sin red. Si la fuente pide
+`@RemoteDS(client = "status")`, registra el cliente de prueba en Koin con
+`single(named("status")) { client }` o pásalo al proveedor con ese nombre.
+El fixture usa este segundo camino con `@HttpClientInstance("status")`.
+[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/gucodero/kore/fixtures/app/WiringTest.kt#L110).

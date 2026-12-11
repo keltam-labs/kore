@@ -35,9 +35,8 @@ class KoreSpecProcessorTest {
             SourceFile.kotlin("Layers.kt", """
                 package notes
                 import com.gucodero.kore.*
-                import com.gucodero.kore.ktorfit.Api
-                import de.jensklingenberg.ktorfit.Ktorfit
-                import de.jensklingenberg.ktorfit.http.GET
+                import com.gucodero.kore.networking.Get
+                import com.gucodero.kore.networking.NetworkOutput
 
                 data class ReadParams(val key: String)
                 data class ReadResult(val title: String)
@@ -46,8 +45,10 @@ class KoreSpecProcessorTest {
                 @Repository class NoteRepositoryImpl : NoteRepository
                 @LocalDS class MemoryLocalDS
 
-                @Api interface NotesApi { @GET("notes") suspend fun list(): List<String> }
-                fun Ktorfit.createNotesApi(): NotesApi = error("Solo se prueba el spec")
+                @RemoteDS(client = "notes")
+                interface NotesRemoteDS {
+                    @Get("notes") suspend fun list(@com.gucodero.kore.networking.Query limit: Int?): NetworkOutput<List<String>>
+                }
 
                 object Check {
                     fun run(): String = com.gucodero.kore.generated.KoreSpec_notes.json
@@ -78,11 +79,37 @@ class KoreSpecProcessorTest {
         assertEquals("notes.ReadParams", module.objects("useCases").single().objects("params").single().string("type"))
         assertEquals("notes.ReadResult", module.objects("useCases").single().string("result"))
         assertEquals("notes.NoteRepositoryImpl", module.objects("repositories").single().string("name"))
-        assertEquals("notes.MemoryLocalDS", module.objects("dataSources").single().string("name"))
-        val endpoint = module.objects("apis").single().objects("endpoints").single()
+        assertEquals(
+            listOf("notes.MemoryLocalDS", "notes.NotesRemoteDS"),
+            module.objects("dataSources").map { it.string("name") },
+        )
+        val api = module.objects("apis").single()
+        assertEquals("notes", api.string("client"))
+        val endpoint = api.objects("endpoints").single()
         assertEquals("GET", endpoint.string("method"))
         assertEquals("notes", endpoint.string("path"))
-        assertEquals("kotlin.collections.List<kotlin.String>", endpoint.string("result"))
+        assertEquals("kotlin.Int?", endpoint.objects("params").single().string("type"))
+        assertEquals("com.gucodero.kore.networking.NetworkOutput<kotlin.collections.List<kotlin.String>>", endpoint.string("result"))
+    }
+
+    @Test
+    fun givenLongLocalSpec_whenCompiled_thenReadsItsEntireDescription() {
+        val description = "Nota de prueba ".repeat(600)
+        val feature = compile(
+            featureSource("notes", description = ", description = \"$description\""),
+            SourceFile.kotlin("Check.kt", """
+                package notes
+                object Check {
+                    fun run(): String = com.gucodero.kore.generated.KoreSpec_notes.json
+                }
+            """.trimIndent()),
+            options = mapOf("kore.moduleId" to "notes"),
+        )
+
+        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        val intent = modules(feature.run("notes.Check")).single()
+            .objects("viewModels").single().objects("intents").single()
+        assertEquals(description, intent.getValue("action").jsonObject.string("description"))
     }
 
     @Test
@@ -802,7 +829,7 @@ class KoreSpecProcessorTest {
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val json = result.run("nav.Check")
-        assertEquals(JsonPrimitive(2), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
+        assertEquals(JsonPrimitive(3), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
         val intents = modules(json).single().objects("viewModels").single().objects("intents")
         val actions = intents.associate { it.string("name") to it.getValue("action").jsonObject }
         val open = actions.getValue("nav.Intent.Open")

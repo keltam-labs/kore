@@ -4,15 +4,13 @@ import com.gucodero.kore.compiler.generator.DispatchGenerator
 import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
 import com.gucodero.kore.compiler.model.ActionSpec
-import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
 import com.gucodero.kore.compiler.model.ClientInstanceSpec
-import com.gucodero.kore.compiler.model.KtorfitManifestSpec
-import com.gucodero.kore.compiler.model.KtorfitRequirement
 import com.gucodero.kore.compiler.model.ModuleHint
+import com.gucodero.kore.compiler.model.RemoteClientRequirement
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.MemberName
@@ -24,7 +22,7 @@ import kotlin.test.assertTrue
 
 class GeneratorsTest {
 
-    private fun hint(id: String) = ModuleHint(id, ModuleHint.typeOf(id), emptyList(), emptyList(), emptyList())
+    private fun hint(id: String) = ModuleHint(id, ModuleHint.typeOf(id), emptyList())
     private val feature = EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore"))
     private val featureHint = hint(feature.entry.canonicalName)
 
@@ -121,24 +119,20 @@ class GeneratorsTest {
     }
 
     @Test
-    fun givenKtorfitInstancesAndApis_whenKoinModuleGenerated_thenRegistersThemBeforeViewModels() {
+    fun givenHttpClients_whenKoinModuleGenerated_thenRegistersThemBeforeViewModels() {
         val code = KoinModuleGenerator.generate(
             featureHint,
             viewModels = listOf(viewModel),
-            ktorfitInstances = listOf(
-                ClientInstanceSpec(MemberName("app.net", "authKtorfit"), "auth", emptyList()),
-                ClientInstanceSpec(MemberName("app.net", "apiKtorfit"), null, listOf(InjectedParamSpec("httpClient", null, false))),
+            httpClients = listOf(
+                ClientInstanceSpec(MemberName("app.net", "authClient"), "auth", emptyList()),
+                ClientInstanceSpec(MemberName("app.net", "apiClient"), null, listOf(InjectedParamSpec("httpClient", null, false))),
             ),
-            apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), "auth"), ApiSpec(ClassName("app.notes", "NotesApi"), null)),
         ).toString()
 
-        assertContains(code, "single<Ktorfit> { apiKtorfit(\n")
+        assertContains(code, "single<HttpClient> { apiClient(\n")
         assertContains(code, "httpClient = get(),")
-        assertContains(code, "single<Ktorfit>(named(\"auth\")) { authKtorfit() }")
-        assertContains(code, "single<NotesApi> { get<Ktorfit>().createNotesApi() }")
-        assertContains(code, "single<SessionApi> { get<Ktorfit>(named(\"auth\")).createSessionApi() }")
-        assertContains(code, "import app.notes.createNotesApi")
-        assertTrue(code.indexOf("single<NotesApi>") < code.indexOf("viewModel {"), code)
+        assertContains(code, "single<HttpClient>(named(\"auth\")) { authClient() }")
+        assertTrue(code.indexOf("single<HttpClient>") < code.indexOf("viewModel {"), code)
     }
 
     @Test
@@ -167,12 +161,11 @@ class GeneratorsTest {
         val repository = ClassName("app.sessions", "SessionRepository")
         val implementation = ClassName("app.sessions", "SessionRepositoryImpl")
         val useCase = ClassName("app.sessions", "LoadSessionUC")
-        val http = ClassName("app.net", "HttpClient")
+        val http = ClassName("app.net", "Transport")
         val code = KoinModuleGenerator.generate(
             featureHint,
             viewModels = listOf(viewModel),
-            ktorfitInstances = listOf(ClientInstanceSpec(MemberName("app.net", "ktorfit"), null, emptyList())),
-            apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), null)),
+            httpClients = listOf(ClientInstanceSpec(MemberName("app.net", "apiClient"), null, emptyList())),
             generalDefinitions = listOf(
                 DefinitionSpec(
                     DefinitionSpec.Kind.SINGLE,
@@ -201,9 +194,8 @@ class GeneratorsTest {
         ).toString()
 
         val ordered = listOf(
-            "single<Ktorfit> { ktorfit() }",
-            "single<SessionApi>",
-            "factory<HttpClient> { httpClient(\n",
+            "single<HttpClient> { apiClient() }",
+            "factory<Transport> { httpClient(\n",
             "single(named(\"session\")) { SessionStore() }.also { it bind Store::class } bind Cache::class",
             "factory { SessionRemoteDS() }",
             "factory<SessionRepository> { SessionRepositoryImpl(\n",
@@ -219,24 +211,27 @@ class GeneratorsTest {
     }
 
     @Test
-    fun givenFeatureUsingKtorfit_whenManifestGenerated_thenAddsKtorfitManifest() {
+    fun givenFeatureUsingNetworking_whenManifestGenerated_thenAddsHttpClientManifest() {
         val manifest = KoreManifestSpec(
             ClassName("app.sessions", "SessionsKore"),
-            KtorfitManifestSpec(provided = listOf(null, "auth"), required = listOf(KtorfitRequirement("app.sessions.NotesApi", "maps"))),
+            httpClients = listOf(null, "auth"),
+            remoteClients = listOf(RemoteClientRequirement("maps", "app.sessions.NotesRemoteDS", ":feature:sessions")),
         )
 
         val code = ManifestGenerator.generate(manifest).toString()
 
         assertContains(code, "@KoreManifest")
+        assertContains(code, "@HttpClientManifest")
         assertContains(code, "provided = [\"\", \"auth\"]")
-        assertContains(code, "requiredBy = [\"app.sessions.NotesApi\"]")
+        assertContains(code, "requiredBy = [\"app.sessions.NotesRemoteDS\"]")
         assertContains(code, "required = [\"maps\"]")
+        assertContains(code, "requiredIn = [\":feature:sessions\"]")
     }
 
     @Test
-    fun givenFeatureWithoutKtorfit_whenManifestGenerated_thenHasNoKtorfitManifest() {
+    fun givenFeatureWithoutNetworking_whenManifestGenerated_thenHasNoHttpClientManifest() {
         val code = ManifestGenerator.generate(KoreManifestSpec(ClassName("app.sessions", "SessionsKore"))).toString()
 
-        assertFalse("KtorfitManifest" in code, code)
+        assertFalse("HttpClientManifest" in code, code)
     }
 }

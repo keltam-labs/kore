@@ -17,8 +17,6 @@ abstract class KoreExtension {
         private set
     internal var withCompose = false
         private set
-    internal var withKtorfit = false
-        private set
     internal var withNetworking = false
         private set
     internal var withTesting = false
@@ -73,10 +71,6 @@ abstract class KoreExtension {
     /** Agrega kore-networking para llamadas HTTP y registros de clientes. */
     fun networking() {
         withNetworking = true
-    }
-
-    fun ktorfit() {
-        withKtorfit = true
     }
 
     fun testing() {

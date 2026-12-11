@@ -11,6 +11,7 @@ kotlin {
 
 kore {
     compose()
+    networking()
 }
 
 dependencies {

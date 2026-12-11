@@ -1,43 +1,39 @@
 package com.gucodero.kore.sample.network
 
-import com.gucodero.kore.Single
-import com.gucodero.kore.ktorfit.Api
-import com.gucodero.kore.ktorfit.KtorfitInstance
-import de.jensklingenberg.ktorfit.Ktorfit
-import de.jensklingenberg.ktorfit.http.GET
-import de.jensklingenberg.ktorfit.http.POST
+import com.gucodero.kore.RemoteDS
+import com.gucodero.kore.networking.Get
+import com.gucodero.kore.networking.HttpClientInstance
+import com.gucodero.kore.networking.NetworkOutput
+import com.gucodero.kore.networking.Post
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.serialization.kotlinx.json.json
 
-@Single
-internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+internal const val STATUS = "status"
 
-/** El nombre de la instancia de Ktorfit del servidor de estado. */
-internal const val STATUS_KTORFIT = "status"
-
-/** La instancia por defecto: la usa la `NotesApi` de la feature, que no declara ninguna. */
-@KtorfitInstance
-internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
-    Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
-
-/** Otra instancia, con nombre: la usan las APIs con el alias [StatusServerApi]. */
-@KtorfitInstance(name = STATUS_KTORFIT)
-internal fun statusKtorfit(httpClient: HttpClient): Ktorfit =
-    Ktorfit.Builder().baseUrl("https://estado.example/").httpClient(httpClient).build()
-
-/** Un alias de `@Api`: cada interfaz que lo lleva usa la instancia [STATUS_KTORFIT] sin repetir su nombre. */
-@Api(ktorfit = STATUS_KTORFIT)
-internal annotation class StatusServerApi
-
-/** Señal de Kore que se publica después de reiniciar las notas en el servidor. */
+/** Señal que publica Estado después de reiniciar las notas. */
 const val NOTES_CHANGED = "notes.changed"
 
-@StatusServerApi
-interface StatusApi {
-    @GET("status")
-    suspend fun status(): String
+@HttpClientInstance
+internal fun notesHttpClient(engine: HttpClientEngine): HttpClient = client(engine, "https://notas.example/")
+
+@HttpClientInstance(STATUS)
+internal fun statusHttpClient(engine: HttpClientEngine): HttpClient = client(engine, "https://estado.example/")
+
+private fun client(engine: HttpClientEngine, baseUrl: String): HttpClient = HttpClient(engine) {
+    expectSuccess = true
+    defaultRequest { url(baseUrl) }
+    install(ContentNegotiation) { json() }
+}
+
+@RemoteDS(client = STATUS)
+interface StatusRemoteDS {
+    @Get("status")
+    suspend fun status(): NetworkOutput<String>
 
     /** Vuelve las notas del servidor a las de fábrica. */
-    @POST("reset")
-    suspend fun reset(): String
+    @Post("reset")
+    suspend fun reset(): NetworkOutput<Unit>
 }

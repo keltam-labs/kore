@@ -28,6 +28,7 @@ internal data class ResolvedRemoteDataSource(
     val spec: RemoteDataSourceSpec,
     val declaration: KSClassDeclaration,
     val files: List<KSFile>,
+    val functionDeclarations: List<KSFunctionDeclaration>,
 )
 
 internal class RemoteDataSourceResolver(
@@ -79,13 +80,15 @@ internal class RemoteDataSourceResolver(
         val members = declaration.getAllFunctions()
             .filter { it.isAbstract && it.parentDeclaration?.displayName() != "kotlin.Any" }
             .toList()
-        val functions = members.mapNotNull { function(it, declaration) }
+        val resolved = members.mapNotNull { member -> function(member, declaration)?.let { member to it } }
+        val functions = resolved.map { it.second }
         val usedMappers = functions.flatMap { listOfNotNull(it.bodyMapper, it.response?.mapper) }.toSet()
         val files = listOfNotNull(declaration.containingFile) + members.mapNotNull { it.containingFile } + mappers.filter { it.member in usedMappers }.mapNotNull { it.declaration.containingFile }
         return ResolvedRemoteDataSource(
             RemoteDataSourceSpec(contract, implementation, client.takeIf { it.isNotBlank() }, functions),
             declaration,
             files.distinct(),
+            resolved.map { it.first },
         )
     }
 
@@ -165,16 +168,14 @@ internal class RemoteDataSourceResolver(
         }
 
         val body = bodies.singleOrNull()?.parameter?.type
-        val matchingBody = if (body == null || isSerializable(body)) {
-            emptyList()
-        } else {
-            mappers.filter { it.receiver == body.copy(nullable = false) }
+        val matchingBody = if (body == null) emptyList() else {
+            mappers.filter { it.receiver == body.copy(nullable = false) && isSerializable(it.result) }
         }
         if (matchingBody.size > 1) return invalid("tiene un @DtoMapper de cuerpo ambiguo: ${matchingBody.joinToString { it.signature }}")
         val bodyMapper = matchingBody.singleOrNull()
-        if (body != null && !isSerializable(bodyMapper?.result ?: body)) {
+        if (body != null && bodyMapper == null && !isSerializable(body)) {
             val type = body.rawClass()?.simpleName ?: "Cuerpo"
-            val dto = bodyMapper?.result?.rawClass()?.simpleName ?: "${type}Dto"
+            val dto = "${type}Dto"
             val receiver = body.copy(nullable = false)
             return invalid("requiere un @Body serializable. Declara @DtoMapper fun $receiver.to$dto(): $dto con retorno serializable")
         }
@@ -187,11 +188,14 @@ internal class RemoteDataSourceResolver(
     }
 
     private fun response(payload: TypeName, label: String, function: KSFunctionDeclaration): RemoteResponseSpec? {
-        if (isSerializable(payload)) return RemoteResponseSpec(payload)
         val element = (payload as? ParameterizedTypeName)?.takeIf { it.rawType == LIST }?.typeArguments?.singleOrNull()
-        val exact = mappers.filter { it.result == payload.copy(nullable = false) }
-        val mapElements = exact.isEmpty() && element != null
-        val matches = if (mapElements) mappers.filter { it.result == element.copy(nullable = false) } else exact
+        fun matching(target: TypeName) = mappers.filter {
+            it.result == target.copy(nullable = false) && isSerializable(it.receiver)
+        }
+        val exact = matching(payload)
+        val elementMatches = if (exact.isEmpty() && element != null) matching(element) else emptyList()
+        val matches = exact.ifEmpty { elementMatches }
+        val mapElements = elementMatches.isNotEmpty()
         if (matches.size > 1) {
             logger.error("$label tiene un @DtoMapper de respuesta ambiguo: ${matches.joinToString { it.signature }}", function)
             return null
@@ -199,14 +203,14 @@ internal class RemoteDataSourceResolver(
         val mapper = matches.singleOrNull()
         val wireType = when {
             mapper == null -> payload
-            mapElements -> LIST.parameterizedBy(mapper.receiver.copy(nullable = element.isNullable || mapper.receiver.isNullable))
+            mapElements -> LIST.parameterizedBy(mapper.receiver.copy(nullable = requireNotNull(element).isNullable || mapper.receiver.isNullable))
                 .copy(nullable = payload.isNullable)
             else -> mapper.receiver.copy(nullable = payload.isNullable || mapper.receiver.isNullable)
         }
         if (!isSerializable(wireType)) {
-            val target = if (mapElements) requireNotNull(element) else payload
+            val target = element ?: payload
             val name = target.rawClass()?.simpleName ?: "Respuesta"
-            val dto = mapper?.receiver ?: ClassName("", "${name}Dto")
+            val dto = ClassName("", "${name}Dto")
             logger.error(
                 "$label requiere una respuesta serializable. Declara @DtoMapper fun $dto.to$name(): ${target.copy(nullable = false)} con receptor serializable",
                 function,

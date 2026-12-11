@@ -8,6 +8,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":kore-annotations"))
+            implementation(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
             api(libs.androidx.lifecycle.viewmodel)
             api(libs.androidx.lifecycle.viewmodel.savedstate)

@@ -60,6 +60,9 @@ func (g *generator) existingTest(feature, name string) {
 				return nil
 			}
 			flags := strings.Fields(string(recipeMatch[1]))
+			if kind == "datasource" && len(flags) > 0 && flags[0] == "api" {
+				kind = "api"
+			}
 			if len(flags) == 0 || flags[0] != kind {
 				m.Description = kind
 				g.test(m, name, "existing-test")
@@ -97,8 +100,6 @@ func testKind(annotations []byte) string {
 			return "repository"
 		case "RemoteDS", "LocalDS", "DataSource":
 			return "datasource"
-		case "Api":
-			return "api"
 		}
 	}
 	return ""

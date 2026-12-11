@@ -8,6 +8,8 @@ import com.gucodero.kore.KoreInternalApi
 import com.gucodero.kore.ResourceState
 import com.gucodero.kore.handler.getUiSubstate
 import com.gucodero.kore.isError
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.sample.notes.domain.error.NotesError
 import com.gucodero.kore.sample.network.NOTES_CHANGED
 import com.gucodero.kore.sample.notes.domain.AddNoteUC
 import com.gucodero.kore.sample.notes.domain.Note
@@ -70,7 +72,7 @@ class NotesViewModelTest {
             val newer = CompletableDeferred<List<Note>>()
             val requests = listOf(older, newer).iterator()
             val repository = object : NotesRepository by FakeNotesRepository() {
-                override suspend fun notes(): List<Note> = requests.next().await()
+                override suspend fun notes(): Output<List<Note>, NotesError> = Output.Success(requests.next().await())
             }
             val viewModel = viewModel(repository)
 
@@ -107,12 +109,12 @@ class NotesViewModelTest {
         val repository = object : NotesRepository by FakeNotesRepository() {
             private var firstLoad = true
 
-            override suspend fun notes(): List<Note> {
+            override suspend fun notes(): Output<List<Note>, NotesError> {
                 if (firstLoad) {
                     firstLoad = false
                     withTimeout(100.milliseconds) { awaitCancellation() }
                 }
-                return retry.await()
+                return Output.Success(retry.await())
             }
         }
         val viewModel = viewModel(repository)

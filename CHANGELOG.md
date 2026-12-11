@@ -26,6 +26,16 @@ puede romper la API.
 - Las funciones `suspend` de la interfaz de un `@Repository` corren en cola por defecto.
   Las que devuelven `Flow` o un subtipo pasan directo.
 
+- `kore init` configura un cliente Ktor con `@HttpClientInstance`. `kore new api` genera una interfaz
+  `@RemoteDS`, su modelo de dominio, el DTO, el mapper y una prueba con `fakeHttpClient`.
+- La muestra Desktop usa clientes HTTP por defecto y con nombre, resultados tipados y cuerpos JSON.
+  El repositorio de Notas encola altas y bajas y permite lecturas concurrentes.
+
+### Eliminado
+
+- El módulo `kore-ktorfit`, la opción `ktorfit()` y las anotaciones `@Api`, `@KtorfitInstance` y
+  `@KtorfitManifest`.
+
 ## [0.8.1] - 2026-12-08
 
 ### Corregido

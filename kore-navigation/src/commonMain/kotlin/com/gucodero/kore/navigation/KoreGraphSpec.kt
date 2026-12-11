@@ -1,5 +1,7 @@
 package com.gucodero.kore.navigation
 
+import com.gucodero.kore.KoreInternalApi
+import com.gucodero.kore.normalizeKoreSpecModule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -84,8 +86,9 @@ public fun koreGraphSpec(
 }
 
 /** Arma el spec de la app y aplica las descripciones de pantalla a ViewModels de cualquier módulo. */
+@OptIn(KoreInternalApi::class)
 public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
-    val modules = moduleSpecs.entries.sortedBy { it.key }.map { Json.parseToJsonElement(it.value).jsonObject }
+    val modules = moduleSpecs.entries.sortedBy { it.key }.map { normalizeKoreSpecModule(it.value) }
     val descriptions = buildMap {
         modules.flatMap { (it["screens"] as? JsonArray).orEmpty() }
             .map { it.jsonObject }
@@ -97,7 +100,7 @@ public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
             }
     }
     return buildJsonObject {
-        put("schemaVersion", 2)
+        put("schemaVersion", 3)
         putJsonArray("modules") {
             modules.forEach { module ->
                 add(buildJsonObject {

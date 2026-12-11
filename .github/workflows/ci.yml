@@ -53,7 +53,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-ktorfit kore-networking kore-compiler kore-test kore-gradle-plugin; do
+          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then

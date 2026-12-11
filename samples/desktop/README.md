@@ -8,8 +8,11 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 ./gradlew :samples:desktop:app:test :samples:desktop:feature:notes:test
 ```
 
-- **`core:network`** registra el `HttpClient`, las dos instancias de Ktorfit y la API de estado.
-- **`feature:notes`** contiene el dominio, los datos y la pantalla de notas, con sus pruebas.
+- **`core:network`** registra dos clientes con `@HttpClientInstance`. `NotesRemoteDS` usa el de
+  defecto, y `StatusRemoteDS` usa el cliente `status` para consultar el estado y reiniciar las notas.
+- **`feature:notes`** convierte el DTO de red a `Note` con `@DtoMapper` y envía el alta como JSON.
+  El repositorio comparte una cola para altas y bajas con `@SharedQueue`; la lectura usa `@Concurrent`
+  para poder consultar la lista mientras una escritura está en curso.
 - **`feature:about`** contiene la pantalla «Acerca de» y su ViewModel, que publica la señal al terminar el reinicio.
 - **`navigation:routes`** declara las rutas, el grafo `NotesGraph` y la clave de su Shell.
 - **`app`** implementa con `@KoreShell` el menú lateral y aporta el motor de `FakeServer` a Koin.
@@ -33,6 +36,12 @@ antes de que termine.
 En «Acerca de», el guard de «Detalles del servidor» comprueba que el servidor responda. Si falla,
 el host vuelve a Notas con la pila limpia. «Marcar como leído» vuelve a «Acerca de» y entrega un
 intent de resultado que muestra la confirmación en esa entrada.
+
+## Probar Notas y Estado
+
+En «Inicio», verifica que carga la lista inicial. Agrega una nota, intenta repetirla con otra capitalización
+y borra una nota. Abre «Acerca de», comprueba el contador del servidor y elige «Reiniciar las notas».
+Vuelve a «Inicio» para comprobar que se restaura la lista inicial. Los dos clientes usan el servidor simulado.
 
 ## Probar el chat
 

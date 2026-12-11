@@ -1,11 +1,13 @@
 package {{.Package}}
 
-import com.gucodero.kore.ktorfit.Api
-import de.jensklingenberg.ktorfit.http.GET
+import com.gucodero.kore.RemoteDS
+import com.gucodero.kore.networking.Get
+import com.gucodero.kore.networking.NetworkOutput
+import {{.FeaturePackage}}.domain.model.{{apiBase .Name}}
 
 // kore:test api
-@Api
+@RemoteDS
 interface {{.Name}} {
-    @GET("items")
-    suspend fun items(): List<{{apiBase .Name}}Dto>
+    @Get("items")
+    suspend fun items(): NetworkOutput<List<{{apiBase .Name}}>>
 }

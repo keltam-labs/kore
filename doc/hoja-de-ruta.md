@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Kore genera el despacho MVI y los registros de Koin para ViewModels, casos de uso, repositorios, fuentes de datos
-y APIs de Ktorfit. Comprueba la forma de las declaraciones al compilar. Descubre los módulos por sus pistas y la
+y fuentes remotas HTTP. Comprueba la forma de las declaraciones al compilar. Descubre los módulos por sus pistas y la
 app los carga con `startKore()`. La [guía](guia.md) recorre estas piezas.
 
 ## 0.8.0. Voz y chat del agente
@@ -16,7 +16,7 @@ Desktop lo integra sobre Notas.
 
 El [plan de la 0.9.0](plan-0.9.0.md) propone resultados tipados con `kore-output`, repositorios
 en cola con `kore-sync` y fuentes de datos remotas generadas sobre Ktor con
-`kore-networking`. La red propia sustituye la integración con Ktorfit.
+`kore-networking`.
 
 ## Comprobación de la estructura
 
@@ -34,7 +34,8 @@ Un comando `kore` que genera la estructura, con código que compila y pasa las c
 | `kore new feature <nombre>` | El módulo Gradle con el plugin de Kore y los paquetes de cada capa; lo agrega a `settings.gradle.kts` y como dependencia de la app |
 | `kore new screen <feature> <Nombre>` | `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, el ViewModel con su `@Action` de inicialización, la pantalla con `Stateful` y su preview, y el test con `kore-test` |
 | `kore new usecase <feature> <Nombre>` | El caso de uso y su test |
-| `kore new repository <feature> <Nombre>` | La interfaz en el dominio, la implementación en datos y, si se pide, su fuente de datos o su `@Api` |
+| `kore new repository <feature> <Nombre>` | La interfaz en el dominio, la implementación en datos y sus pruebas con un repositorio simulado |
+| `kore new api <feature> <Nombre>` | Una interfaz `@RemoteDS`, el modelo de dominio, el DTO, el mapper y la prueba con `fakeHttpClient` |
 
 - **No pisa nada.** Si un archivo ya existe, falla sin escribir; `--dry-run` muestra lo que haría.
 - **Sigue al proyecto.** Toma el paquete base, los alias del catálogo y la ubicación de la app de una configuración

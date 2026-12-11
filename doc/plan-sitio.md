@@ -54,13 +54,13 @@ Al publicar, añadirle un enlace al tutorial ampliado. Las reglas de generación
 |---|---|
 | Guías de presentación | MVI, ViewModel y acciones, Compose, substates, carga, errores y señales. |
 | Guía de pruebas | `runKoreTest`, despacho, estado y efectos, reloj virtual y errores no atrapados. |
-| Guías de arquitectura | Capas, Ktorfit, multimódulo, plugin y migración desde `@KoreModule`. |
+| Guías de arquitectura | Capas, red, multimódulo, plugin y migración desde `@KoreModule`. |
 | Referencia de API | Anotaciones, artefactos, versiones compatibles y límites por plataforma. |
 | Referencia de build | Plugin, opciones de KSP, archivos generados y diagnósticos del procesador. |
 
 La guía de migración explica por separado cómo reemplazar las entradas de las features y cómo pasar de
 `AppKore().koinModules` a `koreModules`. La referencia del plugin cubre `app()`, `compose()`, `testing()`,
-`ktorfit()`, `packageName` y `exclude(…)`, y explica qué argumentos KSP resultan de cada opción.
+`packageName` y `exclude(…)`, y explica qué argumentos KSP resultan de cada opción.
 Las versiones publicadas y los requisitos de GitHub Packages se documentan según el README y el CHANGELOG.
 
 ### Proyectos del tutorial y CI
@@ -70,7 +70,7 @@ para ejecutar `run` y `test` desde el checkout con el wrapper de Kore. Usar un s
 deja el mismo punto de entrada al dividir la app. Los proyectos comparten el catálogo de versiones del repo.
 
 - **Por paso.** Los settings incluyen la raíz de Kore como build compuesto con sustitución explícita de los cinco
-  artefactos (`kore`, `kore-compose`, `kore-compiler`, `kore-test`, `kore-ktorfit`). El plugin se resuelve con
+  artefactos de runtime, Compose, compilador, pruebas y red. El plugin se resuelve con
   `pluginManagement.includeBuild` hacia `kore-gradle-plugin`, igual que en la raíz. Probar que Gradle reutiliza
   ese build incluido al entrar por ambas rutas.
 - **En CI.** Incluir los módulos de los pasos como subproyectos de la raíz de Kore mediante una propiedad optativa
@@ -105,7 +105,7 @@ deja el mismo punto de entrada al dividir la app. Los proyectos comparten el cat
 | `09-tests` | `kore-test`, fakes, efectos y temporizadores. | Cierre de snackbar en tiempo virtual. |
 | `10-capas` | Extraer `@UseCase`, `@Repository`, `@RemoteDS` y `@LocalDS`. | Inyectar dobles de prueba. |
 | `11-inyeccion` | Usar `@Single`, `@Factory` y `@Named`. | Resolución del qualifier y ciclo de vida. |
-| `12-ktorfit` | Habilitar `ktorfit()`, declarar `@Api` y `@KtorfitInstance`. | HTTP simulado y respuesta de error. |
+| Paso 12 | Configurar y registrar la fuente HTTP. | HTTP simulado y respuesta de error. |
 | `13-multimodulo` | Separar app, features y red. Cargar `koreModules` con `app()`. | Koin resuelve todas las capas. |
 
 El paso 01 incluye el mínimo necesario para grabar una inicialización. El paso 02 abre ese ejemplo y explica su
@@ -193,7 +193,7 @@ Cada fase puede entrar en un PR a `main` con sus comprobaciones. La publicación
    Los 13 pasos tienen proyecto, página y entrada en el manifiesto del grabador. Los pasos 03 a 11 pasan del
    borrador y el foco a Compose, substates, recarga y señales, y después extraen las capas y sus registros de Koin.
    El 09 añade una prueba del vencimiento del snackbar en el límite de tres segundos virtuales. El 11 deja la
-   pantalla y los ViewModels con el mismo código que el 12, que cambia la fuente remota a Ktorfit.
+   pantalla y los ViewModels con el mismo código que el 12, que conecta la fuente remota al cliente HTTP.
    Se compilaron los 13 MDX con Satteri y se cotejaron 60 pares intent/acción de los pasos nuevos contra sus
    tests narrativos. `npm run record` ejecutó Gradle y exportó las grabaciones y las muestras KSP de los pasos nuevos.
    Queda verificar el sitio completo con las nuevas grabaciones y medir los tiempos de CI con y sin caché.

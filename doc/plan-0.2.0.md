@@ -30,7 +30,6 @@ Cada anotación de capa dice la capa, y la capa, el ciclo de vida. En las clases
 | `@UseCase` | Dominio | `factory { }` |
 | `@Repository` | Datos | `factory<Interfaz> { Implementación(…) }` |
 | `@RemoteDS`, `@LocalDS` y las propias (`@DataSource`) | Datos | `factory { }` |
-| `@Api`, `@KtorfitInstance` (ya existen) | Datos | `single { }` |
 | `@Single` | Ninguna | `single { }` |
 | `@Factory` | Ninguna | `factory { }` |
 
@@ -68,29 +67,27 @@ fun isoFormatter(): DateFormatter = …  // factory<DateFormatter>(named("iso"))
   supertipo de la clase. Una clase concreta, pública o `internal`, no genérica, con un constructor primario.
 - **Sobre una función de primer nivel**, se registra por el tipo que devuelve, que se declara explícito y no puede ser
   `Unit` ni admitir null. La función es pública o `internal`, no es de extensión ni genérica, y sus parámetros se
-  piden como los de un constructor. Es lo que hace hoy `@KtorfitInstance` para `Ktorfit`, para cualquier tipo.
+  piden como los de un constructor.
   `binds` no aplica: el tipo es el que devuelve. Koin llama a la función desde un bloque sin suspensión y necesita
   una clase para registrar, así que tampoco se aceptan funciones `suspend` ni retornos `Nothing`.
   KSP ofrece el tipo resuelto tanto si se escribió como si se infirió. En esta fase se valida ese tipo y la
-  declaración explícita queda como convención. Para `@Single`, `@Factory` y `@KtorfitInstance`, el nombre de la
+  declaración explícita queda como convención. Para `@Single` y `@Factory`, el nombre de la
   función debe ser único entre las funciones de primer nivel de su paquete, incluidas las de las dependencias.
   Kore llama a la función por su nombre y omite los argumentos con valor por defecto.
 - **`name`** registra con `named("…")`; quien lo pide usa `@Named("…")`. Vacío (por defecto), sin nombre.
 - **Una sola anotación de registro por declaración.** `@Single` y `@Factory` no van con otra de Kore (`@KoreModel`,
-  `@UseCase`, `@Repository`, una de fuente de datos, `@Api`, `@KtorfitInstance`) ni entre sí: esas ya dicen su ciclo
+  `@UseCase`, `@Repository`, una de fuente de datos) ni entre sí: esas ya dicen su ciclo
   de vida. Un repositorio no se hace `single` con `@Single`: su estado va en una clase aparte.
 - **Un tipo con el mismo qualifier se registra una vez por módulo Gradle.** La comprobación abarca todo lo que
-  Kore registra en el módulo: las instancias de Ktorfit con su nombre, las interfaces de `@Api`, las clases,
+  Kore registra en el módulo: las clases,
   `binds` y retornos de `@Single` y `@Factory` con su `name`, las fuentes de datos, las interfaces de repositorio,
   los casos de uso y los ViewModels. La clave usa la clase que identifica Koin, sin argumentos genéricos, y el
-  qualifier, si lo hay. Entre módulos Gradle se comprueban los nombres de las instancias de Ktorfit al compilar
-  la app. Para el resto, Koin detecta el conflicto al arrancar.
+  qualifier, si lo hay. Koin detecta los conflictos generales entre módulos al arrancar.
 - **Sin `createdAtStart`:** se crean la primera vez que alguien los pide, como el resto.
 
 ### `@Named`
 
-`@Named("…")` de Kore va en un parámetro (de un constructor o de una función con `@Single`, `@Factory` o
-`@KtorfitInstance`) y lo pide con `get(named("…"))`. El procesador ya acepta cualquier `@Named` con un `value`, así
+`@Named("…")` de Kore va en un parámetro (de un constructor o de una función con `@Single` o `@Factory`) y lo pide con `get(named("…"))`. El procesador ya acepta cualquier `@Named` con un `value`, así
 que el de Koin Annotations sigue funcionando; el de Kore está para no necesitar esa dependencia.
 
 ### `@UseCase`
@@ -152,7 +149,7 @@ class ProductRepositoryImpl(                                               // da
 ### Las fuentes de datos
 
 `@DataSource` es una meta-anotación: va sobre las anotaciones de cada tipo de fuente, no sobre las clases. Kore trae
-dos, y la app puede declarar las suyas, como los alias de `@Api`:
+dos y la app puede declarar las suyas:
 
 ```kotlin
 @RemoteDS
@@ -200,7 +197,7 @@ Cada fase es una rama y un PR a `main`.
    - Un resolver por anotación (`UseCaseResolver`, `RepositoryResolver`, `DataSourceResolver`, que resuelve también
      las anotaciones propias de otro módulo, y `DefinitionResolver` para `@Single` y `@Factory`, en clases y
      funciones), con cada error `[Kore]` sobre el símbolo que lo causa.
-   - El registro en el módulo de Koin de cada módulo Gradle, ordenado: las instancias de Ktorfit, las `@Api`, los
+   - El registro en el módulo de Koin de cada módulo Gradle, ordenado: los
      `@Single` y `@Factory`, las fuentes de datos, los repositorios, los casos de uso y los ViewModels. Un módulo con
      solo casos de uso, repositorios o `@Single` también necesita su punto de entrada.
    - Tests: la lógica pura de cada regla (los nombres, la búsqueda de `<Base>Result` dentro de los tipos que lo
@@ -208,11 +205,11 @@ Cada fase es una rama y un PR a `main`.
      la implementación y que un `factory` da una instancia nueva cada vez, que un `@Single` da siempre la misma,
      `binds` y `name`) y un test por cada error, incluido el de `@Single` de Koin Annotations con una anotación de Kore.
 3. **Los módulos de prueba y la app de ejemplo.**
-   - `fixtures/` suma un caso de uso, un repositorio con su fuente remota sobre la `@Api` que ya tiene y una anotación
+   - `fixtures/` suma un caso de uso, un repositorio con su fuente remota y una anotación
      de fuente propia declarada en la feature y usada en la app, y los prueba en todos los targets.
    - La app de ejemplo pasa a capas: `NotesRepository` en el dominio, `NotesRepositoryImpl` y `NotesRemoteDS` en
      datos, y un caso de uso con su `<Base>Params` donde haya una regla (agregar una nota que no esté repetida). El
-     ViewModel pide el caso de uso y el repositorio, nunca la fuente ni la `@Api`. El `HttpClient` del `appModule`
+     ViewModel pide el caso de uso y el repositorio, y delega el acceso HTTP a la capa de datos. El `HttpClient` del `appModule`
      escrito a mano pasa a una función `@Single`; el `FakeServer` lo siguen pasando la app y el test, que lo quiere sin
      latencia.
 4. **La documentación y la `v0.2.0`.** Una sección «Las capas» en la [guía](guia.md), las reglas y los errores

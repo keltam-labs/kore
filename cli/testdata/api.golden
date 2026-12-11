@@ -1,65 +1,67 @@
-Creados: 3
+Creados: 4
 Modificados: 1
-=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilApi.kt ===
-package com.ejemplo.notas.features.mi_perfil.data.api
-
-import com.gucodero.kore.ktorfit.Api
-import de.jensklingenberg.ktorfit.http.GET
-
-// kore:test api
-@Api
-interface PerfilApi {
-    @GET("items")
-    suspend fun items(): List<PerfilDto>
-}
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
+import com.gucodero.kore.networking.DtoMapper
+import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class PerfilDto(val text: String)
-=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilApiTest.kt ===
+internal data class PerfilDto(val text: String)
+
+@DtoMapper
+internal fun PerfilDto.toPerfil(): Perfil = Perfil(text)
+=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
-import de.jensklingenberg.ktorfit.Ktorfit
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
+import com.gucodero.kore.RemoteDS
+import com.gucodero.kore.networking.Get
+import com.gucodero.kore.networking.NetworkOutput
+import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
+
+// kore:test api
+@RemoteDS
+interface PerfilRemoteDS {
+    @Get("items")
+    suspend fun items(): NetworkOutput<List<Perfil>>
+}
+=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDSTest.kt ===
+package com.ejemplo.notas.features.mi_perfil.data.api
+
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.test.fakeHttpClient
+import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
+import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PerfilApiTest {
+class PerfilRemoteDSTest {
     @Test
-    fun `Dada una respuesta JSON cuando se consulta entonces se decodifica`() = runTest {
-        val client = HttpClient(MockEngine) {
-            engine {
-                addHandler { request ->
-                    assertEquals("/items", request.url.encodedPath)
-                    respond(
-                        content = """[{"text":"Comprar pan"}]""",
-                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                    )
-                }
-            }
-            install(ContentNegotiation) { json() }
+    fun givenJsonResponse_whenReadingItems_thenMapsDtosToDomain() = runTest {
+        val client = fakeHttpClient { request ->
+            assertEquals("/items", request.url.encodedPath)
+            respond(
+                content = """[{"text":"Comprar pan"}]""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
         }
         try {
-            val api = Ktorfit.Builder().baseUrl("https://example.com/").httpClient(client).build().createPerfilApi()
-
-            val items = api.items()
-
-            assertEquals(listOf(PerfilDto("Comprar pan")), items)
+            val remote = PerfilRemoteDSImpl(client, null)
+            assertEquals(Output.Success(listOf(Perfil("Comprar pan"))), remote.items())
         } finally {
             client.close()
         }
     }
 }
+=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/model/Perfil.kt ===
+package com.ejemplo.notas.features.mi_perfil.domain.model
+
+data class Perfil(val text: String)
 === features/mi-perfil/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -73,8 +75,9 @@ plugins {
 }
 
 kore {
-    ktorfit()
-    // kore:ktorfit
+    networking()
+    testing()
+    // kore:networking
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -109,16 +112,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":features:mi-perfil:domain"))
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.kotlinx.serialization.json)
-            implementation(libs.ktor.serialization.kotlinx.json)
             // kore:dependencies
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":features:mi-perfil:fixture"))
-            implementation(libs.ktor.client.mock)
             // kore:test-dependencies
         }
     }

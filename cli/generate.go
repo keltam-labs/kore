@@ -106,25 +106,17 @@ func initProject(o options, cwd string) (generator, error) {
 	if err := g.cfg.validate(); err != nil {
 		return g, err
 	}
-	if err := requireNavigationVersion(g.cfg.KoreVersion); err != nil {
+	if err := requireGenerationVersion(g.cfg.KoreVersion); err != nil {
 		return g, err
 	}
-	receiveLinks := supportsDeepLinks(g.cfg.KoreVersion)
-	if o.has("web-base-path") && !receiveLinks {
-		return g, errors.New("--web-base-path requiere Kore 0.7.0 o posterior")
+	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
+	if o.has("link-domains") {
+		g.cfg.DeepLinks.Domains = strings.Split(o.flags["link-domains"], ",")
 	}
-	if receiveLinks {
-		g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
-		if o.has("link-domains") {
-			g.cfg.DeepLinks.Domains = strings.Split(o.flags["link-domains"], ",")
-		}
-		if err := g.cfg.DeepLinks.validate(); err != nil {
-			return g, err
-		}
-		g.cfg.setDeepLinkDefaults()
-	} else if o.has("link-scheme") || o.has("link-domains") {
-		return g, errors.New("--link-scheme y --link-domains requieren Kore 0.7.0 o posterior")
+	if err := g.cfg.DeepLinks.validate(); err != nil {
+		return g, err
 	}
+	g.cfg.setDeepLinkDefaults()
 	data, err := json.MarshalIndent(g.cfg, "", "  ")
 	if err != nil {
 		return g, err
@@ -133,10 +125,8 @@ func initProject(o options, cwd string) (generator, error) {
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
 	m.MCPHost = supportsMCPHost(m.KoreVersion)
-	m.ReceiveLinks = receiveLinks
-	if receiveLinks {
-		g.render(app+"/iosApp/Info.plist", "ios-plist", m)
-	}
+	m.ReceiveLinks = true
+	g.render(app+"/iosApp/Info.plist", "ios-plist", m)
 	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
 	if !m.MavenLocal {
 		g.render(".github/workflows/ci.yml", "ci", m)
@@ -168,7 +158,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
 	if m.Web {
-		if receiveLinks {
+		if m.ReceiveLinks {
 			m.WebBasePath = *g.cfg.Web.BasePath
 		}
 		g.render(app+"/webpack.config.d/history-api-fallback.js", "history-api-fallback", m)
@@ -535,6 +525,15 @@ func (g *generator) repository(m model) {
 	g.test(m, m.Name+"RepositoryImpl", "repository-test")
 }
 
+var legacyKtorfit = regexp.MustCompile(`(?m)//[ \t]*kore:ktorfit\b|\bktorfit[ \t]*\([ \t]*\)`)
+
+func requireGenerationVersion(version string) error {
+	if version == "0.0.0-local" || (!strings.HasPrefix(version, "0.0.0-") && supportsKoreMinor(version, "9", false)) {
+		return nil
+	}
+	return fmt.Errorf("la CLI 0.9.0 requiere Kore 0.9.0 o posterior para generar este código. Usa la CLI 0.8.x con Kore %s", version)
+}
+
 func (g *generator) api(m model) {
 	dir := "features/" + m.Feature + "/data"
 	build := dir + "/build.gradle.kts"
@@ -543,16 +542,27 @@ func (g *generator) api(m model) {
 		g.err = fmt.Errorf("no se pudo leer %s: %w", build, err)
 		return
 	}
-	if !regexp.MustCompile(`(?m)(?:^[ \t]*|\{[ \t]*)ktorfit\(\)[ \t]*(?:$|[};]|//)`).Match(data) {
-		g.insert(build, "// kore:ktorfit", "ktorfit()")
+	if legacyKtorfit.Match(data) {
+		g.err = fmt.Errorf("%s usa Ktorfit. Migra el módulo a networking() antes de ejecutar kore new api", build)
+		return
+	}
+	if err := requireGenerationVersion(g.cfg.KoreVersion); err != nil {
+		g.err = err
+		return
+	}
+	for _, option := range []string{"networking", "testing"} {
+		call := option + "()"
+		pattern := `(?m)(?:^[ \t]*|\{[ \t]*)` + regexp.QuoteMeta(call) + `[ \t]*(?:$|[};]|//)`
+		if !regexp.MustCompile(pattern).Match(data) {
+			g.insert(build, "// kore:networking", call)
+		}
 	}
 	g.insert(build, "// kore:plugins", "alias(libs.plugins.kotlin.serialization)")
-	g.insert(build, "// kore:dependencies", `implementation(libs.ktor.client.content.negotiation)
-implementation(libs.kotlinx.serialization.json)
-implementation(libs.ktor.serialization.kotlinx.json)`)
-	g.insertInBlock(build, "// kore:test-dependencies", "implementation(libs.ktor.client.mock)", dataTestDependencies)
+	domain := g.model(m.Feature, "domain", m.Name)
+	domain.Package += ".model"
+	g.kotlin("features/"+m.Feature+"/domain", "commonMain", m.Name, "api-model", domain)
 	m.Package += ".api"
 	g.kotlin(dir, "commonMain", m.Name+"Dto", "dto", m)
-	m.Name += "Api"
+	m.Name += "RemoteDS"
 	g.component(m, "api")
 }

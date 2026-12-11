@@ -13,4 +13,6 @@ public annotation class HttpClientManifest(
     val required: Array<String> = [],
     /** Los nombres calificados de las interfaces que piden cada cliente. */
     val requiredBy: Array<String> = [],
+    /** Los módulos de origen de las interfaces en [requiredBy]. */
+    val requiredIn: Array<String> = [],
 )

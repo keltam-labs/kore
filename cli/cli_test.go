@@ -145,7 +145,6 @@ func TestInitGolden(t *testing.T) {
 		{"init-no-shell", []string{"--package", "com.ejemplo.notas", "--no-shell"}},
 		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
 		{"init-web-subruta", []string{"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/"}},
-		{"init-web-legacy", []string{"--package", "com.ejemplo.notas", "--web", "--kore-version", "0.6.3"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -164,6 +163,32 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
+func TestInitRejectsOlderKoreBeforeWriting(t *testing.T) {
+	for _, version := range []string{"0.5.12", "0.6.0-rc1", "0.6.3", "0.8.1", "0.9.0-rc1"} {
+		root := tempProject(t)
+		failCommand(t, root, "Usa la CLI 0.8.x", "init", "Notas", "--package", "com.ejemplo.notas",
+			"--dir", ".", "--web", "--kore-version", version)
+		if paths := pathsIn(t, root); len(paths) != 0 {
+			t.Fatalf("init escribe archivos con Kore %s: %v", version, paths)
+		}
+	}
+}
+
+func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {
+	for _, marker := range []string{"// kore:ktorfit", "ktorfit()"} {
+		root := tempProject(t)
+		initForTest(t, root)
+		const build = "features/notes/data/build.gradle.kts"
+		original := string(read(t, root, build)) + "\n" + marker + "\n"
+		put(t, root, build, original)
+		paths := pathsIn(t, root)
+		failCommand(t, root, "usa Ktorfit", "new", "api", "notes", "Catalogo")
+		if !slices.Equal(paths, pathsIn(t, root)) || string(read(t, root, build)) != original {
+			t.Fatal("new api cambia el módulo que usa Ktorfit")
+		}
+	}
+}
+
 func TestInitWebBasePath(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -173,7 +198,6 @@ func TestInitWebBasePath(t *testing.T) {
 	}{
 		{"default", nil, "/", `<base href="/">`},
 		{"subruta", []string{"--web-base-path", "/mi-app/"}, "/mi-app/", `<base href="/mi-app/">`},
-		{"legacy", []string{"--kore-version", "0.6.3"}, "/", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -197,8 +221,6 @@ func TestInitWebBasePath(t *testing.T) {
 			}
 		})
 	}
-	failCommand(t, tempProject(t), "--web-base-path requiere Kore 0.7.0 o posterior", "init", "Notas",
-		"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/", "--kore-version", "0.6.3")
 	for _, invalid := range []string{"mi-app/", "/mi-app", "//otro.example/"} {
 		failCommand(t, tempProject(t), "web.basePath", "init", "Notas", "--package", "com.ejemplo.notas",
 			"--web", "--web-base-path", invalid)
@@ -236,49 +258,19 @@ func TestInitDeepLinks(t *testing.T) {
 	}
 }
 
-func TestDeepLinkVersionCompatibility(t *testing.T) {
+func TestDeepLinkGenerationByVersion(t *testing.T) {
 	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
-	for _, tc := range []struct {
-		version string
-		want    bool
-	}{
-		{"0.6.99+build", false},
-		{"0.06.1", false},
-		{"0.7.0-rc1", true},
-		{"0.7.0-rc1+build", true},
-		{"0.7.0-SNAPSHOT", true},
-		{"0.7.0+build", true},
-		{"0.7.1-rc1", true},
-		{"0.10.0", true},
-		{"1.0.0", true},
-		{"0.0.0-local", true},
-	} {
-		t.Run(tc.version, func(t *testing.T) {
+	for _, version := range []string{"0.9.0+build", "0.9.1-rc1", "0.10.0", "1.0.0", "0.0.0-local"} {
+		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
-			initForTest(t, root, "--kore-version", tc.version)
+			initForTest(t, root, "--kore-version", version)
 			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
-			if got := bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)); got != tc.want {
-				t.Fatalf("deepLink inicial = %t, se esperaba %t", got, tc.want)
+			if !bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)) {
+				t.Fatal("falta deepLink en NotesScreen")
 			}
 			var cfg config
 			if err := json.Unmarshal(read(t, root, "kore.json"), &cfg); err != nil {
 				t.Fatal(err)
-			}
-			if !tc.want {
-				if cfg.DeepLinks != nil {
-					t.Fatal("init agregó deepLinks en una versión incompatible")
-				}
-				failCommand(t, tempProject(t), "requieren Kore 0.7.0 o posterior", "init", "Notas",
-					"--package", "com.ejemplo.notas", "--kore-version", tc.version, "--link-scheme", "notas")
-				failCommand(t, root, "--route-args requiere Kore 0.7.0 o posterior", "new", "screen",
-					"notes", "NoteDetail", "--route-args", "id")
-				failCommand(t, root, "--deep-link requiere Kore 0.7.0 o posterior", "new", "screen",
-					"notes", "NoteDetail", "--deep-link", "notes/{id}")
-				invoke(t, root, "new", "screen", "notes", "NoteDetail")
-				if bytes.Contains(read(t, root, screenDir+"notedetail/NoteDetailScreen.kt"), []byte("deepLink")) {
-					t.Fatal("new screen agregó deepLink en una versión incompatible")
-				}
-				return
 			}
 			if cfg.DeepLinks == nil || cfg.DeepLinks.Scheme != "com.ejemplo.notas" {
 				t.Fatalf("esquema predeterminado incorrecto: %+v", cfg.DeepLinks)
@@ -289,6 +281,70 @@ func TestDeepLinkVersionCompatibility(t *testing.T) {
 				t.Fatal("falta el patrón parametrizado de NoteDetail")
 			}
 		})
+	}
+
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.6.99+build"}`)
+	failCommand(t, root, "--route-args requiere Kore 0.7.0 o posterior", "new", "screen",
+		"notes", "NoteDetail", "--route-args", "id")
+	failCommand(t, root, "--deep-link requiere Kore 0.7.0 o posterior", "new", "screen",
+		"notes", "NoteDetail", "--deep-link", "notes/{id}")
+	invoke(t, root, "new", "screen", "notes", "NoteDetail")
+	if bytes.Contains(read(t, root, screenDir+"notedetail/NoteDetailScreen.kt"), []byte("deepLink")) {
+		t.Fatal("new screen agregó deepLink en una versión incompatible")
+	}
+}
+
+func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "api", "notes", "Catalogo")
+	invoke(t, root, "new", "api", "notes", "Precios")
+	build := read(t, root, "features/notes/data/build.gradle.kts")
+	for _, call := range []string{"networking()", "testing()"} {
+		if bytes.Count(build, []byte(call)) != 1 {
+			t.Fatalf("se esperaba una sola llamada a %s en data", call)
+		}
+	}
+	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSTest.kt"
+	original := read(t, root, test)
+	if err := os.Remove(filepath.Join(root, test)); err != nil {
+		t.Fatal(err)
+	}
+	invoke(t, root, "new", "test", "notes", "CatalogoRemoteDS")
+	if !bytes.Equal(original, read(t, root, test)) {
+		t.Fatal("la prueba regenerada difiere de la original")
+	}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		if !strings.HasSuffix(path, ".kt") && !strings.HasSuffix(path, ".kts") && !strings.HasSuffix(path, ".toml") {
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		if err == nil && bytes.Contains(bytes.ToLower(content), []byte("ktorfit")) {
+			t.Errorf("%s contiene una referencia a Ktorfit", path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	const build = "features/notes/data/build.gradle.kts"
+	const dependency = `implementation(project(":features:notes:fixture"))`
+	original := string(read(t, root, build))
+	put(t, root, build, strings.Replace(original, dependency, dependency+"\n            implementation(libs.ktor.client.mock)", 1))
+	invoke(t, root, "new", "repository", "notes", "Precios")
+	if count := strings.Count(string(read(t, root, build)), dependency); count != 1 {
+		t.Fatalf("la dependencia de fixture aparece %d veces", count)
 	}
 }
 
@@ -571,12 +627,12 @@ func TestInvalidArguments(t *testing.T) {
 	}
 }
 
-func TestAPIReusesKtorfitAndFixture(t *testing.T) {
+func TestAPIReusesNetworkingAndFixture(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	invoke(t, root, "new", "api", "notes", "Catalogo")
 	next := invoke(t, root, "new", "api", "notes", "Usuarios")
-	if len(next.Modified) != 0 || len(next.Created) != 3 {
+	if len(next.Modified) != 0 || len(next.Created) != 4 {
 		t.Fatalf("la segunda API reconfiguró el módulo: %v", next)
 	}
 	invoke(t, root, "new", "feature", "perfil")
@@ -665,23 +721,13 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 }
 
 func TestInitMCPHostVersion(t *testing.T) {
-	for version, want := range map[string]bool{
-		"0.5.0": false, "0.6.1": false, "0.7.0": true, "0.0.0-local": true, "0.10.0": true, "1.0.0": true,
-	} {
+	for _, version := range []string{"0.0.0-local", "0.9.0", "0.10.0", "1.0.0"} {
 		t.Run(version, func(t *testing.T) {
-			if got := supportsMCPHost(version); got != want {
-				t.Fatalf("MCPHost = %t, se esperaba %t", got, want)
-			}
 			root := tempProject(t)
-			if version == "0.5.0" {
-				failCommand(t, root, "requiere 0.6.0 o posterior", "init", "Notas",
-					"--package", "com.ejemplo.notas", "--kore-version", version)
-				return
-			}
 			initForTest(t, root, "--kore-version", version)
 			script := read(t, root, "apps/main/androidApp/build.gradle.kts")
-			if got := bytes.Contains(script, []byte("androidHost(")); got != want {
-				t.Fatalf("androidHost generado = %t, se esperaba %t", got, want)
+			if !bytes.Contains(script, []byte("androidHost(")) {
+				t.Fatal("falta el registro androidHost")
 			}
 		})
 	}
@@ -689,13 +735,6 @@ func TestInitMCPHostVersion(t *testing.T) {
 
 func TestNavigationRequiresCompatibleKore(t *testing.T) {
 	root := tempProject(t)
-	for _, version := range []string{"0.5.12", "0.6.0-rc1"} {
-		failCommand(t, root, "requiere 0.6.0 o posterior", "init", "Notas",
-			"--package", "com.ejemplo.notas", "--kore-version", version)
-		if len(pathsIn(t, root)) != 0 {
-			t.Fatal("init escribió con una versión incompatible")
-		}
-	}
 	initForTest(t, root)
 	config := string(read(t, root, "kore.json"))
 	put(t, root, "kore.json", strings.Replace(config, version, "0.5.12", 1))

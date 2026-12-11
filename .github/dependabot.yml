@@ -37,8 +37,6 @@ updates:
           - "com.android*"
           - "gradle-wrapper"
           - "org.gradle.toolchains.foojay-resolver*"
-      # Ktorfit y el Ktor de los fixtures (la versión que trae ktorfit-lib) se suben juntos.
-      ktorfit:
+      ktor:
         patterns:
-          - "de.jensklingenberg.ktorfit*"
           - "io.ktor*"

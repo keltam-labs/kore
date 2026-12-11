@@ -29,11 +29,9 @@ internal data class ResolvedDtoMapper(
 
 internal object DtoMapperResolver {
     fun resolve(resolver: Resolver, logger: TrackingLogger): List<ResolvedDtoMapper> {
-        val mappers = resolver.getSymbolsWithAnnotation(KoreNames.DTO_MAPPER, inDepth = true)
+        return resolver.getSymbolsWithAnnotation(KoreNames.DTO_MAPPER, inDepth = true)
             .filterIsInstance<KSFunctionDeclaration>().filter { it.containingFile != null }.toList()
             .preferActualDeclarations().mapNotNull { resolve(it, logger) }
-        reportDuplicateResults(mappers, logger)
-        return mappers
     }
 
     private fun resolve(function: KSFunctionDeclaration, logger: TrackingLogger): ResolvedDtoMapper? {
@@ -59,13 +57,6 @@ internal object DtoMapperResolver {
             return null
         }
         return ResolvedDtoMapper(function, receiver, result)
-    }
-
-    private fun reportDuplicateResults(mappers: List<ResolvedDtoMapper>, logger: TrackingLogger) {
-        mappers.groupBy { it.result }.filterValues { it.size > 1 }.forEach { (type, matches) ->
-            val candidates = matches.joinToString { it.signature }
-            matches.forEach { logger.error("@DtoMapper ambiguo para el retorno $type: $candidates", it.declaration) }
-        }
     }
 }
 

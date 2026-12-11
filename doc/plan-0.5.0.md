@@ -61,7 +61,7 @@ El plugin infiere la feature y la capa de `:features:<f>:{domain,data,ui,fixture
 
 | Origen | Dependencias de proyecto permitidas | Restricciones |
 |---|---|---|
-| `domain` | Solo el `domain` de otras features | Excluye `core`, Compose, Ktor, Ktorfit y lifecycle. |
+| `domain` | Solo el `domain` de otras features | Excluye `core`, Compose, Ktor y lifecycle. |
 | `data` | `domain` propio y de otras features, y `core` | Queda fuera el `data` y el `ui` de otras features. |
 | `ui` | `domain` propio y de otras features, `navigation` y `core` | Queda fuera el `data` y el `ui` de otras features. |
 | `app` | Todas las capas | Las dependencias hacia `fixture` se reservan para configuraciones de test. |
@@ -82,7 +82,7 @@ en los targets y las versiones del proyecto (D3).
 | Capa | Configuración del plugin |
 |---|---|
 | `domain` | `kore-annotations` y, si el código generado lo requiere, `koin-core`. Sin Compose ni runtime MVI. |
-| `data` | `kore`, con `kore-ktorfit` opcional. |
+| `data` | `kore`, con soporte de red opcional. |
 | `ui` | `kore` y `kore-compose`. |
 | `app` | `app()` y Compose. |
 
@@ -123,7 +123,7 @@ son ilustrativos hasta que se cierre el esquema.
 Cada módulo describe los ViewModels por nombre calificado, su descripción, los campos del `UiState`,
 los intents con sus campos y tipos, la acción que atiende cada intent con su descripción, los efectos
 y los substates. También describe los casos de uso con sus `Params` y `Result`, los repositorios, las
-fuentes y las APIs de Ktorfit con método, ruta y tipos cuando KSP pueda leerlos.
+fuentes y los contratos HTTP con método, ruta y tipos cuando KSP pueda leerlos.
 
 La app reúne los specs de todos los módulos descubiertos por el mismo camino que `koreModules`, incluidos
 los indirectos que llegan por ese mecanismo. El valor Kotlin generado, por ejemplo `koreSpec`, sirve para
@@ -204,7 +204,7 @@ misma versión.
 | `kore new usecase` | `--dry-run`, `--json` | Un caso de uso. |
 | `kore new repository` | `--dry-run`, `--json` | Un repositorio. |
 | `kore new datasource` | `--dry-run`, `--json` | Una fuente de datos. |
-| `kore new api` | `--dry-run`, `--json` | Una API de Ktorfit. |
+| `kore new api` | `--dry-run`, `--json` | Un contrato HTTP. |
 | `kore new test` | `--dry-run`, `--json` | Un test. |
 
 `--dry-run` muestra qué se escribiría sin modificar el proyecto. `--json` devuelve las rutas creadas,

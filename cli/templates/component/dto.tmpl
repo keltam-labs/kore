@@ -1,6 +1,11 @@
 package {{.Package}}
 
+import com.gucodero.kore.networking.DtoMapper
+import {{.FeaturePackage}}.domain.model.{{.Name}}
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class {{.Name}}Dto(val text: String)
+internal data class {{.Name}}Dto(val text: String)
+
+@DtoMapper
+internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(text)
