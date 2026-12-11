@@ -1111,7 +1111,7 @@ class KorePluginTest {
         assertContains(domain.output, "kore.app=false")
 
         val data = runner(fixture, ":features:notes:data:diagnose").build()
-        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore-output")},${coordinate("kore")}")
+        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
 
         val ui = runner(fixture, ":features:notes:ui:diagnose").build()
@@ -1139,6 +1139,10 @@ class KorePluginTest {
         val navigationRuntime = navigation.output.lineSequence().single { it.startsWith("runtime=") }
         assertFalse(coordinate("kore") in navigationRuntime)
         assertFalse(coordinate("kore-output") in navigationRuntime)
+        for (result in listOf(domain, ui, app, navigation)) {
+            val runtime = result.output.lineSequence().single { it.startsWith("runtime=") }
+            assertFalse(coordinate("kore-sync") in runtime, runtime)
+        }
 
         val core = runner(fixture, ":core:http:diagnose").build()
         assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore-output")},${coordinate("kore")}")
@@ -1333,6 +1337,7 @@ class KorePluginTest {
                             substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
                             substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
                             substitute(module("com.gucodero.kore:kore-output")).using(project(":kore-output"))
+                            substitute(module("com.gucodero.kore:kore-sync")).using(project(":kore-sync"))
                             substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
                             substitute(module("com.gucodero.kore:kore-navigation")).using(project(":kore-navigation"))
                             substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))

@@ -10,6 +10,7 @@ puede romper la API.
 
 - `kore-output` ofrece resultados tipados con `Output<T, E>` y sus extensiones. El plugin lo instala en todas las
   capas salvo Navigation.
+- `kore-sync` ofrece colas por clave para el código generado y registra una instancia en Koin.
 
 ## [0.8.1] - 2026-12-08
 

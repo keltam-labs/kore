@@ -27,6 +27,7 @@ include(
     ":kore",
     ":kore-annotations",
     ":kore-output",
+    ":kore-sync",
     ":kore-compose",
     ":kore-navigation",
     ":kore-driver",

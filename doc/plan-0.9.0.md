@@ -11,7 +11,7 @@ Propuesto
 | Fase | Estado |
 |---|---|
 | 1. Resultado tipado | Hecha |
-| 2. Colas por clave | Propuesta |
+| 2. Colas por clave | Hecha |
 | 3. Repositorios en cola | Propuesta |
 | 4. Base de red | Propuesta |
 | 5. Fuentes de datos remotas | Propuesta |
@@ -50,7 +50,9 @@ su propio resultado y cada implementación gestiona su caché.
 
 La espera es cancelable. La cola libera el cerrojo al salir del bloque y propaga las excepciones.
 El cerrojo es no reentrante. El módulo Koin de `kore-sync` registra las colas en un `single`.
-La cola es interna y solo la usa el código generado.
+La cola es pública con `@KoreInternalApi` para que el código generado pueda usarla desde
+Data. Las claves requieren igualdad estructural y cada entrada se elimina cuando termina
+la última llamada activa o en espera.
 
 ### Repositorios en cola (B3)
 
@@ -259,9 +261,12 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
 
 - **Entregable.** Cola por clave y módulo Koin de `kore-sync`.
 - **Archivos.** `kore-sync/`, `settings.gradle.kts` y `kore-gradle-plugin/`.
-- **Verificación.** Pruebas de orden de llegada, cancelación en espera y claves compartidas.
+- **Verificación.** Pruebas del orden de solicitud de turno por clave, cancelación en espera y claves compartidas.
   Comprobar el paralelismo entre claves, la liberación del cerrojo al lanzar una excepción
-  y una sola instancia de las colas al cargar el módulo.
+  y una sola instancia de las colas al cargar el módulo. Con Gradle TestKit, comprobar
+  que el plugin agrega `kore-sync` a Data y que las demás capas no lo reciben.
+  En CI, compilar y ejecutar un consumidor de los artefactos publicados en Maven Local
+  que carga `koreSyncModule` y verifica que Koin devuelve la misma instancia de `CallQueues` en dos consultas.
 
 ### 3. Repositorios en cola
 

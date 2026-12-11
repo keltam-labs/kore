@@ -43,6 +43,7 @@ La documentación:
 | `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
 | `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.gucodero.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
+| `com.gucodero.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
 | `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
 | `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
 | `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
@@ -165,7 +166,7 @@ kore {
 ```
 
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
-También agrega `kore-output` en todas las capas salvo Navigation.
+También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` en Data.
 El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
 Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
 `packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
