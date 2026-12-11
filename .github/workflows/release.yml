@@ -117,6 +117,18 @@ jobs:
             21
       # v5 y no v6: ver el comentario de setup-gradle en ci.yml.
       - uses: gradle/actions/setup-gradle@v5
+      # En un repo privado, los runners del plan Free tienen menos memoria (Ubuntu: 2 núcleos y 7 GB). Los jvmargs
+      # del repo (4 GB para Gradle y 3 GB para el daemon de Kotlin) no caben y el runner mata el build. Las
+      # propiedades del usuario de Gradle tienen precedencia sobre las del proyecto y también llegan a los consumidores.
+      - name: Ajustar la memoria de Gradle al runner
+        run: |
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+            echo 'kotlin.daemon.jvmargs=-Xmx2g'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
       # La misma caché de ~/.konan que el job build-macos de ci.yml, con la misma clave: el run del tag restaura la
       # que guardó main y no vuelve a bajar Kotlin/Native. Si la clave cambia en un lado, cambia en el otro. Solo
       # lee: una caché guardada desde un tag solo la ve ese tag, así que guardarla no le sirve a nadie.
