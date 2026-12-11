@@ -13,8 +13,8 @@ npm install
 npm run dev
 ```
 
-Abre <http://localhost:4321/kore/>. La [muestra](http://localhost:4321/kore/muestra/) es un borrador que puedes abrir
-en desarrollo. El build de producción la excluye.
+Abre <http://localhost:4321/kore/>. La [muestra](http://localhost:4321/kore/muestra/) presenta el contrato y el
+ViewModel de un contador.
 
 | Comando | Qué hace |
 |---|---|
@@ -22,13 +22,19 @@ en desarrollo. El build de producción la excluye.
 | `npm run build` | Escribe `dist/` y valida enlaces internos y anclas. |
 | `npm run record [paso]` | Ejecuta pruebas JVM y actualiza las grabaciones y coteja los despachos KSP. |
 | `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
-| `npm run diagnostics` | Regenera el catálogo a partir de la sección «Errores» de [doc/procesador.md](../doc/procesador.md). |
+| `npm run diagnostics` | Regenera el catálogo desde [doc/procesador.md](../doc/procesador.md). |
 | `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de la documentación. |
-| `npm test` | Construye el sitio y prueba la búsqueda del catálogo y los índices `llms.txt` y `llms-full.txt`. |
+| `npm test` | Construye el sitio y prueba la búsqueda del catálogo y las salidas Markdown para agentes. |
 | `npm run preview` | Sirve el build de producción en local, bajo `/kore/`. |
 
 Versiona `package-lock.json` al generarlo o actualizar dependencias. Con el lockfile presente, usa `npm ci`
 para reproducir la instalación de CI.
+
+## Markdown para agentes
+
+`npm run build` genera `llms.txt` con el índice y `llms-full.txt` con el contenido completo. Cada página de
+documentación tiene un `index.md` junto a su `index.html`. Por ejemplo, `/kore/guias/red/index.md`. Cada página
+anuncia ese archivo con `rel="alternate"` y `type="text/markdown"`.
 
 ## Cómo está organizado
 
@@ -40,7 +46,7 @@ para reproducir la instalación de CI.
   corre `npm run diagnostics` y versiona el JSON junto con el documento.
 - `src/styles/theme.css` y `src/assets/` contienen el tema y las variantes del isotipo.
 - `src/data/tutorial-steps.mjs` fija el orden de los 13 pasos.
-- `tutorial/<paso>/` contiene cada proyecto Gradle. La muestra usa el paso 02.
+- `tutorial/<paso>/` contiene cada proyecto Gradle.
 - [src/components/README.md](src/components/README.md) describe los componentes del tutorial.
 
 ## Agregar una página

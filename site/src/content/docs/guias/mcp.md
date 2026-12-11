@@ -28,8 +28,7 @@ el cliente MCP también puede consultar la pantalla activa, despachar intents y 
    ```
 
 3. Abre una sesión del cliente MCP y llama a `kore_apps`. Cuando aparezca tu app, llama a
-   `kore_screen`. Si la CLI arranca después de la app, el puente reintenta con una espera de
-   250 ms que se duplica hasta 8 s.
+   `kore_screen`. Si abres la CLI después de la app, el puente vuelve a intentar conectarse automáticamente.
 
 `startKore()` arranca el puente en los targets habilitados: Android, Desktop (JVM) y Web (JS y Wasm).
 En iOS no hay puente: las herramientas de proyecto funcionan igual y la app se prueba desde otra
@@ -46,11 +45,12 @@ dependencias. Así puedes ejecutar `build` o `assemble` para desarrollo. Una tar
 como `releaseAll` tampoco ejecuta las acciones de distribución. El driver puede quedar en las
 compilaciones comunes mientras la propiedad esté activa.
 Usa `-Pkore.mcp=false` para empaquetar. En Web, abre el servidor de desarrollo desde `localhost`
-o `127.0.0.1` para que el navegador habilite Web Crypto, y permite `ws://127.0.0.1:<puerto>` en `connect-src` si configuraste una política CSP.
+o `127.0.0.1` para que el navegador habilite Web Crypto. Si configuraste una política CSP, permite
+`ws://127.0.0.1:<puerto>` en `connect-src`.
 
-En Android el puente usa el motor CIO de Ktor e intenta primero `127.0.0.1:<puerto>`. Al arrancar y cada 5 s, `kore mcp`
-consulta `adb devices` y aplica `adb reverse tcp:<puerto> tcp:<puerto>` a cada dispositivo nuevo
-o reconectado que esté listo. Busca `adb` en `PATH`, luego en `ANDROID_HOME`,
+En Android el puente intenta conectarse primero a `127.0.0.1:<puerto>`.
+`kore mcp` configura `adb reverse tcp:<puerto> tcp:<puerto>` para cada dispositivo nuevo o reconectado
+que esté listo. Busca `adb` en `PATH`, luego en `ANDROID_HOME`,
 `ANDROID_SDK_ROOT` y el `sdk.dir` de `local.properties` si contiene una ruta absoluta.
 La CLI ignora las rutas relativas de `sdk.dir` con un aviso por stderr. El servidor MCP sigue
 disponible si falta `adb`. Para conectar un dispositivo físico, activa la depuración
@@ -63,27 +63,94 @@ Solo en el emulador, si falla la apertura del WebSocket por loopback, el puente 
 
 ## Herramientas
 
-| Herramienta | Argumentos y operación |
-|---|---|
-| `kore_apps` | Lista sesiones con `id`, `name`, `platform` y `version`. |
-| `kore_screen` | Devuelve `app`, las pantallas activas, su estado disponible y los intents por host. |
-| `kore_dispatch` | Recibe `app`, `type`, `json`, `screen` y, opcionalmente, `host`. Toma `app` y `screen` de `kore_screen`. |
-| `kore_navigate` | Recibe `app`, `type` y `json`. Abre un destino por su nombre serial y pasa por los guards. |
-| `kore_back` | Recibe `app` y retrocede en el `host` indicado o en el principal. |
-| `kore_history` | Consulta el historial reciente visible a través del driver. |
-| `kore_spec` | Lee el spec de la app o el del proyecto. Para recargar el spec del proyecto, usa `refresh: true` con la app apagada. También existe el recurso `kore://spec`. |
-| `kore_find` | Busca `query` en el índice del proyecto. Acepta `refresh: true`. |
-| `kore_explain` | Lee la entrada del índice con el `id` indicado. |
+Los argumentos se pasan como un objeto JSON. Los campos entre paréntesis son opcionales.
+`app`, `host`, `screen`, `type`, `query` e `id` son cadenas, `json` es un objeto y `refresh` es booleano.
 
-Con una sola app, puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`.
-Las mutaciones siempre requieren el ID de sesión. Si la app se reconecta, vuelve a consultar
-`kore_screen` para obtener el nuevo ID. Para escoger la sesión del spec, usa la herramienta
-`kore_spec`. El recurso `kore://spec` siempre lee el spec del proyecto, igual que `kore docs`.
+| Herramienta | Entrada | Salida JSON |
+|---|---|---|
+| `kore_apps` | `{}` | Lista de sesiones. `id`, `name`, `platform` y `version` son cadenas. |
+| `kore_screen` | (`app`) | Objeto con `app` (cadena) y `screens` (lista de pantallas). |
+| `kore_dispatch` | `app`, `type`, `json`, `screen`, (`host`) | Objeto con el estado, los efectos y la navegación. |
+| `kore_navigate` | `app`, `type`, `json` | Objeto de navegación al destino con nombre serial `type`. |
+| `kore_back` | `app`, (`host`) | Objeto de navegación. Sin `host`, retrocede en el host principal. |
+| `kore_history` | (`app`) | Lista de eventos de navegación. |
+| `kore_spec` | (`app`, `refresh`) | Objeto del spec con `schemaVersion` (entero) y `modules` (lista de objetos). |
+| `kore_find` | `query`, (`refresh`) | Lista de entradas del índice que coinciden en ID, título o texto. |
+| `kore_explain` | `id` | Objeto con la entrada del índice. Devuelve un error MCP si el ID es desconocido. |
 
-`kore_find` y `kore_explain` consultan el proyecto aunque haya una app conectada. Leen
-`docs/kore/index.jsonl` si existe y, si falta, generan el índice en memoria desde el spec del
-proyecto. La CLI reutiliza el spec y el índice mientras sus archivos conserven la misma fecha
-de modificación. Usa `refresh: true` tras cambiar los targets o las fuentes que generan el spec.
+### Elegir la sesión
+
+- **Sin apps.** Omite `app` en `kore_spec` para consultar el spec del proyecto. `kore_screen` y
+  `kore_history` devuelven `no hay una app conectada` si el puente está disponible.
+- **Una app.** Puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`. Usan la sesión conectada.
+- **Varias apps.** Pasa el ID de sesión en `app` para esas tres herramientas. Obtén el ID con `kore_apps`.
+
+`kore_dispatch`, `kore_navigate` y `kore_back` siempre requieren `app`. Si la app se reconecta, vuelve a llamar a
+`kore_apps`. El recurso `kore://spec` devuelve el spec del proyecto en JSON, igual que el que lee `kore docs`.
+
+`kore_find` y `kore_explain` consultan el proyecto aunque haya una app conectada. Usan `docs/kore/index.jsonl`
+si existe y el spec del proyecto si falta. La CLI puede reutilizar el spec y el índice entre consultas.
+Usa `"refresh": true` en `kore_find` para recargar el índice, o en `kore_spec` sin apps para recargar
+el spec del proyecto desde disco. La opción no recarga el spec publicado por una sesión.
+
+### Campos de las respuestas
+
+La CLI devuelve el JSON serializado en `content[0].text`, con `content[0].type` igual a `text`.
+Si la llamada falla, MCP marca `isError` y el texto contiene un objeto con `code` y `message` para errores
+del puente, o un mensaje de texto para otros errores. Los campos `error` de las respuestas de despacho
+y navegación forman parte del JSON devuelto por la app.
+
+- Una **ruta** tiene `type` (nombre serial, cadena) y `arguments` (objeto).
+- Una **pantalla visible** tiene `host` y `screen` (cadenas), `route` (objeto), `stateAvailable` (booleano),
+  `state` (valor JSON o `null`), `stateShape` (objeto opcional) e `intents` (lista de objetos). Cada intent
+  tiene `type` (cadena), `description` (cadena opcional), `inputSchema` (objeto opcional) y `navigatesTo`
+  (lista de objetos con `name` y `type`, ambos cadenas). Una pantalla excluida solo publica `host` y
+  `excluded: true`.
+- Un **despacho** tiene `stateAvailable`, `state` y, cuando está disponible, `stateShape`, con los mismos tipos
+  que en la pantalla. `effects` es una lista de objetos con `type` (cadena) y `navigation` es una lista de órdenes.
+  El objeto `error` es opcional. Cada orden tiene `status` con uno de estos valores: `applied`, `redirected`,
+  `cancelled`, `rejected` o `timed_out`. Puede incluir `viewModel`, `action` y `kind` (cadenas), `route`
+  (objeto o `null`) y `error` (objeto). Una orden `timed_out` solo incluye `status`.
+- Una **navegación** devuelve `status` con valor `navigated` o `cancelled`, o un objeto con la clave `error`.
+  Con `navigated` puede incluir `route` (objeto o `null`) o `excluded: true` si el destino está excluido.
+  Los objetos `error` de navegación y despacho tienen `code` y `message` (cadenas).
+- Un **evento de historial** tiene `host`, `cause` y `moment` (cadenas), `from` (ruta o `null`) y `to` (ruta).
+  Puede incluir `viewModel` y `action` (cadenas).
+- Una **entrada del índice** tiene `id`, `kind`, `module`, `title` y `text` (cadenas), `links` (lista de cadenas)
+  y, si la entrada tiene un esquema de entrada, `schema` (objeto).
+
+Por ejemplo, este es el JSON de `kore_dispatch` tras un intent que actualiza el estado y emite un efecto.
+
+```json
+{
+  "stateAvailable": true,
+  "state": { "count": 1 },
+  "effects": [{ "type": "CountUpdated" }],
+  "navigation": []
+}
+```
+
+Este es el JSON de `kore_navigate` al abrir el destino `note`.
+
+```json
+{
+  "status": "navigated",
+  "route": { "type": "note", "arguments": { "id": 42 } }
+}
+```
+
+### Consultar el proyecto desde un agente
+
+Pide al agente: «Busca Notas en el índice de Kore y explícame el destino que encuentres».
+El agente llama a `kore_find` con `{"query":"Notas"}`, elige la entrada de la pantalla y pasa su `id` a
+`kore_explain`. Puede usar `kore_spec` para consultar el contrato completo. Las consultas de proyecto funcionan
+sin abrir la app. Para generar una feature, pide al agente que ejecute `kore new feature perfil` en la terminal.
+
+### Operar una app depurable
+
+Cuando la app esté conectada, pide al agente que liste las sesiones con `kore_apps` y ubique la pantalla con
+`kore_screen`. Para despachar un intent, usa el `app` y el `screen` de esa respuesta, el `type` publicado y los
+argumentos en `json` como objeto. Consulta el estado con otra llamada a `kore_screen` después de la acción.
 
 Las operaciones de la app respetan sus guards, las exclusiones del driver y `KoreDriverPolicy`.
 Si el catálogo de la sesión omite una herramienta, la CLI devuelve `forbidden`. Denegar el
@@ -119,53 +186,3 @@ permisos `0600` y su directorio tiene permisos `0700`. Mantén privados los buil
 y sus archivos generados, que contienen la clave del proyecto. En Android el puente, su clave
 y el manifiesto de desarrollo quedan limitados a las variantes depurables. Si desarrollas dos
 proyectos al mismo tiempo, asigna un puerto distinto a cada uno.
-
-## Protocolo del puente
-
-La app abre el WebSocket en `/`. La CLI envía un `challenge` con un nonce aleatorio. En el protocolo 3, la app
-genera su propio nonce y envía `hello` con `project` y una prueba HMAC-SHA256 de
-`app|<nonceCli>|<nonceApp>`. La CLI verifica esa prueba y responde `hello_ok` con el ID de
-sesión y la prueba de `cli|<nonceApp>|<nonceCli>`. Los nonces y las pruebas se representan
-en hexadecimal y las pruebas se comparan en tiempo constante.
-
-Gradle y la CLI calculan `projectId` con los primeros 16 bytes de SHA-256, en hexadecimal minúsculo.
-El identificador se calcula con el `basePackage` de `kore.json`, un byte NUL y el campo opcional
-`name` del mismo archivo, con una cadena vacía si falta. Dos clones del mismo proyecto comparten
-identidad aunque estén en directorios distintos. La entrada se codifica en UTF-8.
-Gradle y la CLI derivan la clave de 32 bytes con `HMAC-SHA256(token, "kore-mcp|" + projectId)`,
-usando el texto UTF-8 del token local. El plugin incrusta el ID y la clave derivada en el código
-de desarrollo. Para las pruebas del saludo se usan los bytes de la clave derivada.
-
-```json
-{"type":"challenge","protocol":3,"nonce":"<nonceCli>"}
-{"type":"hello","protocol":3,"project":"<projectId>","nonce":"<nonceApp>","proof":"<HMAC de app|nonceCli|nonceApp>","name":"Notas","platform":"desktop","version":"1.0","hasJvm":true}
-{"type":"hello_ok","protocol":3,"id":"app-1","proof":"<HMAC de cli|nonceApp|nonceCli>"}
-```
-
-Si dos proyectos usan el puerto por defecto `37941`, la CLI rechaza la app del otro proyecto
-con `wrong_project` antes de asignar una sesión o persistir datos y registra el rechazo por stderr.
-Cuando rechaza un saludo, envía `hello_error` y cierra la conexión. Si la app rechaza la
-prueba de la CLI, cierra la conexión y reintenta con espera. Tras verificar la prueba,
-la app puede publicar el catálogo, enviar eventos y atender llamadas.
-
-```json
-{"type":"hello_error","protocol":3,"error":{"code":"wrong_project","message":"la app pertenece a otro proyecto"}}
-{"type":"spec","spec":{"schemaVersion":3,"modules":[]},"tools":[]}
-{"type":"spec","error":{"code":"forbidden","message":"Operación denegada por la política del driver"},"tools":[]}
-```
-
-Cada llamada contiene un ID que la app devuelve en su respuesta. El plazo de ejecución
-en la app es de 30 s y la CLI deja de esperar tras 35 s. Al desconectarse una sesión se liberan sus llamadas.
-
-```json
-{"id":"2","name":"kore_back","arguments":{"host":"main"}}
-{"id":"2","result":{"status":"navigated"}}
-{"id":"3","error":{"code":"invalid_arguments","message":"Los argumentos no coinciden con el esquema de la herramienta"}}
-```
-
-Cada evento `navigation` lleva un registro con el mismo formato que `kore_history`. La CLI agrega
-solo el objeto `event` al JSONL.
-
-```json
-{"type":"navigation","event":{"host":"main","from":null,"to":{"type":"com.ejemplo.Notas","arguments":{}},"cause":"External","moment":"2026-12-07T12:00:00Z"}}
-```

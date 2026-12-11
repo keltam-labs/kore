@@ -1,164 +1,76 @@
 ---
-title: Kore
-description: 'Framework MVI para Kotlin Multiplatform y Compose Multiplatform.'
+title: Arquitectura MVI verificada al compilar
+description: Framework MVI para Kotlin y Compose Multiplatform con generación y reglas de compilación para agentes.
 template: splash
-hero:
-  title: 'Kore'
-  tagline: 'Escribe el estado y las acciones de tu pantalla. Kore genera el despacho de intents y el registro en Koin al compilar.'
-  image:
-    light: ../../assets/isotipo.svg
-    dark: ../../assets/isotipo-oscuro.svg
-    alt: ''
-  actions:
-    - text: Qué vas a construir
-      link: /kore/tutorial/
-      icon: right-arrow
-      variant: primary
-    - text: Arranque rápido
-      link: /kore/#arranque-rápido
-      variant: secondary
+pagefind: false
+hero: {}
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Card, CardGrid, Code, LinkButton } from '@astrojs/starlight/components';
+import Section from '../../components/home/Section.astro';
 
-Crea una app lista para ampliar con [`kore init`](/kore/referencia/cli/) y consulta cómo
-[organizar sus features](/kore/guias/organizacion/).
+export const invalidUseCase = [
+  'package app.products',
+  '',
+  'import com.gucodero.kore.UseCase',
+  '',
+  '@UseCase',
+  'class Read {',
+  '    operator fun invoke() {}',
+  '}',
+].join('\n');
 
-## Qué es Kore
+<Section eyebrow="Validación" title="Una regla escrita también tiene que pasar el build" id="validacion">
+
+Un `AGENTS.md` orienta al agente, pero su contenido puede perderse entre cambios y sesiones. Kore comprueba la regla
+en cada compilación. Por ejemplo, una clase con `@UseCase` debe llevar el sufijo `UC`.
+
+<div class="portal-pair">
+  <Code lang="kotlin" title="Entrada" code={invalidUseCase} />
+  <Code lang="text" title="Diagnóstico" code={'[Kore] @UseCase app.products.Read debe llamarse <Base>UC'} wrap />
+</div>
+
+Renombra la clase a `ReadUC`. Consulta la [regla kore-e7c78b507995](/kore/referencia/errores/#kore-e7c78b507995).
+
+</Section>
+
+<Section eyebrow="Pilares" title="Qué hace Kore en el proyecto" id="pilares">
 
 <CardGrid>
-  <Card title="Estado y acciones">
-    Cada gesto envía un intent. Una función del ViewModel lo atiende y actualiza el estado que dibuja la pantalla.
-  </Card>
   <Card title="Generación con KSP">
-    Anota el ViewModel con `@KoreModel` y sus acciones con `@Action`. Kore conecta los intents con sus funciones y registra el ViewModel en Koin.
+    Declara intents, acciones y contratos. El código repetitivo se genera durante el build y el IDE lo resuelve.
   </Card>
-  <Card title="Compose Multiplatform">
-    `Stateful` enlaza la pantalla y el ViewModel en Android, iOS, Desktop y Web.
+  <Card title="Reglas de compilación">
+    El plugin y KSP comprueban nombres, límites de capas y contratos antes de ejecutar la app.
   </Card>
-  <Card title="Pruebas de ViewModel">
-    `kore-test` permite despachar intents y comprobar estados y efectos con tiempo virtual.
+  <Card title="CLI y MCP">
+    La CLI escribe los módulos en sus carpetas. Con el MCP, el agente consulta el spec y el índice del proyecto.
   </Card>
 </CardGrid>
 
-## Un intent de principio a fin
+</Section>
 
-Al pulsar el botón, `Stateful` envía `CounterIntent.Increment`. Kore llama a `increment()` y Compose dibuja el nuevo valor.
+<Section eyebrow="Flujo" title="Del pedido al build" id="flujo">
 
-<details>
-<summary>Imports del ejemplo</summary>
+<ol class="portal-flow" role="list">
+  <li><strong>Persona</strong><p>Pide una feature de perfil.</p></li>
+  <li><strong>Agente</strong><p>Consulta el proyecto con el MCP o usa la CLI directamente.</p></li>
+  <li><strong>CLI</strong><p><code>kore new feature perfil</code> crea los módulos y los registra.</p></li>
+  <li><strong>Compilador</strong><p>Gradle y KSP comprueban la estructura y los contratos.</p></li>
+</ol>
 
-```kotlin
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
-```
+[Cómo se ve un ViewModel mínimo](/kore/muestra/)
 
-</details>
+</Section>
 
-```kotlin
-data class CounterState(val count: Int = 0) : UiState
+<Section eyebrow="Empezar" title="Crea un proyecto y compila tu primera feature" id="empezar">
 
-sealed interface CounterIntent : UiIntent {
-    data object Increment : CounterIntent
-}
+<div class="portal-cta">
+  <div>
+    <p>Configura primero el acceso privado. El inicio rápido incluye las credenciales y la conexión al MCP.</p>
+    <LinkButton href="/kore/inicio-rapido/" icon="right-arrow">Ir al inicio rápido</LinkButton>
+  </div>
+  <Code lang="sh" title="Instalar la CLI" code="go install github.com/gucodero/kore/cli/cmd/kore@v0.1.0" wrap />
+</div>
 
-@KoreModel
-class CounterViewModel(savedStateHandle: SavedStateHandle) :
-    KoreViewModel<CounterState, CounterIntent, UiEffect>(
-        savedStateHandle = savedStateHandle,
-        defaultUiState = { CounterState() },
-    ) {
-    @Action(CounterIntent.Increment::class)
-    fun increment() {
-        setUiState { copy(count = count + 1) }
-    }
-}
-
-@Composable
-fun CounterScreen() = Stateful<CounterViewModel> {
-    val state by uiState()
-    Button(onClick = { execUiIntent(CounterIntent.Increment) }) {
-        Text("Cuenta: ${state.count}")
-    }
-}
-```
-
-Lee [Conceptos MVI](/kore/guias/conceptos/) para seguir el mismo flujo en la demo de notas. La
-[guía de Compose](/kore/guias/compose/) explica cómo conectar la pantalla y crear una vista previa.
-
-Abre pantallas con rutas tipadas y acciones del ViewModel. La [guía de Navegación](/kore/guias/navegacion/)
-muestra cómo montar el host y la [guía avanzada](/kore/guias/navegacion-avanzada/) cubre Shells, hosts y guards.
-
-## Arranque rápido
-
-Para una app JVM necesitas Kotlin 2.5 o superior y JDK 17 o superior. Para usar la pantalla del ejemplo, parte de un proyecto
-Compose Desktop que ya configure Compose y Material 3.
-
-1. Con el acceso que da la suscripción, configura el
-   [repositorio Maven y las credenciales de Gradle](/kore/referencia/versiones/#resolver-desde-github-packages).
-2. En el módulo de la app, aplica el plugin y activa la integración con Compose. Conserva la versión de Kotlin
-   que declara la plantilla. Si tu proyecto aún no la declara, fija la versión de `org.jetbrains.kotlin.jvm`
-   en `plugins` del `build.gradle.kts` raíz con `apply false`, o en `pluginManagement.plugins` de
-   `settings.gradle.kts`, como se hace con KSP.
-
-```kotlin title="build.gradle.kts"
-plugins {
-    id("org.jetbrains.kotlin.jvm")
-    id("com.google.devtools.ksp") apply false
-    id("com.gucodero.kore")
-    // Conserva los plugins de Compose de la app.
-}
-
-kore {
-    app()
-    compose()
-    packageName.set("com.ejemplo.app")
-}
-```
-
-3. En el punto de entrada, carga los módulos de Koin que genera Kore antes de montar la pantalla.
-
-```kotlin
-import com.ejemplo.app.startKore
-
-fun main() {
-    startKore()
-    // Abre la ventana de Compose Desktop con CounterScreen().
-}
-```
-
-En Android llama a `startKore()` en `Application.onCreate`. Para pasar el contexto de Android, agrega
-`io.insert-koin:koin-android` y usa `androidContext`.
-
-```kotlin
-import android.app.Application
-import com.ejemplo.app.startKore
-import org.koin.android.ext.koin.androidContext
-
-class App : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        startKore { androidContext(this@App) }
-    }
-}
-```
-
-Para separar una app en features, sigue [Multimódulo y plugin](/kore/guias/multimodulo/).
-Consulta [Artefactos y versiones](/kore/referencia/versiones/) para ver los requisitos de cada integración.
-
-## Licencia comercial
-
-Kore es software propietario. La suscripción incluye actualizaciones y soporte. Consulta la
-[licencia comercial](/kore/licencia/) para ver las condiciones y el contacto.
+</Section>

@@ -1,6 +1,6 @@
 # Componentes del tutorial
 
-La página [muestra.mdx](../content/docs/muestra.mdx) usa los componentes con el proyecto del paso 02.
+El tutorial usa estos componentes con sus proyectos por paso.
 
 | Componente | Uso |
 |---|---|
@@ -27,4 +27,4 @@ regenera con `npm run diagnostics` desde `site/`. Los enlaces directos usan las 
 El ancla de un mensaje se conserva al reordenar filas o editar la corrección. Si cambias el texto del
 mensaje, revisa también sus enlaces. Los avisos conservan la columna «Cuándo sale» del documento de origen.
 
-El explorador se puede probar en `/kore/muestra/` en desarrollo.
+El explorador se puede probar en `/kore/referencia/errores/`.

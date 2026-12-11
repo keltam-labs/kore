@@ -14,53 +14,75 @@ const diagnosticAnchors = new Set(catalog.diagnostics.map(({ anchor }) => anchor
 
 const sidebar = [
 	{
-		label: 'Tutorial',
+		label: 'Empezar',
 		items: [
-			{ label: 'Qué vas a construir', slug: 'tutorial' },
-			...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
+			{ slug: 'inicio-rapido' },
+			{
+				label: 'Tutorial',
+				items: [
+					{ label: 'Qué vas a construir', slug: 'tutorial' },
+					...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
+				],
+			},
+		],
+	},
+	{
+		label: 'Conceptos',
+		items: [
+			{ slug: 'guias/capas' },
+			{ slug: 'guias/conceptos' },
+			{ slug: 'guias/organizacion' },
+			{ slug: 'guias/multimodulo' },
+			{ slug: 'guias/reglas' },
 		],
 	},
 	{
 		label: 'Guías',
 		items: [
-			{ slug: 'guias/conceptos' },
-			{ slug: 'guias/organizacion' },
 			{ slug: 'guias/viewmodel' },
 			{ slug: 'guias/compose' },
 			{ slug: 'guias/navegacion' },
 			{ slug: 'guias/navegacion-avanzada' },
 			{ slug: 'guias/deep-links' },
-			{ slug: 'guias/driver' },
-			{ slug: 'guias/mcp' },
-			{ slug: 'guias/agente' },
-			{ slug: 'guias/kore-agent-ui' },
-			{ slug: 'guias/kore-speech' },
 			{ slug: 'guias/substates' },
 			{ slug: 'guias/carga-errores' },
 			{ slug: 'guias/senales' },
 			{ slug: 'guias/pruebas' },
-			{ slug: 'guias/capas' },
 			{ slug: 'guias/resultado' },
 			{ slug: 'guias/coordinacion' },
 			{ slug: 'guias/red' },
-			{ slug: 'guias/multimodulo' },
+		],
+	},
+	{
+		label: 'Anotaciones y código generado',
+		items: [
+			{ slug: 'referencia/anotaciones' },
+			{ slug: 'referencia/archivos-generados' },
+			{ slug: 'referencia/plugin' },
+			{ slug: 'referencia/ksp' },
+		],
+	},
+	{
+		label: 'Reglas y diagnósticos',
+		items: [{ slug: 'referencia/errores' }, { slug: 'referencia/limites' }],
+	},
+	{
+		label: 'CLI',
+		items: [{ slug: 'referencia/cli' }, { slug: 'referencia/kore-json' }, { slug: 'referencia/kore-spec' }],
+	},
+	{
+		label: 'MCP y agentes',
+		items: [
+			{ slug: 'guias/mcp' },
+			{ slug: 'guias/driver' },
+			{ slug: 'guias/agente' },
+			{ slug: 'guias/kore-agent-ui' },
+			{ slug: 'guias/kore-speech' },
 		],
 	},
 	{
 		label: 'Referencia',
-		items: [
-			{ slug: 'referencia/anotaciones' },
-			{ slug: 'referencia/cli' },
-			{ slug: 'referencia/kore-json' },
-			{ slug: 'referencia/kore-spec' },
-			{ slug: 'referencia/plugin' },
-			{ slug: 'referencia/ksp' },
-			{ slug: 'referencia/archivos-generados' },
-			{ slug: 'referencia/errores' },
-			{ slug: 'referencia/versiones' },
-			{ slug: 'referencia/limites' },
-			{ slug: 'licencia' },
-		],
+		items: [{ slug: 'referencia/versiones' }, { slug: 'licencia' }, { slug: 'muestra' }],
 	},
 ];
 
@@ -85,7 +107,13 @@ export default defineConfig({
 				'@fontsource-variable/jetbrains-mono',
 				'./src/styles/theme.css',
 			],
-			components: { Sidebar: './src/components/overrides/Sidebar.astro' },
+			components: {
+				Head: './src/components/overrides/Head.astro',
+				Hero: './src/components/overrides/Hero.astro',
+				PageTitle: './src/components/overrides/PageTitle.astro',
+				Sidebar: './src/components/overrides/Sidebar.astro',
+				ThemeProvider: './src/components/overrides/ThemeProvider.astro',
+			},
 			sidebar,
 			plugins: [
 				{

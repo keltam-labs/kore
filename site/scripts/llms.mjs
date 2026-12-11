@@ -33,33 +33,68 @@ function codeText(pre) {
 	return lines.length ? lines.join('\n') : rawText(pre);
 }
 
-function plainText(node, url, codeBlocks) {
-	if (node.nodeName === '#text') return node.value;
-	if (['script', 'style', 'svg', 'button', 'footer'].includes(node.tagName)
+function markdownCode(value, language) {
+	const longest = Math.max(0, ...Array.from(value.matchAll(/`+/g), ([run]) => run.length));
+	const fence = '`'.repeat(Math.max(language === undefined ? 1 : 3, longest + 1));
+	if (language !== undefined) return `${fence}${language}\n${value}\n${fence}`;
+	const padding = value.startsWith('`') || value.endsWith('`') ? ' ' : '';
+	return `${fence}${padding}${value}${padding}${fence}`;
+}
+
+function markdown(node, url, codeBlocks) {
+	if (node.nodeName === '#text') return node.value.replace(/([\\`*_\[\]<>])/g, '\\$1');
+	if (['script', 'style', 'svg', 'button', 'footer', 'noscript'].includes(node.tagName)
 		|| attr(node, 'aria-hidden') === 'true' || hasClass(node, 'sl-anchor-link')
+		|| hasClass(node, 'tablist-wrapper')
 		|| (node.tagName === 'figcaption' && hasClass(node.parentNode?.parentNode, 'expressive-code'))) return '';
 	if (node.tagName === 'pre') {
 		// HTML no conserva caracteres nulos, así que el marcador no se confunde con el contenido.
-		const index = codeBlocks.push(codeText(node)) - 1;
+		const index = codeBlocks.push(markdownCode(codeText(node), attr(node, 'data-language') ?? '')) - 1;
 		return `\n\n\0${index}\0\n\n`;
 	}
-	const render = (child) => plainText(child, url, codeBlocks);
+	const render = (child) => markdown(child, url, codeBlocks);
 	const children = node.childNodes ?? [];
-	if (node.tagName === 'tr') {
-		const cells = children.filter((child) => child.tagName === 'td' || child.tagName === 'th');
-		return cells.map((cell) => render(cell).trim()).join(' | ') + '\n';
+	if (node.tagName === 'code') return markdownCode(rawText(node));
+	if (node.tagName === 'table') {
+		const rows = children.flatMap((child) =>
+			child.tagName === 'tr' ? [child] : (child.childNodes ?? []).filter((row) => row.tagName === 'tr'),
+		);
+		const cells = rows.map((row) => row.childNodes
+			.filter((child) => child.tagName === 'td' || child.tagName === 'th')
+			.map((cell) => render(cell).trim().replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|')));
+		if (!cells.length) return '';
+		const separator = cells[0].map(() => '---');
+		return `\n\n${[cells[0], separator, ...cells.slice(1)].map((row) => `| ${row.join(' | ')} |`).join('\n')}\n\n`;
 	}
-	if (['table', 'thead', 'tbody', 'tfoot'].includes(node.tagName)) {
-		const rows = children.filter((child) => child.tagName).map(render).join('');
-		return node.tagName === 'table' ? `\n\n${rows.trim()}\n\n` : rows;
+	if (node.tagName === 'li') {
+		const items = node.parentNode.childNodes.filter((child) => child.tagName === 'li');
+		const marker = node.parentNode.tagName === 'ol' ? `${items.indexOf(node) + 1}. ` : '- ';
+		const lines = children.map(render).join('').trim().split('\n');
+		return `${marker}${lines.map((line, index) => index && line ? ' '.repeat(marker.length) + line : line).join('\n')}\n`;
+	}
+	if (['ul', 'ol'].includes(node.tagName)) {
+		return `\n\n${children.filter((child) => child.tagName === 'li').map(render).join('')}\n`;
 	}
 	const content = children.map(render).join('');
 	if (node.tagName === 'a' && attr(node, 'href') !== undefined && content.trim()) {
 		return `[${content.trim()}](${new URL(attr(node, 'href'), url).href})`;
 	}
-	if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'section'].includes(node.tagName)) return `\n\n${content.trim()}\n\n`;
-	if (node.tagName === 'li') return `\n- ${content.trim()}\n`;
+	if (/^h[1-6]$/.test(node.tagName ?? '')) {
+		const prefix = '#'.repeat(Number(node.tagName[1]));
+		return `\n\n${prefix} ${content.replace(/\s+/g, ' ').trim()}\n\n`;
+	}
+	if (['p', 'section', 'header'].includes(node.tagName)) return `\n\n${content.trim()}\n\n`;
+	if (node.tagName === 'strong') return `**${content}**`;
+	if (node.tagName === 'em') return `*${content}*`;
+	if (node.tagName === 'blockquote') {
+		return `\n\n${content.trim().split('\n').map((line) => `> ${line}`.trimEnd()).join('\n')}\n\n`;
+	}
 	if (node.tagName === 'br') return '\n';
+	if (attr(node, 'role') === 'tabpanel') {
+		const tab = find(node.parentNode, (child) => attr(child, 'id') === attr(node, 'aria-labelledby'));
+		return `\n\n${tab ? '**' + rawText(tab).trim() + '**' : ''}\n\n${content}`;
+	}
+	if (hasClass(node, 'portal-actions')) return `\n\n${children.map(render).filter(Boolean).join(' · ')}\n\n`;
 	if (node.tagName === 'div') return `\n${content}\n`;
 	return content;
 }
@@ -85,12 +120,16 @@ export function llms(sidebar) {
 					const meta = find(html, (node) => node.tagName === 'meta' && attr(node, 'name') === 'description');
 					const description = (attr(meta, 'content') ?? '').replace(/\s+/g, ' ').trim();
 					const url = new URL(`${config.base.replace(/\/$/, '')}/${slug ? slug + '/' : ''}`, config.site).href;
-					const title = plainText(heading, url, []).trim();
+					const title = rawText(heading).replace(/\s+/g, ' ').trim();
 					const codeBlocks = [];
-					const body = plainText(main, url, codeBlocks)
+					const body = markdown(main, url, codeBlocks)
 						.replace(/\n(?:[ \t]*\n){2,}/g, '\n\n').trim()
-						.replace(/\0(\d+)\0/g, (_, index) => codeBlocks[index]);
+						.replace(/^([ \t>]*)(\d+\. |- )?\0(\d+)\0/gm, (_, prefix, marker = '', index) => {
+							const continuation = prefix + ' '.repeat(marker.length);
+							return prefix + marker + codeBlocks[index].replaceAll('\n', '\n' + continuation);
+						});
 					pages.set(slug, { title, description, url, body });
+					await writeFile(join(file.parentPath, 'index.md'), body + '\n');
 				}
 
 				const groups = [];
@@ -103,18 +142,44 @@ export function llms(sidebar) {
 					});
 					if (entries.length) groups.push({ label, entries });
 				}
-				addGroup('Inicio', ['']);
-				for (const { label, items } of sidebar) addGroup(label, items.map(({ slug }) => slug));
+				function slugsOf(items) {
+					return items.flatMap((item) => 'slug' in item ? [item.slug] : slugsOf(item.items));
+				}
+				const curated = new Map([
+					['inicio-rapido', 'Inicializa Notas, conecta el MCP y comprueba una regla al compilar.'],
+					['referencia/anotaciones', 'Consulta dónde aplicar cada anotación y qué contrato exige.'],
+					['referencia/cli', 'Instala la CLI y consulta los comandos de generación y sus opciones.'],
+					['guias/mcp', 'Configura el servidor y consulta las entradas y salidas de sus herramientas.'],
+				]);
+				const essential = [...curated].map(([slug, description]) => {
+					const page = pages.get(slug);
+					if (!page) throw new Error(`Falta la página ${slug} en el build de Kore.`);
+					return { ...page, description };
+				});
+				addGroup('Portada', ['']);
+				for (const { label, items } of sidebar) addGroup(label, slugsOf(items));
 				addGroup('Otras páginas', [...pages.keys()].sort());
 
-				const header = '# Kore\n\n> Guía interactiva de Kore para Kotlin y Compose Multiplatform.';
-				const index = groups.map(({ label, entries }) => [
+				const header = [
+					'# Kore',
+					'> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.1.0 genera código con KSP y valida la arquitectura al compilar.',
+				].join('\n\n');
+				const markdownInfo = 'Cada página de documentación ofrece un `index.md` junto al HTML, anunciado en su cabecera.';
+				const renderGroup = ({ label, entries }) => [
 					`## ${label}`,
 					entries.map(({ title, description, url }) => `- [${title}](${url}): ${description}`).join('\n'),
-				].join('\n\n'));
+				].join('\n\n');
+				const rest = groups.map(({ label, entries }) => ({
+					label,
+					entries: entries.filter((page) => !essential.some(({ url }) => page.url === url)),
+				}));
+				const index = [
+					{ label: 'Para empezar', entries: essential },
+					...rest.filter(({ entries }) => entries.length),
+				].map(renderGroup);
 				const full = groups.flatMap(({ entries }) => entries.map(({ url, body }) => `URL: ${url}\n\n${body}`));
 				await Promise.all([
-					writeFile(new URL('llms.txt', dir), [header, ...index].join('\n\n') + '\n'),
+					writeFile(new URL('llms.txt', dir), [header, markdownInfo, ...index].join('\n\n') + '\n'),
 					writeFile(new URL('llms-full.txt', dir), [header, ...full].join('\n\n---\n\n') + '\n'),
 				]);
 			},

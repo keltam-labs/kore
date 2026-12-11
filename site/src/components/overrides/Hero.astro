@@ -1,0 +1,37 @@
+---
+import { Image } from 'astro:assets';
+import { LinkButton } from '@astrojs/starlight/components';
+import Default from '@astrojs/starlight/components/Hero.astro';
+import light from '../../assets/isotipo.svg';
+import dark from '../../assets/isotipo-oscuro.svg';
+
+const { entry } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+{entry.id === '' ? (
+	<div class="portal-hero">
+		<div>
+			<p class="portal-eyebrow">Kore 0.1.0 · Kotlin y Compose Multiplatform</p>
+			<h1 id="_top" data-page-title>
+				<span>Arquitectura MVI verificada al compilar</span>, para desarrollar con agentes
+			</h1>
+			<p class="portal-lead">
+				KSP genera el despacho de intents, los registros de Koin, las implementaciones de RemoteDS
+				y las colas durante el build, fuera del control de versiones.
+				El plugin y el procesador validan capas, nombres y contratos al compilar.
+				La CLI crea la estructura y <code>kore mcp</code> le permite al agente consultarla.
+			</p>
+			<div class="portal-actions">
+				<LinkButton href={`${base}/inicio-rapido/`} icon="right-arrow">Inicio rápido</LinkButton>
+				<LinkButton href={`${base}/inicio-rapido/#2-conecta-kore-mcp`} variant="secondary">
+					Conectar el MCP
+				</LinkButton>
+			</div>
+		</div>
+		<div class="portal-art" aria-hidden="true">
+			<Image src={dark} alt="" width={240} height={240} class="light:sl-hidden" />
+			<Image src={light} alt="" width={240} height={240} class="dark:sl-hidden" />
+		</div>
+	</div>
+) : <Default />}

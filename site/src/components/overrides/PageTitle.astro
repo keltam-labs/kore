@@ -1,0 +1,9 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const lead = entry.id.startsWith('tutorial') ? undefined : entry.data.description;
+---
+
+<Default />
+{lead && <p class="portal-lead">{lead}</p>}
