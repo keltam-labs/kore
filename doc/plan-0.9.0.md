@@ -1,0 +1,331 @@
+# Plan de la 0.9.0. Red y coordinación
+
+La 0.9.0 incorpora resultados tipados con `Output<T, E>` y pone los repositorios en cola por defecto.
+Kore genera fuentes de datos remotas sobre Ktor, traduce los fallos de red e infiere los mappers al
+compilar. La integración con Ktorfit sale de Kore.
+
+## Estado
+
+Propuesto
+
+| Fase | Estado |
+|---|---|
+| 1. Resultado tipado | Propuesta |
+| 2. Colas por clave | Propuesta |
+| 3. Repositorios en cola | Propuesta |
+| 4. Base de red | Propuesta |
+| 5. Fuentes de datos remotas | Propuesta |
+| 6. Salida de Ktorfit | Propuesta |
+| 7. Documentación y release | Propuesta |
+
+## Decisiones tomadas
+
+### Tres módulos (B1)
+
+- `kore-output` usa solo la biblioteca estándar y se publica para todos los targets. Define
+  `Output<out T, out E>` como tipo sellado con `Success(data)` y `Failure(error)`. La app define
+  sus errores de dominio y puede usarlos en las firmas de sus repositorios.
+- `kore-sync` tiene corrutinas como única dependencia funcional de coordinación. Contiene las
+  colas y sus anotaciones. Va en data. Su módulo registra las colas en Koin (B2).
+- `kore-networking` usa Ktor Client, kotlinx.serialization y `kore-output`. Contiene
+  `NetworkError`, `NetworkOutput<T>`, `safeApiCall`, `NetworkErrorMapper`, `@DtoMapper` y las anotaciones HTTP.
+  Va en data. El dominio queda libre de Ktor.
+
+`Output` ofrece `isSuccess()` e `isFailure()` con contratos, `onSuccess`, `onFailure` y
+`onFailure<reified F>` para reaccionar solo al subtipo de error indicado. Incluye `map`,
+`mapFailure`, `mapEach` para `Output<List<T>, E>`, `flatMap`, `fold`, `getOrNull`,
+`errorOrNull` y `toUnit`.
+
+El plugin instala `kore-output` en domain, data y presentación mediante la configuración
+`configurations.runtime`. La instalación va en el bloque de dependencias base de
+[`KorePlugin.kt:165`](../kore-gradle-plugin/src/main/kotlin/com/gucodero/kore/gradle/KorePlugin.kt#L165).
+Ahí Domain y Navigation reciben hoy `kore-annotations` directamente y las demás capas
+reciben `kore`, que expone esas anotaciones.
+
+### Colas por clave (B2)
+
+Cada clave tiene un `Mutex` justo. Las llamadas con la misma clave corren una detrás de otra
+en orden de llegada. Las de claves distintas pueden avanzar en paralelo. Cada llamada obtiene
+su propio resultado y cada implementación gestiona su caché.
+
+La espera es cancelable. La cola libera el cerrojo al salir del bloque y propaga las excepciones.
+El cerrojo es no reentrante. El módulo Koin de `kore-sync` registra las colas en un `single`.
+La cola es interna y solo la usa el código generado.
+
+### Repositorios en cola (B3)
+
+Toda función `suspend` de un `@Repository` que no devuelve `Flow` nace en cola.
+Las funciones que devuelven `Flow` y las que no son `suspend` pasan directo, sin aviso.
+
+Kore genera `XRepositoryQueued(impl, queues) : XRepository by impl` en el paquete de la
+implementación. El envoltorio es `internal` y sobrescribe las funciones en cola.
+Koin registra el envoltorio como `factory` de la interfaz del dominio. Las instancias
+del repositorio comparten las colas del `single`.
+
+```kotlin
+factory<NotesRepository> {
+    NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get())
+}
+```
+
+Kore genera la clave al compilar a partir de la interfaz calificada, el nombre de la función
+y los tipos de parámetros. Así distingue sobrecargas. Un ejemplo es
+`com.app.notes.NotesRepository#sync()`.
+
+- `@Concurrent` en una función la saca de la cola. En la clase, saca todas sus funciones.
+- `@QueueKey` añade a la clave el valor del argumento, con `toString()` para su representación
+  y su igualdad estructural para distinguir valores. Con `save(@QueueKey id: String, …)`,
+  `save("1")` y `save("2")` pueden correr en paralelo. Dos llamadas a `save("1")` esperan su
+  turno. Kore acepta primitivos, `String`, enums y clases `data` y `value`.
+- `@SharedQueue(Marker::class)` hace que las funciones que nombran la misma clase marcadora
+  compartan cola. Crear, editar y borrar pueden así esperar su turno en la misma cola.
+  La clase marcadora suele ser un `object` privado del archivo. Se combina con `@QueueKey`.
+
+Las anotaciones van en `XRepositoryImpl` y sus funciones o parámetros, según corresponda.
+La interfaz del dominio queda libre de esas anotaciones. Las claves se generan a partir de
+símbolos y argumentos. La app no dispone de una API pública para definir sus propias claves.
+
+El compilador rechaza las anotaciones de cola fuera de un `@Repository`. Rechaza
+`@QueueKey` y `@SharedQueue` en funciones que devuelven `Flow`, no son `suspend` o
+quedan fuera de la cola por `@Concurrent`. También rechaza `@QueueKey` en un tipo
+sin igualdad estructural.
+
+### Fuentes de datos remotas sobre Ktor (B4)
+
+La interfaz `<Base>RemoteDS` lleva `@RemoteDS` y reúne el contrato HTTP y el data source.
+Kore genera `internal class <Base>RemoteDSImpl(client: HttpClient)` sobre Ktor y la registra
+en Koin como `factory` de la interfaz, por ejemplo `factory<NotesRemoteDS>`.
+En una clase, `@RemoteDS` conserva su comportamiento actual. La app escribe la implementación
+para casos como websockets y SDKs de terceros.
+
+Kore retira `kore-ktorfit`, `@Api`, `@KtorfitInstance`, `@KtorfitManifest` y la interfaz
+intermedia. En el plugin, `networking()` sustituye a `ktorfit()` e instala `kore-networking`.
+
+```kotlin
+@RemoteDS
+interface NotesRemoteDS {
+    @Get("notes")
+    suspend fun notes(): NetworkOutput<List<Note>>
+}
+```
+
+`@Get`, `@Post`, `@Put`, `@Patch` y `@Delete` reciben una ruta relativa con
+`{placeholders}`. `@Path("name")` enlaza un segmento. `@Query("name")` omite valores
+nulos y repite el parámetro para listas. `@Header("name")` agrega una cabecera dinámica.
+`@Headers("A: b", …)` declara cabeceras fijas en la función. `@Body` usa el JSON de
+ContentNegotiation del cliente. `@Url` recibe una URL completa dinámica.
+Multipart, formularios y streaming quedan fuera de la 0.9.0.
+
+Cada función de la interfaz es `suspend`, lleva una sola anotación de método HTTP
+y devuelve `NetworkOutput<T>`, alias de `Output<T, NetworkError>`. El compilador
+rechaza cualquier otra firma. Si la interfaz tiene funciones HTTP y al módulo le falta
+`kore-networking`, el diagnóstico indica que se active `networking()` en el plugin.
+También señala placeholders sin `@Path`, `@Path` sin placeholder, dos `@Body`,
+`@Body` en GET, parámetros sin anotación y el uso simultáneo de `@Url` y una ruta.
+
+`@HttpClientInstance(name: String = "")` marca una función de primer nivel que devuelve
+`HttpClient`. Kore la registra como `single<HttpClient>`. El nombre vacío usa el cliente
+sin calificador. Un nombre explícito usa `named(name)`. La interfaz elige ese cliente
+con una constante, como en `@RemoteDS(client = STATUS_CLIENT)`.
+La app configura la URL base y plugins como ContentNegotiation, auth y logging en el cliente.
+
+### Mappers con `@DtoMapper` (B5)
+
+Un mapper es una función de extensión anotada. El receptor es el tipo que recibe la
+función y el retorno es el tipo mapeado. Kore lo infiere al compilar sin marcas en el
+data source.
+
+```kotlin
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(id, text)
+
+@DtoMapper
+fun NewNote.toNewNoteDto(): NewNoteDto = NewNoteDto(text)
+```
+
+- **Respuesta.** Para `NetworkOutput<T>`, Kore busca un mapper cuyo retorno sea `T`.
+  Decodifica el tipo del receptor y aplica la función. Para `NetworkOutput<List<T>>`,
+  decodifica una lista del tipo del receptor y mapea cada elemento. Si el retorno
+  es genérico, compara el tipo completo. Por ejemplo, para `Page<Note>` decodifica
+  `PageDto<NoteDto>` si ese es el receptor del mapper. Sin mapper, `T` debe ser
+  `@Serializable` y se decodifica directamente. `Unit` no lee el cuerpo.
+- **Cuerpo.** Para un `@Body` de tipo `P`, Kore busca un mapper cuyo receptor sea `P`
+  y envía su retorno. Sin mapper, `P` debe ser `@Serializable`.
+
+El compilador exige una extensión visible para el código generado, sin parámetros,
+sin `suspend` y con el nombre `to<NombreSimpleDelRetorno>`. Si dos mappers producen
+el mismo tipo de respuesta o parten del mismo tipo de cuerpo, el error lista los
+candidatos. Si hace falta un mapper, el error muestra la firma exacta a escribir.
+
+Kore busca mappers solo en el módulo del data source. Los DTO y sus mappers viven
+en el módulo de datos de la feature. El procesador declara que el archivo generado
+depende de los archivos de los mappers para que KSP incremental lo regenere.
+
+El mapper corre dentro de `safeApiCall`. Si lanza una excepción, el resultado es
+`NetworkError.Serialization`, con la regla de cancelación de B6. Un mapeo que requiere
+una dependencia se resuelve en el repositorio. Los mappers son funciones y se llaman
+directamente, sin inyección.
+
+### Resultado y fallos de red (B6)
+
+```kotlin
+suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T>
+inline fun <reified T> NetworkError.Http.decodeBody(json: Json = Json): T?
+```
+
+`safeApiCall` es público para llamadas manuales. Una respuesta 2xx produce `Success`.
+Para conservar la firma genérica, la llamada obtiene y valida el `HttpResponse` dentro
+del bloque, antes de decodificarlo. La generación incluye esa comprobación y
+`safeApiCall` traduce también las excepciones de respuesta que produce `expectSuccess`.
+Una llamada manual con `expectSuccess = false` aplica la misma comprobación explícita.
+
+`NetworkError` es sellado y distingue cuatro casos.
+
+- `Http(code: Int, body: String, headers: Map<String, List<String>>)` representa un
+  estado fuera de 2xx con o sin `expectSuccess`. Si falla la lectura del cuerpo, usa
+  texto vacío. `decodeBody` intenta leer el JSON de error del backend.
+- `Connectivity(cause: Throwable, isTimeout: Boolean)` representa fallos de red.
+  `HttpRequestTimeoutException`, `ConnectTimeoutException` y `SocketTimeoutException`
+  marcan `isTimeout = true`. También cuentan `IOException` y los fallos de red propios
+  de cada plataforma, incluido el motor JS, cuando aparecen en la cadena de causas.
+- `Serialization(cause: Throwable)` representa un fallo de decodificación o de mapeo.
+- `Unexpected(cause: Throwable)` conserva cualquier otra `Exception`.
+
+`CancellationException` se relanza siempre, incluida la cancelación al leer el cuerpo.
+Los `Error` se propagan. Los contratos JSON de error, el token vencido y la sesión
+son decisiones de la app. El repositorio puede traducirlos con `mapFailure`. También
+puede registrar un `NetworkErrorMapper` opcional en Koin para que el código generado
+lo aplique a cada fallo de red. `Http` ya contiene las cabeceras, incluido el
+identificador de traza si el servidor lo envía.
+
+### Una sola ronda de generación (B7)
+
+`KoreProcessor` ya procesa una sola vez mediante el guard `processed`.
+`RepositoryResolver` conserva la convención de nombre, la comprobación de la interfaz
+directa y los parámetros del constructor. Recoge las funciones en cola y sus claves
+para el generador de envoltorios. El compilador revisa también los símbolos con
+`@Concurrent`, `@QueueKey` y `@SharedQueue` para detectar usos fuera de un repositorio.
+
+`DataSourceResolver` reconoce las anotaciones con la meta-anotación `@DataSource`,
+valida el sufijo y registra la clase con una fábrica de constructor. Esa ruta se
+conserva para clases escritas a mano. Un resolver separado valida las interfaces
+`@RemoteDS` y entrega el contrato HTTP y los mappers al generador de `RemoteDSImpl`.
+El compilador resuelve también las funciones `@HttpClientInstance`.
+
+`KoinModuleGenerator` usa los modelos de la misma ronda. Registra las fábricas con
+envoltorio, las fábricas de interfaces remotas y los `single<HttpClient>`. El módulo de
+`kore-sync` entra una vez en el conjunto que carga la app. Salen los registros de
+Ktorfit con `single<Ktorfit>` y `create<Interfaz>()`, sus datos en los manifiestos
+y la resolución de `KtorfitResolver`.
+
+Los registros referencian directamente las implementaciones generadas. El spec de
+pantallas y el MCP conservan su alcance actual.
+
+### CLI, muestra y pruebas (B8)
+
+`kore-test` agrega `fakeHttpClient { … }` sobre `MockEngine` para probar data sources
+remotos sin red. Conserva las ayudas de pruebas de ViewModels.
+
+`kore new api <feature> <Nombre>` habilita `networking()` en data y genera la interfaz
+`<Nombre>RemoteDS` con `@RemoteDS`, el DTO, un `@DtoMapper` y una prueba con
+`fakeHttpClient`. Hoy `cli/generate.go` habilita `ktorfit()` y usa las plantillas
+`api.tmpl`, `dto.tmpl` y `api-test.tmpl` de `cli/templates/component/`.
+`kore new repository` conserva el comando y sus archivos. Su plantilla puede usar `Output`.
+
+En Desktop, `core/network` configura un `HttpClient` con `expectSuccess = true` y
+dos instancias de Ktorfit, una por defecto y otra llamada `status`. `NotesApi` devuelve
+`String` y `NotesRemoteDS` decodifica las respuestas con `Json`. La muestra migra Notas
+y Estado a interfaces `@RemoteDS` con clientes por defecto y con nombre. Usa
+`@DtoMapper` para el mapeo de Notas. El alta pasa de un `String` a un cuerpo JSON.
+[`FakeServer.kt`](../samples/desktop/app/src/main/kotlin/com/gucodero/kore/sample/app/FakeServer.kt)
+lee ese cuerpo JSON. `NotesRepositoryImpl` muestra un repositorio en cola con
+`@Concurrent` y `@SharedQueue`.
+
+## Fases
+
+Cada fase tiene una rama basada en `main` y un PR que pasa `./gradlew build`. Las
+fases dependientes parten de `main` después de integrar sus requisitos. Los checks de
+consumo usan artefactos publicados en un repositorio Maven local, según el patrón
+de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
+
+### 1. Resultado tipado
+
+- **Entregable.** `kore-output` publicable e instalación por capa.
+- **Archivos.** `kore-output/`, `settings.gradle.kts` y `kore-gradle-plugin/`.
+- **Verificación.** Pruebas comunes de contratos, transformaciones y acceso a valores.
+  Build y consumidor de los artefactos publicados que usa `Output` en domain, data y UI.
+
+### 2. Colas por clave
+
+- **Entregable.** Cola por clave y módulo Koin de `kore-sync`.
+- **Archivos.** `kore-sync/`, `settings.gradle.kts` y `kore-gradle-plugin/`.
+- **Verificación.** Pruebas de orden de llegada, cancelación en espera y claves compartidas.
+  Comprobar el paralelismo entre claves, la liberación del cerrojo al lanzar una excepción
+  y una sola instancia de las colas al cargar el módulo.
+
+### 3. Repositorios en cola
+
+- **Entregable.** Envoltorio para todo `@Repository`, `@Concurrent`, `@QueueKey`,
+  `@SharedQueue`, validaciones y registro en Koin.
+- **Archivos.** `kore-sync/`, `kore-compiler/`, `fixtures/` y `.github/scripts/`.
+- **Verificación.** Pruebas del compilador para firmas, sobrecargas, claves, errores y
+  registros. Un consumidor de artefactos publicados comprueba que dos instancias de un
+  repositorio comparten las colas y que las funciones fuera de la cola pasan directo.
+
+### 4. Base de red
+
+- **Entregable.** `NetworkError`, `safeApiCall` por plataforma, `NetworkErrorMapper`,
+  `@HttpClientInstance` y `fakeHttpClient`. Ktorfit sigue disponible durante la migración.
+- **Archivos.** `kore-networking/`, `kore-test/`, `settings.gradle.kts`, catálogo de versiones,
+  `kore-compiler/` y `kore-gradle-plugin/`.
+- **Verificación.** Con `MockEngine`, cubrir 2xx, 4xx/5xx con y sin `expectSuccess`,
+  cuerpo de error ilegible, timeout, fallo de red simulado, JSON inválido y cancelación.
+  Verificar el registro del cliente por defecto y con nombre. Probar la clasificación
+  de fallos reales en los motores de cada plataforma.
+
+### 5. `@RemoteDS` en interfaces
+
+- **Entregable.** Anotaciones HTTP, generación de `RemoteDSImpl`, resolución de
+  `@DtoMapper` y validaciones.
+- **Archivos.** `kore-annotations/`, `kore-networking/`, `kore-compiler/`, `fixtures/`
+  y `.github/scripts/`.
+- **Verificación.** Pruebas del compilador para firmas inválidas, rutas y registros.
+  Con `fakeHttpClient`, comprobar petición, cliente elegido, retorno, mapeo de cuerpos,
+  listas y tipos genéricos, y traducción opcional del error. Verificar que KSP regenera
+  el data source al cambiar un mapper. Compilar y probar un consumidor KMP de artefactos
+  publicados en Android, iOS, Desktop, JS y Wasm.
+
+### 6. Salida de Ktorfit
+
+- **Entregable.** Plugin con `networking()` en lugar de `ktorfit()`, CLI con
+  `kore new api`, fixtures y muestra Desktop migrados. Se retiran `kore-ktorfit`
+  y sus pruebas específicas.
+- **Archivos.** `kore-ktorfit/`, `settings.gradle.kts`, catálogo de versiones,
+  `kore-gradle-plugin/`, `kore-compiler/`, `kore-annotations/`, `cli/`, `fixtures/`
+  y `samples/desktop/`, incluido `FakeServer.kt`.
+- **Verificación.** `go test ./...` desde `cli/`, build de la muestra y ejecución
+  de Notas y Estado. Generar una fuente remota con la CLI, compilar su prueba
+  y comprobar que la configuración y el código generado quedan libres de Ktorfit.
+
+### 7. Documentación y release
+
+- **Entregable.** Guías de resultado, coordinación, red y migración desde 0.8.x.
+  El CHANGELOG indica que los repositorios pasan a correr en cola. La CLI pasa a
+  0.9.0 y se actualiza `llms.txt` si aplica.
+- **Archivos.** `site/`, `doc/`, `README.md`, `CHANGELOG.md`, `cli/` y la
+  configuración de versión.
+- **Verificación.** Build, consumidores publicados de `.github/scripts/`,
+  `npm run verify` desde `site/` y `go test ./...` desde `cli/`. Comprobar que
+  los ejemplos de migración compilan y que la CLI informa la versión del release.
+
+## Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Los repositorios existentes pasan a correr en cola por defecto desde la 0.9.0. | Explicar el cambio en el CHANGELOG y en la guía de migración. |
+| Una función que nunca termina, como un sondeo o una conexión abierta, bloquea las siguientes. Un ciclo entre repositorios que vuelve a la misma función también puede bloquear la cola. | Marcar con `@Concurrent` las operaciones que mantienen la cola ocupada o vuelven a entrar en ella. |
+| Las llamadas que la implementación hace sobre `this` evitan el envoltorio. | Documentar el límite y probar las llamadas desde la interfaz y desde la implementación. |
+| OkHttp, Darwin, CIO, JS y Wasm lanzan excepciones de red distintas. | Probar la clasificación de conectividad y timeouts en todos los motores. Comprobar también la cancelación. |
+| La resolución de `@DtoMapper` depende de otros archivos del módulo. | Declarar las dependencias en KSP y verificar la regeneración incremental al cambiar los mappers. |
+| Mantener anotaciones HTTP propias amplía la superficie que cubría Ktorfit. | Acotar las anotaciones y formatos a B4 y cubrir sus combinaciones con pruebas de generación y petición. |
+| La retirada de Ktorfit rompe a quien lo usa en 0.8.x. | Publicar una guía para migrar cliente, DTO, cuerpo, mapper y tratamiento de errores. |

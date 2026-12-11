@@ -12,6 +12,12 @@ en JS y Wasm. `kore-agent-ui` añade el ViewModel y los componentes para montar 
 panel o contenido embebido, con confirmación configurable para acciones que modifican la app. La muestra
 Desktop lo integra sobre Notas.
 
+## 0.9.0. Red y coordinación
+
+El [plan de la 0.9.0](plan-0.9.0.md) propone resultados tipados con `kore-output`, repositorios
+en cola con `kore-sync` y fuentes de datos remotas generadas sobre Ktor con
+`kore-networking`. La red propia sustituye la integración con Ktorfit.
+
 ## Comprobación de la estructura
 
 El trabajo pendiente es comprobar la dirección de las dependencias entre capas. La presentación podrá usar casos de
