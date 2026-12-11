@@ -13,6 +13,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":kore"))
+            api(libs.ktor.client.mock)
+            api(libs.kotlinx.serialization.json)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
             // api: runKoreTest devuelve el TestResult de runTest y su bloque recibe un TestScope.
             api(libs.kotlinx.coroutines.test)
         }

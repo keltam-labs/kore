@@ -61,6 +61,8 @@ El módulo de Koin tiene, en este orden:
 
 - **Cada `@KtorfitInstance`** como `single<Ktorfit> { función(param = get(), …) }`, con `named("…")` si tiene
   nombre.
+- **Cada `@HttpClientInstance`** como `single<HttpClient> { función(param = get(), …) }`, con
+  `named("…")` si tiene nombre. El registro llama a `close()` sobre el cliente al cerrar Koin.
 - **Cada `@Api`** como `single<Interfaz> { get<Ktorfit>().createInterfaz() }`, con el `named("…")` de su instancia si
   no es la por defecto.
 - **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
@@ -99,7 +101,7 @@ El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 defini
 hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
 de un método de la JVM.
 
-### Las pistas y la validación de Ktorfit
+### Las pistas y la validación entre módulos
 
 KSP lee los `object` compilados con `@KoreModuleHint` en el paquete fijo de las dependencias visibles en el
 classpath de compilación. El módulo generado usa `includes(…)` con sus módulos de Koin, ordenados por id. El
@@ -109,11 +111,15 @@ classpath de compilación. El módulo generado usa `includes(…)` con sus módu
 - `provided` enumera las instancias de Ktorfit declaradas; `providedBy` conserva sus ids de origen.
 - `requiredBy` y `required` enumeran las APIs que necesitan una instancia que su módulo no declara y el nombre de
   esa instancia. `requiredFrom` conserva el id del módulo que declara cada API. `""` indica la instancia por defecto.
+- `httpClients` contiene los nombres declarados con `@HttpClientInstance`, con `""` para el cliente por defecto.
+  `httpClientsBy` conserva los ids de origen en el mismo orden.
 
 La app valida sus registros de Ktorfit junto con los de todo lo que carga, incluidas las dependencias indirectas.
-Cada API debe encontrar su instancia y solo puede haber una por nombre y una por defecto. Los registros de Ktorfit
-que llegan en varias pistas se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
-validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
+Cada API debe encontrar su instancia. Para Ktorfit y para los clientes declarados con `@HttpClientInstance`,
+solo puede haber una instancia por nombre y una por defecto por tipo. Los registros que llegan en varias pistas
+se reúnen por sus datos y su origen. Si la app lista explícitamente una feature sin pista, lee los clientes de
+su `@HttpClientManifest`. Los módulos excluidos quedan fuera de esa validación. Las pistas excluidas siguen
+en el classpath y se comprueban al buscar conflictos de ids y clases.
 
 Con `kore.mcp=true`, el plugin pone `kore-driver` en el classpath del procesador de la app y
 de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados
@@ -282,6 +288,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | @KtorfitInstance `<X>` debe ser una función de primer nivel | Sacarla de la clase u `object` |
 | @KtorfitInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado | Quitar `private` |
 | @KtorfitInstance `<X>` no puede ser de extensión ni genérica | Hacerla una función común |
+| @KtorfitInstance `<X>` no puede ser suspend | Crear la instancia desde una función sin suspensión |
 | @KtorfitInstance `<X>` debe devolver Ktorfit | Devolver un `Ktorfit` no nulo |
 | @KtorfitInstance `<X>` tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre | Darle un nombre propio en el paquete |
 | `<X>` lleva N anotaciones de @Api (@Api o un alias): una interfaz lleva una sola | Dejar una |
@@ -297,6 +304,29 @@ El módulo que define un alias de `@Api` necesita un id. El plugin lo asigna con
 
 En una feature, solo se comprueban sus propias instancias (nombres repetidos, más de una por defecto): una API puede
 pedir una instancia que declare la app u otra feature. La comprobación completa la hace la app.
+
+### Clientes HTTP de Ktor
+
+Activa `networking()` en el módulo que declara funciones `@HttpClientInstance`. Cada función
+debe ser de primer nivel, pública o `internal`, sin sobrecargas, receptor, parámetros de tipo
+ni suspensión, y devolver un `io.ktor.client.HttpClient` no nulo. Kore resuelve los parámetros
+obligatorios en Koin, respeta `@Named` y deja que Kotlin aplique los valores por defecto.
+El nombre vacío o compuesto solo de espacios registra el cliente sin calificador. Un nombre
+explícito usa `named(name)`. La app comprueba que cada nombre y el cliente por defecto
+aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature
+guardan los registros para esa comprobación.
+
+| Diagnóstico | Cómo resolverlo |
+|---|---|
+| @HttpClientInstance va sobre una función que devuelve HttpClient | Anotar la función que crea el cliente |
+| @HttpClientInstance `<X>` debe ser una función de primer nivel | Moverla fuera de la clase o del objeto |
+| @HttpClientInstance `<X>` debe ser pública o internal | Darle visibilidad pública o interna |
+| @HttpClientInstance `<X>` no puede ser de extensión ni genérica | Quitar el receptor y los parámetros de tipo |
+| @HttpClientInstance `<X>` no puede ser suspend | Crear el cliente desde una función sin suspensión |
+| @HttpClientInstance `<X>` debe devolver HttpClient | Devolver el tipo de Ktor sin nulabilidad |
+| @HttpClientInstance `<X>` tiene sobrecargas | Darle un nombre único en el paquete |
+| El HttpClient por defecto se declara más de una vez | Dar un nombre a los demás clientes |
+| El HttpClient con nombre "`<n>`" se declara más de una vez | Cambiar uno de los nombres que enumera el diagnóstico |
 
 ### Casos de uso
 
@@ -367,9 +397,10 @@ Estos mensajes valen para las clases con `@UseCase`, `@Repository`, una anotaci�
 
 Kore compara la clase registrada, sin argumentos de tipo, y su qualifier dentro de cada módulo Gradle. Incluye
 las interfaces de repositorio y de API, los ViewModels, las clases de casos de uso y de fuentes, las definiciones
-sin capa con sus `binds` y retornos, y las instancias de Ktorfit. Los duplicados entre instancias de Ktorfit
-tienen sus propios mensajes y también se comprueban entre módulos al compilar la app. Para los demás registros,
-la comprobación de Kore se limita al módulo que los declara.
+sin capa con sus `binds` y retornos, las instancias de Ktorfit y los clientes HTTP. Al compilar la app, Kore
+también comprueba los duplicados entre módulos para `@KtorfitInstance` y `@HttpClientInstance`. Los clientes
+`HttpClient` que la app registra con `@Single` o `@Factory` se comprueban solo dentro del módulo que los declara,
+igual que los demás registros generales.
 
 | Mensaje | Qué hacer |
 |---|---|

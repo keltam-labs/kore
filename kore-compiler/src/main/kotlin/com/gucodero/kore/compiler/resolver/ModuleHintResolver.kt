@@ -28,6 +28,7 @@ internal object ModuleHintResolver {
     private fun read(declaration: KSClassDeclaration): ModuleHint? {
         val hint = declaration.findAnnotation(KoreNames.MODULE_HINT.canonicalName) ?: return null
         val id = hint.argument("id") as? String ?: return null
+        val httpClientsBy = hint.strings("httpClientsBy")
         val providedBy = hint.strings("providedBy")
         val requiredFrom = hint.strings("requiredFrom")
         val required = hint.strings("required")
@@ -39,6 +40,9 @@ internal object ModuleHintResolver {
             },
             required = hint.strings("requiredBy").zip(required).mapIndexed { index, (api, name) ->
                 RequiredInstance(KtorfitRequirement(api, name.ifEmpty { null }), requiredFrom.getOrElse(index) { id })
+            },
+            httpClients = hint.strings("httpClients").mapIndexed { index, name ->
+                ProvidedInstance(name.ifEmpty { null }, httpClientsBy.getOrElse(index) { id })
             },
             includes = hint.strings("includes"),
             hasDestinations = hint.argument("hasDestinations") == true,

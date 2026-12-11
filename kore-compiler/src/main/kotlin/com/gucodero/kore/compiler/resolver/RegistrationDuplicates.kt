@@ -7,12 +7,12 @@ internal data class RegistrationKey(val type: String, val name: String? = null)
 
 internal fun reportRegistrationDuplicates(
     registrations: List<Pair<RegistrationKey, KSDeclaration>>,
-    ktorfitRegistrations: List<Pair<RegistrationKey, KSDeclaration>>,
+    clientRegistrations: List<Pair<RegistrationKey, KSDeclaration>>,
     logger: TrackingLogger,
 ) {
-    // KtorfitWiring ya reporta los grupos formados solo por instancias de Ktorfit.
+    // La validación de clientes ya reporta los grupos formados solo por sus instancias.
     val generalKeys = registrations.map { it.first }.toSet()
-    (registrations + ktorfitRegistrations.filter { it.first in generalKeys }).groupBy({ it.first }, { it.second }).forEach { (key, declarations) ->
+    (registrations + clientRegistrations.filter { it.first in generalKeys }).groupBy({ it.first }, { it.second }).forEach { (key, declarations) ->
         val distinct = declarations.distinct()
         if (distinct.size < 2) return@forEach
 

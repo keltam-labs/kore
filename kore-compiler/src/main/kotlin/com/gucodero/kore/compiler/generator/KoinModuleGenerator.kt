@@ -5,7 +5,7 @@ import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
-import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
+import com.gucodero.kore.compiler.model.ClientInstanceSpec
 import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.ViewModelSpec
 import com.squareup.kotlinpoet.AnnotationSpec
@@ -34,14 +34,16 @@ internal object KoinModuleGenerator {
         registerDestinations: Boolean = false,
         registerDriver: Boolean = false,
         stateEncoders: Set<ClassName> = emptySet(),
-        ktorfitInstances: List<KtorfitInstanceSpec> = emptyList(),
+        ktorfitInstances: List<ClientInstanceSpec> = emptyList(),
+        httpClients: List<ClientInstanceSpec> = emptyList(),
         apis: List<ApiSpec> = emptyList(),
         generalDefinitions: List<DefinitionSpec> = emptyList(),
         dataSources: List<DefinitionSpec> = emptyList(),
         repositories: List<DefinitionSpec> = emptyList(),
         useCases: List<DefinitionSpec> = emptyList(),
     ): FileSpec {
-        val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map(::ktorfitDefinition) +
+        val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map { clientDefinition(it, KoreNames.KTORFIT) } +
+            httpClients.sortedBy { it.name.orEmpty() }.map { clientDefinition(it, KoreNames.HTTP_CLIENT) } +
             apis.sortedBy { it.api.canonicalName }.map(::apiDefinition) +
             definitionsOf(generalDefinitions) +
             definitionsOf(dataSources) +
@@ -82,7 +84,7 @@ internal object KoinModuleGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
                 if (stateEncoders.isNotEmpty()) addImport("kotlinx.serialization", "encodeToString")
-                if (viewModels.isNotEmpty() || hasQueues) {
+                if (viewModels.isNotEmpty() || hasQueues || hint.httpClients.isNotEmpty()) {
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.OPT_IN)
                             .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
@@ -210,6 +212,10 @@ internal object KoinModuleGenerator {
             .addMember("requiredFrom = %L", annotationArray(hint.required.map { requireNotNull(it.origin) }))
             .addMember("includes = %L", annotationArray(hint.includes))
             .apply {
+                if (hint.httpClients.isNotEmpty()) {
+                    addMember("httpClients = %L", annotationArray(hint.httpClients.map { it.name.orEmpty() }))
+                    addMember("httpClientsBy = %L", annotationArray(hint.httpClients.map { it.origin }))
+                }
                 hint.featureEntry?.let { addMember("featureEntry = %S", it) }
                 if (hint.hasSpec) addMember("hasSpec = true")
                 if (hint.navigationKeys.isNotEmpty()) {
@@ -246,16 +252,18 @@ internal object KoinModuleGenerator {
             .endControlFlow()
             .build()
 
-    private fun ktorfitDefinition(instance: KtorfitInstanceSpec): CodeBlock {
+    private fun clientDefinition(instance: ClientInstanceSpec, type: ClassName): CodeBlock {
         val builder = CodeBlock.builder()
         if (instance.name == null) {
-            builder.add("single<%T> { ", KoreNames.KTORFIT)
+            builder.add("single<%T> { ", type)
         } else {
-            builder.add("single<%T>(%M(%S)) { ", KoreNames.KTORFIT, KoreNames.KOIN_NAMED, instance.name)
+            builder.add("single<%T>(%M(%S)) { ", type, KoreNames.KOIN_NAMED, instance.name)
         }
         builder.add("%M(", instance.function)
         if (instance.params.isNotEmpty()) builder.add("\n").indent().indent().add(arguments(instance.params)).unindent().unindent()
-        return builder.add(") }\n").build()
+        builder.add(") }")
+        if (type == KoreNames.HTTP_CLIENT) builder.add(" %M { it?.close() }", KoreNames.KOIN_ON_CLOSE)
+        return builder.add("\n").build()
     }
 
     private fun apiDefinition(api: ApiSpec): CodeBlock =

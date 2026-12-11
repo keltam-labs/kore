@@ -24,8 +24,15 @@ internal object ManifestGenerator {
     fun generate(manifest: KoreManifestSpec): FileSpec {
         val type = TypeSpec.classBuilder(manifest.manifestClass)
             .addKdoc("Generado por Kore: el manifiesto de [%T], que lee el `@Kore` de la app.", manifest.module)
-            .addAnnotation(AnnotationSpec.builder(KoreNames.KORE_MANIFEST_CLASS).build())
+            .addAnnotation(KoreNames.KORE_MANIFEST_CLASS)
             .apply {
+                if (manifest.httpClients.isNotEmpty()) {
+                    addAnnotation(
+                        AnnotationSpec.builder(KoreNames.HTTP_CLIENT_MANIFEST)
+                            .addMember("provided = %L", annotationArray(manifest.httpClients.map { it.orEmpty() }))
+                            .build()
+                    )
+                }
                 manifest.ktorfit?.let { ktorfit ->
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.KTORFIT_MANIFEST_CLASS)
@@ -39,6 +46,16 @@ internal object ManifestGenerator {
             .build()
         return FileSpec.builder(manifest.manifestClass)
             .addFileComment(GENERATED_FILE_COMMENT)
+            .apply {
+                if (manifest.httpClients.isNotEmpty()) {
+                    addAnnotation(
+                        AnnotationSpec.builder(KoreNames.OPT_IN)
+                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
+                            .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
+                            .build()
+                    )
+                }
+            }
             .addType(type)
             .build()
     }

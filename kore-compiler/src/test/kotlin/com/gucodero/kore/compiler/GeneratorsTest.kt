@@ -9,7 +9,7 @@ import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
-import com.gucodero.kore.compiler.model.KtorfitInstanceSpec
+import com.gucodero.kore.compiler.model.ClientInstanceSpec
 import com.gucodero.kore.compiler.model.KtorfitManifestSpec
 import com.gucodero.kore.compiler.model.KtorfitRequirement
 import com.gucodero.kore.compiler.model.ModuleHint
@@ -126,8 +126,8 @@ class GeneratorsTest {
             featureHint,
             viewModels = listOf(viewModel),
             ktorfitInstances = listOf(
-                KtorfitInstanceSpec(MemberName("app.net", "authKtorfit"), "auth", emptyList()),
-                KtorfitInstanceSpec(MemberName("app.net", "apiKtorfit"), null, listOf(InjectedParamSpec("httpClient", null, false))),
+                ClientInstanceSpec(MemberName("app.net", "authKtorfit"), "auth", emptyList()),
+                ClientInstanceSpec(MemberName("app.net", "apiKtorfit"), null, listOf(InjectedParamSpec("httpClient", null, false))),
             ),
             apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), "auth"), ApiSpec(ClassName("app.notes", "NotesApi"), null)),
         ).toString()
@@ -171,7 +171,7 @@ class GeneratorsTest {
         val code = KoinModuleGenerator.generate(
             featureHint,
             viewModels = listOf(viewModel),
-            ktorfitInstances = listOf(KtorfitInstanceSpec(MemberName("app.net", "ktorfit"), null, emptyList())),
+            ktorfitInstances = listOf(ClientInstanceSpec(MemberName("app.net", "ktorfit"), null, emptyList())),
             apis = listOf(ApiSpec(ClassName("app.sessions", "SessionApi"), null)),
             generalDefinitions = listOf(
                 DefinitionSpec(

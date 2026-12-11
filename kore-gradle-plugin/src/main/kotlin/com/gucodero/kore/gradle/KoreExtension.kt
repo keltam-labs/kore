@@ -19,6 +19,8 @@ abstract class KoreExtension {
         private set
     internal var withKtorfit = false
         private set
+    internal var withNetworking = false
+        private set
     internal var withTesting = false
         private set
     /** Modo de validación para módulos con capa reconocida o declarada. */
@@ -66,6 +68,11 @@ abstract class KoreExtension {
 
     fun compose() {
         withCompose = true
+    }
+
+    /** Agrega kore-networking para llamadas HTTP y registros de clientes. */
+    fun networking() {
+        withNetworking = true
     }
 
     fun ktorfit() {

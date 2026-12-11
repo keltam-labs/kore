@@ -73,7 +73,11 @@ internal object KoreNames {
     val KOIN_MODULE = ClassName("org.koin.core.module", "Module")
     val KOIN_MODULE_DSL = MemberName("org.koin.dsl", "module")
     val KOIN_VIEW_MODEL_DSL = MemberName("org.koin.core.module.dsl", "viewModel")
+    val KOIN_ON_CLOSE = MemberName("org.koin.dsl", "onClose")
     val KOIN_BIND = MemberName("org.koin.dsl", "bind")
     val KOIN_NAMED = MemberName("org.koin.core.qualifier", "named")
+    val HTTP_CLIENT_MANIFEST = ClassName("$KORE_PACKAGE.networking", "HttpClientManifest")
+    const val HTTP_CLIENT_INSTANCE = "$KORE_PACKAGE.networking.HttpClientInstance"
+    val HTTP_CLIENT = ClassName("io.ktor.client", "HttpClient")
     val KTORFIT = ClassName("de.jensklingenberg.ktorfit", "Ktorfit")
 }
