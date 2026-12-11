@@ -49,6 +49,9 @@ rootProject.name = "networking-consumer"
 include(":features:notes:data", ":apps:main")
 GRADLE
 
+# KSP y el plugin de Kore agotan la Metaspace por defecto (384 MiB): se usan los jvmargs del repo.
+grep -E '^(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs)=' "$repo/gradle.properties" > gradle.properties
+
 if "$multiplatform"; then
     kotlin_plugin='alias(libs.plugins.kotlin.multiplatform)'
     android_plugin='alias(libs.plugins.android.kotlin.multiplatform.library)'
@@ -57,7 +60,6 @@ if "$multiplatform"; then
     main_scope=commonMainImplementation
     test_scope=commonTestImplementation
     test_library=libs.kotlin.test
-    grep -E '^(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs)=' "$repo/gradle.properties" > gradle.properties
     printf 'android.useAndroidX=true\n' >> gradle.properties
     mkdir -p apps/main/karma.config.d
     cp "$repo/fixtures/app/karma.config.d/import-meta.js" apps/main/karma.config.d/
