@@ -27,6 +27,7 @@ dependencies {
     testImplementation(libs.kotlin.compose.compiler)
     testImplementation(project(":kore-navigation"))
     testImplementation(project(":kore"))
+    testImplementation(project(":kore-sync"))
     testImplementation(project(":kore-ktorfit"))
 }
 

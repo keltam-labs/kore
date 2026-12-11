@@ -71,7 +71,9 @@ internal object KoinModuleGenerator {
                     .build()
             }
         }
-        val includes = parts.map { CodeBlock.of("%N", it) } + included.map { moduleReference(it) }
+        val hasQueues = repositories.any { it.queued != null }
+        val includes = parts.map { CodeBlock.of("%N", it) } + included.map { moduleReference(it) } +
+            if (hasQueues) listOf(CodeBlock.of("%M", KoreNames.SYNC_MODULE)) else emptyList()
         val localModule = PropertySpec.builder("module", KoreNames.KOIN_MODULE, KModifier.PUBLIC)
             .initializer(moduleOf(chunks.singleOrNull().orEmpty(), includes))
             .build()
@@ -80,7 +82,7 @@ internal object KoinModuleGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
                 if (stateEncoders.isNotEmpty()) addImport("kotlinx.serialization", "encodeToString")
-                if (viewModels.isNotEmpty()) {
+                if (viewModels.isNotEmpty() || hasQueues) {
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.OPT_IN)
                             .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
@@ -277,6 +279,7 @@ internal object KoinModuleGenerator {
         }
         if (spec.name != null) builder.add("(%M(%S))", KoreNames.KOIN_NAMED, spec.name)
         builder.add(" { ")
+        spec.queued?.let { builder.add("%T(", it.type) }
         when (creation) {
             is DefinitionSpec.Creation.Constructor -> builder.add("%T(", creation.type)
             is DefinitionSpec.Creation.Function -> builder.add("%M(", creation.member)
@@ -284,7 +287,9 @@ internal object KoinModuleGenerator {
         if (spec.params.isNotEmpty()) {
             builder.add("\n").indent().indent().add(arguments(spec.params)).unindent().unindent()
         }
-        builder.add(") }")
+        builder.add(")")
+        if (spec.queued != null) builder.add(", get())")
+        builder.add(" }")
         // Cada bind devuelve la definición tipada por el supertipo. Conserva el tipo original para el siguiente.
         spec.binds.dropLast(1).forEach { builder.add(".also { it %M %T::class }", KoreNames.KOIN_BIND, it) }
         spec.binds.lastOrNull()?.let { builder.add(" %M %T::class", KoreNames.KOIN_BIND, it) }

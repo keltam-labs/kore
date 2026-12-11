@@ -48,7 +48,7 @@ class KorePluginTest {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-compose"), coordinate("kore-output")).sorted().joinToString(",")
+        val runtime = listOf(coordinate("kore"), coordinate("kore-compose"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
         assertContains(result.output, "processors=${coordinate("kore-compiler")}")
         assertContains(result.output, "tests=${coordinate("kore-test")}")
@@ -74,6 +74,7 @@ class KorePluginTest {
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
         assertContains(result.output, "kore.moduleId=:consumer")
+        assertContains(result.output, "runtime=${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") || it.startsWith("kore.start=") })
         val tasks = runner(fixture, ":consumer:tasks", "--all").build()
         assertFalse("generateKoreStart" in tasks.output)
@@ -111,7 +112,7 @@ class KorePluginTest {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-ktorfit"), coordinate("kore-output")).sorted().joinToString(",")
+        val runtime = listOf(coordinate("kore"), coordinate("kore-ktorfit"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
         val ktorfit = "de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion"
         assertContains(result.output, "processors=${coordinate("kore-compiler")},$ktorfit")
@@ -509,7 +510,9 @@ class KorePluginTest {
             """
             package com.ejemplo.notes.domain
 
-            interface NotesRepository
+            interface NotesRepository {
+                suspend fun sync(): String
+            }
             """.trimIndent(),
         )
         val dataSources = fixture.moduleScript(data).parentFile.resolve("src/commonMain/kotlin")
@@ -523,7 +526,9 @@ class KorePluginTest {
             import com.gucodero.kore.Repository
 
             @Repository
-            class NotesRepositoryImpl : NotesRepository
+            class NotesRepositoryImpl : NotesRepository {
+                override suspend fun sync(): String = "desde data"
+            }
 
             @KoreModule
             class NotesBindings
@@ -611,10 +616,23 @@ class KorePluginTest {
                 """
                 package com.ejemplo.start
 
+                import com.gucodero.kore.Repository
+                import kotlinx.coroutines.runBlocking
                 import org.koin.core.context.stopKoin
 
+                interface GreetingRepository {
+                    suspend fun greeting(): String
+                }
+
+                @Repository
+                class GreetingRepositoryImpl : GreetingRepository {
+                    override suspend fun greeting(): String = "hola"
+                }
+
                 fun main() {
-                    startKore()
+                    val repository = startKore().koin.get<GreetingRepository>()
+                    check(repository is GreetingRepositoryQueued)
+                    check(runBlocking { repository.greeting() } == "hola")
                     stopKoin()
                     val app = startKore { properties(mapOf("mode" to "configured")) }
                     check(app.koin.getProperty<String>("mode") == "configured")
@@ -1105,7 +1123,7 @@ class KorePluginTest {
             omitDependencies = setOf(":features:about:data"),
         )
         val domain = runner(fixture, ":features:notes:domain:diagnose").build()
-        assertContains(domain.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},io.insert-koin:koin-core:")
+        assertContains(domain.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
         assertFalse(domain.output.lineSequence().any { it.startsWith("runtime=") && coordinate("kore") in it })
         assertContains(domain.output, "processors=${coordinate("kore-compiler")}")
         assertContains(domain.output, "kore.app=false")
@@ -1115,11 +1133,11 @@ class KorePluginTest {
         assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
 
         val ui = runner(fixture, ":features:notes:ui:diagnose").build()
-        assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore")}")
+        assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertContains(ui.output, "kore.app=false")
 
         val app = runner(fixture, ":apps:desktop:diagnose", ":apps:desktop:generateKoreStart").build()
-        assertContains(app.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore")}")
+        assertContains(app.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertContains(app.output, "kore.app=true")
         assertContains(app.output, "kore.start=false")
         assertEquals(TaskOutcome.SUCCESS, app.task(":apps:desktop:generateKoreStart")?.outcome)
@@ -1130,22 +1148,18 @@ class KorePluginTest {
             ":features:notes:fixture:diagnose",
             ":features:notes:fixture:koreCheckModules",
         ).build()
-        assertContains(override.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},io.insert-koin:koin-core:")
-        assertContains(override.output, "runtime=:features:about:data,:features:notes:domain,${coordinate("kore-output")},${coordinate("kore")}")
+        assertContains(override.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
+        assertContains(override.output, "runtime=:features:about:data,:features:notes:domain,${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertEquals(TaskOutcome.SUCCESS, override.task(":features:notes:fixture:koreCheckModules")?.outcome)
 
         val navigation = runner(fixture, ":navigation:routes:diagnose").build()
-        assertContains(navigation.output, "${coordinate("kore-annotations")},io.insert-koin:koin-core:")
+        assertContains(navigation.output, "${coordinate("kore-annotations")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
         val navigationRuntime = navigation.output.lineSequence().single { it.startsWith("runtime=") }
         assertFalse(coordinate("kore") in navigationRuntime)
         assertFalse(coordinate("kore-output") in navigationRuntime)
-        for (result in listOf(domain, ui, app, navigation)) {
-            val runtime = result.output.lineSequence().single { it.startsWith("runtime=") }
-            assertFalse(coordinate("kore-sync") in runtime, runtime)
-        }
 
         val core = runner(fixture, ":core:http:diagnose").build()
-        assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore-output")},${coordinate("kore")}")
+        assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
         assertContains(core.output, "tests=${coordinate("kore-test")}")
     }
 

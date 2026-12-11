@@ -1,5 +1,6 @@
 package com.gucodero.kore.compiler
 
+import com.google.devtools.ksp.buildApiFeatures
 import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
@@ -18,6 +19,7 @@ import com.gucodero.kore.compiler.generator.DispatchGenerator
 import com.gucodero.kore.compiler.generator.KoinModuleGenerator
 import com.gucodero.kore.compiler.generator.KoreSpecGenerator
 import com.gucodero.kore.compiler.generator.ManifestGenerator
+import com.gucodero.kore.compiler.generator.QueuedRepositoryGenerator
 import com.gucodero.kore.compiler.model.DestinationHint
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.KoreManifestSpec
@@ -38,6 +40,7 @@ import com.gucodero.kore.compiler.resolver.ModuleHintResolver
 import com.gucodero.kore.compiler.resolver.NavigationBindings
 import com.gucodero.kore.compiler.resolver.RegistrationKey
 import com.gucodero.kore.compiler.resolver.RepositoryResolver
+import com.gucodero.kore.compiler.resolver.RepositoryQueueResolver
 import com.gucodero.kore.compiler.resolver.ResolvedApi
 import com.gucodero.kore.compiler.resolver.ResolvedEntryPoint
 import com.gucodero.kore.compiler.resolver.ResolvedKtorfitInstance
@@ -65,6 +68,8 @@ internal class KoreProcessor(
 
     private val logger = TrackingLogger(logger)
     private var processed = false
+
+    override val apiFeatures = buildApiFeatures { enableContextParameters = true }
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         if (processed) return emptyList()
@@ -100,7 +105,9 @@ internal class KoreProcessor(
         reportOrphanActions(actionFunctions)
 
         val useCases = useCaseDeclarations.filter { it in selected }.mapNotNull { UseCaseResolver.resolve(it, logger) }
-        val repositories = repositoryDeclarations.filter { it in selected }.mapNotNull { RepositoryResolver.resolve(it, logger) }
+        val queues = RepositoryQueueResolver(resolver, logger).also { it.validatePlacement() }
+        val repositories = repositoryDeclarations.distinct().filter { it in selected }
+            .mapNotNull { RepositoryResolver.resolve(it, queues, logger) }
         val sourcesOfData = dataSources.filterKeys { it in selected }.mapNotNull { (declaration, annotations) ->
             DataSourceResolver.resolve(declaration, annotations, logger)
         }
@@ -312,6 +319,9 @@ internal class KoreProcessor(
                     .mapNotNull { it.containingFile }
             ).distinct()
         val dependencies = Dependencies(aggregating = true, *sources.toTypedArray())
+        repositories.mapNotNull { it.spec.queued }.forEach { queued ->
+            QueuedRepositoryGenerator.generate(queued).writeTo(codeGenerator, dependencies)
+        }
         KoinModuleGenerator.generate(
             hint = hint,
             registerDestinations = isApp && navigationAvailable,

@@ -1,7 +1,8 @@
 package com.gucodero.kore
 
 /**
- * Un repositorio que Kore registra en Koin como `factory<Interfaz> { Implementación(…) }`, solo por su interfaz.
+ * Un repositorio que Kore registra en Koin como `factory<Interfaz>`.
+ * Las funciones suspendidas de la interfaz esperan turno en una cola, salvo las que devuelven Flow o un subtipo.
  *
  * Se llama `<Base>RepositoryImpl` e implementa directamente una única interfaz llamada `<Base>Repository`,
  * que puede vivir en otro módulo Gradle.
@@ -13,7 +14,7 @@ package com.gucodero.kore
  * class ProductRepositoryImpl(private val remote: ProductRemoteDS) : ProductRepository {
  *     override suspend fun product(id: String): Product = remote.product(id)
  * }
- * // factory<ProductRepository> { ProductRepositoryImpl(remote = get()) }
+ * // factory<ProductRepository> { ProductRepositoryQueued(ProductRepositoryImpl(remote = get()), get()) }
  * ```
  */
 @Target(AnnotationTarget.CLASS)

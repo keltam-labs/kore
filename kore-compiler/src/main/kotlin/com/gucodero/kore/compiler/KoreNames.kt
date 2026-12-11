@@ -28,6 +28,12 @@ internal object KoreNames {
     const val KORE_VIEW_MODEL = "$KORE_PACKAGE.KoreViewModel"
     const val USE_CASE = "$KORE_PACKAGE.UseCase"
     const val REPOSITORY = "$KORE_PACKAGE.Repository"
+    private const val SYNC_PACKAGE = "$KORE_PACKAGE.sync"
+    const val CONCURRENT = "$SYNC_PACKAGE.Concurrent"
+    const val QUEUE_KEY = "$SYNC_PACKAGE.QueueKey"
+    const val SHARED_QUEUE = "$SYNC_PACKAGE.SharedQueue"
+    val CALL_QUEUES = ClassName(SYNC_PACKAGE, "CallQueues")
+    val SYNC_MODULE = MemberName(SYNC_PACKAGE, "koreSyncModule")
     const val DATA_SOURCE = "$KORE_PACKAGE.DataSource"
     const val REMOTE_DS = "$KORE_PACKAGE.RemoteDS"
     const val LOCAL_DS = "$KORE_PACKAGE.LocalDS"
