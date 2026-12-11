@@ -1,5 +1,7 @@
 package com.gucodero.kore.sample.notes
 
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.sample.notes.domain.error.NotesError
 import com.gucodero.kore.sample.notes.domain.Note
 import com.gucodero.kore.sample.notes.domain.NotesRepository
 import kotlin.time.Duration
@@ -15,18 +17,18 @@ internal class FakeNotesRepository(
         private set
     private var nextId = 3
 
-    override suspend fun notes(): List<Note> {
-        if (failLoad) error("sin conexión")
-        return items
-    }
+    override suspend fun notes(): Output<List<Note>, NotesError> =
+        if (failLoad) Output.Failure(NotesError(IllegalStateException("sin conexión")))
+        else Output.Success(items)
 
-    override suspend fun add(text: String): Note {
+    override suspend fun add(text: String): Output<Note, NotesError> {
         addCalls++
         if (addDelay > Duration.ZERO) delay(addDelay) else yield()
-        return Note(nextId++, text).also { items = items + it }
+        return Output.Success(Note(nextId++, text).also { items = items + it })
     }
 
-    override suspend fun delete(id: Int) {
+    override suspend fun delete(id: Int): Output<Unit, NotesError> {
         items = items.filterNot { it.id == id }
+        return Output.Success(Unit)
     }
 }

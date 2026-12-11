@@ -109,7 +109,7 @@ plugins {
 }
 
 kore {
-    // kore:ktorfit
+    // kore:networking
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"

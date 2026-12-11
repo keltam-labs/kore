@@ -36,7 +36,6 @@ include(
     ":kore-speech",
     ":kore-speech-whisper",
     ":kore-mcp",
-    ":kore-ktorfit",
     ":kore-networking",
     ":kore-compiler",
     ":kore-test",

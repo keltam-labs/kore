@@ -64,7 +64,7 @@ node_modules/
 === README.md ===
 # Notas
 
-Proyecto Kotlin Multiplatform con Kore 0.8.1.
+Proyecto Kotlin Multiplatform con Kore 0.9.0.
 
 - Compilar y probar con `./gradlew build`. En Linux agrega `-Pkore.ios=false`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
@@ -587,7 +587,7 @@ plugins {
 }
 
 kore {
-    ktorfit()
+    networking()
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -636,24 +636,20 @@ kotlin {
 === core/network/src/commonMain/kotlin/com/mi_empresa/app/core/network/Network.kt ===
 package com.mi_empresa.app.core.network
 
-import com.gucodero.kore.Single
-import com.gucodero.kore.ktorfit.KtorfitInstance
-import de.jensklingenberg.ktorfit.Ktorfit
+import com.gucodero.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 
 private const val ApiBaseUrl = "https://api.example.com/"
 
-@Single
+@HttpClientInstance
 fun apiClient(): HttpClient = HttpClient {
     expectSuccess = true
+    defaultRequest { url(ApiBaseUrl) }
     install(ContentNegotiation) { json() }
 }
-
-@KtorfitInstance
-fun apiKtorfit(client: HttpClient): Ktorfit =
-    Ktorfit.Builder().baseUrl(ApiBaseUrl).httpClient(client).build()
 === features/notes/data/build.gradle.kts ===
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -664,7 +660,7 @@ plugins {
 }
 
 kore {
-    // kore:ktorfit
+    // kore:networking
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -1059,7 +1055,7 @@ android.useAndroidX=true
 kotlin.code.style=official
 === gradle/libs.versions.toml ===
 [versions]
-kore = "0.8.1"
+kore = "0.9.0"
 androidx-activity = "1.13.0"
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
@@ -1080,8 +1076,6 @@ composeMaterial3 = "1.13.0"
 androidx-lifecycle = "2.11.0"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
-ktorfit = "2.7.5"
-# La de Ktor que trae ktorfit-lib: para el motor simulado y el JSON del tutorial y las pruebas. Se sube junto con Ktorfit.
 ktor = "3.6.2"
 kotlinpoet = "2.4.0"
 # Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los
@@ -1111,9 +1105,6 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-core-viewmodel = { module = "io.insert-koin:koin-core-viewmodel", version.ref = "koin" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
-ktorfit-lib = { module = "de.jensklingenberg.ktorfit:ktorfit-lib", version.ref = "ktorfit" }
-ktorfit-ksp = { module = "de.jensklingenberg.ktorfit:ktorfit-ksp", version.ref = "ktorfit" }
-ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ksp-symbol-processing-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
@@ -1152,7 +1143,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
   "basePackage": "com.mi_empresa.app",
-  "koreVersion": "0.8.1",
+  "koreVersion": "0.9.0",
   "targets": [
     "android",
     "ios",

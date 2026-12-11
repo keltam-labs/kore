@@ -21,7 +21,6 @@ apply(plugin = "kore.publish")
 description = "Kore: el plugin de Gradle que configura el runtime y el procesador KSP"
 
 val koreVersion = project.version.toString()
-val ktorfitVersion = libs.versions.ktorfit.get()
 
 kotlin {
     jvmToolchain(17)
@@ -50,7 +49,6 @@ gradlePlugin {
 tasks.processResources {
     val versions = mapOf(
         "koreVersion" to koreVersion,
-        "ktorfitVersion" to ktorfitVersion,
         "koinVersion" to libs.versions.koin.get(),
     )
     inputs.properties(versions)
@@ -93,5 +91,4 @@ tasks.test {
     systemProperty("androidCompileSdkMinor", libs.versions.android.compileSdkMinor.get())
     systemProperty("androidMinSdk", libs.versions.android.minSdk.get())
     systemProperty("koreVersion", koreVersion)
-    systemProperty("ktorfitVersion", ktorfitVersion)
 }

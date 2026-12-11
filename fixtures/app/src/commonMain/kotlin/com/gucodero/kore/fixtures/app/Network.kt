@@ -1,15 +1,14 @@
 package com.gucodero.kore.fixtures.app
 
 import com.gucodero.kore.fixtures.notes.STATUS_CLIENT
-import com.gucodero.kore.ktorfit.KtorfitInstance
 import com.gucodero.kore.networking.HttpClientInstance
-import de.jensklingenberg.ktorfit.Ktorfit
 import io.ktor.client.HttpClient
 
-/** La instancia de Ktorfit por defecto, que usa la `NotesRemote` de la feature. Su `HttpClient` se pide a Koin. */
-@KtorfitInstance
-internal fun apiKtorfit(httpClient: HttpClient): Ktorfit =
-    Ktorfit.Builder().baseUrl("https://api.example/").httpClient(httpClient).build()
+/** El cliente por defecto de la app. En las pruebas, Koin recibe un cliente simulado. */
+@HttpClientInstance
+internal fun notesHttpClient(config: NotesClientConfig): HttpClient = config.client
+
+internal class NotesClientConfig(val client: HttpClient)
 
 internal class StatusClientConfig(val client: HttpClient)
 

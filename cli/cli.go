@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var version = "0.8.1"
+var version = "0.9.0"
 
 const usage = `Uso:
   kore init <nombre> --package <com.ejemplo.app> [--web [--web-base-path <ruta>]] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local] [--link-scheme <esquema>] [--link-domains <dominio,...>]

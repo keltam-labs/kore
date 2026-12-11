@@ -39,7 +39,7 @@ class RemoteDataSourceProcessorTest {
                     @Get("page") suspend fun page(): PageResult<Note>
                     @Post("notes") suspend fun create(@Body draft: Draft): NetworkOutput<Note>
                     @Put("notes") suspend fun replace(@Body plain: Plain): NetworkOutput<Plain>
-                    @Post("dto") suspend fun dto(@Body dto: NoteDto): NetworkOutput<DraftDto>
+                    @Post("dto") suspend fun dto(@Body value: Raw): NetworkOutput<DraftDto>
                     @Post("nullable") suspend fun nullable(@Body draft: Draft?): NetworkOutput<Note?>
                     @Post("echo") suspend fun echo(@Body text: String): NetworkOutput<String>
                     @Post("bytes") suspend fun bytes(@Body bytes: ByteArray): NetworkOutput<ByteArray>
@@ -147,7 +147,7 @@ class RemoteDataSourceProcessorTest {
                             check(remote.page() == Output.Success(Page(Note("ONE"))))
                             check(remote.create(Draft(" draft ")) == Output.Success(Note("CREATED")))
                             check(remote.replace(Plain(5)) == Output.Success(Plain(6)))
-                            check(remote.dto(NoteDto("raw")) == Output.Success(DraftDto("unchanged")))
+                            check(remote.dto(Raw(" raw ")) == Output.Success(DraftDto("unchanged")))
                             check(remote.nullable(null) == Output.Success(null))
                             check(remote.nullable(Draft(" draft ")) == Output.Success(Note("DRAFT")))
                             check(remote.echo("quoted \"value\"") == Output.Success("quoted \"value\""))
@@ -180,7 +180,7 @@ class RemoteDataSourceProcessorTest {
                 }
             """),
             source("""
-                data class Note(val text: String)
+                @Serializable data class Note(val text: String)
                 data class Draft(val text: String)
                 data class Other(val id: Int)
                 data class Page<T>(val item: T)
@@ -189,12 +189,14 @@ class RemoteDataSourceProcessorTest {
                 @Serializable data class OtherDto(val id: Int)
                 @Serializable data class PageDto<T>(val item: T)
                 @Serializable data class Plain(val id: Int)
+                @Serializable data class Raw(val text: String)
                 @DtoMapper internal fun NoteDto.toNote(): Note {
                     if (text == "cancelled") throw CancellationException("mapper")
                     check(text != "invalid") { "mapper" }
                     return Note(text.uppercase())
                 }
-                @DtoMapper fun NoteDto.toPlain(): Plain = error("receptor sin uso")
+                @DtoMapper fun Raw.toNoteDto(): NoteDto = NoteDto(text.trim())
+                @DtoMapper fun Plain.toOther(): Other = error("retorno no serializable")
                 @DtoMapper fun PageDto<NoteDto>.toPage(): Page<Note> = Page(item.toNote())
                 @JvmName("toOtherPage")
                 @DtoMapper fun PageDto<OtherDto>.toPage(): Page<Other> = Page(Other(item.id))
@@ -295,7 +297,7 @@ class RemoteDataSourceProcessorTest {
         val result = compile(source("""
             class Note
             @Serializable class BodyData
-            class First
+            @Serializable class First
             @Serializable class Second
             @DtoMapper fun First.toNote(): Note = Note()
             @DtoMapper fun Second.toNote(): Note = Note()
@@ -321,7 +323,6 @@ class RemoteDataSourceProcessorTest {
             assertContains(result.messages, "@DtoMapper notes.$name debe ser una extensión de primer nivel")
         }
         assertContains(result.messages, "@DtoMapper toByte debe ser una extensión de primer nivel")
-        assertContains(result.messages, "ambiguo para el retorno notes.Note")
         assertContains(result.messages, "read tiene un @DtoMapper de respuesta ambiguo: ")
         assertContains(result.messages, "notes.toNote (notes.First): notes.Note")
         assertContains(result.messages, "notes.toNote (notes.Second): notes.Note")

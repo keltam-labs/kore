@@ -37,6 +37,7 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
         Text(
             when (val status = state.status) {
                 is ResourceState.Success -> status.data
+                is ResourceState.Error -> status.error
                 else -> "Consultando el servidor…"
             },
         )
@@ -45,6 +46,9 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
         Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) { Text("Reiniciar las notas") }
         UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
             Text("Notas reiniciadas", color = MaterialTheme.colorScheme.primary)
+        }
+        UiSubstateIsEnabled<AboutUiSubstate.ResetFailed> {
+            Text("No se pudieron reiniciar las notas", color = MaterialTheme.colorScheme.error)
         }
     }
 }

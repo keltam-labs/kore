@@ -17,6 +17,7 @@ import com.gucodero.kore.handler.disableUiSubstate
 import com.gucodero.kore.handler.singleJobHandler
 import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.noneResource
+import com.gucodero.kore.output.Output
 import com.gucodero.kore.onSignal
 import com.gucodero.kore.sample.network.NOTES_CHANGED
 import com.gucodero.kore.sample.notes.domain.AddNoteParams
@@ -67,7 +68,17 @@ class NotesViewModel(
         try {
             val loaded = repository.notes()
             currentCoroutineContext().ensureActive()
-            if (loadId == latestLoad) setUiState { copy(notes = successResource(loaded)) }
+            if (loadId == latestLoad) {
+                setUiState {
+                    copy(notes = when (loaded) {
+                        is Output.Success -> successResource(loaded.data)
+                        is Output.Failure -> errorResource(
+                            error = "No se pudieron cargar las notas",
+                            cause = loaded.error.cause,
+                        )
+                    })
+                }
+            }
         } catch (e: Exception) {
             if (e is CancellationException && e !is TimeoutCancellationException) throw e
             currentCoroutineContext().ensureActive()
@@ -89,15 +100,18 @@ class NotesViewModel(
         val text = intent.text
         if (text.isBlank()) return
         try {
-            when (val result = addNote(AddNoteParams(text))) {
-                is AddNoteResult.Added -> {
-                    // Mientras se guardaba, el usuario pudo empezar otra nota: solo se limpia lo que se envió.
-                    setUiState {
-                        copy(draft = if (draft == text) "" else draft, notes = notes.transform { it + result.note })
+            when (val output = addNote(AddNoteParams(text))) {
+                is Output.Success -> when (val result = output.data) {
+                    is AddNoteResult.Added -> {
+                        // Mientras se guarda, el usuario puede empezar otra nota.
+                        setUiState {
+                            copy(draft = if (draft == text) "" else draft, notes = notes.transform { it + result.note })
+                        }
+                        NotesUiSubstate.NoteAdded(result.note.text).enable()
                     }
-                    NotesUiSubstate.NoteAdded(result.note.text).enable()
+                    is AddNoteResult.Duplicate -> ErrorNotice("Ya hay una nota «${result.text}»").enable()
                 }
-                is AddNoteResult.Duplicate -> ErrorNotice("Ya hay una nota «${result.text}»").enable()
+                is Output.Failure -> ErrorNotice("No se pudo agregar la nota").enable()
             }
         } catch (e: CancellationException) {
             throw e
@@ -126,8 +140,12 @@ class NotesViewModel(
     @Action(NotesUiIntent.ConfirmDelete::class)
     suspend fun confirmDelete(intent: NotesUiIntent.ConfirmDelete) {
         disableUiSubstate<NotesUiSubstate.ConfirmDelete>()
-        repository.delete(intent.note.id)
-        setUiState { copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } }) }
+        when (repository.delete(intent.note.id)) {
+            is Output.Success -> setUiState {
+                copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } })
+            }
+            is Output.Failure -> ErrorNotice("No se pudo borrar la nota").enable()
+        }
     }
 
     @Action(NotesUiIntent.OpenHelp::class, navigatesTo = [NotesHelpRoute::class])

@@ -1,7 +1,6 @@
 package com.gucodero.kore.compiler.generator
 
 import com.gucodero.kore.compiler.KoreNames
-import com.gucodero.kore.compiler.model.ApiSpec
 import com.gucodero.kore.compiler.model.DefinitionSpec
 import com.gucodero.kore.compiler.model.EntryPointSpec
 import com.gucodero.kore.compiler.model.InjectedParamSpec
@@ -34,17 +33,13 @@ internal object KoinModuleGenerator {
         registerDestinations: Boolean = false,
         registerDriver: Boolean = false,
         stateEncoders: Set<ClassName> = emptySet(),
-        ktorfitInstances: List<ClientInstanceSpec> = emptyList(),
         httpClients: List<ClientInstanceSpec> = emptyList(),
-        apis: List<ApiSpec> = emptyList(),
         generalDefinitions: List<DefinitionSpec> = emptyList(),
         dataSources: List<DefinitionSpec> = emptyList(),
         repositories: List<DefinitionSpec> = emptyList(),
         useCases: List<DefinitionSpec> = emptyList(),
     ): FileSpec {
-        val definitions = ktorfitInstances.sortedBy { it.name.orEmpty() }.map { clientDefinition(it, KoreNames.KTORFIT) } +
-            httpClients.sortedBy { it.name.orEmpty() }.map { clientDefinition(it, KoreNames.HTTP_CLIENT) } +
-            apis.sortedBy { it.api.canonicalName }.map(::apiDefinition) +
+        val definitions = httpClients.sortedBy { it.name.orEmpty() }.map(::clientDefinition) +
             definitionsOf(generalDefinitions) +
             definitionsOf(dataSources) +
             definitionsOf(repositories) +
@@ -157,6 +152,13 @@ internal object KoinModuleGenerator {
                         PropertySpec.builder("koreSpec", STRING, visibility)
                             .apply { if (entry != null) receiver(entry) }
                             .addKdoc("Kore spec en JSON de la app y los módulos que carga.")
+                            .apply {
+                                if (!navigationAvailable) addAnnotation(
+                                    AnnotationSpec.builder(KoreNames.OPT_IN)
+                                        .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
+                                        .build(),
+                                )
+                            }
                             .getter(FunSpec.getterBuilder().addStatement(
                                 "return %L",
                                 if (driverAvailable) CodeBlock.of("%T.koreSpec", hint.type)
@@ -205,11 +207,6 @@ internal object KoinModuleGenerator {
     private fun hintAnnotation(hint: ModuleHint): AnnotationSpec =
         AnnotationSpec.builder(KoreNames.MODULE_HINT)
             .addMember("id = %S", hint.id)
-            .addMember("provided = %L", annotationArray(hint.provided.map { it.name.orEmpty() }))
-            .addMember("providedBy = %L", annotationArray(hint.provided.map { it.origin }))
-            .addMember("requiredBy = %L", annotationArray(hint.required.map { it.requirement.api }))
-            .addMember("required = %L", annotationArray(hint.required.map { it.requirement.name.orEmpty() }))
-            .addMember("requiredFrom = %L", annotationArray(hint.required.map { requireNotNull(it.origin) }))
             .addMember("includes = %L", annotationArray(hint.includes))
             .apply {
                 if (hint.httpClients.isNotEmpty()) {
@@ -219,6 +216,7 @@ internal object KoinModuleGenerator {
                 if (hint.remoteClients.isNotEmpty()) {
                     addMember("remoteClients = %L", annotationArray(hint.remoteClients.map { it.client.orEmpty() }))
                     addMember("remoteClientsBy = %L", annotationArray(hint.remoteClients.map { it.contract }))
+                    addMember("remoteClientModules = %L", annotationArray(hint.remoteClients.map { it.module }))
                 }
                 hint.featureEntry?.let { addMember("featureEntry = %S", it) }
                 if (hint.hasSpec) addMember("hasSpec = true")
@@ -256,29 +254,19 @@ internal object KoinModuleGenerator {
             .endControlFlow()
             .build()
 
-    private fun clientDefinition(instance: ClientInstanceSpec, type: ClassName): CodeBlock {
+    private fun clientDefinition(instance: ClientInstanceSpec): CodeBlock {
         val builder = CodeBlock.builder()
         if (instance.name == null) {
-            builder.add("single<%T> { ", type)
+            builder.add("single<%T> { ", KoreNames.HTTP_CLIENT)
         } else {
-            builder.add("single<%T>(%M(%S)) { ", type, KoreNames.KOIN_NAMED, instance.name)
+            builder.add("single<%T>(%M(%S)) { ", KoreNames.HTTP_CLIENT, KoreNames.KOIN_NAMED, instance.name)
         }
         builder.add("%M(", instance.function)
         if (instance.params.isNotEmpty()) builder.add("\n").indent().indent().add(arguments(instance.params)).unindent().unindent()
         builder.add(") }")
-        if (type == KoreNames.HTTP_CLIENT) builder.add(" %M { it?.close() }", KoreNames.KOIN_ON_CLOSE)
+        builder.add(" %M { it?.close() }", KoreNames.KOIN_ON_CLOSE)
         return builder.add("\n").build()
     }
-
-    private fun apiDefinition(api: ApiSpec): CodeBlock =
-        if (api.ktorfit == null) {
-            CodeBlock.of("single<%T> { get<%T>().%M() }\n", api.api, KoreNames.KTORFIT, api.createFunction)
-        } else {
-            CodeBlock.of(
-                "single<%T> { get<%T>(%M(%S)).%M() }\n",
-                api.api, KoreNames.KTORFIT, KoreNames.KOIN_NAMED, api.ktorfit, api.createFunction,
-            )
-        }
 
     private fun definitionsOf(specs: List<DefinitionSpec>): List<CodeBlock> =
         specs.sortedBy { it.creation.qualifiedName }.map(::definition)

@@ -32,7 +32,7 @@ internal data class NavigationRouteSpec(val type: ClassName, val serialName: Str
 
 /**
  * Un parámetro que se pide a Koin para un ViewModel, caso de uso, repositorio, fuente de datos o definición con
- * `@Single`, `@Factory` o `@KtorfitInstance`. [qualifier] sale de `@Named` y, si es [nullable], se pide con `getOrNull()`.
+ * `@Single`, `@Factory` o `@HttpClientInstance`. [qualifier] sale de `@Named` y, si es [nullable], se pide con `getOrNull()`.
  */
 internal data class InjectedParamSpec(
     val name: String,
@@ -57,12 +57,10 @@ internal sealed interface EntryPointSpec {
 }
 
 /**
- * El manifiesto de un `@KoreModule`: la clase `<Entrada>Manifest` que Kore genera junto a él, con `@KoreManifest` y,
- * si la feature usa `kore-ktorfit`, `@KtorfitManifest` con sus instancias ([ktorfit]).
+ * La clase `<Entrada>Manifest` con `@KoreManifest` y, si corresponde, sus clientes HTTP.
  */
 internal data class KoreManifestSpec(
     val module: ClassName,
-    val ktorfit: KtorfitManifestSpec? = null,
     val httpClients: List<String?> = emptyList(),
     val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {

@@ -13,7 +13,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 /**
- * Compila [sources] con KSP y el procesador de Kore. Por defecto ve el classpath de los tests (`kore`, `kore-sync` y `kore-ktorfit`
+ * Compila [sources] con KSP y el procesador de Kore. Por defecto ve el classpath de los tests (`kore`, `kore-sync` y `kore-networking`
  * reales, su variante de escritorio) más [classpath]; con [inheritClassPath] en `false`, solo [classpath].
  */
 @OptIn(ExperimentalCompilerApi::class)

@@ -10,11 +10,13 @@ import com.gucodero.kore.UiEffect
 import com.gucodero.kore.UiIntent
 import com.gucodero.kore.UiState
 import com.gucodero.kore.UiSubstate
+import com.gucodero.kore.errorResource
 import com.gucodero.kore.loadingResource
 import com.gucodero.kore.navigation.Navigator
 import com.gucodero.kore.noneResource
+import com.gucodero.kore.output.Output
 import com.gucodero.kore.sample.network.NOTES_CHANGED
-import com.gucodero.kore.sample.network.StatusApi
+import com.gucodero.kore.sample.network.StatusRemoteDS
 import com.gucodero.kore.sample.notes.ServerInfoRoute
 import com.gucodero.kore.successResource
 import kotlin.time.Duration.Companion.seconds
@@ -27,7 +29,7 @@ import kotlinx.coroutines.withContext
 @KoreModel
 class AboutViewModel(
     savedStateHandle: SavedStateHandle,
-    private val status: StatusApi,
+    private val status: StatusRemoteDS,
 ) : KoreViewModel<AboutUiState, AboutUiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
     defaultUiState = { AboutUiState() },
@@ -35,8 +37,13 @@ class AboutViewModel(
     @Action(AboutUiIntent.Initialization::class)
     suspend fun load() {
         setUiState { copy(status = loadingResource()) }
-        val text = status.status()
-        setUiState { copy(status = successResource(text)) }
+        val result = status.status()
+        setUiState {
+            copy(status = when (result) {
+                is Output.Success -> successResource(result.data)
+                is Output.Failure -> errorResource(error = "No se pudo consultar el servidor")
+            })
+        }
     }
 
     @Action(AboutUiIntent.Back::class)
@@ -66,11 +73,18 @@ class AboutViewModel(
         if (resetJob?.isActive == true) return
         resetJob = viewModelScope.launch {
             // El usuario puede volver mientras termina el reinicio. Notas recibe la señal incluso al cerrar esta entrada.
-            withContext(NonCancellable) {
-                status.reset()
-                AppSignal.send(NOTES_CHANGED)
+            val result = withContext(NonCancellable) {
+                status.reset().also {
+                    if (it is Output.Success) AppSignal.send(NOTES_CHANGED)
+                }
             }
-            AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+            when (result) {
+                is Output.Success -> AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+                is Output.Failure -> {
+                    AboutUiSubstate.ResetFailed.enable(duration = 2.seconds)
+                    return@launch
+                }
+            }
             AboutUiIntent.Initialization.exec()
         }
     }
@@ -92,4 +106,5 @@ sealed interface AboutUiIntent : UiIntent {
 
 internal sealed interface AboutUiSubstate : UiSubstate {
     data object ResetDone : AboutUiSubstate
+    data object ResetFailed : AboutUiSubstate
 }

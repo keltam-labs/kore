@@ -14,7 +14,7 @@ dominio y datos. Consulta la [hoja de ruta](doc/hoja-de-ruta.md).
 
 El objetivo: que el ViewModel declare con `@Action` qué función atiende cada intent y que un procesador KSP escriba
 el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
-los ViewModels, las APIs de Ktorfit, los casos de uso, los repositorios, las fuentes de datos y las definiciones
+los ViewModels, los casos de uso, los repositorios, las fuentes de datos y las definiciones
 sin capa.
 
 Kore conecta rutas tipadas con pantallas y permite navegar desde las acciones del ViewModel.
@@ -22,7 +22,8 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-Instala Kore **0.8.1**. Consulta los cambios en el [CHANGELOG](CHANGELOG.md).
+La versión publicada es **0.8.1**. Las fuentes remotas HTTP de esta guía corresponden a la
+0.9.0 en desarrollo. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -55,7 +56,6 @@ La documentación:
 | `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
 | `com.gucodero.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
-| `com.gucodero.kore:kore-ktorfit` | Con tests | `@Api` y `@KtorfitInstance`: el procesador registra en Koin las APIs de Ktorfit y sus instancias, y valida entre módulos que cada API tenga la suya. Es opcional |
 | `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
 ## CLI
@@ -84,7 +84,8 @@ Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cl
 - **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
   1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
   (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.13.0 (`runtime` y `ui`) y
-  `koin-compose-viewmodel` 4.2.2, y `kore-ktorfit`, `ktorfit-lib` 2.7.5.
+  `koin-compose-viewmodel` 4.2.2. `kore-networking` suma `ktor-client-core` 3.6.2 y
+  `kotlinx-serialization-json` 1.11.0.
 
 ## Usarlo
 
@@ -162,7 +163,6 @@ kore {
     packageName.set("com.ejemplo.app")
     // compose()   // agrega kore-compose
     // networking() // habilita Ktor, las interfaces @RemoteDS y @DtoMapper
-    // ktorfit()   // agrega kore-ktorfit y el procesador de Ktorfit
     // testing()   // agrega kore-test a las dependencias de test
 }
 ```
@@ -348,34 +348,43 @@ fun SessionScreen() = Stateful<SessionViewModel> {
 - **`OnInit` tras recrear el proceso.** La marca de «inicializado» vive en memoria, igual que el estado: si el sistema
   recrea el proceso, la inicialización vuelve a correr con el ViewModel nuevo.
 
-### Ktorfit
+### Fuentes de datos remotas
 
-Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias de Ktorfit. Agrega `kore-ktorfit` y
-`ktorfit-ksp` en el módulo, con ambos procesadores en la misma tarea de KSP. El registro de una `@Api` llama a
-`create<Interfaz>()`, que genera Ktorfit. Si configuras KSP a mano, agrega `kore-ktorfit` a las dependencias del
-módulo y `de.jensklingenberg.ktorfit:ktorfit-ksp` a la misma configuración que `kore-compiler`.
+Activa `kore { networking() }` en los módulos que declaran interfaces `@RemoteDS` o funciones
+`@HttpClientInstance`. Con configuración manual, agrega `kore-networking` de la misma versión que
+`kore-compiler`. Configura un motor Ktor por plataforma y la conversión JSON en el cliente.
 
 ```kotlin
-@KtorfitInstance                                   // la instancia por defecto, en la app o en una feature
-fun apiKtorfit(httpClient: HttpClient): Ktorfit =  // sus parámetros se piden a Koin
-    ktorfit { baseUrl(API_URL); httpClient(httpClient) }
+// Módulo de red
+@HttpClientInstance
+fun notesClient(): HttpClient = HttpClient {
+    defaultRequest { url("https://api.example.com/") }
+    install(ContentNegotiation) { json() }
+}
 
-@KtorfitInstance(name = AUTH_KTORFIT)
-fun authKtorfit(httpClient: HttpClient): Ktorfit = ktorfit { baseUrl(AUTH_URL); httpClient(httpClient) }
+// Módulo de datos
+@RemoteDS
+interface NotesRemoteDS {
+    @Get("notes")
+    suspend fun notes(): NetworkOutput<List<Note>>
+}
 
-@Api                                               // single<NotesApi> { get<Ktorfit>().createNotesApi() }
-interface NotesApi { @GET("notes") suspend fun notes(): List<Note> }
+data class Note(val id: Int, val text: String)
 
-@Api(ktorfit = AUTH_KTORFIT)
-annotation class AuthApi                           // un alias: lleva la instancia, y puede vivir en otro módulo
+@Serializable
+data class NoteDto(val id: Int, val text: String)
 
-@AuthApi
-interface SessionApi { … }
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(id, text)
 ```
 
-Una `@Api` puede usar una instancia declarada en cualquier módulo que la app cargue. Kore reúne los datos de
-Ktorfit de las pistas de los módulos, incluidos los indirectos, y comprueba al compilar la app que cada API
-encuentre su instancia y que ningún nombre se repita.
+Kore genera la implementación y registra una fábrica de `NotesRemoteDS` en Koin. Las llamadas
+devuelven `Output.Success` con los datos o `Output.Failure` con un `NetworkError`. Para elegir
+un cliente con nombre, usa el mismo nombre en `@HttpClientInstance("status")` y
+`@RemoteDS(client = "status")`. La app valida los clientes en todos los módulos que carga.
+
+El comando `kore new api <feature> <Nombre>` genera la interfaz, el modelo, el DTO, el mapper
+y una prueba con `fakeHttpClient`. Consulta la [guía de clientes HTTP](doc/guia.md#6-clientes-http).
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
 que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los

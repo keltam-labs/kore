@@ -1,18 +1,23 @@
 package com.gucodero.kore.sample.app
 
-import com.gucodero.kore.sample.notes.domain.Note
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.TextContent
+import io.ktor.http.encodedPath
+import io.ktor.http.headersOf
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 
@@ -26,6 +31,14 @@ internal class FakeServer(
     private val failNotesLoad: Boolean = false,
     private val beforeReset: suspend () -> Unit = {},
 ) {
+    @Serializable
+    private data class Note(val id: Int, val text: String)
+
+    @Serializable
+    private data class NewNote(val text: String)
+
+    private val mutex = Mutex()
+    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
     private val initial = listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")
     private var notes = mutableListOf<Note>()
     private var nextId = 1
@@ -36,7 +49,8 @@ internal class FakeServer(
 
     val engine = MockEngine { request ->
         delay(latency)
-        handle(request)
+        if (request.url.host == "estado.example" && request.method == HttpMethod.Post) beforeReset()
+        mutex.withLock { handle(request) }
     }
 
     private fun reset() {
@@ -50,23 +64,23 @@ internal class FakeServer(
             "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
                 respond("Error de prueba", HttpStatusCode.InternalServerError)
             } else {
-                respond(Json.encodeToString(notes))
+                respond(Json.encodeToString(notes), headers = jsonHeaders)
             }
             "notas.example" to HttpMethod.Post -> {
-                val text = (request.body as TextContent).text
+                val body = request.body.toByteArray().decodeToString()
+                val text = Json.decodeFromString<NewNote>(body).text
                 val note = Note(nextId++, text)
                 notes += note
-                respond(Json.encodeToString(note), HttpStatusCode.Created)
+                respond(Json.encodeToString(note), HttpStatusCode.Created, jsonHeaders)
             }
             "notas.example" to HttpMethod.Delete -> {
                 notes.removeAll { it.id == path.substringAfter('/').toInt() }
                 respond("", HttpStatusCode.NoContent)
             }
-            "estado.example" to HttpMethod.Get -> respond("Servidor de prueba · ${notes.size} notas")
+            "estado.example" to HttpMethod.Get -> respond(Json.encodeToString("Servidor de prueba · ${notes.size} notas"), headers = jsonHeaders)
             "estado.example" to HttpMethod.Post -> {
-                beforeReset()
                 reset()
-                respond("")
+                respond("", HttpStatusCode.NoContent)
             }
             else -> respond("No existe ${request.method.value} ${request.url}", HttpStatusCode.NotFound)
         }

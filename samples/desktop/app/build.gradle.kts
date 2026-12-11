@@ -1,6 +1,7 @@
 // La app de ejemplo, de escritorio (ver samples/desktop/README.md): no se publica. `./gradlew :samples:desktop:app:run`.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
     id("com.gucodero.kore")
@@ -15,6 +16,7 @@ kotlin {
 kore {
     app()
     compose()
+    networking()
 }
 
 dependencies {

@@ -24,7 +24,6 @@ class KorePluginTest {
     private val kotlinVersion = System.getProperty("kotlinVersion")
     private val kspVersion = System.getProperty("kspVersion")
     private val koreVersion = System.getProperty("koreVersion")
-    private val ktorfitVersion = System.getProperty("ktorfitVersion")
     private val agpVersion = System.getProperty("agpVersion")
 
     @Test
@@ -97,7 +96,6 @@ class KorePluginTest {
             kore {
                 app()
                 packageName.set("com.ejemplo.kmp")
-                ktorfit()
                 networking()
                 testing()
             }
@@ -113,10 +111,9 @@ class KorePluginTest {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-ktorfit"), coordinate("kore-networking"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
+        val runtime = listOf(coordinate("kore"), coordinate("kore-networking"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
-        val ktorfit = "de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion"
-        assertContains(result.output, "processors=${coordinate("kore-compiler")},$ktorfit")
+        assertContains(result.output, "processors=${coordinate("kore-compiler")}")
         assertContains(result.output, "tests=${coordinate("kore-test")}")
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
@@ -679,7 +676,7 @@ class KorePluginTest {
         val expectedLine = "kore-spec: ${specFile.canonicalPath}"
         assertContains(result.output.lineSequence().toList(), expectedLine)
         val spec = specFile.readText()
-        assertContains(spec, "\"schemaVersion\":2")
+        assertContains(spec, "\"schemaVersion\":3")
         assertContains(spec, "\"id\":\":consumer\"")
         assertTrue(spec.trim().startsWith("{") && spec.trim().endsWith("}"))
 
@@ -1104,7 +1101,7 @@ class KorePluginTest {
         val fixture = layeredFixture(
             extra = mapOf(
                 ":features:notes:domain" to diagnostics,
-                ":features:notes:data" to "kore {\n    ktorfit()\n    networking()\n}\n$diagnostics",
+                ":features:notes:data" to "kore {\n    networking()\n}\n$diagnostics",
                 ":features:notes:ui" to diagnostics,
                 ":navigation:routes" to diagnostics,
                 ":apps:desktop" to diagnostics,
@@ -1130,8 +1127,8 @@ class KorePluginTest {
         assertContains(domain.output, "kore.app=false")
 
         val data = runner(fixture, ":features:notes:data:diagnose").build()
-        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-ktorfit")},${coordinate("kore-networking")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
-        assertContains(data.output, "processors=${coordinate("kore-compiler")},de.jensklingenberg.ktorfit:ktorfit-ksp:$ktorfitVersion")
+        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-networking")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(data.output, "processors=${coordinate("kore-compiler")}")
 
         val ui = runner(fixture, ":features:notes:ui:diagnose").build()
         assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")

@@ -12,12 +12,11 @@ import com.squareup.kotlinpoet.TypeSpec
  *
  * ```kotlin
  * @KoreManifest
- * @KtorfitManifest(provided = [], requiredBy = ["app.notes.NotesApi"], required = [""])  // si usa kore-ktorfit
  * public class NotesKoreManifest
  * ```
  *
  * La app la busca por su nombre (`<Entrada>Manifest`) y la lee del classpath: si está, el módulo Gradle de la feature
- * es una dependencia y corre Kore; si lleva `@KtorfitManifest`, la app valida sus instancias de Ktorfit con las demás.
+ * es una dependencia y corre Kore.
  */
 internal object ManifestGenerator {
 
@@ -34,17 +33,9 @@ internal object ManifestGenerator {
                                 if (manifest.remoteClients.isNotEmpty()) {
                                     addMember("required = %L", annotationArray(manifest.remoteClients.map { it.client.orEmpty() }))
                                     addMember("requiredBy = %L", annotationArray(manifest.remoteClients.map { it.contract }))
+                                    addMember("requiredIn = %L", annotationArray(manifest.remoteClients.map { it.module }))
                                 }
                             }
-                            .build()
-                    )
-                }
-                manifest.ktorfit?.let { ktorfit ->
-                    addAnnotation(
-                        AnnotationSpec.builder(KoreNames.KTORFIT_MANIFEST_CLASS)
-                            .addMember("provided = %L", annotationArray(ktorfit.provided.map { it.orEmpty() }))
-                            .addMember("requiredBy = %L", annotationArray(ktorfit.required.map { it.api }))
-                            .addMember("required = %L", annotationArray(ktorfit.required.map { it.name.orEmpty() }))
                             .build()
                     )
                 }

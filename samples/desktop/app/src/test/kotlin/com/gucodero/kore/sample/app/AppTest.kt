@@ -36,9 +36,9 @@ import com.gucodero.kore.agent.ui.rememberAgentChatOwner
 import com.gucodero.kore.driver.KoreDriver
 import com.gucodero.kore.sample.about.AboutViewModel
 import com.gucodero.kore.sample.notes.NotesViewModel
-import com.gucodero.kore.sample.notes.data.NotesRemoteDS
 import com.gucodero.kore.sample.notes.domain.AddNoteUC
 import com.gucodero.kore.sample.notes.domain.NotesRepository
+import com.gucodero.kore.output.getOrNull
 import io.ktor.client.HttpClient
 import java.io.File
 import kotlin.test.AfterTest
@@ -91,7 +91,6 @@ class AppTest {
         startApp()
         runOnUiThread {
             assertNotNull(koin.getOrNull<HttpClient>())
-            assertNotNull(koin.getOrNull<NotesRemoteDS>())
             assertNotNull(koin.getOrNull<NotesRepository>())
             assertNotNull(koin.getOrNull<AddNoteUC>())
 
@@ -125,6 +124,13 @@ class AppTest {
         assertEquals(JsonPrimitive("Texto de la nueva nota"), text["description"])
         assertEquals(JsonPrimitive(1), text["minLength"])
         assertEquals(JsonPrimitive(500), text["maxLength"])
+        val detailSchema = intentNamed("ShowDetail").getValue("inputSchema").jsonObject
+        val noteRef = detailSchema.getValue("properties").jsonObject.getValue("note").jsonObject
+            .getValue("\$ref").jsonPrimitive.content
+        val note = detailSchema.getValue("\$defs").jsonObject.getValue(noteRef.removePrefix("#/\$defs/")).jsonObject
+        val noteFields = note.getValue("properties").jsonObject
+        assertEquals(JsonPrimitive("integer"), noteFields.getValue("id").jsonObject["type"])
+        assertEquals(JsonPrimitive("string"), noteFields.getValue("text").jsonObject["type"])
 
         val errors = mutableListOf<Throwable>()
         runOnUiThread { UncaughtIntentErrors.install { errors += it } }
@@ -240,8 +246,9 @@ class AppTest {
         assertNull(draft.error)
         onNodeWithText("Aprobar").performClick()
         awaitText("Nota añadida: compras")
-        assertTrue(koin.get<NotesRepository>().notes().any { it.text == "compras" })
-        assertTrue(koin.get<NotesRepository>().notes().none { it.text == "Otro borrador" })
+        val stored = assertNotNull(koin.get<NotesRepository>().notes().getOrNull())
+        assertTrue(stored.any { it.text == "compras" })
+        assertTrue(stored.none { it.text == "Otro borrador" })
         assertTrue(notesResource().getValue("data").jsonArray.any {
             it.jsonObject["text"] == JsonPrimitive("compras")
         })
@@ -311,7 +318,7 @@ class AppTest {
             onAllNodesWithText("Nota añadida: Primera línea", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        val stored = koin.get<NotesRepository>().notes()
+        val stored = assertNotNull(koin.get<NotesRepository>().notes().getOrNull())
         assertEquals(4, stored.size)
         assertEquals(text, stored.single { it.id == 4 }.text)
     }

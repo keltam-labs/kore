@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "modules": {
       "type": "array",
@@ -405,7 +405,7 @@
             "$ref": "#/$defs/endpoint"
           }
         },
-        "ktorfit": {
+        "client": {
           "type": "string"
         }
       },

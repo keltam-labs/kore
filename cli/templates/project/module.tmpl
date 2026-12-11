@@ -22,8 +22,8 @@
 {{if or $app $ui $data $network}}kore {
     {{if $app}}packageName.set({{quote .BasePackage}})
     {{end}}{{if $ui}}testing()
-    {{end}}{{if $network}}ktorfit()
-    {{end}}{{if $data}}// kore:ktorfit
+    {{end}}{{if $network}}networking()
+    {{end}}{{if $data}}// kore:networking
     {{end}}
 }
 

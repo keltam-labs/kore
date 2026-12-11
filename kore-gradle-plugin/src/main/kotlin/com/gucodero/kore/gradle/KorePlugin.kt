@@ -179,13 +179,6 @@ class KorePlugin : Plugin<Project> {
         }
         if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
         if (kore.withNetworking) addKoreDependency(configurations.runtime, "kore-networking")
-        if (kore.withKtorfit) {
-            addKoreDependency(configurations.runtime, "kore-ktorfit")
-            dependencies.add(
-                configurations.processor,
-                "de.jensklingenberg.ktorfit:ktorfit-ksp:${versions.getProperty("ktorfitVersion")}",
-            )
-        }
 
         val app = layer == KoreLayer.App || (layer == null && hasApplicationPlugin)
         val packageName = kore.packageName.orNull?.trim()?.takeIf { it.isNotEmpty() }

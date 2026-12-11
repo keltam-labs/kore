@@ -5,8 +5,8 @@ import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Nullability
+import com.gucodero.kore.compiler.KoreNames
 import com.gucodero.kore.compiler.model.ClientInstanceSpec
-import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.MemberName
 
 /** Una función validada que crea un cliente para Koin. */
@@ -17,14 +17,12 @@ internal object ClientInstanceResolver {
         symbols: List<KSAnnotated>,
         resolver: Resolver,
         logger: TrackingLogger,
-        annotation: String,
-        type: ClassName,
     ): List<ResolvedClientInstance> =
-        symbols.filter { it.findAnnotation(annotation) != null }.mapNotNull { symbol ->
+        symbols.filter { it.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE) != null }.mapNotNull { symbol ->
             if (symbol is KSFunctionDeclaration) {
-                instance(symbol, resolver, logger, annotation, type)
+                instance(symbol, resolver, logger)
             } else {
-                logger.error("@${annotation.substringAfterLast('.')} va sobre una función que devuelve ${type.simpleName}", symbol)
+                logger.error("@HttpClientInstance va sobre una función que devuelve HttpClient", symbol)
                 null
             }
         }
@@ -33,11 +31,9 @@ internal object ClientInstanceResolver {
         function: KSFunctionDeclaration,
         resolver: Resolver,
         logger: TrackingLogger,
-        annotation: String,
-        type: ClassName,
     ): ResolvedClientInstance? {
         val name = function.qualifiedName?.asString() ?: function.simpleName.asString()
-        val label = "@${annotation.substringAfterLast('.')} $name"
+        val label = "@HttpClientInstance $name"
         var valid = true
         if (Modifier.SUSPEND in function.modifiers) {
             logger.error("$label no puede ser suspend: Koin la llama desde un bloque sin suspensión", function)
@@ -57,14 +53,14 @@ internal object ClientInstanceResolver {
         }
         val returnType = function.returnType?.resolve()
         if (returnType == null || returnType.nullability != Nullability.NOT_NULL ||
-            returnType.declaration.expandedDeclaration().qualifiedName?.asString() != type.canonicalName
+            returnType.declaration.expandedDeclaration().qualifiedName?.asString() != KoreNames.HTTP_CLIENT.canonicalName
         ) {
-            logger.error("$label debe devolver ${type.simpleName}", function)
+            logger.error("$label debe devolver HttpClient", function)
             valid = false
         }
         if (!valid || function.reportOverloads(label, resolver, logger)) return null
 
-        val instanceName = function.findAnnotation(annotation)?.argument("name") as? String
+        val instanceName = function.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE)?.argument("name") as? String
         val spec = ClientInstanceSpec(
             function = MemberName(function.packageName.asString(), function.simpleName.asString()),
             name = instanceName?.takeIf { it.isNotBlank() },

@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** Escribe el JSON del módulo y las referencias a los fragmentos transitivos. */
 internal object KoreSpecGenerator {
-    private const val PREFIX = "{\"schemaVersion\":2,\"modules\":["
+    private const val PREFIX = "{\"schemaVersion\":3,\"modules\":["
     private const val SUFFIX = "]}"
 
     fun generate(
@@ -108,8 +108,8 @@ internal object KoreSpecGenerator {
     fun appJson(hint: ModuleHint, navigationAvailable: Boolean): CodeBlock = if (navigationAvailable) CodeBlock.of(
         "%M(%T.moduleSpecs)", MemberName("com.gucodero.kore.navigation", "koreAppSpec"), hint.specType,
     ) else CodeBlock.of(
-        "%T.moduleSpecs.entries.sortedBy { it.key }.joinToString(prefix = %S, postfix = %S) { it.value }",
-        hint.specType, PREFIX, SUFFIX,
+        "%M(%T.moduleSpecs)",
+        MemberName("com.gucodero.kore", "assembleKoreSpec"), hint.specType,
     )
 
     /** Los literales de la JVM se limitan a 64 KiB en UTF-8 modificado. Cada fragmento ocupa a lo sumo 24 KiB. */
@@ -121,7 +121,7 @@ internal object KoreSpecGenerator {
                 while (start < json.length) {
                     var end = minOf(start + 8000, json.length)
                     if (end < json.length && json[end - 1].isHighSurrogate()) end--
-                    addStatement("append(%S)", json.substring(start, end))
+                    add("append(%S)\n", json.substring(start, end))
                     start = end
                 }
             }.endControlFlow().build()

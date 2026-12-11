@@ -21,8 +21,6 @@ import kotlinx.serialization.json.putJsonObject
 /** Lee las declaraciones validadas y conserva sus tipos como texto, también cuando no son públicos. */
 internal object KoreSpecResolver {
     private const val SUBSTATE = "com.gucodero.kore.UiSubstate"
-    private const val KTORFIT_HTTP = "de.jensklingenberg.ktorfit.http."
-    private val methods = setOf("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HTTP")
 
     fun module(
         id: String,
@@ -30,7 +28,7 @@ internal object KoreSpecResolver {
         useCases: List<ResolvedDefinition>,
         repositories: List<ResolvedDefinition>,
         dataSources: List<ResolvedDefinition>,
-        apis: List<ResolvedApi>,
+        remoteSources: List<ResolvedRemoteDataSource>,
         substates: List<KSClassDeclaration>,
         payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
         screens: List<ResolvedScreen>,
@@ -104,7 +102,7 @@ internal object KoreSpecResolver {
             dataSources.sortedBy { it.declaration.displayName() }.forEach { add(binding(it)) }
         }
         putJsonArray("apis") {
-            apis.sortedBy { it.spec.api.canonicalName }.forEach { add(api(it)) }
+            remoteSources.sortedBy { it.spec.contract.canonicalName }.forEach { add(api(it)) }
         }
         putJsonArray("substates") { substates.forEach { add(shape(it)) } }
     }
@@ -210,22 +208,25 @@ internal object KoreSpecResolver {
         putJsonArray("registeredTypes") { definition.registeredTypes.sorted().forEach { add(it) } }
     }
 
-    private fun api(api: ResolvedApi): JsonObject = buildJsonObject {
-        put("name", api.spec.api.canonicalName)
-        api.spec.ktorfit?.let { put("ktorfit", it) }
+    private fun api(source: ResolvedRemoteDataSource): JsonObject = buildJsonObject {
+        put("name", source.spec.contract.canonicalName)
+        source.spec.client?.let { put("client", it) }
         putJsonArray("endpoints") {
-            api.declaration.getAllFunctions().mapNotNull { function ->
-                val http = function.annotations.firstOrNull {
-                    val name = it.annotationType.resolve().declaration.expandedDeclaration().displayName()
-                    name.startsWith(KTORFIT_HTTP) && name.removePrefix(KTORFIT_HTTP) in methods
-                } ?: return@mapNotNull null
-                val annotation = http.annotationType.resolve().declaration.expandedDeclaration().simpleName.asString()
+            source.spec.functions.zip(source.functionDeclarations).map { (function, declaration) ->
+                val signature = declaration.asMemberOf(source.declaration.asStarProjectedType())
+                fun declaredOrResolved(declared: KSType?, resolved: KSType?): KSType? =
+                    if (declared?.expandedType() != null) declared else resolved
                 buildJsonObject {
-                    put("name", function.simpleName.asString())
-                    put("method", if (annotation == "HTTP") (http.argument("method") as? String).orEmpty() else annotation)
-                    put("path", (http.argument("value") as? String ?: http.argument("path") as? String).orEmpty())
-                    putJsonArray("params") { function.parameters.forEach { add(field(it)) } }
-                    put("result", typeName(function.returnType?.resolve()))
+                    put("name", function.name)
+                    put("method", function.method.uppercase())
+                    put("path", function.path)
+                    putJsonArray("params") {
+                        declaration.parameters.forEachIndexed { index, parameter ->
+                            val type = declaredOrResolved(parameter.type.resolve(), signature.parameterTypes[index])
+                            add(field(parameter.name?.asString().orEmpty(), type))
+                        }
+                    }
+                    put("result", typeName(declaredOrResolved(declaration.returnType?.resolve(), signature.returnType)))
                 }
             }.sortedBy { it.toString() }.forEach { add(it) }
         }
@@ -234,7 +235,7 @@ internal object KoreSpecResolver {
     private fun field(parameter: KSValueParameter): JsonObject =
         field(parameter.name?.asString().orEmpty(), parameter.type.resolve())
 
-    private fun field(name: String, type: KSType, description: String = ""): JsonObject = buildJsonObject {
+    private fun field(name: String, type: KSType?, description: String = ""): JsonObject = buildJsonObject {
         put("name", name)
         put("type", typeName(type))
         if (description.isNotEmpty()) put("description", description)

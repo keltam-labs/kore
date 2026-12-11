@@ -71,7 +71,7 @@ kore docs --observed=navegaciones.jsonl
 kore docs --spec kore-spec.json --out docs/kore
 ```
 
-`kore docs` valida el spec v2 y genera `index.md`, una página por feature, diagramas Mermaid,
+`kore docs` valida el spec v2 o v3 y genera `index.md`, una página por feature, diagramas Mermaid,
 `llms.txt` e `index.jsonl`. Ejecuta la tarea incremental `koreSpec` del módulo de la app
 (`apps/main` en un proyecto creado con `kore init`) y lee la ruta que Gradle informa.
 `--spec` permite trabajar desde un archivo sin invocar Gradle.

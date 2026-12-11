@@ -73,8 +73,7 @@ public object KoreModule__cfeature_cnotes {
 - **`includes` de lo que encuentra.** El módulo de una feature incluye los de las features que ve en su classpath.
   Koin no carga dos veces el mismo `Module` (el `object` da siempre la misma instancia), así que una feature que
   llega por dos caminos se carga una vez.
-- **La anotación junta lo de Ktorfit** del módulo y de lo que incluye, para que la app valide las instancias
-  de Ktorfit de todo lo que carga, también lo indirecto. Si hay un `@KoreModule`, `featureEntry` guarda
+- **La anotación reúne los requisitos de red** del módulo y de lo que incluye, para que la app los valide. Si hay un `@KoreModule`, `featureEntry` guarda
   su nombre calificado.
 - **El orden es fijo**: por id.
 
@@ -89,13 +88,13 @@ public object KoreModule__cfeature_cnotes {
 - **Excluir:** `kore { exclude(":feature:x") }` pasa `kore.exclude`, y la app no carga ni valida ese módulo.
   Un id se reconoce si aparece en una pista visible o en sus inclusiones. Las clases de las pistas excluidas
   siguen en el classpath y participan en la comprobación de conflictos.
-- **Valida como hoy**: cada `@Api` con su instancia de Ktorfit, sin nombres repetidos; ahora sobre todo lo que carga.
+- **Valida la red**: cada contrato debe disponer de la instancia que pide, con nombres únicos entre los módulos cargados.
 
 ### Compatibilidad
 
 - `@KoreModule` y `@Kore(modules = …)` siguen funcionando igual en la `0.3.0`, con un aviso de obsoletas. Si `@Kore`
   lista `modules`, la app carga esas entradas y valida sus pistas, con las inclusiones y el id de origen de cada
-  registro de Ktorfit. Si una entrada corresponde a una feature compilada con una versión anterior sin pista, lee
+  registro de red. Si una entrada corresponde a una feature compilada con una versión anterior sin pista, lee
   su manifiesto.
 - `fixtures/` queda con el modo viejo, para que el CI pruebe la compatibilidad; la demo usa el nuevo.
 - Se quitan en una versión posterior, anotado en el CHANGELOG.
@@ -107,7 +106,7 @@ public object KoreModule__cfeature_cnotes {
   `kore.package`. La propiedad de esta última es `val koreModules: List<Module>`. La lista empieza
   por el módulo de la app y sigue con las pistas ordenadas por id.
 - La pista registra los ids incluidos directa e indirectamente. Los arrays `providedBy` y `requiredFrom`
-  preservan el id original de cada registro de Ktorfit. Un registro que llega por dos rutas se valida
+  preservan el id original de cada registro de red. Un registro que llega por dos rutas se valida
   una sola vez. Los datos son cadenas y viven en `kore`.
 - `kore.exclude` se aplica al descubrimiento, también en una feature. Para quitar una feature que otra
   pista ya incluye, hay que excluir también esa otra pista o recompilarla sin la dependencia. El
@@ -130,14 +129,12 @@ public object KoreModule__cfeature_cnotes {
     en un módulo JVM, `ksp`.
   - Pasa `kore.moduleId` (la ruta del proyecto), `kore.package` y `kore.exclude`. Solo pasa `kore.app=true` con
     `app()` explícito o inferido.
-- **Opciones:** `kore { app(); exclude(…); compose(); ktorfit() }`. `compose()` y `ktorfit()` agregan `kore-compose` y
-  `kore-ktorfit` (y el procesador de Ktorfit en KSP). Las versiones de Kore son las del plugin.
+- **Opciones:** `kore { app(); exclude(…); compose() }`. `compose()` agrega `kore-compose`. Las versiones de Kore son las del plugin.
 - **Configuración:** `app()` se infiere con `application` o `com.android.application`. El paquete se toma de
   `packageName`, del `namespace` de Android o del `group`, en ese orden. Android sin KMP queda fuera de esta fase.
 - **Dependencias:** el plugin siempre declara coordenadas Maven con la versión de Kore incorporada. El build raíz
   de Kore sustituye las coordenadas de los cinco artefactos por los proyectos locales para probar la demo sin
-  publicarlos. `ktorfit()` agrega `ktorfit-ksp` en la misma configuración que `kore-compiler`,
-  como en los fixtures, sin aplicar el plugin de Ktorfit.
+  publicarlos.
 - **Build y publicación:** el build incluido reutiliza `kore.publish` y la versión de la raíz. Las tareas
   `build`, `publishToMavenLocal` y `publish` de la raíz incluyen el plugin; se publica con su marcador.
 - **Tests:** TestKit comprueba la configuración KMP y JVM con Kotlin y KSP reales sin resolver los artefactos
@@ -148,7 +145,7 @@ public object KoreModule__cfeature_cnotes {
 `samples/desktop` pasa a varias features con el plugin, incluido desde el código (`includeBuild`), sin `@KoreModule`
 ni `@Kore`:
 
-- `:core:network`: el `HttpClient` (`@Single`), las dos instancias de Ktorfit (`@KtorfitInstance`) y la API de estado.
+- `:core:network`: los clientes HTTP y el contrato de estado.
 - `:feature:notes`: la de hoy (dominio, datos y pantalla), que depende de `:core:network` con `implementation`.
 - `:feature:about`: la pantalla «Acerca de» y su ViewModel. Usa la API de estado de `:core:network` con
   `implementation`.
@@ -165,7 +162,7 @@ Cada fase es una rama y un PR a `main`.
 
 1. **El descubrimiento en el procesador. Hecha (#25).** `@KoreModuleHint` en `kore`; los argumentos de KSP; generar
    el `object` y su anotación en cada módulo; `includes` de lo descubierto; `koreModules` en la app;
-   Ktorfit validado con las pistas; `exclude`; el aviso de obsoletas. Tests con kctfork: dos compilaciones encadenadas
+   registros de red validados con las pistas; `exclude`; el aviso de obsoletas. Tests con kctfork: dos compilaciones encadenadas
    (la feature compilada en el classpath de la app), incluida una dependencia indirecta, y cada error nuevo.
 2. **El plugin de Gradle. Hecha (#27).** `kore-gradle-plugin`, sus tests con TestKit, su publicación en `release.yml`
    y lo que necesite el CI.

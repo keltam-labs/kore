@@ -47,13 +47,7 @@ internal object KoreNames {
 
     const val KOIN_CORE_VIEW_MODEL = "org.koin.core.annotation.KoinViewModel"
 
-    private const val KTORFIT_PACKAGE = "$KORE_PACKAGE.ktorfit"
 
-    /** Las de `kore-ktorfit`: el procesador las atiende solo si el módulo Gradle las usa. */
-    const val API = "$KTORFIT_PACKAGE.Api"
-    const val KTORFIT_INSTANCE = "$KTORFIT_PACKAGE.KtorfitInstance"
-    const val KTORFIT_MANIFEST = "$KTORFIT_PACKAGE.KtorfitManifest"
-    val KTORFIT_MANIFEST_CLASS = ClassName(KTORFIT_PACKAGE, "KtorfitManifest")
 
     /** El método de `KoreViewModel` que conecta el `when` generado. */
     const val BIND_KORE_INTENTS = "bindKoreIntents"
@@ -101,5 +95,4 @@ internal object KoreNames {
     val HTTP_CLIENT_MANIFEST = ClassName(NETWORKING_PACKAGE, "HttpClientManifest")
     const val HTTP_CLIENT_INSTANCE = "$NETWORKING_PACKAGE.HttpClientInstance"
     val HTTP_CLIENT = ClassName("io.ktor.client", "HttpClient")
-    val KTORFIT = ClassName("de.jensklingenberg.ktorfit", "Ktorfit")
 }

@@ -15,7 +15,7 @@ Propuesto
 | 3. Repositorios en cola | Hecha |
 | 4. Base de red | Hecha |
 | 5. Fuentes de datos remotas | Hecha |
-| 6. Salida de Ktorfit | Propuesta |
+| 6. Salida de Ktorfit | Hecha |
 | 7. Documentación y release | Propuesta |
 
 ## Decisiones tomadas
@@ -161,15 +161,17 @@ fun NoteDto.toNote(): Note = Note(id, text)
 fun NewNote.toNewNoteDto(): NewNoteDto = NewNoteDto(text)
 ```
 
-- **Respuesta.** Para `NetworkOutput<T>`, Kore decodifica directamente si `T` es
-  serializable. Si necesita un mapper, busca por el retorno y decodifica el tipo
-  del receptor. Para `List<T>`, el mapper de la lista completa tiene prioridad sobre
-  el mapeo de cada elemento. La comparación conserva los argumentos de tipo. Para
+- **Respuesta.** Para `NetworkOutput<T>`, Kore busca mappers cuyo retorno es `T`
+  y cuyo receptor es serializable. Decodifica el receptor y aplica el mapper si
+  encuentra uno. Para `List<T>`, el mapper de la lista completa tiene prioridad
+  sobre el de cada elemento. La coincidencia conserva los argumentos de tipo. Para
   `Page<Note>`, Kore decodifica `PageDto<NoteDto>` si es el receptor del mapper.
   `Unit` no lee el cuerpo.
-- **Cuerpo.** Kore envía el tipo serializable directamente. Si necesita un mapper,
-  lo busca por el receptor y envía su retorno. Solo informa receptores ambiguos
-  cuando un `@Body` necesita ese receptor.
+- **Cuerpo.** Para `@Body`, Kore busca mappers cuyo receptor coincide con el tipo
+  del parámetro y cuyo retorno es serializable. Si encuentra uno, envía su retorno.
+- **Prioridad.** Un mapper compatible se aplica aunque el tipo declarado sea
+  serializable. Sin candidatos, Kore exige que el tipo declarado sea serializable y
+  lo usa directamente. Si varios coinciden en la misma búsqueda, enumera las candidatas.
 - **Nulabilidad.** Kore busca el mapper por el tipo no nulo y lo aplica con `?.let`.
   El cuerpo nulo viaja como JSON `null`.
 
@@ -256,18 +258,14 @@ remotos sin red. Conserva las ayudas de pruebas de ViewModels.
 
 `kore new api <feature> <Nombre>` habilita `networking()` en data y genera la interfaz
 `<Nombre>RemoteDS` con `@RemoteDS`, el DTO, un `@DtoMapper` y una prueba con
-`fakeHttpClient`. Hoy `cli/generate.go` habilita `ktorfit()` y usa las plantillas
-`api.tmpl`, `dto.tmpl` y `api-test.tmpl` de `cli/templates/component/`.
-`kore new repository` conserva el comando y sus archivos. Su plantilla puede usar `Output`.
+`fakeHttpClient`. `kore new repository` conserva el comando y sus archivos. Su plantilla puede usar `Output`.
 
-En Desktop, `core/network` configura un `HttpClient` con `expectSuccess = true` y
-dos instancias de Ktorfit, una por defecto y otra llamada `status`. `NotesApi` devuelve
-`String` y `NotesRemoteDS` decodifica las respuestas con `Json`. La muestra migra Notas
-y Estado a interfaces `@RemoteDS` con clientes por defecto y con nombre. Usa
-`@DtoMapper` para el mapeo de Notas. El alta pasa de un `String` a un cuerpo JSON.
+En Desktop, `core/network` configura dos clientes Ktor con `expectSuccess = true`, uno
+por defecto y otro llamado `status`. Notas y Estado declaran interfaces `@RemoteDS`.
+Notas usa `@DtoMapper` y envía un cuerpo JSON al dar de alta una nota.
 [`FakeServer.kt`](../samples/desktop/app/src/main/kotlin/com/gucodero/kore/sample/app/FakeServer.kt)
-lee ese cuerpo JSON. `NotesRepositoryImpl` muestra un repositorio en cola con
-`@Concurrent` y `@SharedQueue`.
+lee el cuerpo JSON. El repositorio de Notas usa `@Concurrent` en la lectura y comparte
+la cola de altas y bajas con `@SharedQueue`.
 
 ## Fases
 
@@ -339,7 +337,7 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   macOS, CI corre `./gradlew build publishToMavenLocal -Pkore.ios=true` y
   `bash .github/scripts/check-networking-consumers.sh --kmp-ios`.
 
-### 6. Salida de Ktorfit
+### 6. Salida de Ktorfit (Hecha)
 
 - **Entregable.** Plugin con `networking()` en lugar de `ktorfit()`, CLI con
   `kore new api`, fixtures y muestra Desktop migrados. Se retiran `kore-ktorfit`
@@ -347,9 +345,40 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
 - **Archivos.** `kore-ktorfit/`, `settings.gradle.kts`, catálogo de versiones,
   `kore-gradle-plugin/`, `kore-compiler/`, `kore-annotations/`, `cli/`, `fixtures/`
   y `samples/desktop/`, incluido `FakeServer.kt`.
-- **Verificación.** `go test ./...` desde `cli/`, build de la muestra y ejecución
-  de Notas y Estado. Generar una fuente remota con la CLI, compilar su prueba
-  y comprobar que la configuración y el código generado quedan libres de Ktorfit.
+- **Verificación.** Desde la raíz del repositorio:
+
+  ```bash
+  (cd cli && go vet ./... && go test ./...)
+  ./gradlew build publishToMavenLocal -Pkore.ios=false
+  bash .github/scripts/check-networking-consumers.sh
+  bash .github/scripts/check-networking-consumers.sh --kmp
+  ./gradlew :samples:desktop:app:build :samples:desktop:feature:notes:test -Pkore.ios=false
+  env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run -Pkore.ios=false
+  ```
+
+  En la muestra, comprueba la carga, el alta, el rechazo de duplicados y el borrado en Notas.
+  Desde «Acerca de», consulta Estado, reinicia y verifica que Notas recupera la lista inicial.
+
+  Para compilar la fuente generada contra la publicación local:
+
+  ```bash
+  temporal=$(mktemp -d)
+  (cd cli && go build -o "$temporal/kore" ./cmd/kore)
+  "$temporal/kore" init Notas --dir "$temporal/notas" --package com.ejemplo.notas --maven-local --kore-version 0.0.0-local
+  (
+    cd "$temporal/notas"
+    "$temporal/kore" new api notes Catalogo
+    ./gradlew :features:notes:data:desktopTest :apps:main:compileKotlinDesktop -Pkore.ios=false
+    ! rg -i 'ktorfit' --glob '*.kt' --glob '*.kts' --glob '*.toml'
+  )
+  ```
+
+  En macOS, ejecuta también `./gradlew build publishToMavenLocal -Pkore.ios=true` y
+  `bash .github/scripts/check-networking-consumers.sh --kmp-ios`.
+
+  Pasaron en local el build, `go test`, los consumidores (JVM y KMP), los proyectos que genera la
+  CLI con y sin Web (sin Ktorfit) y las pruebas de UI de la muestra contra `FakeServer`, que
+  recorren Notas y el reinicio desde Estado.
 
 ### 7. Documentación y release
 

@@ -1,5 +1,6 @@
 package com.gucodero.kore.sample.notes
 
+import com.gucodero.kore.output.Output
 import com.gucodero.kore.sample.notes.domain.AddNoteParams
 import com.gucodero.kore.sample.notes.domain.AddNoteResult
 import com.gucodero.kore.sample.notes.domain.AddNoteUC
@@ -20,7 +21,7 @@ class AddNoteUCTest {
 
         val result = addNote(AddNoteParams("  COMPRAR pan  "))
 
-        assertEquals(AddNoteResult.Duplicate("COMPRAR pan"), result)
+        assertEquals(Output.Success(AddNoteResult.Duplicate("COMPRAR pan")), result)
         assertEquals(listOf(original), repository.items)
         assertEquals(0, repository.addCalls)
     }
@@ -36,8 +37,8 @@ class AddNoteUCTest {
         val second = async { addOtherNote(AddNoteParams("comprar pan")) }
 
         val note = Note(3, " Comprar pan ")
-        assertEquals(AddNoteResult.Added(note), first.await())
-        assertEquals(AddNoteResult.Duplicate("comprar pan"), second.await())
+        assertEquals(Output.Success(AddNoteResult.Added(note)), first.await())
+        assertEquals(Output.Success(AddNoteResult.Duplicate("comprar pan")), second.await())
         assertEquals(listOf(note), repository.items)
         assertEquals(1, repository.addCalls)
     }

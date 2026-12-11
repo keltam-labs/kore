@@ -7,8 +7,6 @@ import com.squareup.kotlinpoet.ClassName
 internal data class ModuleHint(
     val id: String,
     val type: ClassName,
-    val provided: List<ProvidedInstance>,
-    val required: List<RequiredInstance>,
     val includes: List<String>,
     val featureEntry: String? = null,
     val hasSpec: Boolean = false,
@@ -47,9 +45,8 @@ internal data class ModuleHint(
     }
 }
 
-internal data class RemoteClientRequirement(val client: String?, val contract: String)
+internal data class RemoteClientRequirement(val client: String?, val contract: String, val module: String)
 
-internal data class RequiredInstance(val requirement: KtorfitRequirement, val origin: String?)
 
 internal data class DestinationHint(val module: String, val route: String, val serialName: String)
 

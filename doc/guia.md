@@ -1,7 +1,7 @@
 # Usar Kore
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
-registro en Koin, las capas y las APIs de Ktorfit. La configuración de Gradle está en
+registro en Koin, las capas y las fuentes remotas HTTP. La configuración de Gradle está en
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
@@ -264,8 +264,7 @@ e inicia el puente en las variantes depurables habilitadas. Consulta la
 1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
    Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
-3. Si la app usa Ktorfit, registra el motor HTTP junto al cliente en el módulo de red, como en
-   [Las APIs de Ktorfit](#6-las-apis-de-ktorfit).
+3. Para las fuentes remotas HTTP, configura un cliente en el módulo de red. [Clientes HTTP](#6-clientes-http).
 4. Importa `startKore` desde el paquete generado y llama a `startKore()`.
    El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
    de Gradle, en ese orden.
@@ -279,7 +278,7 @@ La [demo de escritorio](../samples/desktop/README.md) usa un motor HTTP simulado
 Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
 el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
 módulo, excluye también esa pista o recompila el módulo que la publica sin esa inclusión. La exclusión se aplica
-al registro de Koin y a la validación de Ktorfit de la app. Las dependencias de Gradle siguen en el classpath.
+al registro de Koin y a la validación de clientes HTTP de la app. Las dependencias de Gradle siguen en el classpath.
 
 ## 5. Las capas
 
@@ -294,10 +293,13 @@ entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
 petición. Aquí limpia el texto y delega el alta en el repositorio.
 
 ```kotlin
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.output.map
+
 @UseCase
 class AddNoteUC(private val repository: NotesRepository) {
-    suspend operator fun invoke(text: String): AddNoteResult =
-        AddNoteResult(repository.add(text.trim()))
+    suspend operator fun invoke(text: String): Output<AddNoteResult, NotesError> =
+        repository.add(text.trim()).map { AddNoteResult(it) }
 }
 
 data class AddNoteResult(val note: Note)
@@ -323,11 +325,17 @@ factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = ge
 ```
 
 ```kotlin
+// En dominio
+enum class NotesError { Unavailable }
+interface NotesRepository {
+    suspend fun add(text: String): Output<Note, NotesError>
+}
+
+// En datos
 @Repository
 class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
-    override suspend fun notes(): List<Note> = remote.notes()
-    override suspend fun add(text: String): Note = remote.add(text)
-    override suspend fun delete(id: Int) = remote.delete(id)
+    override suspend fun add(text: String): Output<Note, NotesError> =
+        remote.add(NewNoteDto(text)).mapFailure { NotesError.Unavailable }
 }
 ```
 
@@ -338,9 +346,12 @@ puedes declarar el contrato HTTP directamente en una interfaz:
 ```kotlin
 @RemoteDS(client = "notes")
 interface NotesRemoteDS {
-    @Get("notes/{id}")
-    suspend fun note(@Path id: Int): NetworkOutput<Note>
+    @Post("notes")
+    suspend fun add(@Body note: NewNoteDto): NetworkOutput<Note>
 }
+
+@Serializable
+data class NewNoteDto(val text: String)
 
 @Serializable
 data class NoteDto(val id: Int, val text: String)
@@ -349,23 +360,16 @@ data class NoteDto(val id: Int, val text: String)
 fun NoteDto.toNote(): Note = Note(id, text)
 ```
 
+El repositorio usa `mapFailure` de `com.gucodero.kore.output` para traducir el
+`NetworkError` a `NotesError` y conservar el dato cuando la operación tiene éxito.
 Kore genera la implementación y registra una fábrica de la interfaz. Con
 `@RemoteDS(client = "notes")`, la app carga un módulo que declara
 `@HttpClientInstance("notes")`. Si omites `client`, la interfaz pide el cliente
 declarado con `@HttpClientInstance` sin nombre. Consulta las [reglas de las fuentes
 remotas HTTP](procesador.md#fuentes-remotas-http).
 
-También puedes usar una clase `@RemoteDS` con una API de Ktorfit. Kore registra
-una fábrica de la clase e inyecta la API en su constructor:
-
-```kotlin
-@RemoteDS
-class NotesRemoteDS(private val api: NotesApi) {
-    suspend fun notes(): List<Note> = api.notes().lineSequence().filter { it.isNotBlank() }.map { it.toNote() }.toList()
-    // También implementa add y delete.
-    private fun String.toNote(): Note = Note(id = substringBefore('|').toInt(), text = substringAfter('|'))
-}
-```
+Para una conexión WebSocket o un SDK, implementa una clase `@RemoteDS` con sus dependencias
+en el constructor. Kore registra una fábrica de la clase en Koin.
 
 Para un tipo de fuente propio, declara una anotación con `@DataSource` y un nombre que termine en `DS`. Por ejemplo,
 `@DataSource annotation class MemoryDS` marca `AppMemoryDS` con `@MemoryDS`, como en
@@ -388,49 +392,37 @@ registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no n
 En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
 anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
 
-## 6. Las APIs de Ktorfit
+## 6. Clientes HTTP
 
-Activa `kore { ktorfit() }` en los módulos que declaren APIs o instancias. En el módulo de red, agrega un
-motor de Ktor para cada plataforma de la app. El ejemplo JVM usa `io.ktor:ktor-client-cio` con la misma
-versión que el resto de Ktor. Registra el motor y el cliente con `@Single`. Koin pasa el motor al cliente.
+Activa `kore { networking() }` en el módulo de red y en cada módulo que declara una interfaz
+`@RemoteDS`. Agrega un motor de Ktor por plataforma. El ejemplo JVM usa
+`io.ktor:ktor-client-cio`, junto con `ktor-client-content-negotiation` y
+`ktor-serialization-kotlinx-json`, todos con la misma versión de Ktor.
 
 ```kotlin
-import com.gucodero.kore.Single
+import com.gucodero.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.serialization.kotlinx.json.json
 
-@Single
-internal fun engine(): HttpClientEngine = CIO.create {}
-
-@Single
-internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
-```
-
-Configura la URL base de tu API con la barra final. Koin pasa el cliente HTTP a `notesKtorfit` y Kore
-registra `NotesApi` llamando a `createNotesApi()`, que genera Ktorfit.
-
-```kotlin
-@KtorfitInstance
-internal fun notesKtorfit(httpClient: HttpClient): Ktorfit =
-    Ktorfit.Builder().baseUrl("https://notas.example/").httpClient(httpClient).build()
-
-@Api
-interface NotesApi {
-    @GET("notes")
-    suspend fun notes(): String
-
-    @POST("notes")
-    suspend fun add(@Body text: String): String
-
-    @DELETE("notes/{id}")
-    suspend fun delete(@Path("id") id: Int): String
+@HttpClientInstance("notes")
+internal fun notesClient(): HttpClient = HttpClient(CIO) {
+    expectSuccess = true
+    defaultRequest { url("https://notas.example/") }
+    install(ContentNegotiation) { json() }
 }
 ```
 
-La API y su instancia pueden estar en módulos distintos. Cada pista registra lo que el módulo pide y lo que
-declara. La app comprueba al compilar que cada API tenga su instancia entre los módulos que carga. Consulta
-[«Ktorfit» en el README](../README.md#ktorfit) para registrar instancias con nombre.
+La barra final de la URL base permite resolver las rutas relativas de las interfaces.
+El cliente y la interfaz pueden estar en módulos distintos. La app comprueba al compilar
+que encuentre cada cliente pedido y que cada nombre se registre una sola vez. Koin cierra
+los clientes registrados con `@HttpClientInstance` al cerrar la aplicación.
+
+En las pruebas, registra un `fakeHttpClient` con el mismo calificador que pide la interfaz.
+El cliente de prueba simula el servidor y configura JSON. Puedes comprobar la petición y el
+`NetworkOutput` que devuelve la fuente sin abrir conexiones.
 
 ## 7. Los tests
 

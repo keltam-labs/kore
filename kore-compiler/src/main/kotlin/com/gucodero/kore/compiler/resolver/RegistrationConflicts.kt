@@ -1,20 +1,16 @@
 package com.gucodero.kore.compiler.resolver
 
-import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.gucodero.kore.compiler.KoreNames
 
-/** Las anotaciones que registran esta declaración, incluidos los alias de API y las fuentes propias. */
+/** Las anotaciones que registran esta declaración, incluidas las fuentes propias. */
 internal fun KSDeclaration.registrationAnnotations(): List<String> =
     annotations.mapNotNull { annotation ->
         val type = annotation.annotationType.resolve().declaration.expandedDeclaration()
         val qualified = type.qualifiedName?.asString()
         when {
             qualified in directRegistrations -> "@${type.simpleName.asString()}"
-            this is KSClassDeclaration && classKind != ClassKind.ANNOTATION_CLASS &&
-                (qualified == KoreNames.API || type.findAnnotation(KoreNames.API) != null) ->
-                "@${type.simpleName.asString()}"
             this is KSClassDeclaration && type.findAnnotation(KoreNames.DATA_SOURCE) != null -> "@${type.simpleName.asString()}"
             else -> null
         }
@@ -22,7 +18,7 @@ internal fun KSDeclaration.registrationAnnotations(): List<String> =
 
 private val directRegistrations = setOf(
     "$NAVIGATION_PACKAGE.KoreGuard",
-    KoreNames.KORE_MODEL, KoreNames.USE_CASE, KoreNames.REPOSITORY, KoreNames.SINGLE, KoreNames.FACTORY, KoreNames.KTORFIT_INSTANCE,
+    KoreNames.KORE_MODEL, KoreNames.USE_CASE, KoreNames.REPOSITORY, KoreNames.SINGLE, KoreNames.FACTORY,
     KoreNames.HTTP_CLIENT_INSTANCE,
 )
 

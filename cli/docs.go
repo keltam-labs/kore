@@ -25,7 +25,7 @@ import (
 const docsUsage = `Uso:
   kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
 
-  --spec       Kore spec v2. Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
+  --spec       Kore spec v2 o v3. Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
   --out        Directorio de salida. Por defecto, docs/kore en la raíz del proyecto.
   --observed   Agrega navegaciones JSONL. Usa --observed=<archivo> para indicar la ruta.
                Sin valor, lee build/kore/observed.jsonl de la app si existe.
@@ -47,6 +47,26 @@ type specModule struct {
 	Screens    []specScreen
 	ViewModels []specViewModel
 	UseCases   []specUseCase
+	APIs       []specAPI
+}
+
+type specAPI struct {
+	Name, Client string
+}
+
+func (api *specAPI) UnmarshalJSON(data []byte) error {
+	var fields struct {
+		Name, Ktorfit string
+		Client        *string
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	api.Name, api.Client = fields.Name, fields.Ktorfit
+	if fields.Client != nil {
+		api.Client = *fields.Client
+	}
+	return nil
 }
 
 type specGraph struct {
@@ -110,11 +130,34 @@ func readSpec(data []byte) (specDocument, error) {
 	if err != nil {
 		return document, err
 	}
+	if root, ok := value.(map[string]any); ok {
+		if version, ok := root["schemaVersion"].(json.Number); ok && version == "2" {
+			upgradeSpecV2(root)
+		}
+	}
 	if err := compiled.Validate(value); err != nil {
 		return document, err
 	}
 	err = json.Unmarshal(data, &document)
 	return document, err
+}
+
+func upgradeSpecV2(document map[string]any) {
+	document["schemaVersion"] = 3
+	modules, _ := document["modules"].([]any)
+	for _, item := range modules {
+		module, _ := item.(map[string]any)
+		apis, _ := module["apis"].([]any)
+		for _, item := range apis {
+			api, _ := item.(map[string]any)
+			if client, ok := api["ktorfit"]; ok {
+				if _, exists := api["client"]; !exists {
+					api["client"] = client
+				}
+				delete(api, "ktorfit")
+			}
+		}
+	}
 }
 
 var errSpecWithoutJVM = errors.New("kore-spec: sin-jvm")

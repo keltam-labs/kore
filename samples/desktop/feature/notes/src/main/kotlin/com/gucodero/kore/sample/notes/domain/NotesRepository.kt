@@ -1,12 +1,14 @@
 package com.gucodero.kore.sample.notes.domain
 
+import com.gucodero.kore.output.Output
+import com.gucodero.kore.sample.notes.domain.error.NotesError
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class Note(val id: Int, val text: String)
 
 interface NotesRepository {
-    suspend fun notes(): List<Note>
-    suspend fun add(text: String): Note
-    suspend fun delete(id: Int)
+    suspend fun notes(): Output<List<Note>, NotesError>
+    suspend fun add(text: String): Output<Note, NotesError>
+    suspend fun delete(id: Int): Output<Unit, NotesError>
 }
