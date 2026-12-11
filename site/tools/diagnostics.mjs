@@ -5,7 +5,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const source = new URL('../../doc/procesador.md', import.meta.url);
 const output = new URL('../src/data/diagnostics.json', import.meta.url);
 const diagnostics = [];
-const notes = Object.create(null);
 const anchors = new Set();
 function fail(message) {
 	throw new Error(`diagnostics: ${message}`);
@@ -26,12 +25,10 @@ for (const raw of lines.slice(start + 1)) {
 	if (line.startsWith('## ')) break;
 	if (line.startsWith('### ')) {
 		group = line.slice(4).replaceAll('`', '');
-		notes[group] = [];
 		severity = undefined;
 		continue;
 	}
 	if (!line.startsWith('|')) {
-		if (group) notes[group].push(line);
 		severity = undefined;
 		continue;
 	}
@@ -60,11 +57,7 @@ for (const raw of lines.slice(start + 1)) {
 }
 
 if (!diagnostics.length) fail('no se encontraron diagnósticos');
-const groupNotes = Object.fromEntries(Object.entries(notes).flatMap(([name, lines]) => {
-	const prose = lines.join('\n').trim();
-	return prose ? [[name, prose.split(/\n{2,}/).map((paragraph) => paragraph.replaceAll('\n', ' '))]] : [];
-}));
-const data = JSON.stringify({ source: 'doc/procesador.md', notes: groupNotes, diagnostics }, null, '\t') + '\n';
+const data = JSON.stringify({ diagnostics }, null, '\t') + '\n';
 if (process.argv.includes('--check')) {
 	if (readFileSync(output, 'utf8').replaceAll('\r\n', '\n') !== data) fail('el catálogo cambió. Ejecuta npm run diagnostics.');
 } else {

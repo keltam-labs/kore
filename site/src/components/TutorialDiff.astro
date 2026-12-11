@@ -16,14 +16,11 @@
  *                       cambio; el resto se pliega (se puede desplegar).
  *                       Sin context se ve el archivo entero.
  * - lang?: string       lenguaje (por defecto, según la extensión).
- * - source?: boolean    enlace al archivo en GitHub (por defecto, true).
  * - from?: string       paso con el que comparar (por defecto, el anterior).
  */
 import { Code } from '@astrojs/starlight/components';
 import { diffLines } from 'diff';
 import {
-	githubUrl,
-	sourcePath,
 	langFor,
 	listFiles,
 	previousStep,
@@ -38,11 +35,10 @@ interface Props {
 	title?: string;
 	context?: number;
 	lang?: string;
-	source?: boolean;
 	from?: string;
 }
 
-const { step, file, title, context, lang, from, source = true } = Astro.props;
+const { step, file, title, context, lang, from } = Astro.props;
 
 const current = trimFinalNewline(readFile(step, file, 'TutorialDiff'));
 const prevStep = from ?? previousStep(step);
@@ -88,7 +84,6 @@ if (context !== undefined && context >= 0 && (ins.length || del.length)) {
 	}
 }
 
-const href = source ? githubUrl(step, file) : undefined;
 const code = lines.map((l) => l.text).join('\n');
 const added = ins.length;
 const removed = del.length;
@@ -122,7 +117,6 @@ const removed = del.length;
 		del={del.length ? del : undefined}
 		collapse={collapse.length ? collapse : undefined}
 	/>
-	{href && <a class="kore-source kore-plain-link" href={href}>{sourcePath(step, file)}</a>}
 </figure>
 
 <style>

@@ -6,10 +6,6 @@ import (
 	"strings"
 )
 
-func supportsDeepLinks(version string) bool {
-	return supportsKoreMinor(version, "7", true)
-}
-
 type deepLinksConfig struct {
 	Scheme  string   `json:"scheme,omitempty"`
 	Domains []string `json:"domains,omitempty"`

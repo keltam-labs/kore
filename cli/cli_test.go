@@ -163,10 +163,10 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
-func TestInitRejectsOlderKoreBeforeWriting(t *testing.T) {
-	for _, version := range []string{"0.5.12", "0.6.0-rc1", "0.6.3", "0.8.1", "0.9.0-rc1"} {
+func TestInitRejectsInvalidKoreVersionBeforeWriting(t *testing.T) {
+	for _, version := range []string{"0.1", "v0.1.0", "estable"} {
 		root := tempProject(t)
-		failCommand(t, root, "Usa la CLI 0.8.x", "init", "Notas", "--package", "com.ejemplo.notas",
+		failCommand(t, root, "versión inválida", "init", "Notas", "--package", "com.ejemplo.notas",
 			"--dir", ".", "--web", "--kore-version", version)
 		if paths := pathsIn(t, root); len(paths) != 0 {
 			t.Fatalf("init escribe archivos con Kore %s: %v", version, paths)
@@ -251,7 +251,7 @@ func TestInitDeepLinks(t *testing.T) {
 		t.Fatal("falta el esquema elegido en Info.plist")
 	}
 	legacy := tempProject(t)
-	put(t, legacy, "kore.json", `{"basePackage":"com.mi_empresa.app","koreVersion":"0.6.0"}`)
+	put(t, legacy, "kore.json", `{"basePackage":"com.mi_empresa.app","koreVersion":"0.1.0"}`)
 	_, cfg, err = findProject(legacy)
 	if err != nil || cfg.DeepLinks.Scheme != "com.mi-empresa.app" {
 		t.Fatalf("esquema predeterminado para kore.json anterior: %+v, %v", cfg.DeepLinks, err)
@@ -260,7 +260,7 @@ func TestInitDeepLinks(t *testing.T) {
 
 func TestDeepLinkGenerationByVersion(t *testing.T) {
 	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
-	for _, version := range []string{"0.9.0+build", "0.9.1-rc1", "0.10.0", "1.0.0", "0.0.0-local"} {
+	for _, version := range []string{"0.1.0+build", "0.1.1-rc1", "0.2.0", "1.0.0", "0.0.0-local"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
@@ -281,18 +281,6 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 				t.Fatal("falta el patrón parametrizado de NoteDetail")
 			}
 		})
-	}
-
-	root := tempProject(t)
-	initForTest(t, root)
-	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.6.99+build"}`)
-	failCommand(t, root, "--route-args requiere Kore 0.7.0 o posterior", "new", "screen",
-		"notes", "NoteDetail", "--route-args", "id")
-	failCommand(t, root, "--deep-link requiere Kore 0.7.0 o posterior", "new", "screen",
-		"notes", "NoteDetail", "--deep-link", "notes/{id}")
-	invoke(t, root, "new", "screen", "notes", "NoteDetail")
-	if bytes.Contains(read(t, root, screenDir+"notedetail/NoteDetailScreen.kt"), []byte("deepLink")) {
-		t.Fatal("new screen agregó deepLink en una versión incompatible")
 	}
 }
 
@@ -721,7 +709,7 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 }
 
 func TestInitMCPHostVersion(t *testing.T) {
-	for _, version := range []string{"0.0.0-local", "0.9.0", "0.10.0", "1.0.0"} {
+	for _, version := range []string{"0.0.0-local", "0.1.0", "0.2.0", "1.0.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
@@ -729,32 +717,6 @@ func TestInitMCPHostVersion(t *testing.T) {
 			if !bytes.Contains(script, []byte("androidHost(")) {
 				t.Fatal("falta el registro androidHost")
 			}
-		})
-	}
-}
-
-func TestNavigationRequiresCompatibleKore(t *testing.T) {
-	root := tempProject(t)
-	initForTest(t, root)
-	config := string(read(t, root, "kore.json"))
-	put(t, root, "kore.json", strings.Replace(config, version, "0.5.12", 1))
-	before := snapshot(t, root, pathsIn(t, root))
-	for _, args := range [][]string{
-		{"new", "feature", "perfil"},
-		{"new", "screen", "notes", "Detalle"},
-		{"new", "graph", "Cuenta"},
-		{"new", "shell", "Panel"},
-	} {
-		failCommand(t, root, "el proyecto usa Kore 0.5.12", args...)
-		failCommand(t, root, "gradle/libs.versions.toml y en kore.json, y migra NavHost a KoreNavHost", args...)
-	}
-	if snapshot(t, root, pathsIn(t, root)) != before {
-		t.Fatal("se escribió con una versión incompatible")
-	}
-	for _, compatible := range []string{"0.0.0-local", "0.0.0-test", "0.6.0+build", "0.10.0", "1.0.0"} {
-		t.Run(compatible, func(t *testing.T) {
-			put(t, root, "kore.json", strings.Replace(config, version, compatible, 1))
-			invoke(t, root, "new", "graph", "Cuenta", "--dry-run")
 		})
 	}
 }

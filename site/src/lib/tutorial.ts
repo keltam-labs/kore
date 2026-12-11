@@ -1,5 +1,3 @@
-import { sourceLink } from './source-link';
-
 // Fuentes del tutorial, cargadas en el build de Astro.
 // Vite omite los directorios ocultos por defecto. Las exclusiones también los protegen con exhaustive.
 const sources = import.meta.glob<string>([
@@ -9,28 +7,18 @@ const sources = import.meta.glob<string>([
 	'!/tutorial/**/local.properties',
 ], { query: '?raw', import: 'default', eager: true });
 
-const snapshots = import.meta.glob<string>([
-	'/src/data/generated/**/*.{kt,kts,toml,properties,md}',
-	'!/src/data/generated/**/local.properties',
-], { query: '?raw', import: 'default', eager: true });
-
 const byStep = new Map<string, Map<string, string>>();
-const snapshotPaths = new Set<string>();
 
-function load(entries: Record<string, string>, prefix: string, snapshot = false) {
+function load(entries: Record<string, string>, prefix: string) {
 	for (const [path, content] of Object.entries(entries)) {
 		const [step, ...parts] = path.slice(prefix.length).split('/');
 		const file = parts.join('/');
 		if (!byStep.has(step)) byStep.set(step, new Map());
 		byStep.get(step)!.set(file, content);
-		if (snapshot) {
-			snapshotPaths.add(`${step}/${file}`);
-		}
 	}
 }
 
 load(sources, '/tutorial/');
-load(snapshots, '/src/data/generated/', true);
 
 /** Los pasos con código, en orden (por nombre: 01-…, 02-…). */
 export function stepDirs(): string[] {
@@ -77,10 +65,6 @@ export function previousStep(step: string): string | undefined {
 	const dirs = stepDirs();
 	const i = dirs.indexOf(step);
 	return i > 0 ? dirs[i - 1] : undefined;
-}
-
-export function isGenerated(file: string): boolean {
-	return /(?:^|\/)build\/generated\/ksp\//.test(file);
 }
 
 export function langFor(file: string): string {
@@ -164,15 +148,4 @@ export function toMarkers(input: MarkerInput, excerpt?: [number, number]): Marke
 		}
 	}
 	return out;
-}
-
-export function sourcePath(step: string, file: string): string {
-	const directory = snapshotPaths.has(`${step}/${file}`) ? 'src/data/generated' : 'tutorial';
-	return `site/${directory}/${step}/${file}`;
-}
-
-export function githubUrl(step: string, file: string): string | undefined {
-	const path = sourcePath(step, file);
-	if (isGenerated(file) && !snapshotPaths.has(`${step}/${file}`)) return undefined;
-	return sourceLink(path);
 }

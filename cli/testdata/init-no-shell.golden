@@ -7,7 +7,6 @@ on: [push, pull_request]
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   build:
@@ -23,7 +22,8 @@ jobs:
       - run: sdkmanager 'platforms;android-37.1'
       - run: ./gradlew build
         env:
-          GITHUB_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
+          KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
 === .gitignore ===
 .gradle/
 .kotlin/
@@ -64,7 +64,7 @@ node_modules/
 === README.md ===
 # Notas
 
-Proyecto Kotlin Multiplatform con Kore 0.9.0.
+Proyecto Kotlin Multiplatform con Kore 0.1.0.
 
 - Compilar y probar con `./gradlew build`. En Linux agrega `-Pkore.ios=false`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
@@ -73,9 +73,12 @@ Proyecto Kotlin Multiplatform con Kore 0.9.0.
 
 Necesitas un JDK 17, Android SDK 37.1, Xcode para iOS y Chrome o Chromium para los tests Web.
 
-Para resolver Kore desde GitHub Packages, define `gucodero.gpr.user` y `gucodero.gpr.token` en
-`~/.gradle/gradle.properties`. El token necesita permiso `read:packages`. En CI, puedes configurar el secreto
-`KORE_PACKAGES_TOKEN` con ese permiso.
+La suscripción da acceso de lectura al repositorio privado `gucodero/kore`. Define `gucodero.gpr.user`
+y `gucodero.gpr.token` en `~/.gradle/gradle.properties`. Usa un *personal access token (classic)*
+con `read:packages` del usuario que tiene ese acceso.
+
+En CI, configura el secreto `KORE_PACKAGES_TOKEN` con ese token y la variable `KORE_PACKAGES_USER`
+con su usuario.
 
 Si agregas una API, configura su URL base en `core/network`.
 
@@ -1033,7 +1036,7 @@ android.useAndroidX=true
 kotlin.code.style=official
 === gradle/libs.versions.toml ===
 [versions]
-kore = "0.9.0"
+kore = "0.1.0"
 androidx-activity = "1.13.0"
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
@@ -1121,7 +1124,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
   "basePackage": "com.ejemplo.notas",
-  "koreVersion": "0.9.0",
+  "koreVersion": "0.1.0",
   "targets": [
     "android",
     "ios",
@@ -1180,10 +1183,13 @@ pluginManagement {
         maven("https://maven.pkg.github.com/gucodero/kore") {
             content { includeGroup("com.gucodero.kore") }
             credentials {
-                username = providers.environmentVariable("GITHUB_ACTOR").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
-                password = providers.environmentVariable("GITHUB_TOKEN").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
         }
     }
@@ -1200,10 +1206,13 @@ dependencyResolutionManagement {
         maven("https://maven.pkg.github.com/gucodero/kore") {
             content { includeGroup("com.gucodero.kore") }
             credentials {
-                username = providers.environmentVariable("GITHUB_ACTOR").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
-                password = providers.environmentVariable("GITHUB_TOKEN").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
         }
     }

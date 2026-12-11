@@ -5,8 +5,10 @@ description: Consulta y opera una app Kore desde su propio proceso.
 
 Agrega `kore-driver` al módulo de la app y a cada feature donde KSP deba generar encoders de estado.
 
+Configura el [acceso a GitHub Packages](/kore/referencia/versiones/#resolver-desde-github-packages).
+
 ```kotlin
-implementation("com.gucodero.kore:kore-driver:0.7.0")
+implementation("com.gucodero.kore:kore-driver:0.1.0")
 ```
 
 La dependencia basta para activar la integración. `startKore()` carga el registro generado y el

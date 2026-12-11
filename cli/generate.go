@@ -28,14 +28,7 @@ type model struct {
 	IOSBundleID, Graph, Shell, Host, DeepLink, WebBasePath              string
 	LinkFields                                                          []linkField
 	RouteArgs                                                           []string
-	Web, MavenLocal, Example, Params, Result, MCPHost, ReceiveLinks     bool
-}
-
-func supportsMCPHost(version string) bool {
-	parts := strings.SplitN(version, ".", 3)
-	major := strings.TrimLeft(parts[0], "0")
-	minor := strings.TrimLeft(parts[1], "0")
-	return version == "0.0.0-local" || major != "" || len(minor) > 1 || minor >= "7"
+	Web, MavenLocal, Example, Params, Result, ReceiveLinks              bool
 }
 
 func (g *generator) model(feature, layer, name string) model {
@@ -106,9 +99,6 @@ func initProject(o options, cwd string) (generator, error) {
 	if err := g.cfg.validate(); err != nil {
 		return g, err
 	}
-	if err := requireGenerationVersion(g.cfg.KoreVersion); err != nil {
-		return g, err
-	}
 	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 	if o.has("link-domains") {
 		g.cfg.DeepLinks.Domains = strings.Split(o.flags["link-domains"], ",")
@@ -124,7 +114,6 @@ func initProject(o options, cwd string) (generator, error) {
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
-	m.MCPHost = supportsMCPHost(m.KoreVersion)
 	m.ReceiveLinks = true
 	g.render(app+"/iosApp/Info.plist", "ios-plist", m)
 	m.IOSBundleID = strings.ReplaceAll(m.BasePackage, "_", "-")
@@ -266,12 +255,6 @@ func newComponent(o options, cwd string) (generator, error) {
 	root, cfg, err := findProject(cwd)
 	if err != nil {
 		return g, err
-	}
-	switch kind {
-	case "feature", "screen", "graph", "shell":
-		if err := requireNavigationVersion(cfg.KoreVersion); err != nil {
-			return g, err
-		}
 	}
 	g.plan, g.cfg = makePlan(root), cfg
 	if kind == "graph" || kind == "shell" {
@@ -429,17 +412,7 @@ var linkAcronymBoundary = regexp.MustCompile(`([A-Z])([A-Z][a-z])`)
 var linkWordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
 func (g *generator) screen(m model) {
-	// El argumento de la anotación existe desde Kore 0.7.
-	deepLinks := supportsDeepLinks(m.KoreVersion)
-	if !deepLinks && len(m.RouteArgs) > 0 {
-		g.err = errors.New("--route-args requiere Kore 0.7.0 o posterior")
-		return
-	}
-	if !deepLinks && m.DeepLink != "" {
-		g.err = errors.New("--deep-link requiere Kore 0.7.0 o posterior")
-		return
-	}
-	if deepLinks && m.DeepLink == "" {
+	if m.DeepLink == "" {
 		name := linkAcronymBoundary.ReplaceAllString(m.Name, "${1}-${2}")
 		name = linkWordBoundary.ReplaceAllString(name, "${1}-${2}")
 		m.DeepLink = m.Feature + "/" + strings.ToLower(name)
@@ -527,13 +500,6 @@ func (g *generator) repository(m model) {
 
 var legacyKtorfit = regexp.MustCompile(`(?m)//[ \t]*kore:ktorfit\b|\bktorfit[ \t]*\([ \t]*\)`)
 
-func requireGenerationVersion(version string) error {
-	if version == "0.0.0-local" || (!strings.HasPrefix(version, "0.0.0-") && supportsKoreMinor(version, "9", false)) {
-		return nil
-	}
-	return fmt.Errorf("la CLI 0.9.0 requiere Kore 0.9.0 o posterior para generar este código. Usa la CLI 0.8.x con Kore %s", version)
-}
-
 func (g *generator) api(m model) {
 	dir := "features/" + m.Feature + "/data"
 	build := dir + "/build.gradle.kts"
@@ -544,10 +510,6 @@ func (g *generator) api(m model) {
 	}
 	if legacyKtorfit.Match(data) {
 		g.err = fmt.Errorf("%s usa Ktorfit. Migra el módulo a networking() antes de ejecutar kore new api", build)
-		return
-	}
-	if err := requireGenerationVersion(g.cfg.KoreVersion); err != nil {
-		g.err = err
 		return
 	}
 	for _, option := range []string{"networking", "testing"} {

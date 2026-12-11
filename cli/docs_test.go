@@ -267,7 +267,7 @@ func TestDocsProjectSpec(t *testing.T) {
 		t.Skip("el wrapper simulado requiere sh")
 	}
 	root := tempProject(t)
-	writeDocsFixture(t, filepath.Join(root, "kore.json"), []byte(`{"basePackage":"com.ejemplo.app","koreVersion":"0.7.0"}`))
+	writeDocsFixture(t, filepath.Join(root, "kore.json"), []byte(`{"basePackage":"com.ejemplo.app","koreVersion":"0.1.0"}`))
 	module := filepath.Join(root, app)
 	writeDocsFixture(t, filepath.Join(module, "build.gradle.kts"), nil)
 	build := filepath.Join(module, "build", "kore")
@@ -423,7 +423,7 @@ func TestDocsExplicitSpecReturnsProjectErrors(t *testing.T) {
 	runDocsOK(t, root, args...)
 	put(t, root, "kore.json", "{")
 	runDocsError(t, root, "kore.json inválido", args...)
-	put(t, root, "kore.json", `{"basePackage":"inválido","koreVersion":"0.7.0"}`)
+	put(t, root, "kore.json", `{"basePackage":"inválido","koreVersion":"0.1.0"}`)
 	runDocsError(t, root, "paquete inválido", args...)
 	if err := os.Remove(filepath.Join(root, "kore.json")); err != nil {
 		t.Fatal(err)

@@ -1,6 +1,6 @@
 ---
 title: Artefactos y versiones
-description: 'Instala Kore 0.9.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
+description: 'Instala Kore 0.1.0 desde GitHub Packages y consulta los requisitos de sus artefactos.'
 ---
 
 ## Artefactos
@@ -28,15 +28,81 @@ Todos usan el grupo Maven `com.gucodero.kore`.
 
 ## Resolver desde GitHub Packages
 
-Agrega el repositorio Maven `https://maven.pkg.github.com/gucodero/kore` en
-`pluginManagement.repositories` y `dependencyResolutionManagement.repositories`. Filtra el grupo
-`com.gucodero.kore`. GitHub Packages exige autenticación para descargar Maven. En local usa
-`gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`, con un token que tenga
-`read:packages`. En GitHub Actions, el ejemplo del README usa `GITHUB_ACTOR` y `GITHUB_TOKEN` con ese permiso.
-Instala Kore **0.9.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
-Copia la configuración de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
+La suscripción comercial incluye acceso de lectura al repositorio privado `gucodero/kore`.
+Para descargar el plugin y los artefactos Maven, usa un *personal access token (classic)* con
+`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
+para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 
-El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne los cambios por versión.
+Instala Kore **0.1.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
+Guarda las credenciales locales en `~/.gradle/gradle.properties`.
+
+```properties
+gucodero.gpr.user=<tu usuario de GitHub>
+gucodero.gpr.token=<token con read:packages>
+```
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            credentials {
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
+            }
+            content { includeGroup("com.gucodero.kore") } // el marcador y el plugin
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    plugins {
+        id("com.gucodero.kore") version "0.1.0"
+        id("com.google.devtools.ksp") version "2.3.15"
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://maven.pkg.github.com/gucodero/kore") {
+            credentials {
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
+            }
+            content { includeGroup("com.gucodero.kore") }
+        }
+    }
+}
+```
+
+### Configurar CI
+
+En el repositorio de tu app, crea la variable `KORE_PACKAGES_USER` con el usuario de GitHub
+y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pasa el par en el
+paso de Gradle del workflow del cliente.
+
+```yaml
+- run: ./gradlew build
+  env:
+    KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
+    KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
+```
+
+Gradle usa ambas variables cuando `GITHUB_ACTIONS` vale `true`. Fuera de Actions, toma
+ambas credenciales de `~/.gradle/gradle.properties`. Para leer los paquetes privados de Kore
+desde el repositorio de tu app se requiere el token clásico.
 
 ## Compatibilidad
 
@@ -45,7 +111,9 @@ El [CHANGELOG](https://github.com/gucodero/kore/blob/main/CHANGELOG.md) reúne l
 | Kotlin | 2.5 o superior. |
 | Gradle | 9.6.0 o superior para el plugin de Kore. |
 | KSP | KSP2 (2.3.15). |
-| JVM y Android | JDK 17 o superior. Android desde API 24. |
+| JVM y Android | JDK 17 o superior. |
+| Android en ejecución | API 24 como mínimo (`minSdk`). |
+| Android para compilar | Instala `platforms;android-37.1` para compilar los módulos Android de Kore y del proyecto generado por la CLI. |
 | iOS | `iosArm64` e `iosSimulatorArm64`. |
 | Desktop y Web | JVM en Desktop. `js` y `wasmJs` en navegador. |
 | Dependencias de `kore` | Coroutines 1.11.0, Lifecycle ViewModel y Saved State 2.11.0, Koin 4.2.2. |

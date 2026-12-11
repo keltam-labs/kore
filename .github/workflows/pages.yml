@@ -1,4 +1,4 @@
-# Construye en cada PR y despliega en main, por push o ejecución manual.
+# Verifica y construye en cada PR. En main publica en gucodero/gucodero.github.io, bajo kore/.
 name: Pages
 
 on:
@@ -67,13 +67,15 @@ jobs:
         run: npm run diagnostics -- --check
       - name: Construir el sitio y ejecutar sus tests
         run: npm test
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
+          name: kore-docs
           path: site/dist
+          if-no-files-found: error
 
   deploy:
     name: Desplegar
-    # Requiere que la fuente de Pages del repo sea GitHub Actions.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
@@ -83,12 +85,41 @@ jobs:
     concurrency:
       group: pages
       cancel-in-progress: false
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    # Sin environment: en GitHub Free los repos privados no tienen environments. DOCS_DEPLOY_KEY es un secreto del repo.
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: kore-docs
+          path: site/dist
+      # Clona el repo público de la documentación, reemplaza solo kore/ y sube el cambio. No toca la raíz ni las
+      # carpetas de otros productos, y no deja páginas viejas en kore/.
+      - name: Publicar en gucodero/gucodero.github.io
+        env:
+          DOCS_DEPLOY_KEY: ${{ secrets.DOCS_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          clave="$RUNNER_TEMP/docs-deploy-key"
+          printf '%s\n' "$DOCS_DEPLOY_KEY" > "$clave"
+          chmod 600 "$clave"
+          export GIT_SSH_COMMAND="ssh -i $clave -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          docs="$RUNNER_TEMP/docs"
+          git clone --depth 1 --branch main git@github.com:gucodero/gucodero.github.io.git "$docs"
+          rm -rf "$docs/kore"
+          cp -R site/dist "$docs/kore"
+          cd "$docs"
+          git add -A kore
+          if git diff --cached --quiet; then
+            echo "La documentación no cambió."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Kore: documentación de ${GITHUB_SHA::7}"
+          # Si otro producto publicó a la vez, el push no es fast-forward: se rebasa y se reintenta.
+          for _ in 1 2 3; do
+            if git push -q origin HEAD:main; then
+              exit 0
+            fi
+            git pull -q --rebase origin main
+          done
+          echo "::error::No se pudo publicar la documentación después de 3 intentos."
+          exit 1

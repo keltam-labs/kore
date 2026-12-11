@@ -25,12 +25,6 @@ Koin proporciona el almacenamiento y la política de títulos que usa el caso de
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[61, 74]} />
 
-KSP genera el registro y la búsqueda por nombre.
-
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c11_x002dinyeccion_capp.kt" excerpt={{ from: 'factory<TitlePolicy>' }} />
-
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c11_x002dinyeccion_capp.kt" excerpt={{ from: 'policy = get(named("task-title"))' }} />
-
 ## Pruébalo
 
 Revisa `draft` y `add` para ver cómo se conserva el contrato al separar las dependencias. La prueba de inyección verifica además la normalización del título y la recarga de la lista desde el almacén compartido.

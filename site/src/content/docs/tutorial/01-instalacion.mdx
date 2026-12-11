@@ -16,7 +16,8 @@ export const step = '01-instalacion';
 El proyecto usa JDK 17, Compose Desktop, KSP y el wrapper de Gradle.
 
 Para iniciar tu propia app con las capas y la navegación configuradas, usa
-[`kore init`](/kore/referencia/cli/).
+[`kore init`](/kore/referencia/cli/). La [instalación de la CLI](/kore/referencia/cli/#instalar)
+cubre `GOPRIVATE`, la autenticación de Git y los binarios privados.
 
 ## Configura el proyecto
 
@@ -32,16 +33,24 @@ inicio de `main` para cargar los módulos que descubre KSP.
 
 ## Ejecuta el proyecto
 
-`settings.gradle.kts` enlaza Kore desde el checkout y `testing()` habilita las pruebas del
-proyecto. El checkout también configura módulos Android, que usan el SDK indicado en la
-[referencia](/kore/referencia/versiones/).
+El punto de control se ejecuta desde el checkout del repositorio privado incluido en la
+suscripción. Su `settings.gradle.kts` usa `includeBuild` para compilar Kore desde ese checkout y
+`testing()` habilita las pruebas del proyecto. Instala la plataforma de compilación de Android
+indicada en la [referencia](/kore/referencia/versiones/#compatibilidad).
 
 ## Credenciales de GitHub Packages
 
-Para descargar Kore desde GitHub Packages, configura `gucodero.gpr.user` y `gucodero.gpr.token`
-en `~/.gradle/gradle.properties`, con un token que tenga `read:packages`. Si configuras el
-proyecto a mano, agrega el [repositorio Maven](/kore/referencia/versiones/#resolver-desde-github-packages)
-y aplica los plugins de Kore y KSP.
+La suscripción comercial incluye acceso de lectura al repositorio privado `gucodero/kore`.
+Para descargar el plugin y los artefactos Maven en tu propio proyecto, usa un *personal access token (classic)* con
+`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
+para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
+
+En local, guarda `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`.
+Cuando `GITHUB_ACTIONS` vale `true`, Gradle toma el par de `KORE_PACKAGES_USER` y
+`KORE_PACKAGES_TOKEN`. Pásalos desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`
+como indica la [configuración de CI](/kore/referencia/versiones/#configurar-ci).
+Si configuras el proyecto a mano, sigue la
+[configuración de Gradle](/kore/referencia/versiones/#resolver-desde-github-packages).
 
 ## Pruébalo
 

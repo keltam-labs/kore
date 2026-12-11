@@ -5,19 +5,30 @@ description: 'Instala kore y genera proyectos, features, componentes y pruebas d
 
 ## Instalar
 
-Descarga desde [GitHub Releases](https://github.com/gucodero/kore/releases) el archivo para tu sistema
-y arquitectura. Hay binarios para macOS (darwin), Linux y Windows en amd64 y arm64. Puedes cotejar
-el SHA-256 del archivo con `checksums.txt`. Extrae `kore` (o `kore.exe` en Windows) y ponlo en tu `PATH`.
+Con la suscripción tienes acceso de lectura al repositorio privado `gucodero/kore`, necesario
+también para descargar los binarios de Releases. Hay binarios para macOS, Linux y Windows en amd64
+y arm64. Puedes cotejar el SHA-256 con `checksums.txt`. Extrae `kore` (o `kore.exe` en Windows) y
+ponlo en tu `PATH`.
 
-Con Go 1.26 o posterior, sustituye `vX.Y.Z` por el tag del release y ejecuta:
+Para instalar con Go 1.26 o posterior, marca primero el módulo como privado.
 
 ```sh
-go install github.com/gucodero/kore/cli/cmd/kore@vX.Y.Z
+go env -w GOPRIVATE=github.com/gucodero/kore
 ```
 
-La CLI 0.9.0 requiere Kore 0.9.0 o posterior para generar código. `kore init` usa 0.9.0 por defecto.
+Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/gucodero/kore`
+separado por comas. Puedes usar `github.com/gucodero/*` si también consumes otros módulos privados
+de la misma cuenta.
 
-`kore version` muestra la versión instalada. `kore --help` muestra la ayuda.
+Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTPS de GitHub a SSH,
+o agrega un token con acceso de lectura a `~/.netrc`.
+
+```sh
+go install github.com/gucodero/kore/cli/cmd/kore@v0.1.0
+kore init Notas --package com.ejemplo.notas
+```
+
+`kore init` usa Kore 0.1.0 por defecto. `kore version` muestra la versión instalada y `kore --help` muestra la ayuda.
 
 Para compilar el proyecto generado, configura las
 [credenciales de GitHub Packages](/kore/tutorial/01-instalacion/#credenciales-de-github-packages).

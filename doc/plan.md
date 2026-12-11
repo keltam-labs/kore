@@ -33,7 +33,7 @@ publicar».
 | Publicación | GitHub Packages (`https://maven.pkg.github.com/gucodero/kore`), con un tag `vX.Y.Z` en `main`. El workflow rechaza, antes de compilar, los tags con otra forma y los que apuntan a un commit fuera de `main`. Va en dos pasos: `build publishToMavenLocal` compila, prueba y arma las publicaciones, y solo si todo pasó `publish` sube. Las tareas de subida se niegan a correr sin credenciales, con una `kore.version` que no sea `X.Y.Z` o con `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub Actions, de `GITHUB_ACTOR` / `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.*`. |
 | Coordenadas | `com.gucodero.kore:<artefacto>:<versión>`; paquete raíz `com.gucodero.kore`. |
 | Paquetes de `kore` | Son parte de la API que nombrará `KoreNames.kt`. En `com.gucodero.kore`: `KoreViewModel`, las anotaciones (`@KoreModel`, `@Action`, `@Kore`, `@KoreModule`, `@KoreManifest`), los marcadores `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, `UncaughtIntentErrors`, `AppSignal` y `onSignal`, `ResourceState` con sus funciones, `PendingWork` y `PendingWorkOwner`, `DispatcherProvider`, `PlatformDispatchers` y `KoreDispatchers`. En `com.gucodero.kore.handler`: las interfaces `*Handler` con sus fábricas (`uiStateHandler`, `uiIntentHandler`, `uiEffectHandler`, `uiSubstateHandler`, `loaderHandler`), las extensiones de `UiSubstateHandler` y `LoaderHandler`, y `SingleJobHandler` / `singleJobHandler`. No hay más paquetes en `kore`; `kore-compose` usa `com.gucodero.kore.compose`. |
-| Licencia | MIT ([`LICENSE`](../LICENSE)). |
+| Licencia | Comercial propietaria ([`LICENSE`](../LICENSE)). |
 
 ### Conceptos
 

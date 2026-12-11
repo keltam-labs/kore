@@ -7,15 +7,24 @@ El comentario inicial identifica si el archivo lo generó el procesador KSP o el
 
 | Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
-| `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
+| `NotesViewModelDispatch.kt` | Despacho de intents para `NotesViewModel`. | En el paquete del ViewModel, `internal`. |
 | `NotesRepositoryQueued.kt` | Envoltorio que ordena las llamadas en cola. | En el paquete de la implementación del repositorio, `internal`. |
-| `<Base>RemoteDSImpl.kt` | Implementación HTTP de la interfaz `@RemoteDS`. Los nombres de interfaces anidadas se unen con guiones bajos. | En el paquete de la interfaz, `internal`. |
-| `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
+| `<Base>RemoteDSImpl.kt` | Implementación de `@RemoteDS`. | En el paquete de la interfaz, `internal`. |
 | `KoreModules.kt`, en la app | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 | `KoreStart.kt`, en la app con el plugin | `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication`. | Público, en el paquete configurado en Gradle. |
 
+El despacho generado para cada `@KoreModel` y la implementación remota se pueden llamar desde los tests
+del mismo módulo.
+
+```kotlin
+suspend fun dispatchNotesViewModelIntent(viewModel: NotesViewModel, intent: NotesIntent)
+NotesRemoteDSImpl(client: HttpClient, errorMapper: NetworkErrorMapper?)
+```
+
+En una interfaz remota anidada, Kore une los nombres con guiones bajos, como `Outer_NotesRemoteDSImpl`.
+
 La tarea `generateKoreStart` del plugin escribe `build/generated/kore/start/kotlin/<paquete>/KoreStart.kt`.
-Las muestras de `KoreModules.kt` del tutorial vienen de KSP. En Java y en Swift con un framework Kotlin/Native
+En Java y en Swift con un framework Kotlin/Native
 importado mediante Objective-C, llama a `KoreStartKt.startKore()`. Con KSP configurado a mano, las funciones
 generadas se declaran en `KoreModulesKt`.
 
@@ -25,73 +34,11 @@ adicional y Kore registran la misma clave, gana la definición de Kore con la po
 arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
 `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
-La sobrecarga sin argumentos se emite por separado para poder llamarla desde Swift, que no recibe los valores por defecto
-de Kotlin.
+## Fábricas de Koin
 
-El nombre de la pista conserva los alfanuméricos ASCII del id, escribe `_` como `__`, `:` como `_c` y cada
-otra unidad UTF-16 como `_x` seguido de cuatro dígitos hexadecimales. Por ejemplo, `:feature:notes` genera
-`KoreModule__cfeature_cnotes`. Si el módulo carece de declaraciones de Kore, id y marca de app,
-el procesador termina sin generar archivos.
-
-El módulo de Koin tiene, en este orden:
-
-- **Cada `@HttpClientInstance`** como `single<HttpClient>`, con `named("…")` si tiene
-  nombre. Koin cierra el cliente al cerrar su registro.
-- **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
-  indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
-  qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
-- **Cada fuente de datos de clase** como fábrica del tipo concreto. Para una interfaz
-  `@RemoteDS`, registra `factory<NotesRemoteDS> { NotesRemoteDSImpl(get(), getOrNull()) }`
-  con el cliente que pide la interfaz y un mapper de errores opcional.
-- **Cada `@Repository`** como fábrica de su interfaz. Si tiene funciones en cola, crea
-  `NotesRepositoryQueued` con la implementación y las colas de `koreSyncModule`.
-- **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
-- **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
-  despacho queda conectado al crearlo.
-
-Los clientes HTTP se ordenan por nombre, con la instancia por defecto primero. Los demás grupos se ordenan por
-el nombre calificado de la interfaz, la clase o la función que genera el registro.
-
-En una clase con `binds`, el último supertipo se agrega con `bind Tipo::class`. Los anteriores se agregan con
-`.also { it bind Tipo::class }` para conservar la definición con su tipo original para el enlace siguiente:
-
-```kotlin
-single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
-```
-
-Los constructores y las funciones registradas reciben sus argumentos por nombre. Kore emite `get()` o
-`getOrNull()` según si el parámetro admite null. Con `@Named("x")` de Kore, emite `get(named("x"))` o
-`getOrNull(named("x"))`. Kore también reconoce la primera anotación de nombre corto `Named`, toma su argumento
-`value` o el primero disponible y usa el valor si es un texto que contiene algún carácter distinto de un espacio
-en blanco. Los parámetros con valor por defecto se omiten. Las funciones se llaman por su nombre y deben carecer
-de sobrecargas de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
-
-El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 definiciones, las divide en bloques de
-hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
-de un método de la JVM.
-
-## Las pistas y la validación de clientes HTTP
-
-KSP lee los `object` compilados con `@KoreModuleHint` en el paquete fijo de las dependencias visibles en el
-classpath de compilación. El módulo generado usa `includes(…)` con sus módulos de Koin, ordenados por id. El
-`object` conserva la misma instancia de `Module` aunque Koin llegue a ella por dos rutas.
-
-- `id` identifica el módulo e `includes` enumera los ids incluidos directa e indirectamente.
-- `httpClients` enumera los clientes declarados y `httpClientsBy` sus ids de origen.
-- `remoteClients` enumera los clientes solicitados y `remoteClientsBy` sus interfaces.
-  `remoteClientModules` enumera los ids de origen en el mismo orden que `remoteClientsBy`.
-  `""` identifica el cliente HTTP por defecto.
-
-La app valida los clientes en todos los módulos que carga. Cada interfaz remota encuentra
-su cliente y solo se permite uno por nombre y uno por defecto. Las pistas que repiten un
-registro se reúnen por sus datos y su origen. Los módulos excluidos quedan fuera de esa
-validación. Las pistas excluidas siguen en el classpath y se comprueban al buscar conflictos de ids y clases.
-
-En la demo Desktop, la ruta `:samples:desktop:feature:notes` produce
-`KoreModule__csamples_cdesktop_cfeature_cnotes.kt`. La app genera su propia pista y
-`KoreModules.kt` en `com.gucodero.kore.sample.app`.
-
-Sigue el arranque en [Multimódulo y plugin](/kore/guias/multimodulo/).
+Koin puede resolver instancias de los casos de uso, repositorios y fuentes de datos registrados como fábricas.
+Para una interfaz `@RemoteDS`, pide la interfaz, por ejemplo `get<NotesRemoteDS>()`. Consulta
+[Capas](/kore/guias/capas/) y [Red](/kore/guias/red/).
 
 ## Registro de destinos
 
@@ -99,7 +46,7 @@ Con `kore-navigation` en el classpath, KSP genera las entradas para los composab
 `@KoreScreen` del módulo. Cada entrada enlaza la ruta, el grafo y el tipo de destino con el
 composable y su ViewModel. El registro incluye los enlaces de Shells, transiciones y guards.
 
-Las pistas de módulo permiten a la app reunir los destinos de sus dependencias transitivas.
+La app reúne los destinos de sus dependencias transitivas.
 `KoreModules.kt` de la app expone `koreDestinationRegistry`. Con `startKore()`, Koin carga el
 registro que consume `KoreNavHost`. Un host propio también puede usarlo con
 `koreDestinations`. Consulta [Navegación](/kore/guias/navegacion/).

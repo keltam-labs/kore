@@ -20,13 +20,10 @@
  *   Con lines o excerpt, los números de collapse, ins, mark y del se refieren al
  *   archivo completo. Solo se aplica la parte que cae dentro del extracto.
  *   Los textos y expresiones regulares se buscan en el código mostrado.
- * - source?: boolean        enlace al archivo en GitHub debajo (por defecto, true).
  */
 import { Code } from '@astrojs/starlight/components';
 import {
 	excerptCollapse,
-	githubUrl,
-	sourcePath,
 	langFor,
 	readFile,
 	toMarkers,
@@ -46,7 +43,6 @@ interface Props {
 	collapse?: string | string[];
 	lines?: [number, number];
 	excerpt?: { from: string; through?: string };
-	source?: boolean;
 }
 
 const {
@@ -61,10 +57,8 @@ const {
 	collapse,
 	lines,
 	excerpt,
-	source = true,
 } = Astro.props;
 
-const href = source ? githubUrl(step, file) : undefined;
 const fullCode = trimFinalNewline(readFile(step, file, 'TutorialCode'));
 let code = fullCode;
 let selectedLines: [number, number] | undefined;
@@ -97,13 +91,6 @@ if (lines || excerpt) {
 		showLineNumbers={lineNumbers && !lines && !excerpt}
 		collapse={excerptCollapse(collapse, selectedLines)}
 	/>
-	{
-		href && (
-			<a class="kore-source kore-plain-link" href={href}>
-				{sourcePath(step, file)}
-			</a>
-		)
-	}
 </div>
 
 <style>

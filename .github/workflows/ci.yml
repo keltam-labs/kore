@@ -1,11 +1,7 @@
 name: CI
 
-# Dos jobs en cada PR, en cada push a main y a mano (workflow_dispatch):
-# - build: Linux, sin los targets de iOS (solo compilan en macOS). Es la verificación rápida, y además publica en el
-#   ~/.m2 del runner para ejercitar la publicación antes del release.
-# - build-macos: compila y prueba todo, iOS incluido, como el release (release.yml). Así un fallo que solo
-#   aparece en Kotlin/Native se ve en el PR y no al empujar el tag. El repo es público: los runners de macOS no
-#   gastan minutos.
+# build corre en cada PR, en cada push a main y a mano. Comprueba Linux sin iOS y la publicación en Maven local.
+# build-macos corre solo a mano (workflow_dispatch) e incluye iOS. El release compila y prueba iOS antes de publicar.
 on:
   pull_request:
   push:
@@ -152,6 +148,7 @@ jobs:
           retention-days: 7
 
   build-macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     # La primera corrida, sin caché, baja el compilador de Kotlin/Native y su toolchain; con caché tarda bastante
     # menos.

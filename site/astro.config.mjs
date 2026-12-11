@@ -6,7 +6,6 @@ import starlightLinksValidator from 'starlight-links-validator';
 import { llms } from './scripts/llms.mjs';
 import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
-const repo = 'https://github.com/gucodero/kore';
 const base = '/kore';
 const errorsPath = `${base}/referencia/errores`;
 /** @type {{ diagnostics: { anchor: string }[] }} */
@@ -60,6 +59,7 @@ const sidebar = [
 			{ slug: 'referencia/errores' },
 			{ slug: 'referencia/versiones' },
 			{ slug: 'referencia/limites' },
+			{ slug: 'licencia' },
 		],
 	},
 ];
@@ -80,8 +80,6 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			defaultLocale: 'root',
 			locales: { root: { label: 'Español', lang: 'es' } },
-			social: [{ icon: 'github', label: 'GitHub', href: repo }],
-			editLink: { baseUrl: `${repo}/edit/main/site/` },
 			customCss: [
 				'@fontsource-variable/inter',
 				'@fontsource-variable/jetbrains-mono',

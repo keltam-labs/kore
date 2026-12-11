@@ -18,8 +18,7 @@ private fun viewModel(repository: NotesRepository) =
 ```
 
 Crea el ViewModel dentro de `runKoreTest` y coloca el helper en tu clase de prueba.
-El archivo usa `@file:OptIn(KoreInternalApi::class)`. El helper conecta una sola vez
-`bindKoreIntents` al despacho generado, que es `internal` y visible desde el test del mismo módulo.
+El test conecta el despacho generado mediante `bindKoreIntents`. Aplica el opt-in que indica el compilador.
 `collectUiEffects` mantiene una lista ordenada. Usa un colector por ViewModel.
 
 `awaitIdle(viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
@@ -104,12 +103,22 @@ configura ese dispatcher por tu cuenta.
 
 <Terminal commands={['./gradlew :samples:desktop:feature:notes:test']} />
 
-Consulta las pruebas completas de la demo en [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt) y las del runtime en [ViewModelScopeTest.kt](https://github.com/gucodero/kore/blob/main/kore/src/commonTest/kotlin/com/gucodero/kore/ViewModelScopeTest.kt).
-
-Para el contrato completo, consulta [Testear un ViewModel en el repositorio](https://github.com/gucodero/kore/blob/main/doc/testear.md).
-
 ## Fuentes HTTP
 
 `fakeHttpClient` de `kore-test` permite comprobar la petición, los mappers y el
 `NetworkOutput` de una interfaz `@RemoteDS` sin abrir una conexión. El test instancia
 la implementación generada y cierra el cliente. Consulta [Pruebas de red](/kore/guias/red/#pruebas).
+
+## Karma y Ktor en Web
+
+Si los tests de `js` o `wasmJs` usan Ktor, kotlinx-io puede dejar un `import.meta` en el bundle.
+Karma carga ese bundle como script clásico y el navegador rechaza esa expresión. Para que
+Webpack la reemplace, crea `karma.config.d/import-meta.js` en el módulo Gradle que ejecuta
+los tests, junto a su `build.gradle.kts`.
+
+```js
+;(function (config) {
+    const webpack = require("webpack");
+    config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
+})(config);
+```

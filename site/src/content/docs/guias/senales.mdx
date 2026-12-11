@@ -34,6 +34,4 @@ La suscripción empieza cuando arranca su corrutina. Si publicas antes, el oyent
 señal. Usa `send(key, data)` y `onSignal<T>(key)` para llevar datos y acuerda el tipo entre los extremos.
 Un error del listener, incluido un tipo incompatible, se reporta a `UncaughtIntentErrors` y la escucha sigue.
 
-Código de la demo en [AboutViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/about/src/main/kotlin/com/gucodero/kore/sample/about/AboutViewModel.kt) y [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesViewModelTest.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/test/kotlin/com/gucodero/kore/sample/notes/NotesViewModelTest.kt).
-
 Para comprobar una reacción asíncrona, consulta [Pruebas de ViewModel](/kore/guias/pruebas/).

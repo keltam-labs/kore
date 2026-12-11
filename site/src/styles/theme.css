@@ -227,19 +227,6 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	text-decoration-color: currentColor;
 }
 
-.kore-source {
-	display: inline-block;
-	margin-top: 0.4rem;
-	font-family: var(--__sl-font-mono);
-	font-size: var(--sl-text-2xs);
-	color: var(--kore-text-muted);
-	text-decoration: none;
-}
-.kore-source:hover {
-	color: var(--sl-color-text-accent);
-	text-decoration: underline;
-}
-
 .kore-table-scroll {
 	max-inline-size: 100%;
 	overflow-x: auto;

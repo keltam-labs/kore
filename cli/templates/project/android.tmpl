@@ -6,12 +6,12 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 {{if .ReceiveLinks}}import com.gucodero.kore.navigation.KoreDeepLinks
-{{end}}{{if .MCPHost}}import {{.BasePackage}}.android.startKore as startAndroidKore
-{{end}}
+{{end}}import {{.BasePackage}}.android.startKore as startAndroidKore
+
 class KoreApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        {{if .MCPHost}}startAndroidKore(){{else}}startKore(){{end}}
+        startAndroidKore()
     }
 }
 

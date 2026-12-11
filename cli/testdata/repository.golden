@@ -228,10 +228,13 @@ pluginManagement {
         maven("https://maven.pkg.github.com/gucodero/kore") {
             content { includeGroup("com.gucodero.kore") }
             credentials {
-                username = providers.environmentVariable("GITHUB_ACTOR").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
-                password = providers.environmentVariable("GITHUB_TOKEN").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
         }
     }
@@ -248,10 +251,13 @@ dependencyResolutionManagement {
         maven("https://maven.pkg.github.com/gucodero/kore") {
             content { includeGroup("com.gucodero.kore") }
             credentials {
-                username = providers.environmentVariable("GITHUB_ACTOR").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.user").orNull
-                password = providers.environmentVariable("GITHUB_TOKEN").orNull
-                    ?: providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
         }
     }

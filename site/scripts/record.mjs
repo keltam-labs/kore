@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,18 +27,6 @@ async function entries(path) {
 		if (error.code !== 'ENOENT') throw error;
 		return [];
 	}
-}
-
-async function files(path) {
-	const result = [];
-	for (const entry of await entries(path)) {
-		if (entry.isDirectory()) {
-			for (const name of await files(join(path, entry.name))) result.push(`${entry.name}/${name}`);
-		} else {
-			result.push(entry.name);
-		}
-	}
-	return result.sort();
 }
 
 async function write(path, content) {
@@ -81,13 +69,10 @@ async function stage(step, destination) {
 			}
 		}
 	}
-	const exports = [...spec.generated, ...spec.dispatches.map(({ file }) => file)];
-	for (const file of exports) {
+	for (const { file, viewModel } of spec.dispatches) {
 		const text = await read(join(dir, file));
 		if (text === undefined) throw new Error(`${step}: falta el archivo KSP ${file}`);
-		const dispatcher = spec.dispatches.find((entry) => entry.file === file);
-		if (dispatcher) checkDispatch(step, dispatcher.viewModel, text, recording);
-		await write(join(destination, 'generated', step, file), text.replaceAll('\r\n', '\n'));
+		checkDispatch(step, viewModel, text, recording);
 	}
 	await write(join(destination, 'recordings', `${step}.json`), json);
 }
@@ -109,49 +94,18 @@ async function verify(step, staged) {
 		console.error(`${step}/${changedIds.length ? changedIds.join(', ') : [...ids].join(', ')}: grabación distinta`);
 		changed = true;
 	}
-	const oldDir = join(data, 'generated', step);
-	const newDir = join(staged, 'generated', step);
-	for (const file of new Set([...await files(oldDir), ...await files(newDir)])) {
-		if (await read(join(oldDir, file)) !== await read(join(newDir, file))) {
-			console.error(`${step}: archivo KSP distinto, ausente o sobrante: ${file}`);
-			changed = true;
-		}
-	}
 	return !changed;
 }
 
-async function pruneEmptyDirectories(path) {
-	for (const entry of await entries(path)) {
-		if (entry.isDirectory()) await pruneEmptyDirectories(join(path, entry.name));
-	}
-	try {
-		await rmdir(path);
-	} catch (error) {
-		if (error.code !== 'ENOTEMPTY' && error.code !== 'ENOENT') throw error;
-	}
-}
-
 async function undeclaredOutputs(steps) {
-	const recordings = (await entries(join(data, 'recordings')))
+	return (await entries(join(data, 'recordings')))
 		.filter((entry) => entry.name.endsWith('.json') && !steps.includes(entry.name.slice(0, -5)))
 		.map((entry) => `recordings/${entry.name}`);
-	const generated = (await entries(join(data, 'generated')))
-		.filter((entry) => entry.isDirectory() && !steps.includes(entry.name))
-		.map((entry) => `generated/${entry.name}`);
-	return [...recordings, ...generated];
 }
 
 async function record(step, staged) {
 	const relative = `recordings/${step}.json`;
 	await write(join(data, relative), await read(join(staged, relative)));
-	const oldDir = join(data, 'generated', step);
-	const newDir = join(staged, 'generated', step);
-	const current = await files(newDir);
-	for (const file of current) await write(join(oldDir, file), await read(join(newDir, file)));
-	for (const file of await files(oldDir)) {
-		if (!current.includes(file)) await rm(join(oldDir, file));
-	}
-	await pruneEmptyDirectories(oldDir);
 }
 
 async function main() {

@@ -6,7 +6,6 @@ editUrl: false
 pagefind: false
 ---
 
-import KorePipeline from '../../components/KorePipeline.astro';
 import DiagnosticsExplorer from '../../components/DiagnosticsExplorer.astro';
 import Checkpoint from '../../components/Checkpoint.astro';
 import Quiz from '../../components/Quiz.astro';
@@ -24,9 +23,9 @@ Esta página usa el paso 02 para revisar los componentes durante el desarrollo.
 
 <StepFiles step="02-viewmodel" />
 
-<TutorialCode step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" mark="@Action" source={false} />
+<TutorialCode step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" mark="@Action" />
 
-<TutorialDiff step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" source={false} />
+<TutorialDiff step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" />
 
 ## Pruébalo
 
@@ -54,12 +53,6 @@ El botón de esta muestra guarda su estado hasta recargar la página.
 <StepProgress step="02-viewmodel" variant="full" demo />
 
 <NextStep step="02-viewmodel" />
-
-## Pipeline
-
-<KorePipeline />
-
-<KorePipeline variant="multimodulo" />
 
 ## Diagnósticos
 

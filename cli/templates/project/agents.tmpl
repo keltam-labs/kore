@@ -20,8 +20,8 @@
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
   En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
-{{if .MCPHost}}- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
+- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
   o configura tu cliente MCP para ejecutar `kore mcp --dir /ruta/al/proyecto` por stdio.
   Para conectar una app depurable, agrega `kore.mcp=true` a `local.properties` o pasa
   `-Pkore.mcp=true` al arrancar. Usa `kore_apps` para comprobar la conexión.
-{{end}}- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
+- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.

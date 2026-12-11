@@ -12,7 +12,7 @@
 Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), con generación de registros para
 dominio y datos. Consulta la [hoja de ruta](doc/hoja-de-ruta.md).
 
-El objetivo: que el ViewModel declare con `@Action` qué función atiende cada intent y que un procesador KSP escriba
+El ViewModel declara con `@Action` qué función atiende cada intent y el procesador KSP genera
 el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
 los ViewModels, los casos de uso, los repositorios, las fuentes de datos y las definiciones
 sin capa.
@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegac
 
 ## Estado
 
-Esta documentación corresponde a **Kore 0.9.0**. Consulta el [CHANGELOG](CHANGELOG.md).
+Esta documentación corresponde a **Kore 0.1.0**. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -59,11 +59,23 @@ La documentación:
 
 ## CLI
 
-Descarga `kore` desde [GitHub Releases](https://github.com/gucodero/kore/releases) o instálalo con Go
-1.26 o posterior. Sustituye `vX.Y.Z` por el tag del release.
+Con la suscripción tienes acceso de lectura al repositorio privado `gucodero/kore`, necesario
+también para descargar los binarios de la CLI desde Releases. Para instalar con Go 1.26 o posterior,
+marca primero el módulo como privado.
 
 ```sh
-go install github.com/gucodero/kore/cli/cmd/kore@vX.Y.Z
+go env -w GOPRIVATE=github.com/gucodero/kore
+```
+
+Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/gucodero/kore`
+separado por comas. Puedes usar `github.com/gucodero/*` si también consumes otros módulos privados
+de la misma cuenta.
+
+Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTPS de GitHub a SSH,
+o agrega un token con acceso de lectura a `~/.netrc`.
+
+```sh
+go install github.com/gucodero/kore/cli/cmd/kore@v0.1.0
 kore init Notas --package com.ejemplo.notas
 ```
 
@@ -88,12 +100,12 @@ Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cl
 
 ## Usarlo
 
-Los artefactos están en el GitHub Packages de este repo. Para probar un cambio de Kore en otro proyecto sin
-publicarlo, se publica en el `~/.m2` local con `./gradlew publishToMavenLocal` y el proyecto lo pide con
-`mavenLocal()` y la versión `0.0.0-local`.
+La suscripción comercial incluye acceso de lectura al repositorio privado `gucodero/kore`.
+Para descargar el plugin y los artefactos Maven, usa un *personal access token (classic)* con
+`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
+para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 
-Aunque el repo es público, GitHub Packages pide un token de GitHub con `read:packages` para descargar paquetes
-de Maven. En local va en `~/.gradle/gradle.properties`, nunca en el repo:
+En local, guarda las credenciales en `~/.gradle/gradle.properties`.
 
 ```properties
 gucodero.gpr.user=<tu usuario de GitHub>
@@ -105,12 +117,14 @@ gucodero.gpr.token=<token con read:packages>
 pluginManagement {
     repositories {
         maven("https://maven.pkg.github.com/gucodero/kore") {
-            val enCI = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
             credentials {
-                username = if (enCI) providers.environmentVariable("GITHUB_ACTOR").orNull
-                    else providers.gradleProperty("gucodero.gpr.user").orNull
-                password = if (enCI) providers.environmentVariable("GITHUB_TOKEN").orNull
-                    else providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
             content { includeGroup("com.gucodero.kore") } // el marcador y el plugin
         }
@@ -119,7 +133,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.9.0"
+        id("com.gucodero.kore") version "0.1.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
@@ -129,12 +143,14 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://maven.pkg.github.com/gucodero/kore") {
-            val enCI = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
             credentials {
-                username = if (enCI) providers.environmentVariable("GITHUB_ACTOR").orNull
-                    else providers.gradleProperty("gucodero.gpr.user").orNull
-                password = if (enCI) providers.environmentVariable("GITHUB_TOKEN").orNull
-                    else providers.gradleProperty("gucodero.gpr.token").orNull
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("gucodero.gpr.user").orNull
+                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                }
             }
             content { includeGroup("com.gucodero.kore") }
         }
@@ -142,9 +158,25 @@ dependencyResolutionManagement {
 }
 ```
 
-En GitHub Actions, basta con pasar `GITHUB_TOKEN` con permiso `read:packages` en el entorno del paso de Gradle.
-El job ya define `GITHUB_ACTOR`. Para probar la publicación local, agrega `mavenLocal()` en ambos bloques de
-repositorios y usa la versión `0.0.0-local` del plugin.
+### Configurar CI
+
+En el repositorio de tu app, crea la variable `KORE_PACKAGES_USER` con el usuario de GitHub
+y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pasa el par en el
+paso de Gradle del workflow del cliente.
+
+```yaml
+- run: ./gradlew build
+  env:
+    KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
+    KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
+```
+
+Gradle usa ambas variables cuando `GITHUB_ACTIONS` vale `true`. Fuera de Actions, toma
+ambas credenciales de `~/.gradle/gradle.properties`. Para leer los paquetes privados de Kore
+desde el repositorio de tu app se requiere el token clásico.
+
+Para probar cambios locales de Kore, ejecuta `./gradlew publishToMavenLocal`, agrega
+`mavenLocal()` en ambos bloques y usa la versión de desarrollo `0.0.0-local`.
 
 Aplica Kore en cada módulo que declare registros. Este ejemplo configura una app JVM. Para un módulo
 multiplataforma, aplica `org.jetbrains.kotlin.multiplatform` y configura sus targets.
@@ -385,9 +417,9 @@ un cliente con nombre, usa el mismo nombre en `@HttpClientInstance("status")` y
 El comando `kore new api <feature> <Nombre>` genera la interfaz, el modelo, el DTO, el mapper
 y una prueba con `fakeHttpClient`. Consulta la [guía de clientes HTTP](doc/guia.md#6-clientes-http).
 
-Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de karma: kotlinx-io,
-que llega con Ktor, deja un `import.meta` que el navegador no acepta en el bundle de los tests. El que usan los
-módulos de prueba está en [`fixtures/app/karma.config.d`](fixtures/app/karma.config.d/import-meta.js).
+Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de Karma.
+Kotlinx-io, que llega con Ktor, deja un `import.meta` que el navegador rechaza en el bundle de los tests.
+Aplica el [ajuste de la guía de pruebas](https://gucodero.github.io/kore/guias/pruebas/#karma-y-ktor-en-web).
 
 ### Voz en Web
 
@@ -439,7 +471,7 @@ Lo que hace falta en la máquina:
   Android lo exige porque `kore-speech-whisper` apunta a Java 21. Los JDK 17 y 21 de las toolchains los baja Gradle si
   faltan. La versión de Java vive en `KORE_JVM_TOOLCHAIN`, en `build-logic`, y
   se repite en `ci.yml` y `release.yml`.
-- **El Android SDK** con la plataforma de `compileSdk` (37), indicado con `ANDROID_HOME` o con `sdk.dir` en
+- **El Android SDK** con la plataforma de compilación `platforms;android-37.1`, indicado con `ANDROID_HOME` o con `sdk.dir` en
   `local.properties` (que no se versiona).
 - **Chrome o Chromium** para los tests de `js` y `wasmJs`, que corren en el navegador (con `CHROME_BIN` si no está
   en la ruta por defecto).
@@ -454,13 +486,13 @@ Al subir Kotlin, Compose o cualquier dependencia con parte npm, los `yarn.lock` 
 coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
 `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`, y se versiona lo que cambie en `kotlin-js-store/`.
 
-El [CI](.github/workflows/ci.yml) corre en cada PR, en cada push a `main` y a mano (*Run workflow*), con dos
-jobs: `build`, en Linux y sin iOS, que es la verificación rápida, y `build-macos`, que compila y prueba todos los
-targets, iOS incluido, como el release. Así un fallo de iOS aparece antes de poner el tag. `build` también corre
-`publishToMavenLocal` y comprueba que el `~/.m2` del runner tenga el POM y el `.module` de los artefactos y el
-POM del marcador del plugin. Así detecta errores de publicación antes del tag. Ese paso también falla si un POM
-trae la descripción genérica: cada módulo publicado necesita su propio `description = "..."` en su
-`build.gradle.kts`.
+El [CI](.github/workflows/ci.yml) ejecuta `build` en Linux y sin iOS en cada PR, en cada push a
+`main` y a mano. También corre `publishToMavenLocal` y comprueba los POM, los archivos `.module` y el
+marcador del plugin. Cada módulo publicado necesita su propia descripción en `build.gradle.kts`.
+El job `build-macos` corre solo por ejecución manual e incluye iOS. El release también prueba iOS.
+El [workflow del sitio](.github/workflows/pages.yml) publica la guía desde `main` en el repositorio
+público `gucodero/gucodero.github.io`, bajo `kore/`.
+
 Si un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
 *Summary* del run; el release hace lo mismo.
 
@@ -509,7 +541,7 @@ ya subió. Hay dos salidas:
   *Package settings* › *Manage versions*) y volver a correr el workflow.
 - Dejar ese número y publicar la siguiente versión, `vX.Y.(Z+1)`, desde el mismo commit.
 
-## Licencia
+## Licencia comercial
 
-[MIT](LICENSE). El isotipo ([claro](doc/assets/isotipo.svg) y [oscuro](doc/assets/isotipo-oscuro.svg)) es parte del
-repo y tiene la misma licencia.
+Kore es software propietario. Su uso requiere una suscripción comercial que incluye actualizaciones y soporte.
+Consulta la [licencia](LICENSE). Contacto `{{CONTACTO}}`.

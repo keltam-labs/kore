@@ -3,7 +3,6 @@ title: Conceptos MVI
 description: 'Sigue el recorrido de un gesto desde Compose hasta el estado del ViewModel.'
 ---
 
-import KorePipeline from '../../../components/KorePipeline.astro';
 import { Steps } from '@astrojs/starlight/components';
 import Quiz from '../../../components/Quiz.astro';
 
@@ -53,16 +52,6 @@ abre la ruta con `Navigator`, como se muestra en la [guía de navegación](/kore
   explanation="El substate conserva el valor observable mientras el diálogo está abierto."
 />
 
-Código de la demo en [NotesViewModel.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesViewModel.kt) y [NotesScreen.kt](https://github.com/gucodero/kore/blob/main/samples/desktop/feature/notes/src/main/kotlin/com/gucodero/kore/sample/notes/NotesScreen.kt).
-
 Sigue con [ViewModel y acciones](/kore/guias/viewmodel/).
-
-## De las anotaciones a Compose
-
-<KorePipeline />
-
-### Descubrimiento multimódulo
-
-<KorePipeline variant="multimodulo" />
 
 Consulta la [guía de proyectos multimódulo](/kore/guias/multimodulo/) para configurar la app y sus features.

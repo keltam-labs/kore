@@ -25,18 +25,8 @@ El punto de entrada llama a `startKore`, que carga los módulos generados. La ap
 
 <TutorialCode step={step} file="app/src/main/kotlin/Main.kt" lines={[12, 28]} />
 
-La pista generada en `:network` usa `httpClients = [""]` para indicar que aporta el
-cliente HTTP por defecto. El módulo de `:tasks` incluye el módulo
-de red, y `:app` carga la feature a través de `koreModules`.
-
-<TutorialCode step={step} file="network/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_cnetwork.kt" excerpt={{ from: '@KoreModuleHint(', through: 'includes = [],' }} />
-
-<TutorialCode step={step} file="tasks/build/generated/ksp/main/kotlin/com/gucodero/kore/generated/KoreModule__ctutorial_c13_x002dmultimodulo_ctasks.kt" excerpt={{ from: 'includes(KoreModule_' }} />
-
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/KoreModules.kt" excerpt={{ from: 'public val koreModules:', through: '  )' }} />
-
-Los ids que ves corresponden al build agregado desde la raíz. Para ejecutar sin backend,
-el proyecto trae un servidor de desarrollo.
+`:network` aporta el cliente HTTP por defecto que usa la feature. `startKore()` carga sus registros
+al iniciar la app. Para ejecutar sin backend, el proyecto trae un servidor de desarrollo.
 
 ## Pruébalo
 
@@ -58,9 +48,13 @@ y que `Init` llega hasta la API.
 
 <Quiz
   question="¿Por qué puede cargarse la red desde la app?"
-  options={['KSP descubre la pista del módulo de red', 'La pantalla crea el cliente', 'Koin lee los nombres de los proyectos Gradle']}
+  options={[
+    'La app carga los registros de sus dependencias indirectas',
+    'La pantalla crea el cliente',
+    'Koin lee los nombres de los proyectos Gradle',
+  ]}
   answer={0}
-  explanation="KSP reúne las pistas de los módulos y genera la lista que recibe Koin."
+  explanation="El módulo de red llega a la app a través de su dependencia de tareas."
 />
 
 <StepProgress step={step} />

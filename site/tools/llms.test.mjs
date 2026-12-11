@@ -28,7 +28,8 @@ test('los índices para agentes incluyen todas las páginas publicadas', async (
 	for (const output of [index, full]) {
 		assert.doesNotMatch(output, /\/guias\/migracion-0-9\//);
 	}
-	assert.match(full, /fun dispatchTasksViewModelIntent/);
+	assert.match(full, /Licencia comercial de Kore/);
+	assert.doesNotMatch(full, /viewModel\.initialize\(\)|@KoreModuleHint|https:\/\/github\.com\/gucodero\/kore\//);
 	assert.doesNotMatch(index, /\/muestra\//);
 });
 

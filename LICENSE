@@ -1,21 +1,64 @@
-MIT License
+Licencia comercial de Kore
 
-Copyright (c) 2026 Pablo Cruz
+Titular: {{TITULAR}}
+Contacto: {{CONTACTO}}
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Concesión de licencia
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+El titular concede al cliente una licencia no exclusiva e intransferible
+para usar Kore en el desarrollo y las pruebas de sus aplicaciones
+durante la vigencia de la suscripción. El uso se limita a los
+desarrolladores o empresas autorizados, hasta el número contratado según
+la modalidad de la suscripción.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Distribución
+
+El cliente puede ejecutar y distribuir sus aplicaciones para Android, iOS,
+Desktop o Web con las librerías de runtime de Kore compiladas dentro, así
+como distribuir el código generado por el procesador KSP y la CLI como
+parte de esas aplicaciones. Los destinatarios pueden ejecutarlas. Estos
+permisos subsisten después de la suscripción para las versiones de las
+aplicaciones construidas durante su vigencia.
+
+El cliente no puede redistribuir los artefactos de Kore por separado,
+publicarlos en otro repositorio de paquetes, redistribuir o publicar su
+código fuente ni sublicenciar el software. El procesador KSP, el plugin
+de Gradle y la CLI son herramientas de desarrollo cuyo uso se autoriza
+únicamente durante la vigencia de la suscripción.
+
+3. Actualizaciones y soporte
+
+La suscripción incluye las actualizaciones y el soporte en las condiciones
+contratadas. El cliente puede solicitar soporte en {{CONTACTO}}.
+
+4. Propiedad intelectual y terceros
+
+El titular conserva los derechos de propiedad intelectual sobre Kore y
+su documentación. El cliente conserva los derechos sobre sus aplicaciones.
+Los componentes de terceros, incluidos Kotlin, Compose Multiplatform,
+Koin, Ktor y las librerías kotlinx, se rigen por sus propias licencias.
+
+5. Garantías y responsabilidad
+
+En la medida permitida por la ley aplicable, el titular solo ofrece las
+garantías expresamente contratadas y no responde por daños indirectos ni
+por lucro cesante. Su responsabilidad total derivada de esta licencia
+se limita al importe pagado por el cliente por la suscripción en los
+doce meses anteriores al hecho que dio lugar a la reclamación. Se conservan
+los derechos y las garantías que la ley no permite excluir ni limitar.
+
+6. Terminación
+
+El titular puede dar por terminada la licencia por impago o por
+incumplimiento de sus condiciones. Al vencer o terminar la suscripción,
+el cliente debe dejar de usar las herramientas de desarrollo de Kore y
+retirar las copias independientes de los artefactos de Kore y las copias
+de su código fuente. La obligación de retirar copias no se aplica a las
+aplicaciones cubiertas por la sección 2, que conservan los permisos de
+esa sección en sus propios términos.
+
+7. Ley aplicable y jurisdicción
+
+La licencia se rige por las leyes de {{JURISDICCION}}. Las controversias
+se someten a los tribunales competentes de esa jurisdicción, con sujeción
+a las normas imperativas aplicables.

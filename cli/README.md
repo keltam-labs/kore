@@ -1,6 +1,15 @@
 # CLI de Kore
 
-Requiere Go 1.26. Desde `cli/`, ejecuta `go install ./cmd/kore` o `go build -o kore ./cmd/kore`. Las plantillas
+Para instalar la CLI desde el repositorio privado, consulta cómo configurar
+`GOPRIVATE`, autenticar Git y descargar los binarios en la [guía de instalación](https://gucodero.github.io/kore/referencia/cli/#instalar).
+
+Si tu proyecto usa GitHub Packages, guarda `gucodero.gpr.user` y `gucodero.gpr.token` en
+`~/.gradle/gradle.properties`. Cuando `GITHUB_ACTIONS` vale `true`, el proyecto generado usa
+`KORE_PACKAGES_USER` y `KORE_PACKAGES_TOKEN` desde el entorno. El workflow de `kore init` pasa
+el par desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`. Consulta la
+[configuración de CI](https://gucodero.github.io/kore/referencia/versiones/#configurar-ci).
+
+Para compilar desde un checkout, usa Go 1.26 o posterior. Desde `cli/`, ejecuta `go install ./cmd/kore` o `go build -o kore ./cmd/kore`. Las plantillas
 y el wrapper de Gradle se incluyen en el binario.
 
 ```sh
@@ -34,10 +43,7 @@ Puedes indicar `MainHost` para el host predeterminado. `new shell` crea una clav
 `Shell` y un composable con `@KoreShell` en `apps/main`. Para usar un host propio, móntalo en la app con
 `KoreNavHost(host = …)`.
 
-`init`, `new feature`, `new screen`, `new graph` y `new shell` requieren Kore 0.6.0 o posterior.
-Los comandos `new` consultan `koreVersion` en `kore.json`. Para actualizar, cambia la versión en
-`gradle/libs.versions.toml` y en `kore.json` y migra `NavHost` a `KoreNavHost`.
-Las versiones `0.0.0-*` también son compatibles. Para probar un Kore publicado con `./gradlew publishToMavenLocal`, usa
+Para probar Kore con `./gradlew publishToMavenLocal`, usa
 `kore init … --kore-version 0.0.0-local --maven-local`. Con `--maven-local` se omite el workflow de CI.
 
 `--dry-run` muestra el plan. `--json` devuelve `created`, `modified` y `next`, y envía los errores
@@ -53,7 +59,7 @@ rutas que dejó intactas. Con `--json`, también aparecen en la lista `rollbackS
 compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario
 con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para ver todos los comandos.
 
-Desde Kore 0.7, las pantallas nuevas incluyen un patrón con la feature y el nombre. Puedes cambiarlo
+Las pantallas nuevas incluyen un patrón con la feature y el nombre. Puedes cambiarlo
 con `kore new screen notes Detalle --deep-link "notes/detalle/{id}"`. Cada marcador del camino genera
 un argumento `String` obligatorio en la ruta. Para conservar el patrón predeterminado,
 usa `kore new screen notes Detalle --route-args id` y obtén `notes/detalle/{id}`.
@@ -84,7 +90,7 @@ un archivo ajeno o reconstruir un manifiesto inválido.
 
 `--observed` añade aristas punteadas con la causa y el host. Sin valor, lee
 `build/kore/observed.jsonl` del módulo de la app si existe. Cada línea contiene un evento de
-`kore_history`. Consulta el [formato de los eventos](../doc/plan-0.7.0.md#diseño-del-spec-y-de-las-herramientas).
+`kore_history`.
 Las rutas explícitas se resuelven desde el directorio actual. La salida predeterminada se
 resuelve desde la raíz del proyecto o desde el directorio actual cuando solo se usa `--spec`.
 

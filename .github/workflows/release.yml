@@ -99,8 +99,7 @@ jobs:
   publish:
     needs: cli-build
     runs-on: macos-latest
-    # Compilar y probar con iOS tarda unos 45 minutos y subir todo, más de una hora: con 90 minutos se cortó la
-    # subida de la v0.8.0.
+    # Compilar y probar con iOS tarda unos 45 minutos y subir todos los artefactos puede tomar más de una hora.
     timeout-minutes: 240
     permissions:
       contents: read

@@ -143,27 +143,6 @@ func (g *generator) checkNavigationName(name, kind string) error {
 	return g.err
 }
 
-func supportsKoreMinor(version, minimumMinor string, includePrerelease bool) bool {
-	core, _, _ := strings.Cut(version, "+")
-	core, prerelease, _ := strings.Cut(core, "-")
-	parts := strings.Split(core, ".")
-	major := strings.TrimLeft(parts[0], "0")
-	minor := strings.TrimLeft(parts[1], "0")
-	patch := strings.TrimLeft(parts[2], "0")
-	return major != "" || len(minor) > len(minimumMinor) ||
-		(len(minor) == len(minimumMinor) && minor > minimumMinor) ||
-		(minor == minimumMinor && (patch != "" || prerelease == "" || includePrerelease)) ||
-		strings.HasPrefix(version, "0.0.0-")
-}
-
-func requireNavigationVersion(version string) error {
-	if supportsKoreMinor(version, "6", false) {
-		return nil
-	}
-	return fmt.Errorf("el proyecto usa Kore %s y la navegación generada requiere 0.6.0 o posterior. "+
-		"Actualiza la versión en gradle/libs.versions.toml y en kore.json, y migra NavHost a KoreNavHost", version)
-}
-
 func (g *generator) scanKotlin(dir string, visit func(string)) {
 	if g.err != nil {
 		return

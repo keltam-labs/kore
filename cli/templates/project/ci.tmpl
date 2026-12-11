@@ -4,7 +4,6 @@ on: [push, pull_request]
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
   build:
@@ -20,4 +19,5 @@ jobs:
       - run: sdkmanager 'platforms;android-37.1'
       - run: ./gradlew build
         env:
-          {{print "GITHUB_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}"}}
+          {{print "KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}"}}
+          {{print "KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}"}}

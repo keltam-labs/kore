@@ -20,7 +20,7 @@ en desarrollo. El build de producción la excluye.
 |---|---|
 | `npm run dev` | Sirve el sitio con recarga local. |
 | `npm run build` | Escribe `dist/` y valida enlaces internos y anclas. |
-| `npm run record [paso]` | Ejecuta pruebas JVM y actualiza grabaciones y muestras KSP. |
+| `npm run record [paso]` | Ejecuta pruebas JVM y actualiza las grabaciones y coteja los despachos KSP. |
 | `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
 | `npm run diagnostics` | Regenera el catálogo a partir de la sección «Errores» de [doc/procesador.md](../doc/procesador.md). |
 | `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de la documentación. |
@@ -36,12 +36,12 @@ para reproducir la instalación de CI.
 - `ec.config.mjs` configura los bloques de código, la numeración y las secciones plegables.
 - `src/content/docs/` contiene la portada, el índice del tutorial y la muestra. Starlight sirve el 404
   y su texto se configura en `src/content/i18n/es.json`.
-- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas o sus notas en `doc/procesador.md`,
+- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas en `doc/procesador.md`,
   corre `npm run diagnostics` y versiona el JSON junto con el documento.
 - `src/styles/theme.css` y `src/assets/` contienen el tema y las variantes del isotipo.
 - `src/data/tutorial-steps.mjs` fija el orden de los 13 pasos.
 - `tutorial/<paso>/` contiene cada proyecto Gradle. La muestra usa el paso 02.
-- [src/components/README.md](src/components/README.md) describe los componentes y la ubicación de los archivos KSP.
+- [src/components/README.md](src/components/README.md) describe los componentes del tutorial.
 
 ## Agregar una página
 
@@ -61,11 +61,10 @@ para reproducir la instalación de CI.
    y eventos en las revisiones. En las pruebas con tiempo virtual, captura los puntos intermedios antes de avanzar
    el reloj. El grabador compartido vive en `tutorial/recorder/`. Mantén una sola prueba escritora por paso y
    reúne en ella los escenarios antes de exportar.
-3. Declara el módulo que escribe el JSON y los archivos KSP que quieres publicar en
-   `src/data/tutorial-recordings.mjs`. Incluye cada dispatcher observado. Las ramas generadas se cotejan con la
-   acción de cada intent grabado, incluidos los intents que comparten acción.
+3. Declara el módulo que escribe el JSON y los despachos KSP observados en `src/data/tutorial-recordings.mjs`.
+   Las ramas generadas se cotejan con la acción de cada intent grabado.
 4. Desde la raíz, ejecuta el comando del README del paso. Desde `site/`, corre `npm run record -- <paso>` y revisa
-   los cambios en `src/data/recordings/` y `src/data/generated/`. Versiona ambos. Valida con
+   los cambios en `src/data/recordings/`. Versiona el JSON. Valida con
    `npm run verify -- <paso>` y `npm run build`.
 5. En el MDX, referencia los archivos del proyecto con `TutorialCode` o `TutorialDiff` y documenta cómo probar
    el paso con `Checkpoint`. Si `MviTimeline` selecciona eventos, usa sus ids del JSON. Agrega la página al menú
@@ -86,6 +85,7 @@ inexistente debe mostrar el 404 de Starlight.
 
 ## Despliegue
 
-El [workflow de Pages](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio en cada PR, en cada push a `main` y
-en ejecuciones manuales. Sube `site/dist` como artefacto de Pages. En `main` despliega al entorno `github-pages`, para
-lo que la fuente de Pages del repo (*Settings → Pages → Build and deployment*) tiene que ser **GitHub Actions**.
+El [workflow del sitio](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio
+en cada PR, en cada push a `main` y en ejecuciones manuales. En `main` publica `site/dist` en la rama `main`
+de `gucodero/gucodero.github.io`, bajo `kore/`. El workflow usa el secreto `DOCS_DEPLOY_KEY` y el repo público
+sirve el sitio en <https://gucodero.github.io/kore/>.

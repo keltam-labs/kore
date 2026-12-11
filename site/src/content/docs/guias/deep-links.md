@@ -50,7 +50,7 @@ Si el host aún no está montado, Kore guarda la URL hasta que se monta `MainHos
 ```json
 {
   "basePackage": "com.ejemplo.notas",
-  "koreVersion": "0.7.0",
+  "koreVersion": "0.1.0",
   "deepLinks": {
     "scheme": "notas",
     "domains": ["notas.example"]
@@ -276,11 +276,10 @@ Para desplegar bajo una subruta como `/mi-app/`, usa `--web-base-path` al genera
 kore init Notas --package com.ejemplo.notas --web --web-base-path /mi-app/
 ```
 
-Desde Kore 0.7, la plantilla escribe `<base href="/mi-app/">` en los dos
+La plantilla escribe `<base href="/mi-app/">` en los dos
 `index.html` y guarda la ruta en `web.basePath` de `kore.json`. Por defecto usa
 `<base href="/">` para que el navegador cargue `main.js` desde la raíz aunque abras
-una ruta profunda. `--web-base-path` requiere Kore 0.7.0 o posterior. Si ya generaste
-el proyecto, actualiza la base en los archivos `index.html` de `jsMain` y `wasmJsMain`
+una ruta profunda. Para configurar la base a mano, usa los archivos `index.html` de `jsMain` y `wasmJsMain`
 y ajusta `webpack.config.d/history-api-fallback.js` para servir la app bajo esa base en desarrollo.
 
 Publica los archivos en esa subruta y configura el servidor para servir primero

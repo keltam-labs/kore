@@ -19,7 +19,6 @@ hero:
       variant: secondary
 ---
 
-import KorePipeline from '../../components/KorePipeline.astro';
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 Crea una app lista para ampliar con [`kore init`](/kore/referencia/cli/) y consulta cómo
@@ -41,14 +40,6 @@ Crea una app lista para ampliar con [`kore init`](/kore/referencia/cli/) y consu
     `kore-test` permite despachar intents y comprobar estados y efectos con tiempo virtual.
   </Card>
 </CardGrid>
-
-## De las anotaciones a Compose
-
-<KorePipeline />
-
-### Descubrimiento multimódulo
-
-<KorePipeline variant="multimodulo" />
 
 ## Un intent de principio a fin
 
@@ -115,10 +106,8 @@ muestra cómo montar el host y la [guía avanzada](/kore/guias/navegacion-avanza
 Para una app JVM necesitas Kotlin 2.5 o superior y JDK 17 o superior. Para usar la pantalla del ejemplo, parte de un proyecto
 Compose Desktop que ya configure Compose y Material 3.
 
-1. Configura GitHub Packages para resolver el plugin y los artefactos. En local, guarda
-   `gucodero.gpr.user` y `gucodero.gpr.token` (token con permiso `read:packages`) en
-   `~/.gradle/gradle.properties`. Copia los bloques `pluginManagement` y `dependencyResolutionManagement`
-   de [Usarlo en el README](https://github.com/gucodero/kore/blob/main/README.md#usarlo).
+1. Con el acceso que da la suscripción, configura el
+   [repositorio Maven y las credenciales de Gradle](/kore/referencia/versiones/#resolver-desde-github-packages).
 2. En el módulo de la app, aplica el plugin y activa la integración con Compose. Conserva la versión de Kotlin
    que declara la plantilla. Si tu proyecto aún no la declara, fija la versión de `org.jetbrains.kotlin.jvm`
    en `plugins` del `build.gradle.kts` raíz con `apply false`, o en `pluginManagement.plugins` de
@@ -168,3 +157,8 @@ class App : Application() {
 
 Para separar una app en features, sigue [Multimódulo y plugin](/kore/guias/multimodulo/).
 Consulta [Artefactos y versiones](/kore/referencia/versiones/) para ver los requisitos de cada integración.
+
+## Licencia comercial
+
+Kore es software propietario. La suscripción incluye actualizaciones y soporte. Consulta la
+[licencia comercial](/kore/licencia/) para ver las condiciones y el contacto.

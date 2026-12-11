@@ -1,9 +1,7 @@
 ---
 import catalog from '../data/diagnostics.json';
-import { sourceLink } from '../lib/source-link';
 
 const { diagnostics } = catalog;
-const notes: Record<string, string[]> = catalog.notes;
 const groups = [...new Set(diagnostics.map(({ group }) => group))];
 
 // Astro escapa cada fragmento, incluidos los parámetros <X> de los mensajes.
@@ -36,13 +34,6 @@ const inline = (text: string) => text.split('`');
 	{groups.map((group) => (
 		<section data-diagnostic-group>
 			<h2>{group}</h2>
-			{notes[group]?.map((paragraph) => (
-				<p>{paragraph.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).map((part) => {
-					if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>;
-					const link = part.match(/^\[([^\]]+)\]\(([^)#]+)(#[^)]*)?\)$/);
-					return link ? <a href={sourceLink(`doc/${link[2]}`) + (link[3] ?? '')}>{link[1]}</a> : part;
-				})}</p>
-			))}
 			<ul>
 				{diagnostics.filter((entry) => entry.group === group).map(({ anchor, message, correction, severity, context }) => (
 					<li class="kore-card" id={anchor} tabindex="-1" data-diagnostic data-severity={severity}>

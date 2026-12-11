@@ -70,8 +70,8 @@ class PublishConventionPlugin : Plugin<Project> {
                     url.set("https://github.com/gucodero/kore")
                     licenses {
                         license {
-                            name.set("MIT License")
-                            url.set("https://github.com/gucodero/kore/blob/main/LICENSE")
+                            name.set("Licencia comercial de Kore")
+                            url.set("https://gucodero.github.io/kore/licencia/")
                         }
                     }
                 }

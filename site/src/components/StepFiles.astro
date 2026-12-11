@@ -2,29 +2,25 @@
 /**
  * <StepFiles step="02-viewmodel" />
  *
- * Árbol de archivos del paso. Marca los generados por KSP y los archivos
- * añadidos, cambiados o eliminados respecto del paso anterior.
+ * Árbol de archivos del paso. Marca los cambios respecto del paso anterior.
  *
  * Props:
  * - step: string            directorio del paso.
  * - title?: string          título (por defecto, "Archivos del proyecto").
- * - hideGenerated?: boolean oculta los archivos generados (por defecto, false).
  */
 import { escapeHtml } from '../lib/html';
-import { isGenerated, listFiles, previousStep, readFile, readFileOptional } from '../lib/tutorial';
+import { listFiles, previousStep, readFile, readFileOptional } from '../lib/tutorial';
 
 interface Props {
 	step: string;
 	title?: string;
-	hideGenerated?: boolean;
 }
 
-const { step, title = 'Archivos del proyecto', hideGenerated = false } = Astro.props;
+const { step, title = 'Archivos del proyecto' } = Astro.props;
 
-const shown = (f: string) => !(hideGenerated && isGenerated(f));
 const prev = previousStep(step);
-const files = listFiles(step).filter(shown);
-const prevFiles = prev ? listFiles(prev).filter(shown) : [];
+const files = listFiles(step);
+const prevFiles = prev ? listFiles(prev) : [];
 const removed = prev ? prevFiles.filter((f) => !files.includes(f)) : [];
 
 type Status = 'new' | 'changed' | 'same' | 'removed';
@@ -33,7 +29,6 @@ interface Node {
 	path: string;
 	children?: Map<string, Node>;
 	status?: Status;
-	generated?: boolean;
 }
 
 const root: Node = { name: '', path: '', children: new Map() };
@@ -53,7 +48,6 @@ function add(path: string, status: Status) {
 		}
 		if (isLeaf) {
 			child.status = status;
-			child.generated = isGenerated(path);
 		}
 		node = child;
 	});
@@ -99,8 +93,7 @@ function render(children: Map<string, Node>): string {
 			const badges: string[] = [];
 			if (n.status && n.status !== 'same')
 				badges.push(`<span class="kore-badge kore-badge-${n.status}">${labels[n.status]}</span>`);
-			if (n.generated) badges.push('<span class="kore-badge kore-badge-gen">generado</span>');
-			html += `<li class="kore-file" data-status="${n.status}"${n.generated ? ' data-generated' : ''}><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${escapeHtml(n.name)}</span>${badges.join('')}</li>`;
+			html += `<li class="kore-file" data-status="${n.status}"><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${escapeHtml(n.name)}</span>${badges.join('')}</li>`;
 		}
 	}
 	return html + '</ul>';
@@ -139,9 +132,6 @@ const tree = render(root.children!);
 				<span>Primer paso: todo es nuevo.</span>
 			)
 		}
-		<span class="kore-badge kore-badge-gen">generado</span><span>
-			salida del procesador KSP.</span
-		>
 	</div>
 </figure>
 
@@ -210,9 +200,6 @@ const tree = render(root.children!);
 		font-weight: 650;
 		color: var(--sl-color-white);
 	}
-	.kore-sf-tree :global(.kore-file[data-generated] .kore-name) {
-		color: var(--kore-text-muted);
-	}
 	.kore-sf-tree :global(.kore-file[data-status='removed'] .kore-name) {
 		text-decoration: line-through;
 		color: var(--kore-text-muted);
@@ -258,11 +245,6 @@ const tree = render(root.children!);
 		color: var(--kore-bad);
 		background: var(--kore-bad-bg);
 		border-color: color-mix(in srgb, var(--kore-bad) 35%, transparent);
-	}
-	:global(.kore-badge-gen) {
-		color: var(--sl-color-text-accent);
-		background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
-		border-color: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
 	}
 	.kore-sf-legend {
 		display: flex;

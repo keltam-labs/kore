@@ -6,8 +6,10 @@ description: Captura texto y frases por turno en Android, iOS, Desktop y Web.
 Agrega `kore-speech` a `commonMain.dependencies` o a `dependencies` en una app JVM.
 Usa la misma versión que el resto de Kore.
 
+Configura el [acceso a GitHub Packages](/kore/referencia/versiones/#resolver-desde-github-packages).
+
 ```kotlin
-implementation("com.gucodero.kore:kore-speech:0.9.0")
+implementation("com.gucodero.kore:kore-speech:0.1.0")
 ```
 
 Usa `KoreSpeech.recognizer()` en Web JS y Wasm. En Android, iOS y Desktop, inyecta un
@@ -15,7 +17,7 @@ Usa `KoreSpeech.recognizer()` en Web JS y Wasm. En Android, iOS y Desktop, inyec
 en los source sets de esas plataformas.
 
 ```kotlin
-implementation("com.gucodero.kore:kore-speech-whisper:0.9.0")
+implementation("com.gucodero.kore:kore-speech-whisper:0.1.0")
 ```
 
 | Plataforma | Motor, instalación y permisos |

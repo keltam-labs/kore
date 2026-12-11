@@ -4,7 +4,6 @@ description: Configuración del proyecto para la CLI de Kore.
 ---
 
 `kore init` escribe `kore.json` en la raíz. La CLI lo busca hacia arriba desde el directorio actual.
-Consulta el [esquema JSON](https://github.com/gucodero/kore/blob/main/doc/kore.schema.json).
 
 | Campo | Uso |
 |---|---|
@@ -22,6 +21,6 @@ Consulta el [esquema JSON](https://github.com/gucodero/kore/blob/main/doc/kore.s
 después, aplica los cambios a los archivos nativos con la [guía de Deep links](/kore/guias/deep-links/).
 Consulta [MCP de desarrollo](/kore/guias/mcp/) para activar el puente.
 
-Con Kore 0.7 o posterior, `kore init --web --web-base-path /mi-app/` escribe la base en
+`kore init --web --web-base-path /mi-app/` escribe la base en
 `kore.json` y en el HTML de JS y Wasm. Si cambias el campo después, actualiza también
 el `<base href="…">` en ambos archivos `index.html`.

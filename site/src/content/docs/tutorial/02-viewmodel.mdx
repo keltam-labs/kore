@@ -1,6 +1,6 @@
 ---
 title: ViewModel y acciones
-description: Carga dos tareas de ejemplo y lee el despacho que genera KSP.
+description: Asocia un intent con la acción que carga dos tareas de ejemplo.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -21,9 +21,7 @@ export const step = '02-viewmodel';
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[20, 29]} />
 
-KSP genera la rama que llama a `initialize()` cuando recibe `Init`.
-
-<TutorialCode step={step} file="app/build/generated/ksp/main/kotlin/tutorial/TasksViewModelDispatch.kt" excerpt={{ from: 'viewModel.initialize()' }} />
+Al enviar `Init`, Kore llama a `initialize()`.
 
 ## Pruébalo
 
@@ -45,7 +43,7 @@ Compara `tasks` antes y después del despacho de `Init`.
   question="¿Qué función ejecuta el despacho para Init?"
   options={['initialize', 'setUiState directamente', 'main']}
   answer={0}
-  explanation="KSP lee `@Action` y escribe la llamada a `viewModel.initialize()`."
+  explanation="`@Action(TasksIntent.Init::class)` asocia `Init` con `initialize()`."
 />
 
 <StepProgress step={step} />

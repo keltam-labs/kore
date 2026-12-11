@@ -7,8 +7,10 @@ Agrega `kore-agent-ui` a la app. En Android, iOS, Desktop y Web puedes ponerlo e
 `commonMain.dependencies`. En una app Desktop JVM, usa el bloque `dependencies` del módulo.
 Alinea la versión con la del resto de Kore.
 
+Configura el [acceso a GitHub Packages](/kore/referencia/versiones/#resolver-desde-github-packages).
+
 ```kotlin
-implementation("com.gucodero.kore:kore-agent-ui:0.9.0")
+implementation("com.gucodero.kore:kore-agent-ui:0.1.0")
 ```
 
 La app aporta un `LlmClient` y el `KoreDriver` de su navegación. Registra el cliente en Koin
@@ -76,9 +78,6 @@ Puedes reutilizar piezas públicas de `AgentChatDefaults` en tus slots.
 Si dibujas toda la interfaz, usa `items` para los mensajes y pasos, `input` para el borrador,
 `running` y `thinking` para el progreso, y `error` para fallos. Envía `UpdateInput`, `Send`,
 `Cancel` o `Clear` al ViewModel mediante `execUiIntent`. `Clear` inicia una sesión nueva.
-Los ejemplos de los tres usos se compilan en la
-[muestra Desktop](https://github.com/gucodero/kore/tree/main/samples/desktop).
-
 ## Confirmar herramientas
 
 La política predeterminada permite `kore_screen`, `kore_history` y `kore_spec`.
