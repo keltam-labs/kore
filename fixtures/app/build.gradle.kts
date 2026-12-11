@@ -48,6 +48,7 @@ kotlin {
             implementation(project(":kore"))
             implementation(project(":fixtures:feature"))
             implementation(project(":kore-ktorfit"))
+            implementation(project(":kore-networking"))
             implementation(project(":kore-compose"))
             implementation(libs.compose.material3)
         }

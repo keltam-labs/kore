@@ -9,6 +9,8 @@ Dos módulos Gradle que no se publican: una feature (`:fixtures:feature`, con un
 - que la app lee el manifiesto de la feature desde su dependencia ya compilada, con su `@KtorfitManifest`;
 - que el registro de una `@Api` llama a la función que genera Ktorfit: la feature corre también el procesador de
   Ktorfit, y la app declara la instancia que pide su `NotesRemote`;
+- que la interfaz `StatusRemoteDS` genera una fábrica de Koin en la feature y usa el cliente HTTP con nombre
+  que registra la app. La prueba usa `fakeHttpClient`;
 - que Koin resuelve el caso de uso, el repositorio por su interfaz y las fuentes de datos, incluida una anotación
   propia que la app lee de la feature compilada, y respeta los ciclos de vida de `@Single` y `@Factory`;
 - que una pantalla con `Stateful<VM>` de `kore-compose` (`HomeScreen`) compila en cada target junto al código

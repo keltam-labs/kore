@@ -331,9 +331,32 @@ class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
 }
 ```
 
-`@RemoteDS` y `@LocalDS` marcan fuentes remotas y locales. Cada fuente lleva una sola anotación de este tipo y se
-registra como `factory { }` por su clase. El nombre de la clase termina como el de su anotación. Por ejemplo,
-`NotesRemoteDS` usa `NotesApi` y convierte las respuestas del servidor en notas:
+`@RemoteDS` y `@LocalDS` marcan fuentes remotas y locales. Cada fuente lleva una sola
+anotación de este tipo y su nombre termina como el de la anotación. Con `networking()`,
+puedes declarar el contrato HTTP directamente en una interfaz:
+
+```kotlin
+@RemoteDS(client = "notes")
+interface NotesRemoteDS {
+    @Get("notes/{id}")
+    suspend fun note(@Path id: Int): NetworkOutput<Note>
+}
+
+@Serializable
+data class NoteDto(val id: Int, val text: String)
+
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(id, text)
+```
+
+Kore genera la implementación y registra una fábrica de la interfaz. Con
+`@RemoteDS(client = "notes")`, la app carga un módulo que declara
+`@HttpClientInstance("notes")`. Si omites `client`, la interfaz pide el cliente
+declarado con `@HttpClientInstance` sin nombre. Consulta las [reglas de las fuentes
+remotas HTTP](procesador.md#fuentes-remotas-http).
+
+También puedes usar una clase `@RemoteDS` con una API de Ktorfit. Kore registra
+una fábrica de la clase e inyecta la API en su constructor:
 
 ```kotlin
 @RemoteDS
@@ -348,7 +371,7 @@ Para un tipo de fuente propio, declara una anotación con `@DataSource` y un nom
 `@DataSource annotation class MemoryDS` marca `AppMemoryDS` con `@MemoryDS`, como en
 [`fixtures/`](../fixtures/README.md). La anotación puede vivir en otro módulo Gradle.
 
-Los casos de uso, repositorios y fuentes son clases concretas, públicas o `internal`, sin parámetros de tipo ni
+Las clases de casos de uso, repositorios y fuentes son concretas, públicas o `internal`, sin parámetros de tipo ni
 `inner`. Su constructor primario también es público o `internal`.
 
 ### Lo que se inyecta sin capa

@@ -18,6 +18,7 @@ internal data class ModuleHint(
     val requiredNavigationKeys: List<String> = emptyList(),
     val navigationKeys: List<String> = emptyList(),
     val httpClients: List<ProvidedInstance> = emptyList(),
+    val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {
     val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
 
@@ -45,6 +46,8 @@ internal data class ModuleHint(
         )
     }
 }
+
+internal data class RemoteClientRequirement(val client: String?, val contract: String)
 
 internal data class RequiredInstance(val requirement: KtorfitRequirement, val origin: String?)
 

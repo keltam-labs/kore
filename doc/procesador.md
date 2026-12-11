@@ -68,7 +68,8 @@ El módulo de Koin tiene, en este orden:
 - **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
   indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
-- **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
+- **Cada fuente de datos de clase** como `factory { NotesRemoteDS(api = get()) }`. Para una interfaz
+  `@RemoteDS`, genera la implementación HTTP y registra una fábrica de la interfaz.
 - **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get()) }`
   si tiene funciones en cola. Si todas pasan directo, la fábrica devuelve `NotesRepositoryImpl(remote = get())`.
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
@@ -113,12 +114,14 @@ classpath de compilación. El módulo generado usa `includes(…)` con sus módu
   esa instancia. `requiredFrom` conserva el id del módulo que declara cada API. `""` indica la instancia por defecto.
 - `httpClients` contiene los nombres declarados con `@HttpClientInstance`, con `""` para el cliente por defecto.
   `httpClientsBy` conserva los ids de origen en el mismo orden.
+- `remoteClients` enumera los clientes HTTP con nombre que piden las interfaces remotas.
+  `remoteClientsBy` conserva el nombre calificado de cada interfaz en el mismo orden.
 
 La app valida sus registros de Ktorfit junto con los de todo lo que carga, incluidas las dependencias indirectas.
 Cada API debe encontrar su instancia. Para Ktorfit y para los clientes declarados con `@HttpClientInstance`,
 solo puede haber una instancia por nombre y una por defecto por tipo. Los registros que llegan en varias pistas
 se reúnen por sus datos y su origen. Si la app lista explícitamente una feature sin pista, lee los clientes de
-su `@HttpClientManifest`. Los módulos excluidos quedan fuera de esa validación. Las pistas excluidas siguen
+su `@HttpClientManifest`, junto con los nombres que piden sus interfaces remotas. Los módulos excluidos quedan fuera de esa validación. Las pistas excluidas siguen
 en el classpath y se comprueban al buscar conflictos de ids y clases.
 
 Con `kore.mcp=true`, el plugin pone `kore-driver` en el classpath del procesador de la app y
@@ -327,6 +330,93 @@ guardan los registros para esa comprobación.
 | @HttpClientInstance `<X>` tiene sobrecargas | Darle un nombre único en el paquete |
 | El HttpClient por defecto se declara más de una vez | Dar un nombre a los demás clientes |
 | El HttpClient con nombre "`<n>`" se declara más de una vez | Cambiar uno de los nombres que enumera el diagnóstico |
+
+### Fuentes remotas HTTP
+
+Activa `networking()` en el módulo de datos. Una interfaz accesible pública o `internal`,
+sin genéricos ni propiedades, se llama `<Base>RemoteDS`. Cada función abstracta es
+`suspend`, declara un método HTTP y devuelve `NetworkOutput<T>` o su tipo expandido,
+`Output<T, NetworkError>`. Las funciones con implementación se heredan como helpers.
+
+```kotlin
+@RemoteDS(client = "notes")
+interface NotesRemoteDS {
+    @Get("notes/{id}")
+    @Headers("Accept: application/json")
+    suspend fun note(@Path id: String, @Query tag: List<String>?): NetworkOutput<Note>
+
+    @Post("notes")
+    suspend fun create(@Body draft: DraftNote): NetworkOutput<Note>
+}
+
+@Serializable
+data class NoteDto(val text: String)
+
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(text)
+
+@DtoMapper
+fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text)
+```
+
+Kore escribe `internal class NotesRemoteDSImpl` en el paquete de la interfaz y registra
+`factory<NotesRemoteDS> { NotesRemoteDSImpl(get(named("notes")), getOrNull()) }`.
+Para una interfaz anidada, Kore concatena los nombres simples con guiones bajos,
+como `Outer_NotesRemoteDSImpl`. El cliente se declara con `@HttpClientInstance("notes")`
+en un módulo que la app carga. Con `@RemoteDS` sin nombre, la fábrica pide el cliente
+declarado con `@HttpClientInstance` sin nombre. La app valida ambos requisitos al leer
+las pistas y los manifiestos. Una clase anotada sigue el registro por constructor.
+
+| Anotación | Qué declara |
+|---|---|
+| `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | Método y ruta relativa a la URL base de Ktor, sin `/` inicial. |
+| `@Path` | Sustituye cada marcador `{nombre}` por un valor codificado como segmento. |
+| `@Query` | Añade un valor a la query, repite el nombre por cada elemento de un `Iterable` y omite parámetros nulos. |
+| `@Header` | Añade una cabecera dinámica si el parámetro tiene valor. |
+| `@Headers` | Añade las cabeceras fijas de la función con el formato `"Nombre: valor"`. |
+| `@Body` | Envía un cuerpo JSON con el plugin ContentNegotiation del cliente. |
+| `@Url` | Usa una URL completa como `String` o `Url`. La anotación de método lleva una ruta vacía. |
+
+`@Path`, `@Query` y `@Header` usan el nombre del parámetro de Kotlin si se omite su argumento.
+Kore envuelve la petición en `safeApiCall` con el `NetworkErrorMapper` opcional de Koin.
+Comprueba el estado antes de decodificar la respuesta. Para `NetworkOutput<Unit>`, omite la
+decodificación.
+
+`@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo
+que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que
+devuelve `Page<Note>` se llama `toPage`. La función carece de parámetros de valor, de tipo
+y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos completos.
+
+- Si el tipo de respuesta o de `@Body` es serializable, Kore lo usa directamente.
+- Si la respuesta necesita un mapper, Kore busca por el tipo de retorno. Para
+  `List<T>`, busca primero un mapper de la lista y luego uno de `T` para cada elemento.
+- Si `@Body` necesita un mapper, Kore busca por el tipo de receptor. Si varios mappers
+  coinciden con ese receptor, informa las candidatas.
+- Para un cuerpo, una respuesta o un elemento de lista anulable, Kore busca por su tipo
+  no nulo y aplica el mapper con `?.let`. Un cuerpo nulo se envía como JSON `null`.
+- Los tipos que viajan por JSON incluyen clases `@Serializable`, enums, primitivos y
+  colecciones `List`, `Set` y `Map` con argumentos serializables. En el nivel superior,
+  Kore pasa `String` y `ByteArray` por un árbol JSON para que ContentNegotiation del cliente
+  los procese como cadena JSON y arreglo de bytes, respectivamente.
+- Los fallos de un mapper de DTO producen `NetworkError.Serialization`. La cancelación se propaga.
+
+| Diagnóstico | Cómo resolverlo |
+|---|---|
+| `@RemoteDS` necesita kore-networking | Activar `networking()` en el plugin de Kore. |
+| `@RemoteDS` debe llamarse `<Base>RemoteDS`, requiere una interfaz accesible o no admite propiedades | Darle el sufijo, visibilidad pública o interna y declarar solo funciones en la interfaz. |
+| `@RemoteDS` solo admite `client` en una interfaz | Quitar `client` de la clase. |
+| La función debe ser `suspend`, requiere exactamente una anotación de método HTTP o debe devolver `NetworkOutput<T>` | Ajustar la firma del contrato. |
+| El parámetro requiere exactamente una anotación HTTP de parámetro | Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`. |
+| La ruta debe ser relativa a la URL base y carecer de `/` inicial | Usar una ruta como `notes/{id}` para conservar el prefijo de la URL base. |
+| Hay marcadores sin `@Path`, `@Path` sin marcador o un nombre repetido | Emparejar cada marcador con un único parámetro no anulable. |
+| Admite un solo `@Body` o el método no lo admite | Enviar un único cuerpo con POST, PUT o PATCH. |
+| Admite un solo `@Url`, `@Url` requiere una ruta vacía o una ruta vacía requiere `@Url` | Elegir una ruta relativa o un parámetro con una URL completa. |
+| Tiene un `@Headers` mal formado o un nombre inválido en `@Header` | Usar nombres de cabecera válidos y el formato `"Nombre: valor"` para las cabeceras fijas. |
+| Requiere una respuesta o un cuerpo serializable | Usar un tipo serializable o declarar un mapper como el que sugiere el mensaje. |
+| El `@DtoMapper` tiene una firma o nombre inválidos | Declarar una extensión de primer nivel pública o `internal` y usar el nombre indicado. |
+| El `@DtoMapper` es ambiguo para un retorno | Conservar una sola extensión para ese retorno exacto. El mensaje enumera las candidatas. |
+| El `@DtoMapper` de cuerpo es ambiguo | Conservar una sola extensión para el receptor que necesita ese `@Body`. |
+| La interfaz pide un HttpClient que la app y sus features no declaran | Declarar el cliente por defecto con `@HttpClientInstance` o indicar el nombre solicitado en la anotación. |
 
 ### Casos de uso
 

@@ -11,6 +11,7 @@ import com.gucodero.kore.compiler.model.ModuleHint
 import com.gucodero.kore.compiler.model.NavigationBindingHint
 import com.gucodero.kore.compiler.model.ProvidedInstance
 import com.gucodero.kore.compiler.model.RequiredInstance
+import com.gucodero.kore.compiler.model.RemoteClientRequirement
 import com.squareup.kotlinpoet.ksp.toClassName
 
 /** Lee las pistas compiladas que están en el classpath de este módulo. */
@@ -43,6 +44,9 @@ internal object ModuleHintResolver {
             },
             httpClients = hint.strings("httpClients").mapIndexed { index, name ->
                 ProvidedInstance(name.ifEmpty { null }, httpClientsBy.getOrElse(index) { id })
+            },
+            remoteClients = hint.strings("remoteClients").zip(hint.strings("remoteClientsBy")) { name, contract ->
+                RemoteClientRequirement(name.ifEmpty { null }, contract)
             },
             includes = hint.strings("includes"),
             hasDestinations = hint.argument("hasDestinations") == true,

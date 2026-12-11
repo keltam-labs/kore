@@ -161,7 +161,7 @@ kore {
     app()
     packageName.set("com.ejemplo.app")
     // compose()   // agrega kore-compose
-    // networking() // agrega kore-networking para llamadas HTTP con Ktor
+    // networking() // habilita Ktor, las interfaces @RemoteDS y @DtoMapper
     // ktorfit()   // agrega kore-ktorfit y el procesador de Ktorfit
     // testing()   // agrega kore-test a las dependencias de test
 }

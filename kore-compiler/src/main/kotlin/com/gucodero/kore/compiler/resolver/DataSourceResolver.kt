@@ -1,5 +1,6 @@
 package com.gucodero.kore.compiler.resolver
 
+import com.google.devtools.ksp.isDefault
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -22,12 +23,22 @@ internal object DataSourceResolver {
         }
     }
 
+    fun reportMultiple(declaration: KSClassDeclaration, annotations: List<KSAnnotation>, logger: TrackingLogger) {
+        val names = annotations.joinToString { "@${it.annotationType.resolve().declaration.expandedDeclaration().simpleName.asString()}" }
+        logger.error("${declaration.displayName()} lleva más de una anotación de fuente de datos: $names", declaration)
+    }
+
     fun resolve(declaration: KSClassDeclaration, annotations: List<KSAnnotation>, logger: TrackingLogger): ResolvedDefinition? {
         val names = annotations.map { it.annotationType.resolve().declaration.expandedDeclaration().simpleName.asString() }
         val name = declaration.displayName()
+        val remote = declaration.findAnnotation(KoreNames.REMOTE_DS)
+        if (remote?.arguments?.any { it.name?.asString() == "client" && !it.isDefault() } == true) {
+            logger.error("@RemoteDS $name solo admite client en una interfaz", declaration)
+            return null
+        }
         val params = declaration.constructorParams("@${names.first()}", logger)
         if (names.size > 1) {
-            logger.error("$name lleva más de una anotación de fuente de datos: ${names.joinToString { "@$it" }}", declaration)
+            reportMultiple(declaration, annotations, logger)
             return null
         }
         val suffix = names.single()

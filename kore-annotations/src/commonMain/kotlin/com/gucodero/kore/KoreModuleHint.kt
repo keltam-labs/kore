@@ -10,6 +10,7 @@ package com.gucodero.kore
  * [hasDestinations] indica que el módulo ofrece destinos o implementaciones de navegación, propios o transitivos. [destinationModules], [destinationRoutes] y
  * [destinationTypes] conservan el origen, nombre calificado y nombre serial de cada ruta.
  * [httpClients] y [httpClientsBy] conservan el nombre y el id de origen de los clientes HTTP.
+ * [remoteClients] y [remoteClientsBy] emparejan cada cliente HTTP con la interfaz que lo pide.
  * [navigationKeys] reúne los nombres calificados de las claves de navegación públicas.
  */
 @Target(AnnotationTarget.CLASS)
@@ -37,4 +38,8 @@ public annotation class KoreModuleHint(
     val httpClients: Array<String> = [],
     @property:KoreInternalApi
     val httpClientsBy: Array<String> = [],
+    @property:KoreInternalApi
+    val remoteClients: Array<String> = [],
+    @property:KoreInternalApi
+    val remoteClientsBy: Array<String> = [],
 )

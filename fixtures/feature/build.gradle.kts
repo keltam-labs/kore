@@ -48,6 +48,7 @@ kotlin {
             implementation(project(":kore"))
             implementation(project(":kore-sync"))
             implementation(project(":kore-ktorfit"))
+            implementation(project(":kore-networking"))
         }
     }
 }

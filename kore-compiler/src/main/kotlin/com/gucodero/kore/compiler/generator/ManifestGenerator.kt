@@ -26,10 +26,16 @@ internal object ManifestGenerator {
             .addKdoc("Generado por Kore: el manifiesto de [%T], que lee el `@Kore` de la app.", manifest.module)
             .addAnnotation(KoreNames.KORE_MANIFEST_CLASS)
             .apply {
-                if (manifest.httpClients.isNotEmpty()) {
+                if (manifest.httpClients.isNotEmpty() || manifest.remoteClients.isNotEmpty()) {
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.HTTP_CLIENT_MANIFEST)
                             .addMember("provided = %L", annotationArray(manifest.httpClients.map { it.orEmpty() }))
+                            .apply {
+                                if (manifest.remoteClients.isNotEmpty()) {
+                                    addMember("required = %L", annotationArray(manifest.remoteClients.map { it.client.orEmpty() }))
+                                    addMember("requiredBy = %L", annotationArray(manifest.remoteClients.map { it.contract }))
+                                }
+                            }
                             .build()
                     )
                 }
@@ -47,7 +53,7 @@ internal object ManifestGenerator {
         return FileSpec.builder(manifest.manifestClass)
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
-                if (manifest.httpClients.isNotEmpty()) {
+                if (manifest.httpClients.isNotEmpty() || manifest.remoteClients.isNotEmpty()) {
                     addAnnotation(
                         AnnotationSpec.builder(KoreNames.OPT_IN)
                             .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)

@@ -74,7 +74,7 @@ internal object ScreenResolver {
             logger.error("La ruta de @KoreScreen debe ser accesible desde el registro generado", function)
             return null
         }
-        if (route.findAnnotation("kotlinx.serialization.Serializable") == null) {
+        if (route.findAnnotation(KoreNames.SERIALIZABLE) == null) {
             logger.error("La ruta ${route.displayName()} de @KoreScreen debe ser @Serializable", function)
             return null
         }
