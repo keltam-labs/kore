@@ -6,7 +6,11 @@ import com.gucodero.kore.compiler.model.LayerNames
 
 /** Comprueba la implementación y la registra únicamente por su interfaz de repositorio. */
 internal object RepositoryResolver {
-    fun resolve(declaration: KSClassDeclaration, logger: TrackingLogger): ResolvedDefinition? {
+    fun resolve(
+        declaration: KSClassDeclaration,
+        queues: RepositoryQueueResolver,
+        logger: TrackingLogger,
+    ): ResolvedDefinition? {
         val name = declaration.displayName()
         val params = declaration.constructorParams("@Repository", logger)
         val expected = LayerNames.repositoryInterface(declaration.simpleName.asString())
@@ -24,6 +28,10 @@ internal object RepositoryResolver {
             logger.error("@Repository $name debe implementar directamente una única interfaz $expected", declaration)
             return null
         }
-        return params?.let { declaration.factoryDefinition(it, matches.single()) }
+        if (params == null) return null
+        val contract = matches.single()
+        val definition = declaration.factoryDefinition(params, contract)
+        val queued = queues.resolve(declaration, contract)
+        return definition.copy(spec = definition.spec.copy(queued = queued))
     }
 }

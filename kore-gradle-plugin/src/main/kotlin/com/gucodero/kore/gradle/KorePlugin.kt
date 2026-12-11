@@ -169,7 +169,7 @@ class KorePlugin : Plugin<Project> {
             addKoreDependency(configurations.runtime, "kore")
         }
         if (layer != KoreLayer.Navigation) addKoreDependency(configurations.runtime, "kore-output")
-        if (layer == KoreLayer.Data) addKoreDependency(configurations.runtime, "kore-sync")
+        addKoreDependency(configurations.runtime, "kore-sync")
         val structured = kore.hasStructuredLayer(path)
         if (kore.withCompose || (structured && (layer == KoreLayer.Ui || layer == KoreLayer.App))) {
             addKoreDependency(configurations.runtime, "kore-compose")

@@ -315,7 +315,12 @@ data class AddNoteResult(val note: Note)
 
 `@Repository` marca la implementación en datos. `<Base>RepositoryImpl` implementa directamente una única interfaz
 llamada `<Base>Repository`. Puede implementar otras interfaces y la del repositorio puede estar en otro módulo
-Gradle. El registro es por la interfaz del dominio: `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
+Gradle. Kore registra el envoltorio de las funciones en cola por la interfaz del dominio.
+Consulta las [reglas de las colas](procesador.md#las-colas-de-los-repositorios).
+
+```kotlin
+factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get()) }
+```
 
 ```kotlin
 @Repository

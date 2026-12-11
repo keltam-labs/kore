@@ -83,4 +83,4 @@ internal class TrackingLogger(private val delegate: KSPLogger) : KSPLogger by de
 
 internal fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
     this.qualifiedName?.asString() == qualifiedName ||
-        getAllSuperTypes().any { it.declaration.qualifiedName?.asString() == qualifiedName }
+        getAllSuperTypes().any { it.declaration.expandedDeclaration().qualifiedName?.asString() == qualifiedName }

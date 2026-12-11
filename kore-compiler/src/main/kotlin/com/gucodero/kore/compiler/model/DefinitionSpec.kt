@@ -12,6 +12,7 @@ internal data class DefinitionSpec(
     val params: List<InjectedParamSpec> = emptyList(),
     val binds: List<ClassName> = emptyList(),
     val name: String? = null,
+    val queued: QueuedRepositorySpec? = null,
 ) {
     enum class Kind(val dsl: String) { SINGLE("single"), FACTORY("factory") }
 

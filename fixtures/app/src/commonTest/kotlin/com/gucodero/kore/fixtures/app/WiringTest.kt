@@ -20,8 +20,8 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlinx.coroutines.test.runTest
 import org.koin.core.Koin
@@ -78,7 +78,11 @@ class WiringTest {
         try {
             assertEquals(response, koin.get<NotesRemote>().notes())
             assertEquals(response, koin.get<NotesRemoteDS>().notes())
-            assertIs<NotesRepositoryImpl>(koin.get<NotesRepository>())
+            val repository = koin.get<NotesRepository>()
+            assertEquals(response, repository.notes())
+            assertEquals("Notas", repository.cachedNotes())
+            assertNotSame(repository, koin.get<NotesRepository>())
+            assertNull(koin.getOrNull<NotesRepositoryImpl>())
             assertEquals(ReadNotesResult("Notas: $response"), koin.get<ReadNotesUC>()(ReadNotesParams("Notas: ")))
             assertNotSame(koin.get<NotesMemoryDS>(), koin.get<NotesMemoryDS>())
             assertNotSame(koin.get<AppMemoryDS>(), koin.get<AppMemoryDS>())

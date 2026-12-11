@@ -67,7 +67,8 @@ El módulo de Koin tiene, en este orden:
   indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
 - **Cada fuente de datos** como `factory { NotesRemoteDS(api = get()) }`.
-- **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryImpl(remote = get()) }`.
+- **Cada `@Repository`** como `factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get()) }`
+  si tiene funciones en cola. Si todas pasan directo, la fábrica devuelve `NotesRepositoryImpl(remote = get())`.
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo. Con `kore-driver` en el classpath del módulo, KSP agrega un encoder JSON
@@ -119,6 +120,37 @@ de los módulos de presentación que declaran ViewModels. KSP genera encoders pa
 `@Serializable`. En el módulo app registra `KoreNavigation` y `KoreDriver` en Koin. El puente
 usa ese driver y el ámbito de navegación de la app. En un launcher Android separado, el
 arranque depurable obtiene el driver del Koin inicializado por el módulo compartido.
+
+### Las colas de los repositorios
+
+Kore encola las funciones `suspend` de la interfaz de un `@Repository`, incluidas las heredadas.
+Las funciones que devuelven `Flow` o un subtipo como `StateFlow` o `SharedFlow` y las funciones sin
+`suspend` pasan directo, sin aviso. Las extensiones miembro, las funciones con parámetros de contexto
+y las firmas con tipos `T & Any` no se pueden envolver y requieren `@Concurrent`.
+
+Si hay funciones en cola, Kore genera una clase interna como `NotesRepositoryQueued` en el paquete de
+la implementación. La clase sobrescribe esas funciones y delega las demás a la implementación. El
+módulo generado incluye `koreSyncModule`. Koin carga los módulos incluidos como un conjunto, de modo
+que todos los repositorios de una app comparten el mismo `single` de colas.
+
+Por defecto, cada función tiene su propia cola. La clave incluye la interfaz calificada, el nombre de
+la función y los tipos de los parámetros, como `com.app.notes.NotesRepository#save(kotlin.String)`.
+Las claves de las funciones genéricas incluyen sus cotas para distinguir sobrecargas.
+Las anotaciones de `com.gucodero.kore.sync` se escriben en la implementación de `@Repository`.
+
+- `@Concurrent` en una sobrescritura hace que la llamada pase directo. En la clase se aplica a todas sus funciones.
+- `@QueueKey` en un parámetro añade su valor a la clave. Con varios parámetros anotados, la clave es
+  `listOf(base, valor1, valor2, …)` en el orden de la firma. Se aceptan primitivos, `String`, enums, clases
+  `data` y `value`, y `data object`, también si son nullables. La igualdad estructural y el hash se
+  mantienen durante la llamada y la espera.
+- `@SharedQueue(Mutations::class)` usa una base como `shared:com.app.notes.Mutations`, común a las
+  funciones que nombran la misma clase marcadora, incluso en otros repositorios. En una misma
+  compilación, todas deben usar la misma cantidad y los mismos tipos de parámetros `@QueueKey`
+  en el mismo orden, o ninguna clave.
+
+El plugin instala `kore-sync` en todos los módulos donde configura el procesador, incluidas las apps
+de un solo módulo y los módulos sin capa. Una llamada que vuelve a entrar en la misma cola y espera
+su resultado bloquea el turno. Si una operación necesita hacerlo, puede pasar directo con `@Concurrent`.
 
 ## Errores
 
@@ -283,6 +315,14 @@ pedir una instancia que declare la app u otra feature. La comprobación completa
 |---|---|
 | @Repository `<X>` debe llamarse <Base>RepositoryImpl | Darle una base y el sufijo `RepositoryImpl` |
 | @Repository `<X>` debe implementar directamente una única interfaz `<nombre esperado>` | Implementar directamente una interfaz con el nombre de la clase sin `Impl` |
+| `@Concurrent`, `@QueueKey` o `@SharedQueue` va en una implementación @Repository | Mover la anotación a la clase del repositorio, su sobrescritura de la interfaz o su parámetro, según corresponda |
+| La declaración debe sobrescribir una función de la interfaz | Aplicar la anotación a una sobrescritura del contrato del repositorio |
+| @Concurrent sobra: la función ya pasa directo | Quitar la anotación si la función pasa directo por su firma o por `@Concurrent` en la clase |
+| @QueueKey o @SharedQueue requiere una función en cola | Quitar la anotación si la función pasa directo por su firma o por `@Concurrent` |
+| @QueueKey requiere un tipo con igualdad estructural | Usar un tipo admitido y conservar la igualdad y el hash durante la llamada |
+| @SharedQueue necesita una clase marcadora con nombre calificado | Declarar un tipo marcador con nombre calificado |
+| @Repository necesita kore-sync | Aplicar el plugin de Kore o agregar `kore-sync` al classpath. `@Concurrent` saca la función de la cola |
+| @Repository tiene una firma que Kore no puede reproducir | Marcar la función con `@Concurrent`. Por ejemplo, para una extensión miembro, una función con parámetros de contexto o un tipo `T & Any` |
 
 ### Fuentes de datos
 

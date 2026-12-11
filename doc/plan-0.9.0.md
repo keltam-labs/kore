@@ -12,7 +12,7 @@ Propuesto
 |---|---|
 | 1. Resultado tipado | Hecha |
 | 2. Colas por clave | Hecha |
-| 3. Repositorios en cola | Propuesta |
+| 3. Repositorios en cola | Hecha |
 | 4. Base de red | Propuesta |
 | 5. Fuentes de datos remotas | Propuesta |
 | 6. Salida de Ktorfit | Propuesta |
@@ -26,7 +26,8 @@ Propuesto
   `Output<out T, out E>` como tipo sellado con `Success(data)` y `Failure(error)`. La app define
   sus errores de dominio y puede usarlos en las firmas de sus repositorios.
 - `kore-sync` tiene corrutinas como única dependencia funcional de coordinación. Contiene las
-  colas y sus anotaciones. Va en data. Su módulo registra las colas en Koin (B2).
+  colas y sus anotaciones. El plugin lo instala en todos los módulos donde configura
+  el procesador. Su módulo registra las colas en Koin (B2).
 - `kore-networking` usa Ktor Client, kotlinx.serialization y `kore-output`. Contiene
   `NetworkError`, `NetworkOutput<T>`, `safeApiCall`, `NetworkErrorMapper`, `@DtoMapper` y las anotaciones HTTP.
   Va en data. El dominio queda libre de Ktor.
@@ -50,14 +51,16 @@ su propio resultado y cada implementación gestiona su caché.
 
 La espera es cancelable. La cola libera el cerrojo al salir del bloque y propaga las excepciones.
 El cerrojo es no reentrante. El módulo Koin de `kore-sync` registra las colas en un `single`.
-La cola es pública con `@KoreInternalApi` para que el código generado pueda usarla desde
-Data. Las claves requieren igualdad estructural y cada entrada se elimina cuando termina
-la última llamada activa o en espera.
+La cola es pública con `@KoreInternalApi` para que el código generado pueda usarla. Las claves
+requieren igualdad estructural y cada entrada se elimina cuando termina la última llamada
+activa o en espera.
 
 ### Repositorios en cola (B3)
 
-Toda función `suspend` de un `@Repository` que no devuelve `Flow` nace en cola.
-Las funciones que devuelven `Flow` y las que no son `suspend` pasan directo, sin aviso.
+Toda función `suspend` de la interfaz de un `@Repository`, incluidas las heredadas, nace en cola
+si no devuelve `Flow` o un subtipo. Las demás funciones pasan directo, sin aviso.
+Las extensiones miembro, las funciones con parámetros de contexto y las firmas con tipos
+`T & Any` no se pueden envolver y requieren `@Concurrent`.
 
 Kore genera `XRepositoryQueued(impl, queues) : XRepository by impl` en el paquete de la
 implementación. El envoltorio es `internal` y sobrescribe las funciones en cola.
@@ -75,13 +78,15 @@ y los tipos de parámetros. Así distingue sobrecargas. Un ejemplo es
 `com.app.notes.NotesRepository#sync()`.
 
 - `@Concurrent` en una función la saca de la cola. En la clase, saca todas sus funciones.
-- `@QueueKey` añade a la clave el valor del argumento, con `toString()` para su representación
-  y su igualdad estructural para distinguir valores. Con `save(@QueueKey id: String, …)`,
+- `@QueueKey` añade a la clave el valor del argumento. Varios argumentos anotados forman
+  una lista con la base de la clave y los valores en el orden de la firma. Con `save(@QueueKey id: String, …)`,
   `save("1")` y `save("2")` pueden correr en paralelo. Dos llamadas a `save("1")` esperan su
-  turno. Kore acepta primitivos, `String`, enums y clases `data` y `value`.
+  turno. Kore acepta primitivos, `String`, enums, clases `data` y `value`, y `data object`, también nullables.
 - `@SharedQueue(Marker::class)` hace que las funciones que nombran la misma clase marcadora
   compartan cola. Crear, editar y borrar pueden así esperar su turno en la misma cola.
-  La clase marcadora suele ser un `object` privado del archivo. Se combina con `@QueueKey`.
+  La clase marcadora suele ser un `object` privado del archivo. En una misma compilación,
+  las funciones con el mismo marcador deben usar la misma cantidad y los mismos tipos de
+  parámetros `@QueueKey` en el mismo orden, o ninguna clave.
 
 Las anotaciones van en `XRepositoryImpl` y sus funciones o parámetros, según corresponda.
 La interfaz del dominio queda libre de esas anotaciones. Las claves se generan a partir de
@@ -90,7 +95,11 @@ símbolos y argumentos. La app no dispone de una API pública para definir sus p
 El compilador rechaza las anotaciones de cola fuera de un `@Repository`. Rechaza
 `@QueueKey` y `@SharedQueue` en funciones que devuelven `Flow`, no son `suspend` o
 quedan fuera de la cola por `@Concurrent`. También rechaza `@QueueKey` en un tipo
-sin igualdad estructural.
+sin igualdad estructural y `@Concurrent` en una función que ya pasa directo por su firma o por la clase.
+Si no quedan funciones en cola, Koin crea directamente la implementación. Si quedan, el
+módulo generado incluye `koreSyncModule`. Koin aplana los módulos incluidos en un conjunto.
+El plugin instala `kore-sync` donde configura KSP, porque el procesador admite repositorios
+en todas las capas y en módulos sin capa.
 
 ### Fuentes de datos remotas sobre Ktor (B4)
 
@@ -264,18 +273,21 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
 - **Verificación.** Pruebas del orden de solicitud de turno por clave, cancelación en espera y claves compartidas.
   Comprobar el paralelismo entre claves, la liberación del cerrojo al lanzar una excepción
   y una sola instancia de las colas al cargar el módulo. Con Gradle TestKit, comprobar
-  que el plugin agrega `kore-sync` a Data y que las demás capas no lo reciben.
-  En CI, compilar y ejecutar un consumidor de los artefactos publicados en Maven Local
-  que carga `koreSyncModule` y verifica que Koin devuelve la misma instancia de `CallQueues` en dos consultas.
+  que el plugin agrega `kore-sync` a Data. La fase 3 amplía esa instalación a los demás módulos.
+  En CI, el consumidor de Maven Local de la fase 3 comprueba que los módulos generados
+  comparten las colas de `koreSyncModule`.
 
 ### 3. Repositorios en cola
 
-- **Entregable.** Envoltorio para todo `@Repository`, `@Concurrent`, `@QueueKey`,
-  `@SharedQueue`, validaciones y registro en Koin.
-- **Archivos.** `kore-sync/`, `kore-compiler/`, `fixtures/` y `.github/scripts/`.
-- **Verificación.** Pruebas del compilador para firmas, sobrecargas, claves, errores y
-  registros. Un consumidor de artefactos publicados comprueba que dos instancias de un
-  repositorio comparten las colas y que las funciones fuera de la cola pasan directo.
+- **Entregable.** Envoltorio para `@Repository` con funciones en cola, `@Concurrent`,
+  `@QueueKey`, `@SharedQueue`, validaciones y registro en Koin.
+- **Archivos.** `kore-sync/`, `kore-annotations/`, `kore-compiler/`, `kore-gradle-plugin/`,
+  `fixtures/` y `.github/scripts/check-sync-consumers.sh`.
+- **Verificación.** El compilador cubre firmas, sobrecargas, herencia, claves, diagnósticos,
+  registros y ejecución con Koin. TestKit comprueba la instalación de `kore-sync` por capa,
+  en módulos sin capa y en apps de un solo módulo. El consumidor publicado carga dos módulos
+  generados con `allowOverride(false)` y comprueba que las instancias comparten colas,
+  incluso entre repositorios, y que las llamadas directas y las de claves distintas pueden solaparse.
 
 ### 4. Base de red
 

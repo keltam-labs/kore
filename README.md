@@ -166,7 +166,7 @@ kore {
 ```
 
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
-También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` en Data.
+También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` donde configura KSP.
 El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
 Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
 `packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
@@ -206,6 +206,9 @@ excluir módulos.
 ### Resultados tipados
 
 En dominio, un contrato de repositorio puede declarar sus datos y los errores de la app con `Output<T, E>`.
+En la implementación con `@Repository`, sus funciones `suspend` corren en cola por defecto, salvo las
+que devuelven `Flow` o un subtipo. Las anotaciones `@Concurrent`, `@QueueKey` y `@SharedQueue` ajustan esas colas.
+[Reglas de los repositorios en cola](doc/procesador.md#las-colas-de-los-repositorios).
 
 ```kotlin
 import com.gucodero.kore.output.Output
@@ -274,6 +277,8 @@ si se deniega.
 
 Aplica KSP y declara `com.gucodero.kore:kore` en `implementation` (JVM) o `commonMain` (multiplataforma).
 Agrega `com.gucodero.kore:kore-compiler` de la misma versión a `ksp` o `kspCommonMainMetadata`, respectivamente.
+En los módulos con repositorios, agrega también `com.gucodero.kore:kore-sync` de la misma versión
+a `implementation` (JVM) o a las dependencias de `commonMain` (multiplataforma).
 En multiplataforma agrega `build/generated/ksp/metadata/commonMain/kotlin` a las fuentes de `commonMain` y haz
 que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainKotlinMetadata`. Los
 [módulos de prueba](fixtures/README.md) muestran esa configuración.
