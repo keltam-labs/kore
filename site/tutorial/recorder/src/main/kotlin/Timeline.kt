@@ -1,7 +1,7 @@
 package tutorial.recorder
 
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.handler.UiEffectHandler
+import com.keltam.kore.UiEffect
+import com.keltam.kore.handler.UiEffectHandler
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean

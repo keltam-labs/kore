@@ -8,11 +8,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.gucodero.kore.compose.OnInit
-import com.gucodero.kore.compose.OnUiEffect
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
+import com.keltam.kore.compose.OnInit
+import com.keltam.kore.compose.OnUiEffect
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
 import org.koin.core.context.stopKoin
 
 fun main() {

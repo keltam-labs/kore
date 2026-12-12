@@ -13,13 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.KoreScreen
-{{if .Example}}import com.gucodero.kore.compose.OnInit
-{{end}}import com.gucodero.kore.compose.ScreenPreview
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
-{{if .Shell}}import com.gucodero.kore.navigation.InShell
+import com.keltam.kore.KoreScreen
+{{if .Example}}import com.keltam.kore.compose.OnInit
+{{end}}import com.keltam.kore.compose.ScreenPreview
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
+{{if .Shell}}import com.keltam.kore.navigation.InShell
 {{end}}import {{.BasePackage}}.navigation.routes.{{featurePackageName .Feature}}.{{.Name}}Route
 
 @KoreScreen(route = {{.Name}}Route::class, graph = {{.Graph}}::class, description = {{quote .Description}}{{if .DeepLink}}, deepLink = {{quote .DeepLink}}{{end}})

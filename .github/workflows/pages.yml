@@ -1,4 +1,5 @@
-# Verifica y construye en cada PR. En main publica en gucodero/gucodero.github.io, bajo kore/.
+# Verifica y construye en cada PR. En main publica en keltam-labs/docs, bajo kore/.
+# El sitio se sirve en https://docs.keltam.com/kore/.
 name: Pages
 
 on:
@@ -93,7 +94,7 @@ jobs:
           path: site/dist
       # Clona el repo público de la documentación, reemplaza solo kore/ y sube el cambio. No toca la raíz ni las
       # carpetas de otros productos, y no deja páginas viejas en kore/.
-      - name: Publicar en gucodero/gucodero.github.io
+      - name: Publicar en keltam-labs/docs
         env:
           DOCS_DEPLOY_KEY: ${{ secrets.DOCS_DEPLOY_KEY }}
         run: |
@@ -103,7 +104,7 @@ jobs:
           chmod 600 "$clave"
           export GIT_SSH_COMMAND="ssh -i $clave -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           docs="$RUNNER_TEMP/docs"
-          git clone --depth 1 --branch main git@github.com:gucodero/gucodero.github.io.git "$docs"
+          git clone --depth 1 --branch main git@github.com:keltam-labs/docs.git "$docs"
           rm -rf "$docs/kore"
           cp -R site/dist "$docs/kore"
           cd "$docs"

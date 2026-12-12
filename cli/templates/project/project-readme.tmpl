@@ -11,8 +11,8 @@ Proyecto Kotlin Multiplatform con Kore {{.KoreVersion}}.
 Necesitas un JDK 17, Android SDK 37.1, Xcode para iOS y Chrome o Chromium para los tests Web.
 {{if .MavenLocal}} Gradle resuelve Kore desde Maven Local.
 {{else}}
-La suscripción da acceso de lectura al repositorio privado `gucodero/kore`. Define `gucodero.gpr.user`
-y `gucodero.gpr.token` en `~/.gradle/gradle.properties`. Usa un *personal access token (classic)*
+La suscripción da acceso de lectura al repositorio privado `keltam-labs/kore`. Define `keltam.gpr.user`
+y `keltam.gpr.token` en `~/.gradle/gradle.properties`. Usa un *personal access token (classic)*
 con `read:packages` del usuario que tiene ese acceso.
 
 En CI, configura el secreto `KORE_PACKAGES_TOKEN` con ese token y la variable `KORE_PACKAGES_USER`

@@ -8,13 +8,13 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.withType
 
 /**
- * Las coordenadas y el destino de cada artefacto: `com.gucodero.kore:<módulo>:<kore.version>`, en el GitHub
+ * Las coordenadas y el destino de cada artefacto: `com.keltam.kore:<módulo>:<kore.version>`, en el GitHub
  * Packages del repo.
  *
  * Las credenciales nunca van en el repo y se toman como pareja de una sola fuente: en GitHub Actions
- * (`GITHUB_ACTIONS=true`), de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.user` y
- * `gucodero.gpr.token` en `~/.gradle/gradle.properties`. Así un `GITHUB_TOKEN` de otra cuenta exportado en la
- * terminal no se mezcla con el usuario local. El prefijo `gucodero.` evita chocar con las propiedades `gpr.*` de
+ * (`GITHUB_ACTIONS=true`), de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.user` y
+ * `keltam.gpr.token` en `~/.gradle/gradle.properties`. Así un `GITHUB_TOKEN` de otra cuenta exportado en la
+ * terminal no se mezcla con el usuario local. El prefijo `keltam.` evita chocar con las propiedades `gpr.*` de
  * otros repositorios de GitHub Packages.
  *
  * Subir a GitHub Packages no tiene vuelta atrás (una versión no se puede volver a subir), así que las tareas
@@ -33,12 +33,12 @@ class PublishConventionPlugin : Plugin<Project> {
         val (usuario, token) = if (enCi) {
             providers.environmentVariable("GITHUB_ACTOR").orNull to providers.environmentVariable("GITHUB_TOKEN").orNull
         } else {
-            providers.gradleProperty("gucodero.gpr.user").orNull to providers.gradleProperty("gucodero.gpr.token").orNull
+            providers.gradleProperty("keltam.gpr.user").orNull to providers.gradleProperty("keltam.gpr.token").orNull
         }
         val origenCredenciales = if (enCi) {
             "GITHUB_ACTOR / GITHUB_TOKEN en el entorno del job"
         } else {
-            "gucodero.gpr.user / gucodero.gpr.token en ~/.gradle/gradle.properties"
+            "keltam.gpr.user / keltam.gpr.token en ~/.gradle/gradle.properties"
         }
         val credencialesCompletas = !usuario.isNullOrBlank() && !token.isNullOrBlank()
         val iosEnabled = koreIosEnabled()
@@ -47,7 +47,7 @@ class PublishConventionPlugin : Plugin<Project> {
             repositories {
                 maven {
                     name = "GitHubPackages"
-                    url = uri("https://maven.pkg.github.com/gucodero/kore")
+                    url = uri("https://maven.pkg.github.com/keltam-labs/kore")
                     // Sin la pareja completa no se declaran: con un valor nulo, Gradle rechaza la tarea antes del
                     // doFirst con un «Value not set» que no dice de dónde salen.
                     if (credencialesCompletas) {
@@ -67,11 +67,11 @@ class PublishConventionPlugin : Plugin<Project> {
                             project.description ?: "Kore: framework MVI para Kotlin y Compose Multiplatform"
                         },
                     )
-                    url.set("https://github.com/gucodero/kore")
+                    url.set("https://github.com/keltam-labs/kore")
                     licenses {
                         license {
                             name.set("Licencia comercial de Kore")
-                            url.set("https://gucodero.github.io/kore/licencia/")
+                            url.set("https://docs.keltam.com/kore/licencia/")
                         }
                     }
                 }
@@ -106,7 +106,7 @@ class PublishConventionPlugin : Plugin<Project> {
  * El grupo Maven de todos los artefactos. Se repite en [koreNamespace] (el namespace de Android), en el paso
  * «Comprobar los POM» de `.github/workflows/ci.yml` (la ruta en `~/.m2`) y en el README: si cambia, cambia en todos.
  */
-internal const val KORE_GROUP = "com.gucodero.kore"
+internal const val KORE_GROUP = "com.keltam.kore"
 
 /** La forma que exige el release a la versión que sale del tag `vX.Y.Z`. */
 private val VERSION_PUBLICABLE = Regex("""\d+\.\d+\.\d+""")

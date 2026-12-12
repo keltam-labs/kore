@@ -87,7 +87,7 @@ const sidebar = [
 ];
 
 export default defineConfig({
-	site: 'https://gucodero.github.io',
+	site: 'https://docs.keltam.com',
 	base,
 	trailingSlash: 'always',
 	integrations: [

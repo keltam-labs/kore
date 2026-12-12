@@ -27,7 +27,7 @@ node_modules/
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
   y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
-- El plugin Kore infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
+- El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe las acciones en `@Action`. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
@@ -117,7 +117,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 import com.ejemplo.notas.android.startKore as startAndroidKore
 
 class KoreApplication : Application() {
@@ -478,7 +478,7 @@ package com.ejemplo.notas
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.gucodero.kore.navigation.KoreNavHost
+import com.keltam.kore.navigation.KoreNavHost
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 
 @Composable
@@ -497,7 +497,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.navigation.KoreShell
+import com.keltam.kore.navigation.KoreShell
 import com.ejemplo.notas.navigation.routes.SessionShell
 
 @KoreShell(SessionShell::class)
@@ -514,7 +514,7 @@ package com.ejemplo.notas
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 import java.net.URI
 
 fun main(args: Array<String>) {
@@ -557,7 +557,7 @@ class AppTest {
 package com.ejemplo.notas
 
 import androidx.compose.ui.window.ComposeUIViewController
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 import platform.UIKit.UIViewController
 
 fun startApp() {
@@ -712,7 +712,7 @@ kotlin {
 === core/network/src/commonMain/kotlin/com/ejemplo/notas/core/network/Network.kt ===
 package com.ejemplo.notas.core.network
 
-import com.gucodero.kore.networking.HttpClientInstance
+import com.keltam.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -794,7 +794,7 @@ kotlin {
 === features/notes/data/src/commonMain/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImpl.kt ===
 package com.ejemplo.notas.features.notes.data.repository
 
-import com.gucodero.kore.Repository
+import com.keltam.kore.Repository
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 
 // kore:test repository
@@ -882,7 +882,7 @@ interface NotesRepository {
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUC.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
-import com.gucodero.kore.UseCase
+import com.keltam.kore.UseCase
 
 // kore:test usecase example params result
 @UseCase
@@ -1041,9 +1041,9 @@ tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configu
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesContract.kt ===
 package com.ejemplo.notas.features.notes.ui.notes
 
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -1081,12 +1081,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.KoreScreen
-import com.gucodero.kore.compose.OnInit
-import com.gucodero.kore.compose.ScreenPreview
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
+import com.keltam.kore.KoreScreen
+import com.keltam.kore.compose.OnInit
+import com.keltam.kore.compose.ScreenPreview
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 
 @KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Muestra las notas y permite agregar una nueva", deepLink = "notes/notes")
@@ -1125,9 +1125,9 @@ private fun NotesPreview() {
 package com.ejemplo.notas.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
 
@@ -1161,13 +1161,13 @@ class NotesViewModel(
     }
 }
 === features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModelTest.kt ===
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class)
 
 package com.ejemplo.notas.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
 import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
 import com.ejemplo.notas.features.notes.fixture.FakeNotesRepository
 import kotlin.test.Test
@@ -1222,8 +1222,8 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
-kore-navigation = { module = "com.gucodero.kore:kore-navigation", version.ref = "kore" }
-kore-annotations = { module = "com.gucodero.kore:kore-annotations", version.ref = "kore" }
+kore-navigation = { module = "com.keltam.kore:kore-navigation", version.ref = "kore" }
+kore-annotations = { module = "com.keltam.kore:kore-annotations", version.ref = "kore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
@@ -1254,7 +1254,7 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 
 [plugins]
-kore = { id = "com.gucodero.kore", version.ref = "kore" }
+kore = { id = "com.keltam.kore", version.ref = "kore" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -1343,13 +1343,13 @@ kotlin {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Public.kt ===
 package com.ejemplo.notas.navigation.routes
 
-import com.gucodero.kore.navigation.KoreGraph
+import com.keltam.kore.navigation.KoreGraph
 
 object Public : KoreGraph()
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Session.kt ===
 package com.ejemplo.notas.navigation.routes
 
-import com.gucodero.kore.navigation.KoreGraph
+import com.keltam.kore.navigation.KoreGraph
 
 object Session : KoreGraph(
     shell = com.ejemplo.notas.navigation.routes.SessionShell,
@@ -1357,7 +1357,7 @@ object Session : KoreGraph(
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/SessionShell.kt ===
 package com.ejemplo.notas.navigation.routes
 
-import com.gucodero.kore.navigation.KoreShellKey
+import com.keltam.kore.navigation.KoreShellKey
 
 object SessionShell : KoreShellKey
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/NotesRoute.kt ===

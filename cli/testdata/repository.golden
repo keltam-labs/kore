@@ -3,7 +3,7 @@ Modificados: 3
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImpl.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.repository
 
-import com.gucodero.kore.Repository
+import com.keltam.kore.Repository
 import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
 
 // kore:test repository
@@ -225,15 +225,15 @@ pluginManagement {
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven("https://maven.pkg.github.com/gucodero/kore") {
-            content { includeGroup("com.gucodero.kore") }
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            content { includeGroup("com.keltam.kore") }
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
         }
@@ -248,15 +248,15 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://maven.pkg.github.com/gucodero/kore") {
-            content { includeGroup("com.gucodero.kore") }
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            content { includeGroup("com.keltam.kore") }
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
         }

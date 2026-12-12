@@ -1,21 +1,21 @@
 package tutorial.tasks
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.AppSignal
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
-import com.gucodero.kore.UiSubstate
-import com.gucodero.kore.handler.disableUiSubstate
-import com.gucodero.kore.navigation.Navigator
-import com.gucodero.kore.networking.NetworkOutput
-import com.gucodero.kore.onSignal
-import com.gucodero.kore.output.getOrNull
-import com.gucodero.kore.output.map
-import com.gucodero.kore.output.onFailure
+import com.keltam.kore.Action
+import com.keltam.kore.AppSignal
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
+import com.keltam.kore.UiSubstate
+import com.keltam.kore.handler.disableUiSubstate
+import com.keltam.kore.navigation.Navigator
+import com.keltam.kore.networking.NetworkOutput
+import com.keltam.kore.onSignal
+import com.keltam.kore.output.getOrNull
+import com.keltam.kore.output.map
+import com.keltam.kore.output.onFailure
 import kotlin.time.Duration.Companion.seconds
 
 data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "") : UiState

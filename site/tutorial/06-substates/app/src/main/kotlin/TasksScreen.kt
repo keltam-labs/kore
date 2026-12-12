@@ -22,14 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.compose.BottomSheetUiSubstate
-import com.gucodero.kore.compose.DialogUiSubstate
-import com.gucodero.kore.compose.OnInit
-import com.gucodero.kore.compose.OnUiEffect
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.UiSubstateIsEnabled
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
+import com.keltam.kore.compose.BottomSheetUiSubstate
+import com.keltam.kore.compose.DialogUiSubstate
+import com.keltam.kore.compose.OnInit
+import com.keltam.kore.compose.OnUiEffect
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.UiSubstateIsEnabled
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
 
 @Composable
 fun TasksApp() = Stateful<TasksViewModel> {

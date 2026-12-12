@@ -18,7 +18,7 @@ pluginManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         gradlePluginPortal()
         google()
@@ -32,7 +32,7 @@ dependencyResolutionManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         google()
         mavenCentral()
@@ -48,7 +48,7 @@ for module in features/notes/{domain,data,ui} apps/main; do
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ksp)
-    id("com.gucodero.kore") version "$version"
+    id("com.keltam.kore") version "$version"
 }
 kotlin { jvmToolchain(17) }
 GRADLE
@@ -76,7 +76,7 @@ GRADLE
 cat > features/notes/domain/src/main/kotlin/NotesRepository.kt <<'KOTLIN'
 package com.ejemplo.notas.domain
 
-import com.gucodero.kore.output.Output
+import com.keltam.kore.output.Output
 
 sealed interface NotesError {
     data object SinNotas : NotesError
@@ -92,8 +92,8 @@ package com.ejemplo.notas.data
 
 import com.ejemplo.notas.domain.NotesError
 import com.ejemplo.notas.domain.NotesRepository
-import com.gucodero.kore.Repository
-import com.gucodero.kore.output.Output
+import com.keltam.kore.Repository
+import com.keltam.kore.output.Output
 
 @Repository
 class NotesRepositoryImpl : NotesRepository {
@@ -106,8 +106,8 @@ package com.ejemplo.notas.ui
 
 import com.ejemplo.notas.domain.NotesError
 import com.ejemplo.notas.domain.NotesRepository
-import com.gucodero.kore.output.fold
-import com.gucodero.kore.output.onFailure
+import com.keltam.kore.output.fold
+import com.keltam.kore.output.onFailure
 
 suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit): String {
     val output = repository.firstNote()

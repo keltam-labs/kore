@@ -233,7 +233,7 @@ objeto `arguments`, vacío cuando no hay argumentos. `cause` es el nombre de
 opcionales cuando la navegación se atribuye a una acción.
 
 ```jsonl
-{"host":"com.gucodero.kore.navigation.MainHost","from":{"type":"notes","arguments":{}},"to":{"type":"detail","arguments":{"id":7}},"cause":"Action","moment":"2026-01-01T12:00:00Z","viewModel":"com.ejemplo.notes.NotesViewModel","action":"open"}
+{"host":"com.keltam.kore.navigation.MainHost","from":{"type":"notes","arguments":{}},"to":{"type":"detail","arguments":{"id":7}},"cause":"Action","moment":"2026-01-01T12:00:00Z","viewModel":"com.ejemplo.notes.NotesViewModel","action":"open"}
 ```
 
 `docs/kore/index.jsonl` contiene un objeto por línea y una entrada por grafo, pantalla, intent con

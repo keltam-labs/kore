@@ -18,7 +18,7 @@ pluginManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         gradlePluginPortal()
         google()
@@ -32,7 +32,7 @@ dependencyResolutionManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         google()
         mavenCentral()
@@ -49,7 +49,7 @@ cat > "$archive/build.gradle.kts" <<GRADLE
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ksp)
-    id("com.gucodero.kore") version "$version"
+    id("com.keltam.kore") version "$version"
 }
 kotlin { jvmToolchain(17) }
 GRADLE
@@ -68,9 +68,9 @@ GRADLE
 cat > "$archive/src/main/kotlin/ArchiveRepositoryImpl.kt" <<'KOTLIN'
 package com.ejemplo.archivo
 
-import com.gucodero.kore.Repository
-import com.gucodero.kore.sync.QueueKey
-import com.gucodero.kore.sync.SharedQueue
+import com.keltam.kore.Repository
+import com.keltam.kore.sync.QueueKey
+import com.keltam.kore.sync.SharedQueue
 
 object Mutations
 
@@ -90,12 +90,12 @@ package com.ejemplo.notas.data
 
 import com.ejemplo.archivo.ArchiveRepository
 import com.ejemplo.archivo.Mutations
-import com.gucodero.kore.Repository
-import com.gucodero.kore.generated.KoreModule__ccore_carchive
-import com.gucodero.kore.generated.KoreModule__cfeatures_cnotes_cdata
-import com.gucodero.kore.sync.Concurrent
-import com.gucodero.kore.sync.QueueKey
-import com.gucodero.kore.sync.SharedQueue
+import com.keltam.kore.Repository
+import com.keltam.kore.generated.KoreModule__ccore_carchive
+import com.keltam.kore.generated.KoreModule__cfeatures_cnotes_cdata
+import com.keltam.kore.sync.Concurrent
+import com.keltam.kore.sync.QueueKey
+import com.keltam.kore.sync.SharedQueue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow

@@ -19,7 +19,7 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
   «Inicio» y «Acerca de» usan `navigate(R) { restoreStack() }`. Abre «Ayuda» en Inicio y
   «Detalles del servidor» en Acerca de para comprobar cómo se restaura cada pila al cambiar de sección.
 
-El plugin `com.gucodero.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
+El plugin `com.keltam.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
 Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paquete de la app. Las features declaran la red con
 `implementation`. La app depende de las dos features y sus módulos generados incluyen el de red. Las pruebas de
 la app registran el servidor de mentira y el cliente falso del chat con la voz desactivada.

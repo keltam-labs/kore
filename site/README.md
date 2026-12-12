@@ -93,5 +93,5 @@ inexistente debe mostrar el 404 de Starlight.
 
 El [workflow del sitio](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio
 en cada PR, en cada push a `main` y en ejecuciones manuales. En `main` publica `site/dist` en la rama `main`
-de `gucodero/gucodero.github.io`, bajo `kore/`. El workflow usa el secreto `DOCS_DEPLOY_KEY` y el repo público
-sirve el sitio en <https://gucodero.github.io/kore/>.
+de `keltam-labs/docs`, bajo `kore/`. El workflow usa el secreto `DOCS_DEPLOY_KEY` y el repo público
+sirve el sitio en <https://docs.keltam.com/kore/>.

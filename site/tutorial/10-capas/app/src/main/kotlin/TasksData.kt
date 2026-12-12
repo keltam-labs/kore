@@ -1,8 +1,8 @@
 package tutorial.tasks
 
-import com.gucodero.kore.RemoteDS
-import com.gucodero.kore.Repository
-import com.gucodero.kore.UseCase
+import com.keltam.kore.RemoteDS
+import com.keltam.kore.Repository
+import com.keltam.kore.UseCase
 
 data class Task(val id: Int, val title: String)
 

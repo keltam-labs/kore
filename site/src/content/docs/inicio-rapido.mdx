@@ -20,11 +20,11 @@ GitHub Packages. Conserva las demás propiedades del archivo.
 
 ```sh
 kore_goprivate="$(go env GOPRIVATE)"
-export GOPRIVATE="${kore_goprivate:+$kore_goprivate,}github.com/gucodero/kore"
+export GOPRIVATE="${kore_goprivate:+$kore_goprivate,}github.com/keltam-labs/kore"
 mkdir -p ~/.gradle
 # Agrega estas dos propiedades con tu usuario y un token clásico con read:packages:
-# gucodero.gpr.user=<usuario de GitHub>
-# gucodero.gpr.token=<token clásico de GitHub Packages>
+# keltam.gpr.user=<usuario de GitHub>
+# keltam.gpr.token=<token clásico de GitHub Packages>
 "${EDITOR:-vi}" ~/.gradle/gradle.properties
 
 kore_bin="$(go env GOBIN)"
@@ -33,7 +33,7 @@ if [ -z "$kore_bin" ]; then
   kore_bin="${kore_gopath%%:*}/bin"
 fi
 
-go install github.com/gucodero/kore/cli/cmd/kore@v0.1.0 &&
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.1.0 &&
   export PATH="$kore_bin:$PATH" &&
   kore init Notas --package com.ejemplo.notas &&
   cd Notas
@@ -126,7 +126,7 @@ Crea el archivo `Read.kt` en
 ```kotlin
 package com.ejemplo.notas.features.perfil.domain
 
-import com.gucodero.kore.UseCase
+import com.keltam.kore.UseCase
 
 @UseCase
 class Read {

@@ -133,9 +133,9 @@
           "guards": [
             "com.ejemplo.routes.Auth"
           ],
-          "host": "com.gucodero.kore.navigation.MainHost",
+          "host": "com.keltam.kore.navigation.MainHost",
           "compactHost": "com.ejemplo.routes.Compact",
-          "transition": "com.gucodero.kore.navigation.SlideHorizontal"
+          "transition": "com.keltam.kore.navigation.SlideHorizontal"
         }
       ],
       "screens": [
@@ -227,7 +227,7 @@
       "graphs": [
         {
           "name": "com.ejemplo.routes.Public",
-          "host": "com.gucodero.kore.navigation.MainHost",
+          "host": "com.keltam.kore.navigation.MainHost",
           "guards": []
         }
       ],

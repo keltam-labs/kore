@@ -14,6 +14,6 @@ jq -e '
     name: "com.ejemplo.notas.navigation.routes.Session",
     shell: "com.ejemplo.notas.navigation.routes.SessionShell",
     guards: [],
-    host: "com.gucodero.kore.navigation.MainHost"
+    host: "com.keltam.kore.navigation.MainHost"
   }] then true else error("El registro de Session difiere de la plantilla: \(.)") end
 ' "$spec"

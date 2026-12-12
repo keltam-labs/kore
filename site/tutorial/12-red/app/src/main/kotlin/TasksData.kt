@@ -1,20 +1,20 @@
 package tutorial.tasks
 
-import com.gucodero.kore.Factory
-import com.gucodero.kore.Named
-import com.gucodero.kore.RemoteDS
-import com.gucodero.kore.Repository
-import com.gucodero.kore.UseCase
-import com.gucodero.kore.networking.Body
-import com.gucodero.kore.networking.Delete
-import com.gucodero.kore.networking.DtoMapper
-import com.gucodero.kore.networking.Get
-import com.gucodero.kore.networking.NetworkOutput
-import com.gucodero.kore.networking.Path
-import com.gucodero.kore.networking.Post
-import com.gucodero.kore.networking.Put
-import com.gucodero.kore.output.Output
-import com.gucodero.kore.output.map
+import com.keltam.kore.Factory
+import com.keltam.kore.Named
+import com.keltam.kore.RemoteDS
+import com.keltam.kore.Repository
+import com.keltam.kore.UseCase
+import com.keltam.kore.networking.Body
+import com.keltam.kore.networking.Delete
+import com.keltam.kore.networking.DtoMapper
+import com.keltam.kore.networking.Get
+import com.keltam.kore.networking.NetworkOutput
+import com.keltam.kore.networking.Path
+import com.keltam.kore.networking.Post
+import com.keltam.kore.networking.Put
+import com.keltam.kore.output.Output
+import com.keltam.kore.output.map
 import tutorial.network.TaskPayload
 import tutorial.network.TaskTitle
 

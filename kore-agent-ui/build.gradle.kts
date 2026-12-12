@@ -45,7 +45,7 @@ dependencies {
 
 ksp {
     arg("kore.app", "false")
-    arg("kore.moduleId", "com.gucodero.kore.agent.ui.AgentChatKore")
+    arg("kore.moduleId", "com.keltam.kore.agent.ui.AgentChatKore")
 }
 
 tasks.configureEach {

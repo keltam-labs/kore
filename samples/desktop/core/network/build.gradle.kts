@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
 kotlin {

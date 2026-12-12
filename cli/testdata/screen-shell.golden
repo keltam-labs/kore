@@ -3,9 +3,9 @@ Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,12 +33,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.KoreScreen
-import com.gucodero.kore.compose.ScreenPreview
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
-import com.gucodero.kore.navigation.InShell
+import com.keltam.kore.KoreScreen
+import com.keltam.kore.compose.ScreenPreview
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
+import com.keltam.kore.navigation.InShell
 import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
 
 @KoreScreen(route = CuentaRoute::class, graph = com.ejemplo.notas.navigation.routes.Cuenta::class, description = "Actualiza la pantalla Cuenta", deepLink = "mi-perfil/cuenta")
@@ -68,9 +68,9 @@ private fun CuentaPreview() {
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
 
 // kore:test viewmodel
 @KoreModel
@@ -86,13 +86,13 @@ class CuentaViewModel(
     }
 }
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModelTest.kt ===
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

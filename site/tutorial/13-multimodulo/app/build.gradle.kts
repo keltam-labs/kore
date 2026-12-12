@@ -3,7 +3,7 @@ plugins {
     id("com.google.devtools.ksp")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
 kotlin {
@@ -19,7 +19,7 @@ kore {
 }
 
 dependencies {
-    implementation("com.gucodero.kore:kore-navigation")
+    implementation("com.keltam.kore:kore-navigation")
     implementation(project("${project.path.substringBeforeLast(':')}:tasks"))
     implementation(project("${project.path.substringBeforeLast(':')}:network"))
     implementation("io.ktor:ktor-client-cio:${libs.versions.ktor.get()}")

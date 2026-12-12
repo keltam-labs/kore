@@ -3,14 +3,14 @@ title: Plugin de Gradle
 description: 'Configura la extensión kore y consulta las dependencias y argumentos que añade el plugin.'
 ---
 
-Usa Gradle 9.6.0 o posterior. Aplica `com.gucodero.kore` en módulos Kotlin JVM, Kotlin Multiplatform o apps Android con Kotlin integrado de AGP 9. Declara antes una versión
+Usa Gradle 9.6.0 o posterior. Aplica `com.keltam.kore` en módulos Kotlin JVM, Kotlin Multiplatform o apps Android con Kotlin integrado de AGP 9. Declara antes una versión
 compatible de `com.google.devtools.ksp`, directamente o con `apply false` para que Kore lo pueda aplicar.
 
 ```kotlin
 kore {
     app()
     compose()
-    packageName.set("com.gucodero.kore.sample.app")
+    packageName.set("com.keltam.kore.sample.app")
 }
 ```
 
@@ -34,8 +34,8 @@ Kore infiere la feature y la capa de `:features:<nombre>:domain`, `:features:<no
 `App`, `:core:<nombre>` como `Core` y `:navigation:<nombre>` como `Navigation`.
 
 ```kotlin
-import com.gucodero.kore.gradle.KoreLayer
-import com.gucodero.kore.gradle.KoreModuleCheck
+import com.keltam.kore.gradle.KoreLayer
+import com.keltam.kore.gradle.KoreModuleCheck
 
 kore {
     layer(KoreLayer.Ui)

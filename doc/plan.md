@@ -27,12 +27,12 @@ publicar».
 
 | Tema | Decisión |
 |---|---|
-| Repositorio | Uno solo, `gucodero/kore` (público), con varios artefactos que se publican juntos con la misma versión. El procesador genera código que llama al runtime: una versión de uno solo funciona con la misma del otro. Quien usa Kore declara una sola versión en su catálogo (`version.ref = "kore"`) y Dependabot o Renovate las suben juntas; un error de compilación dentro de un archivo generado suele querer decir que no coinciden. El procesador no comprueba que su versión coincida con la de `kore` (decidido en la fase 2): con una sola versión en el catálogo no hace falta, y la comprobación se puede agregar después sin romper a nadie. |
+| Repositorio | Uno solo, `keltam-labs/kore` (privado), con varios artefactos que se publican juntos con la misma versión. El procesador genera código que llama al runtime: una versión de uno solo funciona con la misma del otro. Quien usa Kore declara una sola versión en su catálogo (`version.ref = "kore"`) y Dependabot o Renovate las suben juntas; un error de compilación dentro de un archivo generado suele querer decir que no coinciden. El procesador no comprueba que su versión coincida con la de `kore` (decidido en la fase 2): con una sola versión en el catálogo no hace falta, y la comprobación se puede agregar después sin romper a nadie. |
 | Alcance | Despacho de intents con `@Action`, registro en Koin, fuentes remotas HTTP (artefacto aparte), `AppSignal` y `ResourceState`. **Sin** telemetría. |
 | Plataformas | Android, iOS, Desktop (JVM) y Web (`js` y `wasmJs`). `commonTest` corre en Desktop, en los tests de host de Android (`testAndroidHostTest`: en la JVM, sin Robolectric, así que no ejercitan el `Looper` ni el `Dispatchers.Main` de Android), en `js` y `wasmJs` (navegador) y en iOS. |
-| Publicación | GitHub Packages (`https://maven.pkg.github.com/gucodero/kore`), con un tag `vX.Y.Z` en `main`. El workflow rechaza, antes de compilar, los tags con otra forma y los que apuntan a un commit fuera de `main`. Va en dos pasos: `build publishToMavenLocal` compila, prueba y arma las publicaciones, y solo si todo pasó `publish` sube. Las tareas de subida se niegan a correr sin credenciales, con una `kore.version` que no sea `X.Y.Z` o con `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub Actions, de `GITHUB_ACTOR` / `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.*`. |
-| Coordenadas | `com.gucodero.kore:<artefacto>:<versión>`; paquete raíz `com.gucodero.kore`. |
-| Paquetes de `kore` | Son parte de la API que nombrará `KoreNames.kt`. En `com.gucodero.kore`: `KoreViewModel`, las anotaciones (`@KoreModel`, `@Action`, `@Kore`, `@KoreModule`, `@KoreManifest`), los marcadores `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, `UncaughtIntentErrors`, `AppSignal` y `onSignal`, `ResourceState` con sus funciones, `PendingWork` y `PendingWorkOwner`, `DispatcherProvider`, `PlatformDispatchers` y `KoreDispatchers`. En `com.gucodero.kore.handler`: las interfaces `*Handler` con sus fábricas (`uiStateHandler`, `uiIntentHandler`, `uiEffectHandler`, `uiSubstateHandler`, `loaderHandler`), las extensiones de `UiSubstateHandler` y `LoaderHandler`, y `SingleJobHandler` / `singleJobHandler`. No hay más paquetes en `kore`; `kore-compose` usa `com.gucodero.kore.compose`. |
+| Publicación | GitHub Packages (`https://maven.pkg.github.com/keltam-labs/kore`), con un tag `vX.Y.Z` en `main`. El workflow rechaza, antes de compilar, los tags con otra forma y los que apuntan a un commit fuera de `main`. Va en dos pasos: `build publishToMavenLocal` compila, prueba y arma las publicaciones, y solo si todo pasó `publish` sube. Las tareas de subida se niegan a correr sin credenciales, con una `kore.version` que no sea `X.Y.Z` o con `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub Actions, de `GITHUB_ACTOR` / `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.*`. |
+| Coordenadas | `com.keltam.kore:<artefacto>:<versión>`; paquete raíz `com.keltam.kore`. |
+| Paquetes de `kore` | Son parte de la API que nombrará `KoreNames.kt`. En `com.keltam.kore`: `KoreViewModel`, las anotaciones (`@KoreModel`, `@Action`, `@Kore`, `@KoreModule`, `@KoreManifest`), los marcadores `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, `UncaughtIntentErrors`, `AppSignal` y `onSignal`, `ResourceState` con sus funciones, `PendingWork` y `PendingWorkOwner`, `DispatcherProvider`, `PlatformDispatchers` y `KoreDispatchers`. En `com.keltam.kore.handler`: las interfaces `*Handler` con sus fábricas (`uiStateHandler`, `uiIntentHandler`, `uiEffectHandler`, `uiSubstateHandler`, `loaderHandler`), las extensiones de `UiSubstateHandler` y `LoaderHandler`, y `SingleJobHandler` / `singleJobHandler`. No hay más paquetes en `kore`; `kore-compose` usa `com.keltam.kore.compose`. |
 | Licencia | Comercial propietaria ([`LICENSE`](../LICENSE)). |
 
 ### Conceptos
@@ -76,7 +76,7 @@ lectura) y los efectos con `collectUiEffects`. En Compose, dentro de `Stateful<V
 ## Artefactos
 
 ```
-gucodero/kore
+keltam-labs/kore
 ├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet
 ├── kore/            KMP: anotaciones + runtime MVI (sin Compose)
 ├── kore-test/       KMP: soporte de tests (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)
@@ -89,7 +89,7 @@ gucodero/kore
 
 | Artefacto | Contenido | Depende de |
 |---|---|---|
-| `kore` | Las anotaciones; `KoreViewModel`; los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.gucodero.kore.handler`; el resto, en la raíz | `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api` (el código generado usará las de Koin en el módulo de quien usa Kore). En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
+| `kore` | Las anotaciones; `KoreViewModel`; los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.keltam.kore.handler`; el resto, en la raíz | `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api` (el código generado usará las de Koin en el módulo de quien usa Kore). En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
 | `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` | `kore`, `kotlinx-coroutines-test` (las dos `api`) |
 | `kore-compose` | `Stateful`, sus interactores (el loader, `isLoading()`, entre ellos), `OnInit`, los componentes de cada substate, `GlobalUiSubstate` / `GlobalUiSubstateStore` y `ScreenPreview` | `kore`, `runtime` y `ui` de Compose Multiplatform y `koin-compose-viewmodel`, como `api` (la API pública usa sus tipos, y `Stateful<VM>` es `inline` y llama a `koinViewModel()`); `foundation` y `material3`, como `implementation`. En `desktopTest`, `ui-test` |
 | `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
@@ -111,10 +111,10 @@ La configuración real está en la app de ejemplo: los `build.gradle.kts` de
 kore = "0.1.1"
 
 [libraries]
-kore = { module = "com.gucodero.kore:kore", version.ref = "kore" }
-kore-compose = { module = "com.gucodero.kore:kore-compose", version.ref = "kore" }
-kore-compiler = { module = "com.gucodero.kore:kore-compiler", version.ref = "kore" }
-kore-test = { module = "com.gucodero.kore:kore-test", version.ref = "kore" }
+kore = { module = "com.keltam.kore:kore", version.ref = "kore" }
+kore-compose = { module = "com.keltam.kore:kore-compose", version.ref = "kore" }
+kore-compiler = { module = "com.keltam.kore:kore-compiler", version.ref = "kore" }
+kore-test = { module = "com.keltam.kore:kore-test", version.ref = "kore" }
 ```
 
 La configuración de un módulo multiplataforma está en «El procesador» del README, y el recorrido de una pantalla, en

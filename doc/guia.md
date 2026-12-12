@@ -5,7 +5,7 @@ registro en Koin, las capas y las fuentes remotas HTTP. La configuración de Gra
 [«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
-El [tutorial interactivo de Kore](https://gucodero.github.io/kore/tutorial/) construye una app de tareas en 13 pasos.
+El [tutorial interactivo de Kore](https://docs.keltam.com/kore/tutorial/) construye una app de tareas en 13 pasos.
 
 ## 1. El contrato
 
@@ -191,8 +191,8 @@ fun App() {
 ```
 
 Los grafos comparten Shell, transiciones, hosts y guards. Consulta la
-[guía de Navegación](https://gucodero.github.io/kore/guias/navegacion/) para montar el host
-y [Navegación avanzada](https://gucodero.github.io/kore/guias/navegacion-avanzada/) para
+[guía de Navegación](https://docs.keltam.com/kore/guias/navegacion/) para montar el host
+y [Navegación avanzada](https://docs.keltam.com/kore/guias/navegacion-avanzada/) para
 configurar el grafo.
 
 ### Deep links y herramientas de desarrollo
@@ -213,7 +213,7 @@ usa herramientas del driver con una política de permisos.
 
 ## 4. El registro en Koin
 
-El plugin de Kore configura el procesador. Aplica `com.gucodero.kore` en los módulos que aporten ViewModels,
+El plugin de Kore configura el procesador. Aplica `com.keltam.kore` en los módulos que aporten ViewModels,
 casos de uso, repositorios, fuentes de datos o definiciones sin capa. En la app, usa `kore { app() }`.
 El plugin escribe las dos sobrecargas de `startKore` en `KoreStart.kt` y KSP genera `koreModules` al compilar.
 Puedes importar `startKore` desde la sincronización en multiplataforma y Android. En JVM, esto depende de que el
@@ -261,7 +261,7 @@ e inicia el puente en las variantes depurables habilitadas. Consulta la
 
 ### Proyectos multimódulo
 
-1. Aplica `id("com.gucodero.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
+1. Aplica `id("com.keltam.kore")` en cada feature, en los módulos compartidos que tengan registros y en la app.
    Declara sus dependencias Gradle como de costumbre. El plugin usa la ruta Gradle como id del módulo.
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
 3. Para las fuentes remotas HTTP, configura un cliente en el módulo de red. [Clientes HTTP](#6-clientes-http).
@@ -293,8 +293,8 @@ entre capas queda para una etapa de la [hoja de ruta](hoja-de-ruta.md).
 petición. Aquí limpia el texto y delega el alta en el repositorio.
 
 ```kotlin
-import com.gucodero.kore.output.Output
-import com.gucodero.kore.output.map
+import com.keltam.kore.output.Output
+import com.keltam.kore.output.map
 
 @UseCase
 class AddNoteUC(private val repository: NotesRepository) {
@@ -360,7 +360,7 @@ data class NoteDto(val id: Int, val text: String)
 fun NoteDto.toNote(): Note = Note(id, text)
 ```
 
-El repositorio usa `mapFailure` de `com.gucodero.kore.output` para traducir el
+El repositorio usa `mapFailure` de `com.keltam.kore.output` para traducir el
 `NetworkError` a `NotesError` y conservar el dato cuando la operación tiene éxito.
 Kore genera la implementación y registra una fábrica de la interfaz. Con
 `@RemoteDS(client = "notes")`, la app carga un módulo que declara
@@ -400,7 +400,7 @@ de clase declara `@Concurrent`, el procesador emite un error. Consulta
 pública o `internal`, sin sobrecargas en su paquete, sin extensión, sin genéricos y sin `suspend`. Una función se
 registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no nulo y distinto de `Unit` y `Nothing`.
 En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
-anotación de registro. Todas estas anotaciones vienen en `com.gucodero.kore`.
+anotación de registro. Todas estas anotaciones vienen en `com.keltam.kore`.
 
 ## 6. Clientes HTTP
 
@@ -410,7 +410,7 @@ Activa `kore { networking() }` en el módulo de red y en cada módulo que declar
 `ktor-serialization-kotlinx-json`, todos con la misma versión de Ktor.
 
 ```kotlin
-import com.gucodero.kore.networking.HttpClientInstance
+import com.keltam.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -457,4 +457,4 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 
 Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Testear un ViewModel](testear.md).
 La demo prueba la app entera con Compose, Koin y el motor simulado en
-[`AppTest`](../samples/desktop/app/src/test/kotlin/com/gucodero/kore/sample/app/AppTest.kt).
+[`AppTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppTest.kt).

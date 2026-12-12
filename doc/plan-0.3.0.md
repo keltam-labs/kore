@@ -8,10 +8,10 @@ Al terminar esta etapa, una feature no declara nada y la app solo se marca como 
 
 ```kotlin
 // feature/notes/build.gradle.kts
-plugins { id("com.gucodero.kore") }
+plugins { id("com.keltam.kore") }
 
 // app/build.gradle.kts
-plugins { id("com.gucodero.kore") }
+plugins { id("com.keltam.kore") }
 kore { app() }
 
 // Main.kt
@@ -34,7 +34,7 @@ startKoin { modules(koreModules) }   // generado: la app y todas sus features
 
 La hoja de ruta pedía confirmar antes que `Resolver.getDeclarationsFromPackage` (experimental en KSP) ve lo que otro
 módulo generó en un paquete fijo. Con una rama descartable, la feature generó una clase anotada en
-`com.gucodero.kore.generated` y el procesador de la app la buscó en ese paquete:
+`com.keltam.kore.generated` y el procesador de la app la buscó en ese paquete:
 
 | Caso | Dónde corre KSP en la app | Resultado |
 |---|---|---|
@@ -51,7 +51,7 @@ cada módulo suma a su registro los módulos que encuentra, y la app recibe los 
 ### La pista de cada módulo
 
 Cada módulo Gradle con declaraciones de Kore, punto de entrada, `kore.moduleId` o `kore.app=true` genera, en
-`com.gucodero.kore.generated`, un `object` público con su módulo de Koin y una anotación con lo que la app necesita
+`com.keltam.kore.generated`, un `object` público con su módulo de Koin y una anotación con lo que la app necesita
 saber de él:
 
 ```kotlin
@@ -119,7 +119,7 @@ public object KoreModule__cfeature_cnotes {
 
 ### El plugin de Gradle
 
-- **Un módulo nuevo, `kore-gradle-plugin`** (`java-gradle-plugin`), con el id `com.gucodero.kore` y la misma versión
+- **Un módulo nuevo, `kore-gradle-plugin`** (`java-gradle-plugin`), con el id `com.keltam.kore` y la misma versión
   que Kore. Se publica en GitHub Packages con su marcador de plugin; el proyecto agrega ese repositorio en
   `pluginManagement`, con credenciales, como hoy en `dependencyResolutionManagement`.
 - **Lo que hace al aplicarse:**

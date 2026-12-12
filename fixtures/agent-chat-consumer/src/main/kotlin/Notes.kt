@@ -4,14 +4,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.Description
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreScreen
-import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.Action
+import com.keltam.kore.Description
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreScreen
+import com.keltam.kore.KoreViewModel
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

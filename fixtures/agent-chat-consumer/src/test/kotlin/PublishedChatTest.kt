@@ -4,27 +4,27 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
-import com.gucodero.kore.agent.KoreAgentToolStatus
-import com.gucodero.kore.agent.LlmBlock
-import com.gucodero.kore.agent.LlmClient
-import com.gucodero.kore.agent.LlmRequest
-import com.gucodero.kore.agent.LlmResponse
-import com.gucodero.kore.agent.LlmStopReason
-import com.gucodero.kore.agent.ui.AgentChatConfig
-import com.gucodero.kore.agent.ui.AgentChatItem
-import com.gucodero.kore.agent.ui.AgentChatOwner
-import com.gucodero.kore.agent.ui.AgentChatUiState
-import com.gucodero.kore.agent.ui.AgentChatVoiceState
-import com.gucodero.kore.agent.ui.AgentChatUiIntent
-import com.gucodero.kore.agent.ui.AgentChatViewModel
-import com.gucodero.kore.agent.ui.agentChatViewModel
-import com.gucodero.kore.agent.ui.rememberAgentChatOwner
-import com.gucodero.kore.driver.KoreDriver
-import com.gucodero.kore.navigation.KoreNavHost
-import com.gucodero.kore.navigation.KoreNavigationResult
-import com.gucodero.kore.speech.FakeSpeechRecognizer
-import com.gucodero.kore.speech.SpeechEvent
-import com.gucodero.kore.speech.SpeechRecognizer
+import com.keltam.kore.agent.KoreAgentToolStatus
+import com.keltam.kore.agent.LlmBlock
+import com.keltam.kore.agent.LlmClient
+import com.keltam.kore.agent.LlmRequest
+import com.keltam.kore.agent.LlmResponse
+import com.keltam.kore.agent.LlmStopReason
+import com.keltam.kore.agent.ui.AgentChatConfig
+import com.keltam.kore.agent.ui.AgentChatItem
+import com.keltam.kore.agent.ui.AgentChatOwner
+import com.keltam.kore.agent.ui.AgentChatUiState
+import com.keltam.kore.agent.ui.AgentChatVoiceState
+import com.keltam.kore.agent.ui.AgentChatUiIntent
+import com.keltam.kore.agent.ui.AgentChatViewModel
+import com.keltam.kore.agent.ui.agentChatViewModel
+import com.keltam.kore.agent.ui.rememberAgentChatOwner
+import com.keltam.kore.driver.KoreDriver
+import com.keltam.kore.navigation.KoreNavHost
+import com.keltam.kore.navigation.KoreNavigationResult
+import com.keltam.kore.speech.FakeSpeechRecognizer
+import com.keltam.kore.speech.SpeechEvent
+import com.keltam.kore.speech.SpeechRecognizer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,11 +125,11 @@ class PublishedChatTest {
                 mapOf("add-note" to JsonPrimitive("Añade una nota"), "clear-notes" to JsonPrimitive("Limpia las notas")),
                 intents,
             )
-            val navigate = driver.call("kore_navigate", """{"type":"com.gucodero.kore.agent.ui.AgentChatViewModel","json":{}}""")
+            val navigate = driver.call("kore_navigate", """{"type":"com.keltam.kore.agent.ui.AgentChatViewModel","json":{}}""")
             assertEquals("unknown_route", errorCode(navigate.jsonObject))
             val dispatch = driver.call("kore_dispatch", buildJsonObject {
                 put("screen", screenId)
-                put("type", "com.gucodero.kore.agent.ui.AgentChatUiIntent.Send")
+                put("type", "com.keltam.kore.agent.ui.AgentChatUiIntent.Send")
                 put("json", JsonObject(emptyMap()))
             })
             assertEquals("unknown_intent", errorCode(dispatch.jsonObject))

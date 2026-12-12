@@ -17,7 +17,7 @@ kotlin {
     jvmToolchain(17)
 
     android {
-        namespace = "com.gucodero.kore.fixtures.app"
+        namespace = "com.keltam.kore.fixtures.app"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

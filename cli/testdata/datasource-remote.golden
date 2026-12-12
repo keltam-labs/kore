@@ -3,7 +3,7 @@ Modificados: 0
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/PerfilRemoteDS.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
-import com.gucodero.kore.RemoteDS
+import com.keltam.kore.RemoteDS
 
 // kore:test datasource
 @RemoteDS
