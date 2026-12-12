@@ -544,4 +544,4 @@ ya subió. Hay dos salidas:
 ## Licencia comercial
 
 Kore es software propietario. Su uso requiere una suscripción comercial que incluye actualizaciones y soporte.
-Consulta la [licencia](LICENSE). Contacto `{{CONTACTO}}`.
+Consulta la [licencia](LICENSE). Contacto hello@keltam.com.
