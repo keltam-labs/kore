@@ -12,7 +12,7 @@ test('los índices para agentes incluyen todas las páginas publicadas', async (
 		readFile(new URL('llms-full.txt', dist), 'utf8'),
 		readdir(dist, { recursive: true, withFileTypes: true }),
 	]);
-	const origin = 'https://gucodero.github.io/kore/';
+	const origin = 'https://docs.keltam.com/kore/';
 	const pages = files.filter((file) => file.isFile() && file.name === 'index.html');
 	assert.ok(pages.length > 1);
 	assert.equal(files.filter((file) => file.isFile() && file.name === 'index.md').length, pages.length);
@@ -52,15 +52,15 @@ test('los índices para agentes incluyen todas las páginas publicadas', async (
 		assert.doesNotMatch(output, /\/guias\/migracion-0-9\//);
 	}
 	assert.match(full, /Licencia comercial de Kore/);
-	assert.doesNotMatch(full, /viewModel\.initialize\(\)|@KoreModuleHint|https:\/\/github\.com\/gucodero\/kore\//);
+	assert.doesNotMatch(full, /viewModel\.initialize\(\)|@KoreModuleHint|https:\/\/github\.com\/keltam-labs\/kore\//);
 	assert.ok(index.includes('](' + origin + 'muestra/): '));
 });
 
 test('llms-full conserva código, filas y enlaces de la documentación', async () => {
 	const full = await readFile(new URL('../dist/llms-full.txt', import.meta.url), 'utf8');
 	assert.ok(full.includes([
-		'import com.gucodero.kore.gradle.KoreLayer',
-		'import com.gucodero.kore.gradle.KoreModuleCheck',
+		'import com.keltam.kore.gradle.KoreLayer',
+		'import com.keltam.kore.gradle.KoreModuleCheck',
 		'',
 		'kore {',
 		'    layer(KoreLayer.Ui)',
@@ -72,11 +72,11 @@ test('llms-full conserva código, filas y enlaces de la documentación', async (
 		'| Editar el título de una nota | Paquete de `notes` | Usa los mismos modelos y contratos de notas. |',
 	].join('\n')));
 	assert.ok(full.includes(
-		'[credenciales de GitHub Packages](https://gucodero.github.io/kore/tutorial/01-instalacion/#credenciales-de-github-packages)',
+		'[credenciales de GitHub Packages](https://docs.keltam.com/kore/tutorial/01-instalacion/#credenciales-de-github-packages)',
 	));
 	assert.doesNotMatch(full, /Edita esta página|Ventana de terminal/);
-	const cli = full.split('URL: https://gucodero.github.io/kore/referencia/cli/\n\n')[1].split('\n\n---\n\n')[0];
-	assert.doesNotMatch(cli, /\]\(https:\/\/gucodero\.github\.io\/kore\/referencia\/(?:anotaciones|errores)\/\)/);
+	const cli = full.split('URL: https://docs.keltam.com/kore/referencia/cli/\n\n')[1].split('\n\n---\n\n')[0];
+	assert.doesNotMatch(cli, /\]\(https:\/\/docs\.keltam\.com\/kore\/referencia\/(?:anotaciones|errores)\/\)/);
 });
 
 test('Historial web documenta la URL inicial y cómo abrir enlaces externos', async () => {

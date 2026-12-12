@@ -22,11 +22,11 @@
 			"anchor": "kore-cf90b99fd723"
 		},
 		{
-			"message": "[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.gucodero.kore) o declara @KoreModule",
+			"message": "[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.keltam.kore) o declara @KoreModule",
 			"correction": "Aplicar el plugin o pasar el id a KSP.",
 			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"anchor": "kore-13557d318bef"
+			"anchor": "kore-1e76e57b4aee"
 		},
 		{
 			"message": "[Kore] kore.moduleId no puede estar vacío",

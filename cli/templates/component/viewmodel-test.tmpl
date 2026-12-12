@@ -1,10 +1,10 @@
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class)
 
 package {{.Package}}
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
 {{if .Example}}import {{.FeaturePackage}}.domain.usecase.AddNoteUC
 import {{.FeaturePackage}}.fixture.FakeNotesRepository
 {{end}}import kotlin.test.Test

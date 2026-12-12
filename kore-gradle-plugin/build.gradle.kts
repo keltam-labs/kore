@@ -38,8 +38,8 @@ dependencies {
 gradlePlugin {
     plugins {
         register("kore") {
-            id = "com.gucodero.kore"
-            implementationClass = "com.gucodero.kore.gradle.KorePlugin"
+            id = "com.keltam.kore"
+            implementationClass = "com.keltam.kore.gradle.KorePlugin"
             displayName = "Kore"
             description = project.description
         }
@@ -62,16 +62,16 @@ val stageTestPlugin by tasks.registering(Sync::class) {
     // Valores locales: el configuration cache no admite que los closures de rename capturen el script.
     val version = koreVersion
     val artifactPom = "$pluginArtifact.pom"
-    val marker = "com.gucodero.kore.gradle.plugin"
+    val marker = "com.keltam.kore.gradle.plugin"
     val markerPom = "$marker-$version.pom"
     into(testPluginRepository)
-    into("com/gucodero/kore/${project.name}/$version") {
+    into("com/keltam/kore/${project.name}/$version") {
         from(tasks.jar.flatMap { it.archiveFile })
         from(tasks.named("generatePomFileForPluginMavenPublication")) {
             rename { artifactPom }
         }
     }
-    into("com/gucodero/kore/$marker/$version") {
+    into("com/keltam/kore/$marker/$version") {
         from(tasks.named("generatePomFileForKorePluginMarkerMavenPublication")) {
             rename { markerPom }
         }

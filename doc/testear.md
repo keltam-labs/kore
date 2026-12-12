@@ -14,11 +14,11 @@ kotlin {
     sourceSets {
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("com.gucodero.kore:kore-test:<versión>")
+            implementation("com.keltam.kore:kore-test:<versión>")
         }
         // El test conecta el despacho de intents con bindKoreIntents, que pide este opt-in.
         matching { it.name.endsWith("Test") }.configureEach {
-            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+            languageSettings.optIn("com.keltam.kore.KoreInternalApi")
         }
     }
 }
@@ -151,4 +151,4 @@ Usa `fakeHttpClient` para responder sin red. Si la fuente pide
 `@RemoteDS(client = "status")`, registra el cliente de prueba en Koin con
 `single(named("status")) { client }` o pásalo al proveedor con ese nombre.
 El fixture usa este segundo camino con `@HttpClientInstance("status")`.
-[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/gucodero/kore/fixtures/app/WiringTest.kt#L110).
+[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/keltam/kore/fixtures/app/WiringTest.kt#L110).

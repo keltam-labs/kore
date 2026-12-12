@@ -14,17 +14,17 @@ plugins {
 allprojects {
     configurations.configureEach {
         resolutionStrategy.dependencySubstitution {
-            substitute(module("com.gucodero.kore:kore")).using(project(":kore"))
-            substitute(module("com.gucodero.kore:kore-annotations")).using(project(":kore-annotations"))
-            substitute(module("com.gucodero.kore:kore-output")).using(project(":kore-output"))
-            substitute(module("com.gucodero.kore:kore-sync")).using(project(":kore-sync"))
-            substitute(module("com.gucodero.kore:kore-compose")).using(project(":kore-compose"))
-            substitute(module("com.gucodero.kore:kore-navigation")).using(project(":kore-navigation"))
-            substitute(module("com.gucodero.kore:kore-driver")).using(project(":kore-driver"))
-            substitute(module("com.gucodero.kore:kore-mcp")).using(project(":kore-mcp"))
-            substitute(module("com.gucodero.kore:kore-networking")).using(project(":kore-networking"))
-            substitute(module("com.gucodero.kore:kore-compiler")).using(project(":kore-compiler"))
-            substitute(module("com.gucodero.kore:kore-test")).using(project(":kore-test"))
+            substitute(module("com.keltam.kore:kore")).using(project(":kore"))
+            substitute(module("com.keltam.kore:kore-annotations")).using(project(":kore-annotations"))
+            substitute(module("com.keltam.kore:kore-output")).using(project(":kore-output"))
+            substitute(module("com.keltam.kore:kore-sync")).using(project(":kore-sync"))
+            substitute(module("com.keltam.kore:kore-compose")).using(project(":kore-compose"))
+            substitute(module("com.keltam.kore:kore-navigation")).using(project(":kore-navigation"))
+            substitute(module("com.keltam.kore:kore-driver")).using(project(":kore-driver"))
+            substitute(module("com.keltam.kore:kore-mcp")).using(project(":kore-mcp"))
+            substitute(module("com.keltam.kore:kore-networking")).using(project(":kore-networking"))
+            substitute(module("com.keltam.kore:kore-compiler")).using(project(":kore-compiler"))
+            substitute(module("com.keltam.kore:kore-test")).using(project(":kore-test"))
         }
     }
 }

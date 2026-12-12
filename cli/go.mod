@@ -1,4 +1,4 @@
-module github.com/gucodero/kore/cli
+module github.com/keltam-labs/kore/cli
 
 go 1.26
 

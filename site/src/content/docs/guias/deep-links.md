@@ -107,7 +107,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -179,7 +179,7 @@ En el `Info.plist` del target agrega estas claves dentro del diccionario raíz.
 En `MainViewController.kt` de `iosMain`, exporta una función para Swift.
 
 ```kotlin
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 
 fun openDeepLink(url: String) = KoreDeepLinks.open(url)
 ```
@@ -221,7 +221,7 @@ usar `./gradlew :apps:main:run --args='notas://notes/notes'`.
 ```kotlin
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.gucodero.kore.navigation.KoreDeepLinks
+import com.keltam.kore.navigation.KoreDeepLinks
 import java.net.URI
 
 fun main(args: Array<String>) {
@@ -244,7 +244,7 @@ montar el host una vez y dejarle la lectura de la URL.
 ```kotlin
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import com.gucodero.kore.navigation.KoreNavHost
+import com.keltam.kore.navigation.KoreNavHost
 import kotlinx.browser.document
 
 @OptIn(ExperimentalComposeUiApi::class)

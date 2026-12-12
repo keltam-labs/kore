@@ -39,7 +39,7 @@ fun NoteDetailScreen(viewModel: NoteDetailViewModel) = Stateful(handlerFactory =
 
 `Main` y `Screen` son los valores por defecto. `Dialog` y `BottomSheet` abren destinos superpuestos
 con su propia entrada en la pila. Dentro de `NoteDetailViewModel`, lee el argumento del destino con
-`route<R>()`, de `com.gucodero.kore.navigation`.
+`route<R>()`, de `com.keltam.kore.navigation`.
 
 ```kotlin
 val noteId = route<NoteDetailRoute>().id

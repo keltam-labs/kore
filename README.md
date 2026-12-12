@@ -7,7 +7,7 @@
 
 # Kore
 
-**Guía interactiva con un tutorial paso a paso** · <https://gucodero.github.io/kore/>
+**Guía interactiva con un tutorial paso a paso** · <https://docs.keltam.com/kore/>
 
 Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), con generación de registros para
 dominio y datos. Consulta la [hoja de ruta](doc/hoja-de-ruta.md).
@@ -18,7 +18,7 @@ los ViewModels, los casos de uso, los repositorios, las fuentes de datos y las d
 sin capa.
 
 Kore conecta rutas tipadas con pantallas y permite navegar desde las acciones del ViewModel.
-Consulta la [guía de Navegación](https://gucodero.github.io/kore/guias/navegacion/).
+Consulta la [guía de Navegación](https://docs.keltam.com/kore/guias/navegacion/).
 
 ## Estado
 
@@ -40,42 +40,42 @@ La documentación:
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.gucodero.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
-| `com.gucodero.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
-| `com.gucodero.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
-| `com.gucodero.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
-| `com.gucodero.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Incluye `fakeHttpClient` para pruebas HTTP sin red. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
-| `com.gucodero.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
-| `com.gucodero.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
-| `com.gucodero.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
-| `com.gucodero.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
-| `com.gucodero.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
-| `com.gucodero.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
-| `com.gucodero.kore:kore-agent-ui` | Con tests | ViewModel y componentes del chat en burbuja, panel o embebido, con confirmación por herramienta, dictado y modo voz. Es opcional |
-| `com.gucodero.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
-| `com.gucodero.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
-| `com.gucodero.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
-| `com.gucodero.kore:kore-gradle-plugin` | Con tests | El plugin `com.gucodero.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
+| `com.keltam.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
+| `com.keltam.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.keltam.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
+| `com.keltam.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
+| `com.keltam.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Incluye `fakeHttpClient` para pruebas HTTP sin red. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
+| `com.keltam.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
+| `com.keltam.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
+| `com.keltam.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
+| `com.keltam.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
+| `com.keltam.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
+| `com.keltam.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
+| `com.keltam.kore:kore-agent-ui` | Con tests | ViewModel y componentes del chat en burbuja, panel o embebido, con confirmación por herramienta, dictado y modo voz. Es opcional |
+| `com.keltam.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
+| `com.keltam.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
+| `com.keltam.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
+| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
 
 ## CLI
 
-Con la suscripción tienes acceso de lectura al repositorio privado `gucodero/kore`, necesario
+Con la suscripción tienes acceso de lectura al repositorio privado `keltam-labs/kore`, necesario
 también para descargar los binarios de la CLI desde Releases. Para instalar con Go 1.26 o posterior,
 marca primero el módulo como privado.
 
 ```sh
-go env -w GOPRIVATE=github.com/gucodero/kore
+go env -w GOPRIVATE=github.com/keltam-labs/kore
 ```
 
-Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/gucodero/kore`
-separado por comas. Puedes usar `github.com/gucodero/*` si también consumes otros módulos privados
-de la misma cuenta.
+Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/keltam-labs/kore`
+separado por comas. Puedes usar `github.com/keltam-labs/*` si también consumes otros módulos privados
+de la misma organización.
 
 Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTPS de GitHub a SSH,
 o agrega un token con acceso de lectura a `~/.netrc`.
 
 ```sh
-go install github.com/gucodero/kore/cli/cmd/kore@v0.1.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.1.0
 kore init Notas --package com.ejemplo.notas
 ```
 
@@ -83,7 +83,7 @@ kore init Notas --package com.ejemplo.notas
 la salida en CI. `kore mcp` sirve el spec y el índice a un cliente MCP y se conecta a la app
 depurable si habilitas el puente.
 
-Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cli/).
+Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/).
 
 ## Requisitos
 
@@ -100,7 +100,7 @@ Consulta la [referencia de la CLI](https://gucodero.github.io/kore/referencia/cl
 
 ## Usarlo
 
-La suscripción comercial incluye acceso de lectura al repositorio privado `gucodero/kore`.
+La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
 Para descargar el plugin y los artefactos Maven, usa un *personal access token (classic)* con
 `read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
 para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
@@ -108,32 +108,32 @@ para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 En local, guarda las credenciales en `~/.gradle/gradle.properties`.
 
 ```properties
-gucodero.gpr.user=<tu usuario de GitHub>
-gucodero.gpr.token=<token con read:packages>
+keltam.gpr.user=<tu usuario de GitHub>
+keltam.gpr.token=<token con read:packages>
 ```
 
 ```kotlin
 // settings.gradle.kts
 pluginManagement {
     repositories {
-        maven("https://maven.pkg.github.com/gucodero/kore") {
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
-            content { includeGroup("com.gucodero.kore") } // el marcador y el plugin
+            content { includeGroup("com.keltam.kore") } // el marcador y el plugin
         }
         google()
         mavenCentral()
         gradlePluginPortal()
     }
     plugins {
-        id("com.gucodero.kore") version "0.1.0"
+        id("com.keltam.kore") version "0.1.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
@@ -142,17 +142,17 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://maven.pkg.github.com/gucodero/kore") {
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
-            content { includeGroup("com.gucodero.kore") }
+            content { includeGroup("com.keltam.kore") }
         }
     }
 }
@@ -186,7 +186,7 @@ multiplataforma, aplica `org.jetbrains.kotlin.multiplatform` y configura sus tar
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.5.0"
     id("com.google.devtools.ksp") apply false
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
 kore {
@@ -244,7 +244,7 @@ que devuelven `Flow` o un subtipo. Las anotaciones `@Concurrent`, `@QueueKey` y 
 [Reglas de los repositorios en cola](doc/procesador.md#las-colas-de-los-repositorios).
 
 ```kotlin
-import com.gucodero.kore.output.Output
+import com.keltam.kore.output.Output
 
 sealed interface NotesError {
     data object NotesUnavailable : NotesError
@@ -257,15 +257,15 @@ interface NotesRepository {
 
 ### ViewModel del chat del agente
 
-Agrega `com.gucodero.kore:kore-agent-ui` a la app y registra tu `LlmClient` en Koin. Con
+Agrega `com.keltam.kore:kore-agent-ui` a la app y registra tu `LlmClient` en Koin. Con
 `kore { app() }`, Kore descubre el módulo del chat al compilar y `startKore { … }` lo carga
 junto con los módulos de la app. Puedes registrar también un `AgentChatConfig`.
 
 Si la app controla su propio arranque de Koin, importa
-`com.gucodero.kore.agent.ui.koinModule` y carga `modules(AgentChatKore().koinModule)`
+`com.keltam.kore.agent.ui.koinModule` y carga `modules(AgentChatKore().koinModule)`
 en su bloque `startKoin`. Si ese bloque carga también `koreModules` para conservar
 los registros generados de la app, agrega
-`kore { exclude("com.gucodero.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
+`kore { exclude("com.keltam.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
 
 En una composición que permanezca montada junto a `KoreNavHost`, llama a
 `rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner)`.
@@ -273,7 +273,7 @@ El chat conserva su sesión en memoria al cambiar de destino y al recrear la com
 con el mismo `LocalViewModelStoreOwner`, como al rotar la Activity en Android. Al
 limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno activo.
 Al recrear el proceso se restaura el estado guardado disponible y comienza una sesión nueva.
-Ambas funciones están en `com.gucodero.kore.agent.ui`.
+Ambas funciones están en `com.keltam.kore.agent.ui`.
 
 ### Voz en el chat
 
@@ -308,9 +308,9 @@ si se deniega.
 
 ### Configuración manual
 
-Aplica KSP y declara `com.gucodero.kore:kore` en `implementation` (JVM) o `commonMain` (multiplataforma).
-Agrega `com.gucodero.kore:kore-compiler` de la misma versión a `ksp` o `kspCommonMainMetadata`, respectivamente.
-En los módulos con repositorios, agrega también `com.gucodero.kore:kore-sync` de la misma versión
+Aplica KSP y declara `com.keltam.kore:kore` en `implementation` (JVM) o `commonMain` (multiplataforma).
+Agrega `com.keltam.kore:kore-compiler` de la misma versión a `ksp` o `kspCommonMainMetadata`, respectivamente.
+En los módulos con repositorios, agrega también `com.keltam.kore:kore-sync` de la misma versión
 a `implementation` (JVM) o a las dependencias de `commonMain` (multiplataforma).
 En multiplataforma agrega `build/generated/ksp/metadata/commonMain/kotlin` a las fuentes de `commonMain` y haz
 que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainKotlinMetadata`. Los
@@ -340,7 +340,7 @@ Lo que conviene saber del runtime:
   `UiSubstate`. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y el descarte llega a
   `UncaughtIntentErrors`.
 
-Para probar los ViewModels está `com.gucodero.kore:kore-test`. `runKoreTest { }` instala en
+Para probar los ViewModels está `com.keltam.kore:kore-test`. `runKoreTest { }` instala en
 `KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace
 falta `Dispatchers.setMain`. El test conecta el despacho con `bindKoreIntents` y la función que genera Kore para
 cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse. Kore avisa una vez en
@@ -419,7 +419,7 @@ y una prueba con `fakeHttpClient`. Consulta la [guía de clientes HTTP](doc/guia
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de Karma.
 Kotlinx-io, que llega con Ktor, deja un `import.meta` que el navegador rechaza en el bundle de los tests.
-Aplica el [ajuste de la guía de pruebas](https://gucodero.github.io/kore/guias/pruebas/#karma-y-ktor-en-web).
+Aplica el [ajuste de la guía de pruebas](https://docs.keltam.com/kore/guias/pruebas/#karma-y-ktor-en-web).
 
 ### Voz en Web
 
@@ -428,7 +428,7 @@ cuando el reconocimiento de voz no está disponible.
 
 ### Dictado local con Whisper
 
-Agrega `com.gucodero.kore:kore-speech-whisper` en los source sets Android, iOS o Desktop.
+Agrega `com.keltam.kore:kore-speech-whisper` en los source sets Android, iOS o Desktop.
 Crea un reconocedor en el punto de entrada de cada plataforma e inyéctalo como `SpeechRecognizer`
 en tu código compartido. Usa `KoreSpeechWhisper.recognizer(config)` en iOS y Desktop y
 `KoreSpeechWhisper.recognizer(context, config)` en Android.
@@ -491,7 +491,7 @@ El [CI](.github/workflows/ci.yml) ejecuta `build` en Linux y sin iOS en cada PR,
 marcador del plugin. Cada módulo publicado necesita su propia descripción en `build.gradle.kts`.
 El job `build-macos` corre solo por ejecución manual e incluye iOS. El release también prueba iOS.
 El [workflow del sitio](.github/workflows/pages.yml) publica la guía desde `main` en el repositorio
-público `gucodero/gucodero.github.io`, bajo `kore/`.
+público `keltam-labs/docs`, bajo `kore/`.
 
 Si un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
 *Summary* del run; el release hace lo mismo.
@@ -529,7 +529,7 @@ tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.
 
 `./gradlew publish` (las tareas `PublishToMavenRepository`) se niega a subir nada si faltan las credenciales, si
 `kore.version` no tiene la forma `X.Y.Z` o si `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub
-Actions, de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `gucodero.gpr.user` y `gucodero.gpr.token` en
+Actions, de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.user` y `keltam.gpr.token` en
 `~/.gradle/gradle.properties`. `build` y `publishToMavenLocal` no pasan por esas tareas y siguen sin pedir nada.
 
 El release compila y prueba todo antes de subir el primer artefacto, pero la subida no es atómica: si falla a

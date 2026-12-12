@@ -45,7 +45,7 @@ dependencyResolutionManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         google()
         mavenCentral()
@@ -83,7 +83,7 @@ android {
     }
 }
 dependencies {
-    implementation("com.gucodero.kore:$artifact:$version")
+    implementation("com.keltam.kore:$artifact:$version")
 }
 GRADLE
 }
@@ -102,35 +102,35 @@ kotlin { jvmToolchain($java_version) }
 application { mainClass.set("MainKt") }
 
 dependencies {
-    implementation("com.gucodero.kore:$artifact:$version")
+    implementation("com.keltam.kore:$artifact:$version")
 }
 GRADLE
 }
 
 android_consumer android-base 24 kore-speech '
-import com.gucodero.kore.speech.KoreSpeech
+import com.keltam.kore.speech.KoreSpeech
 
 fun recognizer() = KoreSpeech.recognizer()'
 android_consumer android-whisper 26 kore-speech-whisper '
 import android.content.Context
-import com.gucodero.kore.speech.whisper.KoreSpeechWhisper
+import com.keltam.kore.speech.whisper.KoreSpeechWhisper
 
 fun recognizer(context: Context) = KoreSpeechWhisper.recognizer(context)'
 jvm_consumer jvm-base 17 kore-speech '
-import com.gucodero.kore.speech.KoreSpeech
-import com.gucodero.kore.speech.SpeechAvailability
-import com.gucodero.kore.speech.SpeechUnavailableReason
+import com.keltam.kore.speech.KoreSpeech
+import com.keltam.kore.speech.SpeechAvailability
+import com.keltam.kore.speech.SpeechUnavailableReason
 
 fun main() {
     check(Runtime.version().feature() == 17)
     check(KoreSpeech.recognizer().availability ==
         SpeechAvailability.Unavailable(SpeechUnavailableReason.BackendNotConfigured))
     check(runCatching {
-        Class.forName("com.gucodero.kore.speech.whisper.KoreSpeechWhisper")
+        Class.forName("com.keltam.kore.speech.whisper.KoreSpeechWhisper")
     }.exceptionOrNull() is ClassNotFoundException)
 }'
 jvm_consumer jvm-whisper 21 kore-speech-whisper '
-import com.gucodero.kore.speech.whisper.KoreSpeechWhisper
+import com.keltam.kore.speech.whisper.KoreSpeechWhisper
 
 fun recognizer() = KoreSpeechWhisper.recognizer()'
 

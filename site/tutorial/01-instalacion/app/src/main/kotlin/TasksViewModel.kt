@@ -1,12 +1,12 @@
 package tutorial
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 
 data class Task(val id: Int, val label: String)
 data class TasksState(val ready: Boolean = false, val tasks: List<Task> = emptyList()) : UiState

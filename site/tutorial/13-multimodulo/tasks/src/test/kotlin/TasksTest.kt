@@ -1,18 +1,18 @@
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 
 package tutorial.tasks
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.getUiSubstate
-import com.gucodero.kore.networking.NetworkOutput
-import com.gucodero.kore.output.Output
-import com.gucodero.kore.output.getOrNull
-import com.gucodero.kore.test.awaitCondition
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.collectNavigation
-import com.gucodero.kore.test.fakeHttpClient
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.handler.getUiSubstate
+import com.keltam.kore.networking.NetworkOutput
+import com.keltam.kore.output.Output
+import com.keltam.kore.output.getOrNull
+import com.keltam.kore.test.awaitCondition
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.collectNavigation
+import com.keltam.kore.test.fakeHttpClient
+import com.keltam.kore.test.runKoreTest
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod

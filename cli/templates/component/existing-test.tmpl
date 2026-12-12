@@ -3,7 +3,7 @@ package {{.Package}}
 import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.fail
-{{if eq .Description "viewmodel"}}import com.gucodero.kore.test.runKoreTest
+{{if eq .Description "viewmodel"}}import com.keltam.kore.test.runKoreTest
 {{else if eq .Description "api"}}import kotlinx.coroutines.test.runTest
 {{end}}
 class {{.Name}}Test {

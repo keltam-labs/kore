@@ -1,13 +1,13 @@
 # CLI de Kore
 
 Para instalar la CLI desde el repositorio privado, consulta cómo configurar
-`GOPRIVATE`, autenticar Git y descargar los binarios en la [guía de instalación](https://gucodero.github.io/kore/referencia/cli/#instalar).
+`GOPRIVATE`, autenticar Git y descargar los binarios en la [guía de instalación](https://docs.keltam.com/kore/referencia/cli/#instalar).
 
-Si tu proyecto usa GitHub Packages, guarda `gucodero.gpr.user` y `gucodero.gpr.token` en
+Si tu proyecto usa GitHub Packages, guarda `keltam.gpr.user` y `keltam.gpr.token` en
 `~/.gradle/gradle.properties`. Cuando `GITHUB_ACTIONS` vale `true`, el proyecto generado usa
 `KORE_PACKAGES_USER` y `KORE_PACKAGES_TOKEN` desde el entorno. El workflow de `kore init` pasa
 el par desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`. Consulta la
-[configuración de CI](https://gucodero.github.io/kore/referencia/versiones/#configurar-ci).
+[configuración de CI](https://docs.keltam.com/kore/referencia/versiones/#configurar-ci).
 
 Para compilar desde un checkout, usa Go 1.26 o posterior. Desde `cli/`, ejecuta `go install ./cmd/kore` o `go build -o kore ./cmd/kore`. Las plantillas
 y el wrapper de Gradle se incluyen en el binario.
@@ -29,7 +29,7 @@ kore new test perfil DetalleViewModel --force
 `init` usa el nombre del proyecto como directorio. `--dir` permite indicar la ruta exacta de destino.
 `kore init` usa la versión de la CLI como versión de Kore, salvo que indiques `--kore-version`.
 `--web` agrega JS y Wasm. La app abre Notas con `KoreNavHost`. Por defecto genera los grafos `Public` y
-`Session`, con Notas y `SessionShell` en `Session`. Con `--no-shell`, Notas usa el grafo `com.gucodero.kore.navigation.Main`.
+`Session`, con Notas y `SessionShell` en `Session`. Con `--no-shell`, Notas usa el grafo `com.keltam.kore.navigation.Main`.
 La prueba de escritorio de la app comprueba que se muestra Notas al iniciar y corre con `./gradlew build`.
 
 `new screen` agrega una ruta tipada, un composable con `@KoreScreen` y su ViewModel. Sin `--graph`, usa el

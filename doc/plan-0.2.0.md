@@ -174,7 +174,7 @@ class PrinterBluetoothDS(private val adapter: BluetoothAdapter) { … }
 
 ### Dónde van
 
-Las anotaciones van en `kore`, en el paquete raíz (`com.gucodero.kore`), como las de hoy: quien usa Kore ya tiene ese
+Las anotaciones van en `kore`, en el paquete raíz (`com.keltam.kore`), como las de hoy: quien usa Kore ya tiene ese
 artefacto, y las anotaciones no traen dependencias. Tienen retención binaria, para que la `0.4.0` pueda reconocer la
 capa de una clase que viene de otro módulo Gradle ya compilado.
 

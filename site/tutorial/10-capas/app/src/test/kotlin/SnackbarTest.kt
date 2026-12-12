@@ -1,13 +1,13 @@
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 
 package tutorial.tasks
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.gucodero.kore.handler.getUiSubstate
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.collectUiEffects
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.handler.getUiSubstate
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.collectUiEffects
+import com.keltam.kore.test.runKoreTest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

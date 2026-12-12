@@ -27,7 +27,7 @@ kotlin {
         }
         // Los tests usan lo marcado con `@KoreInternalApi` (bindKoreIntents, markInitialized), como el código generado.
         matching { it.name.endsWith("Test") }.configureEach {
-            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+            languageSettings.optIn("com.keltam.kore.KoreInternalApi")
         }
     }
 }

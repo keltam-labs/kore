@@ -1,6 +1,6 @@
 # Plan del sitio de documentación de Kore
 
-Una guía interactiva en español en <https://gucodero.github.io/kore/>. El lector construye una app de tareas con
+Una guía interactiva en español en <https://docs.keltam.com/kore/>. El lector construye una app de tareas con
 Compose Desktop, consulta el código de cada paso y recorre las transiciones MVI que ejecutaron sus pruebas.
 La base es Kore 0.3.0 y el modelo editorial y técnico es el sitio de netman.
 
@@ -36,7 +36,7 @@ verificación del proyecto `00-muestra` con Gradle.
 
 - Seguir el orden de netman: portada con arranque rápido y un ejemplo MVI, «Qué vas a construir», tutorial, guías y
   referencia. Las páginas combinan explicación, código real, punto de control y navegación al siguiente paso.
-- Configurar `site: https://gucodero.github.io`, `base: /kore`, español en la raíz y barra final. Mantener el sidebar
+- Configurar `site: https://docs.keltam.com`, `base: /kore`, español en la raíz y barra final. Mantener el sidebar
   de Starlight y una lista única de pasos para navegación, progreso y verificación.
 - Usar `ec.config.mjs` para numeración, diferencias plegables y resaltado Kotlin. Adaptar `theme.css`, el SVG,
   los estilos de foco y los modos claro y oscuro al sitio de Kore. Mantener la interacción en scripts de Astro.

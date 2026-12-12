@@ -28,7 +28,7 @@ include(":app", ":tasks", ":network")
 includeBuild("../../..") {
     dependencySubstitution {
         listOf("kore", "kore-output", "kore-sync", "kore-networking", "kore-compose", "kore-navigation", "kore-compiler", "kore-test").forEach { artifact ->
-            substitute(module("com.gucodero.kore:$artifact")).using(project(":$artifact"))
+            substitute(module("com.keltam.kore:$artifact")).using(project(":$artifact"))
         }
     }
 }

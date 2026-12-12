@@ -1,7 +1,7 @@
 package tutorial.network
 
-import com.gucodero.kore.Named
-import com.gucodero.kore.networking.HttpClientInstance
+import com.keltam.kore.Named
+import com.keltam.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

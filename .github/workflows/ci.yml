@@ -56,7 +56,7 @@ jobs:
           fallo=0
           for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin; do
             for extension in pom module; do
-              archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.$extension"
+              archivo="$HOME/.m2/repository/com/keltam/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
                 echo "::error::Falta $archivo"
                 fallo=1
@@ -66,14 +66,14 @@ jobs:
               fi
             done
           done
-          marcador="com.gucodero.kore.gradle.plugin"
-          pom="$HOME/.m2/repository/com/gucodero/kore/$marcador/$version/$marcador-$version.pom"
+          marcador="com.keltam.kore.gradle.plugin"
+          pom="$HOME/.m2/repository/com/keltam/kore/$marcador/$version/$marcador-$version.pom"
           if [[ ! -s "$pom" ]] || ! grep -q '<artifactId>kore-gradle-plugin</artifactId>' "$pom"; then
             echo "::error::Falta el marcador del plugin o su dependencia en $pom"
             fallo=1
           fi
           for artefacto in kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
-            archivo="$HOME/.m2/repository/com/gucodero/kore/$artefacto/$version/$artefacto-$version.module"
+            archivo="$HOME/.m2/repository/com/keltam/kore/$artefacto/$version/$artefacto-$version.module"
             if [[ "$artefacto" == kore-speech-whisper ]]; then
               esperado='[]'
             else

@@ -280,15 +280,15 @@ pluginManagement {
         google()
         mavenCentral()
         gradlePluginPortal()
-        maven("https://maven.pkg.github.com/gucodero/kore") {
-            content { includeGroup("com.gucodero.kore") }
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            content { includeGroup("com.keltam.kore") }
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
         }
@@ -303,15 +303,15 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://maven.pkg.github.com/gucodero/kore") {
-            content { includeGroup("com.gucodero.kore") }
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            content { includeGroup("com.keltam.kore") }
             credentials {
                 if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
                     username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
                     password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
                 } else {
-                    username = providers.gradleProperty("gucodero.gpr.user").orNull
-                    password = providers.gradleProperty("gucodero.gpr.token").orNull
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
                 }
             }
         }

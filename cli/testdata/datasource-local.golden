@@ -3,7 +3,7 @@ Modificados: 0
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDS.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
-import com.gucodero.kore.LocalDS
+import com.keltam.kore.LocalDS
 
 // kore:test datasource
 @LocalDS

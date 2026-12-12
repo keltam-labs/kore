@@ -17,7 +17,7 @@ pluginManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         gradlePluginPortal()
         google()
@@ -31,7 +31,7 @@ dependencyResolutionManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         google()
         mavenCentral()
@@ -44,7 +44,7 @@ GRADLE
 for mode in automatico manual; do
     exclusion=
     if [[ "$mode" == manual ]]; then
-        exclusion='    exclude("com.gucodero.kore.agent.ui.AgentChatKore")'
+        exclusion='    exclude("com.keltam.kore.agent.ui.AgentChatKore")'
     fi
     mkdir "$mode"
     cp -R "$repo/fixtures/agent-chat-consumer/src" "$mode/"
@@ -55,7 +55,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
-    id("com.gucodero.kore") version "$version"
+    id("com.keltam.kore") version "$version"
     application
 }
 kore {
@@ -65,7 +65,7 @@ $exclusion
 }
 kotlin { jvmToolchain(17) }
 dependencies {
-    implementation("com.gucodero.kore:kore-agent-ui:$version")
+    implementation("com.keltam.kore:kore-agent-ui:$version")
     implementation(libs.compose.foundation)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.compose.ui.test)
@@ -88,8 +88,8 @@ KOTLIN
 cat > manual/src/test/kotlin/ChatStartup.kt <<'KOTLIN'
 package com.ejemplo.chat
 
-import com.gucodero.kore.agent.ui.AgentChatKore
-import com.gucodero.kore.agent.ui.koinModule
+import com.keltam.kore.agent.ui.AgentChatKore
+import com.keltam.kore.agent.ui.koinModule
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 

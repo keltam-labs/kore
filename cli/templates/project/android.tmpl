@@ -5,7 +5,7 @@ import android.app.Application
 {{end}}import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-{{if .ReceiveLinks}}import com.gucodero.kore.navigation.KoreDeepLinks
+{{if .ReceiveLinks}}import com.keltam.kore.navigation.KoreDeepLinks
 {{end}}import {{.BasePackage}}.android.startKore as startAndroidKore
 
 class KoreApplication : Application() {

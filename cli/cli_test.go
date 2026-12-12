@@ -375,7 +375,7 @@ func TestNewGolden(t *testing.T) {
 	})
 	t.Run("test propio", func(t *testing.T) {
 		file := "features/mi-perfil/domain/src/commonMain/kotlin/CasoPropio.kt"
-		put(t, root, file, "package otro.paquete\n\n@com.gucodero.kore.UseCase\nclass CasoPropioUC(private val input: String)\n")
+		put(t, root, file, "package otro.paquete\n\n@com.keltam.kore.UseCase\nclass CasoPropioUC(private val input: String)\n")
 		result := invoke(t, root, "new", "test", "mi-perfil", "CasoPropioUC")
 		golden(t, "test-propio", root, result)
 	})
@@ -558,7 +558,7 @@ func TestNavigationPlansAndReferences(t *testing.T) {
 	initForTest(t, root, "--no-shell")
 	const routeDir = "navigation/routes/src/commonMain/kotlin/"
 	put(t, root, routeDir+"otro/paquete/SideHost.kt",
-		"package otro.paquete\nimport com.gucodero.kore.navigation.KoreHostKey\nobject SideHost : KoreHostKey\n")
+		"package otro.paquete\nimport com.keltam.kore.navigation.KoreHostKey\nobject SideHost : KoreHostKey\n")
 	for _, args := range [][]string{
 		{"new", "shell", "Perfil"},
 		{"new", "graph", "Cuenta", "--shell", "PerfilShell", "--host", "SideHost"},
@@ -722,7 +722,7 @@ func TestInitMCPHostVersion(t *testing.T) {
 }
 
 func TestFeatureGraphInference(t *testing.T) {
-	const main = "com.gucodero.kore.navigation.Main"
+	const main = "com.keltam.kore.navigation.Main"
 	const session = "com.ejemplo.notas.navigation.routes.Session"
 	for _, tc := range []struct {
 		name, annotations, graph string
@@ -735,13 +735,13 @@ fun Segunda() {}
 fun Tercera() {}`, session},
 		{"posicionales", `@KoreScreen(First::class, Session::class)
 fun Primera() {}
-@com.gucodero.kore.KoreScreen(Second::class, graph = Sesion::class)
+@com.keltam.kore.KoreScreen(Second::class, graph = Sesion::class)
 fun Segunda() {}`, session},
 		{"predeterminado", `@KoreScreen(First::class)
 fun Primera() {}
 @KoreScreen(route = Second::class, description = "grafo omitido")
 fun Segunda() {}
-@KoreScreen(Third::class, com.gucodero.kore.navigation.Main::class)
+@KoreScreen(Third::class, com.keltam.kore.navigation.Main::class)
 fun Tercera() {}`, main},
 		{"mezcla con Main implícito", `@KoreScreen(First::class, Session::class)
 fun Primera() {}

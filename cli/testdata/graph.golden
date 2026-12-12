@@ -3,9 +3,9 @@ Modificados: 0
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Cuenta.kt ===
 package com.ejemplo.notas.navigation.routes
 
-import com.gucodero.kore.navigation.KoreGraph
+import com.keltam.kore.navigation.KoreGraph
 
 object Cuenta : KoreGraph(
     shell = com.ejemplo.notas.navigation.routes.SessionShell,
-    host = com.gucodero.kore.navigation.MainHost,
+    host = com.keltam.kore.navigation.MainHost,
 )

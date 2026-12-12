@@ -2,7 +2,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "com.gucodero.kore.buildlogic"
+group = "com.keltam.kore.buildlogic"
 
 /**
  * La dependencia de un plugin a partir de su alias del catálogo, por su marcador

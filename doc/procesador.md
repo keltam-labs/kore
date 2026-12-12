@@ -17,14 +17,14 @@ genera, con qué nombres, y qué hace fallar la compilación. La configuración 
 
 ## Opciones de KSP
 
-El plugin `com.gucodero.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
+El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
 
 | Opción | Qué hace | Valor con el plugin |
 |---|---|---|
 | `kore.moduleId` | Id único del módulo. Si se omite en la app, usa `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
 | `kore.app` | Acepta `true` o `false`. Con `true` activa la generación y validación de app. | Pasa `true` con `app()`, `application` o `com.android.application`. En los demás casos se omite. |
 | `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
-| `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps. KSP requiere el paquete en la app. Las pistas siempre van en `com.gucodero.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
+| `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps. KSP requiere el paquete en la app. Las pistas siempre van en `com.keltam.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)`. |
 
 ## Lo que genera
@@ -34,7 +34,7 @@ Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 | Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
 | `NotesViewModelDispatch.kt`, uno por `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)`: un `when` que llama a la `@Action` de cada intent | En el paquete del ViewModel, `internal`. Lo usan el registro y `bindKoreIntents` en los tests. |
-| `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.gucodero.kore.generated`. |
+| `KoreModule_<id>.kt`, uno por módulo, incluida la app | Un `object KoreModule_<id>` con `@KoreModuleHint` y `val module: Module` | Público, en `com.keltam.kore.generated`. |
 | `KoreModules.kt`, en la app | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 
 El plugin genera `KoreStart.kt` por separado. Desde Java y desde un framework Kotlin/Native importado en
@@ -136,7 +136,7 @@ que todos los repositorios de una app comparten el mismo `single` de colas.
 Por defecto, cada función tiene su propia cola. La clave incluye la interfaz calificada, el nombre de
 la función y los tipos de los parámetros, como `com.app.notes.NotesRepository#save(kotlin.String)`.
 Las claves de las funciones genéricas incluyen sus cotas para distinguir sobrecargas.
-Las anotaciones de `com.gucodero.kore.sync` se escriben en la implementación de `@Repository`.
+Las anotaciones de `com.keltam.kore.sync` se escriben en la implementación de `@Repository`.
 
 - `@Concurrent` en una sobrescritura hace que la llamada pase directo. En la clase se aplica a todas sus funciones.
 - `@QueueKey` en un parámetro añade su valor a la clave. Con varios parámetros anotados, la clave es
@@ -164,7 +164,7 @@ En las tablas, `<X>` y los demás valores entre ángulos representan datos que a
 | kore.app solo acepta true o false | Usar uno de esos valores. |
 | kore.start solo acepta true o false | Usar uno de esos valores. |
 | Una app sin @Kore necesita kore.package para generar koreModules | Configurar `packageName` en el plugin o pasar `kore.package` a KSP. |
-| Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.gucodero.kore) o declara @KoreModule | Aplicar el plugin o pasar el id a KSP. |
+| Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId (lo hace el plugin com.keltam.kore) o declara @KoreModule | Aplicar el plugin o pasar el id a KSP. |
 | kore.moduleId no puede estar vacío | Pasar un id único con algún carácter distinto de un espacio en blanco. |
 | Varias pistas tienen el mismo id '`<id>`': `<clases>` | Corregir ids repetidos entre dependencias. |
 | Varias pistas tienen el mismo nombre de clase `<clase>`: `<ids>` | Resolver la colisión entre clases generadas de las dependencias. |

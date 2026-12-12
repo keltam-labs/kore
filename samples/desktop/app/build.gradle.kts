@@ -4,10 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
-group = "com.gucodero.kore.sample.app"
+group = "com.keltam.kore.sample.app"
 
 kotlin {
     jvmToolchain(21)
@@ -42,7 +42,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.gucodero.kore.sample.app.MainKt"
+        mainClass = "com.keltam.kore.sample.app.MainKt"
     }
 }
 

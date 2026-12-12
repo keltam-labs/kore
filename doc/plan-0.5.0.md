@@ -192,7 +192,7 @@ usan JSON Pointer. `exec()` y `execUiIntent` siguen enviando valores Kotlin dire
 
 ### La CLI y los tests generados
 
-La CLI se escribe en Go en `cli/`, con el módulo `github.com/gucodero/kore/cli`. Las plantillas embebidas
+La CLI se escribe en Go en `cli/`, con el módulo `github.com/keltam-labs/kore/cli`. Las plantillas embebidas
 viajan con el binario y se versionan con Kore para que la estructura y los comandos correspondan a la
 misma versión.
 

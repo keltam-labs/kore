@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gucodero/kore/cli"
+	"github.com/keltam-labs/kore/cli"
 )
 
 func main() {

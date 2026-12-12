@@ -21,7 +21,7 @@ cubre `GOPRIVATE`, la autenticación de Git y los binarios privados.
 
 ## Configura el proyecto
 
-Aplica el plugin `com.gucodero.kore`. En el bloque `kore`, `app()` genera el punto de entrada
+Aplica el plugin `com.keltam.kore`. En el bloque `kore`, `app()` genera el punto de entrada
 `startKore()` y `compose()` habilita la integración con Compose. Llama a `startKore()` al
 inicio de `main` para cargar los módulos que descubre KSP.
 
@@ -40,12 +40,12 @@ indicada en la [referencia](/kore/referencia/versiones/#compatibilidad).
 
 ## Credenciales de GitHub Packages
 
-La suscripción comercial incluye acceso de lectura al repositorio privado `gucodero/kore`.
+La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
 Para descargar el plugin y los artefactos Maven en tu propio proyecto, usa un *personal access token (classic)* con
 `read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
 para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 
-En local, guarda `gucodero.gpr.user` y `gucodero.gpr.token` en `~/.gradle/gradle.properties`.
+En local, guarda `keltam.gpr.user` y `keltam.gpr.token` en `~/.gradle/gradle.properties`.
 Cuando `GITHUB_ACTIONS` vale `true`, Gradle toma el par de `KORE_PACKAGES_USER` y
 `KORE_PACKAGES_TOKEN`. Pásalos desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`
 como indica la [configuración de CI](/kore/referencia/versiones/#configurar-ci).

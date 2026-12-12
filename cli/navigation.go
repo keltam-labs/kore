@@ -10,7 +10,7 @@ import (
 )
 
 const routes = "navigation/routes"
-const navigationPackage = "com.gucodero.kore.navigation"
+const navigationPackage = "com.keltam.kore.navigation"
 
 func (g *generator) routesPackage() string {
 	return g.cfg.BasePackage + ".navigation.routes"
@@ -33,9 +33,9 @@ func (g *generator) shell(name string) {
 // Se ocultan comentarios y literales para que sus llaves, comas y anotaciones no cuenten.
 var kotlinNonCode = regexp.MustCompile(`(?s)//[^\r\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'`)
 var kotlinScope = regexp.MustCompile(`\b(object|class|interface)[ 	]+([A-Za-z_]\w*)|[{}]`)
-var kotlinSupertype = regexp.MustCompile(`^\s*:\s*(?:com\.gucodero\.kore\.navigation\.)?(KoreGraph|KoreShellKey|KoreHostKey)\b`)
+var kotlinSupertype = regexp.MustCompile(`^\s*:\s*(?:com\.keltam\.kore\.navigation\.)?(KoreGraph|KoreShellKey|KoreHostKey)\b`)
 var kotlinImport = regexp.MustCompile(`(?m)^\s*import[ 	]+([\w.]+\*?)(?:[ 	]+as[ 	]+(\w+))?[ 	]*;?[ 	]*$`)
-var screenAnnotation = regexp.MustCompile(`@(?:com\.gucodero\.kore\.)?KoreScreen\s*\(`)
+var screenAnnotation = regexp.MustCompile(`@(?:com\.keltam\.kore\.)?KoreScreen\s*\(`)
 var graphArgument = regexp.MustCompile(`^\s*(?:(\w+)\s*=\s*)?(\w+(?:\s*\.\s*\w+)*)\s*::\s*class\s*$`)
 
 func kotlinCode(body string) string {

@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
 kotlin {

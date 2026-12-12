@@ -3,9 +3,9 @@ Modificados: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialContract.kt ===
 package com.ejemplo.notas.features.notes.ui.historial
 
-import com.gucodero.kore.UiEffect
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -33,11 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.gucodero.kore.KoreScreen
-import com.gucodero.kore.compose.ScreenPreview
-import com.gucodero.kore.compose.Stateful
-import com.gucodero.kore.compose.execUiIntent
-import com.gucodero.kore.compose.uiState
+import com.keltam.kore.KoreScreen
+import com.keltam.kore.compose.ScreenPreview
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.execUiIntent
+import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.HistorialRoute
 
 @KoreScreen(route = HistorialRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Actualiza la pantalla Historial", deepLink = "notes/historial")
@@ -66,9 +66,9 @@ private fun HistorialPreview() {
 package com.ejemplo.notas.features.notes.ui.historial
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
 
 // kore:test viewmodel
 @KoreModel
@@ -84,13 +84,13 @@ class HistorialViewModel(
     }
 }
 === features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialViewModelTest.kt ===
-@file:OptIn(com.gucodero.kore.KoreInternalApi::class)
+@file:OptIn(com.keltam.kore.KoreInternalApi::class)
 
 package com.ejemplo.notas.features.notes.ui.historial
 
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.test.awaitIdle
-import com.gucodero.kore.test.runKoreTest
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

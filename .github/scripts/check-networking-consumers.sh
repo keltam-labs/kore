@@ -25,7 +25,7 @@ pluginManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         gradlePluginPortal()
         google()
@@ -39,7 +39,7 @@ dependencyResolutionManagement {
     repositories {
         exclusiveContent {
             forRepository { mavenLocal() }
-            filter { includeGroup("com.gucodero.kore") }
+            filter { includeGroup("com.keltam.kore") }
         }
         google()
         mavenCentral()
@@ -98,7 +98,7 @@ plugins {
     $compose_plugins
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
-    id("com.gucodero.kore") version "$version"
+    id("com.keltam.kore") version "$version"
 }
 kotlin { jvmToolchain(17) }
 GRADLE
@@ -156,17 +156,17 @@ GRADLE
 cat > "features/notes/data/src/$main_set/kotlin/NotesRemote.kt" <<'KOTLIN'
 package com.ejemplo.notas.data
 
-import com.gucodero.kore.RemoteDS
-import com.gucodero.kore.networking.Body
-import com.gucodero.kore.networking.Get
-import com.gucodero.kore.networking.HttpClientInstance
-import com.gucodero.kore.networking.NetworkOutput
-import com.gucodero.kore.networking.Path
-import com.gucodero.kore.networking.Post
-import com.gucodero.kore.networking.Query
-import com.gucodero.kore.networking.Url
-import com.gucodero.kore.networking.requireSuccess
-import com.gucodero.kore.networking.safeApiCall
+import com.keltam.kore.RemoteDS
+import com.keltam.kore.networking.Body
+import com.keltam.kore.networking.Get
+import com.keltam.kore.networking.HttpClientInstance
+import com.keltam.kore.networking.NetworkOutput
+import com.keltam.kore.networking.Path
+import com.keltam.kore.networking.Post
+import com.keltam.kore.networking.Query
+import com.keltam.kore.networking.Url
+import com.keltam.kore.networking.requireSuccess
+import com.keltam.kore.networking.safeApiCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.defaultRequest
@@ -209,7 +209,7 @@ mapper_file="features/notes/data/src/$main_set/kotlin/NoteMappers.kt"
 cat > "$mapper_file" <<'KOTLIN'
 package com.ejemplo.notas.data
 
-import com.gucodero.kore.networking.DtoMapper
+import com.keltam.kore.networking.DtoMapper
 import kotlinx.serialization.Serializable
 
 @Serializable data class NoteDto(val text: String)
@@ -230,8 +230,8 @@ import com.ejemplo.notas.data.NotesRemoteDS
 import com.ejemplo.notas.data.NumbersRemoteDS
 import com.ejemplo.notas.data.STATUS
 import com.ejemplo.notas.data.numbers
-import com.gucodero.kore.output.Output
-import com.gucodero.kore.test.fakeHttpClient
+import com.keltam.kore.output.Output
+import com.keltam.kore.test.fakeHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray

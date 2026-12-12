@@ -84,12 +84,12 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 internal const val KORE_JVM_TOOLCHAIN = 17
 
 /**
- * El namespace de Android: `com.gucodero.kore` para `:kore` y `com.gucodero.kore.compose` para `:kore-compose`.
+ * El namespace de Android: `com.keltam.kore` para `:kore` y `com.keltam.kore.compose` para `:kore-compose`.
  *
  * Repite el prefijo de [KORE_GROUP]: si cambia el grupo, cambia también aquí.
  */
 internal fun Project.koreNamespace(): String =
-    "com.gucodero." + name.replace('-', '.')
+    "com.keltam." + name.replace('-', '.')
 
 /**
  * La versión [alias] del catálogo, o un error que dice cuál falta: un `findVersion(alias).get()` solo diría

@@ -3,7 +3,7 @@ Modificados: 1
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
-import com.gucodero.kore.networking.DtoMapper
+import com.keltam.kore.networking.DtoMapper
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import kotlinx.serialization.Serializable
 
@@ -15,9 +15,9 @@ internal fun PerfilDto.toPerfil(): Perfil = Perfil(text)
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
-import com.gucodero.kore.RemoteDS
-import com.gucodero.kore.networking.Get
-import com.gucodero.kore.networking.NetworkOutput
+import com.keltam.kore.RemoteDS
+import com.keltam.kore.networking.Get
+import com.keltam.kore.networking.NetworkOutput
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 
 // kore:test api
@@ -29,8 +29,8 @@ interface PerfilRemoteDS {
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDSTest.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
-import com.gucodero.kore.output.Output
-import com.gucodero.kore.test.fakeHttpClient
+import com.keltam.kore.output.Output
+import com.keltam.kore.test.fakeHttpClient
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders

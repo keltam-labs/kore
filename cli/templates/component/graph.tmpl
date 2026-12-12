@@ -1,6 +1,6 @@
 package {{.Package}}
 
-import com.gucodero.kore.navigation.KoreGraph
+import com.keltam.kore.navigation.KoreGraph
 
 object {{.Name}} : KoreGraph({{if or .Shell .Host}}
     {{if .Shell}}shell = {{.Shell}},

@@ -18,7 +18,7 @@ kotlin {
     explicitApi()
 
     android {
-        namespace = "com.gucodero.kore.fixtures.feature"
+        namespace = "com.keltam.kore.fixtures.feature"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

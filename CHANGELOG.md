@@ -5,6 +5,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+- Kore se traslada a `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes Kotlin pasan a
+  `com.keltam.kore`, y la guía se publica en <https://docs.keltam.com/kore/>.
+
 ## [0.1.0] - {{FECHA}}
 
 ### Añadido

@@ -10,7 +10,7 @@ kotlin {
     sourceSets {
         // OnInit y las previews usan la API interna de kore (isInitialized, markInitialized, initialize).
         all {
-            languageSettings.optIn("com.gucodero.kore.KoreInternalApi")
+            languageSettings.optIn("com.keltam.kore.KoreInternalApi")
         }
         commonMain.dependencies {
             api(project(":kore"))

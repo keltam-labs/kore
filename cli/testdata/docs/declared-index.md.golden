@@ -14,7 +14,7 @@
 
 - Shell: —
 - Guards: —
-- Host: com.gucodero.kore.navigation.MainHost
+- Host: com.keltam.kore.navigation.MainHost
 - Host compacto: —
 - Transición: —
 
@@ -24,9 +24,9 @@
 
 - Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
 - Guards: Auth (`com.ejemplo.routes.Auth`)
-- Host: com.gucodero.kore.navigation.MainHost
+- Host: com.keltam.kore.navigation.MainHost
 - Host compacto: com.ejemplo.routes.Compact
-- Transición: com.gucodero.kore.navigation.SlideHorizontal
+- Transición: com.keltam.kore.navigation.SlideHorizontal
 
 ## Navegación general
 

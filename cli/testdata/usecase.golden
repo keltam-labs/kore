@@ -3,7 +3,7 @@ Modificados: 0
 === features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUC.kt ===
 package com.ejemplo.notas.features.mi_perfil.domain.usecase
 
-import com.gucodero.kore.UseCase
+import com.keltam.kore.UseCase
 
 // kore:test usecase params result
 @UseCase

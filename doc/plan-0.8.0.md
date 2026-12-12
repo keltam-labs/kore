@@ -132,7 +132,7 @@ proyecto para generar el registro de la librería con `kore.app=false`.
 - Una app con descubrimiento agrega la dependencia de compilación de `kore-agent-ui`,
   registra su `LlmClient` y llama a `startKore`. Una app con arranque propio de Koin
   carga `AgentChatKore().koinModule`. Si también carga `koreModules` para conservar
-  los registros de la app, excluye la pista `com.gucodero.kore.agent.ui.AgentChatKore`
+  los registros de la app, excluye la pista `com.keltam.kore.agent.ui.AgentChatKore`
   del descubrimiento.
 - Probar con artefactos publicados en Maven local, además de dependencias de proyecto.
   `kore-agent` expone `kore-driver` en su API. La app debe tener el driver visible a KSP

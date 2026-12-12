@@ -12,8 +12,8 @@ El contrato define qué puede pedir la UI y qué estado lee. El ViewModel anota 
     <noscript><p><strong>Contrato</strong></p></noscript>
 
 ```kotlin
-import com.gucodero.kore.UiIntent
-import com.gucodero.kore.UiState
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
 
 data class CounterState(val count: Int = 0) : UiState
 
@@ -28,10 +28,10 @@ sealed interface CounterIntent : UiIntent {
 
 ```kotlin
 import androidx.lifecycle.SavedStateHandle
-import com.gucodero.kore.Action
-import com.gucodero.kore.KoreModel
-import com.gucodero.kore.KoreViewModel
-import com.gucodero.kore.UiEffect
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
+import com.keltam.kore.UiEffect
 
 @KoreModel
 class CounterViewModel(savedStateHandle: SavedStateHandle) :

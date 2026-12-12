@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("com.gucodero.kore")
+    id("com.keltam.kore")
 }
 
 kotlin {
@@ -21,7 +21,7 @@ kore {
 }
 
 dependencies {
-    implementation("com.gucodero.kore:kore-navigation")
+    implementation("com.keltam.kore:kore-navigation")
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

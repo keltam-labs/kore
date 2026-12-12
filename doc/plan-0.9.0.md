@@ -40,7 +40,7 @@ Propuesto
 
 El plugin instala `kore-output` en domain, data y presentación mediante la configuración
 `configurations.runtime`. La instalación va en el bloque de dependencias base de
-[`KorePlugin.kt:165`](../kore-gradle-plugin/src/main/kotlin/com/gucodero/kore/gradle/KorePlugin.kt#L165).
+[`KorePlugin.kt:165`](../kore-gradle-plugin/src/main/kotlin/com/keltam/kore/gradle/KorePlugin.kt#L165).
 Ahí Domain y Navigation reciben hoy `kore-annotations` directamente y las demás capas
 reciben `kore`, que expone esas anotaciones.
 
@@ -263,7 +263,7 @@ remotos sin red. Conserva las ayudas de pruebas de ViewModels.
 En Desktop, `core/network` configura dos clientes Ktor con `expectSuccess = true`, uno
 por defecto y otro llamado `status`. Notas y Estado declaran interfaces `@RemoteDS`.
 Notas usa `@DtoMapper` y envía un cuerpo JSON al dar de alta una nota.
-[`FakeServer.kt`](../samples/desktop/app/src/main/kotlin/com/gucodero/kore/sample/app/FakeServer.kt)
+[`FakeServer.kt`](../samples/desktop/app/src/main/kotlin/com/keltam/kore/sample/app/FakeServer.kt)
 lee el cuerpo JSON. El repositorio de Notas usa `@Concurrent` en la lectura y comparte
 la cola de altas y bajas con `@SharedQueue`.
 

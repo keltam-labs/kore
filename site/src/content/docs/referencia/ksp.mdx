@@ -3,7 +3,7 @@ title: Opciones de KSP
 description: 'Configura las opciones del procesador en KSP.'
 ---
 
-El plugin `com.gucodero.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
+El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
 
 | Opción | Qué hace | Valor con el plugin |
 |---|---|---|
@@ -28,14 +28,14 @@ Sin el plugin de Kore, aplica KSP y agrega el procesador a la configuración del
 ```kotlin
 dependencies {
     // JVM
-    add("ksp", "com.gucodero.kore:kore-compiler:0.1.0")
+    add("ksp", "com.keltam.kore:kore-compiler:0.1.0")
 }
 ```
 
 ```kotlin
 dependencies {
     // Multiplataforma
-    add("kspCommonMainMetadata", "com.gucodero.kore:kore-compiler:0.1.0")
+    add("kspCommonMainMetadata", "com.keltam.kore:kore-compiler:0.1.0")
 }
 ```
 
