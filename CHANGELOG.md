@@ -3,12 +3,10 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
 [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [0.1.0] - 2026-12-12
 
-- Kore se traslada a `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes Kotlin pasan a
-  `com.keltam.kore`, y la guía se publica en <https://docs.keltam.com/kore/>.
-
-## [0.1.0] - {{FECHA}}
+Primera versión comercial, publicada desde `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes
+Kotlin son `com.keltam.kore`, y la guía está en <https://docs.keltam.com/kore/>.
 
 ### Añadido
 
@@ -27,5 +25,4 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Dictado y modo voz con reconocimiento del navegador o con Whisper en Android, iOS y Desktop.
 - `kore-test` para probar ViewModels con tiempo virtual y `fakeHttpClient` para probar HTTP sin red.
 
-[0.1.0]: https://github.com/gucodero/kore/releases/tag/v0.1.0
-[Sin publicar]: https://github.com/gucodero/kore/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/keltam-labs/kore/releases/tag/v0.1.0
