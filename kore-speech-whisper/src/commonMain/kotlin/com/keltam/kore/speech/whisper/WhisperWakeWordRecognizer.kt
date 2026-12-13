@@ -123,6 +123,7 @@ internal class WhisperWakeWordRecognizer(
                 val match = matcher.find(text) ?: continue
                 if (match.command != null) return@coroutineScope SpeechEvent.Final(text)
                 clips.beginCommand()
+                emit(SpeechEvent.Partial(text))
                 val command = awaitCommand(clips, matcher, transcription)
                     ?: return@coroutineScope SpeechEvent.Final(text)
 

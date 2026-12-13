@@ -19,9 +19,14 @@ public class FakeWakeWordRecognizer(
             emit(SpeechEvent.Failure(SpeechError.Unavailable(unavailable.reason)))
         } else {
             val matcher = WakeWordMatcher(wakeWord)
+            var awaitingCommand = false
             emitAll(recognizer.listen(languageTag) { event ->
                 when (event) {
-                    is SpeechEvent.Partial -> false
+                    is SpeechEvent.Partial -> {
+                        val startsWait = !awaitingCommand && matcher.find(event.text) == WakeWordMatch()
+                        if (startsWait) awaitingCommand = true
+                        startsWait
+                    }
                     is SpeechEvent.Final -> matcher.find(event.text) != null
                     else -> true
                 }
