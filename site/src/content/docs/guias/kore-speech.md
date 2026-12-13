@@ -117,7 +117,17 @@ retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo vo
 Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
 Si aún no está en caché, la preparación descarga el archivo del modelo. La activación
 transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si solo detecta
-la frase, espera hasta tres segundos a que empiece la orden. Si la voz empieza a tiempo,
-termina de capturar el tramo y añade su texto a la orden. Si la espera vence en silencio,
-entrega la activación con `command = null`. Los tramos anteriores a la detección que
-no contienen la frase se descartan sin entregar su texto a la app.
+la frase, espera hasta tres segundos a que empiece la orden. Repetir la frase sola
+reinicia esa espera una vez. Si la frase se repite con una orden, se toma el texto
+que sigue a la frase. El filtro del dictado descarta las marcas de ruido y los subtítulos
+inventados. Un tramo que queda vacío no ocupa el lugar de la orden.
+
+Después del primer tramo de la orden, la escucha añade los tramos que empiezan antes
+de que pase un segundo desde la última voz aceptada. La captura de la orden tiene un
+límite de diez segundos. Si vence la espera inicial sin una orden, la activación entrega
+`command = null`. Los tramos anteriores a la detección que no contienen la frase se
+descartan sin entregar su texto a la app.
+
+Un fallo de inferencia de un tramo o de escritura de su WAV temporal permite seguir
+escuchando. Tres fallos de tramo seguidos u otro error de Whisper cierran la escucha
+y entregan un error.

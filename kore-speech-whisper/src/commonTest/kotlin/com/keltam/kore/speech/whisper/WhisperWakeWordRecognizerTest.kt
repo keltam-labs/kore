@@ -2,6 +2,7 @@ package com.keltam.kore.speech.whisper
 
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechEvent
+import com.keltam.kore.speech.SpeechUnavailableReason
 import com.keltam.kore.speech.WakeWord
 import com.keltam.kore.speech.WakeWordMatch
 import com.keltam.kore.speech.WakeWordMatcher
@@ -21,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -33,7 +35,7 @@ class WhisperWakeWordRecognizerTest {
     fun givenQuietInput_whenListening_thenDoesNotLoadTheModel() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { error("Inferencia inesperada") }
-        val recognizer = WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler))
+        val recognizer = recognizer(engine, microphone)
         val listening = async { recognizer.listen(phrase, "es-PE").toList() }
         repeat(80) { microphone.feed(1) }
         runCurrent()
@@ -56,7 +58,7 @@ class WhisperWakeWordRecognizerTest {
             if (peak == 8_000) release.await()
             if (peak == 11_000) "Oye Luma, abre la lista" else "Hablamos de Luma ayer"
         }
-        val recognizer = WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler))
+        val recognizer = recognizer(engine, microphone)
         val listening = async { recognizer.listen(phrase, "es-PE").toList() }
         microphone.feed(1)
         microphone.utterance(8_000)
@@ -82,7 +84,7 @@ class WhisperWakeWordRecognizerTest {
     fun givenMicrophoneInUse_whenStarting_thenWaitsForTheSharedLock() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { error("Inferencia inesperada") }
-        val recognizer = WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler))
+        val recognizer = recognizer(engine, microphone)
         microphone.lock.lock()
         val listening = async { recognizer.listen(phrase, "es").toList() }
         runCurrent()
@@ -131,6 +133,110 @@ class WhisperWakeWordRecognizerTest {
         assertEquals(WakeWordMatch("Abre la lista"), WakeWordMatcher(phrase).find(event.text))
         assertEquals(2, engine.transcriptions)
         assertTrue(microphone.closed)
+    }
+
+    @Test
+    fun givenNoiseAfterActivation_whenSpeechFollows_thenIgnoresTheNoise() = runTest {
+        val microphone = TestMicrophone()
+        val results = listOf("Oye Luma", "[Música]", "Subtítulos realizados por la comunidad de Amara.org", "abre la lista")
+        var index = 0
+        val engine = TestEngine { results[index++] }
+        val listening = startListening(engine, microphone)
+
+        repeat(results.size) {
+            microphone.utterance(8_000)
+            runCurrent()
+            assertFalse(listening.isCompleted)
+        }
+        microphone.blocks.close()
+
+        assertEquals(SpeechEvent.Final("Oye Luma abre la lista"), listening.await().last())
+        assertEquals(results.size, engine.transcriptions)
+    }
+
+    @Test
+    fun givenRepeatedActivation_whenStillWithoutCommand_thenRestartsTheWindowOnlyOnce() = runTest {
+        val microphone = TestMicrophone()
+        val listening = startListening(TestEngine { "Oye Luma" }, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+
+        advanceTimeBy(2_000)
+        microphone.utterance(8_000)
+        runCurrent()
+        advanceTimeBy(2_000)
+        assertFalse(listening.isCompleted)
+        microphone.utterance(8_000)
+        runCurrent()
+        assertFalse(listening.isCompleted)
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(listening.isCompleted)
+        assertEquals(SpeechEvent.Final("Oye Luma"), listening.await().last())
+    }
+
+    @Test
+    fun givenRepeatedActivationWithCommand_whenListening_thenKeepsOnlyTheCommand() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine { if (it.max() < 0.3f) "Oye Luma" else "Oye Luma, abre la lista" }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+        microphone.utterance(12_000)
+        microphone.blocks.close()
+
+        assertEquals(SpeechEvent.Final("Oye Luma abre la lista"), listening.await().last())
+    }
+
+    @Test
+    fun givenCommandInTwoClips_whenSecondStartsWithinThePause_thenJoinsBoth() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine {
+            when ((it.max() * 32_768).toInt()) {
+                8_000 -> "Oye Luma"
+                10_000 -> "abre la lista"
+                else -> "de pendientes"
+            }
+        }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+        microphone.utterance(10_000)
+        runCurrent()
+        advanceTimeBy(800)
+        assertFalse(listening.isCompleted)
+        repeat(4) { microphone.feed(12_000) }
+        runCurrent()
+        advanceTimeBy(400)
+        assertFalse(listening.isCompleted)
+        repeat(5) { microphone.feed(1) }
+        microphone.blocks.close()
+
+        assertEquals(SpeechEvent.Final("Oye Luma abre la lista de pendientes"), listening.await().last())
+    }
+
+    @Test
+    fun givenContinuousCommandClips_whenTotalLimitExpires_thenDeliversTheCommand() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine { if (it.max() < 0.3f) "Oye Luma, abre" else "la lista" }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+
+        repeat(11) {
+            advanceTimeBy(900)
+            microphone.utterance(12_000)
+            runCurrent()
+            assertFalse(listening.isCompleted)
+        }
+        advanceTimeBy(100)
+        runCurrent()
+
+        assertTrue(listening.isCompleted)
+        val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("abre" + " la lista".repeat(11), WakeWordMatcher(phrase).find(event.text)?.command)
+        assertEquals(12, engine.transcriptions)
     }
 
     @Test
@@ -223,6 +329,56 @@ class WhisperWakeWordRecognizerTest {
     }
 
     @Test
+    fun givenUnsupportedInference_whenListening_thenFailsWithoutWaitingForAnotherClip() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine { throw WhisperUnsupportedException() }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+
+        assertTrue(listening.isCompleted)
+        assertEquals(
+            SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.PlatformNotSupported)),
+            listening.await().last(),
+        )
+        assertTrue(microphone.closed)
+        assertFalse(microphone.lock.isLocked)
+    }
+
+    @Test
+    fun givenConsecutiveClipFailures_whenThirdClipFails_thenEndsEvenDuringTheCommandWindow() = runTest {
+        val microphone = TestMicrophone()
+        val failure = WhisperException("ERROR: inferencia")
+        val writeFailure = WhisperWavWriteException(okio.IOException("No se pudo escribir"))
+        val results = listOf(
+            Result.failure(writeFailure),
+            Result.success("Oye Luma"),
+            Result.failure(failure),
+            Result.failure(writeFailure),
+            Result.failure(failure),
+        )
+        var index = 0
+        val engine = TestEngine { results[index++].getOrThrow() }
+        val listening = startListening(engine, microphone)
+        repeat(results.size - 1) {
+            microphone.utterance(8_000)
+            runCurrent()
+            assertFalse(listening.isCompleted)
+        }
+
+        microphone.utterance(8_000)
+        runCurrent()
+
+        assertTrue(listening.isCompleted)
+        val error = assertIs<SpeechError.Failed>(assertIs<SpeechEvent.Failure>(listening.await().last()).error)
+        assertIs<WhisperException>(error.cause)
+        assertEquals(failure.message, error.cause?.message)
+        assertEquals(results.size, engine.transcriptions)
+        assertTrue(microphone.closed)
+        assertFalse(microphone.lock.isLocked)
+    }
+
+    @Test
     fun givenCancelledInference_whenListening_thenPropagatesCancellation() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { throw CancellationException("Inferencia cancelada") }
@@ -261,8 +417,11 @@ class WhisperWakeWordRecognizerTest {
         assertEquals(0, engine.preparations)
     }
 
+    private fun TestScope.startListening(engine: TestEngine, microphone: TestMicrophone) =
+        async { recognizer(engine, microphone).listen(phrase, "es").toList() }.also { microphone.feed(1) }
+
     private fun TestScope.recognizer(engine: TestEngine, microphone: TestMicrophone): WhisperWakeWordRecognizer =
-        WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler))
+        WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler), testScheduler.timeSource)
 
     private class TestEngine(private val result: suspend (FloatArray) -> String) : WhisperEngine {
         override val isSupported = true

@@ -77,3 +77,7 @@ internal class WhisperUnsupportedException(cause: Throwable? = null) :
 
 /** whisper.cpp no pudo transcribir. Se traduce a [SpeechError.Failed]. */
 internal class WhisperException(message: String) : RuntimeException(message)
+
+/** Falló la escritura del WAV temporal de un tramo. */
+internal class WhisperWavWriteException(val ioError: okio.IOException) :
+    Exception("No se pudo escribir el WAV temporal", ioError)
