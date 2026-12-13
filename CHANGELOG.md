@@ -3,7 +3,7 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
 [versionado semántico](https://semver.org/lang/es/).
 
-## Sin publicar
+## [0.2.0] - 2026-12-13
 
 ### Añadido
 
@@ -49,4 +49,5 @@ Kotlin son `com.keltam.kore`, y la guía está en <https://docs.keltam.com/kore/
 - Dictado y modo voz con reconocimiento del navegador o con Whisper en Android, iOS y Desktop.
 - `kore-test` para probar ViewModels con tiempo virtual y `fakeHttpClient` para probar HTTP sin red.
 
+[0.2.0]: https://github.com/keltam-labs/kore/releases/tag/v0.2.0
 [0.1.0]: https://github.com/keltam-labs/kore/releases/tag/v0.1.0

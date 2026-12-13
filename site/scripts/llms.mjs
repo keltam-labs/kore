@@ -162,7 +162,7 @@ export function llms(sidebar) {
 
 				const header = [
 					'# Kore',
-					'> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.1.0 genera código con KSP y valida la arquitectura al compilar.',
+					'> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.2.0 genera código con KSP y valida la arquitectura al compilar.',
 				].join('\n\n');
 				const markdownInfo = 'Cada página de documentación ofrece un `index.md` junto al HTML, anunciado en su cabecera.';
 				const renderGroup = ({ label, entries }) => [

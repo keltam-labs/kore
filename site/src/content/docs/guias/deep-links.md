@@ -50,7 +50,7 @@ Si el host aún no está montado, Kore guarda la URL hasta que se monta `MainHos
 ```json
 {
   "basePackage": "com.ejemplo.notas",
-  "koreVersion": "0.1.0",
+  "koreVersion": "0.2.0",
   "deepLinks": {
     "scheme": "notas",
     "domains": ["notas.example"]

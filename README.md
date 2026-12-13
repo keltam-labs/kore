@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://docs.keltam.com/kore/guias/navegacion
 
 ## Estado
 
-Esta documentación corresponde a **Kore 0.1.0**. Consulta el [CHANGELOG](CHANGELOG.md).
+Esta documentación corresponde a **Kore 0.2.0**. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -75,7 +75,7 @@ Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTP
 o agrega un token con acceso de lectura a `~/.netrc`.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.1.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0
 kore init Notas --package com.ejemplo.notas
 ```
 
@@ -133,7 +133,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.keltam.kore") version "0.1.0"
+        id("com.keltam.kore") version "0.2.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
