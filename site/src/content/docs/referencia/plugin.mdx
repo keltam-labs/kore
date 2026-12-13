@@ -20,6 +20,8 @@ kore {
 |---|---|---|
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` y `kore.start=false` en apps. |
 | `androidHost("…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
+| `design()` | Declara un módulo del [design system](/kore/guias/design-system/). | `kore.layer=design`. |
+| `designCheck` | Elige `Strict` (predeterminado), `Warn` u `Off` para las reglas del tema. | `kore.designCheck`. |
 | `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
 | `testing()` | Agrega `kore-test` a las dependencias de test. | Ninguno. |
 | `networking()` | Agrega `kore-networking` para clientes y fuentes HTTP. | Ninguno. |
@@ -31,7 +33,8 @@ kore {
 
 Kore infiere la feature y la capa de `:features:<nombre>:domain`, `:features:<nombre>:data`,
 `:features:<nombre>:ui` y `:features:<nombre>:fixture`. También reconoce `:apps:<nombre>` como
-`App`, `:core:<nombre>` como `Core` y `:navigation:<nombre>` como `Navigation`.
+`App`, `:core:design` como `Design`, el resto de `:core:<nombre>` como `Core` y
+`:navigation:<nombre>` como `Navigation`.
 
 ```kotlin
 import com.keltam.kore.gradle.KoreLayer
@@ -51,7 +54,7 @@ Si la ruta no identifica la capa, acompaña `feature()` de `layer()` o `app()`.
 | Capa | Dependencias base del plugin |
 |---|---|
 | Domain, Navigation | `kore-annotations` y `koin-core` |
-| Data, Ui, App, Core, Fixture y módulos sin capa | `kore` |
+| Data, Ui, App, Core, Design, Fixture y módulos sin capa | `kore` |
 | Todas salvo Navigation | `kore-output` |
 | Todos los módulos que configuran KSP | `kore-sync` |
 Si la capa `Ui` o `App` está en la ruta o se declara con `layer()`, Kore incluye `kore-compose`
@@ -62,6 +65,12 @@ Para módulos con capa, `check` ejecuta `koreCheckModules`, que revisa las depen
 y escribe `build/reports/kore/modules.txt`. `moduleCheck` admite `Strict` (falla ante infracciones,
 por defecto), `Warn` (avisa) y `Off` (omite la validación). Puedes ejecutar la tarea directamente.
 Consulta el [grafo permitido](/kore/guias/organizacion/#dependencias-de-proyecto).
+El plugin pasa `kore.layer` con la capa inferida o declarada y `kore.design=true` cuando
+detecta un módulo `Design`. Usa la ruta convencional `:core:design` o declara
+`kore { design() }` en el proyecto de tu tema. Si la configuración bajo demanda puede
+omitir el proyecto con ruta propia, registra su ruta en `kore.designModules` en el
+`gradle.properties` de la raíz. Esa propiedad también declara la capa para el proyecto listado,
+con precedencia para la capa explícita de su script.
 
 ## Dependencias y tareas
 

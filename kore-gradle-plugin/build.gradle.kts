@@ -87,6 +87,7 @@ tasks.test {
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
     systemProperty("kspVersion", libs.versions.ksp.get())
     systemProperty("agpVersion", libs.versions.agp.get())
+    systemProperty("composeVersion", libs.versions.composeMultiplatform.get())
     systemProperty("androidCompileSdk", libs.versions.android.compileSdk.get())
     systemProperty("androidCompileSdkMinor", libs.versions.android.compileSdkMinor.get())
     systemProperty("androidMinSdk", libs.versions.android.minSdk.get())

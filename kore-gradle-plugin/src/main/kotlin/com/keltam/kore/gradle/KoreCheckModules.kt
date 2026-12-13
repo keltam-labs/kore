@@ -45,7 +45,7 @@ abstract class KoreCheckModules : DefaultTask() {
     }
 }
 
-private const val MODULE_LAYER = "com.keltam.kore.module.layer"
+internal const val MODULE_LAYER = "com.keltam.kore.module.layer"
 private const val MODULE_FEATURE = "com.keltam.kore.module.feature"
 
 internal fun Project.configureModuleCheck(kore: KoreExtension, androidClasspaths: Set<String>) {
@@ -107,6 +107,7 @@ private fun Project.kotlinMainClasspaths(): List<String> {
 }
 
 private fun Project.moduleViolations(source: KoreModule, productionClasspaths: Set<String>): List<String> {
+    val declaredDesign = declaredDesignPaths()
     val targets = mutableMapOf<String, KoreModule>()
     fun target(path: String): KoreModule = targets.getOrPut(path) {
         val metadata = rootProject.findProject(path)?.extensions?.extraProperties
@@ -115,7 +116,7 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
             val feature = if (metadata.has(MODULE_FEATURE)) metadata.get(MODULE_FEATURE) as String else null
             KoreModule(layer, feature)
         } else {
-            KoreModule.infer(path)
+            if (path in declaredDesign) KoreModule(KoreLayer.Design, null) else KoreModule.infer(path)
         }
     }
 
@@ -138,10 +139,17 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
 }
 
 private fun violatedRule(source: KoreModule, target: KoreModule): String? {
-    val to = target.layer ?: return null
     val from = source.layer ?: return null
+    val to = target.layer ?: return null
+    if (from == KoreLayer.Design) {
+        return if (to == KoreLayer.Core || to == KoreLayer.Design) null
+        else "design solo puede depender de core y design.\nMueve el contrato compartido a core o declara su capa."
+    }
     val sameFeature = source.feature != null && source.feature == target.feature
     return when {
+        to == KoreLayer.Design ->
+            if (from in designConsumers) null
+            else "${from.name.lowercase()} no puede depender de design.\nUsa design desde ui, app o navigation."
         from == KoreLayer.App -> null
         from == KoreLayer.Core || from == KoreLayer.Navigation ->
             if (to in featureLayers) "${from.name.lowercase()} no puede depender de features.\nMueve el contrato compartido a core."
@@ -160,10 +168,11 @@ private fun violatedRule(source: KoreModule, target: KoreModule): String? {
             else "data solo puede depender de domain y core.\nUsa un contrato en domain o un módulo de core."
         from == KoreLayer.Ui ->
             if (to == KoreLayer.Domain || to == KoreLayer.Core || to == KoreLayer.Navigation) null
-            else "ui solo puede depender de domain, core y navigation.\nDeclara el contrato en domain y conéctalo en app."
+            else "ui solo puede depender de domain, core, navigation y design.\nDeclara el contrato en domain y conéctalo en app."
         else -> null
     }
 }
 
+private val designConsumers = setOf(KoreLayer.Ui, KoreLayer.App, KoreLayer.Navigation)
 private val implementationLayers = setOf(KoreLayer.Data, KoreLayer.Ui)
 private val featureLayers = implementationLayers + setOf(KoreLayer.Domain, KoreLayer.Fixture)

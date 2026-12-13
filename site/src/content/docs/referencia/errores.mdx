@@ -39,6 +39,7 @@ Si una acción usa una ruta o un tipo de resultado fuera de su contrato, `Naviga
 | Kore (`<proyecto>`) requiere Gradle 9.6.0 o posterior. | Actualizar el wrapper. |
 | Kore (`<proyecto>`): el plugin de aplicación no coincide con la capa `<capa>`. Declara `kore { app() }` o mueve el módulo a `:apps:<nombre>`. | Declarar `app()` o usar la ruta de una app. |
 | Kore (`<proyecto>`): feature(...) requiere layer(...) si la ruta no identifica una capa. | Declarar `layer(...)` o usar una ruta reconocida. |
+| Kore (`<proyecto>`): el design system requiere KSP. Declara el plugin com.google.devtools.ksp. | Dejar KSP disponible para el launcher Android. |
 | El nombre de la feature de Kore no puede estar vacío. | Pasar un nombre a `feature(...)`. |
 
 Los diagnósticos de `koreCheckModules` comienzan con `Kore (<proyecto>): <configuración> → <dependencia>.`
@@ -52,6 +53,8 @@ y añaden una regla y su corrección.
 | Una feature no puede depender de ui ni de data de otra feature. | Depender de su `domain`. |
 | domain solo puede depender del domain de otras features. | Extraer el contrato a un `domain`. |
 | data solo puede depender de domain y core. | Usar un contrato en `domain` o un módulo de `core`. |
-| ui solo puede depender de domain, core y navigation. | Declarar el contrato en `domain` y conectarlo en `app`. |
+| ui solo puede depender de domain, core, navigation y design. | Declarar el contrato en `domain` y conectarlo en `app`. |
+| design solo puede depender de core y design. | Mover el contrato a `core` o declarar la capa del destino. |
+| `<capa>` no puede depender de design. | Usar `design` desde `ui`, `app` o `navigation`. |
 
 Consulta el [grafo de capas](/kore/guias/organizacion/#dependencias-de-proyecto).

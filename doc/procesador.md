@@ -26,6 +26,9 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 | `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
 | `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps. KSP requiere el paquete en la app. Las pistas siempre van en `com.keltam.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)`. |
+| `kore.layer` | Capa del proyecto. `ui` y `app` activan reglas de uso del tema, y `design` activa reglas de declaración. | Nombre de la capa en minúsculas. |
+| `kore.design` | Habilita las reglas del [design system](guia.md#el-design-system). | `true` si el build contiene un módulo `design`. |
+| `kore.designCheck` | Gravedad de los diagnósticos del design system. | `strict`, `warn` u `off`. Por defecto, `strict`. |
 
 ## Lo que genera
 
@@ -171,6 +174,29 @@ En las tablas, `<X>` y los demás valores entre ángulos representan datos que a
 | kore.moduleId '`<id>`' entra en conflicto con la pista de '`<otro id>`' (`<clase>`) | Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id. |
 | kore.exclude lista `<id>`, pero no se encontró su pista | Corregir el id o revisar qué dependencias son visibles. |
 | kore.exclude no puede quitar `<id>` mientras se incluya `<ids>`: cada una de esas pistas incluye `<id>` | Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión. |
+
+### Design system
+
+El detector usa KSP para resolver las declaraciones y un lexer para revisar las expresiones de
+las fuentes de la compilación. En Kotlin Multiplatform, el plugin ejecuta esta validación en
+`commonMain`. Los diagnósticos ambiguos terminan con «No se pudo determinar la identidad con
+certeza.» y se emiten como advertencias. Consulta el [contrato del detector](guia.md#el-design-system).
+
+| Mensaje | Qué hacer |
+|---|---|
+| `<archivo>`:N La lectura directa de `MaterialTheme.colorScheme` usa el tema de Material. Lee los colores del objeto del tema del design system. | Leer `colors` del tema de marca. |
+| `<archivo>`:N La lectura directa de `MaterialTheme.typography` usa el tema de Material. Lee la tipografía del objeto del tema del design system. | Leer `typography` del tema de marca. |
+| `<archivo>`:N La lectura directa de `MaterialTheme.shapes` usa el tema de Material. Lee las formas del objeto del tema del design system. | Leer `shapes` del tema de marca. |
+| `<archivo>`:N Color(...) fija un color. Usa un color por rol de `<Prefijo>Theme.colors`. | Elegir un color semántico del tema. |
+| `<archivo>`:N Color.`<color>` fija un color. Usa un color por rol de `<Prefijo>Theme.colors`. | Elegir un color semántico del tema. |
+| `<archivo>`:N isSystemInDarkTheme() consulta el sistema. Lee `<Prefijo>Theme.isDark`. | Consultar el modo efectivo del tema. |
+| `<archivo>`:N `<propiedad>` fija una propiedad tipográfica. Usa un rol de `<Prefijo>Theme.typography`. | Elegir un rol tipográfico de la marca. |
+| `<archivo>`:N `<forma>`(...) fija una medida. Usa una forma de `<Prefijo>Theme.shapes`. | Elegir una forma con nombre para la pieza. |
+| `<archivo>`:N copy(alpha = …) fija una transparencia. Usa un valor de Alpha con nombre. | Mover la transparencia a un valor de `Alpha`. |
+| `<archivo>`:N @OutsideTheme requiere un motivo no vacío. Explica por qué la pieza queda fuera del tema. | Añadir el motivo a la excepción. |
+| `<archivo>`:N `<clase>` requiere @Immutable. Anota la clase de colores del componente. | Añadir `@Immutable` a la clase. |
+| `<archivo>`:N `<clase>` requiere object `<objeto>` con fun colors que devuelva `<clase>`. Declara la fábrica de colores del componente. | Declarar la fábrica con su tipo de retorno exacto. |
+| `<archivo>`:N `<X>` recibe `<colores>`. Usa los colores propios del componente, `<clase>`. | Usar la clase de colores del componente. |
 
 ### ViewModels
 

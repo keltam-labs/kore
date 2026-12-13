@@ -41,6 +41,24 @@ test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () 
 	}
 });
 
+test('givenColorDiagnostic_whenSearchingWithFileAndLine_thenFindsTemplate', () => {
+	const query = '[Kore] Screen.kt:12 Color.Black fija un color. Usa un color por rol de <Prefijo>Theme.colors.';
+	assert.deepEqual(find(query).map(({ message }) => message), [
+		'[Kore] `<archivo>`:N Color.`<color>` fija un color. Usa un color por rol de `<Prefijo>Theme.colors`.',
+	]);
+});
+
+test('givenMaterialDiagnostics_whenSearchingCopiedMessages_thenFindsEachThemeRole', () => {
+	for (const [member, role] of [
+		['colorScheme', 'los colores'], ['typography', 'la tipografía'], ['shapes', 'las formas'],
+	]) {
+		const query = `w: [Kore] Screen.kt:12 La lectura directa de MaterialTheme.${member} usa el tema de Material. Lee ${role} del objeto del tema del design system. No se pudo determinar la identidad con certeza.`;
+		assert.deepEqual(find(query).map(({ message }) => message), [
+			`[Kore] \`<archivo>\`:N La lectura directa de \`MaterialTheme.${member}\` usa el tema de Material. Lee ${role} del objeto del tema del design system.`,
+		]);
+	}
+});
+
 test('conserva la búsqueda parcial sin distinguir mayúsculas ni tildes', () => {
 	assert.ok(find('  PARAMETROS   clase ').some(({ message }) => message.includes('la clase de parámetros')));
 	assert.deepEqual(find('mensaje inexistente'), []);

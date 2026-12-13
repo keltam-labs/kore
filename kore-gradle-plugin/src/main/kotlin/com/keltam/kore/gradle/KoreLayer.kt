@@ -9,9 +9,10 @@ enum class KoreLayer {
     App,
     Core,
     Navigation,
+    Design,
 }
 
-/** Nivel de la validación de dependencias entre proyectos en `koreCheckModules`. */
+/** Nivel de las validaciones de módulos y design system. */
 enum class KoreModuleCheck {
     /** Falla si hay infracciones. */
     Strict,
@@ -40,7 +41,7 @@ internal data class KoreModule(val layer: KoreLayer?, val feature: String?) {
             val layer = if (parts.size == 2) {
                 when (parts[0]) {
                     "apps" -> KoreLayer.App
-                    "core" -> KoreLayer.Core
+                    "core" -> if (parts[1] == "design") KoreLayer.Design else KoreLayer.Core
                     "navigation" -> KoreLayer.Navigation
                     else -> null
                 }

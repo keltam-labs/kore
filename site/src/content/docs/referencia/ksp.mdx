@@ -12,6 +12,9 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 | `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
 | `kore.package` | Paquete de entrada de la app. | `packageName`, `namespace` de Android o `group`, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)` o una cadena vacía. |
+| `kore.layer` | Identifica la capa de las fuentes. | Nombre de la capa en minúsculas. |
+| `kore.design` | Activa las reglas del [design system](/kore/guias/design-system/). | `true` si el build tiene un módulo `Design`. |
+| `kore.designCheck` | Define el nivel de verificación. | `strict` por defecto, `warn` u `off`. |
 
 `kore.package` es obligatorio para la app. Define el paquete de `KoreStart.kt` y `koreModules`.
 Si el plugin no resuelve un paquete, envía una cadena vacía.

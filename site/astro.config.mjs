@@ -30,6 +30,7 @@ const sidebar = [
 		label: 'Conceptos',
 		items: [
 			{ slug: 'guias/capas' },
+			{ slug: 'guias/design-system' },
 			{ slug: 'guias/conceptos' },
 			{ slug: 'guias/organizacion' },
 			{ slug: 'guias/multimodulo' },
