@@ -78,3 +78,63 @@ cancela la colección para liberar la captura.
 
 Para reunir estas acciones con la conversación y las confirmaciones, consulta la
 [guía del chat](/kore/guias/kore-agent-ui/).
+
+## Palabra de activación
+
+Configura el saludo, el nombre, sus variantes y las frases que valen por sí solas.
+El saludo y el nombre pueden tener varias palabras.
+Por defecto, el nombre solo activa si es todo lo que se dijo. Con el saludo seguido del
+nombre, la orden es el texto que sigue a la frase.
+
+En Android, iOS y Desktop, usa `KoreSpeechWhisper.wakeWordRecognizer()` para una app que
+solo usa activación. En Android, pasa el `context`. Si la app también usa dictado, crea
+la escucha desde su instancia de `WhisperSpeechRecognizer` para compartir la preparación
+del modelo. En Web JS y Wasm, `KoreSpeech.wakeWordRecognizer().checkAvailability()`
+indica que la activación no está disponible.
+
+```kotlin
+val wakeWord = WakeWord(
+    greeting = "Oye",
+    name = "Luma",
+    greetings = setOf("Hola"),
+    nameVariants = setOf("Louna"),
+    wholePhrases = setOf("Luma"),
+)
+val activation = dictationRecognizer.wakeWordRecognizer()
+val detector = WakeWordDetector(activation, wakeWord, scope) { match ->
+    // «Oye Luma, abre la lista» entrega «abre la lista».
+    match.command?.let { onCommand(it) }
+}
+
+// Tras comprobar la disponibilidad y obtener permiso de micrófono:
+detector.start("es-PE")
+```
+
+Observa `detector.state` para mostrar el estado de la escucha o su error. La detección
+cierra la captura antes de entregar la orden. Llama de nuevo a `start()` cuando quieras
+retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo voz.
+
+Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
+Si aún no está en caché, la preparación descarga el archivo del modelo. La activación
+transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si el mismo tramo
+contiene la frase y la orden, la entrega enseguida. Si solo detecta la frase, espera hasta
+tres segundos a que empiece la orden. Repetir la frase sola reinicia esa espera una vez.
+Para una orden larga, di la frase y la orden de corrido o di la frase sola y luego la orden.
+El filtro del dictado descarta las marcas de ruido y los subtítulos inventados. Un tramo
+que queda vacío no ocupa el lugar de la orden.
+
+Solo cuando la frase llega sola, la escucha añade al primer tramo de la orden los tramos que empiezan a menos
+de un segundo de la última voz aceptada. Si vuelve a detectar la frase con otra orden
+durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tramos
+que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.
+Si un tramo cruza ese límite, se conserva entero y cierra la unión. Mientras busca la
+frase, la cola descarta el tramo más antiguo cuando se llena. Durante la captura de la
+orden conserva los tramos pendientes aunque Whisper tarde en transcribirlos.
+
+Si vence la espera inicial sin una orden, la activación entrega `command = null`.
+Los tramos anteriores a la detección que no contienen la frase se descartan sin entregar
+su texto a la app.
+
+Un fallo de inferencia de un tramo o de escritura de su WAV temporal permite seguir
+escuchando. Tres fallos de tramo seguidos u otro error de Whisper cierran la escucha
+y entregan un error.

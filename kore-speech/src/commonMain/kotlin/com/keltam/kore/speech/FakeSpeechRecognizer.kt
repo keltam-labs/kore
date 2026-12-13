@@ -27,7 +27,9 @@ public class FakeSpeechRecognizer(
     public var stopCount: Int = 0
         private set
 
-    override fun listen(languageTag: String): Flow<SpeechEvent> = flow {
+    override fun listen(languageTag: String): Flow<SpeechEvent> = listen(languageTag) { true }
+
+    internal fun listen(languageTag: String, accepts: (SpeechEvent) -> Boolean): Flow<SpeechEvent> = flow {
         requireLanguageTag(languageTag)
         events?.let {
             it.trySend(SpeechEvent.Failure(SpeechError.Replaced))
@@ -38,6 +40,7 @@ public class FakeSpeechRecognizer(
         languages += languageTag
         try {
             for (event in channel) {
+                if (!accepts(event)) continue
                 emit(event)
                 if (event is SpeechEvent.Final || event is SpeechEvent.Failure) break
             }

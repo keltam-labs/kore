@@ -15,4 +15,17 @@ class KoreSpeechTest {
         assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
         assertEquals(SpeechEvent.Failure(SpeechError.Unavailable(reason)), recognizer.listen("en-GB").single())
     }
+
+    @Test
+    fun givenBaseWakeWordRecognizer_whenListening_thenReportsMissingBackend() = runTest {
+        val recognizer = KoreSpeech.wakeWordRecognizer()
+        val reason = SpeechUnavailableReason.BackendNotConfigured
+
+        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.availability)
+        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
+        assertEquals(
+            SpeechEvent.Failure(SpeechError.Unavailable(reason)),
+            recognizer.listen(WakeWord("Oye", "Luma"), "es").single(),
+        )
+    }
 }

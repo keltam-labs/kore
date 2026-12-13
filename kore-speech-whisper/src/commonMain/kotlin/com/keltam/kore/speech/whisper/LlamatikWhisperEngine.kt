@@ -33,16 +33,29 @@ internal class LlamatikWhisperEngine(
     }
     override suspend fun cancelPreparation() = model.cancel()
 
-    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
+        transcribeWav(samples, language, prompt)
+    } catch (error: WhisperWavWriteException) {
+        throw error.ioError
+    }
+
+    override suspend fun transcribeClip(samples: FloatArray, language: String): String =
+        transcribeWav(samples, language, prompt = "")
+
+    private suspend fun transcribeWav(samples: FloatArray, language: String, prompt: String): String {
         prepare {}
         return withContext(nativeDispatcher) {
             loadModel()
             val files = store.files
-            files.createDirectories(store.temporaryDirectory)
             val wav = store.temporaryDirectory / "${Random.nextLong().toULong()}.wav"
             try {
-                files.sink(wav, mustCreate = true).buffer().use { sink ->
-                    sink.write(WhisperAudio.toWav(WhisperAudio.padToMinimum(samples)))
+                try {
+                    files.createDirectories(store.temporaryDirectory)
+                    files.sink(wav, mustCreate = true).buffer().use { sink ->
+                        sink.write(WhisperAudio.toWav(WhisperAudio.padToMinimum(samples)))
+                    }
+                } catch (error: IOException) {
+                    throw WhisperWavWriteException(error)
                 }
                 val raw = bridgeCall { WhisperBridge.transcribeWav(wav.toString(), language, prompt) }
                 if (raw.startsWith("ERROR:")) throw WhisperException(raw)

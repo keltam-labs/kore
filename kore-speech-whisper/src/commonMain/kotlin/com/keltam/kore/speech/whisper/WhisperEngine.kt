@@ -6,4 +6,7 @@ internal interface WhisperEngine {
     suspend fun prepare(onPreparing: (Float?) -> Unit)
     suspend fun cancelPreparation()
     suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String
+
+    /** Transcribe un tramo de activación y permite distinguir un fallo de escritura de su WAV. */
+    suspend fun transcribeClip(samples: FloatArray, language: String): String = transcribe(samples, language, prompt = "")
 }

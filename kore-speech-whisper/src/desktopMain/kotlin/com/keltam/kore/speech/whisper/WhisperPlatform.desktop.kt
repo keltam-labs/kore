@@ -1,5 +1,6 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.WakeWordRecognizer
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
@@ -14,6 +15,10 @@ public object KoreSpeechWhisper {
             microphone = DesktopMicrophone,
             prompt = config.prompt,
         )
+
+    /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
+    public fun wakeWordRecognizer(config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
+        recognizer(config).wakeWordRecognizer()
 }
 
 internal actual fun isWhisperSupported(): Boolean =
