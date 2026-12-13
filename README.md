@@ -234,7 +234,7 @@ class App : Application() {
 ```
 
 La [guía de proyectos multimódulo](doc/guia.md#proyectos-multimódulo) muestra las dependencias indirectas, cómo
-excluir módulos.
+excluir módulos. Consulta [El design system](doc/guia.md#el-design-system) para integrar y validar el tema.
 
 ### Resultados tipados
 

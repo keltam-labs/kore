@@ -31,6 +31,7 @@ import com.keltam.kore.compiler.model.RemoteClientRequirement
 import com.keltam.kore.compiler.resolver.DataSourceResolver
 import com.keltam.kore.compiler.model.duplicateInstances
 import com.keltam.kore.compiler.resolver.ClientInstanceResolver
+import com.keltam.kore.compiler.resolver.DesignCheck
 import com.keltam.kore.compiler.resolver.DefinitionResolver
 import com.keltam.kore.compiler.resolver.DtoMapperResolver
 import com.keltam.kore.compiler.resolver.EntryPointResolver
@@ -79,8 +80,14 @@ internal class KoreProcessor(
         if (processed) return emptyList()
         processed = true
 
+        if (options["kore.designOnly"] == "true") {
+            DesignCheck.validate(resolver, logger, options)
+            return emptyList()
+        }
+
         val entryPoint = EntryPointResolver.resolve(resolver, logger)
         val entryPointInvalid = logger.hasErrors
+        DesignCheck.validate(resolver, logger, options)
         val entry = entryPoint?.spec
         val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
         val screenDeclarations = resolver.getSymbolsWithAnnotation(ScreenResolver.ANNOTATION).toList().preferActualDeclarations()

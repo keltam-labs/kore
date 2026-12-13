@@ -72,6 +72,8 @@ negocio se declaran en el dominio de la feature que los mantiene.
 El dominio usa `kore-annotations` y el registro de Koin. Mantén Compose, lifecycle y clientes HTTP
 en las capas que los usan. Consulta las reglas de nombres en la [guía de capas](/kore/guias/capas/).
 
+El tema de marca y los componentes comunes viven en [`design`](/kore/guias/design-system/).
+
 ## Navegación
 
 Pon los contratos de ruta tipados y serializables en `navigation/routes`. La UI puede usar una ruta
@@ -84,9 +86,11 @@ los registros al `NavHost`.
 |---|---|
 | `domain` | El `domain` de otras features. |
 | `data` | `domain` propio y de otras features, y `core`. |
-| `ui` | `domain` propio y de otras features, `core` y `navigation`. |
+| `ui` | `domain` propio y de otras features, `core`, `navigation` y `design`. |
+| `design` | `core` y otros módulos `design`. |
 | `fixture` | El `domain` de su feature. |
-| `core` y `navigation` | Proyectos fuera de `features`. |
+| `core` | Proyectos fuera de `features` y de `design`. |
+| `navigation` | Proyectos fuera de `features`, incluido `design`. |
 | `app` | Todas las capas. |
 
 Reserva las dependencias a `fixture` para los source sets de test. `koreCheckModules` comprueba

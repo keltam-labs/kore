@@ -85,6 +85,10 @@ class KorePlugin : Plugin<Project> {
             if (plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) project.configureJvmBackedKsp()
         }
         project.configureModuleCheck(kore, androidClasspaths)
+        project.configureDesignCheck(kore) {
+            project.addKoreDependency("ksp", "kore-compiler")
+            project.addKoreDependency("implementation", "kore-annotations")
+        }
     }
 
     private fun Project.configureJvmBackedKsp() {

@@ -24,6 +24,12 @@ abstract class KoreExtension {
     /** Modo de validación para módulos con capa reconocida o declarada. */
     var moduleCheck: KoreModuleCheck = KoreModuleCheck.Strict
 
+    /** Modo de validación del design system cuando el build tiene una capa Design. */
+    var designCheck: KoreModuleCheck = KoreModuleCheck.Strict
+
+    /** Declara este proyecto como módulo de design system. */
+    fun design() = layer(KoreLayer.Design)
+
     private var declaredLayer: KoreLayer? = null
     private var declaredFeature: String? = null
     internal val hasDeclaredFeature: Boolean get() = declaredFeature != null

@@ -71,6 +71,97 @@
 			"anchor": "kore-4a9ce94887ce"
 		},
 		{
+			"message": "[Kore] `<archivo>`:N La lectura directa de `MaterialTheme.colorScheme` usa el tema de Material. Lee los colores del objeto del tema del design system.",
+			"correction": "Leer `colors` del tema de marca.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-6ff2ed0946a9"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N La lectura directa de `MaterialTheme.typography` usa el tema de Material. Lee la tipografía del objeto del tema del design system.",
+			"correction": "Leer `typography` del tema de marca.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-37b7bffd2eff"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N La lectura directa de `MaterialTheme.shapes` usa el tema de Material. Lee las formas del objeto del tema del design system.",
+			"correction": "Leer `shapes` del tema de marca.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-0a08d12ba018"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N Color(...) fija un color. Usa un color por rol de `<Prefijo>Theme.colors`.",
+			"correction": "Elegir un color semántico del tema.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-dc217e7b8416"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N Color.`<color>` fija un color. Usa un color por rol de `<Prefijo>Theme.colors`.",
+			"correction": "Elegir un color semántico del tema.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-86e514881d7c"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N isSystemInDarkTheme() consulta el sistema. Lee `<Prefijo>Theme.isDark`.",
+			"correction": "Consultar el modo efectivo del tema.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-386a0b6a6853"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N `<propiedad>` fija una propiedad tipográfica. Usa un rol de `<Prefijo>Theme.typography`.",
+			"correction": "Elegir un rol tipográfico de la marca.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-ef33719a5bd5"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N `<forma>`(...) fija una medida. Usa una forma de `<Prefijo>Theme.shapes`.",
+			"correction": "Elegir una forma con nombre para la pieza.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-49486c97f47b"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N copy(alpha = …) fija una transparencia. Usa un valor de Alpha con nombre.",
+			"correction": "Mover la transparencia a un valor de `Alpha`.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-4c0c125c7409"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N @OutsideTheme requiere un motivo no vacío. Explica por qué la pieza queda fuera del tema.",
+			"correction": "Añadir el motivo a la excepción.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-34f455aeaff9"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N `<clase>` requiere @Immutable. Anota la clase de colores del componente.",
+			"correction": "Añadir `@Immutable` a la clase.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-b863f547e18f"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N `<clase>` requiere object `<objeto>` con fun colors que devuelva `<clase>`. Declara la fábrica de colores del componente.",
+			"correction": "Declarar la fábrica con su tipo de retorno exacto.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-2542ad53d638"
+		},
+		{
+			"message": "[Kore] `<archivo>`:N `<X>` recibe `<colores>`. Usa los colores propios del componente, `<clase>`.",
+			"correction": "Usar la clase de colores del componente.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-fd87f8a4ecf7"
+		},
+		{
 			"message": "[Kore] @KoreModel va sobre una clase",
 			"correction": "Ponerla sobre la clase del ViewModel",
 			"group": "ViewModels",

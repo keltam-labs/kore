@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
 [versionado semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Añadido
+
+- Capa `Design` para el tema y los componentes comunes, con comprobación de dependencias entre módulos.
+- Validación del design system en `ui`, `app` y `design`, con niveles configurables y excepciones mediante
+  `@OutsideTheme` con motivo.
+
 ## [0.1.0] - 2026-12-12
 
 Primera versión comercial, publicada desde `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes
