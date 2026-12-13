@@ -10,4 +10,7 @@ public sealed interface WakeWordState {
 
     /** El detector escucha con el micrófono abierto. */
     public data object Listening : WakeWordState
+
+    /** El detector reconoce la frase sola y mantiene el micrófono abierto para la orden. */
+    public data object AwaitingCommand : WakeWordState
 }

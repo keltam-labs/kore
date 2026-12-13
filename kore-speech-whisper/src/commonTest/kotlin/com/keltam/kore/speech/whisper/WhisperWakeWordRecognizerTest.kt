@@ -423,10 +423,16 @@ class WhisperWakeWordRecognizerTest {
     fun givenActivationWithoutFollowingVoice_whenWindowExpires_thenDeliversWithoutCommand() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { "Oye Luma" }
-        val listening = async { recognizer(engine, microphone).listen(phrase, "es").toList() }
+        val events = mutableListOf<SpeechEvent>()
+        val listening = async { recognizer(engine, microphone).listen(phrase, "es").toList(events) }
         microphone.feed(1)
         microphone.utterance(8_000)
         runCurrent()
+
+        val notice = SpeechEvent.Partial("Oye Luma")
+        assertEquals(listOf(notice), events.filterIsInstance<SpeechEvent.Partial>())
+        assertEquals(notice, events.last())
+        assertFalse(microphone.closed)
 
         advanceTimeBy(2_999)
         assertFalse(listening.isCompleted)
@@ -434,7 +440,9 @@ class WhisperWakeWordRecognizerTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma"), listening.await().last())
+        val completed = listening.await()
+        assertEquals(listOf(notice, SpeechEvent.Final("Oye Luma")), completed.takeLast(2))
+        assertTrue(microphone.closed)
     }
 
     @Test

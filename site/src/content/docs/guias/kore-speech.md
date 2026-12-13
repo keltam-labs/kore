@@ -110,9 +110,14 @@ val detector = WakeWordDetector(activation, wakeWord, scope) { match ->
 detector.start("es-PE")
 ```
 
-Observa `detector.state` para mostrar el estado de la escucha o su error. La detección
-cierra la captura antes de entregar la orden. Llama de nuevo a `start()` cuando quieras
-retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo voz.
+Observa `detector.state` para mostrar el estado de la escucha o su error. Si la frase
+llega sola, el detector pasa a `AwaitingCommand` al abrir la espera. La app puede silenciar
+su propia voz y mantener activa la escucha. Si la frase y la orden llegan en el mismo tramo,
+el detector pasa de `Listening` a `Off` directamente.
+
+El detector libera el micrófono y pasa a `Off` antes de llamar a `onDetected`, también cuando
+vence la espera sin orden. Llama de nuevo a `start()` para retomar la escucha y a `stop()`
+al salir de la UI o antes de abrir el dictado o el modo voz.
 
 Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
 Si aún no está en caché, la preparación descarga el archivo del modelo. La activación

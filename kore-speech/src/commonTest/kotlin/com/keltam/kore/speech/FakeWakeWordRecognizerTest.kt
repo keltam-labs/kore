@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class FakeWakeWordRecognizerTest {
     @Test
-    fun givenUnfilteredEvents_whenListening_thenOnlyEmitsTextInMatchingFinal() = runTest {
+    fun givenUnfilteredEvents_whenListening_thenOnlyEmitsPhraseNoticeAndMatchingFinal() = runTest {
         val recognizer = FakeWakeWordRecognizer()
         val events = mutableListOf<SpeechEvent>()
         val listening = backgroundScope.launch {
@@ -20,16 +20,23 @@ class FakeWakeWordRecognizerTest {
         runCurrent()
 
         recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial("Oye Luma"))
+        recognizer.emit(SpeechEvent.Partial("Hablamos de Luma"))
+        recognizer.emit(SpeechEvent.Partial("Oye Luma, abre la lista"))
         recognizer.emit(SpeechEvent.Final("Hablamos de Luma"))
         runCurrent()
         assertEquals(listOf<SpeechEvent>(SpeechEvent.Listening), events)
+
+        val notice = SpeechEvent.Partial("Oye Luma")
+        recognizer.emit(notice)
+        recognizer.emit(notice)
+        runCurrent()
+        assertEquals(listOf(SpeechEvent.Listening, notice), events)
 
         val activation = SpeechEvent.Final("Oye Luma, abre la lista")
         recognizer.emit(activation)
         runCurrent()
         assertTrue(listening.isCompleted)
-        assertEquals(listOf(SpeechEvent.Listening, activation), events)
+        assertEquals(listOf(SpeechEvent.Listening, notice, activation), events)
         assertEquals(1, recognizer.listenCount)
     }
 }

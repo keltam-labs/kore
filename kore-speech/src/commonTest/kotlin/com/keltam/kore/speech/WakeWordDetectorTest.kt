@@ -2,6 +2,9 @@ package com.keltam.kore.speech
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -17,6 +20,11 @@ class WakeWordDetectorTest {
         val matches = mutableListOf<WakeWordMatch>()
         val detector = WakeWordDetector(recognizer, phrase, backgroundScope) { matches += it }
 
+        val states = mutableListOf<WakeWordState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            detector.state.collect { states += it }
+        }
+
         detector.start("es-PE")
         detector.start("es-PE")
         runCurrent()
@@ -30,6 +38,45 @@ class WakeWordDetectorTest {
         assertEquals(listOf(WakeWordMatch("arma una lista")), matches)
         assertEquals(WakeWordState.Off(), detector.state.value)
         assertEquals(1, recognizer.listenCount)
+        assertEquals(
+            listOf(WakeWordState.Off(), WakeWordState.Preparing(), WakeWordState.Listening, WakeWordState.Off()),
+            states,
+        )
+    }
+
+    @Test
+    fun givenPhraseAlone_whenCommandArrives_thenDeliversItAfterStopping() = runTest {
+        assertAwaitingCommand("Oye Luma, abre la lista", WakeWordMatch("abre la lista"))
+    }
+
+    @Test
+    fun givenPhraseAlone_whenWindowExpires_thenDeliversWithoutCommandAfterStopping() = runTest {
+        assertAwaitingCommand("Oye Luma", WakeWordMatch())
+    }
+
+    private fun TestScope.assertAwaitingCommand(finalText: String, expected: WakeWordMatch) {
+        val recognizer = FakeWakeWordRecognizer()
+        val deliveries = mutableListOf<Pair<WakeWordState, WakeWordMatch>>()
+        lateinit var detector: WakeWordDetector
+        detector = WakeWordDetector(recognizer, phrase, backgroundScope) {
+            deliveries += detector.state.value to it
+        }
+
+        detector.start("es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        runCurrent()
+        assertEquals(WakeWordState.Listening, detector.state.value)
+
+        recognizer.emit(SpeechEvent.Partial("Oye Luma"))
+        runCurrent()
+        assertEquals(WakeWordState.AwaitingCommand, detector.state.value)
+        assertEquals(emptyList(), deliveries)
+
+        recognizer.emit(SpeechEvent.Final(finalText))
+        runCurrent()
+        assertEquals(WakeWordState.Off(), detector.state.value)
+        assertEquals(listOf<Pair<WakeWordState, WakeWordMatch>>(WakeWordState.Off() to expected), deliveries)
     }
 
     @Test
@@ -53,7 +100,8 @@ class WakeWordDetectorTest {
         detector.start("es")
         runCurrent()
         recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial("Oye Luma"))
+        recognizer.emit(SpeechEvent.Partial("Hablamos de Luma"))
+        recognizer.emit(SpeechEvent.Partial("Oye Luma, abre la lista"))
         runCurrent()
         assertEquals(WakeWordState.Listening, detector.state.value)
         assertEquals(emptyList(), matches)

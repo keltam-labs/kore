@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 /**
  * Escucha hasta una activación y entrega la orden a [onDetected] tras liberar la captura.
  * Llama a [start] y [stop] desde el contexto serializado de [scope].
+ * Confía en el contrato de [WakeWordRecognizer.listen]: un [SpeechEvent.Partial] cuyo texto es la frase sin orden
+ * abre [WakeWordState.AwaitingCommand]. Un reconocedor que emite parciales provisionales sin filtrar puede abrirlo
+ * antes de tiempo; se cierra con el [SpeechEvent.Final].
  */
 public class WakeWordDetector(
     private val recognizer: WakeWordRecognizer,
@@ -40,6 +43,11 @@ public class WakeWordDetector(
                     when (event) {
                         is SpeechEvent.Preparing -> current.value = WakeWordState.Preparing(event.progress)
                         SpeechEvent.Listening -> current.value = WakeWordState.Listening
+                        is SpeechEvent.Partial -> {
+                            if (matcher.find(event.text) == WakeWordMatch()) {
+                                current.value = WakeWordState.AwaitingCommand
+                            }
+                        }
                         is SpeechEvent.Final -> match = matcher.find(event.text)
                         is SpeechEvent.Failure -> error = event.error
                         else -> Unit
@@ -56,6 +64,7 @@ public class WakeWordDetector(
                         when (event) {
                             is SpeechEvent.Preparing -> session.preparing(event.progress)
                             SpeechEvent.Listening -> session.ready()
+                            is SpeechEvent.Partial -> session.partial(event.text)
                             is SpeechEvent.Final -> session.final(event.text)
                             is SpeechEvent.Failure -> session.fail(event.error)
                             else -> Unit
