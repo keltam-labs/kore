@@ -7,9 +7,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Añadido
 
-- Palabra de activación configurable en `kore-speech`, con detección de la frase y de la orden que sigue.
-- Activación local con Whisper en Android, iOS y Desktop. Prepara el modelo al detectar voz y descarta las
-  transcripciones que no contienen la frase de activación.
+- Palabra de activación configurable en `kore-speech`, con saludos y nombres de varias palabras.
+- Activación local con Whisper en Android, iOS y Desktop. Comparte el filtro de voz y el límite de lectura
+  del dictado, prepara el modelo al detectar voz y transcribe sin pista. Descarta los tramos fallidos y
+  espera hasta tres segundos a que empiece la orden si la frase llega sola.
 
 ## [0.2.0] - 2026-12-13
 

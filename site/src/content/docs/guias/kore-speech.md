@@ -82,6 +82,7 @@ Para reunir estas acciones con la conversación y las confirmaciones, consulta l
 ## Palabra de activación
 
 Configura el saludo, el nombre, sus variantes y las frases que valen por sí solas.
+El saludo y el nombre pueden tener varias palabras.
 Por defecto, el nombre solo activa si es todo lo que se dijo. Con el saludo seguido del
 nombre, la orden es el texto que sigue a la frase.
 
@@ -114,6 +115,9 @@ cierra la captura antes de entregar la orden. Llama de nuevo a `start()` cuando 
 retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo voz.
 
 Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
-Si aún no está en caché, la preparación descarga el archivo del modelo. El audio se
-procesa en el dispositivo y los tramos que no contienen la frase se descartan sin
-entregar su texto a la app.
+Si aún no está en caché, la preparación descarga el archivo del modelo. La activación
+transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si solo detecta
+la frase, espera hasta tres segundos a que empiece la orden. Si la voz empieza a tiempo,
+termina de capturar el tramo y añade su texto a la orden. Si la espera vence en silencio,
+entrega la activación con `command = null`. Los tramos anteriores a la detección que
+no contienen la frase se descartan sin entregar su texto a la app.

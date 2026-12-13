@@ -21,6 +21,25 @@ class WakeWordMatcherTest {
     }
 
     @Test
+    fun givenMultiwordName_whenMatching_thenKeepsTheCommand() {
+        val multiword = WakeWordMatcher(WakeWord("Hey", "Kore Bot"))
+        assertEquals(WakeWordMatch(), multiword.find("Hey Kore Bot"))
+        assertEquals(WakeWordMatch("abre la lista"), multiword.find("Hey, Kore Bot: abre la lista"))
+        assertEquals(WakeWordMatch("abre la lista"), multiword.find("Hey Kora Bot, abre la lista"))
+        assertEquals(WakeWordMatch(), multiword.find("Kore Bot"))
+        assertNull(multiword.find("Hey Kore y Bot"))
+        assertNull(multiword.find("Kore Bot, abre la lista"))
+    }
+
+    @Test
+    fun givenMultiwordGreeting_whenMatching_thenRequiresConsecutiveWords() {
+        val multiword = WakeWordMatcher(WakeWord("Oye amigo", "Kore Bot", nameVariants = setOf("Robot Azul")))
+        assertEquals(WakeWordMatch(), multiword.find("¡Oyé, amigo Kore Bot!"))
+        assertEquals(WakeWordMatch("abre la lista"), multiword.find("Oye amigo Robot Azul, abre la lista"))
+        assertNull(multiword.find("Oye buen amigo Kore Bot"))
+    }
+
+    @Test
     fun givenNameWithoutGreeting_whenMatching_thenRequiresTheWholeUtterance() {
         assertEquals(WakeWordMatch(), matcher.find("¡Luma!"))
         assertEquals(WakeWordMatch(), matcher.find("Lu-ma."))

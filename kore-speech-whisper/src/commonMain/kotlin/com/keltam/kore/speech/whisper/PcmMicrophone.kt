@@ -1,6 +1,8 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.VoiceActivityDetector
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * El microfono del dispositivo: PCM de 16 bits con signo, little endian, a 16 kHz y mono, leido en bloques de
@@ -45,6 +47,18 @@ internal interface PcmAudioStream {
 
     /** Deja de grabar y suelta el microfono. Se puede llamar mas de una vez, nunca durante un [read]. */
     suspend fun close()
+}
+
+/** Limita la espera de un bloque si el micrófono deja de entregar audio. */
+internal suspend fun PcmAudioStream.readWithTimeout(buffer: ByteArray): Int =
+    withTimeoutOrNull(PcmMicrophone.SILENCE_LIMIT_MS) { read(buffer) } ?: throw MicrophoneSilentException()
+
+/** Aplica el umbral de Whisper y evita que el silencio digital alimente el detector. */
+internal class WhisperVoiceActivity {
+    private val detector = VoiceActivityDetector(minLevel = WhisperAudio.VOICE_LEVEL, ratio = 2f)
+
+    fun isVoice(buffer: ByteArray, size: Int, level: Float): Boolean =
+        !SilenceWatch.isDigitalSilence(buffer, size) && detector.isVoice(level)
 }
 
 /**
