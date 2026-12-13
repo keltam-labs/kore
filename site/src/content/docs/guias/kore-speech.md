@@ -78,3 +78,42 @@ cancela la colección para liberar la captura.
 
 Para reunir estas acciones con la conversación y las confirmaciones, consulta la
 [guía del chat](/kore/guias/kore-agent-ui/).
+
+## Palabra de activación
+
+Configura el saludo, el nombre, sus variantes y las frases que valen por sí solas.
+Por defecto, el nombre solo activa si es todo lo que se dijo. Con el saludo seguido del
+nombre, la orden es el texto que sigue a la frase.
+
+En Android, iOS y Desktop, usa `KoreSpeechWhisper.wakeWordRecognizer()` para una app que
+solo usa activación. En Android, pasa el `context`. Si la app también usa dictado, crea
+la escucha desde su instancia de `WhisperSpeechRecognizer` para compartir la preparación
+del modelo. En Web JS y Wasm, `KoreSpeech.wakeWordRecognizer().checkAvailability()`
+indica que la activación no está disponible.
+
+```kotlin
+val wakeWord = WakeWord(
+    greeting = "Oye",
+    name = "Luma",
+    greetings = setOf("Hola"),
+    nameVariants = setOf("Louna"),
+    wholePhrases = setOf("Luma"),
+)
+val activation = dictationRecognizer.wakeWordRecognizer()
+val detector = WakeWordDetector(activation, wakeWord, scope) { match ->
+    // «Oye Luma, abre la lista» entrega «abre la lista».
+    match.command?.let { onCommand(it) }
+}
+
+// Tras comprobar la disponibilidad y obtener permiso de micrófono:
+detector.start("es-PE")
+```
+
+Observa `detector.state` para mostrar el estado de la escucha o su error. La detección
+cierra la captura antes de entregar la orden. Llama de nuevo a `start()` cuando quieras
+retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo voz.
+
+Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
+Si aún no está en caché, la preparación descarga el archivo del modelo. El audio se
+procesa en el dispositivo y los tramos que no contienen la frase se descartan sin
+entregar su texto a la app.

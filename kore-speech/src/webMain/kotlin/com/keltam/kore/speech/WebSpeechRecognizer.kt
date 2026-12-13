@@ -17,6 +17,9 @@ internal expect val webSpeechBridge: WebSpeechBridge
 
 internal actual fun platformSpeechRecognizer(): SpeechRecognizer = browserRecognizer
 
+internal actual fun platformWakeWordUnavailableReason(): SpeechUnavailableReason =
+    SpeechUnavailableReason.PlatformNotSupported
+
 private val browserRecognizer by lazy { WebSpeechRecognizer(webSpeechBridge) }
 
 internal interface WebSpeechBridge {

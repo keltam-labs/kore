@@ -2,6 +2,7 @@ package com.keltam.kore.speech.whisper
 
 import android.content.Context
 import android.os.Build
+import com.keltam.kore.speech.WakeWordRecognizer
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
@@ -19,6 +20,10 @@ public object KoreSpeechWhisper {
             permissionGranted = { hasMicrophonePermission(app) },
         )
     }
+
+    /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
+    public fun wakeWordRecognizer(context: Context, config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
+        recognizer(context, config).wakeWordRecognizer()
 }
 
 internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(OkHttp, configure)

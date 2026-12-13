@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
 [versionado semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Añadido
+
+- Palabra de activación configurable en `kore-speech`, con detección de la frase y de la orden que sigue.
+- Activación local con Whisper en Android, iOS y Desktop. Prepara el modelo al detectar voz y descarta las
+  transcripciones que no contienen la frase de activación.
+
 ## [0.2.0] - 2026-12-13
 
 ### Añadido

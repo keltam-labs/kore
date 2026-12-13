@@ -1,11 +1,25 @@
 package com.keltam.kore.speech.whisper
 
 import com.keltam.kore.speech.SpeechError
+import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.SpeechUnavailableReason
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Traduce los fallos de Whisper (modelo, microfono y transcripcion) a [SpeechError]. */
 internal object WhisperSpeechErrors {
+
+    /** Propaga la cancelación de la escucha y traduce los fallos según la fase del reconocimiento. */
+    suspend fun recognitionFailure(error: Exception, preparing: Boolean): SpeechEvent.Failure {
+        if (error is CancellationException) currentCoroutineContext().ensureActive()
+        val failure = if (preparing) {
+            fromModel(if (error is CancellationException) cancelledModelPreparation(error) else error)
+        } else {
+            fromAudio(error)
+        }
+        return SpeechEvent.Failure(failure)
+    }
 
     /** Al preparar el modelo: cargar la libreria nativa, descargar el modelo o cargarlo en whisper.cpp. */
     fun fromModel(error: Throwable): SpeechError = when (error) {

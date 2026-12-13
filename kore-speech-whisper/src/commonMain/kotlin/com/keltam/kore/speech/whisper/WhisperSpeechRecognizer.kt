@@ -7,6 +7,7 @@ import com.keltam.kore.speech.SpeechPartialCadence
 import com.keltam.kore.speech.SpeechRecognizer
 import com.keltam.kore.speech.SpeechUnavailableReason
 import com.keltam.kore.speech.VoiceActivityDetector
+import com.keltam.kore.speech.WakeWordRecognizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,9 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,28 +47,24 @@ public class WhisperSpeechRecognizer internal constructor(
     }
 
     private val active = MutableStateFlow<Session?>(null)
-    private val presence = MicrophonePresence(microphone::isAvailable)
+    private val policy = WhisperRecognitionPolicy(engine, microphone, permissionGranted)
 
     /** Transcriptor de audio grabado que comparte la preparación de este reconocedor. */
     public val transcriber: WhisperSpeechTranscriber = WhisperSpeechTranscriber(engine, prompt)
 
+    /** Crea una escucha de activación que comparte el motor, el modelo y el micrófono de este reconocedor. */
+    public fun wakeWordRecognizer(): WakeWordRecognizer =
+        WhisperWakeWordRecognizer(engine, microphone, permissionGranted, dispatcher)
+
     override val partialCadence: SpeechPartialCadence get() = SpeechPartialCadence.Chunked
     override val replaysOverlap: Boolean get() = false
 
-    override val availability: SpeechAvailability get() = availabilityFor(presence.lastKnown)
+    override val availability: SpeechAvailability get() = policy.availability
 
-    override val availabilityChanges: Flow<SpeechAvailability> =
-        if (engine.isSupported) presence.changes.map(::availabilityFor) else flowOf(availability)
-
-    private fun availabilityFor(present: Boolean?): SpeechAvailability = when {
-        !engine.isSupported -> SpeechAvailability.Unavailable(SpeechUnavailableReason.PlatformNotSupported)
-        present == false -> SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
-        else -> SpeechAvailability.Available
-    }
+    override val availabilityChanges: Flow<SpeechAvailability> = policy.availabilityChanges
 
     override suspend fun checkAvailability(): SpeechAvailability = withContext(dispatcher) {
-        if (engine.isSupported) presence.check()
-        availability
+        policy.checkAvailability()
     }
 
     /**
@@ -123,13 +118,8 @@ public class WhisperSpeechRecognizer internal constructor(
             ?: return SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported))
         var preparing = false
         return try {
-            val available = awaitBeforeStop(session) {
-                if (engine.isSupported) {
-                    if (!permissionGranted()) throw MicrophoneDeniedException()
-                    presence.check()?.let { throw it }
-                }
-                availability
-            } ?: return SpeechEvent.Failure(SpeechError.NoSpeech)
+            val available = awaitBeforeStop(session, policy::checkListeningAvailability)
+                ?: return SpeechEvent.Failure(SpeechError.NoSpeech)
             if (available is SpeechAvailability.Unavailable) {
                 return SpeechEvent.Failure(SpeechError.Unavailable(available.reason))
             }
@@ -144,17 +134,8 @@ public class WhisperSpeechRecognizer internal constructor(
                 null
             }
             if (text.isNullOrBlank()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(text)
-        } catch (cancelled: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            val failure = if (preparing) {
-                WhisperSpeechErrors.fromModel(cancelledModelPreparation(cancelled))
-            } else {
-                WhisperSpeechErrors.fromAudio(cancelled)
-            }
-            SpeechEvent.Failure(failure)
         } catch (error: Exception) {
-            val failure = if (preparing) WhisperSpeechErrors.fromModel(error) else WhisperSpeechErrors.fromAudio(error)
-            SpeechEvent.Failure(failure)
+            WhisperSpeechErrors.recognitionFailure(error, preparing)
         }
     }
 

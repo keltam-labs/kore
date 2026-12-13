@@ -7,9 +7,14 @@ import kotlinx.coroutines.flow.flowOf
 public object KoreSpeech {
     /** Devuelve el reconocedor del navegador en Web. Los demás destinos requieren un backend. */
     public fun recognizer(): SpeechRecognizer = platformSpeechRecognizer()
+
+    /** Permite consultar la disponibilidad de activación del módulo base. Android, iOS y Desktop requieren un backend. */
+    public fun wakeWordRecognizer(): WakeWordRecognizer = UnavailableWakeWordRecognizer(platformWakeWordUnavailableReason())
 }
 
 internal expect fun platformSpeechRecognizer(): SpeechRecognizer
+
+internal expect fun platformWakeWordUnavailableReason(): SpeechUnavailableReason
 
 internal object UnavailableSpeechRecognizer : SpeechRecognizer {
     override val availability: SpeechAvailability.Unavailable =
@@ -21,6 +26,15 @@ internal object UnavailableSpeechRecognizer : SpeechRecognizer {
     }
 
     override fun stop() = Unit
+}
+
+private class UnavailableWakeWordRecognizer(reason: SpeechUnavailableReason) : WakeWordRecognizer {
+    override val availability: SpeechAvailability.Unavailable = SpeechAvailability.Unavailable(reason)
+
+    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> {
+        requireLanguageTag(languageTag)
+        return flowOf(SpeechEvent.Failure(SpeechError.Unavailable(availability.reason)))
+    }
 }
 
 /**
