@@ -64,7 +64,7 @@ node_modules/
 === README.md ===
 # Notas
 
-Proyecto Kotlin Multiplatform con Kore 0.1.0.
+Proyecto Kotlin Multiplatform con Kore 0.2.0.
 
 - Compilar y probar con `./gradlew build`. En Linux agrega `-Pkore.ios=false`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
@@ -1036,7 +1036,7 @@ android.useAndroidX=true
 kotlin.code.style=official
 === gradle/libs.versions.toml ===
 [versions]
-kore = "0.1.0"
+kore = "0.2.0"
 androidx-activity = "1.13.0"
 # Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
 # dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
@@ -1124,7 +1124,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
   "basePackage": "com.ejemplo.notas",
-  "koreVersion": "0.1.0",
+  "koreVersion": "0.2.0",
   "targets": [
     "android",
     "ios",
