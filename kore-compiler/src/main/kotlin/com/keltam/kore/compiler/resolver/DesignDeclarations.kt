@@ -24,7 +24,16 @@ internal object DesignDeclarations {
             report(file, (location as? FileLocation)?.lineNumber ?: 1, message)
         }
 
-        for (colors in classes.filter { it.isComponentColors() }) {
+        val components = declarations.filterIsInstance<KSFunctionDeclaration>().filter { function ->
+            function.findAnnotation("androidx.compose.runtime.Composable") != null &&
+                generateSequence<KSDeclaration>(function) { it.parentDeclaration }.all { it.getVisibility() == Visibility.PUBLIC }
+        }
+        val componentNames = components.map { it.simpleName.asString() }.toSet()
+        val colorsClasses = classes.filter {
+            it.isColorsDataClass() && it.simpleName.asString().removeSuffix("Colors") in componentNames
+        }
+
+        for (colors in colorsClasses) {
             val name = colors.simpleName.asString()
             val expected = name.removeSuffix("Colors") + "Defaults"
             if (colors.findAnnotation("androidx.compose.runtime.Immutable") == null) {
@@ -43,14 +52,11 @@ internal object DesignDeclarations {
             }
         }
 
-        for (component in declarations.filterIsInstance<KSFunctionDeclaration>()) {
-            if (generateSequence<KSDeclaration>(component) { it.parentDeclaration }.any { it.getVisibility() != Visibility.PUBLIC } ||
-                component.findAnnotation("androidx.compose.runtime.Composable") == null
-            ) continue
+        for (component in components) {
             val name = component.simpleName.asString()
             val colorsTypes = component.parameters.mapNotNull {
                 (it.type.resolve().declaration.expandedDeclaration() as? KSClassDeclaration)?.takeIf { type ->
-                    type.isComponentColors()
+                    type in colorsClasses
                 }
             }.distinct()
             for (colors in colorsTypes) {
@@ -68,5 +74,5 @@ internal fun KSDeclarationContainer.designDeclarations(): Sequence<KSDeclaration
         sequenceOf(declaration) + (declaration as? KSDeclarationContainer)?.designDeclarations().orEmpty()
     }
 
-private fun KSClassDeclaration.isComponentColors(): Boolean =
+private fun KSClassDeclaration.isColorsDataClass(): Boolean =
     Modifier.DATA in modifiers && simpleName.asString().let { it.length > "Colors".length && it.endsWith("Colors") }

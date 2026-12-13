@@ -131,6 +131,72 @@ class DesignProcessorTest {
     }
 
     @Test
+    fun givenOutsideThemeProperty_whenCheckingAccessors_thenExemptsOnlyThatProperty() {
+        val result = compileUi(
+            """
+            import com.keltam.kore.OutsideTheme
+            import androidx.compose.ui.graphics.Color
+
+            annotation class Ink
+
+            @OutsideTheme("Tinta del código")
+            var barcode: Color = Color.Blue
+                @Ink
+                get() =
+                    Color.Black
+                set(value) { field = if (value == field) Color.Red else value }
+
+            @OutsideTheme("Tinta del marcador")
+            val marker: Color
+                get() { return Color.Red }
+
+            val neighbor = Color.White
+            """.trimIndent(),
+            mode = "strict",
+        )
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "Screen.kt:17 Color.White fija un color")
+        for (color in listOf("Black", "Blue", "Red")) {
+            assertFalse("Color.$color fija un color" in result.messages, result.messages)
+        }
+    }
+
+    @Test
+    fun givenNamedColorsInWhenConditions_whenCheckingUi_thenReportsBothReferences() {
+        val result = compileUi(
+            """
+            import androidx.compose.ui.graphics.Color
+            import androidx.compose.ui.graphics.Color.Companion.White as WhiteInk
+
+            fun screen(color: Color) = when (color) {
+                Color.Black -> 0
+                WhiteInk -> 1
+                else -> 2
+            }
+            """.trimIndent(),
+            mode = "strict",
+        )
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "Screen.kt:5 Color.Black fija un color")
+        assertContains(result.messages, "Screen.kt:6 Color.White fija un color")
+    }
+
+    @Test
+    fun givenLambdaParameterNamedLikeImportedColor_whenCheckingUi_thenAcceptsParameterAndUses() {
+        val result = compileUi(
+            """
+            import androidx.compose.ui.graphics.Color.Companion.White as WhiteInk
+
+            val single: (Int) -> Int = { WhiteInk -> WhiteInk }
+            val pair: (Pair<Int, Int>) -> Int = { (WhiteInk, other) -> WhiteInk + other }
+            """.trimIndent(),
+            mode = "strict",
+        )
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertFalse("Color.White fija un color" in result.messages, result.messages)
+    }
+
+    @Test
     fun givenBlankReason_whenCheckingExemption_thenReportsAnnotationLine() {
         val result = compileUi(
             """
@@ -187,6 +253,9 @@ class DesignProcessorTest {
                 @Immutable data class WrongReturnColors(val color: Int)
                 object WrongReturnDefaults { fun colors() = MissingDefaultsColors(1) }
                 @Composable fun Other(colors: MissingDefaultsColors) = Unit
+                @Composable fun MissingImmutable(colors: MissingImmutableColors) = Unit
+                @Composable fun MissingDefaults(colors: MissingDefaultsColors) = Unit
+                @Composable fun WrongReturn(colors: WrongReturnColors) = Unit
                 """.trimIndent(),
             ),
             inheritClassPath = false,
@@ -197,6 +266,45 @@ class DesignProcessorTest {
         assertContains(result.messages, "Design.kt:4 MissingDefaultsColors requiere object MissingDefaultsDefaults")
         assertContains(result.messages, "Design.kt:5 WrongReturnColors requiere object WrongReturnDefaults")
         assertContains(result.messages, "Design.kt:7 Other recibe MissingDefaultsColors")
+    }
+
+    @Test
+    fun givenThemePalette_whenCheckingDesign_thenAcceptsItAsThemeInput() {
+        val result = compile(
+            runtime, graphics,
+            SourceFile.kotlin(
+                "Theme.kt",
+                """
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.graphics.Color
+
+                data class DemoColors(
+                    val brand: Color,
+                    val onBrand: Color,
+                    val background: Color,
+                    val textPrimary: Color,
+                )
+                data class DemoTokens(val colors: DemoColors)
+
+                object DemoTheme {
+                    val colors = DemoColors(Color.Black, Color.White, Color.White, Color.Black)
+                }
+
+                @Composable
+                fun DemoTheme(dark: Boolean, colors: DemoColors = DemoTheme.colors, content: () -> Unit) {
+                    val tokens = DemoTokens(colors)
+                    content()
+                }
+
+                @Composable
+                private fun Demo(colors: DemoColors) = Unit
+                """.trimIndent(),
+            ),
+            inheritClassPath = false,
+            options = mapOf("kore.design" to "true", "kore.layer" to "design"),
+        )
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertFalse("[Kore]" in result.messages, result.messages)
     }
 
     @Test

@@ -1,8 +1,11 @@
 package com.keltam.kore.gradle
 
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.ProviderFactory
+import javax.inject.Inject
 
-abstract class KoreExtension {
+abstract class KoreExtension @Inject constructor(private val providers: ProviderFactory) {
+
     abstract val packageName: Property<String>
 
     internal var hostPackage: String? = null
@@ -50,7 +53,7 @@ abstract class KoreExtension {
     }
 
     internal fun module(path: String): KoreModule {
-        val inferred = KoreModule.infer(path)
+        val inferred = inferredModule(path)
         val layer = if (isApp) KoreLayer.App else declaredLayer ?: inferred.layer
         return KoreModule(layer, declaredFeature ?: inferred.feature)
     }
@@ -60,7 +63,12 @@ abstract class KoreExtension {
      * chequeo del grafo, pero Kore no agrega la configuración de la capa.
      */
     internal fun hasStructuredLayer(path: String): Boolean =
-        declaredLayer != null || KoreModule.infer(path).layer != null
+        declaredLayer != null || inferredModule(path).layer != null
+
+    private fun inferredModule(path: String): KoreModule {
+        val inferred = KoreModule.infer(path)
+        return if (path in providers.declaredDesignPaths()) inferred.copy(layer = KoreLayer.Design) else inferred
+    }
 
     fun app() {
         isApp = true

@@ -21,7 +21,7 @@ internal class DesignSourceRules(
     fun validate() {
         for (index in syntax.indices) {
             if (!syntax.isName(index) || index in names.directives || scopes.excludes(index)) continue
-            if (syntax[index + 1] in setOf("=", ":", "->")) continue
+            if (syntax[index + 1] in setOf("=", ":") || scopes.isLambdaParameter(index)) continue
             val call = syntax.isCall(index)
             checkReference(index, call)
             if (call) checkCall(index)

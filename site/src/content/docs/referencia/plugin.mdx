@@ -65,10 +65,12 @@ Para módulos con capa, `check` ejecuta `koreCheckModules`, que revisa las depen
 y escribe `build/reports/kore/modules.txt`. `moduleCheck` admite `Strict` (falla ante infracciones,
 por defecto), `Warn` (avisa) y `Off` (omite la validación). Puedes ejecutar la tarea directamente.
 Consulta el [grafo permitido](/kore/guias/organizacion/#dependencias-de-proyecto).
-El plugin pasa `kore.layer` con la capa inferida o declarada y `kore.design=true` cuando el
-build incluye `:core:design` o una ruta registrada en `kore.designModules` en el
-`gradle.properties` de la raíz. Para una ruta propia, incluye el proyecto en settings y declara
-`kore { design() }` en su script. La detección también funciona con configuración bajo demanda.
+El plugin pasa `kore.layer` con la capa inferida o declarada y `kore.design=true` cuando
+detecta un módulo `Design`. Usa la ruta convencional `:core:design` o declara
+`kore { design() }` en el proyecto de tu tema. Si la configuración bajo demanda puede
+omitir el proyecto con ruta propia, registra su ruta en `kore.designModules` en el
+`gradle.properties` de la raíz. Esa propiedad también declara la capa para el proyecto listado,
+con precedencia para la capa explícita de su script.
 
 ## Dependencias y tareas
 

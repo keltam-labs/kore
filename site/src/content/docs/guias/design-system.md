@@ -5,11 +5,14 @@ description: Integra el tema y los componentes de marca con las capas de Kore.
 
 Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incluye el proyecto en
 `settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` en el módulo.
-En el `gradle.properties` de la raíz, añade `kore.designModules=:marca:tema` con la ruta incluida.
-Separa varias rutas con comas. Gradle conoce esas rutas aunque configure los proyectos bajo demanda.
-Los módulos `ui`, `app` y `navigation` pueden
-depender de `design`. Un módulo `design` solo depende de proyectos `core` y de otros `design`.
-`domain`, `data`, `fixture` y `core` quedan fuera de esa dependencia.
+Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
+si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
+`kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
+capa `design` para los módulos indicados, salvo que su script declare otra capa explícitamente.
+
+Los módulos `ui`, `app` y `navigation` pueden depender de `design`. Entre los proyectos con
+capa conocida, `design` puede depender de `core` y de otros `design`. También admite proyectos
+sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las dependencias hacia `design`.
 
 - **Tema.** En `design` viven los valores concretos de color, tipografía, formas y transparencias.
   Declara un composable `<Prefijo>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
@@ -101,9 +104,9 @@ private val barcodeInk = Color.Black
 
 ## Qué comprueba Kore
 
-En builds con `design`, Kore revisa las fuentes que compila KSP. En multiplataforma, el plugin
-configura KSP en `commonMain`. Las fuentes exclusivas de los targets, como `androidMain` y
-`desktopMain`, quedan fuera de esa comprobación. En `ui` y `app` el diagnóstico indica el archivo
+En builds con `design`, Kore revisa las fuentes que compila KSP. En multiplataforma, la
+comprobación se limita a las fuentes de `commonMain`. El código de interfaz en los source sets
+específicos de cada target, como `androidMain` y `desktopMain`, queda fuera. En `ui` y `app` el diagnóstico indica el archivo
 y la línea de cada uso que deba moverse al tema.
 
 | Si Kore encuentra… | Usa… |
@@ -129,10 +132,12 @@ Kore desactiva el modo incremental de KSP para que el detector vea todas las fue
 compilación. Agregar o quitar una declaración puede cambiar cómo se resuelve un nombre en otro
 archivo.
 
-En `design`, una `data class <X>Colors` requiere `@Immutable` y un `object <X>Defaults` con una
-`fun colors(…)` que devuelva ese tipo. Si un `@Composable` público recibe `<X>Colors`, debe
-llamarse `<X>`. La selección de roles, el contraste y el lugar donde se aplica el tema forman
-parte de la revisión visual.
+En `design`, si el módulo declara un `@Composable` público llamado `<X>`, la
+`data class <X>Colors` requiere `@Immutable` y un `object <X>Defaults` con una `fun colors(…)`
+que devuelva ese tipo. Solo `<X>` puede recibir esos colores entre los composables públicos.
+El tema puede recibir su paleta general, por ejemplo `DemoTheme` puede aceptar `DemoColors`
+sin los requisitos de colores de componente. La selección de roles, el contraste y el lugar
+donde se aplica el tema forman parte de la revisión visual.
 
 El ajuste `kore { designCheck = KoreModuleCheck.Strict }` es el predeterminado.
 `KoreModuleCheck.Warn` informa advertencias y `KoreModuleCheck.Off` omite esta validación en el

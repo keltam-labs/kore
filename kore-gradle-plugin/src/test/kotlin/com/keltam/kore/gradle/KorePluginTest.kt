@@ -1282,6 +1282,65 @@ class KorePluginTest {
     }
 
     @Test
+    fun givenEvaluatedCustomDesignProject_whenCheckingUi_thenDiscoversItWithoutGradleProperty() {
+        val fixture = layeredFixture()
+        fixture.addDesignModule(":brand", "kore { design() }")
+        val ui = ":features:notes:ui"
+        fixture.moduleScript(ui).appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
+
+        val result = runner(fixture, "$ui:diagnose", "--no-configure-on-demand", "--no-configuration-cache").build()
+
+        assertContains(result.output, "kore.design=true")
+    }
+
+    @Test
+    fun givenOnlyListedDesignProject_whenCompilingIt_thenChecksComponentDeclarations() {
+        val fixture = layeredFixture(withKoreBuild = true)
+        fixture.resolve("build.gradle.kts").writeText("allprojects { repositories { google(); mavenCentral() } }")
+        fixture.addDesignModule(":brand")
+        fixture.resolve("gradle.properties").appendText("kore.designModules=:brand\n")
+        fixture.addMainSource(
+            ":brand", "Composable.kt",
+            "package androidx.compose.runtime\nannotation class Composable",
+        )
+        fixture.addMainSource(
+            ":brand", "Badge.kt",
+            """
+            import androidx.compose.runtime.Composable
+            data class BadgeColors(val text: Int)
+            @Composable fun Badge(colors: BadgeColors) = Unit
+            """.trimIndent(),
+        )
+
+        val result = runner(fixture, ":brand:compileKotlin").buildAndFail()
+
+        assertContains(result.output, "Badge.kt:2 BadgeColors requiere @Immutable")
+    }
+
+    @Test
+    fun givenConventionalDesignPath_whenOverridingLayerAndDisablingDesignCheck_thenUsesCoreRules() {
+        val fixture = layeredFixture()
+        fixture.addDesignModule(
+            ":core:design",
+            """
+            kore {
+                layer(com.keltam.kore.gradle.KoreLayer.Core)
+                designCheck = com.keltam.kore.gradle.KoreModuleCheck.Off
+            }
+            """.trimIndent(),
+        )
+        fixture.addImplementation(":core:http", ":core:design")
+        fixture.moduleScript(":core:design").appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
+
+        val result = runner(fixture, ":core:design:diagnose", ":core:http:koreCheckModules").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":core:http:koreCheckModules")?.outcome)
+        assertContains(result.output, "kore.layer=core")
+        assertContains(result.output, "kore.designCheck=off")
+        assertFalse("kore.design=true" in result.output)
+    }
+
+    @Test
     fun givenCustomDesignPath_whenConfiguringOnlyUi_thenActivatesDesignCheck() {
         val fixture = layeredFixture()
         fixture.addDesignModule(":brand", "kore { design() }; error(\"No debe configurarse :brand\")")
@@ -1330,11 +1389,17 @@ class KorePluginTest {
         val fixture = layeredFixture()
         fixture.addDesignModule(":core:design")
         fixture.addDesignModule(":brands", "kore { design() }")
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":bom\")\n")
+        fixture.moduleScript(":bom").apply {
+            parentFile.mkdirs()
+            writeText("plugins { `java-platform` }")
+        }
+        fixture.moduleScript(":core:design").appendText("\ndependencies { implementation(platform(project(\":bom\"))) }\n")
         val edges = mapOf(
             ":features:notes:ui" to listOf(":core:design"),
             ":apps:desktop" to listOf(":core:design"),
             ":navigation:routes" to listOf(":core:design"),
-            ":core:design" to listOf(":core:http", ":brands"),
+            ":core:design" to listOf(":core:http", ":brands", ":consumer"),
         )
         edges.forEach { (source, targets) ->
             targets.forEach { fixture.addImplementation(source, it) }
@@ -1352,7 +1417,7 @@ class KorePluginTest {
             ":features:notes:domain", ":features:notes:data", ":features:notes:fixture", ":core:http",
         )
         val forbiddenTargets = forbiddenConsumers.take(3) + listOf(
-            ":features:notes:ui", ":apps:desktop", ":navigation:routes", ":consumer",
+            ":features:notes:ui", ":apps:desktop", ":navigation:routes",
         )
         forbiddenConsumers.forEach { fixture.addImplementation(it, ":core:design") }
         forbiddenTargets.forEach { fixture.addImplementation(":core:design", it) }
@@ -1383,6 +1448,49 @@ class KorePluginTest {
         val result = runner(fixture, "$ui:koreCheckModules").buildAndFail()
 
         assertContains(result.output, "ui solo puede depender de domain, core, navigation y design.")
+    }
+
+    @Test
+    fun givenKmpDesignCheck_whenCompilingDesktop_thenChecksOnlyCommonMain() {
+        val fixture = fixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
+                id("com.google.devtools.ksp") version "$kspVersion"
+                id("com.keltam.kore") version "$koreVersion"
+            }
+            repositories { google(); mavenCentral() }
+            group = "com.ejemplo.kmp"
+            kotlin {
+                jvm("desktop")
+                js { nodejs() }
+                sourceSets.getByName("commonMain").dependencies {
+                    implementation("org.jetbrains.compose.ui:ui:$composeVersion")
+                }
+            }
+            kore { app() }
+            """,
+            withKoreBuild = true,
+        )
+        fixture.resolve("core/design").mkdirs()
+        fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":core:design\")\n")
+        val consumer = fixture.moduleScript(":consumer").parentFile
+        val common = consumer.resolve("src/commonMain/kotlin/Shared.kt")
+        val desktop = consumer.resolve("src/desktopMain/kotlin/Desktop.kt")
+        val importColor = "import androidx.compose.ui.graphics.Color"
+        common.parentFile.mkdirs()
+        desktop.parentFile.mkdirs()
+        common.writeText("$importColor\nval sharedInk = Color.Black")
+        desktop.writeText("$importColor\nval desktopInk = Color.White")
+
+        val task = ":consumer:compileKotlinDesktop"
+        val invalid = runner(fixture, task).buildAndFail()
+        assertContains(invalid.output, "Shared.kt:2 Color.Black fija un color")
+        assertFalse("Color.White fija un color" in invalid.output, invalid.output)
+
+        common.writeText("$importColor\nval sharedInk = Color.Transparent")
+        val valid = runner(fixture, task).build()
+        assertEquals(TaskOutcome.SUCCESS, valid.task(task)?.outcome)
     }
 
     @Test

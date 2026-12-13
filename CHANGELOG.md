@@ -11,6 +11,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Validación del design system en `ui`, `app` y `design`, con niveles configurables y excepciones mediante
   `@OutsideTheme` con motivo.
 
+### Cambiado
+
+- `:core:design` se infiere como capa `Design` en lugar de `Core`. Este cambio incompatible puede
+  causar errores de dependencias o activar la validación de tema en builds existentes. Para conservar
+  la capa anterior y desactivar la validación en ese módulo, usa:
+
+  ```kotlin
+  import com.keltam.kore.gradle.KoreLayer
+  import com.keltam.kore.gradle.KoreModuleCheck
+
+  kore {
+      layer(KoreLayer.Core)
+      designCheck = KoreModuleCheck.Off
+  }
+  ```
+
 ## [0.1.0] - 2026-12-12
 
 Primera versión comercial, publicada desde `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes

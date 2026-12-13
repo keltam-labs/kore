@@ -4,12 +4,17 @@ import com.google.devtools.ksp.gradle.KspAATask
 import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.provider.ProviderFactory
 
 internal fun Project.configureDesignCheck(kore: KoreExtension, configureAndroidHost: () -> Unit) {
     gradle.projectsEvaluated {
         val androidHost = kore.hostPackage != null && pluginManager.hasPlugin("com.android.application")
-        val hasDesign = rootProject.findProject(":core:design") != null ||
-            declaredDesignPaths().any { rootProject.findProject(it) != null }
+        val declaredDesign = declaredDesignPaths()
+        val hasDesign = rootProject.allprojects.any { candidate ->
+            val metadata = candidate.extensions.extraProperties
+            if (metadata.has(MODULE_LAYER)) metadata.get(MODULE_LAYER) == KoreLayer.Design.name
+            else candidate.path == ":core:design" || candidate.path in declaredDesign
+        }
         if (!pluginManager.hasPlugin("com.google.devtools.ksp")) {
             if (hasDesign && androidHost) {
                 val message = "Kore ($path): el design system requiere KSP. Declara el plugin com.google.devtools.ksp."
@@ -45,5 +50,7 @@ internal fun Project.configureDesignCheck(kore: KoreExtension, configureAndroidH
 
 private val checkedLayers = setOf(KoreLayer.Ui, KoreLayer.App, KoreLayer.Design)
 
-internal fun Project.declaredDesignPaths(): Set<String> = providers.gradleProperty("kore.designModules")
+internal fun Project.declaredDesignPaths(): Set<String> = providers.declaredDesignPaths()
+
+internal fun ProviderFactory.declaredDesignPaths(): Set<String> = gradleProperty("kore.designModules")
     .orNull.orEmpty().split(',').map(String::trim).filter { it.startsWith(':') }.toSet()

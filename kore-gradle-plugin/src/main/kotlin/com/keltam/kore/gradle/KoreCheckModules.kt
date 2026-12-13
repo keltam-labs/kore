@@ -140,12 +140,11 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
 
 private fun violatedRule(source: KoreModule, target: KoreModule): String? {
     val from = source.layer ?: return null
-    val to = target.layer
+    val to = target.layer ?: return null
     if (from == KoreLayer.Design) {
         return if (to == KoreLayer.Core || to == KoreLayer.Design) null
         else "design solo puede depender de core y design.\nMueve el contrato compartido a core o declara su capa."
     }
-    if (to == null) return null
     val sameFeature = source.feature != null && source.feature == target.feature
     return when {
         to == KoreLayer.Design ->
