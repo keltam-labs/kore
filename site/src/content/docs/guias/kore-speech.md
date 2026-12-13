@@ -116,17 +116,23 @@ retomar, y a `stop()` al salir de la UI o antes de abrir el dictado o el modo vo
 
 Whisper mide el nivel del micrófono y prepara el modelo con el primer tramo de voz.
 Si aún no está en caché, la preparación descarga el archivo del modelo. La activación
-transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si solo detecta
-la frase, espera hasta tres segundos a que empiece la orden. Repetir la frase sola
-reinicia esa espera una vez. Si la frase se repite con una orden, se toma el texto
-que sigue a la frase. El filtro del dictado descarta las marcas de ruido y los subtítulos
-inventados. Un tramo que queda vacío no ocupa el lugar de la orden.
+transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si el mismo tramo
+contiene la frase y la orden, la entrega enseguida. Si solo detecta la frase, espera hasta
+tres segundos a que empiece la orden. Repetir la frase sola reinicia esa espera una vez.
+El filtro del dictado descarta las marcas de ruido y los subtítulos inventados. Un tramo
+que queda vacío no ocupa el lugar de la orden.
 
-Después del primer tramo de la orden, la escucha añade los tramos que empiezan antes
-de que pase un segundo desde la última voz aceptada. La captura de la orden tiene un
-límite de diez segundos. Si vence la espera inicial sin una orden, la activación entrega
-`command = null`. Los tramos anteriores a la detección que no contienen la frase se
-descartan sin entregar su texto a la app.
+Después del primer tramo de la orden, la escucha añade los tramos que empiezan a menos
+de un segundo de la última voz aceptada. Si vuelve a detectar la frase con otra orden
+durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tramos
+que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.
+Si un tramo cruza ese límite, se conserva entero y cierra la unión. Mientras busca la
+frase, la cola descarta el tramo más antiguo cuando se llena. Durante la captura de la
+orden conserva los tramos pendientes aunque Whisper tarde en transcribirlos.
+
+Si vence la espera inicial sin una orden, la activación entrega `command = null`.
+Los tramos anteriores a la detección que no contienen la frase se descartan sin entregar
+su texto a la app.
 
 Un fallo de inferencia de un tramo o de escritura de su WAV temporal permite seguir
 escuchando. Tres fallos de tramo seguidos u otro error de Whisper cierran la escucha
