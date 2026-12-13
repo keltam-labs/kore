@@ -112,6 +112,26 @@ class WhisperWakeWordRecognizerTest {
     }
 
     @Test
+    fun givenActivationWithCommand_whenContinuationFollowsAfterPause_thenDeliversFirstClipImmediately() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine { samples ->
+            if (samples.max() < 0.3f) "Oye Luma, abre" else "la lista"
+        }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+
+        assertTrue(listening.isCompleted)
+        assertEquals(SpeechEvent.Final("Oye Luma, abre"), listening.await().last())
+
+        advanceTimeBy(500)
+        microphone.utterance(12_000)
+        runCurrent()
+
+        assertEquals(1, engine.transcriptions)
+    }
+
+    @Test
     fun givenCommandStartingBeforeTheWindowEnds_whenItFinishesLater_thenDeliversIt() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { samples ->

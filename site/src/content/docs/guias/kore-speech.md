@@ -119,10 +119,11 @@ Si aún no está en caché, la preparación descarga el archivo del modelo. La a
 transcribe cada tramo en el dispositivo sin pasar la frase como pista. Si el mismo tramo
 contiene la frase y la orden, la entrega enseguida. Si solo detecta la frase, espera hasta
 tres segundos a que empiece la orden. Repetir la frase sola reinicia esa espera una vez.
+Para una orden larga, di la frase y la orden de corrido o di la frase sola y luego la orden.
 El filtro del dictado descarta las marcas de ruido y los subtítulos inventados. Un tramo
 que queda vacío no ocupa el lugar de la orden.
 
-Después del primer tramo de la orden, la escucha añade los tramos que empiezan a menos
+Solo cuando la frase llega sola, la escucha añade al primer tramo de la orden los tramos que empiezan a menos
 de un segundo de la última voz aceptada. Si vuelve a detectar la frase con otra orden
 durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tramos
 que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.

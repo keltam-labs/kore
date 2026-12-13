@@ -29,7 +29,10 @@ import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Escucha tramos de voz con Whisper y solo entrega la transcripción que activa la escucha. */
+/**
+ * Entrega de inmediato el tramo que contiene la frase de activación y una orden, y solo une tramos si la frase llega sola.
+ * Para una orden larga, di la frase y la orden de corrido o di la frase sola y luego la orden.
+ */
 internal class WhisperWakeWordRecognizer(
     private val engine: WhisperEngine,
     private val microphone: PcmMicrophone,
