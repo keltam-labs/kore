@@ -90,13 +90,18 @@ class DictationControllerTest {
         // Act
         recognizer.emit(SpeechEvent.Listening)
         recognizer.emit(SpeechEvent.Partial(text = "amaso"))
-        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos"))
-        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos y horneo"))
+        val partialAudio = SpeechAudio(shortArrayOf(10), 16_000)
+        val finalAudio = SpeechAudio(shortArrayOf(10, -20), 16_000)
+        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos", audio = partialAudio))
+        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos y horneo", audio = finalAudio))
         runCurrent()
 
         // Assert
         assertEquals("Saco harina, amaso 20 minutos y horneo", field)
-        assertTrue(updates.single { it.isFinal }.needsReview)
+        assertEquals(partialAudio, updates.single { it.state.heard == "amaso 20 minutos" }.audio)
+        val final = updates.single { it.isFinal }
+        assertTrue(final.needsReview)
+        assertEquals(finalAudio, final.audio)
         assertEquals(DictationState(), controller.state)
     }
 

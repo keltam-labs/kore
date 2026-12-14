@@ -9,6 +9,7 @@ internal class SpeechSession(
     private val onFinished: () -> Unit,
 ) {
     private var heard = ""
+    private var heardAudio: SpeechAudio? = null
     var isFinished: Boolean = false
         private set
 
@@ -18,16 +19,17 @@ internal class SpeechSession(
     fun speechEnded() = report(SpeechEvent.SpeechEnded)
     fun transcribing() = report(SpeechEvent.Transcribing)
 
-    fun partial(text: String) {
+    fun partial(text: String, audio: SpeechAudio? = null) {
         val trimmed = text.trim()
-        if (isFinished || trimmed.isEmpty() || trimmed == heard) return
+        if (isFinished || trimmed.isEmpty() || (trimmed == heard && audio == heardAudio)) return
         heard = trimmed
-        emit(SpeechEvent.Partial(trimmed))
+        heardAudio = audio
+        emit(SpeechEvent.Partial(trimmed, audio))
     }
 
-    fun final(text: String) {
+    fun final(text: String, audio: SpeechAudio? = null) {
         val result = text.trim()
-        finish(if (result.isEmpty()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(result))
+        finish(if (result.isEmpty()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(result, audio))
     }
 
     fun end() = final("")

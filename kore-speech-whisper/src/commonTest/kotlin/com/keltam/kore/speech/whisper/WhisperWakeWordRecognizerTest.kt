@@ -1,5 +1,6 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.SpeechAudio
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.SpeechUnavailableReason
@@ -75,7 +76,7 @@ class WhisperWakeWordRecognizerTest {
         assertEquals(listOf(8_000, 10_000, 11_000), transcribed)
         assertEquals(1, engine.preparations)
         assertTrue(events.none { it is SpeechEvent.Partial || it is SpeechEvent.Failure })
-        assertEquals(SpeechEvent.Final("Oye Luma, abre la lista"), events.last())
+        assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
         assertTrue(microphone.closed)
         assertFalse(microphone.lock.isLocked)
     }
@@ -122,7 +123,8 @@ class WhisperWakeWordRecognizerTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma, abre"), listening.await().last())
+        val expected = activationAudioWithPreRoll()
+        assertEquals(SpeechEvent.Final("Oye Luma, abre", expected), listening.await().last())
 
         advanceTimeBy(500)
         microphone.utterance(12_000)
@@ -151,6 +153,8 @@ class WhisperWakeWordRecognizerTest {
 
         val event = listening.await().last() as SpeechEvent.Final
         assertEquals(WakeWordMatch("Abre la lista"), WakeWordMatcher(phrase).find(event.text))
+        val commandPcm = commandPcm(12_000, silence = 0)
+        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm, 16_000), event.audio)
         assertEquals(2, engine.transcriptions)
         assertTrue(microphone.closed)
     }
@@ -170,7 +174,7 @@ class WhisperWakeWordRecognizerTest {
         }
         microphone.blocks.close()
 
-        assertEquals(SpeechEvent.Final("Oye Luma abre la lista"), listening.await().last())
+        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
         assertEquals(results.size, engine.transcriptions)
     }
 
@@ -193,7 +197,7 @@ class WhisperWakeWordRecognizerTest {
         advanceTimeBy(1_000)
         runCurrent()
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma"), listening.await().last())
+        assertEquals("Oye Luma", (listening.await().last() as SpeechEvent.Final).text)
     }
 
     @Test
@@ -206,7 +210,7 @@ class WhisperWakeWordRecognizerTest {
         microphone.utterance(12_000)
         microphone.blocks.close()
 
-        assertEquals(SpeechEvent.Final("Oye Luma abre la lista"), listening.await().last())
+        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
     }
 
     @Test
@@ -233,7 +237,10 @@ class WhisperWakeWordRecognizerTest {
         repeat(5) { microphone.feed(1) }
         microphone.blocks.close()
 
-        assertEquals(SpeechEvent.Final("Oye Luma abre la lista de pendientes"), listening.await().last())
+        val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("Oye Luma abre la lista de pendientes", event.text)
+        val expected = activationAudioWithPreRoll().toShortArray() + commandPcm(10_000) + commandPcm(12_000)
+        assertEquals(SpeechAudio(expected, 16_000), event.audio)
     }
 
     @Test
@@ -263,7 +270,7 @@ class WhisperWakeWordRecognizerTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma abre la lista"), listening.await().last())
+        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
         assertEquals(2, engine.transcriptions)
     }
 
@@ -290,7 +297,7 @@ class WhisperWakeWordRecognizerTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma, abre la lista"), listening.await().last())
+        assertEquals("Oye Luma, abre la lista", (listening.await().last() as SpeechEvent.Final).text)
         assertEquals(1, engine.transcriptions)
         assertTrue(microphone.closed)
     }
@@ -327,7 +334,7 @@ class WhisperWakeWordRecognizerTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals(SpeechEvent.Final("Oye Luma abre la lista de tareas pendientes"), listening.await().last())
+        assertEquals("Oye Luma abre la lista de tareas pendientes", (listening.await().last() as SpeechEvent.Final).text)
         assertEquals(5, engine.transcriptions)
     }
 
@@ -350,7 +357,9 @@ class WhisperWakeWordRecognizerTest {
         microphone.utterance(12_000)
         microphone.blocks.close()
 
-        assertEquals(SpeechEvent.Final("Oye Luma cierra la lista"), listening.await().last())
+        val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("Oye Luma cierra la lista", event.text)
+        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm(12_000), 16_000), event.audio)
         assertEquals(3, engine.transcriptions)
     }
 
@@ -429,7 +438,8 @@ class WhisperWakeWordRecognizerTest {
         microphone.utterance(8_000)
         runCurrent()
 
-        val notice = SpeechEvent.Partial("Oye Luma")
+        val audio = activationAudioWithPreRoll()
+        val notice = SpeechEvent.Partial("Oye Luma", audio)
         assertEquals(listOf(notice), events.filterIsInstance<SpeechEvent.Partial>())
         assertEquals(notice, events.last())
         assertFalse(microphone.closed)
@@ -441,7 +451,7 @@ class WhisperWakeWordRecognizerTest {
 
         assertTrue(listening.isCompleted)
         val completed = listening.await()
-        assertEquals(listOf(notice, SpeechEvent.Final("Oye Luma")), completed.takeLast(2))
+        assertEquals(listOf(notice, SpeechEvent.Final("Oye Luma", audio)), completed.takeLast(2))
         assertTrue(microphone.closed)
     }
 
@@ -511,7 +521,7 @@ class WhisperWakeWordRecognizerTest {
 
         val events = recognizer(engine, microphone).listen(phrase, "es").toList()
         assertTrue(events.none { it is SpeechEvent.Failure })
-        assertEquals(SpeechEvent.Final("Oye Luma, abre la lista"), events.last())
+        assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
         assertEquals(2, engine.transcriptions)
         assertEquals(1, engine.preparations)
     }
@@ -588,7 +598,7 @@ class WhisperWakeWordRecognizerTest {
         microphone.blocks.close()
 
         val events = recognizer(engine, microphone).listen(phrase, "es").toList()
-        assertEquals(SpeechEvent.Final("Oye Luma, abre la lista"), events.last())
+        assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
         assertEquals(1, engine.transcriptions)
     }
 
@@ -603,6 +613,14 @@ class WhisperWakeWordRecognizerTest {
         val events = recognizer(engine, microphone).listen(phrase, "es").toList()
         assertEquals(SpeechEvent.Failure(SpeechError.NoSpeech), events.last())
         assertEquals(0, engine.preparations)
+    }
+
+    private fun commandPcm(amplitude: Short, silence: Short = 1): ShortArray =
+        ShortArray(9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
+
+    private fun activationAudioWithPreRoll(): SpeechAudio {
+        val samples = ShortArray(10 * 1_600) { if (it in 1_600 until 5 * 1_600) 8_000 else 1 }
+        return SpeechAudio(samples, 16_000)
     }
 
     private fun TestScope.startListening(engine: TestEngine, microphone: TestMicrophone) =

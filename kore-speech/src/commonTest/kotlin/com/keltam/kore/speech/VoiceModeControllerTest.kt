@@ -72,13 +72,16 @@ class VoiceModeControllerTest {
         val beforePause = recognizer.stopCount
         advanceTimeBy(200)
         val afterPause = recognizer.stopCount
-        recognizer.emit(SpeechEvent.Final(text = "Crea un proceso para hacer pan"))
+        val audio = SpeechAudio(shortArrayOf(1, -2), 16_000)
+        recognizer.emit(SpeechEvent.Final(text = "Crea un proceso para hacer pan", audio = audio))
         runCurrent()
 
         // Assert
         assertEquals(0, beforePause, "1,9 s desde el último parcial: todavía no es una pausa")
         assertEquals(1, afterPause)
-        assertEquals("Crea un proceso para hacer pan", updates.mapNotNull { it.utterance }.single())
+        val delivered = updates.single { it.utterance != null }
+        assertEquals("Crea un proceso para hacer pan", delivered.utterance)
+        assertEquals(audio, delivered.audio)
         assertEquals(VoiceModePhase.Paused, controller.state.phase)
         assertTrue(controller.state.isOn)
         assertEquals(1, recognizer.listenCount, "en pausa no vuelve a escuchar hasta que termine la respuesta")

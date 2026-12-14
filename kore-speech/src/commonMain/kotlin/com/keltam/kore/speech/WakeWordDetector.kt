@@ -45,10 +45,10 @@ public class WakeWordDetector(
                         SpeechEvent.Listening -> current.value = WakeWordState.Listening
                         is SpeechEvent.Partial -> {
                             if (matcher.find(event.text) == WakeWordMatch()) {
-                                current.value = WakeWordState.AwaitingCommand
+                                current.value = WakeWordState.AwaitingCommand(event.text, event.audio)
                             }
                         }
-                        is SpeechEvent.Final -> match = matcher.find(event.text)
+                        is SpeechEvent.Final -> match = matcher.find(event.text)?.copy(audio = event.audio)
                         is SpeechEvent.Failure -> error = event.error
                         else -> Unit
                     }
@@ -64,8 +64,8 @@ public class WakeWordDetector(
                         when (event) {
                             is SpeechEvent.Preparing -> session.preparing(event.progress)
                             SpeechEvent.Listening -> session.ready()
-                            is SpeechEvent.Partial -> session.partial(event.text)
-                            is SpeechEvent.Final -> session.final(event.text)
+                            is SpeechEvent.Partial -> session.partial(event.text, event.audio)
+                            is SpeechEvent.Final -> session.final(event.text, event.audio)
                             is SpeechEvent.Failure -> session.fail(event.error)
                             else -> Unit
                         }

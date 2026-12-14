@@ -1,5 +1,6 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.SpeechEvent
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -20,6 +21,8 @@ internal class LiveTranscription(
 
     /** El texto de las ventanas ya cerradas. */
     private val fixed = mutableListOf<String>()
+
+    private var lastAudio: FloatArray? = null
 
     /** El texto de la ventana en curso, de la ultima pasada. */
     private var current = ""
@@ -48,6 +51,10 @@ internal class LiveTranscription(
     suspend fun finish(transcribe: suspend (FloatArray) -> String): String =
         transcribePending(transcribe, isFinal = true) ?: text
 
+    /** Construye el resultado con el PCM de la última ventana transcrita. */
+    fun finalEvent(text: String): SpeechEvent.Final =
+        SpeechEvent.Final(text, lastAudio?.let { WhisperAudio.toSpeechAudio(listOf(it)) })
+
     private suspend fun transcribePending(transcribe: suspend (FloatArray) -> String, isFinal: Boolean): String? {
         val toFix = closed.size
         val snapshotWindow = window
@@ -57,12 +64,19 @@ internal class LiveTranscription(
             repeat(toFix) {
                 // Cada ventana sale de la cola solo con su texto fijo: si la pasada falla, sigue pendiente.
                 val closedWindow = closed.first()
-                fixed += if (closedWindow.hasVoice) closedWindow.transcribe(closedWindow.audio(), transcribe) else ""
+                if (closedWindow.hasVoice) {
+                    val samples = closedWindow.audio()
+                    fixed += closedWindow.transcribe(samples, transcribe)
+                    lastAudio = samples
+                }
                 closed.removeFirst()
                 // El texto en curso era de la primera de estas ventanas: se reemplaza por su transcripcion completa.
                 current = ""
             }
-            if (audio != null) current = snapshotWindow.transcribe(audio, transcribe)
+            if (audio != null) {
+                current = snapshotWindow.transcribe(audio, transcribe)
+                lastAudio = audio
+            }
         } catch (failed: Exception) {
             if (audio != null) snapshotWindow.restoreSnapshot()
             throw failed
