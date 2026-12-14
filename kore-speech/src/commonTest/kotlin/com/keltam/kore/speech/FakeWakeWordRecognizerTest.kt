@@ -26,13 +26,14 @@ class FakeWakeWordRecognizerTest {
         runCurrent()
         assertEquals(listOf<SpeechEvent>(SpeechEvent.Listening), events)
 
-        val notice = SpeechEvent.Partial("Oye Luma")
+        val audio = SpeechAudio(shortArrayOf(1, -2), 16_000)
+        val notice = SpeechEvent.Partial("Oye Luma", audio)
         recognizer.emit(notice)
         recognizer.emit(notice)
         runCurrent()
         assertEquals(listOf(SpeechEvent.Listening, notice), events)
 
-        val activation = SpeechEvent.Final("Oye Luma, abre la lista")
+        val activation = SpeechEvent.Final("Oye Luma, abre la lista", audio)
         recognizer.emit(activation)
         runCurrent()
         assertTrue(listening.isCompleted)

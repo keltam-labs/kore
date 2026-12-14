@@ -121,11 +121,12 @@ internal class WhisperWakeWordRecognizer(
                 }
                 val text = transcription.transcribe(clip.samples) ?: continue
                 val match = matcher.find(text) ?: continue
-                if (match.command != null) return@coroutineScope SpeechEvent.Final(text)
+                val audio = WhisperAudio.toSpeechAudio(listOf(clip.samples))
+                if (match.command != null) return@coroutineScope SpeechEvent.Final(text, audio)
                 clips.beginCommand()
-                emit(SpeechEvent.Partial(text))
+                emit(SpeechEvent.Partial(text, audio))
                 val command = awaitCommand(clips, matcher, transcription)
-                    ?: return@coroutineScope SpeechEvent.Final(text)
+                    ?: return@coroutineScope SpeechEvent.Final(text, audio)
 
                 val joined = "$text $command"
                 // Las frases que solo valen por sí solas necesitan el saludo al añadir una orden.
@@ -134,7 +135,7 @@ internal class WhisperWakeWordRecognizer(
                 } else {
                     "${wakeWord.greeting} ${wakeWord.name} $command"
                 }
-                return@coroutineScope SpeechEvent.Final(final)
+                return@coroutineScope SpeechEvent.Final(final, audio)
             }
             SpeechEvent.Failure(SpeechError.NoSpeech)
         } finally {

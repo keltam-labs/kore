@@ -1,5 +1,6 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.SpeechAudio
 import com.keltam.kore.speech.SpeechAvailability
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechEvent
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -90,14 +92,37 @@ class WhisperSpeechRecognizerTest {
     }
 
     @Test
-    fun givenRecordedVoice_whenMicrophoneReachesEnd_thenTranscribesAndEmitsFinal() = runTest {
+    fun givenRecordedVoice_whenMicrophoneReachesEnd_thenEmitsFinalWithTranscribedPcm() = runTest {
         val fixture = fixture()
         fixture.microphone.endAfterVoice = true
 
         val events = fixture.recognizer.listen("es").toList()
 
-        assertEquals(SpeechEvent.Final("texto"), events.last())
+        val blockSamples = PcmMicrophone.CHUNK_BYTES / 2
+        val expected = ShortArray(3 * blockSamples) { if (it >= blockSamples) 4_112 else 0 }
+        expected[0] = 1
+        assertEquals(SpeechEvent.Final("texto", SpeechAudio(expected, 16_000)), events.last())
         assertEquals(1, fixture.microphone.closes)
+    }
+
+    @Test
+    fun givenLiveVoice_whenStoppingAfterPartial_thenOnlyFinalCarriesTranscribedPcm() = runTest {
+        val fixture = fixture()
+        val events = mutableListOf<SpeechEvent>()
+        val collection = launch { fixture.recognizer.listen("es").toList(events) }
+        advanceTimeBy(FIRST_LIVE_UPDATE_MS)
+        runCurrent()
+
+        assertEquals(listOf(SpeechEvent.Partial("texto")), events.filterIsInstance<SpeechEvent.Partial>())
+
+        fixture.recognizer.stop()
+        collection.join()
+
+        val blockSamples = PcmMicrophone.CHUNK_BYTES / 2
+        val expected = ShortArray(3 * blockSamples) { if (it >= blockSamples) 4_112 else 0 }
+        expected[0] = 1
+        assertEquals(SpeechEvent.Final("texto", SpeechAudio(expected, 16_000)), events.last())
+        assertEquals(listOf("es"), fixture.engine.languages)
     }
 
     @Test
@@ -129,7 +154,7 @@ class WhisperSpeechRecognizerTest {
         assertTrue(SpeechEvent.Preparing(0.5f) in events)
         assertTrue(SpeechEvent.Listening in events)
         assertTrue(SpeechEvent.Transcribing in events)
-        assertEquals(SpeechEvent.Final("texto"), events.last())
+        assertEquals("texto", assertIs<SpeechEvent.Final>(events.last()).text)
         assertEquals(listOf("pt"), fixture.engine.languages)
         assertEquals(SpeechPartialCadence.Chunked, fixture.recognizer.partialCadence)
         assertFalse(fixture.recognizer.replaysOverlap)

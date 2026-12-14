@@ -54,7 +54,7 @@ public class FakeSpeechRecognizer(
         if (events != null) stopCount++
     }
 
-    /** Encola un evento si hay una sesión activa. */
+    /** Encola un evento, con su audio si lo incluye, si hay una sesión activa. */
     public fun emit(event: SpeechEvent): Unit {
         events?.trySend(event)
     }

@@ -14,6 +14,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   del dictado, prepara el modelo al detectar voz y transcribe sin pista. Si la frase llega sola,
   espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
   termina la escucha si Whisper falla de forma persistente.
+- `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
+  del tramo transcrito en el dictado y del tramo con la frase en la activación.
 
 ## [0.2.0] - 2026-12-13
 

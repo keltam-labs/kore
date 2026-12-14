@@ -1,5 +1,6 @@
 package com.keltam.kore.speech.whisper
 
+import com.keltam.kore.speech.SpeechAudio
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,6 +89,22 @@ class LiveTranscriptionTest {
         // Assert: la ventana llena (10) queda fija y la nueva (2) va despues
         assertEquals("a10 a2", result)
         assertEquals(listOf(6, 10, 2), calls)
+    }
+
+    @Test
+    fun givenUpdatedWindowAndUntranscribedSilence_whenFinishing_thenJoinsOnlyTranscribedWindowsInOrder() = runTest {
+        live.append(FloatArray(6) { 0.25f }, hasVoice = true)
+        live.update(transcribe)
+        live.append(FloatArray(4) { -0.5f }, hasVoice = true)
+        live.append(FloatArray(10), hasVoice = false)
+        live.append(FloatArray(2) { 0.125f }, hasVoice = true)
+
+        val text = live.finish(transcribe)
+
+        val expected = ShortArray(6) { 8_192 } + ShortArray(4) { -16_384 } + ShortArray(2) { 4_096 }
+        assertEquals("a10 a2", text)
+        assertEquals(listOf(6, 10, 2), calls)
+        assertEquals(SpeechAudio(expected, 16_000), live.finalEvent(text).audio)
     }
 
     @Test

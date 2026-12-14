@@ -125,13 +125,13 @@ public class WhisperSpeechRecognizer internal constructor(
             val prepared = awaitBeforeStop(session) {
                 prepare(onPreparing)
             }
-            val text = if (prepared != null) {
+            val result = if (prepared != null) {
                 preparing = false
                 dictate(session, language, emit)
             } else {
                 null
             }
-            if (text.isNullOrBlank()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(text)
+            result ?: SpeechEvent.Failure(SpeechError.NoSpeech)
         } catch (error: Exception) {
             WhisperSpeechErrors.recognitionFailure(error, preparing)
         }
@@ -158,7 +158,7 @@ public class WhisperSpeechRecognizer internal constructor(
         session: Session,
         language: String,
         emit: suspend (SpeechEvent) -> Unit,
-    ): String? = coroutineScope {
+    ): SpeechEvent.Final? = coroutineScope {
         val live = LiveTranscription()
         val transcribe: suspend (FloatArray) -> String = { engine.transcribe(it, language, prompt) }
         val lock = microphone.lock
@@ -213,7 +213,8 @@ public class WhisperSpeechRecognizer internal constructor(
         updating.cancel()
         emit(SpeechEvent.Transcribing)
         updating.join()
-        live.finish(transcribe)
+        val text = live.finish(transcribe)
+        if (text.isBlank()) null else live.finalEvent(text)
     }
 
     private suspend fun record(

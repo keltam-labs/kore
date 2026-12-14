@@ -34,6 +34,6 @@ public class FakeWakeWordRecognizer(
         }
     }
 
-    /** Entrega un evento de prueba a la escucha activa. */
+    /** Entrega un evento de prueba a la escucha activa, con su audio si lo incluye. */
     public fun emit(event: SpeechEvent): Unit = recognizer.emit(event)
 }
