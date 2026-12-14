@@ -232,17 +232,18 @@ public class DictationController(
                     DictationUpdate(
                         state = DictationState(isListening = true, level = state.level, heard = spoken),
                         text = dictated(spoken = spoken),
+                        audio = event.audio,
                     ),
                 )
             }
-            is SpeechEvent.Final -> finish(spoken = corrections.correct(event.text))
+            is SpeechEvent.Final -> finish(spoken = corrections.correct(event.text), audio = event.audio)
             is SpeechEvent.Failure -> {
                 update(DictationUpdate(state = DictationState(), error = event.error))
             }
         }
     }
 
-    private fun finish(spoken: String, error: SpeechError? = null) {
+    private fun finish(spoken: String, error: SpeechError? = null, audio: SpeechAudio? = null) {
         val current = currentText()
         val canAppend = current.startsWith(lastDictated)
         val text = dictated(spoken = spoken, current = current)
@@ -253,6 +254,7 @@ public class DictationController(
                 isFinal = true,
                 needsReview = !typedDuringDictation && canAppend && lastDictated.removePrefix(textBefore).isNotBlank(),
                 error = error,
+                audio = audio,
             ),
         )
     }

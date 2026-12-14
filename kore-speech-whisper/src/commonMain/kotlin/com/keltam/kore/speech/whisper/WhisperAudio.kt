@@ -1,6 +1,7 @@
 package com.keltam.kore.speech.whisper
 
 import com.keltam.kore.speech.SpeechAudio
+import com.keltam.kore.speech.SpeechAudioOwnership
 import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.VoiceActivityDetector
 import kotlin.math.sqrt
@@ -40,13 +41,14 @@ internal object WhisperAudio {
     }
 
     /** Recupera el PCM de los tramos transcritos, en orden y sin el relleno del motor. */
+    @OptIn(SpeechAudioOwnership::class)
     fun toSpeechAudio(windows: List<FloatArray>): SpeechAudio {
         val pcm = ShortArray(windows.sumOf { it.size })
         var offset = 0
         for (window in windows) {
             for (sample in window) pcm[offset++] = toPcmSample(sample).toShort()
         }
-        return SpeechAudio(pcm, SAMPLE_RATE)
+        return SpeechAudio.takeOwnership(pcm, SAMPLE_RATE)
     }
 
     private fun toPcmSample(sample: Float): Int = (sample * 32_768f).toInt().coerceIn(-32_768, 32_767)

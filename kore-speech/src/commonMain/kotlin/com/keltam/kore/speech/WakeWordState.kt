@@ -11,6 +11,9 @@ public sealed interface WakeWordState {
     /** El detector escucha con el micrófono abierto. */
     public data object Listening : WakeWordState
 
-    /** El detector reconoce la frase sola y mantiene el micrófono abierto para la orden. */
-    public data object AwaitingCommand : WakeWordState
+    /**
+     * El detector reconoce la frase sola y mantiene el micrófono abierto para la orden.
+     * [text] y [audio] corresponden al tramo de activación.
+     */
+    public data class AwaitingCommand(val text: String, val audio: SpeechAudio? = null) : WakeWordState
 }

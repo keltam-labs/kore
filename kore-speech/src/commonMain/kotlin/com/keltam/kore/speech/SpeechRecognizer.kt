@@ -33,8 +33,8 @@ public interface SpeechRecognizer {
      * Al reemplazar una sesión, la colección anterior termina con [SpeechEvent.Failure] de motivo [SpeechError.Replaced].
      * Cancelar la colección libera la captura.
      * Los parciales contienen todo el texto de la sesión. El final o fallo cierra el flujo.
-     * El final puede incluir el PCM de los tramos transcritos, según el motor.
-     * Whisper emite los parciales provisionales sin audio.
+     * El audio depende del motor. En Whisper el final lleva el PCM de la última ventana transcrita
+     * (hasta 30 segundos) y los parciales llegan sin audio.
      * Si falta autorización para capturar audio, emite [SpeechError.PermissionDenied].
      */
     public fun listen(languageTag: String): Flow<SpeechEvent>

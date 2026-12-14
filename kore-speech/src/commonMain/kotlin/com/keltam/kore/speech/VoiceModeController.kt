@@ -68,6 +68,7 @@ public class VoiceModeController(
 
     /** El texto confirmado de esta frase en las sesiones que ya terminaron. */
     private var carried: String = ""
+    private var carriedAudio: SpeechAudio? = null
 
     /** El último parcial de esta sesión: uno igual no es voz nueva. */
     private var lastPartial: String = ""
@@ -162,13 +163,14 @@ public class VoiceModeController(
                         }
                         // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
                         SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
-                        is SpeechEvent.Partial -> onPartial(text = event.text)
+                        is SpeechEvent.Partial -> onPartial(text = event.text, audio = event.audio)
                         is SpeechEvent.Final, is SpeechEvent.Failure -> {
                             terminalReceived = true
                             sessionCleanup = coroutineContext.job
                             sessionJob = null
                             onSessionEnd(
                                 text = (event as? SpeechEvent.Final)?.text,
+                                audio = (event as? SpeechEvent.Final)?.audio,
                                 failure = (event as? SpeechEvent.Failure)?.error,
                             )
                             return@takeWhile false
@@ -200,7 +202,7 @@ public class VoiceModeController(
         }
     }
 
-    private fun onPartial(text: String) {
+    private fun onPartial(text: String, audio: SpeechAudio?) {
         val partial = text.trim()
         if (partial.isEmpty() || partial == lastPartial) return
         val hasNewWords = partial.wordCount() > lastPartial.wordCount()
@@ -221,7 +223,7 @@ public class VoiceModeController(
         } else {
             state
         }
-        update(listening.copy(heard = corrections.correct(phrase())))
+        update(VoiceModeUpdate(state = listening.copy(heard = corrections.correct(phrase())), audio = audio))
     }
 
     /** Llegó voz: la pausa y la espera de [idleTimeout] vuelven a contar desde ahora. */
@@ -295,7 +297,7 @@ public class VoiceModeController(
         }
     }
 
-    private fun onSessionEnd(text: String?, failure: SpeechError?) {
+    private fun onSessionEnd(text: String?, failure: SpeechError?, audio: SpeechAudio? = null) {
         finalJob?.cancel()
         finalJob = null
         val confirmed = text?.trim().orEmpty()
@@ -309,9 +311,9 @@ public class VoiceModeController(
             confirmed.isNotEmpty() -> {
                 val heard = phrase(next = confirmed)
                 if (stopRequested || speechRecognizer.endsWithUtterance) {
-                    deliver(utterance = heard)
+                    deliver(utterance = heard, audio = audio)
                 } else {
-                    carryOn(heard = heard)
+                    carryOn(heard = heard, audio = audio)
                 }
             }
             carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
@@ -334,8 +336,9 @@ public class VoiceModeController(
     }
 
     /** El reconocedor cerró por su cuenta con la frase a medias: lo oído se guarda y se sigue escuchando. */
-    private fun carryOn(heard: String) {
+    private fun carryOn(heard: String, audio: SpeechAudio?) {
         carried = heard
+        carriedAudio = audio
         lastPartial = ""
         voiceInSession = false
         // la pausa cuenta desde la última voz; si no corría (sin parciales, o se estaba transcribiendo), desde ahora
@@ -345,11 +348,14 @@ public class VoiceModeController(
             delay(ReopenDelay)
             openSession(reopening = true)
         }
-        update(state.copy(phase = VoiceModePhase.Listening, level = null, heard = corrections.correct(heard)))
+        update(VoiceModeUpdate(
+            state = state.copy(phase = VoiceModePhase.Listening, level = null, heard = corrections.correct(heard)),
+            audio = audio,
+        ))
     }
 
     /** La frase terminó: sale una sola vez, con la corrección configurada, y el modo queda en pausa. */
-    private fun deliver(utterance: String) {
+    private fun deliver(utterance: String, audio: SpeechAudio? = carriedAudio) {
         val corrected = corrections.correct(utterance)
         closeSession()
         idleJob?.cancel()
@@ -358,6 +364,7 @@ public class VoiceModeController(
                 // la frase ya no es lo que se oye: sale en `utterance` y queda en la conversación
                 state = VoiceModeState(isOn = true, phase = VoiceModePhase.Paused),
                 utterance = corrected,
+                audio = audio,
             ),
         )
     }
@@ -375,6 +382,7 @@ public class VoiceModeController(
         finalJob?.cancel()
         finalJob = null
         carried = ""
+        carriedAudio = null
         lastPartial = ""
         voiceInSession = false
         stopRequested = false

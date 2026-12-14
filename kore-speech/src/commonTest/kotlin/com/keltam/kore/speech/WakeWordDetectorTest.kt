@@ -68,15 +68,17 @@ class WakeWordDetectorTest {
         runCurrent()
         assertEquals(WakeWordState.Listening, detector.state.value)
 
-        recognizer.emit(SpeechEvent.Partial("Oye Luma"))
+        val phraseAudio = SpeechAudio(shortArrayOf(1, -2), 16_000)
+        val finalAudio = if (expected.command == null) phraseAudio else SpeechAudio(shortArrayOf(1, -2, 3), 16_000)
+        recognizer.emit(SpeechEvent.Partial("Oye Luma", phraseAudio))
         runCurrent()
-        assertEquals(WakeWordState.AwaitingCommand, detector.state.value)
+        assertEquals(WakeWordState.AwaitingCommand("Oye Luma", phraseAudio), detector.state.value)
         assertEquals(emptyList(), deliveries)
 
-        recognizer.emit(SpeechEvent.Final(finalText))
+        recognizer.emit(SpeechEvent.Final(finalText, finalAudio))
         runCurrent()
         assertEquals(WakeWordState.Off(), detector.state.value)
-        assertEquals(listOf<Pair<WakeWordState, WakeWordMatch>>(WakeWordState.Off() to expected), deliveries)
+        assertEquals(listOf<Pair<WakeWordState, WakeWordMatch>>(WakeWordState.Off() to expected.copy(audio = finalAudio)), deliveries)
     }
 
     @Test

@@ -22,7 +22,8 @@ class SpeechAudioTest {
         val audio = SpeechAudio(samples, 16_000)
 
         samples[0] = 0
-        audio.samples[1] = 0
+        audio.toShortArray()[1] = 0
+        assertEquals(2, audio.size)
 
         assertEquals(SpeechAudio(shortArrayOf(1, -2), 16_000), audio)
     }

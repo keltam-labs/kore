@@ -22,8 +22,7 @@ internal class LiveTranscription(
     /** El texto de las ventanas ya cerradas. */
     private val fixed = mutableListOf<String>()
 
-    private val fixedAudio = mutableListOf<FloatArray>()
-    private var currentAudio: FloatArray? = null
+    private var lastAudio: FloatArray? = null
 
     /** El texto de la ventana en curso, de la ultima pasada. */
     private var current = ""
@@ -52,9 +51,9 @@ internal class LiveTranscription(
     suspend fun finish(transcribe: suspend (FloatArray) -> String): String =
         transcribePending(transcribe, isFinal = true) ?: text
 
-    /** Construye el resultado con cada ventana transcrita una sola vez. */
+    /** Construye el resultado con el PCM de la última ventana transcrita. */
     fun finalEvent(text: String): SpeechEvent.Final =
-        SpeechEvent.Final(text, WhisperAudio.toSpeechAudio(fixedAudio + listOfNotNull(currentAudio)))
+        SpeechEvent.Final(text, lastAudio?.let { WhisperAudio.toSpeechAudio(listOf(it)) })
 
     private suspend fun transcribePending(transcribe: suspend (FloatArray) -> String, isFinal: Boolean): String? {
         val toFix = closed.size
@@ -68,16 +67,15 @@ internal class LiveTranscription(
                 if (closedWindow.hasVoice) {
                     val samples = closedWindow.audio()
                     fixed += closedWindow.transcribe(samples, transcribe)
-                    fixedAudio += samples
+                    lastAudio = samples
                 }
                 closed.removeFirst()
                 // El texto en curso era de la primera de estas ventanas: se reemplaza por su transcripcion completa.
                 current = ""
-                currentAudio = null
             }
             if (audio != null) {
                 current = snapshotWindow.transcribe(audio, transcribe)
-                currentAudio = audio
+                lastAudio = audio
             }
         } catch (failed: Exception) {
             if (audio != null) snapshotWindow.restoreSnapshot()

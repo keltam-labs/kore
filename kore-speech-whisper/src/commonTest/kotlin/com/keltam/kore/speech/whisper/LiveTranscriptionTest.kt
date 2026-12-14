@@ -92,18 +92,21 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUpdatedWindowAndUntranscribedSilence_whenFinishing_thenJoinsOnlyTranscribedWindowsInOrder() = runTest {
+    fun givenMultipleWindowsAndSilence_whenFinishing_thenReturnsOnlyTheLastTranscribedWindow() = runTest {
         live.append(FloatArray(6) { 0.25f }, hasVoice = true)
         live.update(transcribe)
         live.append(FloatArray(4) { -0.5f }, hasVoice = true)
         live.append(FloatArray(10), hasVoice = false)
         live.append(FloatArray(2) { 0.125f }, hasVoice = true)
+        live.update(transcribe)
+        live.append(FloatArray(8) { 0.125f }, hasVoice = true)
+        live.append(FloatArray(10), hasVoice = false)
 
         val text = live.finish(transcribe)
 
-        val expected = ShortArray(6) { 8_192 } + ShortArray(4) { -16_384 } + ShortArray(2) { 4_096 }
-        assertEquals("a10 a2", text)
-        assertEquals(listOf(6, 10, 2), calls)
+        val expected = ShortArray(10) { 4_096 }
+        assertEquals("a10 a10", text)
+        assertEquals(listOf(6, 10, 2, 10), calls)
         assertEquals(SpeechAudio(expected, 16_000), live.finalEvent(text).audio)
     }
 

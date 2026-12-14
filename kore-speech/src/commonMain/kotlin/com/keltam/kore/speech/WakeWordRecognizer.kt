@@ -17,8 +17,8 @@ public interface WakeWordRecognizer {
      * tramo en que se oyó la frase, que puede incluir palabras previas a ella; el final lleva ese texto y,
      * si la orden se oyó después, le añade la orden. El parcial reutiliza el evento de texto provisional
      * para avisar sin ampliar la API de eventos. Si vence la espera sin orden, el final no trae orden. Si
-     * el motor ofrece audio, ambos eventos llevan el PCM del tramo en que se oyó la frase (con la orden
-     * solo si vino en ese mismo tramo), no el de una orden oída después. Al cancelar se libera la captura.
+     * el motor ofrece audio, el parcial lleva el PCM del tramo de activación. El final incluye ese PCM
+     * seguido del de los tramos que aportan la orden final. Al cancelar se libera la captura.
      */
     public fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent>
 }

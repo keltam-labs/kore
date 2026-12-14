@@ -15,7 +15,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
   termina la escucha si Whisper falla de forma persistente.
 - `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
-  del tramo transcrito en el dictado y del tramo con la frase en la activación.
+  de la última ventana transcrita del dictado (hasta 30 s). En la activación, el parcial lleva
+  el tramo de la frase y el final añade los tramos que aportan la orden reconocida.
+  Se omiten las ventanas sin voz. El detector expone el audio en `AwaitingCommand` y
+  `WakeWordMatch`. Las actualizaciones del dictado y del modo voz también llevan audio
+  cuando el motor lo proporciona. `SpeechAudio.size` indica cuántas muestras hay y
+  `toShortArray()` obtiene una copia.
+
+### Cambiado
+
+- `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
+  de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
+  que llamen a ese método.
 
 ## [0.2.0] - 2026-12-13
 

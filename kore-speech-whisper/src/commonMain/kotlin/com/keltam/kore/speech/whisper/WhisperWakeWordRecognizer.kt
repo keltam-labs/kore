@@ -125,7 +125,8 @@ internal class WhisperWakeWordRecognizer(
                 if (match.command != null) return@coroutineScope SpeechEvent.Final(text, audio)
                 clips.beginCommand()
                 emit(SpeechEvent.Partial(text, audio))
-                val command = awaitCommand(clips, matcher, transcription)
+                val commandAudio = mutableListOf<FloatArray>()
+                val command = awaitCommand(clips, matcher, transcription, commandAudio)
                     ?: return@coroutineScope SpeechEvent.Final(text, audio)
 
                 val joined = "$text $command"
@@ -135,7 +136,7 @@ internal class WhisperWakeWordRecognizer(
                 } else {
                     "${wakeWord.greeting} ${wakeWord.name} $command"
                 }
-                return@coroutineScope SpeechEvent.Final(final, audio)
+                return@coroutineScope SpeechEvent.Final(final, WhisperAudio.toSpeechAudio(listOf(clip.samples) + commandAudio))
             }
             SpeechEvent.Failure(SpeechError.NoSpeech)
         } finally {
@@ -147,6 +148,7 @@ internal class WhisperWakeWordRecognizer(
         clips: ClipQueue,
         matcher: WakeWordMatcher,
         transcription: ClipTranscription,
+        commandAudio: MutableList<FloatArray>,
     ): String? {
         var command: String? = null
         var limit: ComparableTimeMark? = null
@@ -167,6 +169,8 @@ internal class WhisperWakeWordRecognizer(
                 continue
             }
 
+            if (match?.command != null) commandAudio.clear()
+            commandAudio += clip.samples
             command = match?.command ?: command?.let { "$it $text" } ?: text
             val clipLimit = limit ?: (pending.startedAt + COMMAND_LIMIT).also {
                 clips.limitCommand(it)

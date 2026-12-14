@@ -153,7 +153,8 @@ class WhisperWakeWordRecognizerTest {
 
         val event = listening.await().last() as SpeechEvent.Final
         assertEquals(WakeWordMatch("Abre la lista"), WakeWordMatcher(phrase).find(event.text))
-        assertEquals(activationAudioWithPreRoll(), event.audio)
+        val commandPcm = commandPcm(12_000, silence = 0)
+        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm, 16_000), event.audio)
         assertEquals(2, engine.transcriptions)
         assertTrue(microphone.closed)
     }
@@ -236,7 +237,10 @@ class WhisperWakeWordRecognizerTest {
         repeat(5) { microphone.feed(1) }
         microphone.blocks.close()
 
-        assertEquals("Oye Luma abre la lista de pendientes", (listening.await().last() as SpeechEvent.Final).text)
+        val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("Oye Luma abre la lista de pendientes", event.text)
+        val expected = activationAudioWithPreRoll().toShortArray() + commandPcm(10_000) + commandPcm(12_000)
+        assertEquals(SpeechAudio(expected, 16_000), event.audio)
     }
 
     @Test
@@ -353,7 +357,9 @@ class WhisperWakeWordRecognizerTest {
         microphone.utterance(12_000)
         microphone.blocks.close()
 
-        assertEquals("Oye Luma cierra la lista", (listening.await().last() as SpeechEvent.Final).text)
+        val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("Oye Luma cierra la lista", event.text)
+        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm(12_000), 16_000), event.audio)
         assertEquals(3, engine.transcriptions)
     }
 
@@ -608,6 +614,9 @@ class WhisperWakeWordRecognizerTest {
         assertEquals(SpeechEvent.Failure(SpeechError.NoSpeech), events.last())
         assertEquals(0, engine.preparations)
     }
+
+    private fun commandPcm(amplitude: Short, silence: Short = 1): ShortArray =
+        ShortArray(9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
 
     private fun activationAudioWithPreRoll(): SpeechAudio {
         val samples = ShortArray(10 * 1_600) { if (it in 1_600 until 5 * 1_600) 8_000 else 1 }
