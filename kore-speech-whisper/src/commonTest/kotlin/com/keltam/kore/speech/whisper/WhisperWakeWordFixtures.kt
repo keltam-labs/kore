@@ -31,14 +31,17 @@ internal class TestEngine(
     private val result: suspend (FloatArray) -> String,
 ) : WhisperEngine(nativeLock) {
     override val isSupported = true
+    private var ready = false
     var preparations = 0
     var transcriptions = 0
     var echoPrompt = false
     var prepareModel: suspend () -> Unit = {}
 
     override suspend fun prepare(onPreparing: (Float?) -> Unit) {
+        if (ready) return
         preparations++
         prepareModel()
+        ready = true
     }
 
     override suspend fun cancelPreparation() = Unit
@@ -55,6 +58,8 @@ internal class TestMicrophone(private val blockBytes: Int = PcmMicrophone.CHUNK_
     val blocks = Channel<Int>(Channel.UNLIMITED)
     var opened = false
     var closed = false
+    var onEndOfInput: suspend () -> Unit = {}
+    var onClose: () -> Unit = {}
 
     fun feed(amplitude: Int) {
         check(blocks.trySend(amplitude).isSuccess)
@@ -73,7 +78,10 @@ internal class TestMicrophone(private val blockBytes: Int = PcmMicrophone.CHUNK_
             override suspend fun read(buffer: ByteArray): Int {
                 val block = blocks.receiveCatching()
                 block.exceptionOrNull()?.let { throw it }
-                val value = block.getOrNull() ?: return -1
+                val value = block.getOrNull() ?: run {
+                    onEndOfInput()
+                    return -1
+                }
                 for (index in 0 until blockBytes step 2) {
                     buffer[index] = value.toByte()
                     buffer[index + 1] = (value shr 8).toByte()
@@ -83,6 +91,7 @@ internal class TestMicrophone(private val blockBytes: Int = PcmMicrophone.CHUNK_
 
             override suspend fun close() {
                 closed = true
+                onClose()
             }
         }
     }

@@ -154,12 +154,15 @@ Si un tramo cruza ese límite, se conserva entero y cierra la unión.
 La cola reserva el tramo que Whisper va a evaluar, aunque lleguen más tramos antes de
 que empiece a transcribirlo. Solo los tramos siguientes cuentan para el límite de
 20 segundos de PCM y 32 tramos pendientes. Si la frase no coincide, la búsqueda continúa
-con los dos tramos más recientes. Si la frase llega sola y la cola se desborda antes de
-confirmarla, Whisper descarta todo el audio pendiente y abre una ventana de tres segundos
-para que empieces de nuevo la orden. Si la frase ya incluye el inicio de la orden o la cola
-se desborda durante la ventana, la pérdida de audio termina la escucha con `SpeechError.Failed`.
+con los dos tramos más recientes. Si la cola se desborda antes de confirmar la frase,
+Whisper descarta el audio pendiente, incluido el tramo en curso. Entrega enseguida la orden
+que viene con la frase. Si la frase llega sola, abre una ventana de tres segundos con la cola
+vacía. Si todavía hablas, espera una pausa de cinco bloques antes de aceptar una orden nueva.
+Un desborde durante la espera o la captura de la orden libera el micrófono de inmediato
+y termina la escucha con `SpeechError.Failed`.
 
-Todos los motores de Whisper comparten la cola nativa. La activación espera hasta diez segundos
+Cada motor prepara el modelo antes de pedir turno en la cola nativa compartida.
+La activación espera hasta diez segundos
 para obtener el turno de inferencia de cada tramo. Si vence el plazo, libera el micrófono y
 termina con `SpeechError.Failed`. El plazo no limita la preparación del modelo ni la duración
 de la inferencia. El dictado y las grabaciones esperan su turno sin límite. Si cancelas la

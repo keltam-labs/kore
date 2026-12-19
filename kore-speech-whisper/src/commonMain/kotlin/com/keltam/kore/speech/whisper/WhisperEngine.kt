@@ -31,6 +31,7 @@ internal abstract class WhisperEngine(private val nativeLock: Mutex) {
 
     /** El plazo limita solo la espera. La llamada nativa conserva el bloqueo hasta que vuelve. */
     private suspend fun <T> withInferenceTurn(wait: Duration, operation: suspend () -> T): T {
+        prepare {}
         var acquired = false
         try {
             withTimeoutOrNull(wait) {

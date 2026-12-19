@@ -45,7 +45,7 @@ internal interface PcmAudioStream {
      */
     suspend fun read(buffer: ByteArray): Int
 
-    /** Deja de grabar y suelta el microfono. Se puede llamar mas de una vez, nunca durante un [read]. */
+    /** Deja de grabar y suelta el microfono. Admite cierres repetidos y puede interrumpir un [read] pendiente. */
     suspend fun close()
 }
 

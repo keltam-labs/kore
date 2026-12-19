@@ -26,7 +26,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
   libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
-- Todos los motores de Whisper comparten la cola nativa. El plazo de diez segundos solo limita
+- Whisper prepara el modelo antes de pedir turno en la cola nativa compartida. El plazo de diez segundos solo limita
   la espera de la activación por un turno de inferencia. Si vence, la escucha libera el micrófono
   y termina con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
@@ -50,10 +50,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
 - Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.
   Conserva en orden hasta 20 segundos de PCM y 32 tramos posteriores. Solo al descartar
-  la candidata retoma la búsqueda con los dos más recientes. Si la cola se desborda y la frase
-  llega sola, descarta todo el audio pendiente y espera una orden nueva durante tres segundos.
-  Si se pierde audio de una orden ya iniciada o se desborda la cola durante la espera,
-  libera el micrófono y termina con `SpeechError.Failed`.
+  la candidata retoma la búsqueda con los dos más recientes. Si la cola se desborda antes
+  de confirmar la frase, descarta el audio pendiente y la voz en curso hasta la pausa.
+  Si la frase llega sola, abre una ventana vacía de tres segundos. Un desborde durante
+  la espera o la captura de la orden libera el micrófono de inmediato y termina la escucha
+  con `SpeechError.Failed`.
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.

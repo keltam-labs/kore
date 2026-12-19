@@ -346,10 +346,12 @@ class WhisperSpeechRecognizerTest {
     private class RecordingEngine(override val isSupported: Boolean) : WhisperEngine(Mutex()) {
         var sharedModel: SharedModel<Unit>? = null
         var inferenceError: WhisperException? = null
+        private var ready = false
         var preparations = 0
         val languages = mutableListOf<String>()
 
         override suspend fun prepare(onPreparing: (Float?) -> Unit) {
+            if (ready) return
             preparations++
             val model = sharedModel
             if (model == null) {
@@ -357,6 +359,7 @@ class WhisperSpeechRecognizerTest {
             } else {
                 model.get { stage -> onPreparing((stage as? ModelPreparation.Downloading)?.progress) }
             }
+            ready = true
         }
 
         override suspend fun cancelPreparation() {

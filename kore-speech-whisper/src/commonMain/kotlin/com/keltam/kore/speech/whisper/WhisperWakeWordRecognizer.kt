@@ -96,7 +96,13 @@ internal class WhisperWakeWordRecognizer(
         val clips = WakeWordClipQueue()
         val recording = launch {
             try {
-                record(stream, clips)
+                stream.readBlocks { samples, _, hasVoice ->
+                    clips.append(samples, hasVoice, timeSource.markNow())
+                }
+                clips.finish()
+            } catch (error: CommandAudioOverflowException) {
+                withContext(NonCancellable) { stream.close() }
+                throw error
             } finally {
                 clips.close()
             }
@@ -140,6 +146,9 @@ internal class WhisperWakeWordRecognizer(
                 return@coroutineScope SpeechEvent.Final(final, WhisperAudio.toSpeechAudio(listOf(clip.samples) + commandAudio))
             }
             SpeechEvent.Failure(SpeechError.NoSpeech)
+        } catch (error: CommandAudioOverflowException) {
+            withContext(NonCancellable) { stream.close() }
+            throw error
         } finally {
             recording.cancel()
         }
@@ -205,29 +214,6 @@ internal class WhisperWakeWordRecognizer(
         } finally {
             inference.cancel()
         }
-    }
-
-    private suspend fun record(stream: PcmAudioStream, clips: WakeWordClipQueue) {
-        val clipper = WakeWordClipper()
-        var pending: PendingClip? = null
-        var lastVoiceAt = timeSource.markNow()
-        stream.readBlocks { samples, _, hasVoice ->
-            // Anuncia el inicio para aceptar órdenes que terminan después de la ventana.
-            if (hasVoice) {
-                lastVoiceAt = timeSource.markNow()
-                if (pending == null) {
-                    val next = PendingClip(lastVoiceAt)
-                    if (!clips.add(next)) return@readBlocks false
-                    pending = next
-                }
-            }
-            clipper.append(samples, hasVoice)?.let { samplesInClip ->
-                clips.complete(checkNotNull(pending), VoiceClip(samplesInClip, lastVoiceAt))
-                pending = null
-            }
-            true
-        }
-        clipper.finish()?.let { clips.complete(checkNotNull(pending), VoiceClip(it, lastVoiceAt)) }
     }
 
     private companion object {

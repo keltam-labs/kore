@@ -36,7 +36,6 @@ internal class LlamatikWhisperEngine(
     override suspend fun cancelPreparation() = model.cancel()
 
     override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
-        prepare {}
         return withContext(nativeDispatcher) {
             ensureModelLoaded()
             val files = store.files

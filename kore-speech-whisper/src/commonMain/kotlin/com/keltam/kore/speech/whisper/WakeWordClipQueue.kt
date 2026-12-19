@@ -9,6 +9,8 @@ import kotlin.time.ComparableTimeMark
 
 /** Conserva los posibles tramos de la orden desde que Whisper empieza a evaluar la activación. */
 internal class WakeWordClipQueue {
+    private val clipper = WakeWordClipper()
+    private var current: PendingClip? = null
     private val pending = ArrayDeque<PendingClip>()
     // La primera candidata queda reservada aunque el consumidor aún no se haya reanudado.
     private val candidate = Channel<PendingClip>(capacity = 1)
@@ -33,10 +35,11 @@ internal class WakeWordClipQueue {
         return receiveCandidate()
     }
 
-    /** Tras un desborde, solo la frase sin orden permite empezar de nuevo con la cola vacía. */
+    /** Descarta el audio incompleto al confirmar la frase sin perder la orden que ya contiene. */
     suspend fun confirmActivation(hasCommand: Boolean) = lock.withLock {
         if (overflow) {
-            if (hasCommand) throw CommandAudioOverflowException()
+            clipper.discard()
+            current = null
             pending.clear()
             pendingSamples = 0
             overflow = false
@@ -46,28 +49,44 @@ internal class WakeWordClipQueue {
 
     suspend fun limitCommand(limit: ComparableTimeMark) = lock.withLock { commandLimit = limit }
 
-    suspend fun add(clip: PendingClip): Boolean = lock.withLock {
+    /** El recorte y la confirmación comparten el bloqueo para que el descarte incluya el tramo en curso. */
+    suspend fun append(samples: FloatArray, hasVoice: Boolean, now: ComparableTimeMark): Boolean = lock.withLock {
+        if (hasVoice && !clipper.isDiscarding) {
+            // Anuncia el inicio aunque el tramo termine después de la ventana.
+            val clip = current ?: PendingClip(now).also {
+                if (!add(it)) return@withLock false
+                current = it
+            }
+            clip.lastVoiceAt = now
+        }
+        clipper.append(samples, hasVoice)?.let { complete(it) }
+        true
+    }
+
+    suspend fun finish() = lock.withLock { clipper.finish()?.let { complete(it) } }
+
+    private fun add(clip: PendingClip): Boolean {
         val limit = commandLimit
-        if (limit != null && clip.startedAt >= limit) return@withLock false
+        if (limit != null && clip.startedAt >= limit) return false
         if (waitingForCandidate) {
             waitingForCandidate = false
-            return@withLock candidate.trySend(clip).isSuccess
+            return candidate.trySend(clip).isSuccess
         }
         pending.addLast(clip)
         checkBudget()
         if (capturingCommand) commandAvailable.trySend(Unit)
-        true
+        return true
     }
 
-    suspend fun complete(clip: PendingClip, audio: VoiceClip) {
-        lock.withLock {
-            if (clip in pending) {
-                clip.sampleCount = audio.samples.size
-                pendingSamples += clip.sampleCount
-                checkBudget()
-            }
+    private fun complete(samples: FloatArray) {
+        val clip = checkNotNull(current)
+        current = null
+        if (clip in pending) {
+            clip.sampleCount = samples.size
+            pendingSamples += clip.sampleCount
+            checkBudget()
         }
-        clip.audio.complete(audio)
+        clip.audio.complete(VoiceClip(samples, clip.lastVoiceAt))
     }
 
     private fun exceedsBudget() = pending.size > MAX_PENDING_CLIPS || pendingSamples > MAX_PENDING_SAMPLES
@@ -115,6 +134,7 @@ internal class WakeWordClipQueue {
 }
 
 internal class PendingClip(val startedAt: ComparableTimeMark) {
+    var lastVoiceAt = startedAt
     var sampleCount = 0
     val audio = CompletableDeferred<VoiceClip>()
 }

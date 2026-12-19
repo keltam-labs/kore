@@ -8,17 +8,28 @@ internal class WakeWordClipper(
 ) {
     private val blocks = ArrayDeque<FloatArray>()
     private var recording = false
-    private var silentBlocks = 0
+    private var silentBlocks = pauseBlocks
+    var isDiscarding = false
+        private set
+
+    /** Abandona el audio pendiente y exige una pausa real aunque se alcance el límite de duración. */
+    fun discard() {
+        blocks.clear()
+        recording = false
+        isDiscarding = silentBlocks < pauseBlocks
+    }
 
     /** Añade un bloque de unos 100 ms y devuelve el tramo si se completa. */
     fun append(samples: FloatArray, hasVoice: Boolean): FloatArray? {
+        silentBlocks = if (hasVoice) 0 else minOf(silentBlocks + 1, pauseBlocks)
+        if (isDiscarding) {
+            if (silentBlocks == pauseBlocks) isDiscarding = false
+            return null
+        }
         blocks.addLast(samples)
         if (hasVoice) {
             recording = true
-            silentBlocks = 0
-        } else if (recording) {
-            silentBlocks++
-        } else {
+        } else if (!recording) {
             if (blocks.size > preRollBlocks) blocks.removeFirst()
             return null
         }
@@ -36,7 +47,6 @@ internal class WakeWordClipper(
         }
         blocks.clear()
         recording = false
-        silentBlocks = 0
         return clip
     }
 }

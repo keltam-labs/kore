@@ -143,7 +143,7 @@ class WhisperWakeWordAudioTest {
     }
 
     @Test
-    fun givenActivationWithCommand_whenPendingAudioIsLost_thenFailsOnlyAfterConfirmation() = runTest {
+    fun givenActivationWithCommand_whenPendingAudioIsLost_thenDeliversTheOriginalCommand() = runTest {
         val microphone = TestMicrophone()
         val release = CompletableDeferred<Unit>()
         val engine = TestEngine {
@@ -159,10 +159,104 @@ class WhisperWakeWordAudioTest {
         release.complete(Unit)
 
         val events = listening.await()
-        val failure = assertIs<SpeechEvent.Failure>(events.last())
-        assertIs<CommandAudioOverflowException>(assertIs<SpeechError.Failed>(failure.error).cause)
-        assertTrue(events.none { it is SpeechEvent.Final })
+        val final = assertIs<SpeechEvent.Final>(events.last())
+        assertEquals("Oye Luma, abre", final.text)
+        assertEquals(activationAudioWithPreRoll(), final.audio)
+        assertEquals(1, engine.transcriptions)
+        assertTrue(events.none { it is SpeechEvent.Partial })
         assertFalse(microphone.lock.isLocked)
+    }
+
+    @Test
+    fun givenOverflowDuringVoice_whenVoiceCrossesTheClipLimit_thenIgnoresTheSuffixUntilSilence() = runTest {
+        val microphone = TestMicrophone()
+        val release = CompletableDeferred<Unit>()
+        val engine = TestEngine { samples ->
+            release.await()
+            when ((samples.max() * 32_768).toInt()) {
+                8_000 -> "Oye Luma"
+                13_000 -> "cierra la lista"
+                else -> "sufijo"
+            }
+        }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        repeat(23) { microphone.utterance(11_000) }
+        repeat(89) { microphone.feed(12_000) }
+        runCurrent()
+        release.complete(Unit)
+        runCurrent()
+
+        repeat(10) { microphone.feed(12_000) }
+        // El detector también considera sin voz el primer bloque fuerte después de la pausa.
+        repeat(3) { microphone.feed(1) }
+        microphone.utterance(12_000)
+        runCurrent()
+        assertEquals(1, engine.transcriptions)
+        microphone.utterance(13_000)
+        microphone.blocks.close()
+
+        val final = assertIs<SpeechEvent.Final>(listening.await().last())
+        assertEquals("Oye Luma cierra la lista", final.text)
+        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm(13_000), 16_000), final.audio)
+    }
+
+    @Test
+    fun givenBlockedRead_whenCommandConsumerOverflows_thenClosesBeforeWaitingForRecording() = runTest {
+        val reading = CompletableDeferred<Unit>()
+        val unblock = CompletableDeferred<Unit>()
+        val microphone = TestMicrophone().apply {
+            onEndOfInput = {
+                reading.complete(Unit)
+                withContext(NonCancellable) { unblock.await() }
+            }
+            onClose = { unblock.complete(Unit) }
+        }
+        val engine = TestEngine { samples ->
+            if (samples.max() < 0.3f) "Oye Luma" else {
+                reading.await()
+                throw CommandAudioOverflowException()
+            }
+        }
+        val listening = startListening(engine, microphone)
+        try {
+            microphone.utterance(8_000)
+            runCurrent()
+            microphone.utterance(12_000)
+            microphone.blocks.close()
+            runCurrent()
+
+            assertTrue(reading.isCompleted)
+            assertTrue(microphone.closed)
+            assertFalse(microphone.lock.isLocked)
+            val failure = assertIs<SpeechEvent.Failure>(listening.await().last())
+            assertIs<CommandAudioOverflowException>(assertIs<SpeechError.Failed>(failure.error).cause)
+        } finally {
+            unblock.complete(Unit)
+            listening.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun givenBlockedPreparation_whenAnotherEngineTranscribesAClip_thenItGetsTheTurnImmediately() = runTest {
+        val nativeLock = Mutex()
+        val ready = CompletableDeferred<Unit>()
+        val first = TestEngine(nativeLock) { "primero" }.apply { prepareModel = { ready.await() } }
+        val second = TestEngine(nativeLock) { "segundo" }
+        val recording = async { first.transcribe(floatArrayOf(1f), "es", prompt = "") }
+        try {
+            runCurrent()
+            assertEquals(1, first.preparations)
+            val clip = async { second.transcribeClip(floatArrayOf(1f), "es") }
+            runCurrent()
+            assertTrue(clip.isCompleted)
+            assertEquals("segundo", clip.await())
+            advanceTimeBy(11_000)
+            assertFalse(recording.isCompleted)
+        } finally {
+            ready.complete(Unit)
+        }
+        assertEquals("primero", recording.await())
     }
 
     @Test
