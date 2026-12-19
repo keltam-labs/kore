@@ -76,7 +76,13 @@ internal class WhisperUnsupportedException(cause: Throwable? = null) :
     Exception("whisper.cpp no carga en este sistema", cause)
 
 /** whisper.cpp no pudo transcribir. Se traduce a [SpeechError.Failed]. */
-internal class WhisperException(message: String) : RuntimeException(message)
+internal open class WhisperException(message: String) : RuntimeException(message)
+
+/** La inferencia falló para este tramo y se puede intentar con el siguiente. */
+internal class WhisperClipInferenceException(message: String) : WhisperException(message)
+
+/** La captura agotó el espacio para los tramos de la orden pendientes de transcripción. */
+internal class CommandAudioOverflowException : Exception("Demasiado audio de la orden pendiente de transcripción")
 
 /** Falló la escritura del WAV temporal de un tramo. */
 internal class WhisperWavWriteException(val ioError: okio.IOException) :

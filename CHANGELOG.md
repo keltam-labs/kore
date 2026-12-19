@@ -27,6 +27,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
   de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
   que llamen a ese método.
+- El texto final de activación puede reconstruir el saludo y el nombre para identificar
+  una orden posterior. El audio conserva la captura original.
+- Whisper distingue los fallos recuperables de inferencia por su tipo.
+- Voz y red usan la jerarquía Web predeterminada de Kotlin. Red configura Darwin al crearse `iosMain`.
+
+### Corregido
+
+- El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
+  del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
+- La cola de órdenes de Whisper admite hasta 20 segundos de PCM y 32 tramos pendientes.
+  Ambos límites incluyen los tramos que siguen en la cola al detectar la activación; mientras
+  busca la frase, la cola conserva solo los dos más recientes.
+  Si se excede un límite, libera el micrófono y entrega `SpeechError.Failed`.
+- Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
+- `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
+  incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.
 
 ## [0.2.0] - 2026-12-13
 

@@ -15,9 +15,7 @@ internal class SpeechSession(
 
     fun preparing(progress: Float?) = report(SpeechEvent.Preparing(progress))
     fun ready() = report(SpeechEvent.Listening)
-    fun level(value: Float) = report(SpeechEvent.Level(value.coerceIn(0f, 1f)))
     fun speechEnded() = report(SpeechEvent.SpeechEnded)
-    fun transcribing() = report(SpeechEvent.Transcribing)
 
     fun partial(text: String, audio: SpeechAudio? = null) {
         val trimmed = text.trim()

@@ -120,6 +120,6 @@ Si dibujas tus controles, observa `state.voice` y envía estos `AgentChatUiInten
 `execUiIntent`.
 
 - **Dictado.** `StartDictation` empieza, `StopDictation` pide el resultado final y
-  `CancelDictation` cancela la captura.
+  `CancelDictation` cancela el dictado activo. Si solo escucha el modo voz, conserva la escucha y el texto parcial.
 - **Modo voz.** `EnableVoiceMode` activa la escucha por turnos y `DisableVoiceMode` la desactiva.
 - **Al ocultar la UI.** `StopListening` cierra la captura y conserva la conversación si el ViewModel sigue vivo.

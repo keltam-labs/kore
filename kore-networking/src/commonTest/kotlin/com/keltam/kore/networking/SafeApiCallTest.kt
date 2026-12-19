@@ -1,5 +1,6 @@
 package com.keltam.kore.networking
 
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.output.Output
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -22,6 +23,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -141,6 +143,28 @@ class SafeApiCallTest {
             val result = safeApiCall { client.get(url).body<List<Int>>() }
             assertIs<NetworkError.Serialization>(assertIs<Output.Failure<NetworkError>>(result).error)
         }
+    }
+
+    @Test
+    fun givenIoWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
+        val failure = IOException("transporte", AssertionError("invariante"))
+        assertTrue(assertFailsWith<IOException> { safeApiCall { throw failure } } === failure)
+    }
+
+    @Test
+    fun givenSerializationWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
+        val failure = SerializationException("datos", IllegalStateException(AssertionError("invariante")))
+        assertTrue(assertFailsWith<SerializationException> { safeApiCall { throw failure } } === failure)
+    }
+
+    @Test
+    @OptIn(KoreInternalApi::class)
+    fun givenDtoMapperWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
+        val failure = IllegalStateException("mapper", IllegalArgumentException(AssertionError("invariante")))
+        val thrown = assertFailsWith<IllegalStateException> {
+            safeApiCall { mapNetworkDto { throw failure } }
+        }
+        assertTrue(thrown === failure)
     }
 
     @Test

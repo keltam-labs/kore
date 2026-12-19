@@ -34,7 +34,7 @@ public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend (
     } catch (failure: Throwable) {
         currentCoroutineContext().ensureActive()
         if (failure is CancellationException) throw failure
-        val causes = failure.causes()
+        val causes = failure.checkedCauses()
         when {
             failure is DtoMappingException -> NetworkError.Serialization(failure.failure)
             failure is HttpStatusException -> failure.response.toNetworkError()
@@ -48,7 +48,7 @@ public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend (
                 NetworkError.Serialization(failure)
             causes.any { isPlatformFetchFailure(it) || it is IOException || platformConnectivity(it) == false } ->
                 NetworkError.Connectivity(failure, isTimeout = false)
-            failure is Exception && causes.none { it is Error } -> NetworkError.Unexpected(failure)
+            failure is Exception -> NetworkError.Unexpected(failure)
             else -> throw failure
         }
     }
@@ -71,7 +71,7 @@ public fun <T> mapNetworkDto(block: () -> T): T = try {
 } catch (failure: CancellationException) {
     throw failure
 } catch (failure: Exception) {
-    if (failure.causes().any { it is Error }) throw failure
+    failure.checkedCauses()
     throw DtoMappingException(failure)
 }
 
@@ -85,18 +85,19 @@ private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
     } catch (failure: Throwable) {
         currentCoroutineContext().ensureActive()
         if (failure is CancellationException) throw failure
-        val causes = failure.causes()
-        if (causes.any { it is Error } && causes.none(::isPlatformFetchFailure)) throw failure
+        failure.checkedCauses()
         ""
     }
     return NetworkError.Http(status.value, body, headers.entries().associate { it.key to it.value.toList() })
 }
 
-private fun Throwable.causes(): List<Throwable> = buildList {
-    var current: Throwable? = this@causes
+/** Propaga el fallo original si contiene un [Error] ajeno al envoltorio de fetch. */
+private fun Throwable.checkedCauses(): List<Throwable> = buildList {
+    var current: Throwable? = this@checkedCauses
     while (true) {
         val cause = current ?: break
         if (any { it === cause }) break
+        if (cause is Error && !isPlatformFetchFailure(cause)) throw this@checkedCauses
         add(cause)
         current = cause.cause
     }

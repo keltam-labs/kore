@@ -537,6 +537,30 @@ class AgentChatViewModelTest {
     }
 
     @Test
+    fun givenActiveVoiceMode_whenCancellingInactiveDictation_thenKeepsListeningAndShowingPartials(): TestResult {
+        val speech = FakeSpeechRecognizer()
+        return withChat(ScriptedClient(), speech = speech) { clock ->
+            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            clock.runCurrent()
+            speech.emit(SpeechEvent.Listening)
+            speech.emit(SpeechEvent.Partial("Crea"))
+            clock.runCurrent()
+
+            execUiIntent(AgentChatUiIntent.CancelDictation)
+            clock.runCurrent()
+            assertEquals(VoiceModePhase.Listening, uiState.voice.mode)
+            assertTrue(uiState.voice.listening)
+            assertEquals("Crea", uiState.voice.partial)
+
+            speech.emit(SpeechEvent.Partial("Crea un contacto"))
+            clock.runCurrent()
+            assertEquals("Crea un contacto", uiState.voice.partial)
+            assertEquals(1, speech.listenCount)
+            assertEquals(0, speech.stopCount)
+        }
+    }
+
+    @Test
     fun givenEitherVoiceMode_whenSwitchingOrStopping_thenOnlyTheCurrentModeListens(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(ScriptedClient(), speech = speech) {

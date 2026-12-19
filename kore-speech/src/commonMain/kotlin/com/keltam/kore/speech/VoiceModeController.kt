@@ -72,6 +72,7 @@ public class VoiceModeController(
 
     /** El último parcial de esta sesión: uno igual no es voz nueva. */
     private var lastPartial: String = ""
+    private var lastPartialAudio: SpeechAudio? = null
 
     /** En esta sesión hubo voz o texto: si se cierra, hay algo más que lo de [carried] por esperar. */
     private var voiceInSession: Boolean = false
@@ -128,6 +129,7 @@ public class VoiceModeController(
         val current = ++session
         if (!reopening || firstLevel.isCompleted) firstLevel = CompletableDeferred()
         lastPartial = ""
+        lastPartialAudio = null
         voiceInSession = false
         stopRequested = false
         captureEnded = false
@@ -204,7 +206,15 @@ public class VoiceModeController(
 
     private fun onPartial(text: String, audio: SpeechAudio?) {
         val partial = text.trim()
-        if (partial.isEmpty() || partial == lastPartial) return
+        if (partial.isEmpty()) return
+        if (partial == lastPartial) {
+            if (audio != null && audio != lastPartialAudio) {
+                lastPartialAudio = audio
+                update(VoiceModeUpdate(state = state, audio = audio))
+            }
+            return
+        }
+        lastPartialAudio = audio
         val hasNewWords = partial.wordCount() > lastPartial.wordCount()
         val hasLevels = firstLevel.isCompleted
         val startsListening = state.phase == VoiceModePhase.Preparing && !stopRequested
@@ -213,7 +223,10 @@ public class VoiceModeController(
         when {
             startsListening -> onVoice()
             stopRequested || state.phase != VoiceModePhase.Listening -> Unit
-            hasLevels && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked -> Unit
+            hasLevels && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked -> {
+                // El motor puede reconocer voz por debajo del umbral. Un parcial tardío no alarga la pausa.
+                if (silenceJob?.isActive != true) onVoice()
+            }
             // Los parciales también detectan voz cuando el nivel es bajo o no está disponible.
             !hasLevels || hasNewWords -> onVoice()
             silenceJob?.isActive != true -> armSilence()
@@ -340,6 +353,7 @@ public class VoiceModeController(
         carried = heard
         carriedAudio = audio
         lastPartial = ""
+        lastPartialAudio = null
         voiceInSession = false
         // la pausa cuenta desde la última voz; si no corría (sin parciales, o se estaba transcribiendo), desde ahora
         if (silenceJob?.isActive != true) armSilence()
@@ -384,6 +398,7 @@ public class VoiceModeController(
         carried = ""
         carriedAudio = null
         lastPartial = ""
+        lastPartialAudio = null
         voiceInSession = false
         stopRequested = false
         silenceJob?.cancel()

@@ -152,6 +152,7 @@ class WhisperWakeWordRecognizerTest {
         repeat(5) { microphone.feed(0) }
 
         val event = listening.await().last() as SpeechEvent.Final
+        assertEquals("Oye Luma Abre la lista", event.text)
         assertEquals(WakeWordMatch("Abre la lista"), WakeWordMatcher(phrase).find(event.text))
         val commandPcm = commandPcm(12_000, silence = 0)
         assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm, 16_000), event.audio)
@@ -300,6 +301,102 @@ class WhisperWakeWordRecognizerTest {
         assertEquals("Oye Luma, abre la lista", (listening.await().last() as SpeechEvent.Final).text)
         assertEquals(1, engine.transcriptions)
         assertTrue(microphone.closed)
+    }
+
+    @Test
+    fun givenBlockedFirstCommandInference_whenPendingAudioExceedsBudget_thenFailsAndReleasesMicrophone() = runTest {
+        val microphone = TestMicrophone()
+        val engine = TestEngine { samples ->
+            if (samples.max() < 0.3f) "Oye Luma" else awaitCancellation()
+        }
+        val listening = startListening(engine, microphone)
+        try {
+            microphone.utterance(8_000)
+            runCurrent()
+            microphone.utterance(12_000)
+            runCurrent()
+            assertEquals(2, engine.transcriptions)
+
+            // Cada tramo tiene nueve bloques de 100 ms. Con 22 hay 19,8 s en espera.
+            repeat(22) { microphone.utterance(12_000) }
+            runCurrent()
+            assertFalse(listening.isCompleted)
+            microphone.utterance(12_000)
+            runCurrent()
+
+            assertTrue(listening.isCompleted)
+            val failure = assertIs<SpeechEvent.Failure>(listening.await().last())
+            assertIs<CommandAudioOverflowException>(assertIs<SpeechError.Failed>(failure.error).cause)
+            assertEquals(2, engine.transcriptions)
+            assertTrue(microphone.closed)
+            assertFalse(microphone.lock.isLocked)
+        } finally {
+            listening.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun givenBlockedActivation_whenBufferedCommandAudioExceedsBudget_thenFailsAndReleasesMicrophone() = runTest {
+        // El segundo tramo ya está completo al reconocer la activación.
+        checkBufferedOverflow(TestMicrophone(), pendingLimit = 22, stillRecording = false)
+    }
+
+    @Test
+    fun givenBlockedActivation_whenClipInProgressExceedsBudgetAfterCompletion_thenFailsAndReleasesMicrophone() = runTest {
+        checkBufferedOverflow(TestMicrophone(), pendingLimit = 22, stillRecording = true)
+    }
+
+    @Test
+    fun givenShortPendingClips_whenQueueExceeds32Clips_thenFailsAndReleasesMicrophone() = runTest {
+        // Incluso 33 tramos de nueve bloques de 50 ms suman solo 14,85 s de PCM.
+        val microphone = TestMicrophone(blockBytes = PcmMicrophone.CHUNK_BYTES / 2)
+        checkBufferedOverflow(microphone, pendingLimit = 32, stillRecording = false)
+    }
+
+    private suspend fun TestScope.checkBufferedOverflow(
+        microphone: TestMicrophone,
+        pendingLimit: Int,
+        stillRecording: Boolean,
+    ) {
+        val releaseActivation = CompletableDeferred<Unit>()
+        val engine = TestEngine { samples ->
+            if (samples.max() >= 0.3f) awaitCancellation()
+            releaseActivation.await()
+            "Oye Luma"
+        }
+        val listening = startListening(engine, microphone)
+        try {
+            microphone.utterance(8_000)
+            runCurrent()
+            assertEquals(1, engine.transcriptions)
+
+            // El primero pasa a inferencia y el segundo queda pendiente al cambiar de fase.
+            microphone.utterance(12_000)
+            repeat(4) { microphone.feed(12_000) }
+            if (!stillRecording) repeat(5) { microphone.feed(1) }
+            runCurrent()
+            assertEquals(1, engine.transcriptions)
+            releaseActivation.complete(Unit)
+            runCurrent()
+            assertEquals(2, engine.transcriptions)
+
+            if (stillRecording) repeat(5) { microphone.feed(1) }
+            repeat(pendingLimit - 1) { microphone.utterance(12_000) }
+            runCurrent()
+            assertFalse(listening.isCompleted)
+            assertFalse(microphone.closed)
+
+            microphone.utterance(12_000)
+            runCurrent()
+            assertTrue(listening.isCompleted)
+            val failure = assertIs<SpeechEvent.Failure>(listening.await().last())
+            assertIs<CommandAudioOverflowException>(assertIs<SpeechError.Failed>(failure.error).cause)
+            assertEquals(2, engine.transcriptions)
+            assertTrue(microphone.closed)
+            assertFalse(microphone.lock.isLocked)
+        } finally {
+            listening.cancelAndJoin()
+        }
     }
 
     @Test
@@ -511,7 +608,7 @@ class WhisperWakeWordRecognizerTest {
     fun givenFailedClip_whenAnotherClipContainsActivation_thenKeepsListening() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { samples ->
-            if (samples.max() < 0.3f) throw WhisperException("ERROR: inferencia")
+            if (samples.max() < 0.3f) throw WhisperClipInferenceException("Falló la inferencia")
             "Oye Luma, abre la lista"
         }
         microphone.feed(1)
@@ -524,6 +621,22 @@ class WhisperWakeWordRecognizerTest {
         assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
         assertEquals(2, engine.transcriptions)
         assertEquals(1, engine.preparations)
+    }
+
+    @Test
+    fun givenFatalFailureWithNativePrefix_whenTranscribing_thenDoesNotRetry() = runTest {
+        val microphone = TestMicrophone()
+        val failure = WhisperException("ERROR: modelo no disponible")
+        val engine = TestEngine { throw failure }
+        microphone.feed(1)
+        microphone.utterance(8_000)
+        microphone.blocks.close()
+
+        val events = recognizer(engine, microphone).listen(phrase, "es").toList()
+
+        val error = assertIs<SpeechError.Failed>(assertIs<SpeechEvent.Failure>(events.last()).error)
+        assertEquals(failure.message, assertIs<WhisperException>(error.cause).message)
+        assertEquals(1, engine.transcriptions)
     }
 
     @Test
@@ -546,7 +659,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenConsecutiveClipFailures_whenThirdClipFails_thenEndsEvenDuringTheCommandWindow() = runTest {
         val microphone = TestMicrophone()
-        val failure = WhisperException("ERROR: inferencia")
+        val failure = WhisperClipInferenceException("Falló la inferencia")
         val writeFailure = WhisperWavWriteException(okio.IOException("No se pudo escribir"))
         val results = listOf(
             Result.failure(writeFailure),
@@ -569,7 +682,7 @@ class WhisperWakeWordRecognizerTest {
 
         assertTrue(listening.isCompleted)
         val error = assertIs<SpeechError.Failed>(assertIs<SpeechEvent.Failure>(listening.await().last()).error)
-        assertIs<WhisperException>(error.cause)
+        assertIs<WhisperClipInferenceException>(error.cause)
         assertEquals(failure.message, error.cause?.message)
         assertEquals(results.size, engine.transcriptions)
         assertTrue(microphone.closed)
@@ -650,7 +763,7 @@ class WhisperWakeWordRecognizerTest {
         }
     }
 
-    private class TestMicrophone : PcmMicrophone {
+    private class TestMicrophone(private val blockBytes: Int = PcmMicrophone.CHUNK_BYTES) : PcmMicrophone {
         override val lock = Mutex()
         val blocks = Channel<Int>(Channel.UNLIMITED)
         var opened = false
@@ -674,11 +787,11 @@ class WhisperWakeWordRecognizerTest {
                     val block = blocks.receiveCatching()
                     block.exceptionOrNull()?.let { throw it }
                     val value = block.getOrNull() ?: return -1
-                    for (index in buffer.indices step 2) {
+                    for (index in 0 until blockBytes step 2) {
                         buffer[index] = value.toByte()
                         buffer[index + 1] = (value shr 8).toByte()
                     }
-                    return buffer.size
+                    return blockBytes
                 }
 
                 override suspend fun close() {

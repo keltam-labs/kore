@@ -2,7 +2,8 @@ package com.keltam.kore.speech
 
 /**
  * Frase de activación de una app. [greetings] y [nameVariants] amplían el saludo y el nombre.
- * Las [wholePhrases] solo cuentan cuando son toda la transcripción.
+ * Las [wholePhrases] solo cuentan cuando son toda la transcripción. Si se añade una orden
+ * en otro tramo, el reconocedor puede usar [greeting] y [name] en el texto final.
  */
 public data class WakeWord(
     val greeting: String,
