@@ -17,31 +17,16 @@ import com.keltam.kore.navigation.NavCommand
 import com.keltam.kore.navigation.Navigator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Delay
-import kotlinx.coroutines.InternalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KClass
@@ -154,64 +139,16 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
     @KoreInternalApi
     public var navigationHandledByHost: Boolean = false
 
-    private data class DispatchEmissions(
-        val effects: List<UiEffect> = emptyList(),
-        val commands: List<NavCommand> = emptyList(),
-    )
-
-    private class NavigationCapture(
-        val owner: KoreViewModel<*, *, *>,
-        val emissions: MutableStateFlow<DispatchEmissions>,
-    ) : AbstractCoroutineContextElement(Key) {
-        companion object Key : CoroutineContext.Key<NavigationCapture>
-    }
-
-    // Se instala solo mientras se ejecuta un tramo de la corrutina en main. Otros intents pueden
-    // avanzar mientras este está suspendido sin que se mezclen sus emisiones.
-    private var dispatchCapture: MutableStateFlow<DispatchEmissions>? = null
-
-    private open inner class CapturingDispatcher(
-        private val main: CoroutineDispatcher,
-        private val capture: MutableStateFlow<DispatchEmissions>,
-    ) : CoroutineDispatcher() {
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            val wrapped = Runnable { withDispatchCapture(capture) { block.run() } }
-            if (main.isDispatchNeeded(context)) main.dispatch(context, wrapped) else wrapped.run()
-        }
-    }
-
-    private inline fun <T> withDispatchCapture(capture: MutableStateFlow<DispatchEmissions>?, block: () -> T): T {
-        val previous = dispatchCapture
-        dispatchCapture = capture
-        try {
-            return block()
-        } finally {
-            dispatchCapture = previous
-        }
-    }
-
-    // Delega los temporizadores para conservar el reloj virtual del dispatcher de test.
-    @OptIn(InternalCoroutinesApi::class)
-    private inner class CapturingDelayDispatcher(
-        main: CoroutineDispatcher,
-        delay: Delay,
-        capture: MutableStateFlow<DispatchEmissions>,
-    ) : CapturingDispatcher(main, capture), Delay by delay
+    private val dispatchCapture = DispatchCapture(this)
+    private val navigationQueue = NavigationQueue()
 
     override fun E.send(): Unit = emitEffect(this)
 
     override fun sendUiEffect(effect: E): Unit = emitEffect(effect)
 
     private fun emitEffect(effect: E) {
-        dispatchCapture?.update { it.copy(effects = it.effects + effect) }
+        dispatchCapture.record(effect)
         effectHandler.sendUiEffect(effect)
-    }
-
-    private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
-    private val navigationReady = Channel<Unit>(Channel.UNLIMITED, onUndeliveredElement = { signalNavigation() })
-
-    private fun signalNavigation() {
-        navigationReady.trySend(Unit).getOrThrow()
     }
 
     /**
@@ -219,14 +156,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * si se cancela, se repone el aviso y la orden sigue en la cabeza de la cola. Con un consumidor síncrono,
      * retirar la orden y aplicarla ocurren sin suspensión.
      */
-    public val navigationCommands: Flow<NavCommand> = navigationReady.receiveAsFlow().map {
-        val context = currentCoroutineContext()
-        if (!context.isActive) {
-            signalNavigation()
-            context.ensureActive()
-        }
-        navigationQueue.tryReceive().getOrThrow()
-    }
+    public val navigationCommands: Flow<NavCommand> = navigationQueue.commands
 
     private var driverStateEncoder: ((S) -> String)? = null
 
@@ -262,14 +192,13 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         returnsResult: Set<KClass<*>>,
         context: CoroutineContext,
     ): Navigator {
-        val actionCapture = context[NavigationCapture]?.takeIf { it.owner === this }?.emissions
+        val actionCapture = dispatchCapture.navigation(context)
         return Navigator(viewModel, action, navigatesTo.toSet(), returnsResult.toSet()) { command ->
             if (actionCapture != null) {
                 command.receipt = CompletableDeferred()
                 actionCapture.update { it.copy(commands = it.commands + command) }
             }
-            navigationQueue.trySend(command).getOrThrow()
-            signalNavigation()
+            navigationQueue.enqueue(command)
         }
     }
 
@@ -413,79 +342,14 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      * Las órdenes emitidas por el [Navigator] de la acción se atribuyen a ese despacho y se encolan como siempre.
      */
     @KoreInternalApi
-    @OptIn(InternalCoroutinesApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     public suspend fun dispatchAwaiting(
         type: String,
         json: String,
         timeout: Duration,
         beforeAction: suspend () -> Unit = {},
-    ): KoreDispatchResult = coroutineScope {
-        val capture = MutableStateFlow(DispatchEmissions())
-        fun snapshot(error: Throwable?): KoreDispatchResult {
-            val emissions = capture.value
-            return KoreDispatchResult(uiState, emissions.effects, emissions.commands, error)
-        }
-        if (timeout <= Duration.ZERO) return@coroutineScope snapshot(KoreDispatchTimeoutException(timeout, started = false))
-        val result = CompletableDeferred<KoreDispatchResult>(scope.coroutineContext[Job])
-        // La cola y el temporizador compiten por el turno. Solo quien lo toma puede iniciar el intento.
-        val claimed = MutableStateFlow(false)
-        val deadline = if (timeout == Duration.INFINITE) null else launch(start = CoroutineStart.UNDISPATCHED) {
-            delay(timeout)
-            val started = !claimed.compareAndSet(expect = false, update = true)
-            result.complete(snapshot(KoreDispatchTimeoutException(timeout, started)))
-        }
-        var received = false
-        try {
-            intentHandler.enqueueWork { handle ->
-                if (!claimed.compareAndSet(expect = false, update = true)) return@enqueueWork
-                val main = currentCoroutineContext()[ContinuationInterceptor] as CoroutineDispatcher
-                val dispatcher = if (main is Delay) CapturingDelayDispatcher(main, main, capture)
-                    else CapturingDispatcher(main, capture)
-                val actionContext = dispatcher + NavigationCapture(this@KoreViewModel, capture)
-                coroutineScope {
-                    val action = withDispatchCapture(capture) {
-                        async(actionContext, start = CoroutineStart.UNDISPATCHED) {
-                            val error = try {
-                                coroutineScope { handle(decodeIntent(type, json, beforeAction)) }
-                                null
-                            } catch (error: Throwable) {
-                                currentCoroutineContext().ensureActive()
-                                error
-                            }
-                            snapshot(error)
-                        }
-                    }
-                    val completed = try {
-                        action.await()
-                    } catch (error: CancellationException) {
-                        currentCoroutineContext().ensureActive()
-                        snapshot(error)
-                    }
-                    withDispatchCapture(null) {
-                        if (!result.complete(completed)) {
-                            completed.error?.takeUnless { it is BeforeActionFailure }?.let { throw it }
-                        }
-                    }
-                }
-            }
-            val completed = result.await()
-            received = true
-            val validation = completed.error as? BeforeActionFailure
-            if (validation == null) completed else completed.copy(error = validation.failure)
-        } finally {
-            deadline?.cancel()
-            claimed.compareAndSet(expect = false, update = true)
-            result.cancel()
-            // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
-            if (!received && result.isCompleted && !result.isCancelled) {
-                result.getCompleted().error
-                    ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
-                    ?.let(UncaughtIntentErrors::report)
-            }
-        }
+    ): KoreDispatchResult = AwaitingDispatch(scope, intentHandler, dispatchCapture) { uiState }.await(timeout) {
+        decodeIntent(type, json, beforeAction)
     }
-
-    private class BeforeActionFailure(val failure: Throwable) : RuntimeException(failure)
 
     @OptIn(KoreInternalApi::class)
     private suspend fun decodeIntent(type: String, json: String, beforeAction: suspend () -> Unit = {}): I {
