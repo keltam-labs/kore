@@ -15,10 +15,19 @@ const themeAnnotation = "com.keltam.kore.KoreTheme"
 // Solo admite anotaciones y modificadores entre @KoreTheme y la función.
 func themeFunction(code string) *regexp.Regexp {
 	names := []string{regexp.QuoteMeta(themeAnnotation)}
+	wildcard, shadowed := false, false
 	for _, imp := range kotlinImport.FindAllStringSubmatch(code, -1) {
-		if imp[1] == themeAnnotation {
+		switch {
+		case imp[1] == "com.keltam.kore.*":
+			wildcard = true
+		case imp[1] == themeAnnotation:
 			names = append(names, regexp.QuoteMeta(importedName(imp)))
+		case importedName(imp) == "KoreTheme":
+			shadowed = true
 		}
+	}
+	if wildcard && !shadowed {
+		names = append(names, "KoreTheme")
 	}
 	return regexp.MustCompile(`@(?:` + strings.Join(names, "|") + `)\b\s*(?:\(\s*\)\s*)?` +
 		`(?:@[\w.]+\s*(?:\((?:[^()]|\([^()]*\))*\)\s*)?|(?:public|inline|actual|expect|internal|private)\s+)*` +
@@ -67,6 +76,15 @@ func (g *generator) themeModule(file string) (string, error) {
 			return "", fmt.Errorf("%s/build.gradle.kts debe ser un archivo regular", dir)
 		}
 		id := projectPath(dir)
+		if id != ":core:design" {
+			ok, err := g.isDesignModule(dir, id)
+			if err != nil {
+				return "", err
+			}
+			if !ok {
+				return "", fmt.Errorf("@KoreTheme debe estar en un módulo design (%s). Muévelo a :core:design o declara kore { design() } en su módulo.", file)
+			}
+		}
 		entry := g.editable(settings, "include("+kotlinString(id)+")")
 		if entry == nil {
 			return "", g.err
@@ -77,6 +95,58 @@ func (g *generator) themeModule(file string) (string, error) {
 		return id, nil
 	}
 	return "", fmt.Errorf("no se encontró un módulo con build.gradle.kts para @KoreTheme en %s", file)
+}
+
+var koreBlock = regexp.MustCompile(`\bkore\s*\{`)
+var designCall = regexp.MustCompile(`(?:^|[\s;{}])design\s*\(\s*\)`)
+
+func (g *generator) isDesignModule(dir, id string) (bool, error) {
+	props, err := os.ReadFile(filepath.Join(g.root, "gradle.properties"))
+	if err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	var modules string
+	for line := range strings.SplitSeq(string(props), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		if ok && strings.TrimSpace(key) == "kore.designModules" {
+			modules = strings.TrimSpace(value)
+		}
+	}
+	for module := range strings.SplitSeq(modules, ",") {
+		if strings.TrimSpace(module) == id {
+			g.designModules = modules
+			return true, nil
+		}
+	}
+	build, err := os.ReadFile(filepath.Join(g.root, dir, "build.gradle.kts"))
+	if err != nil {
+		return false, err
+	}
+	code := kotlinCode(string(build))
+	for _, match := range koreBlock.FindAllStringIndex(code, -1) {
+		start := match[1]
+		if end := blockEnd(code, start); end >= 0 && designCall.MatchString(code[start:end]) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// start apunta justo después de la llave de apertura.
+func blockEnd(code string, start int) int {
+	depth := 1
+	for i, ch := range code[start:] {
+		switch ch {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return start + i
+			}
+		}
+	}
+	return -1
 }
 
 // Conserva el literal del proyecto sin confundir comentarios ni ejemplos con código.
@@ -112,21 +182,8 @@ func (g *generator) ensureThemeDependency(dir string) {
 		g.err = err
 		return
 	}
-	end := start
-	depth := 1
-	for i, ch := range code[start:] {
-		switch ch {
-		case '{':
-			depth++
-		case '}':
-			depth--
-		}
-		if depth == 0 {
-			end = start + i
-			break
-		}
-	}
-	if depth != 0 {
+	end := blockEnd(code, start)
+	if end < 0 {
 		g.err = fmt.Errorf("falta cerrar commonMain.dependencies en %s", file)
 		return
 	}

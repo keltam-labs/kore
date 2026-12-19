@@ -853,6 +853,18 @@ func TestInitMCPHostVersion(t *testing.T) {
 	}
 }
 
+func TestGraphInferenceInBuildPackage(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "feature", "perfil")
+	put(t, root, routes+"/src/commonMain/kotlin/demo/build/Perfil.kt", "package demo.build\nobject Perfil : KoreGraph()\n")
+	put(t, root, "features/perfil/ui/src/commonMain/kotlin/demo/build/Inicio.kt", `package demo.build
+@KoreScreen(Inicio::class, graph = Perfil::class)
+fun InicioScreen() {}`)
+	result := invoke(t, root, "new", "screen", "perfil", "Detalle")
+	checkScreenGraph(t, root, result, "demo.build.Perfil")
+}
+
 func TestFeatureGraphInference(t *testing.T) {
 	const main = "com.keltam.kore.navigation.Main"
 	const session = "com.ejemplo.notas.navigation.routes.Session"

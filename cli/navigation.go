@@ -202,8 +202,19 @@ func (g *generator) scanCommonMainKotlin(dir string, visit func(file, body strin
 		if err != nil {
 			return err
 		}
-		if file != root && entry.IsDir() && (entry.Name() == "build" || strings.HasPrefix(entry.Name(), ".")) {
-			return fs.SkipDir
+		if file != root && entry.IsDir() {
+			if strings.HasPrefix(entry.Name(), ".") {
+				return fs.SkipDir
+			}
+			if entry.Name() == "build" {
+				relative, err := filepath.Rel(g.root, file)
+				if err != nil {
+					return err
+				}
+				if !strings.Contains("/"+filepath.ToSlash(relative), "/src/") {
+					return fs.SkipDir
+				}
+			}
 		}
 		if !entry.Type().IsRegular() || filepath.Ext(file) != ".kt" {
 			return nil

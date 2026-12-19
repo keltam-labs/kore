@@ -62,18 +62,19 @@ func catalogKoreVersion(root string) (string, error) {
 
 type generator struct {
 	plan
-	cfg          config
-	next         []string
-	themeProject string
+	cfg           config
+	next          []string
+	themeProject  string
+	designModules string
 }
 
 type model struct {
 	config
-	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
-	IOSBundleID, Theme, Graph, Shell, Host, DeepLink, WebBasePath       string
-	LinkFields                                                          []linkField
-	RouteArgs                                                           []string
-	Web, MavenLocal, Example, Params, Result, ReceiveLinks              bool
+	Project, Feature, FeaturePackage, Name, Package, Layer, Description          string
+	IOSBundleID, Theme, DesignModules, Graph, Shell, Host, DeepLink, WebBasePath string
+	LinkFields                                                                   []linkField
+	RouteArgs                                                                    []string
+	Web, MavenLocal, Example, Params, Result, ReceiveLinks                       bool
 }
 
 func (g *generator) model(feature, layer, name string) model {
@@ -162,6 +163,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
 	m.Theme = g.projectTheme()
+	m.DesignModules = g.designModules
 	if g.err != nil {
 		return g, g.err
 	}

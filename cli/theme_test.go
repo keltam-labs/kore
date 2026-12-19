@@ -24,6 +24,8 @@ func TestProjectTheme(t *testing.T) {
 	for _, tc := range []struct{ name, source, themeImport, call string }{
 		{"material", themeImportLine + "// @KoreTheme fun Falso()\nval s = \"@KoreTheme fun Otro()\"", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
 		{"sin import", "@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
+		{"comodín", "import com.keltam.kore.*\n@KoreTheme fun Marca() {}", "demo.design.Marca", "Marca"},
+		{"comodín oculto", "import otro.KoreTheme\nimport com.keltam.kore.*\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
 		{"homónima", "import otro.KoreTheme\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
 		{"alias", "import com.keltam.kore.KoreTheme as Tema\r\n@Composable @Tema fun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
 		{"tema", themeImportLine + "@KoreTheme\n@Composable\npublic fun DemoTheme(content: @Composable () -> Unit) {}", "demo.design.DemoTheme", "DemoTheme"},
@@ -91,8 +93,8 @@ func TestThemeSourceSets(t *testing.T) {
 func TestDuplicateThemesLeaveProjectUnchanged(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	writeThemeSource(t, root, "a/src/commonMain/kotlin/A.kt", "@com.keltam.kore.KoreTheme @Composable fun A() {}")
-	writeThemeSource(t, root, "b/src/commonMain/kotlin/B.kt", "import com.keltam.kore.KoreTheme as Tema\n@Composable @Tema fun B() {}")
+	writeThemeSource(t, root, "a/src/commonMain/kotlin/A.kt", themeImportLine+"@KoreTheme @Composable fun A() {}")
+	writeThemeSource(t, root, "b/src/commonMain/kotlin/B.kt", "import com.keltam.kore.*\n@Composable @KoreTheme fun B() {}")
 	before := snapshot(t, root, pathsIn(t, root))
 	for _, args := range [][]string{
 		{"new", "screen", "notes", "Detalle"},
@@ -163,10 +165,57 @@ func TestThemeMissingFromSettings(t *testing.T) {
 	}
 }
 
+func TestThemeOutsideDesignLeavesProjectUnchanged(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const file = "apps/main/src/commonMain/kotlin/Tema.kt"
+	writeThemeSource(t, root, file, themeImportLine+"@KoreTheme @Composable fun Marca() {}")
+	const build = "apps/main/build.gradle.kts"
+	put(t, root, build, string(read(t, root, build))+`
+kore { /* design() */ }
+other { design() }
+val example = "kore { design() }"
+`)
+	put(t, root, "gradle.properties", "# kore.designModules=:apps:main\nkore.designModules=:apps:main2\n")
+	before := snapshot(t, root, pathsIn(t, root))
+	for _, args := range [][]string{
+		{"new", "screen", "notes", "Detalle"},
+		{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--force"},
+	} {
+		failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } en su módulo.", args...)
+		if snapshot(t, root, pathsIn(t, root)) != before {
+			t.Fatalf("%v modifica el proyecto", args)
+		}
+	}
+}
+
+func TestCustomDesignModule(t *testing.T) {
+	for _, tc := range []struct{ name, script, properties string }{
+		{"bloque", "kore {\n    design()\n}", ""},
+		{"propiedad", "", "kore.designModules = :otro, :marca:tema, :tercero\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			writeThemeSource(t, root, "marca/tema/src/commonMain/kotlin/Tema.kt", themeImportLine+"@KoreTheme @Composable fun Marca() {}")
+			put(t, root, settings, `include(":marca:tema")`)
+			put(t, root, "marca/tema/build.gradle.kts", tc.script)
+			put(t, root, "gradle.properties", tc.properties)
+			initForTest(t, root, "--force")
+			invoke(t, root, "new", "screen", "notes", "Detalle")
+			for _, file := range []string{"apps/main/build.gradle.kts", notesBuild} {
+				if !strings.Contains(string(read(t, root, file)), `implementation(project(":marca:tema"))`) {
+					t.Fatalf("falta la dependencia al tema en %s", file)
+				}
+			}
+		})
+	}
+}
+
 func TestScreenThemeInSameModule(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	writeThemeSource(t, root, "features/notes/ui/src/commonMain/kotlin/Tema.kt", themeImportLine+"@KoreTheme @Composable fun Marca() {}")
+	put(t, root, notesBuild, string(read(t, root, notesBuild))+"\nkore { design() }\n")
 	before := string(read(t, root, notesBuild))
 	invoke(t, root, "new", "screen", "notes", "Detalle")
 	if string(read(t, root, notesBuild)) != before {

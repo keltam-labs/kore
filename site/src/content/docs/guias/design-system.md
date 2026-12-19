@@ -18,7 +18,9 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   Declara un composable `<Prefijo>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
   `.colors`, `.typography`, `.shapes` e `.isDark`. El composable traduce los roles a
   `ColorScheme`, `Typography` y `Shapes` de Material para que sus componentes hereden la marca.
-  Marca el composable con `@KoreTheme` de `com.keltam.kore`. Es una función pública de nivel superior,
+  Marca el composable con `@KoreTheme` de `com.keltam.kore`. La CLI exige que el tema esté en un
+  módulo `design` para evitar dependencias circulares entre la app y las pantallas.
+  Es una función pública de nivel superior,
   sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
   y los demás tienen valor por defecto. La CLI aplica el tema en la raíz de la app y en las previews
   que genera. Si el tema vive en otro módulo, la CLI agrega la dependencia a ese módulo en
