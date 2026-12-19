@@ -3,11 +3,13 @@ package kore
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 )
 
 func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRendering(t *testing.T) {
@@ -46,7 +48,7 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 	for _, module := range doc.Modules {
 		if len(module.Screens) > 0 {
 			module.Screens[0].InputSchema = json.RawMessage("{")
-			p.indexFile = projectFile{}
+			p.indexCache = nil
 			entries, err = p.index(t.Context(), false)
 			if err != nil {
 				t.Fatal(err)
@@ -108,12 +110,12 @@ func TestGivenSlowIndex_whenAnotherRefreshFinishes_thenKeepsNewerEntries(t *test
 		t.Fatal(err)
 	}
 	var p mcpProject
-	_, err = p.cachedIndex(file, nil, true, func() ([]docsEntry, error) {
+	_, err = p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
 		if !p.mu.TryLock() {
 			t.Fatal("el cálculo del índice retiene el mutex")
 		}
 		p.mu.Unlock()
-		_, err := p.cachedIndex(file, nil, true, func() ([]docsEntry, error) {
+		_, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
 			return []docsEntry{{ID: "nuevo"}}, nil
 		})
 		return []docsEntry{{ID: "anterior"}}, err
@@ -121,8 +123,8 @@ func TestGivenSlowIndex_whenAnotherRefreshFinishes_thenKeepsNewerEntries(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.indexEntries) != 1 || p.indexEntries[0].ID != "nuevo" {
-		t.Fatalf("índice obsoleto: %v", p.indexEntries)
+	if p.indexCache == nil || len(p.indexCache.entries) != 1 || p.indexCache.entries[0].ID != "nuevo" {
+		t.Fatalf("índice obsoleto: %v", p.indexCache)
 	}
 }
 
@@ -133,7 +135,7 @@ func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *te
 	}
 	load := &specLoad{file: file}
 	p := mcpProject{current: load}
-	_, err = p.cachedIndex(file, load, false, func() ([]docsEntry, error) {
+	_, err = p.cachedIndex(t.Context(), file, load, false, func() ([]docsEntry, error) {
 		if !p.mu.TryLock() {
 			t.Fatal("el cálculo del índice retiene el mutex")
 		}
@@ -144,7 +146,89 @@ func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.indexFile == file {
+	if p.indexCache != nil {
 		t.Fatal("se publicó el índice de un spec sustituido")
 	}
+}
+
+func TestProjectIndexColdCache(t *testing.T) {
+	for _, source := range []string{"jsonl", "spec"} {
+		t.Run(source, func(t *testing.T) {
+			file, err := statProjectFile("testdata/docs/spec.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var p mcpProject
+			if source == "spec" {
+				p.current = &specLoad{file: file}
+			}
+			synctest.Test(t, func(t *testing.T) {
+				release := make(chan struct{})
+				calls := 0
+				query := func() {
+					entries, err := p.cachedIndex(t.Context(), file, p.current, false, func() ([]docsEntry, error) {
+						calls++
+						<-release
+						return []docsEntry{{ID: "compartido"}}, nil
+					})
+					if err != nil || len(entries) != 1 || entries[0].ID != "compartido" {
+						t.Errorf("índice: %v, error: %v", entries, err)
+					}
+				}
+				for range 8 {
+					go query()
+					synctest.Wait()
+				}
+				close(release)
+				synctest.Wait()
+				query()
+				if calls != 1 {
+					t.Fatalf("se construyó el índice %d veces", calls)
+				}
+			})
+		})
+	}
+}
+
+func TestProjectIndexCanceledWaiter(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		var p mcpProject
+		release := make(chan struct{})
+		build := func() ([]docsEntry, error) {
+			<-release
+			return []docsEntry{{ID: "compartido"}}, nil
+		}
+		query := func() {
+			entries, err := p.cachedIndex(t.Context(), file, nil, false, build)
+			if err != nil || len(entries) != 1 || entries[0].ID != "compartido" {
+				t.Errorf("índice: %v, error: %v", entries, err)
+			}
+		}
+		go query()
+		synctest.Wait()
+		go query()
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			_, err := p.cachedIndex(ctx, file, nil, false, build)
+			done <- err
+		}()
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-done:
+			if err != context.Canceled {
+				t.Errorf("error al cancelar la espera: %v", err)
+			}
+		default:
+			t.Error("la espera siguió bloqueada tras cancelar el contexto")
+		}
+		close(release)
+		synctest.Wait()
+	})
 }

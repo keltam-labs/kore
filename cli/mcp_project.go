@@ -25,13 +25,19 @@ type specLoad struct {
 	err  error
 }
 
+type indexLoad struct {
+	file    projectFile
+	spec    *specLoad
+	done    chan struct{}
+	entries []docsEntry
+	err     error
+}
+
 type mcpProject struct {
 	root, build, task string
 	mu                sync.Mutex
 	loading, current  *specLoad
-	indexFile         projectFile
-	indexEntries      []docsEntry
-	indexVersion      uint64
+	indexCache        *indexLoad
 }
 
 func (p *mcpProject) diskSpec(ctx context.Context, refresh bool) (*specLoad, error) {
@@ -51,8 +57,8 @@ func (p *mcpProject) diskSpec(ctx context.Context, refresh bool) (*specLoad, err
 	}
 	load := &specLoad{done: make(chan struct{})}
 	p.loading = load
-	if p.current != nil && p.indexFile == p.current.file {
-		p.indexFile = projectFile{}
+	if p.indexCache != nil && p.indexCache.spec != nil {
+		p.indexCache = nil
 	}
 	p.current = nil
 	p.mu.Unlock()
@@ -80,7 +86,8 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 		if err != nil {
 			return nil, err
 		}
-		return p.cachedIndex(load.file, load, refresh, func() ([]docsEntry, error) {
+		// diskSpec ya asignó una nueva generación si hubo refresco.
+		return p.cachedIndex(ctx, load.file, load, false, func() ([]docsEntry, error) {
 			entries, err := buildDocsIndex(load.spec.doc, nil)
 			if err != nil {
 				return nil, err
@@ -96,7 +103,7 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 	if err != nil {
 		return nil, err
 	}
-	return p.cachedIndex(file, nil, refresh, func() ([]docsEntry, error) {
+	return p.cachedIndex(ctx, file, nil, refresh, func() ([]docsEntry, error) {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -105,29 +112,36 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 	})
 }
 
-func (p *mcpProject) cachedIndex(file projectFile, load *specLoad, refresh bool, build func() ([]docsEntry, error)) ([]docsEntry, error) {
+func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *specLoad, refresh bool, build func() ([]docsEntry, error)) ([]docsEntry, error) {
 	p.mu.Lock()
-	if !refresh && file == p.indexFile && (load == nil || load == p.current) {
-		entries := p.indexEntries
+	if pending := p.indexCache; !refresh && pending != nil && pending.file == file && pending.spec == load {
 		p.mu.Unlock()
-		return entries, nil
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-pending.done:
+			return pending.entries, pending.err
+		}
 	}
-	p.indexVersion++
-	version := p.indexVersion
+
+	// La misma carga representa la construcción en curso y, al cerrar done, su resultado.
+	index := &indexLoad{file: file, spec: load, done: make(chan struct{})}
+	if load == nil || load == p.current {
+		p.indexCache = index
+	}
 	p.mu.Unlock()
 
-	entries, err := build()
-	if err != nil || !file.current() {
-		return entries, err
-	}
+	index.entries, index.err = build()
+	valid := index.err == nil && file.current()
 
-	// Una carga más reciente puede haber sustituido el índice o el spec mientras se construía.
 	p.mu.Lock()
-	if version == p.indexVersion && (load == nil || load == p.current) {
-		p.indexFile, p.indexEntries = file, entries
+	// Un refresco o un cambio de fuente puede haber instalado otra carga.
+	if p.indexCache == index && (!valid || (load != nil && load != p.current)) {
+		p.indexCache = nil
 	}
+	close(index.done)
 	p.mu.Unlock()
-	return entries, nil
+	return index.entries, index.err
 }
 
 func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile, *projectSpec, error) {
