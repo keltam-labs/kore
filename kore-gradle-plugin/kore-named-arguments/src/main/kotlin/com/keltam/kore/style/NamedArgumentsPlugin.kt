@@ -19,10 +19,18 @@ import java.io.File
 private const val ID = "com.keltam.kore.named-arguments"
 private val output = CompilerConfigurationKey.create<String>("fixOutput")
 
+private val buildDirectory = CompilerConfigurationKey.create<String>("buildDirectory")
+
 class NamedArgumentsCommandLineProcessor : CommandLineProcessor {
     override val pluginId = ID
 
     override val pluginOptions = listOf(
+        CliOption(
+            "buildDirectory",
+            "<ruta>",
+            "Directorio de fuentes generadas del módulo",
+            required = false,
+        ),
         CliOption(
             "fixOutput",
             "<ruta>",
@@ -36,8 +44,13 @@ class NamedArgumentsCommandLineProcessor : CommandLineProcessor {
         value: String,
         configuration: CompilerConfiguration,
     ) {
-        require(option.optionName == "fixOutput" && value.isNotBlank())
-        configuration.put(output, value)
+        require(value.isNotBlank())
+        val key = when (option.optionName) {
+            "fixOutput" -> output
+            "buildDirectory" -> buildDirectory
+            else -> error("Opción de E3 desconocida: ${option.optionName}")
+        }
+        configuration.put(key, value)
     }
 }
 
@@ -51,19 +64,20 @@ class NamedArgumentsCompilerPluginRegistrar : CompilerPluginRegistrar() {
         if (fixes != null) {
             registerDisposable { fixes.flush() }
         }
-        FirExtensionRegistrarAdapter.registerExtension(Registrar(fixes))
+        FirExtensionRegistrarAdapter.registerExtension(Registrar(fixes, configuration[buildDirectory]?.let(::File)))
     }
 }
 
 private class Registrar(
     private val fixes: Fixes?,
+    private val generated: File?,
 ) : FirExtensionRegistrar() {
     override fun ExtensionRegistrarContext.configurePlugin() {
         registerDiagnosticContainers(E3)
         val createCheckers = { session: FirSession ->
             object : FirAdditionalCheckersExtension(session) {
                 override val expressionCheckers = object : ExpressionCheckers() {
-                    override val callCheckers = setOf(NamedArgumentsChecker(fixes))
+                    override val callCheckers = setOf(NamedArgumentsChecker(fixes, generated))
                 }
             }
         }

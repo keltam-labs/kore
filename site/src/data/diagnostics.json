@@ -1,6 +1,20 @@
 {
 	"diagnostics": [
 		{
+			"message": "[Kore] E3: nombra el argumento: `<nombre> = …`",
+			"correction": "Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`.",
+			"group": "Estilo de Kotlin",
+			"severity": "error",
+			"anchor": "kore-d6f98a595e27"
+		},
+		{
+			"message": "[Kore] E3 requiere Kotlin 2.5.x. Versión actual: <versión>. Para desactivar E3 usa kore { namedArguments = false }.",
+			"correction": "Usa Kotlin 2.5.x o desactiva E3 en el módulo con `kore { namedArguments = false }`.",
+			"group": "Estilo de Kotlin",
+			"severity": "error",
+			"anchor": "kore-b0c64d34facb"
+		},
+		{
 			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
 			"correction": "Declarar la entrada en la app.",
 			"group": "Opciones y descubrimiento",

@@ -33,6 +33,12 @@ class KorePlugin : Plugin<Project> {
         }
         val kore = project.extensions.create("kore", KoreExtension::class.java)
         val plugins = project.pluginManager
+        listOf(KOTLIN_JVM, KOTLIN_MULTIPLATFORM, ANDROID_APP).forEach { id ->
+            plugins.withPlugin(id) {
+                plugins.apply(NamedArgumentsPlugin::class.java)
+                project.configureKoreFormatting(versions)
+            }
+        }
         val androidClasspaths = mutableSetOf<String>()
         AndroidModuleClasspaths.register(project, androidClasspaths)
 
@@ -323,7 +329,7 @@ class KorePlugin : Plugin<Project> {
         val test: String,
     )
 
-    private companion object {
+    internal companion object {
         const val MINIMUM_GRADLE = "9.6.0"
         const val ANDROID_APP = "com.android.application"
         const val KSP = "com.google.devtools.ksp"

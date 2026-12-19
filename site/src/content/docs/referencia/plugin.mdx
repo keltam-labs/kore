@@ -19,7 +19,8 @@ kore {
 | Opción | Efecto | Argumento KSP |
 |---|---|---|
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` y `kore.start=false` en apps. |
-| `androidHost("…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
+| `androidHost(sharedPackage = "…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
+| `namedArguments = false` | Desactiva E3 en este módulo. Por defecto está activo y requiere Kotlin 2.5.x. | Ninguno. |
 | `design()` | Declara un módulo del [design system](/kore/guias/design-system/). | `kore.layer=design`. |
 | `designCheck` | Elige `Strict` (predeterminado), `Warn` u `Off` para las reglas del tema. | `kore.designCheck`. |
 | `compose()` | Agrega `kore-compose` a `implementation` en JVM o a `commonMainImplementation` en multiplataforma. Configura Compose por separado. | Ninguno. |
@@ -30,6 +31,43 @@ kore {
 | Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
 La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+
+## Argumentos nombrados y formato
+
+E3 comprueba al compilar que cada argumento lleve el nombre de su parámetro, incluso si hay uno solo.
+Por ejemplo, escribe `Text(text = "Notas")`. Quedan fuera las lambdas finales sin paréntesis, los parámetros
+`vararg` y las llamadas que Kotlin no permite nombrar, como las de Java. En código común también se omiten
+las declaraciones `expect` y `actual` cuyos nombres pueden variar entre plataformas.
+
+Kore agrega `com.keltam.kore:kore-named-arguments` al compilador de cada target y de sus tests.
+Si la versión de Kotlin está fuera de 2.5.x, la configuración falla. Para continuar sin E3 o migrar
+por etapas, agrega este bloque a cada módulo pendiente.
+
+```kotlin
+kore {
+    namedArguments = false
+}
+```
+
+Para migrar con Kotlin 2.5.x, ejecuta la tarea por su nombre completo. Funciona también con E3 desactivado.
+En este ejemplo el módulo se llama `:app`. Omite el prefijo para migrar todos los módulos de Kore.
+
+```sh
+./gradlew :app:koreNameArguments
+./gradlew :app:spotlessApply
+```
+
+La primera tarea compila los targets disponibles y sus tests. Reúne los informes antes de editar las fuentes
+de los módulos seleccionados. Aplica una sola vez cada inserción en fuentes compartidas y omite los directorios
+de compilación. Si dos módulos o targets discrepan, revisa el archivo y el offset del error. La segunda tarea da formato.
+Revisa los cambios, quita `namedArguments = false` y ejecuta `./gradlew build`.
+
+Si Spotless ya está aplicado en el módulo o en la raíz, Kore respeta esa configuración. Usa las tareas de
+tu formateador. En los demás casos, Kore configura Spotless para `src/**/*.kt` con ktlint y
+`com.keltam.kore:kore-ktlint-rules`. El plugin incluye el estilo Kotlin de Kore. Si el módulo o la raíz tienen
+un `.editorconfig`, se usa el del módulo primero y el de la raíz en su ausencia.
+Ejecuta `spotlessCheck` para verificar el formato sin modificar archivos.
+Ambas herramientas usan la versión del plugin y se resuelven desde los repositorios de dependencias.
 
 ## Capas y comprobación de módulos
 
@@ -43,8 +81,8 @@ import com.keltam.kore.gradle.KoreLayer
 import com.keltam.kore.gradle.KoreModuleCheck
 
 kore {
-    layer(KoreLayer.Ui)
-    feature("notes")
+    layer(layer = KoreLayer.Ui)
+    feature(name = "notes")
     moduleCheck = KoreModuleCheck.Warn
 }
 ```
@@ -69,7 +107,7 @@ por defecto), `Warn` (avisa) y `Off` (omite la validación). Puedes ejecutar la 
 Consulta el [grafo permitido](/kore/guias/organizacion/#dependencias-de-proyecto).
 El plugin pasa `kore.layer` con la capa inferida o declarada y `kore.design=true` cuando
 detecta un módulo `Design`. Usa la ruta convencional `:core:design` o declara
-`kore { design() }` o `kore { layer(KoreLayer.Design) }` en el proyecto de tu tema. Si la configuración bajo demanda puede
+`kore { design() }` en el proyecto de tu tema. Si la configuración bajo demanda puede
 omitir el proyecto con ruta propia, registra su ruta en `kore.designModules` en el
 `gradle.properties` de la raíz. Esa propiedad también declara la capa para el proyecto listado,
 con precedencia para la capa explícita de su script.

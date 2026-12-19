@@ -35,7 +35,7 @@ En iOS no hay puente: las herramientas de proyecto funcionan igual y la app se p
 plataforma. En Android el plugin lo incorpora a las
 variantes depurables y les añade un manifiesto de desarrollo con permiso de Internet y tráfico
 WebSocket local sin TLS. En una app Kotlin Multiplatform con launcher Android separado, aplica el
-plugin de Kore al launcher y declara `kore { androidHost("com.ejemplo.app") }` con el paquete de
+plugin de Kore al launcher y declara `kore { androidHost(sharedPackage = "com.ejemplo.app") }` con el paquete de
 la app compartida. Llama al `startKore` generado en el `namespace` del launcher. Los proyectos
 nuevos generados por `kore init` ya traen ese enlace.
 

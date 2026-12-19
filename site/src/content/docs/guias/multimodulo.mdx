@@ -44,7 +44,7 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
    internal fun engine(): HttpClientEngine = CIO.create {}
 
    @Single
-   internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { expectSuccess = true }
+   internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine = engine) { expectSuccess = true }
    ```
 
 4. En la app, llama a `startKore()` para cargar los módulos generados.
@@ -58,7 +58,7 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
 adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
-arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+arranque falla con `allowOverride(override = false)`. Para reemplazar una definición de Kore, llama a
 `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ## Cómo se propagan los módulos

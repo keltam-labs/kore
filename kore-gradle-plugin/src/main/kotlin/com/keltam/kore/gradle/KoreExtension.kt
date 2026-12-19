@@ -9,6 +9,9 @@ abstract class KoreExtension
     constructor(
         private val providers: ProviderFactory,
     ) {
+        /** Comprueba E3 en todas las compilaciones de este módulo. */
+        var namedArguments: Boolean = true
+
         abstract val packageName: Property<String>
 
         internal var hostPackage: String? = null

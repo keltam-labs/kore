@@ -116,6 +116,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             val fixture = androidFixture(
                 """
                 plugins {
+                    id("org.jetbrains.kotlin.jvm") version "$kotlinVersion" apply false
                     id("com.android.application") version "$agpVersion"
                     id("com.keltam.kore") version "$koreVersion"
                 }

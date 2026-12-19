@@ -17,7 +17,7 @@ tienen claves distintas. Aplica las anotaciones de cola en la implementación:
   el procesador emite un error.
 - `@QueueKey` añade a la clave el valor del parámetro. Por ejemplo, dos llamadas para la misma
   nota esperan su turno mientras las de notas distintas pueden avanzar en paralelo.
-- `@SharedQueue(Marker::class)` comparte la base de la clave entre funciones que usan ese marcador,
+- `@SharedQueue(marker = Marker::class)` comparte la base de la clave entre funciones que usan ese marcador,
   incluso en repositorios distintos. En una compilación, deben declarar la misma cantidad y
   tipos de parámetros `@QueueKey` en el mismo orden, o prescindir de ellos todas.
 
@@ -27,15 +27,25 @@ tienen claves distintas. Aplica las anotaciones de cola en la implementación:
 private object NoteWrites
 
 @Repository
-class NotesRepositoryImpl(private val local: NotesLocalDS) : NotesRepository {
+class NotesRepositoryImpl(
+    private val local: NotesLocalDS,
+) : NotesRepository {
     @Concurrent
     override suspend fun notes(): List<Note> = local.notes()
 
-    @SharedQueue(NoteWrites::class)
-    override suspend fun save(@QueueKey id: String, text: String) = local.save(id, text)
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun save(
+        @QueueKey id: String,
+        text: String,
+    ) = local.save(
+        id = id,
+        text = text,
+    )
 
-    @SharedQueue(NoteWrites::class)
-    override suspend fun delete(@QueueKey id: String) = local.delete(id)
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun delete(
+        @QueueKey id: String,
+    ) = local.delete(id = id)
 }
 ```
 
@@ -51,7 +61,10 @@ las funciones pasan directo, la fábrica crea la implementación directamente.
 
 ```kotlin
 factory<NotesRepository> {
-    NotesRepositoryQueued(NotesRepositoryImpl(local = get()), get())
+    NotesRepositoryQueued(
+        impl_ = NotesRepositoryImpl(local = get()),
+        queues = get(),
+    )
 }
 ```
 

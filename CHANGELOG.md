@@ -7,6 +7,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- El plugin de Gradle activa E3 por defecto en producción y tests. Con Kotlin 2.5.x, ejecuta
+  `koreNameArguments` y luego `spotlessApply` para migrar. Para otra versión menor de Kotlin o para
+  migrar por partes, usa `kore { namedArguments = false }` en cada módulo pendiente.
+- Se publican `com.keltam.kore:kore-named-arguments` y `com.keltam.kore:kore-ktlint-rules`
+  con la versión de Kore. El plugin configura Spotless si el proyecto todavía no lo aplica.
+
 - `@KoreTheme` marca el tema del design system que la CLI aplica en las previews de las pantallas
   nuevas con `kore new screen`. KSP valida su firma y admite uno por módulo. `kore init` siempre
   genera la raíz de la app con `MaterialTheme`. Para usar tu tema, cámbialo a mano en `App.kt`.

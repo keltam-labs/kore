@@ -22,6 +22,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         val fixture = androidFixture(
             """
             plugins {
+                id("org.jetbrains.kotlin.jvm") version "$kotlinVersion" apply false
                 id("com.android.application") version "$agpVersion"
                 id("com.google.devtools.ksp") version "$kspVersion"
                 id("com.keltam.kore") version "$koreVersion"

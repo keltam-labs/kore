@@ -18,7 +18,6 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("com.android.kotlin.multiplatform.library")
         pluginManager.apply("kore.publish")
-        pluginManager.apply("kore.named-arguments")
 
         val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
         configureKmpTargets(

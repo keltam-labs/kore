@@ -16,11 +16,18 @@ suspend fun load() {
     setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
     try {
         val loaded = repository.notes()
-        setUiState { copy(notes = successResource(loaded)) }
+        setUiState { copy(notes = successResource(data = loaded)) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
-        setUiState { copy(notes = errorResource(error = "No se pudieron cargar las notas", cause = error)) }
+        setUiState {
+            copy(
+                notes = errorResource(
+                    error = "No se pudieron cargar las notas",
+                    cause = error,
+                ),
+            )
+        }
     } finally {
         isLoading = false
     }
@@ -43,12 +50,14 @@ error, muestra el mensaje y ofrece el reintento dentro de `Stateful`.
 ```kotlin
 val state by uiState()
 val loading by isLoading()
-if (loading) LinearProgressIndicator()
+if (loading) {
+    LinearProgressIndicator()
+}
 
 val failure = state.notes as? ResourceState.Error
 if (failure != null) {
-    Text(failure.error)
-    Button(onClick = { execUiIntent(NotesUiIntent.Reload) }) { Text("Reintentar") }
+    Text(text = failure.error)
+    Button(onClick = { execUiIntent(intent = NotesUiIntent.Reload) }) { Text(text = "Reintentar") }
 }
 ```
 

@@ -42,6 +42,7 @@ internal object E3 : KtDiagnosticsContainer() {
 
 internal class NamedArgumentsChecker(
     private val fixes: Fixes?,
+    private val generated: File?,
 ) : FirExpressionChecker<FirCall>(MppCheckerKind.Common) {
     context(context: CheckerContext, reporter: DiagnosticReporter)
     override fun check(expression: FirCall) {
@@ -68,7 +69,7 @@ internal class NamedArgumentsChecker(
         if (fixes != null && E3.KORE_POSITIONAL_ARGUMENT.name in context.suppressedDiagnostics) {
             return
         }
-        if (path.isBuildOutput()) {
+        if (path.isBuildOutput() || (generated != null && File(path).startsWith(generated))) {
             return
         }
         for ((argument, parameter) in expression.resolvedArgumentMapping ?: return) {

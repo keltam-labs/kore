@@ -1,7 +1,15 @@
-plugins { alias(libs.plugins.kotlin.jvm) }
+plugins {
+    kotlin("jvm")
+    id("kore.publish")
+}
 
-group = "com.keltam.kore.buildlogic"
-version = "local"
+description = "Kore: reglas de formato para ktlint"
+
+kotlin { jvmToolchain(17) }
+java { withSourcesJar() }
+publishing {
+    publications.create<MavenPublication>("maven") { from(components["java"]) }
+}
 
 dependencies {
     // El classloader del formateador aporta las API, las reglas estándar y el compilador embebido.

@@ -14,7 +14,7 @@ export function diagnosticMatcher(template) {
 	const exact = new RegExp(`^${pattern}$`, 'u');
 
 	return (query) => {
-		const input = normalize(query).trim().replace(/ no se pudo determinar la identidad con certeza\.$/u, '');
+		const input = normalize(query.replaceAll('`', '')).trim().replace(/ no se pudo determinar la identidad con certeza\.$/u, '');
 		if (input.split(' ').every((term) => normalized.includes(term))) return true;
 
 		// KSP puede anteponer la ruta y las coordenadas al copiar una línea del build.

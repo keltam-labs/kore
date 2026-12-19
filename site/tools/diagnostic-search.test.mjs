@@ -82,3 +82,12 @@ test('conserva la búsqueda parcial sin distinguir mayúsculas ni tildes', () =>
 	assert.ok(find('  PARAMETROS   clase ').some(({ message }) => message.includes('la clase de parámetros')));
 	assert.deepEqual(find('mensaje inexistente'), []);
 });
+
+test('encuentra los errores de E3 del compilador y del plugin de Gradle', () => {
+	for (const message of [
+		'e: file:///src/Example.kt:3:4 [Kore] E3: nombra el argumento: `value = …`',
+		'[Kore] E3 requiere Kotlin 2.5.x. Versión actual: 2.4.21. Para desactivar E3 usa kore { namedArguments = false }.',
+	]) {
+		assert.deepEqual(find(message).map(({ group }) => group), ['Estilo de Kotlin']);
+	}
+});

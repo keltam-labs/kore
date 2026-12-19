@@ -101,6 +101,7 @@ plugins {
     id("com.keltam.kore") version "$version"
 }
 kotlin { jvmToolchain(17) }
+kore { namedArguments = false }
 GRADLE
     if "$multiplatform"; then
         namespace="com.ejemplo.notas.${module##*/}"

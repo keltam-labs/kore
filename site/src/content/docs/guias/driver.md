@@ -29,10 +29,17 @@ En los demás casos, `stateAvailable` es `false` y `stateShape` describe el esta
 
 ```kotlin
 val driver = koin.get<KoreDriver>()
-val main = driver.screens().getValue("screens").jsonArray.map { it.jsonObject }
+val main = driver
+    .screens()
+    .getValue(key = "screens")
+    .jsonArray
+    .map { it.jsonObject }
     .first { it["host"]?.jsonPrimitive?.content == MainHost.serialName }
-val result = driver.dispatch("update-draft", """{"text":"Comprar pan"}""",
-    screen = main.getValue("screen").jsonPrimitive.content)
+val result = driver.dispatch(
+    type = "update-draft",
+    json = """{"text":"Comprar pan"}""",
+    screen = main.getValue(key = "screen").jsonPrimitive.content,
+)
 ```
 
 `dispatch` usa el host principal por defecto. Devuelve el estado posterior, los efectos Kotlin y el desenlace de
@@ -48,7 +55,7 @@ El plazo incluye la espera en la cola de intents y en el router.
 - Una orden de navegación cuyo desenlace aún se desconoce aparece como `timed_out`. Conserva su turno
   en el router. En JSON solo lleva el campo `status`.
 
-`navigate(type, json)` y `back(host)` pasan por los guards. En Kotlin, su resultado contiene el desenlace en `outcome` cuando el destino
+`navigate` y `back` pasan por los guards. En Kotlin, su resultado contiene el desenlace en `outcome` cuando el destino
 es visible. `history()` entrega un flujo con las navegaciones visibles y `spec()` devuelve el contrato
 estático de la app.
 
@@ -82,9 +89,11 @@ registro la política permite todas las operaciones que exponen las anotaciones.
 
 ```kotlin
 startKore {
-    modules(module {
-        single<KoreDriverPolicy> { KoreDriverPolicy { it !is KoreOperation.Navigate } }
-    })
+    modules(
+        modules = module {
+            single<KoreDriverPolicy> { KoreDriverPolicy { it !is KoreOperation.Navigate } }
+        },
+    )
 }
 ```
 

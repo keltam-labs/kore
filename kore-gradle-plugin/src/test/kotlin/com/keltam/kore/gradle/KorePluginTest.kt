@@ -228,13 +228,13 @@ internal class KorePluginTest : KorePluginTestKit() {
 
                 fun main() {
                     val repository = startKore().koin.get<GreetingRepository>()
-                    check(repository is GreetingRepositoryQueued)
-                    check(runBlocking { repository.greeting() } == "hola")
+                    check(value = repository is GreetingRepositoryQueued)
+                    check(value = runBlocking { repository.greeting() } == "hola")
                     stopKoin()
-                    val app = startKore { properties(mapOf("mode" to "configured")) }
-                    check(app.koin.getProperty<String>("mode") == "configured")
+                    val app = startKore { properties(values = mapOf(pair = "mode" to "configured")) }
+                    check(value = app.koin.getProperty<String>(key = "mode") == "configured")
                     stopKoin()
-                    println("Kore arrancó")
+                    println(message = "Kore arrancó")
                 }
                 """.trimIndent(),
             )
@@ -372,7 +372,10 @@ internal class KorePluginTest : KorePluginTestKit() {
 
             @KoreModel
             class NotesViewModel(handle: SavedStateHandle, private val readNote: ReadNoteUC) :
-                KoreViewModel<NotesState, NotesIntent, NotesEffect>(handle, { NotesState() }) {
+                KoreViewModel<NotesState, NotesIntent, NotesEffect>(
+                    savedStateHandle = handle,
+                    defaultUiState = { NotesState() },
+                ) {
 
                 @Action(NotesIntent.Refresh::class)
                 fun refresh() {
@@ -402,7 +405,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                 try {
                     val model = app.koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }
                     try {
-                        println(model.firstNote())
+                        println(message = model.firstNote())
                     } finally {
                         model.viewModelScope.cancel()
                     }

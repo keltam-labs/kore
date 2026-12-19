@@ -130,7 +130,7 @@ import com.keltam.kore.output.Output
 
 @Repository
 class NotesRepositoryImpl : NotesRepository {
-    override suspend fun firstNote(): Output<String, NotesError> = Output.Success("Primera nota")
+    override suspend fun firstNote(): Output<String, NotesError> = Output.Success(data = "Primera nota")
 }
 KOTLIN
 
@@ -145,9 +145,38 @@ import com.keltam.kore.output.onFailure
 suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit): String {
     val output = repository.firstNote()
         .onFailure { report(it) }
-        .onFailure(NotesError.SinNotas::class) { println("Todavía no hay notas") }
+        .onFailure(type = NotesError.SinNotas::class) { println(message = "Todavía no hay notas") }
     return output.fold(onSuccess = { it }, onFailure = { "No hay notas" })
 }
 KOTLIN
 
+# Incluye Positional.kt desde la primera compilación. Al crear el archivo entre builds, el
+# watcher de Gradle en macOS puede dejar compileKotlin UP-TO-DATE sin haberlo leído.
+# Una llamada posicional debe fallar por E3 con el checker publicado en Maven local.
+source=features/notes/domain/src/main/kotlin/Positional.kt
+cat > "$source" <<'KOTLIN'
+package com.ejemplo.notas.domain
+
+annotation class Composable
+
+@Composable
+fun NotesTitle(first: Int, second: Int) {
+    println(message = first + second)
+}
+
+fun label(value: Int) = value.toString()
+val title = label(42)
+val pair = Pair(first = 1, second = 2)
+KOTLIN
+if "$repo/gradlew" -p "$project" --console=plain :features:notes:domain:compileKotlin > e3.log 2>&1; then
+    echo "E3 aceptó label(42)" >&2
+    exit 1
+fi
+grep -F '[Kore] E3: nombra el argumento: `value = …`' e3.log || { cat e3.log; exit 1; }
+"$repo/gradlew" -p "$project" --console=plain :features:notes:domain:koreNameArguments
+grep -F 'label(value = 42)' "$source"
+"$repo/gradlew" -p "$project" --console=plain :features:notes:domain:spotlessApply
+grep -Fx '    second = 2,' "$source"
+grep -Fx '    first: Int,' "$source"
+grep -Fx '    second: Int,' "$source"
 "$repo/gradlew" -p "$project" --console=plain :features:notes:fixture:compileKotlin :apps:main:compileKotlin

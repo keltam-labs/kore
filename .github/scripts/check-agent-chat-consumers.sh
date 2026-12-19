@@ -59,6 +59,7 @@ plugins {
     application
 }
 kore {
+    namedArguments = false
     app()
     packageName.set("com.ejemplo.chat")
 $exclusion

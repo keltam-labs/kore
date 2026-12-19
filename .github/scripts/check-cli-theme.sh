@@ -60,4 +60,5 @@ printf '\ninclude(":core:design")\n' >> settings.gradle.kts
 screen=features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/otra/OtraScreen.kt
 grep -Fxq 'import com.ejemplo.notas.design.NotasTheme' "$screen"
 grep -Fxq '    NotasTheme {' "$screen"
+./gradlew koreNameArguments -Pkore.ios=false --console=plain
 ./gradlew build -Pkore.ios=false --console=plain

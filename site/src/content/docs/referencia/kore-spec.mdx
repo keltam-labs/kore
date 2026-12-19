@@ -5,7 +5,7 @@ description: 'Consulta el inventario que genera Kore y los esquemas de entrada d
 
 ## Qué describe
 
-Usa `@Description("…")` en la clase de la ruta para describir la pantalla y en cada clase
+Usa `@Description(value = "…")` en la clase de la ruta para describir la pantalla y en cada clase
 concreta de intent para describir lo que pide. El texto se publica en `description` y en el
 `inputSchema` correspondiente. La misma anotación documenta propiedades y objetos anidados.
 El ViewModel usa la primera descripción no vacía en orden por nombre calificado de ruta.
@@ -90,13 +90,13 @@ Cuando un campo combina `@Pattern` y `@NotBlank`, el esquema agrupa los patrones
 
 Para habilitar el despacho externo, anota la raíz sellada de los intents y sus variantes concretas
 con `@Serializable`, aplica el plugin de serialización de Kotlin e incluye
-`kotlinx-serialization-json`. Consulta `dispatchable` en el ViewModel del spec. Llama a `dispatch(type, json)` con el `type` del intent, que es su `@SerialName` o su
+`kotlinx-serialization-json`. Consulta `dispatchable` en el ViewModel del spec. Llama a `dispatch` con el `type` del intent, que es su `@SerialName` o su
 nombre calificado, y un objeto JSON con los argumentos.
 
 ```kotlin
 viewModel.dispatch(
-    "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
-    """{"text":"Comprar pan"}""",
+    type = "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    json = """{"text":"Comprar pan"}""",
 )
 ```
 
