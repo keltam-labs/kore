@@ -222,6 +222,20 @@ class StatefulTest {
     }
 
     @Test
+    fun givenDerivedEntryModel_whenPanelAsksForBaseClass_thenPanelUsesKoin() = runComposeUiTest {
+        val screen = DerivedViewModel()
+        val panel = BaseViewModel()
+        startKoin { modules(module { viewModel { panel } }) }
+        setContent {
+            TestEntry("Derivada", screen) {
+                Stateful<DerivedViewModel> { assertSame(screen, handler) }
+                Stateful<BaseViewModel> { assertSame(panel, handler) }
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test
     fun givenPreviewInsideEntry_whenComposing_thenIgnoresEntryAndKoin() = runComposeUiTest {
         val model = OtherViewModel()
         setContent {
@@ -235,6 +249,10 @@ class StatefulTest {
     }
 
     private class OtherViewModel : ViewModel()
+
+    private open class BaseViewModel : ViewModel()
+
+    private class DerivedViewModel : BaseViewModel()
 }
 
 internal fun startCounterKoin(model: CounterViewModel) {

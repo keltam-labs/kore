@@ -15,8 +15,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * Una pantalla con su ViewModel: usa el de la entrada o lo pide a Koin y le da a [content] un [StatefulScope] con los
  * interactores (`uiState()`, `execUiIntent`, `OnUiEffect { }`, los substates, `OnInit { }`, `isLoading()`).
  *
- * El [Stateful] de la pantalla usa el ViewModel de su entrada si coinciden el [ViewModelStoreOwner] y el tipo
- * solicitado, y cualquier otro [Stateful] pide el suyo a Koin.
+ * El [Stateful] de la pantalla usa el ViewModel de su entrada si coinciden el [ViewModelStoreOwner] y la clase exacta
+ * solicitada, y cualquier otro [Stateful] pide el suyo a Koin.
  *
  * ```kotlin
  * @Composable
@@ -35,8 +35,8 @@ import org.koin.compose.viewmodel.koinViewModel
 public inline fun <reified VM : ViewModel> Stateful(noinline content: @Composable StatefulScope<VM>.() -> Unit) {
     StatefulContent<VM>(content) {
         val entry = LocalEntryViewModel.current
-        if (entry != null && entry.owner === LocalViewModelStoreOwner.current && entry.model is VM) {
-            entry.model
+        if (entry != null && entry.owner === LocalViewModelStoreOwner.current && entry.model::class == VM::class) {
+            entry.model as VM
         } else {
             koinViewModel<VM>()
         }
