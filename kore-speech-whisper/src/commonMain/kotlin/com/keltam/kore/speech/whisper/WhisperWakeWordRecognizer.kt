@@ -109,7 +109,7 @@ internal class WhisperWakeWordRecognizer(
                 val clip = pending.audio.await()
                 if (!prepared) {
                     try {
-                        engine.prepare(onPreparing, forActivation = true)
+                        engine.prepare(onPreparing)
                     } catch (error: Exception) {
                         return@coroutineScope WhisperSpeechErrors.recognitionFailure(error, preparing = true)
                     }

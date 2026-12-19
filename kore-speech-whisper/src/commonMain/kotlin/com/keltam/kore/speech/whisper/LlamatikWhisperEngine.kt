@@ -18,7 +18,7 @@ internal class LlamatikWhisperEngine(
     scope: CoroutineScope,
     override val isSupported: Boolean,
 ) : WhisperEngine(nativeLock) {
-    private val filesReady = SharedModel(scope) { onProgress ->
+    private val model = SharedModel(scope) { onProgress ->
         if (!isSupported) throw WhisperUnsupportedException()
         var downloaded = false
         store.prepare { progress ->
@@ -26,17 +26,17 @@ internal class LlamatikWhisperEngine(
             onProgress(ModelPreparation.Downloading(progress))
         }
         onProgress(ModelPreparation.Loading(downloaded))
+        withContext(nativeDispatcher) { ensureModelLoaded() }
     }
 
-    override suspend fun prepareFiles(onPreparing: (Float?) -> Unit) = filesReady.get { stage ->
+    override suspend fun prepare(onPreparing: (Float?) -> Unit) = model.get { stage ->
         onPreparing((stage as? ModelPreparation.Downloading)?.progress)
     }
 
-    override suspend fun cancelPreparation() = filesReady.cancel()
-
-    override suspend fun loadModel() = withContext(nativeDispatcher) { ensureModelLoaded() }
+    override suspend fun cancelPreparation() = model.cancel()
 
     override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
+        prepare {}
         return withContext(nativeDispatcher) {
             ensureModelLoaded()
             val files = store.files
@@ -83,8 +83,9 @@ internal class LlamatikWhisperEngine(
     }
 
     private companion object {
-        // El contexto nativo es global. Cargar y transcribir deben compartir la misma cola.
+        // El bloqueo regula el turno de inferencia entre motores.
         val nativeLock = Mutex()
+        // El contexto nativo es global. La carga y la inferencia se ejecutan en serie.
         val nativeDispatcher = Dispatchers.IO.limitedParallelism(1)
         var loadedPath: Path? = null
     }

@@ -7,22 +7,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Los motores que usan la misma cola nativa comparten [nativeLock] para cargar e inferir. */
+/** Los motores que usan la misma cola nativa comparten [nativeLock] para dar turno a las inferencias. */
 internal abstract class WhisperEngine(private val nativeLock: Mutex) {
     abstract val isSupported: Boolean
 
-    /** La descarga compartida queda fuera del plazo de admisión a la cola nativa. */
-    suspend fun prepare(onPreparing: (Float?) -> Unit, forActivation: Boolean = false) {
-        prepareFiles(onPreparing)
-        withNativeAccess(if (forActivation) CLIP_WAIT_LIMIT else Duration.INFINITE) { loadModel() }
-    }
-
-    protected abstract suspend fun prepareFiles(onPreparing: (Float?) -> Unit)
-    protected abstract suspend fun loadModel()
+    /** Espera la preparación compartida. Cancelar la espera deja la carga en curso. */
+    abstract suspend fun prepare(onPreparing: (Float?) -> Unit)
     abstract suspend fun cancelPreparation()
 
     suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
-        withNativeAccess(Duration.INFINITE) { runInference(samples, language, prompt) }
+        withInferenceTurn(Duration.INFINITE) { runInference(samples, language, prompt) }
     } catch (error: WhisperWavWriteException) {
         throw error.ioError
     }
@@ -33,10 +27,10 @@ internal abstract class WhisperEngine(private val nativeLock: Mutex) {
      * nativa que no vuelve.
      */
     suspend fun transcribeClip(samples: FloatArray, language: String): String =
-        withNativeAccess(CLIP_WAIT_LIMIT) { runInference(samples, language, prompt = "") }
+        withInferenceTurn(CLIP_WAIT_LIMIT) { runInference(samples, language, prompt = "") }
 
     /** El plazo limita solo la espera. La llamada nativa conserva el bloqueo hasta que vuelve. */
-    private suspend fun <T> withNativeAccess(wait: Duration, operation: suspend () -> T): T {
+    private suspend fun <T> withInferenceTurn(wait: Duration, operation: suspend () -> T): T {
         var acquired = false
         try {
             withTimeoutOrNull(wait) {
@@ -52,7 +46,7 @@ internal abstract class WhisperEngine(private val nativeLock: Mutex) {
     }
 
     private companion object {
-        /** Espera máxima de un tramo de activación para cargar el modelo o inferir. */
+        /** Espera máxima de un tramo de activación para obtener el turno de inferencia. */
         val CLIP_WAIT_LIMIT = 10.seconds
     }
 

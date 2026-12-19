@@ -197,26 +197,64 @@ class WhisperWakeWordAudioTest {
     }
 
     @Test
-    fun givenBusyNativeQueue_whenPreparingAndTranscribingWithoutActivation_thenWaitsBeyondTenSeconds() = runTest {
+    fun givenBlockedModelLoad_whenActivationIsCancelled_thenReleasesMicrophoneBeforeLoadFinishes() = runTest {
+        val microphone = TestMicrophone()
+        val release = CompletableDeferred<Unit>()
+        var loading = false
+        val model = SharedModel(backgroundScope) { report ->
+            report(ModelPreparation.Loading(downloaded = true))
+            // La llamada nativa no vuelve hasta que termina de cargar el modelo.
+            withContext(NonCancellable) {
+                loading = true
+                release.await()
+                loading = false
+            }
+        }
+        val engine = TestEngine { error("Inferencia inesperada") }.apply {
+            prepareModel = { model.get {} }
+        }
+        val listening = startListening(engine, microphone)
+        try {
+            microphone.utterance(8_000)
+            runCurrent()
+            assertTrue(loading)
+            assertTrue(microphone.lock.isLocked)
+
+            listening.cancel()
+            runCurrent()
+
+            assertTrue(listening.isCompleted)
+            assertTrue(microphone.closed)
+            assertFalse(microphone.lock.isLocked)
+            assertTrue(loading)
+            assertEquals(0, engine.transcriptions)
+        } finally {
+            release.complete(Unit)
+        }
+        runCurrent()
+        assertFalse(loading)
+        model.get { error("El modelo ya debía estar listo") }
+    }
+
+    @Test
+    fun givenBusyInferenceQueue_whenPreparingAndTranscribing_thenOnlyRecordingWaitsBeyondTenSeconds() = runTest {
         val nativeLock = Mutex(locked = true)
         val engine = TestEngine(nativeLock) { "texto" }
-        val preparing = async { engine.prepare(onPreparing = {}) }
+        val preparing = async { engine.prepare {} }
         val recording = async { engine.transcribe(floatArrayOf(1f), "es", prompt = "") }
 
         advanceTimeBy(11_000)
-        assertFalse(preparing.isCompleted)
+        assertTrue(preparing.isCompleted)
+        preparing.await()
         assertFalse(recording.isCompleted)
-        assertEquals(0, engine.loads)
         assertEquals(0, engine.transcriptions)
 
         nativeLock.unlock()
-        preparing.await()
-        assertEquals(1, engine.loads)
         assertEquals("texto", recording.await())
     }
 
     @Test
-    fun givenBlockedInference_whenAnotherEngineWaitsToLoad_thenReleasesMicrophoneAtTenSeconds() = runTest {
+    fun givenBlockedInference_whenAnotherEngineWaitsToInfer_thenReleasesMicrophoneAtTenSeconds() = runTest {
         val nativeLock = Mutex()
         val release = CompletableDeferred<Unit>()
         val first = TestEngine(nativeLock) {
@@ -246,7 +284,6 @@ class WhisperWakeWordAudioTest {
             assertIs<WhisperException>(assertIs<SpeechError.Failed>(failure.error).cause)
             assertTrue(microphone.closed)
             assertFalse(microphone.lock.isLocked)
-            assertEquals(0, second.loads)
             assertEquals(0, second.transcriptions)
             assertFalse(dictation.isCompleted)
             assertTrue(nativeLock.isLocked)

@@ -32,18 +32,13 @@ internal class TestEngine(
 ) : WhisperEngine(nativeLock) {
     override val isSupported = true
     var preparations = 0
-    var loads = 0
     var transcriptions = 0
     var echoPrompt = false
     var prepareModel: suspend () -> Unit = {}
 
-    override suspend fun prepareFiles(onPreparing: (Float?) -> Unit) {
+    override suspend fun prepare(onPreparing: (Float?) -> Unit) {
         preparations++
         prepareModel()
-    }
-
-    override suspend fun loadModel() {
-        loads++
     }
 
     override suspend fun cancelPreparation() = Unit

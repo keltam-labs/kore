@@ -37,8 +37,10 @@ Conserva una instancia del reconocedor por app. El audio se procesa localmente. 
 sesión puede descargar el modelo. Observa `SpeechEvent.Preparing` para informar el progreso
 o llama a `prepare { progress -> … }` al habilitar voz. El backend comprueba el tamaño y SHA-256
 del modelo y reutiliza la caché válida. `WhisperConfig` permite elegir el modelo y su caché.
-Cancelar la escucha libera el micrófono. Usa `cancelPreparation()` si también quieres cancelar
-la descarga.
+La descarga, la verificación y la carga nativa forman una sola tarea compartida. Cancelar la
+escucha libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la
+tarea para todos los que la esperan. Si la carga nativa ya empezó, la cancelación de la tarea
+espera a que termine esa llamada.
 
 ## Dictar y recoger frases
 
@@ -158,9 +160,11 @@ para que empieces de nuevo la orden. Si la frase ya incluye el inicio de la orde
 se desborda durante la ventana, la pérdida de audio termina la escucha con `SpeechError.Failed`.
 
 Todos los motores de Whisper comparten la cola nativa. La activación espera hasta diez segundos
-por turno para cargar el modelo o transcribir un tramo. Si vence el plazo, libera el micrófono
-y termina con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite. Cancelar
-la escucha libera el micrófono, pero la operación nativa conserva el turno hasta que termina.
+para obtener el turno de inferencia de cada tramo. Si vence el plazo, libera el micrófono y
+termina con `SpeechError.Failed`. El plazo no limita la preparación del modelo ni la duración
+de la inferencia. El dictado y las grabaciones esperan su turno sin límite. Si cancelas la
+escucha durante una inferencia, el micrófono queda libre y la inferencia conserva el turno
+hasta que termina.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

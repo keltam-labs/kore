@@ -24,9 +24,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
-- Todos los motores de Whisper comparten la cola nativa. La activación espera hasta diez segundos
-  por turno para cargar el modelo o inferir. Si vence el plazo, libera el micrófono y termina
-  con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite.
+- La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
+  libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
+- Todos los motores de Whisper comparten la cola nativa. El plazo de diez segundos solo limita
+  la espera de la activación por un turno de inferencia. Si vence, la escucha libera el micrófono
+  y termina con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
   `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
 - La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
