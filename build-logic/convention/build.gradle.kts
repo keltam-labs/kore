@@ -24,6 +24,10 @@ gradlePlugin {
             id = "kore.kmp-library"
             implementationClass = "KmpLibraryConventionPlugin"
         }
+        register("kmpFixture") {
+            id = "kore.kmp-fixture"
+            implementationClass = "KmpFixtureConventionPlugin"
+        }
         register("jvmLibrary") {
             id = "kore.jvm-library"
             implementationClass = "JvmLibraryConventionPlugin"

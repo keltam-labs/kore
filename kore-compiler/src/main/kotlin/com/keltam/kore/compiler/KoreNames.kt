@@ -37,10 +37,8 @@ internal object KoreNames {
     val SYNC_MODULE = MemberName(SYNC_PACKAGE, "koreSyncModule")
     const val DATA_SOURCE = "$KORE_PACKAGE.DataSource"
     const val REMOTE_DS = "$KORE_PACKAGE.RemoteDS"
-    const val LOCAL_DS = "$KORE_PACKAGE.LocalDS"
     const val SINGLE = "$KORE_PACKAGE.Single"
     const val FACTORY = "$KORE_PACKAGE.Factory"
-    const val NAMED = "$KORE_PACKAGE.Named"
 
     const val KOIN_SINGLE = "org.koin.core.annotation.Single"
     const val KOIN_FACTORY = "org.koin.core.annotation.Factory"
@@ -48,17 +46,15 @@ internal object KoreNames {
 
     const val KOIN_CORE_VIEW_MODEL = "org.koin.core.annotation.KoinViewModel"
 
-
-
     /** El método de `KoreViewModel` que conecta el `when` generado. */
     const val BIND_KORE_INTENTS = "bindKoreIntents"
 
     val KORE_MANIFEST_CLASS = ClassName(KORE_PACKAGE, "KoreManifest")
 
-    /** `bindKoreIntents` pide este opt-in, de nivel `ERROR`: el archivo generado lo declara. */
+    /** Opt-in de nivel `ERROR` para los contratos que consume el código generado. */
     val KORE_INTERNAL_API = ClassName(KORE_PACKAGE, "KoreInternalApi")
 
-    /** `@Named` en un parámetro del constructor: el qualifier con que se pide a Koin. */
+    /** Admite `@Named` de Kore, de Koin Annotations y otras anotaciones con el mismo nombre corto. */
     const val NAMED_SHORT_NAME = "Named"
 
     val OPT_IN = ClassName("kotlin", "OptIn")

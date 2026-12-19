@@ -12,6 +12,7 @@ import com.keltam.kore.handler.loaderHandler
 import com.keltam.kore.handler.uiEffectHandler
 import com.keltam.kore.handler.uiStateHandler
 import com.keltam.kore.handler.uiSubstateHandler
+import com.keltam.kore.handler.updateAtomically
 import com.keltam.kore.navigation.NavCommand
 import com.keltam.kore.navigation.Navigator
 import kotlinx.coroutines.CancellationException
@@ -297,6 +298,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
      */
     protected val viewModelScope: CoroutineScope = scope
 
+    @OptIn(KoreInternalApi::class)
     private class IntentBinding<I : UiIntent>(
         val dispatcher: suspend (I) -> Unit,
         val decoder: KoreIntentDecoder<I>?,
@@ -485,6 +487,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
 
     private class BeforeActionFailure(val failure: Throwable) : RuntimeException(failure)
 
+    @OptIn(KoreInternalApi::class)
     private suspend fun decodeIntent(type: String, json: String, beforeAction: suspend () -> Unit = {}): I {
         val decoder = awaitIntentBinding().decoder
         try {
@@ -628,10 +631,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
 
     /** El del handler pasaría por su propio [compareAndSetUiState], sin los substates derivados. */
     override fun updateUiState(reducer: S.() -> S) {
-        while (true) {
-            val current = uiState
-            if (compareAndSetUiState(current, current.reducer())) return
-        }
+        updateAtomically(reducer)
     }
 
     /**

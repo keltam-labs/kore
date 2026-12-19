@@ -14,7 +14,13 @@ val driverFixture by configurations.creating {
     isTransitive = false
 }
 
+// El driver transitivo de kore-mcp no debe estar en el classpath de las pruebas sin driver.
+val mcpFixture by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
+    mcpFixture(project(path = ":kore-mcp", configuration = "desktopRuntimeElements"))
     driverFixture(project(path = ":kore-driver", configuration = "desktopRuntimeElements"))
     implementation(libs.ksp.symbol.processing.api)
     implementation(libs.kotlinpoet)
@@ -37,9 +43,13 @@ val specSchema = rootProject.file("doc/kore-spec.schema.json")
 tasks.named<Test>("test") {
     inputs.file(specSchema)
     val fixtureFiles = files(driverFixture)
-    inputs.files(fixtureFiles)
+    val mcpFiles = files(mcpFixture)
+    inputs.files(fixtureFiles, mcpFiles)
     jvmArgumentProviders.add(CommandLineArgumentProvider {
-        listOf("-Dkore.driver.fixture=${fixtureFiles.singleFile.absolutePath}")
+        listOf(
+            "-Dkore.driver.fixture=${fixtureFiles.singleFile.absolutePath}",
+            "-Dkore.mcp.fixture=${mcpFiles.singleFile.absolutePath}",
+        )
     })
     systemProperty("kore.spec.schema", specSchema.absolutePath)
 }

@@ -232,6 +232,7 @@ class GeneratorsTest {
     fun givenFeatureWithoutNetworking_whenManifestGenerated_thenHasNoHttpClientManifest() {
         val code = ManifestGenerator.generate(KoreManifestSpec(ClassName("app.sessions", "SessionsKore"))).toString()
 
+        assertContains(code, "@file:OptIn(KoreInternalApi::class)")
         assertFalse("HttpClientManifest" in code, code)
     }
 }

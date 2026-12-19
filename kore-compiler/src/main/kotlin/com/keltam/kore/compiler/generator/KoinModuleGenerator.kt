@@ -79,15 +79,8 @@ internal object KoinModuleGenerator {
             .addFileComment(GENERATED_FILE_COMMENT)
             .apply {
                 if (stateEncoders.isNotEmpty()) addImport("kotlinx.serialization", "encodeToString")
-                if (viewModels.isNotEmpty() || hasQueues || hint.httpClients.isNotEmpty()) {
-                    addAnnotation(
-                        AnnotationSpec.builder(KoreNames.OPT_IN)
-                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                            .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                            .build()
-                    )
-                }
             }
+            .addAnnotation(internalApiOptIn)
             .addType(
                 TypeSpec.objectBuilder(hint.type)
                     .addAnnotation(hintAnnotation(hint))
@@ -152,13 +145,9 @@ internal object KoinModuleGenerator {
                         PropertySpec.builder("koreSpec", STRING, visibility)
                             .apply { if (entry != null) receiver(entry) }
                             .addKdoc("Kore spec en JSON de la app y los módulos que carga.")
-                            .apply {
-                                if (!navigationAvailable) addAnnotation(
-                                    AnnotationSpec.builder(KoreNames.OPT_IN)
-                                        .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                                        .build(),
-                                )
-                            }
+                            .addAnnotation(AnnotationSpec.builder(KoreNames.OPT_IN)
+                                .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
+                                .build())
                             .getter(FunSpec.getterBuilder().addStatement(
                                 "return %L",
                                 if (driverAvailable) CodeBlock.of("%T.koreSpec", hint.type)

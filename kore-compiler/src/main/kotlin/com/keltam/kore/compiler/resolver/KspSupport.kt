@@ -84,3 +84,14 @@ internal class TrackingLogger(private val delegate: KSPLogger) : KSPLogger by de
 internal fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
     this.qualifiedName?.asString() == qualifiedName ||
         getAllSuperTypes().any { it.declaration.expandedDeclaration().qualifiedName?.asString() == qualifiedName }
+
+/** El código generado debe poder acceder tanto a la declaración como a sus contenedores. */
+internal fun KSDeclaration.isAccessibleInModule(): Boolean =
+    generateSequence(this) { it.parentDeclaration }.all { it.isVisibleInModule() }
+
+/** Las llamadas generadas no proporcionan parámetros de contexto. */
+internal fun KSFunctionDeclaration.reportContextParameters(label: String, logger: TrackingLogger): Boolean {
+    if (contextParameters.isEmpty()) return false
+    logger.error("$label no admite parámetros de contexto", this)
+    return true
+}

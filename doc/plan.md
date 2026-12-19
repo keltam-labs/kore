@@ -32,7 +32,7 @@ publicar».
 | Plataformas | Android, iOS, Desktop (JVM) y Web (`js` y `wasmJs`). `commonTest` corre en Desktop, en los tests de host de Android (`testAndroidHostTest`: en la JVM, sin Robolectric, así que no ejercitan el `Looper` ni el `Dispatchers.Main` de Android), en `js` y `wasmJs` (navegador) y en iOS. |
 | Publicación | GitHub Packages (`https://maven.pkg.github.com/keltam-labs/kore`), con un tag `vX.Y.Z` en `main`. El workflow rechaza, antes de compilar, los tags con otra forma y los que apuntan a un commit fuera de `main`. Va en dos pasos: `build publishToMavenLocal` compila, prueba y arma las publicaciones, y solo si todo pasó `publish` sube. Las tareas de subida se niegan a correr sin credenciales, con una `kore.version` que no sea `X.Y.Z` o con `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub Actions, de `GITHUB_ACTOR` / `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.*`. |
 | Coordenadas | `com.keltam.kore:<artefacto>:<versión>`; paquete raíz `com.keltam.kore`. |
-| Paquetes de `kore` | Son parte de la API que nombrará `KoreNames.kt`. En `com.keltam.kore`: `KoreViewModel`, las anotaciones (`@KoreModel`, `@Action`, `@Kore`, `@KoreModule`, `@KoreManifest`), los marcadores `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, `UncaughtIntentErrors`, `AppSignal` y `onSignal`, `ResourceState` con sus funciones, `PendingWork` y `PendingWorkOwner`, `DispatcherProvider`, `PlatformDispatchers` y `KoreDispatchers`. En `com.keltam.kore.handler`: las interfaces `*Handler` con sus fábricas (`uiStateHandler`, `uiIntentHandler`, `uiEffectHandler`, `uiSubstateHandler`, `loaderHandler`), las extensiones de `UiSubstateHandler` y `LoaderHandler`, y `SingleJobHandler` / `singleJobHandler`. No hay más paquetes en `kore`; `kore-compose` usa `com.keltam.kore.compose`. |
+| Paquetes de `kore` | `KoreNames.kt` nombra la API que expone `kore`, incluidos `@Action` y `UiIntent` de `kore-annotations`. En `com.keltam.kore`: `KoreViewModel`, las anotaciones (`@KoreModel`, `@Action`, `@Kore`, `@KoreModule`, `@KoreManifest`), los marcadores `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`, `UncaughtIntentErrors`, `AppSignal` y `onSignal`, `ResourceState` con sus funciones, `PendingWork` y `PendingWorkOwner`, `DispatcherProvider`, `PlatformDispatchers` y `KoreDispatchers`. En `com.keltam.kore.handler`: las interfaces `*Handler` con sus fábricas (`uiStateHandler`, `uiIntentHandler`, `uiEffectHandler`, `uiSubstateHandler`, `loaderHandler`), las extensiones de `UiSubstateHandler` y `LoaderHandler`, y `SingleJobHandler` / `singleJobHandler`. No hay más paquetes en `kore`; `kore-compose` usa `com.keltam.kore.compose`. |
 | Licencia | Comercial propietaria ([`LICENSE`](../LICENSE)). |
 
 ### Conceptos
@@ -41,15 +41,15 @@ publicar».
 |---|---|---|
 | `KoreViewModel` | El ViewModel base | En `kore` |
 | `@KoreModel` | Marca un ViewModel para que Kore genere su despacho y su registro | La anotación está en `kore`; el código lo genera `kore-compiler` |
-| `@Action` | Una función que atiende uno o varios intents | Ídem |
-| `@Kore` / `@KoreModule` | Puntos de entrada de la app y de cada módulo Gradle | Ídem |
+| `@Action` | Una función que atiende uno o varios intents | En `kore-annotations`, expuesta por `kore` mediante `api` |
+| `@Kore` / `@KoreModule` | Puntos de entrada de la app y de cada módulo Gradle | En `kore` |
 | `@KoreManifest` | La marca de que una feature corre Kore; no se escribe a mano | En `kore`, sin argumentos: `kore-compiler` la genera en cada feature y la app comprueba que exista |
 | `UiState` | Lo que se renderiza | En `kore` |
-| `UiIntent` | UI → VM | En `kore` |
+| `UiIntent` | UI → VM | En `kore-annotations`, expuesto por `kore` mediante `api` |
 | `UiEffect` | VM → UI, de un solo disparo (navegar, resultados) | En `kore` |
 | `UiSubstate` | Diálogos, bottom sheets, modales y snackbars conmutables | En `kore` |
 | `bindKoreIntents` | El enganche del despacho generado. Pide `@OptIn(KoreInternalApi::class)` | En `kore` |
-| `KoreInternalApi` | Marca lo público que solo usan el código generado, `kore-compose` y los tests (`bindKoreIntents`, `initialize`, `isInitialized`, `markInitialized`). Pide opt-in con nivel `ERROR` y puede cambiar sin aviso | En `kore-annotations`. También la usa `kore-sync` |
+| `KoreInternalApi` | Marca lo público que solo usan el código generado, `kore-compose` y los tests (`bindKoreIntents`, `initialize`, `isInitialized`, `markInitialized`, `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y `startKoreMcp`). Pide opt-in con nivel `ERROR` y puede cambiar sin aviso | En `kore-annotations`. También la usa `kore-sync` |
 | `DispatcherProvider` / `KoreDispatchers` | Los dispatchers del ViewModel y el proveedor actual, que un test cambia | En `kore` |
 | `UncaughtIntentErrors` | Los errores de los intents que nadie atrapó | En `kore` |
 | `PendingWork` / `PendingWorkOwner` | El contador de intents en curso, para que un test espere | En `kore` |
@@ -78,7 +78,8 @@ lectura) y los efectos con `collectUiEffects`. En Compose, dentro de `Stateful<V
 ```
 keltam-labs/kore
 ├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet
-├── kore/            KMP: anotaciones + runtime MVI (sin Compose)
+├── kore-annotations/ KMP: anotaciones compartidas y marca de API interna
+├── kore/            KMP: anotaciones de presentación y runtime MVI (sin Compose)
 ├── kore-test/       KMP: soporte de tests (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)
 ├── kore-compose/    KMP + Compose Multiplatform: la capa de UI
 ├── fixtures/        módulos de prueba del procesador (feature y app); no se publican
@@ -89,13 +90,14 @@ keltam-labs/kore
 
 | Artefacto | Contenido | Depende de |
 |---|---|---|
-| `kore` | Las anotaciones; `KoreViewModel`; los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.keltam.kore.handler`; el resto, en la raíz | `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api` (el código generado usará las de Koin en el módulo de quien usa Kore). En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
-| `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` | `kore`, `kotlinx-coroutines-test` (las dos `api`) |
+| `kore-annotations` | `@Action`, `UiIntent`, anotaciones de capa, registro en Koin, navegación y campos del spec, además de `KoreInternalApi` | Biblioteca estándar de Kotlin |
+| `kore` | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, `KoreViewModel`, los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.keltam.kore.handler`; el resto, en la raíz | `kore-annotations`, `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api`. `kotlinx-serialization-json` como `implementation`. En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
+| `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` y `fakeHttpClient` | `kore`, `kotlinx-coroutines-test`, `ktor-client-mock` y `kotlinx-serialization-json` como `api`. `ktor-client-content-negotiation` y `ktor-serialization-kotlinx-json` como `implementation` |
 | `kore-compose` | `Stateful`, sus interactores (el loader, `isLoading()`, entre ellos), `OnInit`, los componentes de cada substate, `GlobalUiSubstate` / `GlobalUiSubstateStore` y `ScreenPreview` | `kore`, `runtime` y `ui` de Compose Multiplatform y `koin-compose-viewmodel`, como `api` (la API pública usa sus tipos, y `Stateful<VM>` es `inline` y llama a `koinViewModel()`); `foundation` y `material3`, como `implementation`. En `desktopTest`, `ui-test` |
 | `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
 
-Las anotaciones van en `kore`, no en un artefacto propio: el que usa Kore siempre necesita el runtime,
-y así son tres dependencias en vez de cuatro (`kore`, `kore-compose`, y el procesador en `ksp`).
+`kore` expone `kore-annotations` mediante `api`. Las capas que solo necesitan las anotaciones compartidas
+pueden depender directamente de `kore-annotations`.
 El soporte de red es opcional. `kore-test` también es opcional y va solo en `commonTest`.
 
 ### Cómo se usa

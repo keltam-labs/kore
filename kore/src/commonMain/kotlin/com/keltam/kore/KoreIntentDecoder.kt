@@ -1,6 +1,7 @@
 package com.keltam.kore
 
 /** Convierte el nombre serial y el objeto JSON de un intent en el valor que atiende el ViewModel. */
+@KoreInternalApi
 public fun interface KoreIntentDecoder<I : UiIntent> {
     /**
      * Decodifica [json] como el intent identificado por [type].

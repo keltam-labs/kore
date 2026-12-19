@@ -86,7 +86,8 @@ class NotesViewModel(
   defecto conserva ese valor (sirve de costura para los tests).
   `defaultUiState` recibe el `SavedStateHandle` como receptor, para armar el estado inicial con los argumentos de
   navegación.
-- **Una `@Action` es pública, puede ser `suspend` y recibe el intent o nada, con un `Navigator` opcional al final.** Puede atender varios intents (entonces
+- **Una `@Action` es pública, puede ser `suspend` y recibe el intent o nada, con un `Navigator` opcional al final.**
+  No admite parámetros de contexto. Puede atender varios intents (entonces
   su parámetro, si lo tiene, es un supertipo común) o un sealed intermedio, que cubre a todos sus subtipos. Cada
   intent tiene exactamente una: si falta o sobra, la compilación falla.
 - **`setUiState { copy(…) }` cambia el estado.** El reductor puede correr más de una vez, así que es puro y no
@@ -114,6 +115,7 @@ Para dos casos especiales, `kore` trae dos ayudas más:
 
 `kore-compose` une la pantalla con su ViewModel. El host resuelve el ViewModel de la entrada y la pantalla
 lo pasa a `Stateful` mediante `handlerFactory`. Dentro están los interactores.
+Los composables con `@KoreScreen` o `@KoreShell` no admiten parámetros de contexto.
 
 ```kotlin
 @KoreScreen(route = NotesRoute::class, deepLink = "notes", description = "Consulta y edita las notas.")
@@ -393,11 +395,11 @@ de clase declara `@Concurrent`, el procesador emite un error. Consulta
 - **`@Single`** comparte una instancia, creada la primera vez que se pide. Sirve para una caché o una sesión.
 - **`@Factory`** crea una instancia cada vez que se pide. Sirve para objetos sin capa que deben crearse por separado.
 - **`@Named("x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
-  `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Con un valor vacío
-  en `name`, el registro queda sin qualifier. En el parámetro, un valor en blanco se lee como ausencia de qualifier.
+  `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Si el nombre está vacío
+  o solo contiene espacios, tanto el registro como la inyección se hacen sin qualifier.
 
 `@Single` y `@Factory` van en una clase con las mismas reglas de constructor o en una función de primer nivel,
-pública o `internal`, sin sobrecargas en su paquete, sin extensión, sin genéricos y sin `suspend`. Una función se
+pública o `internal`, sin sobrecargas en su paquete, sin extensión, genéricos, parámetros de contexto ni `suspend`. Una función se
 registra por su tipo de retorno resuelto, que puede ser inferido y debe ser no nulo y distinto de `Unit` y `Nothing`.
 En una clase, `binds` permite pedir la definición también por sus supertipos. Cada declaración lleva una sola
 anotación de registro. Todas estas anotaciones vienen en `com.keltam.kore`.
@@ -570,6 +572,7 @@ internal fun notesClient(): HttpClient = HttpClient(CIO) {
 }
 ```
 
+La función con `@HttpClientInstance` no admite parámetros de contexto.
 La barra final de la URL base permite resolver las rutas relativas de las interfaces.
 El cliente y la interfaz pueden estar en módulos distintos. La app comprueba al compilar
 que encuentre cada cliente pedido y que cada nombre se registre una sola vez. Koin cierra

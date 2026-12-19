@@ -1,6 +1,20 @@
 {
 	"diagnostics": [
 		{
+			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
+			"correction": "Declarar la entrada en la app.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-fd3bc8e07c96"
+		},
+		{
+			"message": "[Kore] kore.app=true no admite un punto de entrada @KoreModule",
+			"correction": "Reservar `@KoreModule` para una feature.",
+			"group": "Opciones y descubrimiento",
+			"severity": "error",
+			"anchor": "kore-47a5732bea10"
+		},
+		{
 			"message": "[Kore] kore.app solo acepta true o false",
 			"correction": "Usar uno de esos valores.",
 			"group": "Opciones y descubrimiento",
@@ -184,10 +198,17 @@
 		},
 		{
 			"message": "[Kore] @KoreModel `<X>` debe ser pública o internal: la crea el módulo de Koin generado",
-			"correction": "Quitar `private`",
+			"correction": "Hacer públicos o `internal` el ViewModel y todos sus contenedores.",
 			"group": "ViewModels",
 			"severity": "error",
 			"anchor": "kore-91e827137ee4"
+		},
+		{
+			"message": "[Kore] Los @KoreModel `<clases>` generan el mismo archivo `<archivo>`.kt",
+			"correction": "Renombrar una clase o cambiarla de paquete para distinguir los nombres concatenados.",
+			"group": "ViewModels",
+			"severity": "error",
+			"anchor": "kore-59ba87713574"
 		},
 		{
 			"message": "[Kore] `<X>` tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel",
@@ -246,6 +267,13 @@
 			"anchor": "kore-e5a06f296d8c"
 		},
 		{
+			"message": "[Kore] La @Action `<X>` no admite parámetros de contexto",
+			"correction": "Inyectar las dependencias en el constructor del ViewModel.",
+			"group": "Acciones",
+			"severity": "error",
+			"anchor": "kore-00de6afc00ed"
+		},
+		{
 			"message": "[Kore] La @Action `<X>` no puede ser de extensión ni genérica",
 			"correction": "Hacerla una función miembro común",
 			"group": "Acciones",
@@ -300,6 +328,13 @@
 			"group": "Navegación",
 			"severity": "error",
 			"anchor": "kore-f168c2e6cab7"
+		},
+		{
+			"message": "[Kore] @KoreScreen no admite parámetros de contexto",
+			"correction": "Obtener el contexto dentro del composable.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-58618dc3a377"
 		},
 		{
 			"message": "[Kore] @KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo",
@@ -440,6 +475,13 @@
 			"group": "Navegación",
 			"severity": "error",
 			"anchor": "kore-76e0ec71c6b5"
+		},
+		{
+			"message": "[Kore] @KoreShell no admite parámetros de contexto",
+			"correction": "Obtener el contexto dentro del composable.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-2fe04c4a07cd"
 		},
 		{
 			"message": "[Kore] @KoreShell requiere una función @Composable de nivel superior con content: @Composable () -> Unit y valores por defecto en los otros parámetros",
@@ -683,6 +725,13 @@
 			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
 			"anchor": "kore-6d4dabc6f904"
+		},
+		{
+			"message": "[Kore] @HttpClientInstance `<X>` no admite parámetros de contexto",
+			"correction": "Declarar las dependencias como parámetros ordinarios.",
+			"group": "Clientes HTTP de Ktor",
+			"severity": "error",
+			"anchor": "kore-afee79ce6dd8"
 		},
 		{
 			"message": "[Kore] @HttpClientInstance `<X>` no puede ser de extensión ni genérica",
@@ -1168,6 +1217,34 @@
 			"anchor": "kore-e1261437302b"
 		},
 		{
+			"message": "[Kore] @Single: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-2fc1e9b32c04"
+		},
+		{
+			"message": "[Kore] @Factory: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-0a59e68c6af2"
+		},
+		{
+			"message": "[Kore] @HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` para el cliente por defecto o indicar un nombre válido.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-eb20cd82e2da"
+		},
+		{
+			"message": "[Kore] @Named: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-02781de5c618"
+		},
+		{
 			"message": "[Kore] `<registro>`: `<tipo>` en binds debe ser un supertipo de la clase",
 			"correction": "Dejar solo supertipos de la clase en `binds`",
 			"group": "@Single y @Factory",
@@ -1187,6 +1264,20 @@
 			"group": "@Single y @Factory",
 			"severity": "error",
 			"anchor": "kore-74ca938bdc1a"
+		},
+		{
+			"message": "[Kore] @Single `<X>` no admite parámetros de contexto",
+			"correction": "Declarar las dependencias como parámetros ordinarios.",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-987c8cca9380"
+		},
+		{
+			"message": "[Kore] @Factory `<X>` no admite parámetros de contexto",
+			"correction": "Declarar las dependencias como parámetros ordinarios.",
+			"group": "@Single y @Factory",
+			"severity": "error",
+			"anchor": "kore-99bfc9b5b885"
 		},
 		{
 			"message": "[Kore] `<registro>` no puede ser de extensión ni genérica",

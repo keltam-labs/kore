@@ -22,7 +22,7 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 | Opción | Qué hace | Valor con el plugin |
 |---|---|---|
 | `kore.moduleId` | Id único del módulo. Si se omite en la app, usa `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
-| `kore.app` | Acepta `true` o `false`. Con `true` activa la generación y validación de app. | Pasa `true` con `app()`, `application` o `com.android.application`. En los demás casos se omite. |
+| `kore.app` | `true` activa la generación y validación de app. `false` impide declarar una entrada `@Kore`. | Pasa `true` para la capa `App` (`app()`) o, sin capa, con `application` o `com.android.application`. Pasa `false` para cualquier otra capa declarada o inferida. Lo omite en módulos sin capa que no son apps. |
 | `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
 | `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps. KSP requiere el paquete en la app. Las pistas siempre van en `com.keltam.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)`. |
@@ -91,10 +91,15 @@ single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
 Los constructores y las funciones registradas reciben sus argumentos por nombre. Kore emite `get()` o
 `getOrNull()` según si el parámetro admite null. Con `@Named("x")` de Kore, emite `get(named("x"))` o
 `getOrNull(named("x"))`. Kore también reconoce la primera anotación de nombre corto `Named`, toma su argumento
-`value` o el primero disponible y usa el valor si es un texto que contiene algún carácter distinto de un espacio
-en blanco. Los parámetros con valor por defecto se omiten. Las funciones se llaman por su nombre y deben carecer
-de sobrecargas de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
+`value` o el primero disponible y usa el valor si es una cadena de texto. Los parámetros con valor por defecto
+se omiten en la llamada. Las funciones se llaman por su nombre y deben carecer de sobrecargas
+de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
 
+En `@Single`, `@Factory`, `@HttpClientInstance` y `@Named`, la cadena vacía (`""`) indica que el registro
+no tiene calificador. Kore rechaza los nombres formados solo por espacios y conserva los demás sin recortarlos.
+
+El código generado declara el opt-in a `KoreInternalApi` para usar `KoreModuleHint`, `KoreManifest`,
+`KoreIntentDecoder`, `koreGraphSpec` y `koreAppSpec`. El plugin hace lo mismo para `startKoreMcp`.
 El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 definiciones, las divide en bloques de
 hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
 de un método de la JVM.
@@ -164,6 +169,8 @@ En las tablas, `<X>` y los demás valores entre ángulos representan datos que a
 
 | Mensaje | Qué hacer |
 |---|---|
+| kore.app=false no admite un punto de entrada @Kore | Declarar la entrada en la app. |
+| kore.app=true no admite un punto de entrada @KoreModule | Reservar `@KoreModule` para una feature. |
 | kore.app solo acepta true o false | Usar uno de esos valores. |
 | kore.start solo acepta true o false | Usar uno de esos valores. |
 | Una app sin @Kore necesita kore.package para generar koreModules | Configurar `packageName` en el plugin o pasar `kore.package` a KSP. |
@@ -208,7 +215,8 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | @KoreModel va sobre una clase | Ponerla sobre la clase del ViewModel |
 | @KoreModel `<X>` debe ser una clase concreta | No puede ser `abstract`, `sealed`, una interfaz ni un `object` |
 | @KoreModel `<X>` no puede ser genérica ni inner: Koin la crea con su constructor | Sacarle los parámetros de tipo, o moverla al primer nivel |
-| @KoreModel `<X>` debe ser pública o internal: la crea el módulo de Koin generado | Quitar `private` |
+| @KoreModel `<X>` debe ser pública o internal: la crea el módulo de Koin generado | Hacer públicos o `internal` el ViewModel y todos sus contenedores. |
+| Los @KoreModel `<clases>` generan el mismo archivo `<archivo>`.kt | Renombrar una clase o cambiarla de paquete para distinguir los nombres concatenados. |
 | `<X>` tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel | Dejar solo `@KoreModel` |
 | @KoreModel `<X>` debe extender KoreViewModel | Extender `KoreViewModel<S, I, E>` |
 | No se pudo leer el intent (el segundo tipo de KoreViewModel) de `<X>` | El tipo `I` no resuelve: suele ser un import que falta |
@@ -222,6 +230,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 |---|---|
 | La @Action `<X>` no está en una clase con @KoreModel: nadie la llamaría | Moverla al ViewModel, o anotarlo con `@KoreModel` |
 | La @Action `<X>` debe ser pública (ni internal ni private): la llama el código generado | Quitar el modificador |
+| La @Action `<X>` no admite parámetros de contexto | Inyectar las dependencias en el constructor del ViewModel. |
 | La @Action `<X>` no puede ser de extensión ni genérica | Hacerla una función miembro común |
 | La @Action `<X>` no nombra ningún intent | `@Action(Intent::class)` |
 | `<I>` en la @Action `<X>` no es un intent de `<Raíz>` | Nombrar intents del sealed del ViewModel |
@@ -235,6 +244,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | Mensaje | Qué hacer |
 |---|---|
 | @KoreScreen requiere una función @Composable | Agregar `@Composable` a la función que registra el destino. |
+| @KoreScreen no admite parámetros de contexto | Obtener el contexto dentro del composable. |
 | @KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo | Declarar una función de nivel superior pública o internal, sin receptor ni genéricos. |
 | @KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron `<N>` | Declarar un solo parámetro de ViewModel. |
 | El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable | Hacer visible el tipo y evitar parámetros anulables o vararg. |
@@ -255,6 +265,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | @Guarded repite la clave `<X>` en la misma pantalla | Declarar esa clave una vez. |
 | @`<Anotación>` necesita una clave de navegación accesible declarada como objeto | Declarar una clave visible del tipo que requiere la anotación. |
 | @KoreGuard requiere una clase que implemente Guard | Implementar `Guard` en una clase que Koin pueda construir. |
+| @KoreShell no admite parámetros de contexto | Obtener el contexto dentro del composable. |
 | @KoreShell requiere una función @Composable de nivel superior con content: @Composable () -> Unit y valores por defecto en los otros parámetros | Ajustar la firma del composable de la Shell. |
 | @KoreTransition requiere un objeto accesible que implemente NavTransition | Declarar la implementación como objeto visible. |
 | La clave de navegación `<X>` tiene más de una implementación: `<implementaciones>` | Conservar una implementación por clave y reservar las claves incorporadas. |
@@ -306,9 +317,9 @@ Activa `networking()` en el módulo que declara funciones `@HttpClientInstance`.
 debe ser de primer nivel, pública o `internal`, sin sobrecargas, receptor, parámetros de tipo
 ni suspensión, y devolver un `io.ktor.client.HttpClient` no nulo. Kore resuelve los parámetros
 obligatorios en Koin, respeta `@Named` y deja que Kotlin aplique los valores por defecto.
-El nombre vacío o compuesto solo de espacios registra el cliente sin calificador. Un nombre
-explícito usa `named(name)`. La app comprueba que cada nombre y el cliente por defecto
-aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature
+El nombre vacío registra el cliente sin calificador. Un nombre formado solo por espacios produce
+un error de compilación. Un nombre válido no vacío usa `named(name)`. La app comprueba que cada nombre
+y el cliente por defecto aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature
 guardan los registros para esa comprobación.
 
 | Diagnóstico | Cómo resolverlo |
@@ -316,6 +327,7 @@ guardan los registros para esa comprobación.
 | @HttpClientInstance va sobre una función que devuelve HttpClient | Anotar la función que crea el cliente |
 | @HttpClientInstance `<X>` debe ser una función de primer nivel | Moverla fuera de la clase o del objeto |
 | @HttpClientInstance `<X>` debe ser pública o internal: la llama el módulo de Koin generado | Darle visibilidad pública o interna |
+| @HttpClientInstance `<X>` no admite parámetros de contexto | Declarar las dependencias como parámetros ordinarios. |
 | @HttpClientInstance `<X>` no puede ser de extensión ni genérica | Quitar el receptor y los parámetros de tipo |
 | @HttpClientInstance `<X>` no puede ser suspend: Koin la llama desde un bloque sin suspensión | Crear el cliente desde una función sin suspensión |
 | @HttpClientInstance `<X>` debe devolver HttpClient | Devolver el tipo de Ktor sin nulabilidad |
@@ -488,6 +500,15 @@ El módulo que registra una fuente de datos necesita un id. La anotación propia
 | `<X>` lleva más de una anotación de fuente de datos: `<anotaciones>` | Dejar una |
 | La fuente de datos `<X>` debe terminar en `<sufijo>` | Terminar el nombre de la clase con el nombre de la anotación |
 
+### Calificadores de Koin
+
+| Mensaje | Qué hacer |
+|---|---|
+| @Single: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio. |
+| @Factory: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio. |
+| @HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` para el cliente por defecto o indicar un nombre válido. |
+| @Named: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro. |
+
 ### `@Single` y `@Factory`
 
 En estas tablas, `<registro>` representa la anotación seguida por el nombre de la declaración
@@ -498,6 +519,8 @@ En estas tablas, `<registro>` representa la anotación seguida por el nombre de 
 | `<registro>`: `<tipo>` en binds debe ser un supertipo de la clase | Dejar solo supertipos de la clase en `binds` |
 | `<registro>` debe ser una función de primer nivel | Moverla al primer nivel del archivo |
 | `<registro>` debe ser pública o internal: la llama el módulo de Koin generado | Quitar `private` |
+| @Single `<X>` no admite parámetros de contexto | Declarar las dependencias como parámetros ordinarios. |
+| @Factory `<X>` no admite parámetros de contexto | Declarar las dependencias como parámetros ordinarios. |
 | `<registro>` no puede ser de extensión ni genérica | Usar una función común sin parámetros de tipo |
 | `<registro>` no puede ser suspend: Koin la llama desde un bloque sin suspensión | Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia |
 | `<registro>` no admite binds en una función | Quitar `binds` y devolver el tipo que se quiere registrar |

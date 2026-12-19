@@ -209,7 +209,7 @@ class RemoteDataSourceProcessorTest {
         )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val generated = result.generatedFiles()
+        val generated = result.generatedFilesByName()
         assertContains(generated.getValue("NotesRemoteDSImpl.kt"), "internal class NotesRemoteDSImpl")
         assertContains(generated.getValue("Nested_NotesRemoteDSImpl.kt"), "internal class Nested_NotesRemoteDSImpl")
         assertContains(generated.values.joinToString("\n"), "factory<NotesRemoteDS>")

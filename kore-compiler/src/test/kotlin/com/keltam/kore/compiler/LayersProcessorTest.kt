@@ -13,6 +13,67 @@ import kotlin.test.assertTrue
 class LayersProcessorTest {
 
     @Test
+    fun givenContextProviders_whenRegistering_thenRejectsSingleAndFactory() {
+        val result = compile(feature("""
+            context(label: String)
+            @Single fun text(): String = label
+            context(label: String)
+            @Factory fun size(): Int = label.length
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "[Kore] @Single app.products.text no admite parámetros de contexto")
+        assertContains(result.messages, "[Kore] @Factory app.products.size no admite parámetros de contexto")
+    }
+
+    @Test
+    fun givenEmptyAndNamedQualifiers_whenInjecting_thenMatchesKoinRegistrations() {
+        val result = compile(feature("""
+            @Single(name = "") fun text(): String = "base"
+            @Factory(name = "") fun count(): Int = 4
+            @Factory(name = "") fun flag(): Boolean = true
+            @Single(name = "other") fun other(): String = "extra"
+            @Factory class Values(
+                val text: String,
+                @Named("") val count: Int,
+                val flag: Boolean,
+                @Named("other") val other: String,
+            )
+            object Check {
+                fun run(): String {
+                    val app = koinApplication { modules(ProductsKore().koinModule) }
+                    try {
+                        return with(app.koin.get<Values>()) { text + count + flag + other }
+                    } finally {
+                        app.close()
+                    }
+                }
+            }
+        """))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals("base4trueextra", result.run("app.products.Check"))
+    }
+
+    @Test
+    fun givenBlankQualifiers_whenRegistering_thenRejectsEachAnnotation() {
+        val result = compile(feature("""
+            @Single(name = " ") class Service
+            @Factory(name = "  ") fun count(): Int = 4
+            @Factory class Values(@Named(" ") val text: String)
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        for (annotation in listOf("@Single", "@Factory", "@Named")) {
+            assertContains(result.messages, "[Kore] $annotation: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre")
+        }
+    }
+
+    @Test
+    fun givenBlankNamedDefault_whenRegisteringFunction_thenReportsInvalidQualifier() {
+        assertError("@Named: el nombre no puede quedar en blanco", feature("""
+            @Single fun count(@Named(" ") text: String = ""): Int = text.length
+        """))
+    }
+
+    @Test
     fun givenLayeredFeature_whenKoinStarts_thenResolvesEveryRegistration() {
         val result = compile(
             feature(
@@ -110,7 +171,7 @@ class LayersProcessorTest {
 
         val result = compile(feature("@lib.CacheDS class ProductCacheDS"), classpath = listOf(library.outputDirectory))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("KoreModule_app_x002eproducts_x002eProductsKore.kt"), "factory { ProductCacheDS() }")
+        assertContains(result.generatedFilesByName().getValue("KoreModule_app_x002eproducts_x002eProductsKore.kt"), "factory { ProductCacheDS() }")
     }
 
     @Test

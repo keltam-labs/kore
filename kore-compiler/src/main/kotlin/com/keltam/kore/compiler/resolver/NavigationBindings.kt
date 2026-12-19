@@ -23,7 +23,7 @@ internal fun KSAnnotation.navigationKey(): KSClassDeclaration? =
 
 internal fun KSClassDeclaration.isAccessibleNavigationKey(): Boolean =
     classKind == ClassKind.OBJECT && qualifiedName != null &&
-        generateSequence<KSDeclaration>(this) { it.parentDeclaration }.all { it.isVisibleInModule() }
+        isAccessibleInModule()
 
 internal data class ResolvedNavigationBinding(val key: KSClassDeclaration, val implementation: KSDeclaration, val guard: DefinitionSpec? = null) {
     fun hint(module: String) = NavigationBindingHint(key.displayName(), implementation.displayName(), module)
@@ -56,12 +56,12 @@ internal object NavigationBindings {
                 }
                 val valid = if (annotation == "KoreShell") {
                     val function = declaration as? KSFunctionDeclaration
+                    if (function?.reportContextParameters("@KoreShell", logger) == true) return@mapNotNull null
                     function != null && validShell(function)
                 } else {
                     declaration is KSClassDeclaration && declaration.classKind == ClassKind.OBJECT &&
                         declaration.isOrExtends("$NAVIGATION_PACKAGE.NavTransition") &&
-                        generateSequence(declaration as KSDeclaration) { it.parentDeclaration }
-                            .all { it.isVisibleInModule() }
+                        declaration.isAccessibleInModule()
                 }
                 if (!valid) {
                     val signature = if (annotation == "KoreShell") {

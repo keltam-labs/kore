@@ -43,16 +43,7 @@ internal object ManifestGenerator {
             .build()
         return FileSpec.builder(manifest.manifestClass)
             .addFileComment(GENERATED_FILE_COMMENT)
-            .apply {
-                if (manifest.httpClients.isNotEmpty() || manifest.remoteClients.isNotEmpty()) {
-                    addAnnotation(
-                        AnnotationSpec.builder(KoreNames.OPT_IN)
-                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                            .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                            .build()
-                    )
-                }
-            }
+            .addAnnotation(internalApiOptIn)
             .addType(type)
             .build()
     }

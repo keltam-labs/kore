@@ -11,6 +11,27 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCompilerApi::class)
 class QueuedRepositoryProcessorTest {
     @Test
+    fun givenVarargBeforeRequiredParameters_whenCallingWrapper_thenForwardsAllArguments() {
+        val result = compile(source("""
+            interface NotesRepository {
+                suspend fun save(vararg ids: Int, force: Boolean, label: String): String
+            }
+            @Repository class NotesRepositoryImpl : NotesRepository {
+                override suspend fun save(vararg ids: Int, force: Boolean, label: String): String =
+                    ids.joinToString() + "/" + force + "/" + label
+            }
+            object Check {
+                @OptIn(com.keltam.kore.KoreInternalApi::class)
+                fun run(): String = kotlinx.coroutines.runBlocking {
+                    NotesRepositoryQueued(NotesRepositoryImpl(), CallQueues()).save(2, 7, force = true, label = "ok")
+                }
+            }
+        """), options = moduleOptions)
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals("2, 7/true/ok", result.run("notes.Check"))
+    }
+
+    @Test
     fun givenQueuedRepository_whenProcessed_thenGeneratesSignaturesKeysAndRegistration() {
         val result = compile(source("""
             private object Mutations
@@ -58,7 +79,7 @@ class QueuedRepositoryProcessorTest {
             }
         """), options = moduleOptions)
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val files = result.generatedFiles()
+        val files = result.generatedFilesByName()
         val wrapper = files.getValue("NotesRepositoryQueued.kt")
         assertContains(wrapper, "NotesRepository by impl")
         assertContains(wrapper, "notes.NotesRepository#sync()")
@@ -103,7 +124,7 @@ class QueuedRepositoryProcessorTest {
             }
         """), options = moduleOptions)
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val files = result.generatedFiles()
+        val files = result.generatedFilesByName()
         assertFalse(files.keys.any { it.endsWith("RepositoryQueued.kt") })
         val module = files.values.single { "factory<NotesRepository>" in it }
         assertContains(module, "factory<NotesRepository> { NotesRepositoryImpl() }")
@@ -217,7 +238,7 @@ class QueuedRepositoryProcessorTest {
             }
         """), classpath = listOf(library.outputDirectory), options = moduleOptions)
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("NotesRepositoryQueued.kt"), ", revision)")
+        assertContains(result.generatedFilesByName().getValue("NotesRepositoryQueued.kt"), ", revision)")
     }
 
     @Test
@@ -252,7 +273,7 @@ class QueuedRepositoryProcessorTest {
         """), options = moduleOptions)
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val wrapper = result.generatedFiles().getValue("NotesRepositoryQueued.kt")
+        val wrapper = result.generatedFilesByName().getValue("NotesRepositoryQueued.kt")
         for (marker in listOf("ParameterApi", "ReturnApi", "ArgumentApi", "BoundApi")) {
             assertContains(wrapper, "$marker::class")
         }
@@ -271,7 +292,7 @@ class QueuedRepositoryProcessorTest {
         """), options = moduleOptions)
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("NotesRepositoryQueued.kt"), "ExperimentalSync::class")
+        assertContains(result.generatedFilesByName().getValue("NotesRepositoryQueued.kt"), "ExperimentalSync::class")
     }
 
     @Test
@@ -328,7 +349,7 @@ class QueuedRepositoryProcessorTest {
             }
         """), options = moduleOptions)
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("Admin_NotesRepositoryQueued.kt"), "class Admin_NotesRepositoryQueued")
+        assertContains(result.generatedFilesByName().getValue("Admin_NotesRepositoryQueued.kt"), "class Admin_NotesRepositoryQueued")
     }
 
     @Test

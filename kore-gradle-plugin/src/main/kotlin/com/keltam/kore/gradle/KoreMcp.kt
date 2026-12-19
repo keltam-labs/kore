@@ -146,7 +146,9 @@ abstract class GenerateKoreMcp : DefaultTask() {
             """.trimIndent()
         }
         directory.resolve("KoreMcpStart.kt").writeText(
-            "package $targetPackage\n\ninternal ${modifier}fun startKoreBridge(koin: org.koin.core.Koin) {\n" +
+            "package $targetPackage\n\n" +
+                (if (token == null) "" else "@OptIn(com.keltam.kore.KoreInternalApi::class)\n") +
+                "internal ${modifier}fun startKoreBridge(koin: org.koin.core.Koin) {\n" +
                 body.prependIndent("    ") + "\n}\n",
         )
     }

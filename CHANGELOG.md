@@ -33,6 +33,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   una orden posterior. El audio conserva la captura original.
 - Whisper distingue los fallos recuperables de inferencia por su tipo.
 - Voz y red usan la jerarquía Web predeterminada de Kotlin. Red configura Darwin al crearse `iosMain`.
+- `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y
+  `startKoreMcp` requieren `@OptIn(KoreInternalApi::class)` para su uso directo. KSP y el plugin
+  de Gradle incluyen el opt-in en el código generado.
 
 ### Corregido
 
@@ -45,9 +48,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.
-
-### Corregido
-
 - Los diálogos y las hojas se cierran sobre el ViewModel actual. Cambiar de handler o de clase de
   substate descarta el cierre animado pendiente y el estado de apertura del modal anterior.
 - Los nuevos snackbars usan la duración individual vigente al entrar en la cola.
@@ -60,6 +60,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   La referencia del spec aclara que el cliente HTTP predeterminado se representa omitiendo `client`.
 - El esquema de `kore.json` admite `mcp.module` vacío, rechaza segmentos reservados en `basePackage`
   y permite validar `web.basePath` con el motor de expresiones regulares de Go.
+- KSP reporta juntos los errores del constructor de un `@KoreModel`, sus acciones y la cobertura de intents.
+- KSP detecta los ViewModels con contenedores inaccesibles y las colisiones de nombres de despacho
+  en un mismo paquete. El diagnóstico identifica las declaraciones afectadas.
+- Las llamadas generadas para repositorios en cola nombran los argumentos que siguen a un `vararg`.
+- KSP rechaza parámetros de contexto en funciones `@Single`, `@Factory`, `@HttpClientInstance`,
+  `@Action`, `@KoreScreen` y `@KoreShell`.
+- KSP rechaza los nombres formados solo por espacios en `@Single`, `@Factory`, `@HttpClientInstance`
+  y `@Named`. La cadena vacía sigue indicando un registro sin calificador.
 
 ## [0.2.0] - 2026-12-13
 

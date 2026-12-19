@@ -3,7 +3,6 @@ package com.keltam.kore.compiler.resolver
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
@@ -65,7 +64,7 @@ internal class RemoteDataSourceResolver(
             logger.error("$label debe llamarse <Base>RemoteDS", declaration)
             return null
         }
-        val accessible = generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() }
+        val accessible = declaration.isAccessibleInModule()
         if (!accessible || declaration.typeParameters.isNotEmpty()) {
             logger.error("$label requiere una interfaz pública o internal accesible y sin genéricos", declaration)
             return null

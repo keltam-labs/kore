@@ -13,6 +13,7 @@ package com.keltam.kore
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
+@KoreInternalApi
 public annotation class KoreModuleHint(
     val id: String,
     val includes: Array<String> = [],
