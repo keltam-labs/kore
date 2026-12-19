@@ -21,11 +21,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
     private var migrating = false
 
     override fun apply(target: Project) {
-        // Las opciones del compilador se fijan antes de ejecutar las tareas. Una ruta limita el cambio al módulo.
-        val path = target.path.removeSuffix(":")
-        migrating = target.gradle.startParameter.taskNames.any { selector ->
-            selector == MIGRATE || selector == "$path:$MIGRATE" || selector == "$path:$MIGRATE".removePrefix(":")
-        }
+        migrating = target.isMigrationRequested()
         val compilations = target.tasks.withType(KotlinCompilationTask::class.java)
         val report = target.layout.buildDirectory.file(REPORT)
         if (migrating) {
@@ -96,6 +92,25 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
                 }
             }
         }
+    }
+
+    // Kotlin fija las opciones de FIR antes de que Gradle termine de construir el grafo de tareas.
+    private fun Project.isMigrationRequested(): Boolean {
+        val start = gradle.startParameter
+        val selectors = start.taskNames.filter { it.substringAfterLast(':') == MIGRATE }
+        if (selectors.isEmpty()) {
+            return false
+        }
+        val taskPath = absoluteProjectPath(MIGRATE)
+        if (taskPath in selectors) {
+            return true
+        }
+
+        // projectDir puede estar reasignado en settings. La descendencia la determina la ruta de Gradle.
+        val directory = (start.projectDir ?: start.currentDir).canonicalFile
+        val invocation = generateSequence(this) { it.parent }
+            .firstOrNull { it.projectDir.canonicalFile == directory } ?: return false
+        return selectors.any { it == MIGRATE || invocation.absoluteProjectPath(it) == taskPath }
     }
 
     private fun enabled(project: Project): Boolean =

@@ -2,6 +2,10 @@ package com.keltam.kore.gradle
 
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFileAttributeView
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -19,6 +23,43 @@ class KoreNameArgumentsTest {
         report.writeText("$source\t8\tx = \n$source\t11\ty = \n$source\t8\tx = \n")
         assertEquals(2, applyInsertions(listOf(MigrationReport(module.root, report, setOf(source))), emptySet()))
         assertEquals("\uFEFF// 😀\r\nf(x = 1, y = 2)\r\n", source.readText())
+    }
+
+    @Test
+    fun cleansUpPartialWritesWithoutReplacingAnyOriginal() {
+        val first = module.newFile("First.kt").apply { writeText("f(1)") }
+        val second = module.newFile("Second.kt").apply { writeText("f(2)") }
+        val report = module.newFile("fix.tsv")
+        report.writeText("$first\t2\tx = \n$second\t2\tx = \n")
+        val reports = listOf(MigrationReport(module.root, report, setOf(first, second)))
+        val originals = module.root.listFiles()!!.toSet()
+        var writes = 0
+        assertFailsWith<IOException> {
+            applyInsertions(reports, emptySet()) { temporary, text ->
+                if (++writes == 2) {
+                    temporary.writeText(text.take(1))
+                    throw IOException("Escritura incompleta")
+                }
+                temporary.writeText(text)
+            }
+        }
+        assertEquals(2, writes)
+        assertEquals("f(1)", first.readText())
+        assertEquals("f(2)", second.readText())
+        assertEquals(originals, module.root.listFiles()!!.toSet())
+    }
+
+    @Test
+    fun preservesPosixPermissionsWhenReplacingSource() {
+        val source = module.newFile("Example.kt").apply { writeText("f(1)") }
+        val path = source.toPath()
+        val view = Files.getFileAttributeView(path, PosixFileAttributeView::class.java) ?: return
+        val permissions = PosixFilePermissions.fromString("rwxr-----")
+        view.setPermissions(permissions)
+        val report = module.newFile("fix.tsv").apply { writeText("$source\t2\tx = \n") }
+        applyInsertions(listOf(MigrationReport(module.root, report, setOf(source))), emptySet())
+        assertEquals("f(x = 1)", source.readText())
+        assertEquals(permissions, Files.getPosixFilePermissions(path))
     }
 
     @Test

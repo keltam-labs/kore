@@ -8,6 +8,10 @@ import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.AclFileAttributeView
+import java.nio.file.attribute.PosixFileAttributeView
 
 internal class MigrationModule(
     val directory: File,
@@ -51,6 +55,7 @@ private data class Insertion(
 internal fun applyInsertions(
     reports: List<MigrationReport>,
     buildDirectories: Set<File>,
+    writeTemporary: (File, String) -> Unit = { file, text -> file.writeText(text) },
 ): Int {
     val builds = buildDirectories.map { it.canonicalFile }
     val edits = mutableMapOf<File, MutableMap<Int, Insertion>>()
@@ -105,6 +110,41 @@ internal fun applyInsertions(
         }
         bom + result.toString().replace("\n", newline)
     }
-    changes.forEach { (path, text) -> path.writeText(text) }
+    // Preparar el lote completo antes de sustituir el primer original. La atomicidad es por archivo.
+    val staged = mutableMapOf<File, File>()
+    try {
+        for ((source, text) in changes) {
+            val temporary = Files.createTempFile(source.parentFile.toPath(), ".kore-", ".tmp").toFile()
+            staged[source] = temporary
+            writeTemporary(temporary, text)
+            copyPermissions(source, temporary)
+        }
+        for ((source, temporary) in staged) {
+            Files.move(
+                temporary.toPath(),
+                source.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+    } finally {
+        staged.values.forEach { Files.deleteIfExists(it.toPath()) }
+    }
     return edits.values.sumOf { it.size }
+}
+
+private fun copyPermissions(
+    source: File,
+    temporary: File,
+) {
+    val original = source.toPath()
+    val target = temporary.toPath()
+    val posix = Files.getFileAttributeView(original, PosixFileAttributeView::class.java)
+    if (posix != null) {
+        Files.setPosixFilePermissions(target, posix.readAttributes().permissions())
+    } else {
+        val view = AclFileAttributeView::class.java
+        val acl = Files.getFileAttributeView(original, view) ?: return
+        Files.getFileAttributeView(target, view).acl = acl.acl
+    }
 }

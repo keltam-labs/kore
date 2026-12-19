@@ -3,8 +3,10 @@ package com.keltam.kore.gradle
 import org.gradle.testkit.runner.TaskOutcome
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 internal class KoreStyleTest : KorePluginTestKit() {
     private fun example() = jvmAppFixture(withKoreBuild = true).apply {
@@ -48,6 +50,45 @@ internal class KoreStyleTest : KorePluginTestKit() {
         assertContains(source.readText(), "label(42)")
         runner(project, ":consumer:koreNameArguments").build()
         assertContains(source.readText(), "label(value = 42)")
+    }
+
+    @Test
+    fun unqualifiedMigrationFromSubprojectLeavesSiblingUntouched() {
+        val project = example()
+        project.resolve("settings.gradle.kts").appendText("\ninclude(\":other\", \":consumer:child\")\n")
+        project.moduleScript(":consumer").copyTo(project.moduleScript(":other"))
+        val consumer = project.resolve("consumer")
+        val source = consumer.resolve("src/main/kotlin/Example.kt")
+        val sibling = source.copyTo(project.resolve("other/src/main/kotlin/Example.kt"))
+        project.moduleScript(":consumer").copyTo(project.moduleScript(":consumer:child"))
+        val child = source.copyTo(consumer.resolve("child/src/main/kotlin/Example.kt"))
+        val original = sibling.readBytes()
+
+        val result = runner(consumer, "koreNameArguments", "--configuration-cache").build()
+
+        assertContains(source.readText(), "label(value = 42)")
+        assertContains(child.readText(), "label(value = 42)")
+        assertContentEquals(original, sibling.readBytes())
+        assertNull(result.task(":other:compileKotlin"))
+    }
+
+    @Test
+    fun relativeMigrationSelectsOnlyTheNamedChild() {
+        val project = example()
+        project.resolve("settings.gradle.kts").appendText("\ninclude(\":consumer:child:leaf\")\n")
+        val consumer = project.resolve("consumer")
+        val source = consumer.resolve("src/main/kotlin/Example.kt")
+        val original = source.readBytes()
+        for (path in listOf(":consumer:child", ":consumer:child:leaf")) {
+            project.moduleScript(":consumer").copyTo(project.moduleScript(path))
+            project.writeJvmSource(path, "Example.kt", source.readText())
+        }
+
+        runner(consumer, "child:koreNameArguments").build()
+
+        assertContentEquals(original, source.readBytes())
+        assertContains(consumer.resolve("child/src/main/kotlin/Example.kt").readText(), "label(value = 42)")
+        assertContentEquals(original, consumer.resolve("child/leaf/src/main/kotlin/Example.kt").readBytes())
     }
 
     @Test
