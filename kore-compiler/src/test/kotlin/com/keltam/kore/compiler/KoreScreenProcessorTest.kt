@@ -296,7 +296,7 @@ class KoreScreenProcessorTest {
     """)
 
     @Test
-    fun `reúne destinos directos e indirectos y mantiene la descripción de la pantalla`() {
+    fun givenDirectAndIndirectDestinations_whenGeneratingSpec_thenPreservesScreenDescription() {
         val base = module("base", source("base", """
             object Sesion : KoreGuardKey
             @KoreGuard(Sesion::class)
@@ -344,20 +344,20 @@ class KoreScreenProcessorTest {
             val query = loader.loadClass("app.Consulta")
             (query.getMethod("run").invoke(query.getField("INSTANCE").get(null)) as String).split('\n', limit = 2)
         }
-        val modules = KoreSpecProcessorTest().modules(spec)
-        val screens = modules.flatMap { it.getValue("screens").jsonArray }.map { it.jsonObject }
+        val modules = modules(spec)
+        val screens = modules.flatMap { it.objects("screens") }
         assertEquals(listOf("app.Ruta", "base.Ruta", "puente.Ruta", "puente.Vacia"),
             Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content })
         assertEquals(Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
-            screens.map { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content })
-        val models = modules.flatMap { it.getValue("viewModels").jsonArray }.map { it.jsonObject }
-            .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
+            screens.map { it.getValue("route").jsonObject.string("name") })
+        val models = modules.flatMap { it.objects("viewModels") }
+            .associate { it.string("name") to it.string("description") }
         assertEquals("Pantalla indirecta", models["base.SinPantalla"])
         assertEquals("", models["base.OtroModelo"])
         assertEquals("Pantalla directa", models["app.Modelo"])
-        val graph = modules.flatMap { it.getValue("graphs").jsonArray }.map { it.jsonObject }
-            .single { it.getValue("name").jsonPrimitive.content == "puente.Secundario" }
-        assertEquals("base.Marco", graph.getValue("shell").jsonPrimitive.content)
+        val graph = modules.flatMap { it.objects("graphs") }
+            .single { it.string("name") == "puente.Secundario" }
+        assertEquals("base.Marco", graph.string("shell"))
         assertEquals("base.Sesion", graph.getValue("guards").jsonArray.single().jsonPrimitive.content)
     }
 
@@ -407,7 +407,7 @@ class KoreScreenProcessorTest {
     """)
 
     @Test
-    fun `el spec califica la Shell de un grafo de un módulo de rutas sin pista`() {
+    fun givenRoutesModuleWithoutHint_whenGeneratingSpec_thenQualifiesGraphShell() {
         val routes = compile(SourceFile.kotlin("Rutas.kt", """
             package rutas
             import com.keltam.kore.navigation.*
@@ -431,15 +431,15 @@ class KoreScreenProcessorTest {
             }
         """), listOf(feature.outputDirectory, routes.outputDirectory), app = true)
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
-        val modules = KoreSpecProcessorTest().modules(app.run("app.Consulta"))
-        val fragment = modules.single { it.getValue("id").jsonPrimitive.content == "feature" }
-        val shell = modules.single { it.getValue("id").jsonPrimitive.content == "app" }
-            .getValue("shells").jsonArray.single().jsonObject
-        assertEquals("rutas.Marco", shell.getValue("key").jsonPrimitive.content)
-        assertEquals("app.marco", shell.getValue("function").jsonPrimitive.content)
-        val graph = fragment.getValue("graphs").jsonArray.single().jsonObject
-        val screen = fragment.getValue("screens").jsonArray.single().jsonObject
-        assertEquals("rutas.Marco", graph.getValue("shell").jsonPrimitive.content)
+        val modules = modules(app.run("app.Consulta"))
+        val fragment = modules.single { it.string("id") == "feature" }
+        val shell = modules.single { it.string("id") == "app" }
+            .objects("shells").single()
+        assertEquals("rutas.Marco", shell.string("key"))
+        assertEquals("app.marco", shell.string("function"))
+        val graph = fragment.objects("graphs").single()
+        val screen = fragment.objects("screens").single()
+        assertEquals("rutas.Marco", graph.string("shell"))
         assertFalse("shell" in screen)
     }
 
@@ -608,9 +608,9 @@ class KoreScreenProcessorTest {
             }
         """))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val module = KoreSpecProcessorTest().modules(result.run("demo.Consulta")).single()
-        val screen = module.getValue("screens").jsonArray.single().jsonObject
-        assertEquals("demo/detalle/{id}", screen.getValue("deepLink").jsonPrimitive.content)
+        val module = modules(result.run("demo.Consulta")).single()
+        val screen = module.objects("screens").single()
+        assertEquals("demo/detalle/{id}", screen.string("deepLink"))
     }
 
     private fun errorEnPantalla(message: String, extra: String, pkg: String = "demo") {
