@@ -188,6 +188,7 @@ func TestInitRejectsOldKoreBeforeWriting(t *testing.T) {
 func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
+	put(t, root, catalog, "[versions]\nkore = \"0.2.0\"\n")
 	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.2.0"}`)
 	before := snapshot(t, root, pathsIn(t, root))
 	failCommand(t, root, "El proyecto usa Kore 0.2.0 y esta CLI genera código para Kore 0.3.0 o superior. "+
@@ -196,6 +197,27 @@ func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("new modifica el proyecto con Kore 0.2.0")
 	}
+}
+
+func TestNewRejectsDifferentCatalogVersionBeforeWriting(t *testing.T) {
+	for _, v := range []string{"0.2.0", "0.4.0"} {
+		root := tempProject(t)
+		initForTest(t, root, "--kore-version", "0.3.0")
+		put(t, root, catalog, strings.Replace(string(read(t, root, catalog)), `kore = "0.3.0"`, `kore = "`+v+`"`, 1))
+		before := snapshot(t, root, pathsIn(t, root))
+		failCommand(t, root, "kore.json dice 0.3.0 y gradle/libs.versions.toml dice "+v,
+			"new", "feature", "notas", "--force")
+		if snapshot(t, root, pathsIn(t, root)) != before {
+			t.Fatal("new modifica el proyecto con versiones distintas de Kore")
+		}
+	}
+}
+
+func TestNewUsesJSONWithoutCatalogVersion(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root, "--kore-version", "0.3.0")
+	put(t, root, catalog, strings.Replace(string(read(t, root, catalog)), `kore = "0.3.0"`, "", 1))
+	invoke(t, root, "new", "feature", "notas")
 }
 
 func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {

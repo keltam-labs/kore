@@ -50,7 +50,7 @@ internal fun registro(onFicha: @Composable (Modelo) -> Unit = {}) = KoreDestinat
 
 @OptIn(KoreInternalApi::class)
 @Composable
-internal fun modeloDeEntrada(): Modelo = checkNotNull(LocalEntryViewModel.current).second as Modelo
+internal fun modeloDeEntrada(): Modelo = checkNotNull(LocalEntryViewModel.current).model as Modelo
 
 @OptIn(KoreInternalApi::class)
 internal inline fun <reified R : Any> destino(

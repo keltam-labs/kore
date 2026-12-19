@@ -3,6 +3,7 @@ package com.keltam.kore.compose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.keltam.kore.DispatcherProvider
 import com.keltam.kore.KoreDispatchers
 import com.keltam.kore.KoreInternalApi
@@ -159,8 +161,24 @@ class StatefulTest {
     fun givenEntryWithoutKoin_whenComposing_thenUsesSameInstance() = runComposeUiTest {
         val model = CounterViewModel()
         setContent {
-            CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to model)) {
+            TestEntry("Contador", model) {
                 Stateful<CounterViewModel> { assertSame(model, handler) }
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun givenEntry_whenNestingAnotherStateful_thenPanelUsesKoin() = runComposeUiTest {
+        val screen = CounterViewModel()
+        val panel = OtherViewModel()
+        startKoin { modules(module { viewModel { panel } }) }
+        setContent {
+            TestEntry("Contador", screen) {
+                Stateful<CounterViewModel> {
+                    assertSame(screen, handler)
+                    Stateful<OtherViewModel> { assertSame(panel, handler) }
+                }
             }
         }
         waitForIdle()
@@ -171,7 +189,7 @@ class StatefulTest {
         val failure = assertFailsWith<IllegalStateException> {
             runComposeUiTest {
                 setContent {
-                    CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to OtherViewModel())) {
+                    TestEntry("Contador", OtherViewModel()) {
                         Stateful<CounterViewModel> {}
                     }
                 }
@@ -185,7 +203,7 @@ class StatefulTest {
     fun givenPreviewInsideEntry_whenComposing_thenIgnoresEntryAndKoin() = runComposeUiTest {
         val model = OtherViewModel()
         setContent {
-            CompositionLocalProvider(LocalEntryViewModel provides ("Otra" to model)) {
+            TestEntry("Otra", model) {
                 ScreenPreview(CounterUiState(count = 7)) {
                     Stateful<CounterViewModel> { Text("count=${uiState().value.count}") }
                 }
@@ -199,4 +217,10 @@ class StatefulTest {
 
 internal fun startCounterKoin(model: CounterViewModel) {
     startKoin { modules(module { viewModel { model } }) }
+}
+
+@Composable
+internal fun TestEntry(route: String, model: ViewModel, content: @Composable () -> Unit) {
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    CompositionLocalProvider(LocalEntryViewModel provides EntryViewModel(route, model, owner), content = content)
 }

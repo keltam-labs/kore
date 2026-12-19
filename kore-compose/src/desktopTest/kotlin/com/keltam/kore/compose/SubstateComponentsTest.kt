@@ -2,7 +2,6 @@ package com.keltam.kore.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -59,7 +58,7 @@ class SubstateComponentsTest {
         val second = CounterViewModel().apply { enableUiSubstate(Confirm("segundo")) }
         val current = mutableStateOf(first)
         setContent {
-            CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to current.value)) {
+            TestEntry("Contador", current.value) {
                 Stateful<CounterViewModel> {
                     if (sheet) {
                         BottomSheetUiSubstate<Confirm> { Text(it.text, Modifier.clickable { dismiss() }) }
@@ -83,7 +82,7 @@ class SubstateComponentsTest {
         val current = mutableStateOf(first)
         lateinit var close: () -> Unit
         setContent {
-            CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to current.value)) {
+            TestEntry("Contador", current.value) {
                 Stateful<CounterViewModel> {
                     BottomSheetUiSubstate<Confirm> {
                         close = ::dismiss
@@ -110,7 +109,7 @@ class SubstateComponentsTest {
         val current = mutableStateOf(CounterViewModel().apply { enableUiSubstate(Confirm("abierto")) })
         var dismissals = 0
         setContent {
-            CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to current.value)) {
+            TestEntry("Contador", current.value) {
                 Stateful<CounterViewModel> {
                     ModalUiSubstate<Confirm>(onDismiss = { dismissals++ }) { Text(it.text) }
                 }

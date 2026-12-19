@@ -41,6 +41,7 @@ import androidx.navigation.toRoute
 import com.keltam.kore.DestinationKind
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.KoreViewModel
+import com.keltam.kore.compose.EntryViewModel
 import com.keltam.kore.compose.LocalEntryViewModel
 import com.keltam.kore.compose.OnNavigation
 import kotlinx.coroutines.CoroutineStart
@@ -423,7 +424,8 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
             }
         }
         val route = R::class.simpleName ?: entry.destination.route ?: "Destino"
-        CompositionLocalProvider(LocalEntryViewModel provides (route to viewModel)) {
+        val shared = remember(route, viewModel, entry) { EntryViewModel(route, viewModel, entry) }
+        CompositionLocalProvider(LocalEntryViewModel provides shared) {
             screen()
         }
     }

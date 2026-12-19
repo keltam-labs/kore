@@ -28,6 +28,35 @@ func supportsTemplates(koreVersion string) bool {
 		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
 }
 
+// El catálogo generado también declara kore en [plugins], donde solo referencia la versión.
+func catalogKoreVersion(root string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(root, catalog))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("no se pudo leer %s: %w", catalog, err)
+	}
+	inVersions := false
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			inVersions = line == "[versions]"
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if inVersions && ok && strings.TrimSpace(key) == "kore" {
+			value = strings.TrimSpace(value)
+			if len(value) < 3 || (value[0] != '"' && value[0] != '\'') || value[len(value)-1] != value[0] {
+				return "", fmt.Errorf("versión de Kore inválida en %s", catalog)
+			}
+			return value[1 : len(value)-1], nil
+		}
+	}
+	return "", nil
+}
+
 type generator struct {
 	plan
 	cfg  config
@@ -270,6 +299,14 @@ func newComponent(o options, cwd string) (generator, error) {
 	root, cfg, err := findProject(cwd)
 	if err != nil {
 		return g, err
+	}
+	catalogVersion, err := catalogKoreVersion(root)
+	if err != nil {
+		return g, err
+	}
+	if catalogVersion != "" && catalogVersion != cfg.KoreVersion {
+		return g, fmt.Errorf("kore.json dice %s y %s dice %s. Usa la misma versión de Kore en ambos archivos (%s o superior).",
+			cfg.KoreVersion, catalog, catalogVersion, minKoreVersion)
 	}
 	if !supportsTemplates(cfg.KoreVersion) {
 		return g, fmt.Errorf("El proyecto usa Kore %s y esta CLI genera código para Kore %s o superior. "+
