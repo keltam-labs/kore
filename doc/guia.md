@@ -423,7 +423,8 @@ anotación de registro. Todas estas anotaciones vienen en `com.keltam.kore`.
 ### El design system
 
 Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incluye el proyecto en
-`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` en el módulo.
+`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` o
+`kore { layer(KoreLayer.Design) }` en el módulo.
 Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
 si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
 `kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
@@ -438,7 +439,7 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   `.colors`, `.typography`, `.shapes` e `.isDark`. El composable traduce los roles a
   `ColorScheme`, `Typography` y `Shapes` de Material para que sus componentes hereden la marca.
   Marca el composable con `@KoreTheme` de `com.keltam.kore`. Es una función pública de nivel superior,
-  sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
+  sin sobrecargas en su paquete, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
   y los demás tienen valor por defecto. La CLI aplica el tema en la raíz de la app y en las previews
   que genera. Las pantallas leen el objeto.
 - **Colores.** Usa un nombre por color según su uso. Para fondos, `background` y `surface`. Para

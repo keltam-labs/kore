@@ -4,7 +4,8 @@ description: Integra el tema y los componentes de marca con las capas de Kore.
 ---
 
 Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incluye el proyecto en
-`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` en el módulo.
+`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` o
+`kore { layer(KoreLayer.Design) }` en el módulo.
 Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
 si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
 `kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
@@ -21,7 +22,7 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   Marca el composable con `@KoreTheme` de `com.keltam.kore`. La CLI exige que el tema esté en un
   módulo `design` para evitar dependencias circulares entre la app y las pantallas.
   Es una función pública de nivel superior,
-  sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
+  sin sobrecargas en su paquete, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
   y los demás tienen valor por defecto. Las pantallas leen el objeto.
   `kore new screen` aplica el tema en la preview de cada pantalla nueva. Si el tema vive en otro
   módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.

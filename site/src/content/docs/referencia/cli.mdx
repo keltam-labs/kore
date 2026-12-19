@@ -80,7 +80,8 @@ y reemplaza a mano `MaterialTheme` por tu composable en `App.kt`.
 `kore new screen` usa el composable marcado con `@KoreTheme` en la preview de cada pantalla nueva.
 Si el tema vive en otro módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
 La CLI solo acepta el tema en
-`:core:design`, en un módulo que declare `kore { design() }` en su `build.gradle.kts` o en uno cuya
+`:core:design`, en un módulo que declare `kore { design() }` o `kore { layer(KoreLayer.Design) }`
+en su `build.gradle.kts` o en uno cuya
 ruta figure en `kore.designModules` del `gradle.properties` de la raíz (rutas separadas por comas).
 
 La CLI solo busca archivos `.kt` en `src/commonMain/kotlin` de cada módulo y omite los directorios

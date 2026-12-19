@@ -28,6 +28,7 @@ internal object ThemeCheck {
             if (theme.typeParameters.isNotEmpty()) {
                 logger.error("@KoreTheme no admite parámetros de tipo", theme)
             }
+            theme.reportOverloads("@KoreTheme", resolver, logger)
             theme.reportContextParameters("@KoreTheme", logger)
             val content = theme.parameters.lastOrNull()
             if (content == null || content.name?.asString() != "content" || !content.isComposableContent()) {

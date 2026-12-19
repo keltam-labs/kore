@@ -54,6 +54,17 @@ internal class ThemeProcessorTest {
     }
 
     @Test
+    fun givenThemeWithUnannotatedOverload_whenCompiled_thenRejectsTheme() {
+        assertError(
+            "@KoreTheme tiene sobrecargas",
+            source("""
+                @KoreTheme @Composable fun Marca(dark: Boolean = false, content: @Composable () -> Unit) {}
+                @Composable fun Marca(color: Int = 0, content: @Composable () -> Unit) {}
+            """),
+        )
+    }
+
+    @Test
     fun givenExtension_whenCompiled_thenRejectsTheme() {
         assertError(
             "@KoreTheme no admite receptor",

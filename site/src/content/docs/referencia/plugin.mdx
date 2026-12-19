@@ -69,7 +69,7 @@ por defecto), `Warn` (avisa) y `Off` (omite la validación). Puedes ejecutar la 
 Consulta el [grafo permitido](/kore/guias/organizacion/#dependencias-de-proyecto).
 El plugin pasa `kore.layer` con la capa inferida o declarada y `kore.design=true` cuando
 detecta un módulo `Design`. Usa la ruta convencional `:core:design` o declara
-`kore { design() }` en el proyecto de tu tema. Si la configuración bajo demanda puede
+`kore { design() }` o `kore { layer(KoreLayer.Design) }` en el proyecto de tu tema. Si la configuración bajo demanda puede
 omitir el proyecto con ruta propia, registra su ruta en `kore.designModules` en el
 `gradle.properties` de la raíz. Esa propiedad también declara la capa para el proyecto listado,
 con precedencia para la capa explícita de su script.

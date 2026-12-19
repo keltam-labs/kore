@@ -127,6 +127,13 @@
 			"anchor": "kore-be7d54fa5faf"
 		},
 		{
+			"message": "[Kore] @KoreTheme tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
+			"correction": "Darle al tema un nombre único en el paquete, aunque las otras funciones no tengan `@KoreTheme`.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-6e1b2851edcf"
+		},
+		{
 			"message": "[Kore] @KoreTheme requiere content: @Composable () -> Unit como último parámetro",
 			"correction": "Terminar la firma con `content: @Composable () -> Unit`.",
 			"group": "Design system",

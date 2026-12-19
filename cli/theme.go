@@ -83,7 +83,7 @@ func (g *generator) themeModule(file string) (string, error) {
 				return "", err
 			}
 			if !ok {
-				return "", fmt.Errorf("@KoreTheme debe estar en un módulo design (%s). Muévelo a :core:design o declara kore { design() } en su módulo.", file)
+				return "", fmt.Errorf("@KoreTheme debe estar en un módulo design (%s). Muévelo a :core:design o declara kore { design() } o kore { layer(KoreLayer.Design) } en su módulo.", file)
 			}
 		}
 		entry := g.editable(settings, "include("+kotlinString(id)+")")
@@ -99,7 +99,7 @@ func (g *generator) themeModule(file string) (string, error) {
 }
 
 var koreBlock = regexp.MustCompile(`\bkore\s*\{`)
-var designCall = regexp.MustCompile(`(?:^|[\s;{}])design\s*\(\s*\)`)
+var designCall = regexp.MustCompile(`(?:^|[\s;{}])(?:design\s*\(\s*\)|layer\s*\(\s*(?:com\.keltam\.kore\.gradle\.)?KoreLayer\.Design\s*\))`)
 
 func (g *generator) isDesignModule(dir, id string) (bool, error) {
 	props, err := os.ReadFile(filepath.Join(g.root, "gradle.properties"))

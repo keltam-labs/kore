@@ -209,6 +209,7 @@ certeza.» y se emiten como advertencias. Consulta el [contrato del detector](gu
 | @KoreTheme no admite receptor | Quitar el receptor de extensión. |
 | @KoreTheme no admite parámetros de tipo | Quitar los parámetros de tipo del tema. |
 | @KoreTheme no admite parámetros de contexto | Quitar los parámetros de contexto del tema. |
+| @KoreTheme tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre | Darle al tema un nombre único en el paquete, aunque las otras funciones no tengan `@KoreTheme`. |
 | @KoreTheme requiere content: @Composable () -> Unit como último parámetro | Terminar la firma con `content: @Composable () -> Unit`. |
 | @KoreTheme requiere valores por defecto antes de content | Dar un valor por defecto a cada parámetro anterior a `content`. |
 | Solo se admite un @KoreTheme por módulo | Conservar la anotación solo en el tema de la app. |

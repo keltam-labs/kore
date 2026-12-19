@@ -142,13 +142,13 @@ func TestThemeOutsideDesignLeavesProjectUnchanged(t *testing.T) {
 	writeThemeSource(t, root, file, themeImportLine+"@KoreTheme @Composable fun Marca() {}")
 	const build = "apps/main/build.gradle.kts"
 	put(t, root, build, string(read(t, root, build))+`
-kore { /* design() */ }
+kore { /* design() */ layer(KoreLayer.Ui) /* layer(KoreLayer.Design) */ }
 other { design() }
 val example = "kore { design() }"
 `)
 	put(t, root, "gradle.properties", "# kore.designModules=:apps:main\nkore.designModules=:apps:main2\n")
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } en su módulo.", "new", "screen", "notes", "Detalle")
+	failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } o kore { layer(KoreLayer.Design) } en su módulo.", "new", "screen", "notes", "Detalle")
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("new screen modifica el proyecto")
 	}
@@ -157,6 +157,8 @@ val example = "kore { design() }"
 func TestCustomDesignModule(t *testing.T) {
 	for _, tc := range []struct{ name, script, properties string }{
 		{"bloque", "kore {\n    design()\n}", ""},
+		{"capa", "import com.keltam.kore.gradle.KoreLayer\n\nkore { layer(KoreLayer.Design) }", ""},
+		{"capa calificada", "kore { layer(com.keltam.kore.gradle.KoreLayer.Design) }", ""},
 		{"propiedad", "", "kore.designModules = :otro, :marca:tema, :tercero\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
