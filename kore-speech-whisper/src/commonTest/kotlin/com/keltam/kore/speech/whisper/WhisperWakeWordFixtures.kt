@@ -27,26 +27,22 @@ internal fun TestScope.recognizer(engine: TestEngine, microphone: TestMicrophone
     WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler), testScheduler.timeSource)
 
 internal class TestEngine(
-    nativeLock: Mutex = Mutex(),
     private val result: suspend (FloatArray) -> String,
-) : WhisperEngine(nativeLock) {
+) : WhisperEngine {
     override val isSupported = true
-    private var ready = false
     var preparations = 0
     var transcriptions = 0
     var echoPrompt = false
     var prepareModel: suspend () -> Unit = {}
 
     override suspend fun prepare(onPreparing: (Float?) -> Unit) {
-        if (ready) return
         preparations++
         prepareModel()
-        ready = true
     }
 
     override suspend fun cancelPreparation() = Unit
 
-    override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
         assertEquals("es", language)
         transcriptions++
         return if (echoPrompt) prompt else result(samples)

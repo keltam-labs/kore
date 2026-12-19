@@ -26,9 +26,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
   libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
-- Whisper prepara el modelo antes de pedir turno en la cola nativa compartida. El plazo de diez segundos solo limita
-  la espera de la activación por un turno de inferencia. Si vence, la escucha libera el micrófono
-  y termina con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
   `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
 - La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,

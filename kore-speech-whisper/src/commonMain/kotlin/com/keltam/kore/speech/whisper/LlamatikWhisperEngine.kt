@@ -4,7 +4,6 @@ import com.llamatik.core.platform.WhisperBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Path
@@ -17,7 +16,7 @@ internal class LlamatikWhisperEngine(
     private val store: WhisperModelStore,
     scope: CoroutineScope,
     override val isSupported: Boolean,
-) : WhisperEngine(nativeLock) {
+) : WhisperEngine {
     private val model = SharedModel(scope) { onProgress ->
         if (!isSupported) throw WhisperUnsupportedException()
         var downloaded = false
@@ -26,18 +25,27 @@ internal class LlamatikWhisperEngine(
             onProgress(ModelPreparation.Downloading(progress))
         }
         onProgress(ModelPreparation.Loading(downloaded))
-        withContext(nativeDispatcher) { ensureModelLoaded() }
+        withContext(nativeDispatcher) { loadModel() }
     }
 
     override suspend fun prepare(onPreparing: (Float?) -> Unit) = model.get { stage ->
         onPreparing((stage as? ModelPreparation.Downloading)?.progress)
     }
-
     override suspend fun cancelPreparation() = model.cancel()
 
-    override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
+        transcribeWav(samples, language, prompt)
+    } catch (error: WhisperWavWriteException) {
+        throw error.ioError
+    }
+
+    override suspend fun transcribeClip(samples: FloatArray, language: String): String =
+        transcribeWav(samples, language, prompt = "")
+
+    private suspend fun transcribeWav(samples: FloatArray, language: String, prompt: String): String {
+        prepare {}
         return withContext(nativeDispatcher) {
-            ensureModelLoaded()
+            loadModel()
             val files = store.files
             val wav = store.temporaryDirectory / "${Random.nextLong().toULong()}.wav"
             try {
@@ -62,7 +70,7 @@ internal class LlamatikWhisperEngine(
         }
     }
 
-    private fun ensureModelLoaded() {
+    private fun loadModel() {
         if (loadedPath == store.modelPath) return
         bridgeCall {
             if (loadedPath != null) WhisperBridge.release()
@@ -82,9 +90,7 @@ internal class LlamatikWhisperEngine(
     }
 
     private companion object {
-        // El bloqueo regula el turno de inferencia entre motores.
-        val nativeLock = Mutex()
-        // El contexto nativo es global. La carga y la inferencia se ejecutan en serie.
+        // El contexto nativo es global. Cargar y transcribir deben compartir la misma cola.
         val nativeDispatcher = Dispatchers.IO.limitedParallelism(1)
         var loadedPath: Path? = null
     }

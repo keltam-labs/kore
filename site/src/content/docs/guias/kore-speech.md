@@ -161,13 +161,8 @@ vacía. Si todavía hablas, espera una pausa de cinco bloques antes de aceptar u
 Un desborde durante la espera o la captura de la orden libera el micrófono de inmediato
 y termina la escucha con `SpeechError.Failed`.
 
-Cada motor prepara el modelo antes de pedir turno en la cola nativa compartida.
-La activación espera hasta diez segundos
-para obtener el turno de inferencia de cada tramo. Si vence el plazo, libera el micrófono y
-termina con `SpeechError.Failed`. El plazo no limita la preparación del modelo ni la duración
-de la inferencia. El dictado y las grabaciones esperan su turno sin límite. Si cancelas la
-escucha durante una inferencia, el micrófono queda libre y la inferencia conserva el turno
-hasta que termina.
+Si cancelas la escucha durante una inferencia, el micrófono queda libre sin esperar
+a que termine la llamada nativa.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

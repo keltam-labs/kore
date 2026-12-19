@@ -204,7 +204,7 @@ internal class WhisperWakeWordRecognizer(
         }
     }
 
-    /** La llamada nativa puede seguir en curso al cancelar la espera. Solo ella conserva el bloqueo del motor. */
+    /** La llamada nativa puede seguir en curso al cancelar la espera. */
     private suspend fun infer(samples: FloatArray, language: String): String {
         val inference = CoroutineScope(dispatcher).async {
             engine.transcribeClip(samples, language)
