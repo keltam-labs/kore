@@ -28,14 +28,10 @@ kotlin {
         }
         getByName("desktopTest").dependsOn(jvmAndroidTest)
         getByName("androidHostTest").dependsOn(jvmAndroidTest)
-        val webMain = maybeCreate("webMain").apply { dependsOn(getByName("commonMain")) }
-        getByName("jsMain").dependsOn(webMain)
-        getByName("wasmJsMain").dependsOn(webMain)
-        val webTest = maybeCreate("webTest").apply { dependsOn(getByName("commonTest")) }
-        getByName("jsTest").dependsOn(webTest)
-        getByName("wasmJsTest").dependsOn(webTest)
-        findByName("iosMain")?.dependencies {
-            implementation(libs.ktor.client.darwin)
+        matching { it.name == "iosMain" }.configureEach {
+            dependencies {
+                implementation(libs.ktor.client.darwin)
+            }
         }
     }
 }

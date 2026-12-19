@@ -39,7 +39,16 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "output-consumer"
-include(":features:notes:domain", ":features:notes:data", ":features:notes:ui", ":apps:main")
+include(":features:notes:domain", ":features:notes:data", ":features:notes:ui", ":features:notes:fixture", ":apps:main")
+GRADLE
+
+# Los plugins se declaran en la raíz para que los módulos, con y sin Kore, compartan su classloader.
+cat > build.gradle.kts <<GRADLE
+plugins {
+    alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.ksp) apply false
+    id("com.keltam.kore") version "$version" apply false
+}
 GRADLE
 
 for module in features/notes/{domain,data,ui} apps/main; do
@@ -48,13 +57,25 @@ for module in features/notes/{domain,data,ui} apps/main; do
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ksp)
-    id("com.keltam.kore") version "$version"
+    id("com.keltam.kore")
 }
 kotlin { jvmToolchain(17) }
 GRADLE
 done
 
-for layer in data ui; do
+# Como en la plantilla de la CLI, fixture no aplica el plugin de Kore.
+mkdir -p features/notes/fixture/src/main/kotlin
+cat > features/notes/fixture/build.gradle.kts <<GRADLE
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+}
+kotlin { jvmToolchain(17) }
+dependencies {
+    implementation("com.keltam.kore:kore-output:$version")
+}
+GRADLE
+
+for layer in data ui fixture; do
     cat >> "features/notes/$layer/build.gradle.kts" <<'GRADLE'
 dependencies {
     implementation(project(":features:notes:domain"))
@@ -84,6 +105,18 @@ sealed interface NotesError {
 
 interface NotesRepository {
     suspend fun firstNote(): Output<String, NotesError>
+}
+KOTLIN
+
+cat > features/notes/fixture/src/main/kotlin/FakeNotesRepository.kt <<'KOTLIN'
+package com.ejemplo.notas.fixture
+
+import com.ejemplo.notas.domain.NotesError
+import com.ejemplo.notas.domain.NotesRepository
+import com.keltam.kore.output.Output
+
+class FakeNotesRepository : NotesRepository {
+    override suspend fun firstNote(): Output<String, NotesError> = Output.Success("Nota de prueba")
 }
 KOTLIN
 
@@ -117,4 +150,4 @@ suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit):
 }
 KOTLIN
 
-"$repo/gradlew" -p "$project" --console=plain :apps:main:compileKotlin
+"$repo/gradlew" -p "$project" --console=plain :features:notes:fixture:compileKotlin :apps:main:compileKotlin

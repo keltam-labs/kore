@@ -24,15 +24,42 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
-- `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y
-  `startKoreMcp` requieren `@OptIn(KoreInternalApi::class)` para su uso directo. KSP y el plugin
-  de Gradle incluyen el opt-in en el código generado.
+- La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
+  sin guiones bajos, con el formato «Dado … cuando … entonces …».
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
   de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
   que llamen a ese método.
+- El texto final de activación puede reconstruir el saludo y el nombre para identificar
+  una orden posterior. El audio conserva la captura original.
+- Whisper distingue los fallos recuperables de inferencia por su tipo.
+- Voz y red usan la jerarquía Web predeterminada de Kotlin. Red configura Darwin al crearse `iosMain`.
+- `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y
+  `startKoreMcp` requieren `@OptIn(KoreInternalApi::class)` para su uso directo. KSP y el plugin
+  de Gradle incluyen el opt-in en el código generado.
 
 ### Corregido
 
+- El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
+  del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
+- La cola de órdenes de Whisper admite hasta 20 segundos de PCM y 32 tramos pendientes.
+  Ambos límites incluyen los tramos que siguen en la cola al detectar la activación; mientras
+  busca la frase, la cola conserva solo los dos más recientes.
+  Si se excede un límite, libera el micrófono y entrega `SpeechError.Failed`.
+- Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
+- `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
+  incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.
+- Los diálogos y las hojas se cierran sobre el ViewModel actual. Cambiar de handler o de clase de
+  substate descarta el cierre animado pendiente y el estado de apertura del modal anterior.
+- Los nuevos snackbars usan la duración individual vigente al entrar en la cola.
+- El módulo `fixture` que genera la CLI depende de `kore-output`, así un repositorio del dominio que
+  devuelve `Output` compila también en su fake. Tanto `kore init` como
+  `kore new repository` agregan `kore-output` al catálogo si falta. Al crear otro repositorio,
+  la CLI también agrega la dependencia al `fixture` generado por versiones anteriores.
+- El puente MCP cierra la sesión y vuelve a conectarse si vence el plazo de envío de una respuesta.
+- La guía MCP distingue los errores de navegación de los despachos con resultados parciales.
+  La referencia del spec aclara que el cliente HTTP predeterminado se representa omitiendo `client`.
+- El esquema de `kore.json` admite `mcp.module` vacío, rechaza segmentos reservados en `basePackage`
+  y permite validar `web.basePath` con el motor de expresiones regulares de Go.
 - KSP reporta juntos los errores del constructor de un `@KoreModel`, sus acciones y la cobertura de intents.
 - KSP detecta los ViewModels con contenedores inaccesibles y las colisiones de nombres de despacho
   en un mismo paquete. El diagnóstico identifica las declaraciones afectadas.

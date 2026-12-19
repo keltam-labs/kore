@@ -7,11 +7,14 @@ import com.keltam.kore.navigation.KoreNavigation
 import io.ktor.client.plugins.plugin
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -29,6 +32,53 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KoreMcpTest {
+    @Test
+    fun givenSuspendedReply_whenSendTimesOut_thenSessionFailsAndPermitIsReleased() = runTest {
+        val calls = Semaphore(1, acquiredPermits = 1)
+        val request = BridgeMessage(id = "1", name = "kore_screen")
+        assertFailsWith<BridgeReplyTimeout> {
+            coroutineScope {
+                launch {
+                    replyToBridgeCall(request, calls, { _, _ -> JsonPrimitive(true) }) { awaitCancellation() }
+                }
+            }
+        }
+        assertEquals(1, calls.availablePermits)
+    }
+
+    @Test
+    fun givenPendingReply_whenSessionIsCancelled_thenReleasesPermitWithoutTransportFailure() = runTest {
+        val calls = Semaphore(1, acquiredPermits = 1)
+        val request = BridgeMessage(id = "1", name = "kore_screen")
+        val sending = CompletableDeferred<Unit>()
+        val job = launch {
+            replyToBridgeCall(request, calls, { _, _ -> JsonPrimitive(true) }) {
+                sending.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        sending.await()
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertEquals(1, calls.availablePermits)
+    }
+
+    @Test
+    fun givenDriverErrors_whenBridged_thenOnlyStandaloneErrorsFail() = runTest {
+        val request = BridgeMessage(id = "1", name = "kore_navigate")
+        for (code in listOf("unknown_route", "validation")) {
+            val reply = handleBridgeCall(request) { _, _ ->
+                bridgeJson.parseToJsonElement("""{"error":{"code":"$code","message":"detalle"}}""")
+            }
+            assertEquals(BridgeError(code, "detalle"), reply.error)
+            assertNull(reply.result)
+        }
+        val partial = bridgeJson.parseToJsonElement("""{"state":null,"error":{"code":"execution","message":"detalle"}}""")
+        val reply = handleBridgeCall(request.copy(name = "kore_dispatch")) { _, _ -> partial }
+        assertNull(reply.error)
+        assertEquals(partial, reply.result)
+    }
+
     @Test
     fun constructsPlatformBridgeClientWithSupportedFrameLimit() {
         val client = bridgeClient()

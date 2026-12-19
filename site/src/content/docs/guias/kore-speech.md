@@ -76,6 +76,16 @@ mientras atiende un turno. Detén la captura al salir de la UI. Mantén una sola
 el reconocedor. Si consumes `SpeechRecognizer.listen()` directamente, recoge sus eventos y
 cancela la colección para liberar la captura.
 
+Si el motor reconoce voz baja sin superar el umbral de nivel, el primer parcial inicia
+la espera de silencio y el límite de duración de la frase. Con niveles y parciales por
+tramos, las transcripciones tardías no prolongan esa espera.
+
+Cuando el motor adjunta audio, `DictationUpdate.audio` y `VoiceModeUpdate.audio` entregan
+el PCM del evento. El modo voz publica el audio nuevo aunque se repita el texto, sin
+reiniciar la pausa. `SpeechAudio.size` indica el número de muestras mono de 16 bits,
+`sampleRate` la frecuencia en Hz y `toShortArray()` devuelve una copia. En dictado,
+Whisper entrega la última ventana transcrita de hasta 30 segundos.
+
 Para reunir estas acciones con la conversación y las confirmaciones, consulta la
 [guía del chat](/kore/guias/kore-agent-ui/).
 
@@ -134,7 +144,15 @@ durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tr
 que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.
 Si un tramo cruza ese límite, se conserva entero y cierra la unión. Mientras busca la
 frase, la cola descarta el tramo más antiguo cuando se llena. Durante la captura de la
-orden conserva los tramos pendientes aunque Whisper tarde en transcribirlos.
+orden, la cola admite hasta 20 segundos de PCM pendiente y un máximo de 32 tramos.
+Si se supera cualquiera de esos límites, Whisper libera el micrófono y la escucha
+termina con `SpeechError.Failed`.
+
+El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
+Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma
+Abre la lista». El audio de `AwaitingCommand` conserva el tramo original de activación.
+El de `WakeWordMatch` añade los tramos que aportan la orden, sin sintetizar el saludo
+ni rellenar los huecos entre tramos.
 
 Si vence la espera inicial sin una orden, la activación entrega `command = null`.
 Los tramos anteriores a la detección que no contienen la frase se descartan sin entregar

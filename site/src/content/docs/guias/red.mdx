@@ -84,7 +84,10 @@ produce `Success`. Los fallos producen `Failure`:
 | `NetworkError.Serialization` | Causa del fallo de decodificación o del mapper de DTO. |
 | `NetworkError.Unexpected` | Otra excepción. |
 
-La cancelación y los `Error` se propagan. Traduce el error con `mapFailure` en el repositorio
+La cancelación se propaga. Si la cadena de causas contiene un `Error`, se propaga
+la excepción original, incluso en fallos de transporte o de serialización. En Web,
+el envoltorio de un rechazo de `fetch` se trata como un fallo de conectividad.
+Traduce el error con `mapFailure` en el repositorio
 o registra un `NetworkErrorMapper` en Koin para transformar cada fallo de la fuente
 generada. Si ese mapper lanza una excepción, se propaga.
 

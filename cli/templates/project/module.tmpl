@@ -76,6 +76,7 @@ kotlin {
     sourceSets {
         {{if not $domain}}commonMain.dependencies {
             {{if or $data $ui $fixture}}implementation(project(":features:{{.Feature}}:domain"))
+            {{end}}{{if $fixture}}implementation(libs.kore.output)
             {{end}}{{if or $ui $app}}implementation(project(":navigation:routes"))
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)

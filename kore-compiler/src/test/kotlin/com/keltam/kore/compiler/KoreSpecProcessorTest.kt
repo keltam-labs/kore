@@ -45,6 +45,11 @@ class KoreSpecProcessorTest {
                 @Repository class NoteRepositoryImpl : NoteRepository
                 @LocalDS class MemoryLocalDS
 
+                @RemoteDS
+                interface DefaultRemoteDS {
+                    @Get("default") suspend fun read(): NetworkOutput<String>
+                }
+
                 @RemoteDS(client = "notes")
                 interface NotesRemoteDS {
                     @Get("notes") suspend fun list(@com.keltam.kore.networking.Query limit: Int?): NetworkOutput<List<String>>
@@ -80,10 +85,12 @@ class KoreSpecProcessorTest {
         assertEquals("notes.ReadResult", module.objects("useCases").single().string("result"))
         assertEquals("notes.NoteRepositoryImpl", module.objects("repositories").single().string("name"))
         assertEquals(
-            listOf("notes.MemoryLocalDS", "notes.NotesRemoteDS"),
+            listOf("notes.DefaultRemoteDS", "notes.MemoryLocalDS", "notes.NotesRemoteDS"),
             module.objects("dataSources").map { it.string("name") },
         )
-        val api = module.objects("apis").single()
+        val apis = module.objects("apis")
+        assertFalse("client" in apis.single { it.string("name") == "notes.DefaultRemoteDS" })
+        val api = apis.single { it.string("name") == "notes.NotesRemoteDS" }
         assertEquals("notes", api.string("client"))
         val endpoint = api.objects("endpoints").single()
         assertEquals("GET", endpoint.string("method"))

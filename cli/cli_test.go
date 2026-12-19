@@ -322,6 +322,78 @@ func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
 	}
 }
 
+func TestRepositoryAddsOutputToLegacyCatalog(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const alias = `kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }`
+	previous := strings.Replace(string(read(t, root, catalog)), alias+"\n", "", 1)
+	put(t, root, catalog, previous)
+	invoke(t, root, "new", "feature", "perfil")
+	invoke(t, root, "new", "repository", "perfil", "Usuario")
+	build := string(read(t, root, "features/perfil/fixture/build.gradle.kts"))
+	if !strings.Contains(build, "implementation(libs.kore.output)") {
+		t.Fatal("el fixture no depende de libs.kore.output")
+	}
+	updated := string(read(t, root, catalog))
+	if strings.Count(updated, alias) != 1 || strings.Replace(updated, alias+"\n", "", 1) != previous {
+		t.Fatal("el catálogo debe conservar su contenido y agregar solo kore-output")
+	}
+	invoke(t, root, "new", "repository", "perfil", "Contacto")
+	if string(read(t, root, catalog)) != updated {
+		t.Fatal("el segundo repositorio modifica el catálogo")
+	}
+}
+
+func TestRepositoryUpdatesLegacyFixture(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const build = "features/notes/fixture/build.gradle.kts"
+	const output = "            implementation(libs.kore.output)\r\n"
+	current := strings.ReplaceAll(string(read(t, root, build)), "\n", "\r\n")
+	legacy := strings.Replace(current, output, "", 1)
+	put(t, root, build, legacy)
+
+	plan := invoke(t, root, "new", "repository", "notes", "Catalogo", "--dry-run")
+	if !slices.Contains(plan.Modified, build) || string(read(t, root, build)) != legacy {
+		t.Fatal("el plan debe anunciar la edición del fixture sin escribirla")
+	}
+	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	if string(read(t, root, build)) != current {
+		t.Fatal("el fixture debe recuperar kore-output después de domain y conservar los saltos de línea")
+	}
+	result := invoke(t, root, "new", "repository", "notes", "Precios")
+	if slices.Contains(result.Modified, build) || string(read(t, root, build)) != current {
+		t.Fatal("el segundo repositorio volvió a modificar el fixture")
+	}
+}
+
+func TestRepositoryScopesOutputToCommonMain(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const build = "features/notes/fixture/build.gradle.kts"
+	const output = "implementation(libs.kore.output)"
+	const other = "// " + output + "\n        }\n        commonTest.dependencies {\n            " + output
+	original := string(read(t, root, build))
+	put(t, root, build, strings.Replace(original, output, other, 1))
+	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	want := strings.Replace(original, output, output+"\n            "+other, 1)
+	if string(read(t, root, build)) != want {
+		t.Fatal("un comentario o una dependencia de commonTest no cubre commonMain")
+	}
+}
+
+func TestRepositoryRejectsUnexpectedFixture(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const build = "features/notes/fixture/build.gradle.kts"
+	put(t, root, build, strings.Replace(string(read(t, root, build)), "commonMain.dependencies", "commonTest.dependencies", 1))
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, build, "new", "repository", "notes", "Catalogo")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("el proyecto cambió pese a faltar commonMain.dependencies en el fixture")
+	}
+}
+
 func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)

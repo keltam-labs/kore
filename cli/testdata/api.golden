@@ -42,7 +42,7 @@ import kotlin.test.assertEquals
 
 class PerfilRemoteDSTest {
     @Test
-    fun givenJsonResponse_whenReadingItems_thenMapsDtosToDomain() = runTest {
+    fun `Dada una respuesta JSON cuando se consultan los elementos entonces se convierten al modelo de dominio`() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals("/items", request.url.encodedPath)
             respond(

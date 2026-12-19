@@ -96,9 +96,8 @@ el spec del proyecto desde disco. La opción no recarga el spec publicado por un
 ### Campos de las respuestas
 
 La CLI devuelve el JSON serializado en `content[0].text`, con `content[0].type` igual a `text`.
-Si la llamada falla, MCP marca `isError` y el texto contiene un objeto con `code` y `message` para errores
-del puente, o un mensaje de texto para otros errores. Los campos `error` de las respuestas de despacho
-y navegación forman parte del JSON devuelto por la app.
+Comprueba primero `isError`. Si vale `true`, el texto contiene un objeto con `code` y `message` para los
+errores del puente. Otros fallos, como el rechazo de argumentos por la CLI, pueden llegar como texto simple.
 
 - Una **ruta** tiene `type` (nombre serial, cadena) y `arguments` (objeto).
 - Una **pantalla visible** tiene `host` y `screen` (cadenas), `route` (objeto), `stateAvailable` (booleano),
@@ -111,9 +110,8 @@ y navegación forman parte del JSON devuelto por la app.
   El objeto `error` es opcional. Cada orden tiene `status` con uno de estos valores: `applied`, `redirected`,
   `cancelled`, `rejected` o `timed_out`. Puede incluir `viewModel`, `action` y `kind` (cadenas), `route`
   (objeto o `null`) y `error` (objeto). Una orden `timed_out` solo incluye `status`.
-- Una **navegación** devuelve `status` con valor `navigated` o `cancelled`, o un objeto con la clave `error`.
+- Una **navegación** devuelve `status` con valor `navigated` o `cancelled`.
   Con `navigated` puede incluir `route` (objeto o `null`) o `excluded: true` si el destino está excluido.
-  Los objetos `error` de navegación y despacho tienen `code` y `message` (cadenas).
 - Un **evento de historial** tiene `host`, `cause` y `moment` (cadenas), `from` (ruta o `null`) y `to` (ruta).
   Puede incluir `viewModel` y `action` (cadenas).
 - Una **entrada del índice** tiene `id`, `kind`, `module`, `title` y `text` (cadenas), `links` (lista de cadenas)
@@ -136,6 +134,42 @@ Este es el JSON de `kore_navigate` al abrir el destino `note`.
 {
   "status": "navigated",
   "route": { "type": "note", "arguments": { "id": 42 } }
+}
+```
+
+### Errores de navegación y despacho
+
+En la app, `KoreDriver.call()` puede devolver únicamente un campo `error` con dos cadenas, `code` y
+`message`. Por ejemplo, si la app no encuentra una ruta al ejecutar `kore_navigate`, devuelve lo siguiente.
+
+```json
+{"error":{"code":"unknown_route","message":"La ruta solicitada no está registrada"}}
+```
+
+El puente convierte ese resultado en un error MCP. El cliente recibe `isError: true` y, al decodificar
+`content[0].text`, obtiene el objeto interior.
+
+```json
+{"code":"unknown_route","message":"La ruta solicitada no está registrada"}
+```
+
+Si los argumentos llegan a la app y una restricción del destino falla, el cliente también recibe
+`isError: true`. Por ejemplo, para un identificador que debe ser positivo, el texto decodificado puede ser
+
+```json
+{"code":"validation","message":"/id: Debe ser positivo"}
+```
+
+En cambio, si `kore_dispatch` devuelve otros campos junto con `error`, el puente conserva el resultado
+completo. Con `isError` ausente o en `false`, revisa tanto `error` como las órdenes de `navigation`.
+
+```json
+{
+  "stateAvailable": false,
+  "state": null,
+  "effects": [],
+  "navigation": [],
+  "error": {"code": "execution", "message": "Falló la acción"}
 }
 ```
 

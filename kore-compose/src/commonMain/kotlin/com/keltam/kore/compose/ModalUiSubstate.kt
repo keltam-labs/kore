@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,14 +35,17 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     onDismiss: () -> Unit = {},
     content: @Composable (E) -> Unit,
 ) {
-    val value by uiSubstate(kClass)
-    val latestOnDismiss by rememberUpdatedState(onDismiss)
-    var wasEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(value == null) {
-        if (wasEnabled && value == null) latestOnDismiss()
-        wasEnabled = value != null
+    // El cambio de handler o clase también cancela el cierre animado de la hoja anterior.
+    key(substateHandler, kClass) {
+        val value by uiSubstate(kClass)
+        val latestOnDismiss by rememberUpdatedState(onDismiss)
+        var wasEnabled by remember { mutableStateOf(false) }
+        LaunchedEffect(value == null) {
+            if (wasEnabled && value == null) latestOnDismiss()
+            wasEnabled = value != null
+        }
+        value?.let { content(it) }
     }
-    value?.let { content(it) }
 }
 
 /** La base de los substates que se abren y se cierran; ver [ModalUiSubstate]. */

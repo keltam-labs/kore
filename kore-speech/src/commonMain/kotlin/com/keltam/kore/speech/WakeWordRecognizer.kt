@@ -14,11 +14,12 @@ public interface WakeWordRecognizer {
      * Abre una escucha con el idioma BCP 47 [languageTag] hasta detectar [wakeWord] o fallar.
      * Solo emite texto en un [SpeechEvent.Final] que contiene la frase, salvo un [SpeechEvent.Partial]
      * al abrir la espera de la orden, cuando el tramo trae la frase sin orden. El parcial lleva el texto del
-     * tramo en que se oyó la frase, que puede incluir palabras previas a ella; el final lleva ese texto y,
-     * si la orden se oyó después, le añade la orden. El parcial reutiliza el evento de texto provisional
-     * para avisar sin ampliar la API de eventos. Si vence la espera sin orden, el final no trae orden. Si
-     * el motor ofrece audio, el parcial lleva el PCM del tramo de activación. El final incluye ese PCM
-     * seguido del de los tramos que aportan la orden final. Al cancelar se libera la captura.
+     * tramo en que se oyó la frase, incluidas las posibles palabras previas. Si la orden llega después,
+     * el final puede reconstruir la frase con [WakeWord.greeting] y [WakeWord.name] para que se reconozca
+     * la orden. Si vence la espera sin orden, el final conserva el texto del parcial.
+     * Si el motor ofrece audio, el parcial lleva el PCM original del tramo de activación. El final
+     * añade el PCM de los tramos que aportan la orden, sin alterar el audio al reconstruir el texto.
+     * Al cancelar se libera la captura.
      */
     public fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent>
 }
