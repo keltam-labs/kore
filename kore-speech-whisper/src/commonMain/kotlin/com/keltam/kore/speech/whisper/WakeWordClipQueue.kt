@@ -33,9 +33,10 @@ internal class WakeWordClipQueue {
         return receiveCandidate()
     }
 
-    suspend fun beginCommand() = lock.withLock {
-        if (overflow) throw CommandAudioOverflowException()
-        capturingCommand = true
+    /** La frase sola abre la ventana con el audio reciente. Una orden ya iniciada puede haber perdido su continuación. */
+    suspend fun confirmActivation(hasCommand: Boolean) = lock.withLock {
+        if (hasCommand && overflow) throw CommandAudioOverflowException()
+        capturingCommand = !hasCommand
     }
 
     suspend fun limitCommand(limit: ComparableTimeMark) = lock.withLock { commandLimit = limit }

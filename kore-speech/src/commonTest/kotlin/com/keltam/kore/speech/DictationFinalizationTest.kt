@@ -15,6 +15,24 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DictationFinalizationTest : DictationFixture() {
     @Test
+    fun givenTranscribing_whenDictationStopsLater_thenKeepsOriginalDeadline() = runTest {
+        val controller = controller(finalTimeout = 2.seconds)
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+
+        advanceTimeBy(1_999)
+        controller.stop()
+        assertEquals(1, recognizer.stopCount)
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(SpeechError.FinalTimeout, updates.last().error)
+        assertEquals(DictationState(), controller.state)
+    }
+
+    @Test
     fun givenUnDictadoQueEsperaElFinal_whenOtraSesionLoReemplaza_thenSeApagaConElMotivo() = runTest {
         val first = controller(maxDuration = 1.seconds)
         val second = DictationController(recognizer, backgroundScope, currentText = { "" }, onUpdate = {})

@@ -14,6 +14,29 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class VoiceModeFinalizationTest : VoiceModeFixture() {
     @Test
+    fun givenTranscribing_whenSilenceStopsResumedListening_thenAcceptsFinalWithinNewDeadline() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Transcribing)
+        runCurrent()
+        advanceTimeBy(2_900)
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial("Crea un proceso"))
+        runCurrent()
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(1, recognizer.stopCount)
+        advanceTimeBy(4_999)
+        recognizer.emit(SpeechEvent.Final("Crea un proceso nuevo"))
+        runCurrent()
+
+        assertEquals(listOf("Crea un proceso nuevo"), updates.mapNotNull { it.utterance })
+        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+    }
+
+    @Test
     fun givenElModoVoz_whenElUsuarioHablaYHaceUnaPausaDe2S_thenPideElFinalEntregaLaFraseYQuedaEnPausa() = runTest {
         // Arrange
         val controller = controller()

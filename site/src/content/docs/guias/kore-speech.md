@@ -80,6 +80,11 @@ Si el motor reconoce voz baja sin superar el umbral de nivel, el primer parcial 
 la espera de silencio y el límite de duración de la frase. Con niveles y parciales por
 tramos, las transcripciones tardías no prolongan esa espera.
 
+El primer `Transcribing` inicia el plazo para recibir el resultado final. Si el motor vuelve
+a `Listening` y el modo voz pide la parada por silencio, dispone de un `finalTimeout`
+completo desde esa petición. En dictado, pedir la parada después de `Transcribing`
+conserva el plazo que ya estaba en curso.
+
 Cuando el motor adjunta audio, `DictationUpdate.audio` y `VoiceModeUpdate.audio` entregan
 el PCM del evento. El modo voz publica el audio nuevo aunque se repita el texto, sin
 reiniciar la pausa. `SpeechAudio.size` indica el número de muestras mono de 16 bits,
@@ -147,13 +152,18 @@ Si un tramo cruza ese límite, se conserva entero y cierra la unión.
 La cola reserva el tramo que Whisper va a evaluar, aunque lleguen más tramos antes de
 que empiece a transcribirlo. Solo los tramos siguientes cuentan para el límite de
 20 segundos de PCM y 32 tramos pendientes. Si la frase no coincide, la búsqueda continúa
-con los dos tramos más recientes. Si la frase llega sola, los tramos pendientes forman
-parte de la cola de la orden y cuentan para los mismos límites. Si ya se ha superado
-alguno de ellos al confirmar la activación o se supera durante la orden, la escucha
-libera el micrófono y termina con `SpeechError.Failed`. Otra escucha puede abrir el
-micrófono de inmediato. Cuando tiene un tramo listo para transcribir, la nueva
-escucha espera hasta diez segundos a que la inferencia anterior libere el motor. Si vence
-ese plazo, libera el micrófono y termina con `SpeechError.Failed`, aunque siga llegando audio.
+con los dos tramos más recientes. Si la frase llega sola, la ventana de la orden se abre
+con los tramos más recientes que quepan en ambos límites, incluso si la preparación del
+modelo tardó y hubo que descartar audio. Si la activación ya incluía una orden y se perdió
+audio posterior, la escucha falla para evitar entregar una orden incompleta. También falla
+si se supera el límite una vez abierta la ventana de la orden. En ambos casos libera el
+micrófono y devuelve `SpeechError.Failed`.
+
+El dictado, la activación y la transcripción de grabaciones comparten un turno de inferencia
+por motor. Cada tramo de la activación espera hasta diez segundos para entrar. Cancelar la escucha libera
+el micrófono, pero una llamada nativa en curso conserva el turno hasta que vuelve. Si la
+espera vence, la nueva escucha de activación libera el micrófono y termina con
+`SpeechError.Failed`, incluso si se creó con otra llamada a `wakeWordRecognizer()`.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

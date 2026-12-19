@@ -19,10 +19,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -39,8 +37,6 @@ internal class WhisperWakeWordRecognizer(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : WakeWordRecognizer {
     private val policy = WhisperRecognitionPolicy(engine, microphone, permissionGranted)
-
-    private val inferenceLock = Mutex()
 
     override val availability: SpeechAvailability get() = policy.availability
 
@@ -127,8 +123,8 @@ internal class WhisperWakeWordRecognizer(
                     continue
                 }
                 val audio = WhisperAudio.toSpeechAudio(listOf(clip.samples))
+                clips.confirmActivation(hasCommand = match.command != null)
                 if (match.command != null) return@coroutineScope SpeechEvent.Final(text, audio)
-                clips.beginCommand()
                 emit(SpeechEvent.Partial(text, audio))
                 val commandAudio = mutableListOf<FloatArray>()
                 val command = awaitCommand(clips, matcher, transcription, commandAudio)
@@ -202,18 +198,7 @@ internal class WhisperWakeWordRecognizer(
     /** La llamada nativa puede seguir en curso al cancelar la espera. Solo ella conserva el bloqueo del motor. */
     private suspend fun infer(samples: FloatArray, language: String): String {
         val inference = CoroutineScope(dispatcher).async {
-            var acquired = false
-            try {
-                withTimeoutOrNull(ENGINE_WAIT_LIMIT) {
-                    inferenceLock.lock()
-                    acquired = true
-                } ?: throw WhisperException("Se agotó la espera del motor de Whisper")
-                currentCoroutineContext().ensureActive()
-                engine.transcribeClip(samples, language)
-            } finally {
-                // El plazo puede vencer justo después de adquirir el bloqueo.
-                if (acquired) inferenceLock.unlock()
-            }
+            engine.transcribeClip(samples, language)
         }
         return try {
             inference.await()
@@ -246,9 +231,6 @@ internal class WhisperWakeWordRecognizer(
     }
 
     private companion object {
-        /** Espera máxima a que la inferencia anterior libere el motor antes de transcribir otro tramo. */
-        val ENGINE_WAIT_LIMIT = 10.seconds
-
         /** Tiempo para que empiece la orden después de reconocer una activación sin orden. */
         val COMMAND_WINDOW = 3.seconds
 

@@ -70,13 +70,13 @@ internal class RecognitionSession(
         cleanup = null
     }
 
-    fun requestFinal(beforeStop: () -> Unit = {}) {
+    fun requestFinal(restartDeadline: Boolean = false, beforeStop: () -> Unit = {}) {
         val session = current ?: return
         if (stopRequested) return
         stopRequested = true
         beforeStop()
         if (current !== session) return
-        if (!session.captureEnded) session.awaitFinalDeadline()
+        if (restartDeadline || !session.captureEnded) session.awaitFinalDeadline()
         recognizer.stop()
     }
 

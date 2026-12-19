@@ -14,12 +14,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -100,12 +102,44 @@ class WhisperWakeWordAudioTest {
     }
 
     @Test
-    fun givenBlockedActivation_whenPendingAudioIsLost_thenFailsOnlyAfterConfirmation() = runTest {
+    fun givenSlowPreparation_whenPhraseAloneOverflowsTheQueue_thenOpensCommandWithRecentClips() = runTest {
+        val microphone = TestMicrophone()
+        val ready = CompletableDeferred<Unit>()
+        val engine = TestEngine { samples ->
+            when ((samples.max() * 32_768).toInt()) {
+                8_000 -> "Oye Luma"
+                9_000 -> "descartado"
+                11_000 -> "abre"
+                else -> "la lista"
+            }
+        }.apply { prepareModel = { ready.await() } }
+        val listening = startListening(engine, microphone)
+        microphone.utterance(8_000)
+        runCurrent()
+        assertEquals(1, engine.preparations)
+
+        microphone.utterance(9_000)
+        repeat(21) { microphone.utterance(11_000) }
+        microphone.utterance(12_000)
+        runCurrent()
+        assertEquals(0, engine.transcriptions)
+        microphone.blocks.close()
+        ready.complete(Unit)
+
+        val events = listening.await()
+        assertEquals("Oye Luma", events.filterIsInstance<SpeechEvent.Partial>().single().text)
+        assertEquals("Oye Luma" + " abre".repeat(21) + " la lista", assertIs<SpeechEvent.Final>(events.last()).text)
+        assertTrue(microphone.closed)
+        assertFalse(microphone.lock.isLocked)
+    }
+
+    @Test
+    fun givenActivationWithCommand_whenPendingAudioIsLost_thenFailsOnlyAfterConfirmation() = runTest {
         val microphone = TestMicrophone()
         val release = CompletableDeferred<Unit>()
         val engine = TestEngine {
             release.await()
-            "Oye Luma"
+            "Oye Luma, abre"
         }
         val listening = startListening(engine, microphone)
         microphone.utterance(8_000)
@@ -134,7 +168,27 @@ class WhisperWakeWordAudioTest {
     }
 
     @Test
-    fun givenBlockedPreviousInference_whenAudioContinues_thenFailsAndReleasesMicrophoneAtTenSeconds() = runTest {
+    fun givenActiveDictationInference_whenActivationWaitsTenSeconds_thenOnlyActivationTimesOut() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val engine = TestEngine {
+            release.await()
+            "texto"
+        }
+        val dictation = async { engine.transcribe(floatArrayOf(1f), "es", prompt = "") }
+        runCurrent()
+        try {
+            assertFailsWith<WhisperException> { engine.transcribeClip(floatArrayOf(1f), "es") }
+            assertEquals(10_000L, testScheduler.currentTime)
+            assertEquals(1, engine.transcriptions)
+            assertFalse(dictation.isCompleted)
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals("texto", dictation.await())
+    }
+
+    @Test
+    fun givenBlockedPreviousInference_whenRecreatingWrapper_thenFailsAndReleasesMicrophoneAtTenSeconds() = runTest {
         withBlockedPreviousInference { microphone, engine, release, next ->
             // Desborda también la cola de la candidata y mantiene activas las lecturas hasta el plazo.
             repeat(23) { microphone.utterance(12_000) }
@@ -172,8 +226,10 @@ class WhisperWakeWordAudioTest {
                 "resultado tardío"
             }
         }
-        val recognizer = recognizer(engine, microphone)
-        val listening = async { recognizer.listen(phrase, "es").toList() }
+        val speech = WhisperSpeechRecognizer(
+            engine, microphone, prompt = "", dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val listening = async { speech.wakeWordRecognizer().listen(phrase, "es").toList() }
         try {
             microphone.feed(1)
             microphone.utterance(8_000)
@@ -192,7 +248,7 @@ class WhisperWakeWordAudioTest {
 
             microphone.opened = false
             microphone.closed = false
-            val next = async { recognizer.listen(phrase, "es").toList() }
+            val next = async { speech.wakeWordRecognizer().listen(phrase, "es").toList() }
             try {
                 microphone.feed(1)
                 microphone.utterance(8_000)

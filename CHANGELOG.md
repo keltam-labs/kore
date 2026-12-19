@@ -13,8 +13,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Activación local con Whisper en Android, iOS y Desktop. Comparte el filtro de voz y el límite de lectura
   del dictado, prepara el modelo al detectar voz y transcribe sin pista. Si la frase llega sola,
   espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
-  termina la escucha si Whisper falla de forma persistente. Si una nueva escucha espera diez segundos
-  sin que la inferencia anterior libere el motor, suelta el micrófono y termina con `SpeechError.Failed`.
+  termina la escucha si Whisper falla de forma persistente. Si la preparación o la inferencia
+  tarda y la frase llega sola, conserva los tramos más recientes hasta 20 s de PCM y 32 tramos.
+  Si se pierde la posible continuación de una orden ya iniciada o se desborda la cola durante
+  la ventana de la orden, libera el micrófono y termina con `SpeechError.Failed`.
 - `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
   de la última ventana transcrita del dictado (hasta 30 s). En la activación, el parcial lleva
   el tramo de la frase y el final añade los tramos que aportan la orden reconocida.
@@ -25,6 +27,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- Cada motor de Whisper comparte un bloqueo entre dictado, activación y transcripción de grabaciones.
+  La activación espera como máximo diez segundos para iniciar una inferencia, incluso al recrear el detector.
+  Si vence, la activación libera el micrófono y termina con `SpeechError.Failed`. La inferencia
+  nativa en curso mantiene el bloqueo hasta que vuelve.
+- El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
+  `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
 - La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
   sin guiones bajos, con el formato «Dado … cuando … entonces …».
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento

@@ -16,7 +16,7 @@ internal class LlamatikWhisperEngine(
     private val store: WhisperModelStore,
     scope: CoroutineScope,
     override val isSupported: Boolean,
-) : WhisperEngine {
+) : WhisperEngine() {
     private val model = SharedModel(scope) { onProgress ->
         if (!isSupported) throw WhisperUnsupportedException()
         var downloaded = false
@@ -33,16 +33,7 @@ internal class LlamatikWhisperEngine(
     }
     override suspend fun cancelPreparation() = model.cancel()
 
-    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
-        transcribeWav(samples, language, prompt)
-    } catch (error: WhisperWavWriteException) {
-        throw error.ioError
-    }
-
-    override suspend fun transcribeClip(samples: FloatArray, language: String): String =
-        transcribeWav(samples, language, prompt = "")
-
-    private suspend fun transcribeWav(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
         prepare {}
         return withContext(nativeDispatcher) {
             loadModel()

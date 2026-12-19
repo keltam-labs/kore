@@ -26,7 +26,7 @@ internal fun TestScope.startListening(engine: TestEngine, microphone: TestMicrop
 internal fun TestScope.recognizer(engine: TestEngine, microphone: TestMicrophone): WhisperWakeWordRecognizer =
     WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler), testScheduler.timeSource)
 
-internal class TestEngine(private val result: suspend (FloatArray) -> String) : WhisperEngine {
+internal class TestEngine(private val result: suspend (FloatArray) -> String) : WhisperEngine() {
     override val isSupported = true
     var preparations = 0
     var transcriptions = 0
@@ -40,7 +40,7 @@ internal class TestEngine(private val result: suspend (FloatArray) -> String) : 
 
     override suspend fun cancelPreparation() = Unit
 
-    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
         assertEquals("es", language)
         transcriptions++
         return if (echoPrompt) prompt else result(samples)

@@ -256,7 +256,7 @@ public class VoiceModeController(
             // Se cierra con el texto acumulado si la reapertura no detectó voz.
             !waitForTerminal && carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
             state.phase == VoiceModePhase.Listening -> {
-                recognition.requestFinal {
+                recognition.requestFinal(restartDeadline = true) {
                     update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
                 }
             }

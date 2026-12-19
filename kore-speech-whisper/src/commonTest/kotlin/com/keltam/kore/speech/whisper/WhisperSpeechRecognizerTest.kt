@@ -340,7 +340,7 @@ class WhisperSpeechRecognizerTest {
         val recognizer: WhisperSpeechRecognizer,
     )
 
-    private class RecordingEngine(override val isSupported: Boolean) : WhisperEngine {
+    private class RecordingEngine(override val isSupported: Boolean) : WhisperEngine() {
         var sharedModel: SharedModel<Unit>? = null
         var inferenceError: WhisperException? = null
         var preparations = 0
@@ -360,7 +360,7 @@ class WhisperSpeechRecognizerTest {
             sharedModel?.cancel()
         }
 
-        override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
+        override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
             languages += language
             inferenceError?.let { throw it }
             return "texto"
