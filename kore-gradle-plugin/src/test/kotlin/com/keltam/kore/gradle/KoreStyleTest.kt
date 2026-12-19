@@ -135,6 +135,35 @@ internal class KoreStyleTest : KorePluginTestKit() {
     }
 
     @Test
+    fun rerunsSpotlessWhenOnlyNestedEditorConfigChanges() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        project.writeJvmSource(
+            ":consumer",
+            "Example.kt",
+            """
+            package com.ejemplo.start
+
+            fun example() {
+                println(message = "Hola")
+            }
+            """,
+        )
+        val source = project.resolve("consumer/src/main/kotlin/Example.kt")
+        source.appendText("\n")
+        val config = source.resolveSibling(".editorconfig")
+        val task = ":consumer:spotlessKotlin"
+        config.writeText("root = true\n[*.kt]\nindent_size = 4\n")
+        val first = runner(project, ":consumer:spotlessCheck", "--no-build-cache").build()
+        assertEquals(TaskOutcome.SUCCESS, first.task(task)?.outcome)
+
+        // Solo cambia el .editorconfig anidado: la tarea no puede quedar UP-TO-DATE. El resultado del formato depende
+        // de la caché de .editorconfig de ktlint dentro del daemon, que no controla Kore.
+        config.writeText("root = true\n[*.kt]\nindent_size = 2\n")
+        val second = runner(project, ":consumer:spotlessKotlin", "--no-build-cache").build()
+        assertEquals(TaskOutcome.SUCCESS, second.task(task)?.outcome)
+    }
+
+    @Test
     fun overlaysOnlyExplicitSettingsOnKoreDefaults() {
         val project = jvmAppFixture(withKoreBuild = true)
         val original = """

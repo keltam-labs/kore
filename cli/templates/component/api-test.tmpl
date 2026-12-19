@@ -32,8 +32,9 @@ class {{.Name}}Test {
                 client = client,
                 errorMapper = null,
             )
+            val item = {{apiBase .Name}}(text = "Comprar pan")
             assertEquals(
-                expected = Output.Success(data = listOf(element = {{apiBase .Name}}(text = "Comprar pan"))),
+                expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),
             )
         } finally {

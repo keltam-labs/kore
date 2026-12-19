@@ -1460,6 +1460,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Notas"
 include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
-include(":features:notes:domain", ":features:notes:data", ":features:notes:ui")
+include(":features:notes:domain")
+include(":features:notes:data")
+include(":features:notes:ui")
 include(":features:notes:fixture")
 // kore:features

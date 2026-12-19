@@ -34,8 +34,15 @@ internal fun Project.configureKoreFormatting(versions: Properties) {
                 ),
             )
         }
+        val configs = fileTree(projectDir) {
+            it.include("**/.editorconfig")
+            it.exclude("**/build/**")
+        }
+        val ancestors = generateSequence(projectDir) { directory ->
+            directory.parentFile?.takeIf { it.toPath().startsWith(rootDir.toPath()) }
+        }.drop(1).map { it.resolve(".editorconfig") }.toList()
         tasks.named("spotlessKotlin").configure { task ->
-            task.inputs.files(file(".editorconfig"), rootProject.file(".editorconfig"))
+            task.inputs.files(configs, ancestors)
         }
     }
 }

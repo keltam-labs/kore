@@ -9,5 +9,15 @@ internal data class {{.Name}}Dto(
     val text: String,
 )
 
+{{/* ktlint une el constructor a la firma siempre que quepa. */ -}}
+{{$signature := printf "internal fun %sDto.to%s() =" .Name .Name -}}
+{{$call := printf "%s(" .Name -}}
 @DtoMapper
-internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(text = text)
+{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
+    {{$call}}
+        text = text,
+    )
+{{else}}{{$signature}} {{$call}}
+    text = text,
+)
+{{end -}}

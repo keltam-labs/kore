@@ -15,7 +15,9 @@ internal data class PerfilDto(
 )
 
 @DtoMapper
-internal fun PerfilDto.toPerfil(): Perfil = Perfil(text = text)
+internal fun PerfilDto.toPerfil() = Perfil(
+    text = text,
+)
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
@@ -69,8 +71,9 @@ class PerfilRemoteDSTest {
                 client = client,
                 errorMapper = null,
             )
+            val item = Perfil(text = "Comprar pan")
             assertEquals(
-                expected = Output.Success(data = listOf(element = Perfil(text = "Comprar pan"))),
+                expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),
             )
         } finally {

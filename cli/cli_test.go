@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"unicode/utf8"
 )
 
 var update = flag.Bool("update", false, "actualizar archivos golden")
@@ -487,6 +488,51 @@ func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	invoke(t, root, "new", "repository", "notes", "Precios")
 	if count := strings.Count(string(read(t, root, build)), dependency); count != 1 {
 		t.Fatalf("la dependencia de fixture aparece %d veces", count)
+	}
+}
+
+func TestNewLongComponentNames(t *testing.T) {
+	// Con el paquete corto se comprueban incluso los imports con alias de E11.
+	t.Run("todas las líneas", func(t *testing.T) {
+		checkComponentLines(t, "a.b", "customer-payment-overview", "CustomerPaymentOverviewUI", true)
+	})
+	t.Run("paquete habitual", func(t *testing.T) {
+		checkComponentLines(t, "com.ejemplo.notas", "customer-payment-detail-history", "CustomerPaymentDetailHistory", false)
+	})
+}
+
+func checkComponentLines(t *testing.T, pkg, feature, name string, checkImports bool) {
+	t.Helper()
+	root := tempProject(t)
+	invoke(t, root, "init", "Notas", "--package", pkg, "--dir", ".")
+	for _, args := range [][]string{
+		{"feature", feature},
+		{"shell", name},
+		{"graph", name, "--shell", name + "Shell"},
+		{"screen", feature, name, "--graph", name, "--shell", name + "Shell"},
+		{"usecase", feature, name, "--params", "--result"},
+		{"repository", feature, name},
+		{"datasource", feature, name, "--local"},
+		{"datasource", feature, name + "Service", "--remote"},
+		{"api", feature, name},
+		{"api", feature, "CustomerPaymentDetailHistoryService"},
+		{"test", feature, name + "ViewModel", "--force"},
+	} {
+		invoke(t, root, append([]string{"new"}, args...)...)
+	}
+	for _, path := range pathsIn(t, root) {
+		if !strings.HasSuffix(path, ".kt") && !strings.HasSuffix(path, ".kts") {
+			continue
+		}
+		for i, line := range strings.Split(string(read(t, root, path)), "\n") {
+			// ktlint excluye los imports, que no admiten saltos de línea.
+			if !checkImports && strings.HasPrefix(line, "import ") {
+				continue
+			}
+			if width := utf8.RuneCountInString(line); width > 120 {
+				t.Errorf("%s:%d (%d caracteres): %s", path, i+1, width, line)
+			}
+		}
 	}
 }
 
