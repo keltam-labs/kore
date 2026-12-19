@@ -28,6 +28,8 @@ func supportsTemplates(koreVersion string) bool {
 		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
 }
 
+var versionsHeader = regexp.MustCompile(`^\[\s*versions\s*\]$`)
+
 // El catálogo generado también declara kore en [plugins], donde solo referencia la versión.
 func catalogKoreVersion(root string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, catalog))
@@ -42,11 +44,12 @@ func catalogKoreVersion(root string) (string, error) {
 		line, _, _ = strings.Cut(line, "#")
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "[") {
-			inVersions = line == "[versions]"
+			inVersions = versionsHeader.MatchString(line)
 			continue
 		}
 		key, value, ok := strings.Cut(line, "=")
-		if inVersions && ok && strings.TrimSpace(key) == "kore" {
+		key = strings.TrimSpace(key)
+		if inVersions && ok && (key == "kore" || key == `"kore"` || key == "'kore'") {
 			value = strings.TrimSpace(value)
 			if len(value) < 3 || (value[0] != '"' && value[0] != '\'') || value[len(value)-1] != value[0] {
 				return "", fmt.Errorf("versión de Kore inválida en %s", catalog)

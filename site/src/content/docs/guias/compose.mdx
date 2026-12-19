@@ -20,9 +20,8 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 }
 ```
 
-El primer `Stateful` que comparte el `ViewModelStoreOwner` de la entrada usa el ViewModel del host y comprueba
-que sea del tipo solicitado. Los `Stateful` dentro de su contenido, los de un `NavHost` con otro
-`ViewModelStoreOwner` y los de fuera del host piden su ViewModel a Koin.
+El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
+solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
 
 `uiState()` expone el estado para que Compose vuelva a dibujar
 el campo cuando cambia el borrador.

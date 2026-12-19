@@ -354,9 +354,8 @@ La guía está en [Testear un ViewModel](doc/testear.md).
 Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
 La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
 
-El primer `Stateful` que comparte el `ViewModelStoreOwner` de la entrada usa el ViewModel del host y comprueba
-que sea del tipo solicitado. Los `Stateful` dentro de su contenido, los de un `NavHost` con otro
-`ViewModelStoreOwner` y los de fuera del host piden su ViewModel a Koin.
+El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
+solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
 
 Dentro están los interactores `uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
 (`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,

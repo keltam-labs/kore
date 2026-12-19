@@ -131,9 +131,8 @@ La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<
 El host crea la instancia de la entrada después de los guards. Los demás parámetros necesitan un valor por defecto.
 Los composables con `@KoreScreen` o `@KoreShell` no admiten parámetros de contexto.
 
-El `Stateful` de la pantalla comprueba el tipo del ViewModel de la entrada y usa esa instancia.
-Si dentro dibujas un panel con su propio `Stateful`, el panel pide su ViewModel a Koin. Lo mismo ocurre
-en un `NavHost` anidado con su propio `ViewModelStoreOwner`, aunque pida el mismo tipo que la pantalla.
+El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
+solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
 
 ```kotlin
 @KoreScreen(route = NotesRoute::class, deepLink = "notes")

@@ -61,7 +61,7 @@ class KoreNavigationHostsTest {
     fun givenNestedNavHost_whenRequestingSameAndDifferentTypes_thenUsesItsOwnEntry() = runComposeUiTest {
         val models = mutableListOf<Modelo>()
         val registry = registro {
-            // El NavHost recibe el local del padre sin que un Stateful lo haya consumido.
+            // El NavHost recibe el local del padre, pero tiene su propio ViewModelStoreOwner.
             NavHost(rememberNavController(), Inicio) {
                 composable<Inicio> {
                     Stateful<Modelo> { BasicText("Modelo anidado") }

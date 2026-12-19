@@ -1,7 +1,6 @@
 package com.keltam.kore.compose
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,8 +15,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * Una pantalla con su ViewModel: usa el de la entrada o lo pide a Koin y le da a [content] un [StatefulScope] con los
  * interactores (`uiState()`, `execUiIntent`, `OnUiEffect { }`, los substates, `OnInit { }`, `isLoading()`).
  *
- * El primer [Stateful] con el mismo [ViewModelStoreOwner] que la entrada comprueba el tipo del ViewModel
- * y usa esa instancia. Los [Stateful] de su contenido y los de un NavHost con otro owner lo piden a Koin.
+ * El [Stateful] de la pantalla usa el ViewModel de su entrada si coinciden el [ViewModelStoreOwner] y el tipo
+ * solicitado, y cualquier otro [Stateful] pide el suyo a Koin.
  *
  * ```kotlin
  * @Composable
@@ -34,18 +33,12 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(KoreInternalApi::class)
 @Composable
 public inline fun <reified VM : ViewModel> Stateful(noinline content: @Composable StatefulScope<VM>.() -> Unit) {
-    val entry = LocalEntryViewModel.current
-    if (entry == null || entry.owner !== LocalViewModelStoreOwner.current) {
-        StatefulContent<VM>(content) { koinViewModel<VM>() }
-        return
-    }
-    CompositionLocalProvider(LocalEntryViewModel provides null) {
-        StatefulContent<VM>(content) {
-            val model = entry.model
-            check(model is VM) {
-                "[Kore] ${entry.route} resuelve ${model::class.simpleName}, pero Stateful pide ${VM::class.simpleName}"
-            }
-            model
+    StatefulContent<VM>(content) {
+        val entry = LocalEntryViewModel.current
+        if (entry != null && entry.owner === LocalViewModelStoreOwner.current && entry.model is VM) {
+            entry.model
+        } else {
+            koinViewModel<VM>()
         }
     }
 }

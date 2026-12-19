@@ -30,7 +30,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 
 /** Los interactores de [StatefulScope] con un `KoreViewModel` real. */
@@ -177,7 +176,10 @@ class StatefulTest {
             TestEntry("Contador", screen) {
                 Stateful<CounterViewModel> {
                     assertSame(screen, handler)
-                    Stateful<OtherViewModel> { assertSame(panel, handler) }
+                    Stateful<OtherViewModel> {
+                        assertSame(panel, handler)
+                        Stateful<CounterViewModel> { assertSame(screen, handler) }
+                    }
                 }
             }
         }
@@ -185,18 +187,38 @@ class StatefulTest {
     }
 
     @Test
-    fun givenDifferentEntryModel_whenComposing_thenReportsRouteAndBothTypes() {
-        val failure = assertFailsWith<IllegalStateException> {
-            runComposeUiTest {
-                setContent {
-                    TestEntry("Contador", OtherViewModel()) {
-                        Stateful<CounterViewModel> {}
+    fun givenSiblingStatefuls_whenRecomposingAndRemovingPanel_thenEachUsesItsOwnModel() = runComposeUiTest {
+        val screen = CounterViewModel()
+        val panel = OtherViewModel()
+        startKoin { modules(module { viewModel { panel } }) }
+        var revision by mutableStateOf(0)
+        var showPanel by mutableStateOf(true)
+        setContent {
+            TestEntry("Contador", screen) {
+                Stateful<CounterViewModel> {
+                    assertSame(screen, handler)
+                    Text("Pantalla $revision")
+                }
+                if (showPanel) {
+                    Stateful<OtherViewModel> {
+                        assertSame(panel, handler)
+                        Text("Panel $revision")
                     }
                 }
-                waitForIdle()
             }
         }
-        assertEquals("[Kore] Contador resuelve OtherViewModel, pero Stateful pide CounterViewModel", failure.message)
+        onNodeWithText("Pantalla 0").assertExists()
+        onNodeWithText("Panel 0").assertExists()
+        runOnIdle { revision++ }
+        onNodeWithText("Pantalla 1").assertExists()
+        onNodeWithText("Panel 1").assertExists()
+        runOnIdle {
+            showPanel = false
+            revision++
+        }
+        onNodeWithText("Pantalla 2").assertExists()
+        onNodeWithText("Panel 1").assertDoesNotExist()
+        onNodeWithText("Panel 2").assertDoesNotExist()
     }
 
     @Test

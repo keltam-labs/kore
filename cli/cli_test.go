@@ -200,16 +200,26 @@ func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
 }
 
 func TestNewRejectsDifferentCatalogVersionBeforeWriting(t *testing.T) {
-	for _, v := range []string{"0.2.0", "0.4.0"} {
-		root := tempProject(t)
-		initForTest(t, root, "--kore-version", "0.3.0")
-		put(t, root, catalog, strings.Replace(string(read(t, root, catalog)), `kore = "0.3.0"`, `kore = "`+v+`"`, 1))
-		before := snapshot(t, root, pathsIn(t, root))
-		failCommand(t, root, "kore.json dice 0.3.0 y gradle/libs.versions.toml dice "+v,
-			"new", "feature", "notas", "--force")
-		if snapshot(t, root, pathsIn(t, root)) != before {
-			t.Fatal("new modifica el proyecto con versiones distintas de Kore")
-		}
+	for _, tc := range []struct{ header, key, version string }{
+		{"[versions]", "kore", "0.2.0"},
+		{"[versions]", "kore", "0.4.0"},
+		{"[versions]", `"kore"`, "0.4.0"},
+		{"[versions]", "'kore'", "0.4.0"},
+		{"[ versions ]", "kore", "0.4.0"},
+		{"[ versions ] # versiones", "'kore'", "0.4.0"},
+	} {
+		t.Run(tc.header+tc.key+tc.version, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, "--kore-version", "0.3.0")
+			data := strings.Replace(string(read(t, root, catalog)), "[versions]", tc.header, 1)
+			put(t, root, catalog, strings.Replace(data, `kore = "0.3.0"`, fmt.Sprintf("%s = %q # Kore", tc.key, tc.version), 1))
+			before := snapshot(t, root, pathsIn(t, root))
+			failCommand(t, root, "kore.json dice 0.3.0 y gradle/libs.versions.toml dice "+tc.version,
+				"new", "feature", "notas", "--force")
+			if snapshot(t, root, pathsIn(t, root)) != before {
+				t.Fatal("new modifica el proyecto con versiones distintas de Kore")
+			}
+		})
 	}
 }
 
