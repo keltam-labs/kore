@@ -23,7 +23,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "kore"
 
-// También como build incluido normal: Spotless resuelve de aquí las reglas propias de ktlint.
+// También como build incluido normal: resuelve las reglas de ktlint y el checker de E3.
 includeBuild("build-logic")
 
 include(

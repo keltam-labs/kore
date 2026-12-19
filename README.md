@@ -466,7 +466,8 @@ y el directorio de caché del usuario en Desktop. El audio se procesa localmente
 
 Consulta el [estilo de Kotlin](doc/estilo.md#configuración). Antes de enviar cambios, aplica el formato con
 `./gradlew spotlessApply` y compruébalo con `./gradlew spotlessCheck`. Si cambias las reglas, corre también
-`./gradlew :build-logic:ktlint-rules:test`.
+`./gradlew :build-logic:ktlint-rules:test`. El compilador comprueba los argumentos nombrados en producción y tests.
+Para probar el checker o migrar llamadas, sigue el [procedimiento de E3](doc/estilo.md#migrar-argumentos-con-e3).
 
 ```bash
 ./gradlew build                    # todos los targets (iOS solo en macOS)
