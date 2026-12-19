@@ -28,8 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.ResourceState
 import com.keltam.kore.compose.DialogUiSubstate
@@ -42,6 +42,9 @@ import com.keltam.kore.compose.UiSubstateIsEnabled
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.isLoading
 import com.keltam.kore.compose.uiState
+import com.keltam.kore.sample.notes.NotesUiIntent as UiIntent
+import com.keltam.kore.sample.notes.NotesUiState as UiState
+import com.keltam.kore.sample.notes.NotesUiSubstate as UiSubstate
 import com.keltam.kore.sample.notes.domain.Note
 import com.keltam.kore.successResource
 import kotlin.time.Duration.Companion.seconds
@@ -52,34 +55,73 @@ import kotlin.time.Duration.Companion.seconds
  * de error de carga).
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@KoreScreen(route = NotesRoute::class, deepLink = "notes", graph = NotesGraph::class)
+@KoreScreen(
+    route = NotesRoute::class,
+    graph = NotesGraph::class,
+    deepLink = "notes",
+)
 @Composable
-public fun NotesScreen(): Unit = Stateful<NotesViewModel> {
+fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
 
-    OnInit { execUiIntent(NotesUiIntent.Initialization) }
+    OnInit {
+        execUiIntent(intent = UiIntent.Initialization)
+    }
 
     // DialogUiSubstate abre la ventana del diálogo; el fondo y la forma los pinta el contenido.
-    DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
-        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("¿Borrar la nota?", style = MaterialTheme.typography.headlineSmall)
-                Text(confirm.note.text)
-                Row(Modifier.align(Alignment.End)) {
-                    TextButton(onClick = ::dismiss) { Text("Cancelar") }
-                    TextButton(onClick = { execUiIntent(NotesUiIntent.ConfirmDelete(confirm.note)) }) { Text("Borrar") }
+    DialogUiSubstate<UiSubstate.ConfirmDelete> { confirm ->
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(all = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(space = 16.dp),
+            ) {
+                Text(
+                    text = "¿Borrar la nota?",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(text = confirm.note.text)
+                Row(modifier = Modifier.align(alignment = Alignment.End)) {
+                    TextButton(onClick = ::dismiss) {
+                        Text(text = "Cancelar")
+                    }
+                    TextButton(onClick = { execUiIntent(intent = UiIntent.ConfirmDelete(note = confirm.note)) }) {
+                        Text(text = "Borrar")
+                    }
                 }
             }
         }
     }
+
     // Un diálogo en una ventana ancha y un bottom sheet en una angosta: el contenido es el mismo.
-    FlexModalUiSubstate<NotesUiSubstate.NoteDetail> { detail ->
-        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
-            Column(Modifier.padding(24.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Nota ${detail.note.id}", style = MaterialTheme.typography.titleLarge)
-                Text(detail.note.text, style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = ::dismiss, modifier = Modifier.align(Alignment.End)) { Text("Cerrar") }
+    FlexModalUiSubstate<UiSubstate.NoteDetail> { detail ->
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(all = 24.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(space = 16.dp),
+            ) {
+                Text(
+                    text = "Nota ${detail.note.id}",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = detail.note.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                TextButton(
+                    onClick = ::dismiss,
+                    modifier = Modifier.align(alignment = Alignment.End),
+                ) {
+                    Text(text = "Cerrar")
+                }
             }
         }
     }
@@ -87,77 +129,155 @@ public fun NotesScreen(): Unit = Stateful<NotesViewModel> {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Notas") },
-                actions = { TextButton(onClick = { execUiIntent(NotesUiIntent.OpenHelp) }) { Text("Ayuda") } },
+                title = {
+                    Text(text = "Notas")
+                },
+                actions = {
+                    TextButton(onClick = { execUiIntent(intent = UiIntent.OpenHelp) }) {
+                        Text(text = "Ayuda")
+                    }
+                },
             )
         },
         snackbarHost = {
             SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
-                SnackbarUiSubstate<NotesUiSubstate.NoteAdded> { added ->
-                    Snackbar(Modifier.padding(16.dp)) { Text("Nota agregada: ${added.text}") }
+                SnackbarUiSubstate<UiSubstate.NoteAdded> { added ->
+                    Snackbar(modifier = Modifier.padding(all = 16.dp)) {
+                        Text(text = "Nota agregada: ${added.text}")
+                    }
                 }
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
-            UiSubstateIsEnabled<NotesUiSubstate.LoadFailed> { failed ->
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(failed.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { execUiIntent(NotesUiIntent.Reload) }) { Text("Reintentar") }
+        Column(
+            modifier = Modifier
+                .padding(paddingValues = padding)
+                .fillMaxSize(),
+        ) {
+            if (loading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                Spacer(modifier = Modifier.height(height = 4.dp))
+            }
+            UiSubstateIsEnabled<UiSubstate.LoadFailed> { failed ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(all = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = failed.message,
+                        modifier = Modifier.weight(weight = 1f),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
+                        Text(text = "Reintentar")
+                    }
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = 16.dp,
+                        vertical = 8.dp,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
                     value = state.draft,
-                    onValueChange = { execUiIntent(NotesUiIntent.UpdateDraft(it)) },
-                    label = { Text("Nueva nota") },
+                    onValueChange = { execUiIntent(intent = UiIntent.UpdateDraft(text = it)) },
+                    modifier = Modifier.weight(weight = 1f),
+                    label = {
+                        Text(text = "Nueva nota")
+                    },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
                 )
-                Button(onClick = { execUiIntent(NotesUiIntent.Add(state.draft)) }, enabled = state.draft.isNotBlank()) { Text("Agregar") }
+                Button(
+                    onClick = { execUiIntent(intent = UiIntent.Add(text = state.draft)) },
+                    enabled = state.draft.isNotBlank(),
+                ) {
+                    Text(text = "Agregar")
+                }
             }
             OutlinedTextField(
                 value = state.filter,
-                onValueChange = { execUiIntent(NotesUiIntent.UpdateFilter(it)) },
-                label = { Text("Filtrar") },
+                onValueChange = { execUiIntent(intent = UiIntent.UpdateFilter(text = it)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                label = {
+                    Text(text = "Filtrar")
+                },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             NoteList(
                 notes = state.visibleNotes,
-                onOpen = { execUiIntent(NotesUiIntent.ShowDetail(it)) },
-                onDelete = { execUiIntent(NotesUiIntent.RequestDelete(it)) },
+                onOpen = { execUiIntent(intent = UiIntent.ShowDetail(note = it)) },
+                onDelete = { execUiIntent(intent = UiIntent.RequestDelete(note = it)) },
             )
         }
     }
 }
 
 @Composable
-private fun NoteList(notes: ResourceState<List<Note>>, onOpen: (Note) -> Unit, onDelete: (Note) -> Unit) {
+private fun NoteList(
+    notes: ResourceState<List<Note>>,
+    onOpen: (Note) -> Unit,
+    onDelete: (Note) -> Unit,
+) {
     val list = when (notes) {
         is ResourceState.Success -> notes.data
         is ResourceState.LoadMore -> notes.data
         else -> return
     }
     if (list.isEmpty()) {
-        Text("No hay notas", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "No hay notas",
+            modifier = Modifier.padding(all = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         return
     }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list, key = { it.id }) { note ->
-            Card(Modifier.fillMaxWidth().clickable { onOpen(note) }) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(note.text, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-                    TextButton(onClick = { onDelete(note) }) { Text("Borrar") }
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(all = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
+    ) {
+        items(
+            items = list,
+            key = { it.id },
+        ) { note ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(note) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 8.dp,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = note.text,
+                        modifier = Modifier
+                            .weight(weight = 1f)
+                            .padding(vertical = 12.dp),
+                    )
+                    TextButton(onClick = { onDelete(note) }) {
+                        Text(text = "Borrar")
+                    }
                 }
             }
         }
-        item { HorizontalDivider() }
+        item {
+            HorizontalDivider()
+        }
     }
 }
 
@@ -166,25 +286,30 @@ private fun NoteList(notes: ResourceState<List<Note>>, onOpen: (Note) -> Unit, o
 @Composable
 fun NotesScreenPreview() = MaterialTheme {
     ScreenPreview(
-        uiState = NotesUiState(
-            notes = successResource(listOf(Note(1, "Comprar pan"), Note(2, "Llamar a Ana"))),
+        uiState = UiState(
+            notes = successResource(
+                data = listOf(
+                    Note(
+                        id = 1,
+                        text = "Comprar pan",
+                    ),
+                    Note(
+                        id = 2,
+                        text = "Llamar a Ana",
+                    ),
+                ),
+            ),
             draft = "Regar las plantas",
         ),
         intents = {
-            on<NotesUiIntent.UpdateDraft> { intent -> setUiState { copy(draft = intent.text) } }
-            on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
+            on<UiIntent.UpdateDraft> { intent ->
+                setUiState { copy(draft = intent.text) }
+            }
+            on<UiIntent.RequestDelete> { intent ->
+                UiSubstate.ConfirmDelete(note = intent.note).enable()
+            }
         },
     ) {
         NotesScreen()
-    }
-}
-
-@KoreScreen(route = NotesHelpRoute::class, deepLink = "notes/help", graph = NotesGraph::class)
-@Composable
-internal fun NotesHelpScreen() = Stateful<NotesHelpViewModel> {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Ayuda de notas", style = MaterialTheme.typography.headlineSmall)
-        Text("Escribe una nota y pulsa Agregar. Puedes filtrar la lista por el texto de la nota.")
-        TextButton(onClick = { execUiIntent(NotesHelpUiIntent.Back) }) { Text("← Volver") }
     }
 }
