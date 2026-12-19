@@ -174,6 +174,30 @@ func TestInitRejectsInvalidKoreVersionBeforeWriting(t *testing.T) {
 	}
 }
 
+func TestInitRejectsOldKoreBeforeWriting(t *testing.T) {
+	for _, v := range []string{"0.2.0", "0.2.99+build", "0.0.0", "0.0.0+build"} {
+		root := tempProject(t)
+		failCommand(t, root, "Esta CLI genera código para Kore 0.3.0 o superior (pediste "+v+").",
+			"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--kore-version", v)
+		if paths := pathsIn(t, root); len(paths) != 0 {
+			t.Fatalf("init escribe archivos con Kore %s: %v", v, paths)
+		}
+	}
+}
+
+func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.2.0"}`)
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "El proyecto usa Kore 0.2.0 y esta CLI genera código para Kore 0.3.0 o superior. "+
+		"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.",
+		"new", "screen", "notes", "Detalle", "--force")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("new modifica el proyecto con Kore 0.2.0")
+	}
+}
+
 func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {
 	for _, marker := range []string{"// kore:ktorfit", "ktorfit()"} {
 		root := tempProject(t)
@@ -260,7 +284,7 @@ func TestInitDeepLinks(t *testing.T) {
 
 func TestDeepLinkGenerationByVersion(t *testing.T) {
 	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
-	for _, version := range []string{"0.1.0+build", "0.1.1-rc1", "0.2.0", "1.0.0", "0.0.0-local"} {
+	for _, version := range []string{"0.3.0", "0.3.0-rc1", "0.3.0+build", "0.3.0-rc1+build", "0.10.0", "1.0.0", "0.0.0-local", "0.0.0-dev+build"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
@@ -785,7 +809,7 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 }
 
 func TestInitMCPHostVersion(t *testing.T) {
-	for _, version := range []string{"0.0.0-local", "0.1.0", "0.2.0", "1.0.0"} {
+	for _, version := range []string{"0.0.0-local", "0.3.0", "1.0.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)

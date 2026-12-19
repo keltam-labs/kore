@@ -24,11 +24,11 @@ Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTP
 o agrega un token con acceso de lectura a `~/.netrc`.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
 kore init Notas --package com.ejemplo.notas
 ```
 
-`kore init` usa Kore 0.2.0 por defecto. `kore version` muestra la versión instalada y `kore --help` muestra la ayuda.
+`kore init` usa la versión de la CLI por defecto. `kore version` muestra la versión instalada y `kore --help` muestra la ayuda.
 
 Para compilar el proyecto generado, configura las
 [credenciales de GitHub Packages](/kore/tutorial/01-instalacion/#credenciales-de-github-packages).
@@ -68,7 +68,8 @@ en `Session`. Sin `--graph`, `new screen` usa el grafo común de la feature. Usa
 la feature está vacía o combina grafos. Para claves anidadas, indica su nombre con el
 contenedor, como `Graphs.Cuenta`. El host predeterminado es `MainHost`.
 
-Los comandos `new` consultan `koreVersion` en `kore.json`. La serie `0.0.0-*` también se admite.
+Los comandos `new` consultan `koreVersion` en `kore.json`.
+Las plantillas de `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones preliminares de 0.3.0 y las de desarrollo `0.0.0-*`.
 
 ## Documentar la app
 

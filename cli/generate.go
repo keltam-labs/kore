@@ -11,11 +11,22 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 const catalog = "gradle/libs.versions.toml"
 const settings = "settings.gradle.kts"
 const app = "apps/main"
+
+const minKoreVersion = "0.3.0"
+
+func supportsTemplates(koreVersion string) bool {
+	v := "v" + koreVersion
+	// -0 es la primera versión preliminar según SemVer.
+	return semver.Compare(v, "v"+minKoreVersion+"-0") >= 0 ||
+		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
+}
 
 type generator struct {
 	plan
@@ -99,6 +110,9 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	if err := g.cfg.validate(); err != nil {
 		return g, err
+	}
+	if !supportsTemplates(g.cfg.KoreVersion) {
+		return g, fmt.Errorf("Esta CLI genera código para Kore %s o superior (pediste %s).", minKoreVersion, g.cfg.KoreVersion)
 	}
 	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 	if o.has("link-domains") {
@@ -256,6 +270,10 @@ func newComponent(o options, cwd string) (generator, error) {
 	root, cfg, err := findProject(cwd)
 	if err != nil {
 		return g, err
+	}
+	if !supportsTemplates(cfg.KoreVersion) {
+		return g, fmt.Errorf("El proyecto usa Kore %s y esta CLI genera código para Kore %s o superior. "+
+			"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
 	}
 	g.plan, g.cfg = makePlan(root), cfg
 	if kind == "graph" || kind == "shell" {

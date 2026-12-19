@@ -1,11 +1,12 @@
 module github.com/keltam-labs/kore/cli
 
-go 1.26
+go 1.26.0
 
 require (
 	github.com/coder/websocket v1.8.14
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	golang.org/x/mod v0.43.0
 )
 
 require (
