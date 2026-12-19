@@ -37,10 +37,10 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
 ) {
     // El cambio de handler o clase también cancela el cierre animado de la hoja anterior.
     key(substateHandler, kClass) {
-        val value by uiSubstate(kClass)
-        val latestOnDismiss by rememberUpdatedState(onDismiss)
-        var wasEnabled by remember { mutableStateOf(false) }
-        LaunchedEffect(value == null) {
+        val value by uiSubstate(kClass = kClass)
+        val latestOnDismiss by rememberUpdatedState(newValue = onDismiss)
+        var wasEnabled by remember { mutableStateOf(value = false) }
+        LaunchedEffect(key1 = value == null) {
             if (wasEnabled && value == null) {
                 latestOnDismiss()
             }
@@ -58,7 +58,11 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     noinline onDismiss: () -> Unit = {},
     noinline content: @Composable (E) -> Unit,
 ) {
-    ModalUiSubstate(E::class, onDismiss, content)
+    ModalUiSubstate(
+        kClass = E::class,
+        onDismiss = onDismiss,
+        content = content,
+    )
 }
 
 /** El receptor del contenido de un [DialogUiSubstate]. */
@@ -87,10 +91,13 @@ public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
     onCancel: () -> Unit = {},
     content: @Composable UiSubstateDialogScope.(E) -> Unit,
 ) {
-    ModalUiSubstate(kClass, onDismiss) { value ->
-        val dialogScope = remember(kClass) {
+    ModalUiSubstate(
+        kClass = kClass,
+        onDismiss = onDismiss,
+    ) { value ->
+        val dialogScope = remember(key1 = kClass) {
             object : UiSubstateDialogScope {
-                override fun dismiss() = disableUiSubstate(kClass)
+                override fun dismiss() = disableUiSubstate(kClass = kClass)
             }
         }
         Dialog(
@@ -105,10 +112,10 @@ public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
             ),
         ) {
             when {
-                isFullScreen -> Box(Modifier.fillMaxSize()) {
+                isFullScreen -> Box(modifier = Modifier.fillMaxSize()) {
                     dialogScope.content(value)
                 }
-                maxWidth.isSpecified -> WideDialogBox(maxWidth) {
+                maxWidth.isSpecified -> WideDialogBox(maxWidth = maxWidth) {
                     dialogScope.content(value)
                 }
                 else -> dialogScope.content(value)
@@ -127,7 +134,15 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
     noinline onCancel: () -> Unit = {},
     noinline content: @Composable UiSubstateDialogScope.(E) -> Unit,
 ) {
-    DialogUiSubstate(E::class, isCancelable, isFullScreen, maxWidth, onDismiss, onCancel, content)
+    DialogUiSubstate(
+        kClass = E::class,
+        isCancelable = isCancelable,
+        isFullScreen = isFullScreen,
+        maxWidth = maxWidth,
+        onDismiss = onDismiss,
+        onCancel = onCancel,
+        content = content,
+    )
 }
 
 /** El contenido de un diálogo más ancho que el de la plataforma: el ancho de la ventana menos un margen, hasta [maxWidth]. */
@@ -142,7 +157,7 @@ private fun WideDialogBox(
             .fillMaxWidth()
             .padding(horizontal = WIDE_DIALOG_MARGIN),
     ) {
-        Box(Modifier.widthIn(max = maxWidth)) {
+        Box(modifier = Modifier.widthIn(max = maxWidth)) {
             content()
         }
     }

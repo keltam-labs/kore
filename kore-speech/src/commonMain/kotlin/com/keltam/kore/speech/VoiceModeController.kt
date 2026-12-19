@@ -43,7 +43,12 @@ public class VoiceModeController(
     public var state: VoiceModeState = VoiceModeState()
         private set
 
-    private val recognition = RecognitionSession(speechRecognizer, scope, this.finalTimeout)
+    private val recognition =
+        RecognitionSession(
+            recognizer = speechRecognizer,
+            scope = scope,
+            finalTimeout = this.finalTimeout,
+        )
     private var reopenJob: Job? = null
 
     /** La espera de [silence] desde la última voz: al cumplirse, se cierra la frase. */
@@ -77,7 +82,7 @@ public class VoiceModeController(
         if (state.isOn || !scope.isActive) {
             return
         }
-        requireLanguageTag(languageTag)
+        requireLanguageTag(languageTag = languageTag)
         this.languageTag = languageTag
         detector = newDetector()
         openSession()
@@ -91,7 +96,7 @@ public class VoiceModeController(
         closeSession()
         idleJob?.cancel()
         update(
-            VoiceModeState(
+            state = VoiceModeState(
                 isOn = true,
                 phase = VoiceModePhase.Paused,
             ),
@@ -104,7 +109,7 @@ public class VoiceModeController(
             return
         }
         if (languageTag != null) {
-            requireLanguageTag(languageTag)
+            requireLanguageTag(languageTag = languageTag)
             this.languageTag = languageTag
         }
         openSession()
@@ -138,10 +143,10 @@ public class VoiceModeController(
             silenceJob?.cancel()
         }
         recognition.start(
-            languageTag = checkNotNull(languageTag),
+            languageTag = checkNotNull(value = languageTag),
             onStart = {
                 update(
-                    if (reopening ||
+                    state = if (reopening ||
                         relistening
                     ) {
                         state.copy(
@@ -167,7 +172,7 @@ public class VoiceModeController(
             is SpeechEvent.Preparing -> {
                 idleJob?.cancel()
                 update(
-                    state.copy(
+                    state = state.copy(
                         phase = VoiceModePhase.Preparing,
                         progress = event.progress,
                     ),
@@ -178,7 +183,7 @@ public class VoiceModeController(
                     armIdle()
                 }
                 update(
-                    state.copy(
+                    state = state.copy(
                         phase = VoiceModePhase.Listening,
                         progress = null,
                     ),
@@ -189,7 +194,7 @@ public class VoiceModeController(
                 voiceInSession = true
                 silenceJob?.cancel()
                 update(
-                    state.copy(
+                    state = state.copy(
                         phase = VoiceModePhase.Transcribing,
                         level = null,
                     ),
@@ -218,8 +223,8 @@ public class VoiceModeController(
     }
 
     private fun onLevel(level: Float) {
-        firstLevel.complete(Unit)
-        val isVoice = detector.isVoice(level)
+        firstLevel.complete(value = Unit)
+        val isVoice = detector.isVoice(level = level)
         if (isVoice) {
             voiceInSession = true
         }
@@ -228,14 +233,14 @@ public class VoiceModeController(
         ) {
             onVoice()
             update(
-                state.copy(
+                state = state.copy(
                     phase = VoiceModePhase.Listening,
                     progress = null,
                     level = level,
                 ),
             )
         } else if (state.phase == VoiceModePhase.Listening) {
-            update(state.copy(level = level))
+            update(state = state.copy(level = level))
         }
     }
 
@@ -251,7 +256,7 @@ public class VoiceModeController(
             if (audio != null && audio != lastPartialAudio) {
                 lastPartialAudio = audio
                 update(
-                    VoiceModeUpdate(
+                    update = VoiceModeUpdate(
                         state = state,
                         audio = audio,
                     ),
@@ -287,8 +292,8 @@ public class VoiceModeController(
             state
         }
         update(
-            VoiceModeUpdate(
-                state = listening.copy(heard = corrections.correct(phrase())),
+            update = VoiceModeUpdate(
+                state = listening.copy(heard = corrections.correct(text = phrase())),
                 audio = audio,
             ),
         )
@@ -306,12 +311,12 @@ public class VoiceModeController(
         silenceJob?.cancel()
         val wait = silence.after(
             text = phrase(),
-            languageTag = checkNotNull(languageTag),
+            languageTag = checkNotNull(value = languageTag),
         )
         silenceJob = scope.launch {
-            delay(wait)
+            delay(duration = wait)
             if (!firstLevel.isCompleted && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked) {
-                withTimeoutOrNull(chunkedSilenceAllowance) { firstLevel.await() }
+                withTimeoutOrNull(timeout = chunkedSilenceAllowance) { firstLevel.await() }
             }
             finishUtterance()
         }
@@ -320,7 +325,7 @@ public class VoiceModeController(
     private fun armIdle() {
         idleJob?.cancel()
         idleJob = scope.launch {
-            delay(idleTimeout)
+            delay(duration = idleTimeout)
             if (recognition.stopRequested || state.phase == VoiceModePhase.Transcribing) {
                 armIdle()
                 return@launch
@@ -338,7 +343,7 @@ public class VoiceModeController(
             return
         }
         utteranceJob = scope.launch {
-            delay(maxUtterance)
+            delay(duration = maxUtterance)
             finishUtterance()
         }
     }
@@ -352,7 +357,7 @@ public class VoiceModeController(
             state.phase == VoiceModePhase.Listening -> {
                 recognition.requestFinal(restartDeadline = true) {
                     update(
-                        state.copy(
+                        state = state.copy(
                             phase = VoiceModePhase.Transcribing,
                             level = null,
                         ),
@@ -399,12 +404,12 @@ public class VoiceModeController(
                     armIdle()
                 }
                 reopenJob = scope.launch {
-                    delay(RelistenDelay)
+                    delay(duration = RelistenDelay)
                     recognition.awaitCleanup()
                     openSession(relistening = true)
                 }
                 update(
-                    VoiceModeUpdate(
+                    update = VoiceModeUpdate(
                         state = state.copy(
                             phase = VoiceModePhase.Listening,
                             level = null,
@@ -436,15 +441,15 @@ public class VoiceModeController(
             armIdle()
         }
         reopenJob = scope.launch {
-            delay(ReopenDelay)
+            delay(duration = ReopenDelay)
             openSession(reopening = true)
         }
         update(
-            VoiceModeUpdate(
+            update = VoiceModeUpdate(
                 state = state.copy(
                     phase = VoiceModePhase.Listening,
                     level = null,
-                    heard = corrections.correct(heard),
+                    heard = corrections.correct(text = heard),
                 ),
                 audio = audio,
             ),
@@ -456,11 +461,11 @@ public class VoiceModeController(
         utterance: String,
         audio: SpeechAudio? = carriedAudio,
     ) {
-        val corrected = corrections.correct(utterance)
+        val corrected = corrections.correct(text = utterance)
         closeSession()
         idleJob?.cancel()
         update(
-            VoiceModeUpdate(
+            update = VoiceModeUpdate(
                 // la frase ya no es lo que se oye: sale en `utterance` y queda en la conversación
                 state = VoiceModeState(
                     isOn = true,
@@ -477,7 +482,7 @@ public class VoiceModeController(
         idleJob?.cancel()
         idleJob = null
         update(
-            VoiceModeUpdate(
+            update = VoiceModeUpdate(
                 state = VoiceModeState(),
                 ended = ended,
             ),
@@ -507,7 +512,7 @@ public class VoiceModeController(
         replaysOverlap = speechRecognizer.replaysOverlap,
     )
 
-    private fun update(state: VoiceModeState) = update(VoiceModeUpdate(state = state))
+    private fun update(state: VoiceModeState) = update(update = VoiceModeUpdate(state = state))
 
     private fun update(update: VoiceModeUpdate) {
         state = update.state

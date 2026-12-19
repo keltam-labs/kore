@@ -19,8 +19,8 @@ internal interface WhisperEngine {
         samples: FloatArray,
         language: String,
     ): String = transcribe(
-        samples,
-        language,
+        samples = samples,
+        language = language,
         prompt = "",
     )
 }

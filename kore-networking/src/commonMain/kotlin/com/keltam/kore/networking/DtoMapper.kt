@@ -6,5 +6,5 @@ package com.keltam.kore.networking
  * Por ejemplo, `@DtoMapper fun NoteDto.toNote(): Note = Note(id, text)`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class DtoMapper

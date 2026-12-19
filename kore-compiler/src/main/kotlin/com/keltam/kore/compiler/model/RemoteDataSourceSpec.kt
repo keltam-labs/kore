@@ -14,8 +14,19 @@ internal data class RemoteDataSourceSpec(
     fun definition(): DefinitionSpec = DefinitionSpec(
         kind = DefinitionSpec.Kind.FACTORY,
         type = contract,
-        creation = DefinitionSpec.Creation.Constructor(implementation),
-        params = listOf(InjectedParamSpec("client", client, false), InjectedParamSpec("errorMapper", null, true)),
+        creation = DefinitionSpec.Creation.Constructor(type = implementation),
+        params = listOf(
+            InjectedParamSpec(
+                name = "client",
+                qualifier = client,
+                nullable = false,
+            ),
+            InjectedParamSpec(
+                name = "errorMapper",
+                qualifier = null,
+                nullable = true,
+            ),
+        ),
     )
 }
 
@@ -49,4 +60,4 @@ internal data class RemoteResponseSpec(
     val nullablePayload: Boolean = false,
 )
 
-internal val remotePlaceholder = Regex("\\{([^{}]+)}")
+internal val remotePlaceholder = Regex(pattern = "\\{([^{}]+)}")

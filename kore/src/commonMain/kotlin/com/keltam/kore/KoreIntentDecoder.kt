@@ -20,4 +20,7 @@ public class KoreIntentDecodingException(
     public val type: String,
     message: String,
     cause: Throwable? = null,
-) : IllegalArgumentException("$message (type: $type)", cause)
+) : IllegalArgumentException(
+    "$message (type: $type)",
+    cause,
+)

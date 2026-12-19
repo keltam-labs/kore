@@ -41,7 +41,7 @@ class AboutViewModel(
         setUiState {
             copy(
                 status = when (result) {
-                    is Output.Success -> successResource(result.data)
+                    is Output.Success -> successResource(data = result.data)
                     is Output.Failure -> errorResource(error = "No se pudo consultar el servidor")
                 },
             )
@@ -58,7 +58,7 @@ class AboutViewModel(
         navigatesTo = [ServerInfoRoute::class],
     )
     fun openServerInfo(nav: Navigator) {
-        nav.navigate(ServerInfoRoute)
+        nav.navigate(route = ServerInfoRoute)
     }
 
     @Action(AboutUiIntent.ServerInfoRead::class)
@@ -75,10 +75,10 @@ class AboutViewModel(
         }
         resetJob = viewModelScope.launch {
             // El usuario puede volver mientras termina el reinicio. Notas recibe la señal incluso al cerrar esta entrada.
-            val result = withContext(NonCancellable) {
+            val result = withContext(context = NonCancellable) {
                 status.reset().also {
                     if (it is Output.Success) {
-                        AppSignal.send(NOTES_CHANGED)
+                        AppSignal.send(key = NOTES_CHANGED)
                     }
                 }
             }

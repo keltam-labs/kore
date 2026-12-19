@@ -13,7 +13,7 @@ public data class DictationUpdate(
     val audio: SpeechAudio? = null,
 ) {
     @Deprecated(
-        "Firma de compatibilidad binaria",
+        message = "Firma de compatibilidad binaria",
         level = DeprecationLevel.HIDDEN,
     )
     public constructor(
@@ -22,10 +22,17 @@ public data class DictationUpdate(
         isFinal: Boolean = false,
         needsReview: Boolean = false,
         error: SpeechError? = null,
-    ) : this(state, text, isFinal, needsReview, error, null)
+    ) : this(
+        state = state,
+        text = text,
+        isFinal = isFinal,
+        needsReview = needsReview,
+        error = error,
+        audio = null,
+    )
 
     @Deprecated(
-        "Firma de compatibilidad binaria",
+        message = "Firma de compatibilidad binaria",
         level = DeprecationLevel.HIDDEN,
     )
     public fun copy(
@@ -34,5 +41,12 @@ public data class DictationUpdate(
         isFinal: Boolean = this.isFinal,
         needsReview: Boolean = this.needsReview,
         error: SpeechError? = this.error,
-    ): DictationUpdate = DictationUpdate(state, text, isFinal, needsReview, error, audio)
+    ): DictationUpdate = DictationUpdate(
+        state = state,
+        text = text,
+        isFinal = isFinal,
+        needsReview = needsReview,
+        error = error,
+        audio = audio,
+    )
 }

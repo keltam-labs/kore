@@ -23,10 +23,16 @@ internal object UseCaseResolver {
         logger: TrackingLogger,
     ): ResolvedDefinition? {
         val name = declaration.displayName()
-        val params = declaration.constructorParams("@UseCase", logger)
-        val base = LayerNames.useCaseBase(declaration.simpleName.asString())
+        val params = declaration.constructorParams(
+            annotation = "@UseCase",
+            logger = logger,
+        )
+        val base = LayerNames.useCaseBase(name = declaration.simpleName.asString())
         if (base == null) {
-            logger.error("@UseCase $name debe llamarse <Base>UC", declaration)
+            logger.error(
+                message = "@UseCase $name debe llamarse <Base>UC",
+                symbol = declaration,
+            )
         }
 
         val functions = declaration
@@ -39,7 +45,10 @@ internal object UseCaseResolver {
         if (invokes.size !=
             1
         ) {
-            logger.error("@UseCase $name debe declarar una sola función pública operator fun invoke", declaration)
+            logger.error(
+                message = "@UseCase $name debe declarar una sola función pública operator fun invoke",
+                symbol = declaration,
+            )
         }
 
         val otherMembers = (functions - invokes.toSet()).asSequence() + declaration.getDeclaredProperties()
@@ -49,7 +58,10 @@ internal object UseCaseResolver {
                     Modifier.OVERRIDE !in it.modifiers
             }.toList()
         exposed.forEach {
-            logger.error("@UseCase $name debe declarar como private el miembro ${it.simpleName.asString()}", it)
+            logger.error(
+                message = "@UseCase $name debe declarar como private el miembro ${it.simpleName.asString()}",
+                symbol = it,
+            )
         }
 
         var valid = params != null && base != null && invokes.size == 1 && exposed.isEmpty()
@@ -59,44 +71,48 @@ internal object UseCaseResolver {
                 parameter.type
                     .resolve()
                     .asUseCaseType(includeArguments = false)
-                    .ownClass(packageName, name)
-                    ?.let { parameter to it }
+                    .ownClass(
+                        packageName = packageName,
+                        useCase = name,
+                    )?.let { parameter to it }
             }
             if (ownParams.size > 1) {
                 logger.error(
-                    "@UseCase $name admite a lo sumo un parámetro de invoke de una clase del mismo paquete",
-                    invoke,
+                    message = "@UseCase $name admite a lo sumo un parámetro de invoke de una clase del mismo paquete",
+                    symbol = invoke,
                 )
                 valid = false
             }
             if (base != null) {
-                val expectedParams = LayerNames.params(base)
+                val expectedParams = LayerNames.params(base = base)
                 ownParams.filter { (_, type) -> type != expectedParams }.forEach { (parameter, type) ->
                     logger.error(
-                        "@UseCase $name: la clase de parámetros $type debe llamarse $expectedParams",
-                        parameter,
+                        message = "@UseCase $name: la clase de parámetros $type debe llamarse $expectedParams",
+                        symbol = parameter,
                     )
                     valid = false
                 }
-                val expectedResult = LayerNames.result(base)
+                val expectedResult = LayerNames.result(base = base)
                 val result = invoke.returnType
                 result
                     ?.resolve()
                     ?.asUseCaseType(includeArguments = true)
-                    ?.ownClasses(packageName, name)
-                    .orEmpty()
+                    ?.ownClasses(
+                        packageName = packageName,
+                        useCase = name,
+                    ).orEmpty()
                     .filter { it != expectedResult }
                     .forEach { type ->
                         logger.error(
-                            "@UseCase $name: la clase de resultado $type debe llamarse $expectedResult",
-                            result,
+                            message = "@UseCase $name: la clase de resultado $type debe llamarse $expectedResult",
+                            symbol = result,
                         )
                         valid = false
                     }
             }
         }
 
-        return if (valid && params != null) declaration.factoryDefinition(params) else null
+        return if (valid && params != null) declaration.factoryDefinition(params = params) else null
     }
 
     private fun KSType.asUseCaseType(
@@ -111,10 +127,20 @@ internal object UseCaseResolver {
             return substitutions[target] ?: UseCaseType()
         }
         if (target is KSTypeAlias) {
-            val argumentsOfAlias = target.typeParameters.zip(arguments).associate { (parameter, argument) ->
-                parameter to (argument.type?.resolve()?.asUseCaseType(includeArguments, substitutions) ?: UseCaseType())
+            val argumentsOfAlias = target.typeParameters.zip(other = arguments).associate { (parameter, argument) ->
+                parameter to
+                    (
+                        argument.type?.resolve()?.asUseCaseType(
+                            includeArguments = includeArguments,
+                            substitutions = substitutions,
+                        )
+                            ?: UseCaseType()
+                    )
             }
-            return target.type.resolve().asUseCaseType(includeArguments, argumentsOfAlias)
+            return target.type.resolve().asUseCaseType(
+                includeArguments = includeArguments,
+                substitutions = argumentsOfAlias,
+            )
         }
         val ownClass = (target as? KSClassDeclaration)?.takeIf {
             it.classKind in setOf(ClassKind.CLASS, ClassKind.ENUM_CLASS, ClassKind.INTERFACE, ClassKind.OBJECT)
@@ -122,11 +148,16 @@ internal object UseCaseResolver {
         return UseCaseType(
             className = ownClass?.simpleName?.asString(),
             packageName = ownClass?.packageName?.asString(),
-            enclosingClasses = generateSequence(ownClass?.parentDeclaration) { it.parentDeclaration }
-                .map(KSDeclaration::displayName)
+            enclosingClasses = generateSequence(seed = ownClass?.parentDeclaration) { it.parentDeclaration }
+                .map(transform = KSDeclaration::displayName)
                 .toList(),
             arguments = if (includeArguments) {
-                arguments.mapNotNull { it.type?.resolve()?.asUseCaseType(true, substitutions) }
+                arguments.mapNotNull {
+                    it.type?.resolve()?.asUseCaseType(
+                        includeArguments = true,
+                        substitutions = substitutions,
+                    )
+                }
             } else {
                 emptyList()
             },

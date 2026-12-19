@@ -33,23 +33,50 @@ class KoreDispatchAwaitingTest {
     fun givenActionThatEmitsAndNavigates_whenDispatched_thenReturnsStateAndKeepsDeliveries() = runKoreTest {
         val model = Model()
         model.bind { intent ->
-            setUiState { State(intent.value) }
-            Effect(intent.value).send()
-            navigatorForAction("Model", "open", setOf(Route::class), emptySet(), currentCoroutineContext())
-                .navigate(Route)
+            setUiState { State(value = intent.value) }
+            Effect(value = intent.value).send()
+            navigatorForAction(
+                viewModel = "Model",
+                action = "open",
+                navigatesTo = setOf(element = Route::class),
+                returnsResult = emptySet(),
+                context = currentCoroutineContext(),
+            ).navigate(route = Route)
         }
 
-        val result = model.dispatchAwaiting("set", "7", 1.seconds)
-        assertEquals(State(7), result.state)
-        assertEquals(listOf<UiEffect>(Effect(7)), result.effects)
-        val command = assertIs<NavCommand.Navigate>(result.navigationCommands.single())
-        assertEquals(Route, command.route)
-        assertEquals("open", command.action)
-        assertNull(result.error)
-        assertEquals(command, model.navigationCommands.first())
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "7",
+            timeout = 1.seconds,
+        )
+        assertEquals(
+            expected = State(value = 7),
+            actual = result.state,
+        )
+        assertEquals(
+            expected = listOf<UiEffect>(element = Effect(value = 7)),
+            actual = result.effects,
+        )
+        val command = assertIs<NavCommand.Navigate>(value = result.navigationCommands.single())
+        assertEquals(
+            expected = Route,
+            actual = command.route,
+        )
+        assertEquals(
+            expected = "open",
+            actual = command.action,
+        )
+        assertNull(actual = result.error)
+        assertEquals(
+            expected = command,
+            actual = model.navigationCommands.first(),
+        )
         val delivered = CompletableDeferred<Effect>()
-        val collect = backgroundScope.async { model.collectUiEffects { delivered.complete(it) } }
-        assertEquals(Effect(7), delivered.await())
+        val collect = backgroundScope.async { model.collectUiEffects { delivered.complete(value = it) } }
+        assertEquals(
+            expected = Effect(value = 7),
+            actual = delivered.await(),
+        )
         collect.cancel()
     }
 
@@ -62,58 +89,92 @@ class KoreDispatchAwaitingTest {
         val order = mutableListOf<Int>()
         model.bind { intent ->
             order += intent.value
-            Effect(intent.value).send()
+            Effect(value = intent.value).send()
             if (intent.value == 3) {
-                third.complete(Unit)
+                third.complete(value = Unit)
             }
             if (intent.value == 2) {
-                entered.complete(Unit)
+                entered.complete(value = Unit)
                 finish.await()
-                sendUiEffect(Effect(4))
+                sendUiEffect(effect = Effect(value = 4))
             }
         }
 
-        model.execUiIntent(Intent(0))
-        model.dispatch("set", "1")
-        val awaited = async { model.dispatchAwaiting("set", "2", 1.seconds) }
+        model.execUiIntent(intent = Intent(value = 0))
+        model.dispatch(
+            type = "set",
+            json = "1",
+        )
+        val awaited = async {
+            model.dispatchAwaiting(
+                type = "set",
+                json = "2",
+                timeout = 1.seconds,
+            )
+        }
         entered.await()
-        model.dispatch("set", "3")
+        model.dispatch(
+            type = "set",
+            json = "3",
+        )
         third.await()
-        finish.complete(Unit)
+        finish.complete(value = Unit)
 
-        assertEquals(listOf(0, 1, 2, 3), order)
-        assertEquals(listOf<UiEffect>(Effect(2), Effect(4)), awaited.await().effects)
+        assertEquals(
+            expected = listOf(0, 1, 2, 3),
+            actual = order,
+        )
+        assertEquals(
+            expected = listOf<UiEffect>(Effect(value = 2), Effect(value = 4)),
+            actual = awaited.await().effects,
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenActionWithExplicitMain_whenEmittingThere_thenOnlyNavigatorOrderIsAttributed() = runKoreTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        Dispatchers.setMain(dispatcher = StandardTestDispatcher(scheduler = testScheduler))
         try {
             val model = Model()
-            val effects = collectUiEffects(model)
+            val effects = collectUiEffects(handler = model)
             model.bind {
-                withContext(Dispatchers.Main) {
+                withContext(context = Dispatchers.Main) {
                     val navigator = navigatorForAction(
-                        "Model",
-                        "open",
-                        setOf(Route::class),
-                        emptySet(),
-                        currentCoroutineContext(),
+                        viewModel = "Model",
+                        action = "open",
+                        navigatesTo = setOf(element = Route::class),
+                        returnsResult = emptySet(),
+                        context = currentCoroutineContext(),
                     )
-                    Effect(it.value).send()
-                    navigator.navigate(Route)
+                    Effect(value = it.value).send()
+                    navigator.navigate(route = Route)
                 }
             }
 
-            val result = model.dispatchAwaiting("set", "7", 1.seconds)
+            val result = model.dispatchAwaiting(
+                type = "set",
+                json = "7",
+                timeout = 1.seconds,
+            )
 
-            assertNull(result.error)
-            assertEquals(emptyList(), result.effects)
-            assertEquals(listOf(Effect(7)), effects)
-            val command = assertIs<NavCommand.Navigate>(result.navigationCommands.single())
-            assertEquals(Route, command.route)
-            assertEquals(command, model.navigationCommands.first())
+            assertNull(actual = result.error)
+            assertEquals(
+                expected = emptyList(),
+                actual = result.effects,
+            )
+            assertEquals(
+                expected = listOf(element = Effect(value = 7)),
+                actual = effects,
+            )
+            val command = assertIs<NavCommand.Navigate>(value = result.navigationCommands.single())
+            assertEquals(
+                expected = Route,
+                actual = command.route,
+            )
+            assertEquals(
+                expected = command,
+                actual = model.navigationCommands.first(),
+            )
         } finally {
             Dispatchers.resetMain()
         }
@@ -122,17 +183,27 @@ class KoreDispatchAwaitingTest {
     @Test
     fun givenActionWithDefaultWork_whenSendingAfterReturning_thenEffectIsAttributed() = runKoreTest {
         val model = Model()
-        val effects = collectUiEffects(model)
+        val effects = collectUiEffects(handler = model)
         model.bind {
-            val effect = withContext(Dispatchers.Default) { Effect(it.value) }
+            val effect = withContext(context = Dispatchers.Default) { Effect(value = it.value) }
             effect.send()
         }
 
-        val result = model.dispatchAwaiting("set", "7", INFINITE)
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "7",
+            timeout = INFINITE,
+        )
 
-        assertNull(result.error)
-        assertEquals(listOf<UiEffect>(Effect(7)), result.effects)
-        assertEquals(listOf(Effect(7)), effects)
+        assertNull(actual = result.error)
+        assertEquals(
+            expected = listOf<UiEffect>(element = Effect(value = 7)),
+            actual = result.effects,
+        )
+        assertEquals(
+            expected = listOf(element = Effect(value = 7)),
+            actual = effects,
+        )
     }
 
     @Test
@@ -142,55 +213,99 @@ class KoreDispatchAwaitingTest {
         model.bind { intent ->
             if (intent.value == 1) {
                 earlier = navigatorForAction(
-                    "Model",
-                    "earlier",
-                    setOf(Route::class),
-                    emptySet(),
-                    currentCoroutineContext(),
+                    viewModel = "Model",
+                    action = "earlier",
+                    navigatesTo = setOf(element = Route::class),
+                    returnsResult = emptySet(),
+                    context = currentCoroutineContext(),
                 )
             } else {
-                earlier.navigate(Route)
+                earlier.navigate(route = Route)
             }
         }
-        model.dispatch("set", "1")
-        awaitIdle(model)
+        model.dispatch(
+            type = "set",
+            json = "1",
+        )
+        awaitIdle(owner = model)
 
-        val result = model.dispatchAwaiting("set", "2", 1.seconds)
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "2",
+            timeout = 1.seconds,
+        )
 
-        assertNull(result.error)
-        assertEquals(emptyList(), result.navigationCommands)
-        assertEquals("earlier", assertIs<NavCommand.Navigate>(model.navigationCommands.first()).action)
+        assertNull(actual = result.error)
+        assertEquals(
+            expected = emptyList(),
+            actual = result.navigationCommands,
+        )
+        assertEquals(
+            expected = "earlier",
+            actual = assertIs<NavCommand.Navigate>(value = model.navigationCommands.first()).action,
+        )
     }
 
     @Test
     fun givenInvalidText_whenAwaited_thenReturnsDecodingError() = runKoreTest {
         val model = Model()
-        model.bind { error("No debe ejecutar la acción") }
-        val error = assertIs<KoreIntentDecodingException>(model.dispatchAwaiting("set", "mal", 1.seconds).error)
-        assertEquals("No se pudo decodificar el intent (type: set)", error.message)
+        model.bind { error(message = "No debe ejecutar la acción") }
+        val error =
+            assertIs<KoreIntentDecodingException>(
+                value = model
+                    .dispatchAwaiting(
+                        type = "set",
+                        json = "mal",
+                        timeout = 1.seconds,
+                    ).error,
+            )
+        assertEquals(
+            expected = "No se pudo decodificar el intent (type: set)",
+            actual = error.message,
+        )
     }
 
     @Test
     fun givenRejectedInput_whenAwaited_thenReturnsValidationError() = runKoreTest {
         val model = Model()
-        model.bind { error("No debe ejecutar la acción") }
-        val result = model.dispatchAwaiting("set", "-1", 1.seconds)
-        val error = assertIs<KoreIntentValidationException>(result.error)
-        assertEquals("El intent «set» incumple sus restricciones: /value: Debe ser positivo", error.message)
-        assertEquals(State(0), result.state)
+        model.bind { error(message = "No debe ejecutar la acción") }
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "-1",
+            timeout = 1.seconds,
+        )
+        val error = assertIs<KoreIntentValidationException>(value = result.error)
+        assertEquals(
+            expected = "El intent «set» incumple sus restricciones: /value: Debe ser positivo",
+            actual = error.message,
+        )
+        assertEquals(
+            expected = State(value = 0),
+            actual = result.state,
+        )
     }
 
     @Test
     fun givenActionThatFails_whenAwaited_thenReturnsErrorAndPriorEmissions() = runKoreTest {
         val model = Model()
         model.bind {
-            sendUiEffect(Effect(it.value))
-            error("Falló la acción")
+            sendUiEffect(effect = Effect(value = it.value))
+            error(message = "Falló la acción")
         }
 
-        val result = model.dispatchAwaiting("set", "1", 1.seconds)
-        assertEquals("Falló la acción", assertIs<IllegalStateException>(result.error).message)
-        assertEquals(listOf<UiEffect>(Effect(1)), result.effects)
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "1",
+            timeout = 1.seconds,
+        )
+        assertEquals(
+            expected = "Falló la acción",
+            actual = assertIs<IllegalStateException>(value = result.error).message,
+        )
+        assertEquals(
+            expected = listOf<UiEffect>(element = Effect(value = 1)),
+            actual = result.effects,
+        )
     }
 
     @Test
@@ -198,7 +313,7 @@ class KoreDispatchAwaitingTest {
         val queue = TestCoroutineScheduler()
         val previous = KoreDispatchers.provider
         KoreDispatchers.provider = object : DispatcherProvider {
-            override val main = StandardTestDispatcher(queue)
+            override val main = StandardTestDispatcher(scheduler = queue)
         }
         val model = try {
             Model()
@@ -208,34 +323,63 @@ class KoreDispatchAwaitingTest {
         val handled = mutableListOf<Int>()
         model.bind { handled += it.value }
 
-        val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
-        assertFalse(assertIs<KoreDispatchTimeoutException>(result.error).started)
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "1",
+            timeout = 10.milliseconds,
+        )
+        assertFalse(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
         queue.runCurrent()
-        assertEquals(emptyList(), handled)
-        assertTrue(model.pendingWork.isIdle)
+        assertEquals(
+            expected = emptyList(),
+            actual = handled,
+        )
+        assertTrue(actual = model.pendingWork.isIdle)
 
-        model.dispatch("set", "1")
+        model.dispatch(
+            type = "set",
+            json = "1",
+        )
         queue.runCurrent()
-        assertEquals(listOf(1), handled)
+        assertEquals(
+            expected = listOf(element = 1),
+            actual = handled,
+        )
     }
 
     @Test
     fun givenSlowAction_whenDeadlineExpires_thenReturnsTimeoutAndActionCanFinish() = runKoreTest {
         val model = Model()
         model.bind {
-            sendUiEffect(Effect(it.value))
-            delay(20.milliseconds)
-            setUiState { State(it.value) }
+            sendUiEffect(effect = Effect(value = it.value))
+            delay(duration = 20.milliseconds)
+            setUiState { State(value = it.value) }
         }
 
-        val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
-        val timeout = assertIs<KoreDispatchTimeoutException>(result.error)
-        assertTrue(timeout.started)
-        assertEquals("El despacho no terminó en 10ms", timeout.message)
-        assertEquals(State(0), result.state)
-        assertEquals(listOf<UiEffect>(Effect(1)), result.effects)
-        awaitIdle(model)
-        assertEquals(State(1), model.uiState)
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "1",
+            timeout = 10.milliseconds,
+        )
+        val timeout = assertIs<KoreDispatchTimeoutException>(value = result.error)
+        assertTrue(actual = timeout.started)
+        assertEquals(
+            expected = "El despacho no terminó en 10ms",
+            actual = timeout.message,
+        )
+        assertEquals(
+            expected = State(value = 0),
+            actual = result.state,
+        )
+        assertEquals(
+            expected = listOf<UiEffect>(element = Effect(value = 1)),
+            actual = result.effects,
+        )
+        awaitIdle(owner = model)
+        assertEquals(
+            expected = State(value = 1),
+            actual = model.uiState,
+        )
     }
 
     @Test
@@ -244,22 +388,35 @@ class KoreDispatchAwaitingTest {
         val resume = CompletableDeferred<Unit>()
         val failure = IllegalStateException("Falló después del plazo")
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         try {
             model.bind {
                 resume.await()
                 throw failure
             }
 
-            val result = model.dispatchAwaiting("set", "1", 10.milliseconds)
-            assertTrue(assertIs<KoreDispatchTimeoutException>(result.error).started)
-            assertEquals(emptyList(), errors)
-            resume.complete(Unit)
-            awaitIdle(model)
+            val result = model.dispatchAwaiting(
+                type = "set",
+                json = "1",
+                timeout = 10.milliseconds,
+            )
+            assertTrue(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
+            assertEquals(
+                expected = emptyList(),
+                actual = errors,
+            )
+            resume.complete(value = Unit)
+            awaitIdle(owner = model)
             // Las corrutinas pueden copiar la excepción para recuperar la traza: se compara tipo y mensaje.
             val reported = errors.single()
-            assertEquals(failure::class, reported::class)
-            assertEquals(failure.message, reported.message)
+            assertEquals(
+                expected = failure::class,
+                actual = reported::class,
+            )
+            assertEquals(
+                expected = failure.message,
+                actual = reported.message,
+            )
         } finally {
             UncaughtIntentErrors.uninstall()
         }
@@ -270,18 +427,22 @@ class KoreDispatchAwaitingTest {
         val model = Model()
         val resume = CompletableDeferred<Unit>()
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         try {
-            model.bind { error("La validación debía impedir la acción") }
-            val result = model.dispatchAwaiting("set", "1", 10.milliseconds) {
+            model.bind { error(message = "La validación debía impedir la acción") }
+            val result = model.dispatchAwaiting(
+                type = "set",
+                json = "1",
+                timeout = 10.milliseconds,
+            ) {
                 resume.await()
-                error("La instancia dejó de estar activa")
+                error(message = "La instancia dejó de estar activa")
             }
 
-            assertTrue(assertIs<KoreDispatchTimeoutException>(result.error).started)
-            resume.complete(Unit)
-            awaitIdle(model)
-            assertTrue(errors.isEmpty())
+            assertTrue(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
+            resume.complete(value = Unit)
+            awaitIdle(owner = model)
+            assertTrue(actual = errors.isEmpty())
         } finally {
             UncaughtIntentErrors.uninstall()
         }
@@ -301,18 +462,28 @@ class KoreDispatchAwaitingTest {
 
     private data object Route
 
-    private class Model : KoreViewModel<State, Intent, Effect>(SavedStateHandle(), { State(0) }) {
+    private class Model :
+        KoreViewModel<State, Intent, Effect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { State(value = 0) },
+        ) {
         fun bind(action: suspend Model.(Intent) -> Unit) {
             bindKoreIntents(
-                KoreIntentDecoder { type, json ->
+                decoder = KoreIntentDecoder { type, json ->
                     val value = json.toInt()
                     if (value < 0) {
                         throw KoreIntentValidationException(
-                            type,
-                            listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
+                            type = type,
+                            violations = listOf(
+                                element = KoreIntentViolation(
+                                    field = "/value",
+                                    rule = "min",
+                                    message = "Debe ser positivo",
+                                ),
+                            ),
                         )
                     }
-                    Intent(value)
+                    Intent(value = value)
                 },
             ) { action(it) }
         }

@@ -26,45 +26,66 @@ class KoreNavigationResultsTest {
     @OptIn(KoreInternalApi::class)
     fun givenBackResult_whenDelivering_thenPreservesOrderAndReportsIncompatibleIntent() = runComposeUiTest {
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         val received = mutableListOf<Intent>()
         lateinit var receiver: Modelo
         lateinit var nav: NavHostController
         val registry = KoreDestinationRegistry(
-            listOf(
-                destino<Inicio>("inicio") {
+            destinations = listOf(
+                destino<Inicio>(serialName = "inicio") {
                     receiver = modeloDeEntrada()
-                    BasicText("Inicio")
+                    BasicText(text = "Inicio")
                 },
-                destino<Seccion>("seccion") { BasicText("Sección") },
+                destino<Seccion>(serialName = "seccion") { BasicText(text = "Sección") },
             ),
         )
-        iniciarKoin(registry) { model ->
-            model.bindKoreIntents(null, { it is Intent }) {
-                assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
-                received.add(it)
+        iniciarKoin(registry = registry) { model ->
+            model.bindKoreIntents(
+                decoder = null,
+                acceptsResult = { it is Intent },
+            ) {
+                assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true)
+                received.add(element = it)
             }
         }
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        onNodeWithText("Inicio").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Seccion)) }
-        onNodeWithText("Sección").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Seccion)) }
+        onNodeWithText(text = "Sección").assertIsDisplayed()
         runOnIdle {
-            nav.apply(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
-            receiver.execUiIntent(Intent.Posterior)
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Productor",
+                    action = "cerrar",
+                    result = Intent.Recibido,
+                ),
+            )
+            receiver.execUiIntent(intent = Intent.Posterior)
         }
         waitUntil { received.size == 2 }
         runOnIdle {
-            assertEquals(listOf(Intent.Recibido, Intent.Posterior), received)
-            nav.apply(abrir(Seccion))
+            assertEquals(
+                expected = listOf(Intent.Recibido, Intent.Posterior),
+                actual = received,
+            )
+            nav.apply(command = abrir(route = Seccion))
         }
-        onNodeWithText("Sección").assertIsDisplayed()
+        onNodeWithText(text = "Sección").assertIsDisplayed()
         runOnIdle {
-            nav.apply(NavCommand.Back("Productor", "cerrar", Unit))
-            assertTrue("Productor.cerrar" in errors.single().message.orEmpty())
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Productor",
+                    action = "cerrar",
+                    result = Unit,
+                ),
+            )
+            assertTrue(actual = "Productor.cerrar" in errors.single().message.orEmpty())
         }
     }
 
@@ -72,26 +93,43 @@ class KoreNavigationResultsTest {
     fun givenPendingResult_whenReceiverComposes_thenDeliversResult() = runComposeUiTest {
         val received = mutableListOf<Intent>()
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
-        iniciarKoin(registro()) { model -> bindResults(model, received) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
+        iniciarKoin(registry = registro()) { model ->
+            bindResults(
+                model = model,
+                received = received,
+            )
+        }
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         runOnIdle {
-            nav.navigate(Seccion)
-            nav.navigate(Ficha(1))
-            nav.apply(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
-            assertTrue(errors.isEmpty())
-            assertTrue(received.isEmpty())
+            nav.navigate(route = Seccion)
+            nav.navigate(route = Ficha(id = 1))
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Productor",
+                    action = "cerrar",
+                    result = Intent.Recibido,
+                ),
+            )
+            assertTrue(actual = errors.isEmpty())
+            assertTrue(actual = received.isEmpty())
         }
         waitUntil { received.isNotEmpty() }
-        onNodeWithText("Sección").assertIsDisplayed()
+        onNodeWithText(text = "Sección").assertIsDisplayed()
         runOnIdle {
-            assertEquals(listOf<Intent>(Intent.Recibido), received)
-            assertTrue(errors.isEmpty())
+            assertEquals(
+                expected = listOf<Intent>(element = Intent.Recibido),
+                actual = received,
+            )
+            assertTrue(actual = errors.isEmpty())
         }
     }
 
@@ -99,61 +137,75 @@ class KoreNavigationResultsTest {
     fun givenBackWithResult_whenGuardRedirects_thenReportsDiscardedResultAndUsesFinalHost() = runComposeUiTest {
         val received = mutableListOf<Intent>()
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         var decision: GuardResult = GuardResult.Allow
         lateinit var navigate: (NavCommand) -> Unit
         val registry = KoreDestinationRegistry(
-            listOf(
+            destinations = listOf(
                 destino<Seccion>(
-                    "seccion",
-                    guards = listOf(Pantalla::class),
-                ) { BasicText("Protegida") },
-                destino<Inicio>("inicio") {
+                    serialName = "seccion",
+                    guards = listOf(element = Pantalla::class),
+                ) { BasicText(text = "Protegida") },
+                destino<Inicio>(serialName = "inicio") {
                     navigate = LocalKoreNavigation.current
-                    BasicText("Inicio")
+                    BasicText(text = "Inicio")
                 },
                 destino<PanelInicio>(
-                    "panel",
+                    serialName = "panel",
                     graph = GrafoPanel,
-                ) { BasicText("Panel") },
+                ) { BasicText(text = "Panel") },
                 destino<DetallePanel>(
-                    "detalle",
+                    serialName = "detalle",
                     graph = GrafoPanel,
-                ) { BasicText("Detalle") },
+                ) { BasicText(text = "Detalle") },
             ),
-            guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { decision } }),
+            guards = listOf(element = KoreGuardEntry(key = Pantalla::class) { Guard { decision } }),
         )
-        iniciarKoin(registry) { model -> bindResults(model, received) }
+        iniciarKoin(registry = registry) { model ->
+            bindResults(
+                model = model,
+                received = received,
+            )
+        }
         lateinit var main: NavHostController
         lateinit var panel: NavHostController
         setContent {
             main = rememberNavController()
             panel = rememberNavController()
-            KoreNavigationScope(registry) {
+            KoreNavigationScope(registry = registry) {
                 Row {
-                    KoreNavHost(Seccion, main)
                     KoreNavHost(
-                        PanelInicio,
-                        panel,
+                        start = Seccion,
+                        navController = main,
+                    )
+                    KoreNavHost(
+                        start = PanelInicio,
+                        navController = panel,
                         host = Panel,
                     )
                 }
             }
         }
-        onNodeWithText("Protegida").assertIsDisplayed()
-        runOnIdle { main.navigate(Inicio) }
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Protegida").assertIsDisplayed()
+        runOnIdle { main.navigate(route = Inicio) }
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         runOnIdle {
-            decision = GuardResult.Redirect(DetallePanel)
-            navigate(NavCommand.Back("Productor", "cerrar", Intent.Recibido))
+            decision = GuardResult.Redirect(route = DetallePanel)
+            navigate(
+                NavCommand.Back(
+                    viewModel = "Productor",
+                    action = "cerrar",
+                    result = Intent.Recibido,
+                ),
+            )
         }
-        onNodeWithText("Detalle").assertIsDisplayed()
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Detalle").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         runOnIdle {
-            assertNull(panel.previousBackStackEntry)
-            assertTrue(main.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
-            assertTrue("descartó el resultado" in errors.single().message.orEmpty())
-            assertTrue(received.isEmpty())
+            assertNull(actual = panel.previousBackStackEntry)
+            assertTrue(actual = main.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
+            assertTrue(actual = "descartó el resultado" in errors.single().message.orEmpty())
+            assertTrue(actual = received.isEmpty())
         }
     }
 
@@ -162,6 +214,9 @@ class KoreNavigationResultsTest {
         model: Modelo,
         received: MutableList<Intent>,
     ) {
-        model.bindKoreIntents(null, { it is Intent }) { received.add(it) }
+        model.bindKoreIntents(
+            decoder = null,
+            acceptsResult = { it is Intent },
+        ) { received.add(element = it) }
     }
 }

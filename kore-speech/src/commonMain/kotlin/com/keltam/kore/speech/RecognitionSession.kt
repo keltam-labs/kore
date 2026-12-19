@@ -35,7 +35,7 @@ internal class RecognitionSession(
         onMaxDuration: () -> Unit = {},
         onCancelled: () -> Unit = {},
     ) {
-        val session = Listen(onTerminal)
+        val session = Listen(onTerminal = onTerminal)
         stopRequested = false
         current = session
         session.collection = scope.launch(start = CoroutineStart.LAZY) {
@@ -47,7 +47,7 @@ internal class RecognitionSession(
                 session.collecting = true
                 if (maxDuration != null) {
                     session.timer = launch duration@{
-                        delay(maxDuration)
+                        delay(duration = maxDuration)
                         if (current !== session) {
                             return@duration
                         }
@@ -55,9 +55,12 @@ internal class RecognitionSession(
                         requestFinal()
                     }
                 }
-                session.collectSession(languageTag, onEvent)
+                session.collectSession(
+                    languageTag = languageTag,
+                    onEvent = onEvent,
+                )
                 if (current === session) {
-                    session.finish(null)
+                    session.finish(event = null)
                 }
             } finally {
                 session.timer?.cancel()
@@ -116,14 +119,14 @@ internal class RecognitionSession(
             onEvent: (SpeechEvent) -> Unit,
         ) {
             recognizer
-                .listen(languageTag)
-                .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                .listen(languageTag = languageTag)
+                .catch { emit(value = SpeechEvent.Failure(error = SpeechError.Failed(cause = it))) }
                 .takeWhile { event ->
                     if (current !== this) {
                         return@takeWhile false
                     }
                     if (event is SpeechEvent.Final || event is SpeechEvent.Failure) {
-                        finish(event)
+                        finish(event = event)
                         return@takeWhile false
                     }
                     // La primera confirmación de captura inicia un plazo completo para el final.
@@ -139,7 +142,7 @@ internal class RecognitionSession(
         fun awaitFinalDeadline() {
             timer?.cancel()
             timer = scope.launch {
-                delay(finalTimeout)
+                delay(duration = finalTimeout)
                 if (current === this@Listen) {
                     finishTimedOutSession()
                 }
@@ -150,7 +153,7 @@ internal class RecognitionSession(
             current = null
             cleanup = collection
             collection.cancel()
-            onTerminal(SpeechEvent.Failure(SpeechError.FinalTimeout))
+            onTerminal(SpeechEvent.Failure(error = SpeechError.FinalTimeout))
         }
 
         fun finish(event: SpeechEvent?) {

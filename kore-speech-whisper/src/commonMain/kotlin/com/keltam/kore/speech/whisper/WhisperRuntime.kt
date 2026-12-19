@@ -12,7 +12,7 @@ import okio.Path.Companion.toPath
 
 /** La preparación vive en el ámbito de la app y sobrevive a una colección de dictado. */
 internal object WhisperRuntime {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(context = SupervisorJob() + Dispatchers.IO)
 
     fun engine(
         config: WhisperConfig,
@@ -24,14 +24,18 @@ internal object WhisperRuntime {
             directory = (config.cacheDirectory ?: defaultDirectory).toPath(normalize = true),
             newClient = {
                 newWhisperHttpClient {
-                    install(HttpTimeout) {
+                    install(plugin = HttpTimeout) {
                         connectTimeoutMillis = 15_000
                         socketTimeoutMillis = 30_000
                     }
                 }
             },
         )
-        return LlamatikWhisperEngine(store, scope, isWhisperSupported())
+        return LlamatikWhisperEngine(
+            store = store,
+            scope = scope,
+            isSupported = isWhisperSupported(),
+        )
     }
 }
 

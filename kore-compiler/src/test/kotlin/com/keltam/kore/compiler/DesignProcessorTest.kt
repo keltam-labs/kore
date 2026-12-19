@@ -48,15 +48,22 @@ class DesignProcessorTest {
             "Round(topStart = 4.dp)" to "RoundedCornerShape(...) fija una medida",
             "CutCornerShape(10)" to "CutCornerShape(...) fija una medida",
         )
-        val body = cases.joinToString("\n") { (expression, _) -> "    $expression" }
+        val body = cases.joinToString(separator = "\n") { (expression, _) -> "    $expression" }
         val text = "$imports\nfun broken() {\n$body\n}"
         val result = compileUi(
-            text,
+            text = text,
             mode = "strict",
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         cases.forEachIndexed { index, (_, diagnostic) ->
-            assertContains(result.messages, "Screen.kt:${imports.lines().size + 2 + index} $diagnostic")
+            assertContains(
+                charSequence = result.messages,
+                other = "Screen.kt:${imports.lines().size + 2 + index} $diagnostic",
+            )
         }
     }
 
@@ -117,11 +124,11 @@ class DesignProcessorTest {
             class ColorsProvider : PreviewBase() { override val values = sequenceOf(Color.Black) }
         """.trimIndent().trimStart()
         val result = compileUi(
-            text,
+            text = text,
             additional = listOf(
-                SourceFile.kotlin(
-                    "Map.kt",
-                    """
+                element = SourceFile.kotlin(
+                    name = "Map.kt",
+                    contents = """
                     @file:com.keltam.kore.OutsideTheme("Paleta geográfica")
                     package map
                     import androidx.compose.ui.graphics.Color
@@ -130,14 +137,18 @@ class DesignProcessorTest {
                 ),
             ),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertFalse("[Kore]" in result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertFalse(actual = "[Kore]" in result.messages)
     }
 
     @Test
     fun givenOutsideThemeProperty_whenCheckingAccessors_thenExemptsOnlyThatProperty() {
         val result = compileUi(
-            """
+            text = """
             import com.keltam.kore.OutsideTheme
             import androidx.compose.ui.graphics.Color
 
@@ -158,17 +169,27 @@ class DesignProcessorTest {
             """.trimIndent(),
             mode = "strict",
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:17 Color.White fija un color")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:17 Color.White fija un color",
+        )
         for (color in listOf("Black", "Blue", "Red")) {
-            assertFalse("Color.$color fija un color" in result.messages, result.messages)
+            assertFalse(
+                actual = "Color.$color fija un color" in result.messages,
+                message = result.messages,
+            )
         }
     }
 
     @Test
     fun givenNamedColorsInWhenConditions_whenCheckingUi_thenReportsBothReferences() {
         val result = compileUi(
-            """
+            text = """
             import androidx.compose.ui.graphics.Color
             import androidx.compose.ui.graphics.Color.Companion.White as WhiteInk
 
@@ -180,15 +201,25 @@ class DesignProcessorTest {
             """.trimIndent(),
             mode = "strict",
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:5 Color.Black fija un color")
-        assertContains(result.messages, "Screen.kt:6 Color.White fija un color")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:5 Color.Black fija un color",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:6 Color.White fija un color",
+        )
     }
 
     @Test
     fun givenLambdaParameterNamedLikeImportedColor_whenCheckingUi_thenAcceptsParameterAndUses() {
         val result = compileUi(
-            """
+            text = """
             import androidx.compose.ui.graphics.Color.Companion.White as WhiteInk
 
             val single: (Int) -> Int = { WhiteInk -> WhiteInk }
@@ -196,46 +227,71 @@ class DesignProcessorTest {
             """.trimIndent(),
             mode = "strict",
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertFalse("Color.White fija un color" in result.messages, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertFalse(
+            actual = "Color.White fija un color" in result.messages,
+            message = result.messages,
+        )
     }
 
     @Test
     fun givenBlankReason_whenCheckingExemption_thenReportsAnnotationLine() {
         val result = compileUi(
-            """
+            text = """
             import com.keltam.kore.OutsideTheme
             @OutsideTheme(reason = " \t")
             fun drawing() = Unit
             """.trimIndent(),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:2 @OutsideTheme requiere un motivo no vacío")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:2 @OutsideTheme requiere un motivo no vacío",
+        )
     }
 
     @Test
     fun givenDesignModes_whenCheckingApp_thenRespectsSeverityAndActivation() {
         val text = "import androidx.compose.ui.graphics.Color\nval ink = Color.Black"
         val warning = compileUi(
-            text,
+            text = text,
             layer = "app",
             mode = "warn",
         )
-        assertEquals(ExitCode.OK, warning.exitCode, warning.messages)
-        assertContains(warning.messages, "Screen.kt:2 Color.Black fija un color")
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = warning.exitCode,
+            message = warning.messages,
+        )
+        assertContains(
+            charSequence = warning.messages,
+            other = "Screen.kt:2 Color.Black fija un color",
+        )
         val off = compileUi(
-            text,
+            text = text,
             layer = "app",
             mode = "off",
         )
         val inactive = compileUi(
-            text,
+            text = text,
             layer = "app",
             design = false,
         )
         listOf(off, inactive).forEach {
-            assertEquals(ExitCode.OK, it.exitCode, it.messages)
-            assertFalse("Color.Black fija un color" in it.messages)
+            assertEquals(
+                expected = ExitCode.OK,
+                actual = it.exitCode,
+                message = it.messages,
+            )
+            assertFalse(actual = "Color.Black fija un color" in it.messages)
         }
     }
 
@@ -243,16 +299,20 @@ class DesignProcessorTest {
     fun givenGeneratedSource_whenCheckingUi_thenSkipsTheBuildDirectory() {
         val workingDir = temporaryFolder.newFolder()
         val generated = SourceFile.kotlin(
-            "generated/Generated.kt",
-            "import androidx.compose.ui.graphics.Color\nval ink = Color.Black",
+            name = "generated/Generated.kt",
+            contents = "import androidx.compose.ui.graphics.Color\nval ink = Color.Black",
         )
         val result = compileUi(
-            "val stable = 42",
-            additional = listOf(generated),
-            buildDir = workingDir.resolve("sources/generated"),
+            text = "val stable = 42",
+            additional = listOf(element = generated),
+            buildDir = workingDir.resolve(relative = "sources/generated"),
         ) { this.workingDir = workingDir }
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertFalse("Color.Black fija un color" in result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertFalse(actual = "Color.Black fija un color" in result.messages)
     }
 
     @Test
@@ -260,8 +320,8 @@ class DesignProcessorTest {
         val result = compile(
             runtime,
             SourceFile.kotlin(
-                "Design.kt",
-                """
+                name = "Design.kt",
+                contents = """
                 import androidx.compose.runtime.*
                 data class MissingImmutableColors(val color: Int)
                 object MissingImmutableDefaults { fun colors() = MissingImmutableColors(1) }
@@ -277,11 +337,27 @@ class DesignProcessorTest {
             inheritClassPath = false,
             options = mapOf("kore.design" to "true", "kore.layer" to "design"),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Design.kt:2 MissingImmutableColors requiere @Immutable")
-        assertContains(result.messages, "Design.kt:4 MissingDefaultsColors requiere object MissingDefaultsDefaults")
-        assertContains(result.messages, "Design.kt:5 WrongReturnColors requiere object WrongReturnDefaults")
-        assertContains(result.messages, "Design.kt:7 Other recibe MissingDefaultsColors")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Design.kt:2 MissingImmutableColors requiere @Immutable",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Design.kt:4 MissingDefaultsColors requiere object MissingDefaultsDefaults",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Design.kt:5 WrongReturnColors requiere object WrongReturnDefaults",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Design.kt:7 Other recibe MissingDefaultsColors",
+        )
     }
 
     @Test
@@ -290,8 +366,8 @@ class DesignProcessorTest {
             runtime,
             graphics,
             SourceFile.kotlin(
-                "Theme.kt",
-                """
+                name = "Theme.kt",
+                contents = """
                 import androidx.compose.runtime.Composable
                 import androidx.compose.ui.graphics.Color
 
@@ -320,8 +396,15 @@ class DesignProcessorTest {
             inheritClassPath = false,
             options = mapOf("kore.design" to "true", "kore.layer" to "design"),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertFalse("[Kore]" in result.messages, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertFalse(
+            actual = "[Kore]" in result.messages,
+            message = result.messages,
+        )
     }
 
     @Test
@@ -330,8 +413,8 @@ class DesignProcessorTest {
             runtime,
             graphics,
             SourceFile.kotlin(
-                "Colors.kt",
-                """
+                name = "Colors.kt",
+                contents = """
                 package design
                 import androidx.compose.runtime.Immutable
                 import androidx.compose.ui.graphics.Color
@@ -339,8 +422,8 @@ class DesignProcessorTest {
                 """.trimIndent(),
             ),
             SourceFile.kotlin(
-                "Notice.kt",
-                """
+                name = "Notice.kt",
+                contents = """
                 package design
                 import androidx.compose.runtime.Composable
                 import androidx.compose.ui.graphics.Color
@@ -352,14 +435,18 @@ class DesignProcessorTest {
             inheritClassPath = false,
             options = mapOf("kore.design" to "true", "kore.layer" to "design"),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertFalse("[Kore]" in result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertFalse(actual = "[Kore]" in result.messages)
     }
 
     @Test
     fun givenTemplates_whenCheckingUi_thenChecksExpressionsWithOriginalLines() {
         val result = compileUi(
-            """
+            text = """
             import androidx.compose.ui.graphics.Color
             val `a name` = "Color.Red ${'$'}{ /* { } */ Color.Black }"
             val brace = '}'
@@ -368,16 +455,26 @@ class DesignProcessorTest {
             ${"\"\"\""}
             """.trimIndent(),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:2 Color.Black fija un color")
-        assertContains(result.messages, "Screen.kt:5 Color.White fija un color")
-        assertFalse("Color.Red fija un color" in result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:2 Color.Black fija un color",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:5 Color.White fija un color",
+        )
+        assertFalse(actual = "Color.Red fija un color" in result.messages)
     }
 
     @Test
     fun givenShadowingAndAliases_whenCheckingUi_thenUsesSymbolIdentity() {
         val result = compileUi(
-            """
+            text = """
             package sample
             import androidx.compose.material3.*
             import androidx.compose.ui.graphics.Color
@@ -392,9 +489,9 @@ class DesignProcessorTest {
             fun ownTheme() = with(MaterialTheme) { colorScheme }
             """.trimIndent(),
             additional = listOf(
-                SourceFile.kotlin(
-                    "Local.kt",
-                    """
+                element = SourceFile.kotlin(
+                    name = "Local.kt",
+                    contents = """
                 package sample
                 annotation class OutsideTheme(val reason: String)
                 object MaterialTheme { val colorScheme = 0 }
@@ -402,37 +499,66 @@ class DesignProcessorTest {
                 ),
             ),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:11 Color(...) fija un color")
-        assertFalse("Color.Black fija un color" in result.messages)
-        assertFalse("La lectura directa" in result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:11 Color(...) fija un color",
+        )
+        assertFalse(actual = "Color.Black fija un color" in result.messages)
+        assertFalse(actual = "La lectura directa" in result.messages)
     }
 
     @Test
     fun givenOverlappingWildcardImports_whenCheckingTypography_thenWarnsAboutAmbiguity() {
         val result = compileUi(
-            """
+            text = """
             import androidx.compose.material3.*
             import forms.*
             fun screen() = Text(fontSize = 16)
             """.trimIndent(),
-            additional = listOf(SourceFile.kotlin("Form.kt", "package forms\nfun Text(fontSize: String) = Unit")),
+            additional = listOf(
+                element = SourceFile.kotlin(
+                    name = "Form.kt",
+                    contents = "package forms\nfun Text(fontSize: String) = Unit",
+                ),
+            ),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.messages, "Screen.kt:3 fontSize fija una propiedad tipográfica.")
-        assertContains(result.messages, "No se pudo determinar la identidad con certeza.")
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "Screen.kt:3 fontSize fija una propiedad tipográfica.",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "No se pudo determinar la identidad con certeza.",
+        )
     }
 
     @Test
     fun givenUnknownCopyReceiver_whenCheckingInStrictMode_thenWarnsAndCompiles() {
         val result = compileUi(
-            """
+            text = """
             import support.Data
             fun screen() = listOf(Data()).first().copy(alpha = 0.5f)
             """.trimIndent(),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.messages, "No se pudo determinar la identidad con certeza.")
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "No se pudo determinar la identidad con certeza.",
+        )
     }
 
     private fun compileUi(
@@ -444,7 +570,10 @@ class DesignProcessorTest {
         buildDir: File? = null,
         configure: KotlinCompilation.() -> Unit = {},
     ) = compile(
-        SourceFile.kotlin("Screen.kt", text),
+        SourceFile.kotlin(
+            name = "Screen.kt",
+            contents = text,
+        ),
         graphics,
         material,
         foundation,
@@ -454,22 +583,34 @@ class DesignProcessorTest {
         support,
         *additional.toTypedArray(),
         classpath = listOf(
-            File(
+            element = File(
                 OutsideTheme::class.java.protectionDomain.codeSource.location
                     .toURI(),
             ),
         ),
         inheritClassPath = false,
         options = buildMap {
-            put("kore.layer", layer)
+            put(
+                key = "kore.layer",
+                value = layer,
+            )
             if (design) {
-                put("kore.design", "true")
+                put(
+                    key = "kore.design",
+                    value = "true",
+                )
             }
             if (mode != null) {
-                put("kore.designCheck", mode)
+                put(
+                    key = "kore.designCheck",
+                    value = mode,
+                )
             }
             if (buildDir != null) {
-                put("kore.buildDir", buildDir.absolutePath)
+                put(
+                    key = "kore.buildDir",
+                    value = buildDir.absolutePath,
+                )
             }
         },
         configure = configure,
@@ -492,8 +633,8 @@ class DesignProcessorTest {
     """.trimIndent()
 
     private val graphics = SourceFile.kotlin(
-        "Color.kt",
-        """
+        name = "Color.kt",
+        contents = """
         package androidx.compose.ui.graphics
         class Color(hex: Long) {
             constructor(red: Float, green: Float, blue: Float) : this(0L)
@@ -511,8 +652,8 @@ class DesignProcessorTest {
         """.trimIndent(),
     )
     private val material = SourceFile.kotlin(
-        "Material.kt",
-        """
+        name = "Material.kt",
+        contents = """
         package androidx.compose.material3
         fun Text(fontSize: Int) = Unit
         fun TextField(fontFamily: support.Font) = Unit
@@ -524,12 +665,12 @@ class DesignProcessorTest {
         """.trimIndent(),
     )
     private val foundation = SourceFile.kotlin(
-        "Foundation.kt",
-        "package androidx.compose.foundation\nfun isSystemInDarkTheme() = false",
+        name = "Foundation.kt",
+        contents = "package androidx.compose.foundation\nfun isSystemInDarkTheme() = false",
     )
     private val shapes = SourceFile.kotlin(
-        "Shapes.kt",
-        """
+        name = "Shapes.kt",
+        contents = """
         package androidx.compose.foundation.shape
         class RoundedCornerShape(topStart: Int)
         class CutCornerShape(size: Int)
@@ -537,16 +678,16 @@ class DesignProcessorTest {
         """.trimIndent(),
     )
     private val preview = SourceFile.kotlin(
-        "Preview.kt",
-        """
+        name = "Preview.kt",
+        contents = """
         package androidx.compose.ui.tooling.preview
         annotation class Preview
         interface PreviewParameterProvider<T> { val values: Sequence<T> }
         """.trimIndent(),
     )
     private val support = SourceFile.kotlin(
-        "Text.kt",
-        """
+        name = "Text.kt",
+        contents = """
         package support
         val Int.dp get() = this
         object Font
@@ -557,8 +698,8 @@ class DesignProcessorTest {
         """.trimIndent(),
     )
     private val textStyles = SourceFile.kotlin(
-        "TextStyles.kt",
-        """
+        name = "TextStyles.kt",
+        contents = """
         package androidx.compose.ui.text
         import support.Font
         data class TextStyle(val lineHeight: Int = 0, val fontFamily: Font? = null, val letterSpacing: Int = 0)
@@ -567,8 +708,8 @@ class DesignProcessorTest {
         """.trimIndent(),
     )
     private val runtime = SourceFile.kotlin(
-        "Runtime.kt",
-        """
+        name = "Runtime.kt",
+        contents = """
         package androidx.compose.runtime
         annotation class Immutable
         annotation class Composable

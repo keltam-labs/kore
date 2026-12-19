@@ -16,7 +16,7 @@ internal class LiveTranscription(
     private val closed = ArrayDeque<Window>()
 
     /** La ventana en curso. */
-    private var window = Window(windowSamples)
+    private var window = Window(capacity = windowSamples)
 
     /** El texto de las ventanas ya cerradas. */
     private val fixed = mutableListOf<String>()
@@ -28,7 +28,11 @@ internal class LiveTranscription(
 
     /** Todo lo transcrito hasta ahora. */
     val text: String
-        get() = (fixed + current).map(String::trim).filter(String::isNotEmpty).joinToString(" ")
+        get() = (fixed + current)
+            .map(
+                transform = String::trim,
+            ).filter(predicate = String::isNotEmpty)
+            .joinToString(separator = " ")
 
     /** Suma [samples] a la ventana en curso; [hasVoice] dice si el bloque trae voz, segun quien lee el microfono. */
     fun append(
@@ -40,7 +44,11 @@ internal class LiveTranscription(
         }
         var offset = 0
         while (offset < samples.size) {
-            offset += window.add(samples, offset, hasVoice)
+            offset += window.add(
+                source = samples,
+                offset = offset,
+                voice = hasVoice,
+            )
             if (window.isFull) {
                 close()
             }
@@ -52,19 +60,21 @@ internal class LiveTranscription(
      * transcribir la ventana en curso. Devuelve el texto completo, o null si no habia nada nuevo.
      */
     suspend fun update(transcribe: suspend (FloatArray) -> String): String? = transcribePending(
-        transcribe,
+        transcribe = transcribe,
         isFinal = false,
     )
 
     /** Al parar: transcribe lo que falte (el audio nuevo, aunque no traiga voz) y devuelve el texto final. */
     suspend fun finish(transcribe: suspend (FloatArray) -> String): String = transcribePending(
-        transcribe,
+        transcribe = transcribe,
         isFinal = true,
     ) ?: text
 
     /** Construye el resultado con el PCM de la última ventana transcrita. */
-    fun finalEvent(text: String): SpeechEvent.Final =
-        SpeechEvent.Final(text, lastAudio?.let { WhisperAudio.toSpeechAudio(listOf(it)) })
+    fun finalEvent(text: String): SpeechEvent.Final = SpeechEvent.Final(
+        text = text,
+        audio = lastAudio?.let { WhisperAudio.toSpeechAudio(windows = listOf(element = it)) },
+    )
 
     private suspend fun transcribePending(
         transcribe: suspend (FloatArray) -> String,
@@ -72,17 +82,20 @@ internal class LiveTranscription(
     ): String? {
         val toFix = closed.size
         val snapshotWindow = window
-        val audio = snapshotWindow.takeSnapshot(isFinal)
+        val audio = snapshotWindow.takeSnapshot(isFinal = isFinal)
         if (toFix == 0 && audio == null) {
             return null
         }
         try {
-            repeat(toFix) {
+            repeat(times = toFix) {
                 // Cada ventana sale de la cola solo con su texto fijo: si la pasada falla, sigue pendiente.
                 val closedWindow = closed.first()
                 if (closedWindow.hasVoice) {
                     val samples = closedWindow.audio()
-                    fixed += closedWindow.transcribe(samples, transcribe)
+                    fixed += closedWindow.transcribe(
+                        audio = samples,
+                        infer = transcribe,
+                    )
                     lastAudio = samples
                 }
                 closed.removeFirst()
@@ -90,7 +103,10 @@ internal class LiveTranscription(
                 current = ""
             }
             if (audio != null) {
-                current = snapshotWindow.transcribe(audio, transcribe)
+                current = snapshotWindow.transcribe(
+                    audio = audio,
+                    infer = transcribe,
+                )
                 lastAudio = audio
             }
         } catch (failed: Exception) {
@@ -109,18 +125,18 @@ internal class LiveTranscription(
         }
         if (closed.size == MAX_PENDING_WINDOWS) {
             throw LiveTranscriptionFailure(
-                "Whisper no pudo procesar las $MAX_PENDING_WINDOWS ventanas de audio pendientes a tiempo",
+                message = "Whisper no pudo procesar las $MAX_PENDING_WINDOWS ventanas de audio pendientes a tiempo",
             )
         }
-        closed.addLast(window)
-        window = Window(windowSamples)
+        closed.addLast(element = window)
+        window = Window(capacity = windowSamples)
     }
 
     /** Hasta [capacity] muestras de audio, con lo que se sabe de su voz. */
     private class Window(
         capacity: Int,
     ) {
-        private val samples = FloatArray(capacity)
+        private val samples = FloatArray(size = capacity)
         private var consecutiveFailures = 0
 
         suspend fun transcribe(
@@ -134,8 +150,9 @@ internal class LiveTranscription(
             } catch (error: Exception) {
                 if (++consecutiveFailures > MAX_WINDOW_RETRIES) {
                     throw LiveTranscriptionFailure(
-                        "Whisper no pudo transcribir la misma ventana de audio tras $MAX_WINDOW_RETRIES reintentos",
-                        error,
+                        message = "Whisper no pudo transcribir la misma ventana de audio " +
+                            "tras $MAX_WINDOW_RETRIES reintentos",
+                        cause = error,
                     )
                 }
                 throw error
@@ -164,12 +181,15 @@ internal class LiveTranscription(
             offset: Int,
             voice: Boolean,
         ): Int {
-            val count = minOf(source.size - offset, samples.size - size)
+            val count = minOf(
+                a = source.size - offset,
+                b = samples.size - size,
+            )
             if (count <= 0) {
                 return 0
             }
             source.copyInto(
-                samples,
+                destination = samples,
                 destinationOffset = size,
                 startIndex = offset,
                 endIndex = offset + count,
@@ -183,7 +203,7 @@ internal class LiveTranscription(
             return count
         }
 
-        fun audio(): FloatArray = samples.copyOf(size)
+        fun audio(): FloatArray = samples.copyOf(newSize = size)
 
         /**
          * El audio para una pasada, o null si no hace falta: en una pasada en vivo, si no llego voz nueva;
@@ -230,4 +250,7 @@ internal const val MAX_LIVE_UPDATE_MS = 2_500L
  * el equipo mas de la mitad del tiempo por mostrar un borrador. Un equipo rapido ve el texto casi al hablar;
  * uno lento, por tramos, sin quedarse atras.
  */
-internal fun liveUpdateDelayMs(lastPassMs: Long): Long = lastPassMs.coerceIn(MIN_LIVE_UPDATE_MS, MAX_LIVE_UPDATE_MS)
+internal fun liveUpdateDelayMs(lastPassMs: Long): Long = lastPassMs.coerceIn(
+    minimumValue = MIN_LIVE_UPDATE_MS,
+    maximumValue = MAX_LIVE_UPDATE_MS,
+)

@@ -14,7 +14,10 @@ internal fun String?.reportBlankQualifier(
     if (isNullOrEmpty() || isNotBlank()) {
         return false
     }
-    logger.error("$label: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre", symbol)
+    logger.error(
+        message = "$label: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+        symbol = symbol,
+    )
     return true
 }
 
@@ -23,8 +26,13 @@ internal fun List<KSValueParameter>.injectedParams(logger: TrackingLogger): List
     var valid = true
     val params = mapNotNull { parameter ->
         val named = parameter.annotations.firstOrNull { it.shortName.asString() == KoreNames.NAMED_SHORT_NAME }
-        val qualifier = (named?.argument("value") ?: named?.arguments?.firstOrNull()?.value) as? String
-        if (qualifier.reportBlankQualifier("@Named", parameter, logger)) {
+        val qualifier = (named?.argument(name = "value") ?: named?.arguments?.firstOrNull()?.value) as? String
+        if (qualifier.reportBlankQualifier(
+                label = "@Named",
+                symbol = parameter,
+                logger = logger,
+            )
+        ) {
             valid = false
         }
         if (parameter.hasDefault) {

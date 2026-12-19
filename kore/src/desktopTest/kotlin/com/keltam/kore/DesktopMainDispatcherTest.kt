@@ -38,15 +38,24 @@ class DesktopMainDispatcherTest {
         val viewModel = PingViewModel().also { viewModel = it }
         viewModel.bindKoreIntents { viewModel.ping() }
 
-        viewModel.execUiIntent(PingIntent)
-        val state = withTimeoutOrNull(TIMEOUT_MS) {
-            while (viewModel.uiState.pings == 0) delay(5)
+        viewModel.execUiIntent(intent = PingIntent)
+        val state = withTimeoutOrNull(timeMillis = TIMEOUT_MS) {
+            while (viewModel.uiState.pings == 0) delay(timeMillis = 5)
             viewModel.uiState
         }
 
-        assertNotNull(state, "el intent no cambió el estado en $TIMEOUT_MS ms; errores: $errors")
-        assertEquals(1, state.pings)
-        assertTrue(state.onSwingEventThread, "el intent no corrió en el hilo de eventos de Swing")
+        assertNotNull(
+            actual = state,
+            message = "el intent no cambió el estado en $TIMEOUT_MS ms; errores: $errors",
+        )
+        assertEquals(
+            expected = 1,
+            actual = state.pings,
+        )
+        assertTrue(
+            actual = state.onSwingEventThread,
+            message = "el intent no corrió en el hilo de eventos de Swing",
+        )
     }
 
     private data class PingState(
@@ -59,7 +68,10 @@ class DesktopMainDispatcherTest {
     private sealed interface PingEffect : UiEffect
 
     private class PingViewModel :
-        KoreViewModel<PingState, PingIntent, PingEffect>(SavedStateHandle(), { PingState() }) {
+        KoreViewModel<PingState, PingIntent, PingEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { PingState() },
+        ) {
         fun ping() {
             val onSwingEventThread = SwingUtilities.isEventDispatchThread()
             setUiState {

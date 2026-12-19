@@ -30,7 +30,7 @@ import kotlin.reflect.KClass
  * llamarse desde cualquier hilo, y desde dos a la vez con dos errores distintos.
  */
 public object UncaughtIntentErrors {
-    private val errors = Channel<Throwable>(Channel.CONFLATED)
+    private val errors = Channel<Throwable>(capacity = Channel.CONFLATED)
 
     /**
      * El registro que se usa mientras la app no instale uno: imprime la traza. Es interno y variable solo para que los
@@ -50,7 +50,7 @@ public object UncaughtIntentErrors {
      * guarda el último error pendiente hasta que alguien lo colecta o se llama a [uninstall]. Es un `MutableStateFlow`
      * por su `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
      */
-    private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(null)
+    private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(value = null)
 
     /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. Lo llama la app al arrancar. */
     public fun install(recorder: (Throwable) -> Unit) {
@@ -70,11 +70,11 @@ public object UncaughtIntentErrors {
 
     /** Reporta un error del host al mismo canal que usan los intents. */
     @KoreInternalApi
-    public fun reportNavigationError(error: Throwable): Unit = report(error)
+    public fun reportNavigationError(error: Throwable): Unit = report(error = error)
 
     internal fun report(error: Throwable) {
-        record(error)
-        errors.trySend(error)
+        record(error = error)
+        errors.trySend(element = error)
     }
 
     /**

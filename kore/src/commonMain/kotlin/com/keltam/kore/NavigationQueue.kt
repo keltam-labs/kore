@@ -11,14 +11,14 @@ import kotlinx.coroutines.isActive
 
 /** Separa las órdenes de los avisos para poder reponer un aviso si se cancela el colector. */
 internal class NavigationQueue {
-    private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
+    private val navigationQueue = Channel<NavCommand>(capacity = Channel.UNLIMITED)
     private val navigationReady = Channel<Unit>(
-        Channel.UNLIMITED,
+        capacity = Channel.UNLIMITED,
         onUndeliveredElement = { signalNavigation() },
     )
 
     private fun signalNavigation() {
-        navigationReady.trySend(Unit).getOrThrow()
+        navigationReady.trySend(element = Unit).getOrThrow()
     }
 
     val commands: Flow<NavCommand> = navigationReady.receiveAsFlow().map {
@@ -31,7 +31,7 @@ internal class NavigationQueue {
     }
 
     fun enqueue(command: NavCommand) {
-        navigationQueue.trySend(command).getOrThrow()
+        navigationQueue.trySend(element = command).getOrThrow()
         signalNavigation()
     }
 }

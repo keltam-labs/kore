@@ -8,12 +8,12 @@ import com.keltam.kore.sample.network.StatusRemoteDS
 import com.keltam.kore.sample.notes.NotesRoute
 import com.keltam.kore.sample.notes.ServerAvailable
 
-@KoreGuard(ServerAvailable::class)
+@KoreGuard(key = ServerAvailable::class)
 internal class ServerAvailableGuard(
     private val status: StatusRemoteDS,
 ) : Guard {
     override suspend fun check(route: Any): GuardResult = when (status.status()) {
         is Output.Success -> GuardResult.Allow
-        is Output.Failure -> GuardResult.Redirect(NotesRoute)
+        is Output.Failure -> GuardResult.Redirect(route = NotesRoute)
     }
 }

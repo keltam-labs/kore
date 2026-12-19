@@ -30,28 +30,40 @@ class KoreSpecTest {
                 {"intents":[{"type":"save","action":{"name":"save","description":"Guarda"}}]}
             ]}
         """.trimIndent()
-        val expected = Json.parseToJsonElement(current).jsonObject
-        assertEquals(expected, normalizeKoreSpecModule(legacy))
+        val expected = Json.parseToJsonElement(string = current).jsonObject
+        assertEquals(
+            expected = expected,
+            actual = normalizeKoreSpecModule(json = legacy),
+        )
         for (version in listOf(2, 3)) {
             val fragment = """{"schemaVersion":$version,"modules":[$legacy]}"""
-            val spec = Json.parseToJsonElement(assembleKoreSpec(mapOf(":app" to fragment))).jsonObject
+            val spec = Json
+                .parseToJsonElement(
+                    string = assembleKoreSpec(moduleSpecs = mapOf(pair = ":app" to fragment)),
+                ).jsonObject
             assertEquals(
-                4,
-                spec
-                    .getValue("schemaVersion")
+                expected = 4,
+                actual = spec
+                    .getValue(key = "schemaVersion")
                     .jsonPrimitive.content
                     .toInt(),
             )
-            assertEquals(expected, spec.getValue("modules").jsonArray.single())
+            assertEquals(
+                expected = expected,
+                actual = spec.getValue(key = "modules").jsonArray.single(),
+            )
         }
         val v4 = """{"schemaVersion":4,"modules":[$legacy]}"""
-        assertEquals(Json.parseToJsonElement(legacy), normalizeKoreSpecModule(v4))
+        assertEquals(
+            expected = Json.parseToJsonElement(string = legacy),
+            actual = normalizeKoreSpecModule(json = v4),
+        )
     }
 
     @Test
     fun givenUnknownVersion_whenAssemblingSpec_thenRejectsIt() {
         assertFailsWith<IllegalArgumentException> {
-            assembleKoreSpec(mapOf(":app" to """{"schemaVersion":5,"modules":[{}]}"""))
+            assembleKoreSpec(moduleSpecs = mapOf(pair = ":app" to """{"schemaVersion":5,"modules":[{}]}"""))
         }
     }
 
@@ -62,22 +74,25 @@ class KoreSpecTest {
             ":b" to """{"schemaVersion":2,"modules":[{"id":":b","apis":[{"ktorfit":"v2"}]}]}""",
             ":c" to """{"schemaVersion":4,"modules":[{"id":":c","apis":[{"client":"new"}]}]}""",
         )
-        val spec = Json.parseToJsonElement(assembleKoreSpec(fragments)).jsonObject
+        val spec = Json.parseToJsonElement(string = assembleKoreSpec(moduleSpecs = fragments)).jsonObject
         assertEquals(
-            4,
-            spec
-                .getValue("schemaVersion")
+            expected = 4,
+            actual = spec
+                .getValue(key = "schemaVersion")
                 .jsonPrimitive.content
                 .toInt(),
         )
-        val apis = spec.getValue("modules").jsonArray.map { module ->
+        val apis = spec.getValue(key = "modules").jsonArray.map { module ->
             module.jsonObject
-                .getValue("apis")
+                .getValue(key = "apis")
                 .jsonArray
                 .single()
                 .jsonObject
         }
-        assertEquals(listOf("old", "v2", "new"), apis.map { it.getValue("client").jsonPrimitive.content })
-        assertFalse(apis.any { "ktorfit" in it })
+        assertEquals(
+            expected = listOf("old", "v2", "new"),
+            actual = apis.map { it.getValue(key = "client").jsonPrimitive.content },
+        )
+        assertFalse(actual = apis.any { "ktorfit" in it })
     }
 }

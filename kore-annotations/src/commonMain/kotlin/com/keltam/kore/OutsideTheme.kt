@@ -5,7 +5,7 @@ package com.keltam.kore
  * Usa el alcance más pequeño que cubra la excepción y explica en [reason] por qué la pieza tiene sus propios valores.
  */
 @Target(AnnotationTarget.FILE, AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class OutsideTheme(
     public val reason: String,
 )

@@ -9,5 +9,5 @@ package com.keltam.kore.sync
  * ```
  */
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Concurrent

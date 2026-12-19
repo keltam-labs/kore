@@ -17,7 +17,15 @@ class JvmConnectivityTest {
             SocketTimeoutException() to true,
         )) {
             val failure = IllegalStateException("fallo de transporte", cause)
-            assertEquals(Output.Failure(NetworkError.Connectivity(failure, timeout)), safeApiCall { throw failure })
+            assertEquals(
+                expected = Output.Failure(
+                    error = NetworkError.Connectivity(
+                        cause = failure,
+                        isTimeout = timeout,
+                    ),
+                ),
+                actual = safeApiCall { throw failure },
+            )
         }
     }
 }

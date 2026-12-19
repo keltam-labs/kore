@@ -34,8 +34,11 @@ internal object WhisperAudio {
         pcm: ByteArray,
         length: Int = pcm.size,
     ): FloatArray {
-        val count = minOf(length, pcm.size) / 2
-        return FloatArray(count) { i ->
+        val count = minOf(
+            a = length,
+            b = pcm.size,
+        ) / 2
+        return FloatArray(size = count) { i ->
             val low = pcm[2 * i].toInt() and 0xFF
             val high = pcm[2 * i + 1].toInt()
             ((high shl 8) or low).toShort().toFloat() / 32_768f
@@ -45,15 +48,21 @@ internal object WhisperAudio {
     /** Recupera el PCM de los tramos transcritos, en orden y sin el relleno del motor. */
     @OptIn(SpeechAudioOwnership::class)
     fun toSpeechAudio(windows: List<FloatArray>): SpeechAudio {
-        val pcm = ShortArray(windows.sumOf { it.size })
+        val pcm = ShortArray(size = windows.sumOf { it.size })
         var offset = 0
         for (window in windows) {
-            for (sample in window) pcm[offset++] = toPcmSample(sample).toShort()
+            for (sample in window) pcm[offset++] = toPcmSample(sample = sample).toShort()
         }
-        return SpeechAudio.takeOwnership(pcm, SAMPLE_RATE)
+        return SpeechAudio.takeOwnership(
+            samples = pcm,
+            sampleRate = SAMPLE_RATE,
+        )
     }
 
-    private fun toPcmSample(sample: Float): Int = (sample * 32_768f).toInt().coerceIn(-32_768, 32_767)
+    private fun toPcmSample(sample: Float): Int = (sample * 32_768f).toInt().coerceIn(
+        minimumValue = -32_768,
+        maximumValue = 32_767,
+    )
 
     /**
      * Cuanto se multiplica el RMS para el nivel del microfono ([level]): la voz normal da un RMS
@@ -75,41 +84,44 @@ internal object WhisperAudio {
         }
         var sum = 0.0
         for (sample in samples) sum += sample * sample
-        return sqrt(sum / samples.size).toFloat()
+        return sqrt(x = sum / samples.size).toFloat()
     }
 
     /** El nivel de [samples] para [SpeechEvent.Level] y el detector de voz: el RMS por [LEVEL_GAIN], de 0 a 1. */
-    fun level(samples: FloatArray): Float = (rms(samples) * LEVEL_GAIN).coerceIn(0f, 1f)
+    fun level(samples: FloatArray): Float = (rms(samples = samples) * LEVEL_GAIN).coerceIn(
+        minimumValue = 0f,
+        maximumValue = 1f,
+    )
 
     /** [samples], completado con silencio hasta [MIN_SAMPLES] si es mas corto. */
     fun padToMinimum(samples: FloatArray): FloatArray =
-        if (samples.size >= MIN_SAMPLES) samples else samples.copyOf(MIN_SAMPLES)
+        if (samples.size >= MIN_SAMPLES) samples else samples.copyOf(newSize = MIN_SAMPLES)
 
     /** [samples] como archivo WAV: PCM de 16 bits, little endian, mono a 16 kHz, lo unico que lee Llamatik. */
     fun toWav(samples: FloatArray): ByteArray {
         val dataBytes = samples.size * BYTES_PER_SAMPLE
-        val wav = ByteArray(WAV_HEADER_BYTES + dataBytes)
+        val wav = ByteArray(size = WAV_HEADER_BYTES + dataBytes)
         var offset = 0
 
         fun text(value: String) = value.forEach { char -> wav[offset++] = char.code.toByte() }
 
-        fun int(value: Int) = repeat(4) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
+        fun int(value: Int) = repeat(times = 4) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
 
-        fun short(value: Int) = repeat(2) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
-        text("RIFF")
-        int(WAV_HEADER_BYTES - 8 + dataBytes)
-        text("WAVE")
-        text("fmt ")
-        int(16) // lo que ocupa el resto de este bloque
-        short(1) // PCM
-        short(1) // mono
-        int(SAMPLE_RATE)
-        int(SAMPLE_RATE * BYTES_PER_SAMPLE)
-        short(BYTES_PER_SAMPLE)
-        short(BYTES_PER_SAMPLE * 8)
-        text("data")
-        int(dataBytes)
-        samples.forEach { sample -> short(toPcmSample(sample)) }
+        fun short(value: Int) = repeat(times = 2) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
+        text(value = "RIFF")
+        int(value = WAV_HEADER_BYTES - 8 + dataBytes)
+        text(value = "WAVE")
+        text(value = "fmt ")
+        int(value = 16) // lo que ocupa el resto de este bloque
+        short(value = 1) // PCM
+        short(value = 1) // mono
+        int(value = SAMPLE_RATE)
+        int(value = SAMPLE_RATE * BYTES_PER_SAMPLE)
+        short(value = BYTES_PER_SAMPLE)
+        short(value = BYTES_PER_SAMPLE * 8)
+        text(value = "data")
+        int(value = dataBytes)
+        samples.forEach { sample -> short(value = toPcmSample(sample = sample)) }
         return wav
     }
 

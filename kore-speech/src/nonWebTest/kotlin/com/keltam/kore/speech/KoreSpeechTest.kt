@@ -11,9 +11,18 @@ class KoreSpeechTest {
         val recognizer = KoreSpeech.recognizer()
         val reason = SpeechUnavailableReason.BackendNotConfigured
 
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.availability)
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
-        assertEquals(SpeechEvent.Failure(SpeechError.Unavailable(reason)), recognizer.listen("en-GB").single())
+        assertEquals(
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.availability,
+        )
+        assertEquals(
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.checkAvailability(),
+        )
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.Unavailable(reason = reason)),
+            actual = recognizer.listen(languageTag = "en-GB").single(),
+        )
     }
 
     @Test
@@ -21,11 +30,24 @@ class KoreSpeechTest {
         val recognizer = KoreSpeech.wakeWordRecognizer()
         val reason = SpeechUnavailableReason.BackendNotConfigured
 
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.availability)
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
         assertEquals(
-            SpeechEvent.Failure(SpeechError.Unavailable(reason)),
-            recognizer.listen(WakeWord("Oye", "Luma"), "es").single(),
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.availability,
+        )
+        assertEquals(
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.checkAvailability(),
+        )
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.Unavailable(reason = reason)),
+            actual = recognizer
+                .listen(
+                    wakeWord = WakeWord(
+                        greeting = "Oye",
+                        name = "Luma",
+                    ),
+                    languageTag = "es",
+                ).single(),
         )
     }
 }

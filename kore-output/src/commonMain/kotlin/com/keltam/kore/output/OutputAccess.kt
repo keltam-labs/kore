@@ -6,14 +6,14 @@ import kotlin.contracts.contract
 /** Indica si el resultado es un [Output.Success] y permite acceder a su dato dentro del condicional. */
 @OptIn(ExperimentalContracts::class)
 public fun <T, E> Output<T, E>.isSuccess(): Boolean {
-    contract { returns(true) implies (this@isSuccess is Output.Success<T>) }
+    contract { returns(value = true) implies (this@isSuccess is Output.Success<T>) }
     return this is Output.Success
 }
 
 /** Indica si el resultado es un [Output.Failure] y permite acceder a su error dentro del condicional. */
 @OptIn(ExperimentalContracts::class)
 public fun <T, E> Output<T, E>.isFailure(): Boolean {
-    contract { returns(true) implies (this@isFailure is Output.Failure<E>) }
+    contract { returns(value = true) implies (this@isFailure is Output.Failure<E>) }
     return this is Output.Failure
 }
 

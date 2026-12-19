@@ -9,16 +9,25 @@ import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsString
 import kotlin.js.toJsString
 
-private val initialBasePath by lazy { browserInitialBasePath(window.location.pathname) }
+private val initialBasePath by lazy { browserInitialBasePath(pathname = window.location.pathname) }
 
-private fun basePath(): String = if (document.querySelector("base[href]") == null) {
+private fun basePath(): String = if (document.querySelector(selectors = "base[href]") == null) {
     initialBasePath
 } else {
-    browserBasePath(URL(document.baseURI.orEmpty(), window.location.href).pathname)
+    browserBasePath(
+        pathname = URL(
+            url = document.baseURI.orEmpty(),
+            base = window.location.href,
+        ).pathname,
+    )
 }
 
 internal actual val browserInitialUrl: (() -> String)? = {
-    browserAppUrl(basePath(), window.location.pathname, window.location.search)
+    browserAppUrl(
+        base = basePath(),
+        pathname = window.location.pathname,
+        search = window.location.search,
+    )
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)
@@ -28,19 +37,36 @@ internal actual suspend fun bindKoreBrowserHistory(
 ) {
     val history = window.history
     val base = basePath()
-    val binding = KoreBrowserHistory(controller, router) { state, url, replace ->
-        val absolutePath = base + url.removePrefix("/")
+    val binding = KoreBrowserHistory(
+        controller = controller,
+        router = router,
+    ) { state, url, replace ->
+        val absolutePath = base + url.removePrefix(prefix = "/")
         if (replace) {
-            history.replaceState(state.toJsString(), "", absolutePath)
+            history.replaceState(
+                data = state.toJsString(),
+                title = "",
+                url = absolutePath,
+            )
         } else {
-            history.pushState(state.toJsString(), "", absolutePath)
+            history.pushState(
+                data = state.toJsString(),
+                title = "",
+                url = absolutePath,
+            )
         }
     }
-    val onPop: (Event) -> Unit = { binding.restore((history.state as? JsString)?.toString()) }
-    window.addEventListener("popstate", onPop)
+    val onPop: (Event) -> Unit = { binding.restore(state = (history.state as? JsString)?.toString()) }
+    window.addEventListener(
+        type = "popstate",
+        callback = onPop,
+    )
     try {
         binding.collect()
     } finally {
-        window.removeEventListener("popstate", onPop)
+        window.removeEventListener(
+            type = "popstate",
+            callback = onPop,
+        )
     }
 }

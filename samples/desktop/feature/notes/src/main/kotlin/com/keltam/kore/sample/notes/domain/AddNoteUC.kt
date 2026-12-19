@@ -25,14 +25,14 @@ class AddNoteUC(
         repository.notes().flatMap { notes ->
             if (notes.any {
                     it.text.trim().equals(
-                        text,
+                        other = text,
                         ignoreCase = true,
                     )
                 }
             ) {
-                Output.Success(AddNoteResult.Duplicate(text))
+                Output.Success(data = AddNoteResult.Duplicate(text = text))
             } else {
-                repository.add(params.text).map { AddNoteResult.Added(it) }
+                repository.add(text = params.text).map { AddNoteResult.Added(note = it) }
             }
         }
     }

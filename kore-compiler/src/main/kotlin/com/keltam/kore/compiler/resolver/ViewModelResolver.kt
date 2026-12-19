@@ -38,7 +38,7 @@ internal object ViewModelResolver {
         getAllSuperTypes().firstOrNull { it.declaration.qualifiedName?.asString() == KoreNames.KORE_VIEW_MODEL }
 
     private fun KSType?.isSerializableState(): Boolean =
-        this?.declaration?.expandedDeclaration()?.findAnnotation(KoreNames.SERIALIZABLE) != null
+        this?.declaration?.expandedDeclaration()?.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null
 
     fun hasSerializableState(declaration: KSClassDeclaration): Boolean = declaration
         .koreViewModelType()
@@ -53,8 +53,9 @@ internal object ViewModelResolver {
         logger: TrackingLogger,
     ) {
         logger.error(
-            "${declaration.displayName()} tiene @KoreModel y @KoinViewModel: quedaría registrado dos veces en Koin. Quita @KoinViewModel",
-            declaration,
+            message = "${declaration.displayName()} tiene @KoreModel y @KoinViewModel: " +
+                "quedaría registrado dos veces en Koin. Quita @KoinViewModel",
+            symbol = declaration,
         )
     }
 
@@ -64,8 +65,14 @@ internal object ViewModelResolver {
         logger: TrackingLogger,
     ): ResolvedViewModel? {
         val name = declaration.qualifiedName?.asString() ?: declaration.simpleName.asString()
-        val validShape = declaration.validateClassShape("@KoreModel", logger)
-        val params = declaration.primaryConstructorParams("@KoreModel", logger)
+        val validShape = declaration.validateClassShape(
+            annotation = "@KoreModel",
+            logger = logger,
+        )
+        val params = declaration.primaryConstructorParams(
+            annotation = "@KoreModel",
+            logger = logger,
+        )
         if (!validShape) {
             return null
         }
@@ -73,23 +80,29 @@ internal object ViewModelResolver {
         // Un constructor inválido no impide comprobar las acciones y la cobertura de intents.
         val koreViewModel = declaration.koreViewModelType()
         if (koreViewModel == null) {
-            logger.error("@KoreModel $name debe extender KoreViewModel", declaration)
+            logger.error(
+                message = "@KoreModel $name debe extender KoreViewModel",
+                symbol = declaration,
+            )
             return null
         }
         val intentDeclaration = koreViewModel.arguments
             .getOrNull(
-                1,
+                index = 1,
             )?.type
             ?.resolve()
             ?.declaration as? KSClassDeclaration
         if (intentDeclaration == null) {
-            logger.error("No se pudo leer el intent (el segundo tipo de KoreViewModel) de $name", declaration)
+            logger.error(
+                message = "No se pudo leer el intent (el segundo tipo de KoreViewModel) de $name",
+                symbol = declaration,
+            )
             return null
         }
         if (Modifier.SEALED !in intentDeclaration.modifiers) {
             logger.error(
-                "El intent ${intentDeclaration.qualifiedName?.asString()} de $name debe ser sealed",
-                declaration,
+                message = "El intent ${intentDeclaration.qualifiedName?.asString()} de $name debe ser sealed",
+                symbol = declaration,
             )
             return null
         }
@@ -97,16 +110,26 @@ internal object ViewModelResolver {
         var valid = true
         val intentFiles = mutableListOf<KSFile>()
         val intentDeclarations = mutableListOf<KSClassDeclaration>()
-        val intentTree = intentNode(intentDeclaration, intentFiles, intentDeclarations)
+        val intentTree =
+            intentNode(
+                declaration = intentDeclaration,
+                files = intentFiles,
+                declarations = intentDeclarations,
+            )
 
         val actionFunctions = declaration
             .getDeclaredFunctions()
-            .filter { it.findAnnotation(KoreNames.ACTION) != null }
+            .filter { it.findAnnotation(fqn = KoreNames.ACTION) != null }
             .toList()
         val navigationFiles = mutableListOf<KSFile>()
         val resolvedActions = actionFunctions.map {
             function ->
-            resolveAction(function, intentDeclaration, navigationFiles, logger)
+            resolveAction(
+                function = function,
+                intentDeclaration = intentDeclaration,
+                navigationFiles = navigationFiles,
+                logger = logger,
+            )
         }
         if (resolvedActions.any { it == null }) {
             valid = false
@@ -115,7 +138,10 @@ internal object ViewModelResolver {
 
         actions.groupBy { it.first.intent }.filterValues { it.size > 1 }.forEach { (intent, duplicates) ->
             duplicates.forEach { (_, function) ->
-                logger.error("El intent ${intent.canonicalName} tiene más de una @Action en $name", function)
+                logger.error(
+                    message = "El intent ${intent.canonicalName} tiene más de una @Action en $name",
+                    symbol = function,
+                )
             }
             valid = false
         }
@@ -126,16 +152,23 @@ internal object ViewModelResolver {
             .flatMap { it.actionIntents() }
             .map { it.toClassName().canonicalName }
             .toSet()
-        val coverage = IntentCoverage.of(intentTree, annotatedIntents)
+        val coverage = IntentCoverage.of(
+            root = intentTree,
+            handled = annotatedIntents,
+        )
         coverage.uncovered.forEach { intent ->
-            logger.error("Falta la @Action del intent $intent en $name", declaration)
+            logger.error(
+                message = "Falta la @Action del intent $intent en $name",
+                symbol = declaration,
+            )
             valid = false
         }
         coverage.redundant.forEach { intent ->
             val function = actions.firstOrNull { it.first.intent.canonicalName == intent }?.second
             logger.error(
-                "La @Action de $intent nunca se llamaría: ya la atiende la @Action de un sealed que lo contiene",
-                function ?: declaration,
+                message = "La @Action de $intent nunca se llamaría: " +
+                    "ya la atiende la @Action de un sealed que lo contiene",
+                symbol = function ?: declaration,
             )
             valid = false
         }
@@ -149,24 +182,29 @@ internal object ViewModelResolver {
             spec = ViewModelSpec(
                 viewModel = declaration.toClassName(),
                 intent = intentDeclaration.toClassName(),
-                actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
-                dispatchable = serializableIntents(intentDeclaration, intentDeclarations, resolver, logger),
+                actions = actions.map { it.first }.sortedBy { order.indexOf(element = it.intent.canonicalName) },
+                dispatchable = serializableIntents(
+                    root = intentDeclaration,
+                    declarations = intentDeclarations,
+                    resolver = resolver,
+                    logger = logger,
+                ),
                 constructorParams = params,
             ),
             declaration = declaration,
             mviTypes = mviTypes,
             serializableState = mviTypes.firstOrNull().isSerializableState(),
-            files = (listOfNotNull(declaration.containingFile) + intentFiles + navigationFiles).distinct(),
+            files = (listOfNotNull(element = declaration.containingFile) + intentFiles + navigationFiles).distinct(),
         )
     }
 
     /** Los intents que nombra la `@Action` de [this]: uno o varios (`vararg`). */
     private fun KSFunctionDeclaration.actionIntents(): List<KSClassDeclaration> =
-        findAnnotation(KoreNames.ACTION)?.classArguments("intents").orEmpty()
+        findAnnotation(fqn = KoreNames.ACTION)?.classArguments(name = "intents").orEmpty()
 
     private fun KSAnnotation.classArguments(name: String): List<KSClassDeclaration> {
-        val value = argument(name)
-        val types = (value as? List<*>) ?: listOfNotNull(value)
+        val value = argument(name = name)
+        val types = (value as? List<*>) ?: listOfNotNull(element = value)
         return types.mapNotNull { (it as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration }
     }
 
@@ -181,31 +219,42 @@ internal object ViewModelResolver {
         var valid = true
         if (function.getVisibility() != Visibility.PUBLIC) {
             logger.error(
-                "La @Action $name debe ser pública (ni internal ni private): la llama el código generado",
-                function,
+                message = "La @Action $name debe ser pública (ni internal ni private): la llama el código generado",
+                symbol = function,
             )
             valid = false
         }
         if (function.extensionReceiver != null || function.typeParameters.isNotEmpty()) {
-            logger.error("La @Action $name no puede ser de extensión ni genérica", function)
+            logger.error(
+                message = "La @Action $name no puede ser de extensión ni genérica",
+                symbol = function,
+            )
             valid = false
         }
 
-        if (function.reportContextParameters("La @Action $name", logger)) {
+        if (function.reportContextParameters(
+                label = "La @Action $name",
+                logger = logger,
+            )
+        ) {
             valid = false
         }
 
         val actionIntents = function.actionIntents()
         if (actionIntents.isEmpty()) {
-            logger.error("La @Action $name no nombra ningún intent", function)
+            logger.error(
+                message = "La @Action $name no nombra ningún intent",
+                symbol = function,
+            )
             return null
         }
         val rootName = intentDeclaration.qualifiedName?.asString()
         actionIntents.forEach { actionIntent ->
-            if (!actionIntent.isOrExtends(rootName)) {
+            if (!actionIntent.isOrExtends(qualifiedName = rootName)) {
                 logger.error(
-                    "${actionIntent.qualifiedName?.asString()} en la @Action $name no es un intent de $rootName",
-                    function,
+                    message = "${actionIntent.qualifiedName?.asString()} en la @Action $name " +
+                        "no es un intent de $rootName",
+                    symbol = function,
                 )
                 valid = false
             }
@@ -221,25 +270,40 @@ internal object ViewModelResolver {
         }
         val intentParameters = parameters - navigatorParameters.toSet()
         if (navigatorParameters.size > 1) {
-            logger.error("La @Action $name admite un solo Navigator", function)
+            logger.error(
+                message = "La @Action $name admite un solo Navigator",
+                symbol = function,
+            )
             valid = false
         }
         navigatorParameters.singleOrNull()?.let { parameter ->
             if (parameter.type.resolve().isMarkedNullable) {
-                logger.error("El Navigator de la @Action $name no puede ser anulable", parameter)
+                logger.error(
+                    message = "El Navigator de la @Action $name no puede ser anulable",
+                    symbol = parameter,
+                )
                 valid = false
             }
             if (parameter.isVararg) {
-                logger.error("El Navigator de la @Action $name no puede ser vararg", parameter)
+                logger.error(
+                    message = "El Navigator de la @Action $name no puede ser vararg",
+                    symbol = parameter,
+                )
                 valid = false
             }
             if (parameters.last() != parameter) {
-                logger.error("El Navigator de la @Action $name debe ir después del intent", parameter)
+                logger.error(
+                    message = "El Navigator de la @Action $name debe ir después del intent",
+                    symbol = parameter,
+                )
                 valid = false
             }
         }
         if (intentParameters.size > 1) {
-            logger.error("La @Action $name recibe el intent o nada, con un Navigator opcional al final", function)
+            logger.error(
+                message = "La @Action $name recibe el intent o nada, con un Navigator opcional al final",
+                symbol = function,
+            )
             valid = false
         }
         intentParameters.singleOrNull()?.let { parameter ->
@@ -247,23 +311,27 @@ internal object ViewModelResolver {
             val typeName = type.declaration.qualifiedName?.asString()
             // El código generado pasa el intent con el tipo de la rama del `when`: el parámetro tiene que ser ese
             // tipo, o un supertipo común si la @Action nombra varios.
-            if (type.isMarkedNullable || !actionIntents.all { it.isOrExtends(typeName) }) {
+            if (type.isMarkedNullable || !actionIntents.all { it.isOrExtends(qualifiedName = typeName) }) {
                 val expected = actionIntents.singleOrNull()?.qualifiedName?.asString()
                     ?: "un supertipo común de ${actionIntents.joinToString { it.simpleName.asString() }}"
-                logger.error("El parámetro de la @Action $name debe ser $expected", function)
+                logger.error(
+                    message = "El parámetro de la @Action $name debe ser $expected",
+                    symbol = function,
+                )
                 valid = false
             }
         }
 
-        val annotation = checkNotNull(function.findAnnotation(KoreNames.ACTION))
-        val routes = annotation.classArguments("navigatesTo")
-        val results = annotation.classArguments("returnsResult")
+        val annotation = checkNotNull(value = function.findAnnotation(fqn = KoreNames.ACTION))
+        val routes = annotation.classArguments(name = "navigatesTo")
+        val results = annotation.classArguments(name = "returnsResult")
         for ((argument, classes) in listOf("navigatesTo" to routes, "returnsResult" to results)) {
             for (type in classes) {
                 if (!type.isAccessibleInModule()) {
                     logger.error(
-                        "El tipo ${type.displayName()} de $argument en la @Action $name debe ser accesible desde el despacho generado",
-                        annotation,
+                        message = "El tipo ${type.displayName()} de $argument en la @Action $name " +
+                            "debe ser accesible desde el despacho generado",
+                        symbol = annotation,
                     )
                     valid = false
                 }
@@ -271,10 +339,11 @@ internal object ViewModelResolver {
             }
         }
         routes.forEach { route ->
-            if (route.findAnnotation(KoreNames.SERIALIZABLE) == null) {
+            if (route.findAnnotation(fqn = KoreNames.SERIALIZABLE) == null) {
                 logger.error(
-                    "La ruta ${route.displayName()} de navigatesTo en la @Action $name debe ser @Serializable",
-                    function,
+                    message = "La ruta ${route.displayName()} de navigatesTo en la @Action $name " +
+                        "debe ser @Serializable",
+                    symbol = function,
                 )
                 valid = false
             }
@@ -282,7 +351,13 @@ internal object ViewModelResolver {
         if (!valid) {
             return null
         }
-        val navigatesTo = routes.map { NavigationRouteSpec(it.toClassName(), it.serialName() ?: it.displayName()) }
+        val navigatesTo = routes.map {
+            NavigationRouteSpec(
+                type = it.toClassName(),
+                serialName =
+                    it.serialName() ?: it.displayName(),
+            )
+        }
         val returnsResult = results.map { it.toClassName() }
         return actionIntents.map { actionIntent ->
             ActionSpec(
@@ -292,7 +367,7 @@ internal object ViewModelResolver {
                 takesNavigator = navigatorParameters.isNotEmpty(),
                 navigatesTo = navigatesTo,
                 returnsResult = returnsResult,
-                driver = annotation.argument("driver") != false,
+                driver = annotation.argument(name = "driver") != false,
             ) to function
         }
     }
@@ -310,7 +385,15 @@ internal object ViewModelResolver {
             }
         }
         val children = if (Modifier.SEALED in declaration.modifiers) {
-            declaration.getSealedSubclasses().map { intentNode(it, files, declarations) }.toList()
+            declaration
+                .getSealedSubclasses()
+                .map {
+                    intentNode(
+                        declaration = it,
+                        files = files,
+                        declarations = declarations,
+                    )
+                }.toList()
         } else {
             emptyList()
         }
@@ -327,28 +410,28 @@ internal object ViewModelResolver {
         logger: TrackingLogger,
     ): Boolean {
         val required = (
-            listOf(root) + declarations.filter {
+            listOf(element = root) + declarations.filter {
                 Modifier.SEALED !in it.modifiers && Modifier.ABSTRACT !in it.modifiers &&
                     it.classKind != ClassKind.INTERFACE
             }
         ).distinctBy { it.displayName() }
-        val missing = required.filter { it.findAnnotation(KoreNames.SERIALIZABLE) == null }
+        val missing = required.filter { it.findAnnotation(fqn = KoreNames.SERIALIZABLE) == null }
         if (missing.isEmpty()) {
-            val json = resolver.getKSNameFromString("kotlinx.serialization.json.Json")
-            if (resolver.getClassDeclarationByName(json) != null) {
+            val json = resolver.getKSNameFromString(name = "kotlinx.serialization.json.Json")
+            if (resolver.getClassDeclarationByName(name = json) != null) {
                 return true
             }
             logger.warn(
-                "[Kore] Falta kotlinx-serialization-json en el módulo de ${root.displayName()}. " +
+                message = "[Kore] Falta kotlinx-serialization-json en el módulo de ${root.displayName()}. " +
                     "El despacho por type y JSON queda deshabilitado.",
-                root,
+                symbol = root,
             )
         } else if (missing.size < required.size) {
             logger.warn(
-                "[Kore] La jerarquía de intents ${root.displayName()} es parcialmente serializable. " +
+                message = "[Kore] La jerarquía de intents ${root.displayName()} es parcialmente serializable. " +
                     "Falta @Serializable en ${missing.joinToString { it.displayName() }}. " +
                     "El despacho por type y JSON queda deshabilitado.",
-                root,
+                symbol = root,
             )
         }
         return false

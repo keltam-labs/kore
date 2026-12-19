@@ -8,8 +8,15 @@ class WakeWordClipperTest {
     @Test
     fun givenSilence_whenAppendingBlocks_thenNeverEmitsAClip() {
         val clipper = WakeWordClipper()
-        repeat(200) { assertNull(clipper.append(floatArrayOf(0f), false)) }
-        assertNull(clipper.finish())
+        repeat(times = 200) {
+            assertNull(
+                actual = clipper.append(
+                    samples = floatArrayOf(0f),
+                    hasVoice = false,
+                ),
+            )
+        }
+        assertNull(actual = clipper.finish())
     }
 
     @Test
@@ -18,26 +25,87 @@ class WakeWordClipperTest {
             preRollBlocks = 2,
             pauseBlocks = 2,
         )
-        for (value in 1..3) assertNull(clipper.append(floatArrayOf(value.toFloat()), false))
-        assertNull(clipper.append(floatArrayOf(4f), true))
-        assertNull(clipper.append(floatArrayOf(5f), false))
-        assertContentEquals(floatArrayOf(2f, 3f, 4f, 5f, 6f), clipper.append(floatArrayOf(6f), false))
-        clipper.append(floatArrayOf(7f), true)
-        assertContentEquals(floatArrayOf(7f), clipper.finish())
+        for (value in 1..3) {
+            assertNull(
+                actual = clipper.append(
+                    samples = floatArrayOf(value.toFloat()),
+                    hasVoice = false,
+                ),
+            )
+        }
+        assertNull(
+            actual = clipper.append(
+                samples = floatArrayOf(4f),
+                hasVoice = true,
+            ),
+        )
+        assertNull(
+            actual = clipper.append(
+                samples = floatArrayOf(5f),
+                hasVoice = false,
+            ),
+        )
+        assertContentEquals(
+            expected = floatArrayOf(2f, 3f, 4f, 5f, 6f),
+            actual = clipper.append(
+                samples = floatArrayOf(6f),
+                hasVoice = false,
+            ),
+        )
+        clipper.append(
+            samples = floatArrayOf(7f),
+            hasVoice = true,
+        )
+        assertContentEquals(
+            expected = floatArrayOf(7f),
+            actual = clipper.finish(),
+        )
     }
 
     @Test
     fun givenDiscardAtDurationLimit_whenVoiceResumesBeforeFullPause_thenDropsTheSuffix() {
         val clipper = WakeWordClipper(maxBlocks = 6)
-        repeat(6) { clipper.append(floatArrayOf(1f), true) }
+        repeat(times = 6) {
+            clipper.append(
+                samples = floatArrayOf(1f),
+                hasVoice = true,
+            )
+        }
         clipper.discard()
 
-        repeat(4) { assertNull(clipper.append(floatArrayOf(0f), false)) }
-        repeat(12) { assertNull(clipper.append(floatArrayOf(2f), true)) }
-        repeat(5) { assertNull(clipper.append(floatArrayOf(0f), false)) }
-        clipper.append(floatArrayOf(3f), true)
+        repeat(times = 4) {
+            assertNull(
+                actual = clipper.append(
+                    samples = floatArrayOf(0f),
+                    hasVoice = false,
+                ),
+            )
+        }
+        repeat(times = 12) {
+            assertNull(
+                actual = clipper.append(
+                    samples = floatArrayOf(2f),
+                    hasVoice = true,
+                ),
+            )
+        }
+        repeat(times = 5) {
+            assertNull(
+                actual = clipper.append(
+                    samples = floatArrayOf(0f),
+                    hasVoice = false,
+                ),
+            )
+        }
+        clipper.append(
+            samples = floatArrayOf(3f),
+            hasVoice = true,
+        )
 
-        assertContentEquals(floatArrayOf(3f), clipper.finish())
+        assertContentEquals(
+            expected = floatArrayOf(3f),
+            actual = clipper.finish(),
+        )
     }
 
     @Test
@@ -46,10 +114,24 @@ class WakeWordClipperTest {
             preRollBlocks = 0,
             maxBlocks = 6,
         )
-        val clips = (1..13).mapNotNull { clipper.append(floatArrayOf(it.toFloat()), true) }
+        val clips = (1..13).mapNotNull {
+            clipper.append(
+                samples = floatArrayOf(it.toFloat()),
+                hasVoice = true,
+            )
+        }
 
-        assertContentEquals(floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f), clips[0])
-        assertContentEquals(floatArrayOf(7f, 8f, 9f, 10f, 11f, 12f), clips[1])
-        assertContentEquals(floatArrayOf(13f), clipper.finish())
+        assertContentEquals(
+            expected = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f),
+            actual = clips[0],
+        )
+        assertContentEquals(
+            expected = floatArrayOf(7f, 8f, 9f, 10f, 11f, 12f),
+            actual = clips[1],
+        )
+        assertContentEquals(
+            expected = floatArrayOf(13f),
+            actual = clipper.finish(),
+        )
     }
 }

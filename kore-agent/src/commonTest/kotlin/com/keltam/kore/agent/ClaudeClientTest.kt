@@ -25,11 +25,25 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClaudeClientTest {
-    private val input = json("""{"name":"Compras","nested":{"count":2}}""")
-    private val tool = KoreTool("crear", "Agrega una nota", json("""{"type":"object"}"""))
-    private val opaque = json("""{"type":"thinking","signature":"firma","thinking":"plan"}""")
+    private val input = json(value = """{"name":"Compras","nested":{"count":2}}""")
+    private val tool =
+        KoreTool(
+            name = "crear",
+            description = "Agrega una nota",
+            inputSchema = json(value = """{"type":"object"}"""),
+        )
+    private val opaque = json(value = """{"type":"thinking","signature":"firma","thinking":"plan"}""")
     private val request =
-        LlmRequest("Sistema", listOf(LlmMessage(LlmRole.User, listOf(LlmBlock.Text("Hola")))), listOf(tool))
+        LlmRequest(
+            system = "Sistema",
+            messages = listOf(
+                element = LlmMessage(
+                    role = LlmRole.User,
+                    content = listOf(element = LlmBlock.Text(text = "Hola")),
+                ),
+            ),
+            tools = listOf(element = tool),
+        )
 
     @Test
     fun givenClaudeRequest_whenCompleted_thenSendsExactPayloadAndParsesBlocks() = runTest {
@@ -37,86 +51,145 @@ class ClaudeClientTest {
             """{"type":"tool_use","id":"t","name":"crear","input":$input}]"""
         var calls = 0
         HttpClient(
-            MockEngine { http ->
+            engine = MockEngine { http ->
                 calls++
-                assertEquals("https://app.example/llm/v1/messages", http.url.toString())
-                assertEquals(HttpMethod.Post, http.method)
-                assertEquals(ContentType.Application.Json, http.body.contentType)
-                assertEquals("2026-10-21", http.headers["anthropic-version"])
-                assertEquals("clave-de-prueba", http.headers["x-api-key"])
-                assertEquals("true", http.headers["anthropic-dangerous-direct-browser-access"])
-                assertEquals("Bearer sesión", http.headers[HttpHeaders.Authorization])
-                assertEquals("server-side-fallback-2026-07-01", http.headers["anthropic-beta"])
+                assertEquals(
+                    expected = "https://app.example/llm/v1/messages",
+                    actual = http.url.toString(),
+                )
+                assertEquals(
+                    expected = HttpMethod.Post,
+                    actual = http.method,
+                )
+                assertEquals(
+                    expected = ContentType.Application.Json,
+                    actual = http.body.contentType,
+                )
+                assertEquals(
+                    expected = "2026-10-21",
+                    actual = http.headers["anthropic-version"],
+                )
+                assertEquals(
+                    expected = "clave-de-prueba",
+                    actual = http.headers["x-api-key"],
+                )
+                assertEquals(
+                    expected = "true",
+                    actual = http.headers["anthropic-dangerous-direct-browser-access"],
+                )
+                assertEquals(
+                    expected = "Bearer sesión",
+                    actual = http.headers[HttpHeaders.Authorization],
+                )
+                assertEquals(
+                    expected = "server-side-fallback-2026-07-01",
+                    actual = http.headers["anthropic-beta"],
+                )
                 val expectedMessages = if (calls == 1) {
                     """[{"role":"user","content":[{"type":"text","text":"Hola"}]}]"""
                 } else {
                     """[{"role":"user","content":[{"type":"text","text":"Hola"}]},
                     {"role":"assistant","content":$wireBlocks},
-                    {"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"creada","is_error":false}]}]"""
+                    {"role":"user","content":[{"type":"tool_result","tool_use_id":"t",""" +
+                        """"content":"creada","is_error":false}]}]"""
                 }
                 assertEquals(
-                    json(
-                        """{
+                    expected = json(
+                        value = """{
                     "model":"claude-opus-5-5","max_tokens":16000,"system":"Sistema",
                     "tools":[{"name":"crear","description":"Agrega una nota","input_schema":{"type":"object"}}],
                     "messages":$expectedMessages,
                     "output_config":{"effort":"high"},"cache_control":{"type":"ephemeral"},"fallbacks":"default"
                 }""",
                     ),
-                    json(http.body.toByteArray().decodeToString()),
+                    actual = json(value = http.body.toByteArray().decodeToString()),
                 )
                 if (calls == 1) {
-                    respond("""{"content":$wireBlocks,"stop_reason":"tool_use"}""")
+                    respond(content = """{"content":$wireBlocks,"stop_reason":"tool_use"}""")
                 } else {
-                    respond("""{"content":[],"stop_reason":"end_turn"}""")
+                    respond(content = """{"content":[],"stop_reason":"end_turn"}""")
                 }
             },
         ).use { http ->
             val client = ClaudeClient(
                 baseUrl = "https://app.example/llm/",
-                headers = { mapOf(HttpHeaders.Authorization to "Bearer sesión") },
+                headers = { mapOf(pair = HttpHeaders.Authorization to "Bearer sesión") },
                 apiKey = "clave-de-prueba",
                 effort = "high",
                 httpClient = http,
             )
-            val response = client.complete(request)
+            val response = client.complete(request = request)
             assertEquals(
-                LlmResponse(
-                    listOf(LlmBlock.Opaque(opaque), LlmBlock.Text("Voy"), LlmBlock.ToolUse("t", "crear", input)),
-                    LlmStopReason.ToolUse,
+                expected = LlmResponse(
+                    content = listOf(
+                        LlmBlock.Opaque(
+                            json = opaque,
+                        ),
+                        LlmBlock.Text(text = "Voy"),
+                        LlmBlock.ToolUse(
+                            id = "t",
+                            name = "crear",
+                            input = input,
+                        ),
+                    ),
+                    stopReason = LlmStopReason.ToolUse,
                 ),
-                response,
+                actual = response,
             )
             val followUp = request.copy(
                 messages = request.messages + listOf(
-                    LlmMessage(LlmRole.Assistant, response.content),
-                    LlmMessage(LlmRole.User, listOf(LlmBlock.ToolResult("t", "creada", false))),
+                    LlmMessage(
+                        role = LlmRole.Assistant,
+                        content = response.content,
+                    ),
+                    LlmMessage(
+                        role = LlmRole.User,
+                        content = listOf(
+                            element = LlmBlock.ToolResult(
+                                toolUseId = "t",
+                                content = "creada",
+                                isError = false,
+                            ),
+                        ),
+                    ),
                 ),
             )
-            assertEquals(LlmStopReason.EndTurn, client.complete(followUp).stopReason)
+            assertEquals(
+                expected = LlmStopReason.EndTurn,
+                actual = client.complete(request = followUp).stopReason,
+            )
         }
     }
 
     @Test
     fun givenBackendWithoutKeyOrFallback_whenCompleted_thenOmitsTheirFields() = runTest {
         HttpClient(
-            MockEngine { http ->
-                assertEquals("https://api.anthropic.com/v1/messages", http.url.toString())
-                assertNull(http.headers["x-api-key"])
-                assertNull(http.headers["anthropic-dangerous-direct-browser-access"])
-                assertNull(http.headers["anthropic-beta"])
-                val body = json(http.body.toByteArray().decodeToString())
-                assertNull(body["fallbacks"])
-                assertNull(body["output_config"])
-                respond("""{"content":[{"type":"fallback","metadata":[1,2]}],"stop_reason":"pause_turn"}""")
+            engine = MockEngine { http ->
+                assertEquals(
+                    expected = "https://api.anthropic.com/v1/messages",
+                    actual = http.url.toString(),
+                )
+                assertNull(actual = http.headers["x-api-key"])
+                assertNull(actual = http.headers["anthropic-dangerous-direct-browser-access"])
+                assertNull(actual = http.headers["anthropic-beta"])
+                val body = json(value = http.body.toByteArray().decodeToString())
+                assertNull(actual = body["fallbacks"])
+                assertNull(actual = body["output_config"])
+                respond(content = """{"content":[{"type":"fallback","metadata":[1,2]}],"stop_reason":"pause_turn"}""")
             },
         ).use { http ->
             val response = ClaudeClient(
                 fallbacks = false,
                 httpClient = http,
-            ).complete(request)
-            assertEquals(LlmStopReason.PauseTurn, response.stopReason)
-            assertEquals(LlmBlock.Opaque(json("""{"type":"fallback","metadata":[1,2]}""")), response.content.single())
+            ).complete(request = request)
+            assertEquals(
+                expected = LlmStopReason.PauseTurn,
+                actual = response.stopReason,
+            )
+            assertEquals(
+                expected = LlmBlock.Opaque(json = json(value = """{"type":"fallback","metadata":[1,2]}""")),
+                actual = response.content.single(),
+            )
         }
     }
 
@@ -126,15 +199,35 @@ class ClaudeClientTest {
         var headerCalls = 0
         var calls = 0
         HttpClient(
-            MockEngine { http ->
-                assertEquals("Bearer original", http.headers[HttpHeaders.Authorization])
+            engine = MockEngine { http ->
+                assertEquals(
+                    expected = "Bearer original",
+                    actual = http.headers[HttpHeaders.Authorization],
+                )
                 when (++calls) {
                     1 -> {
                         sessionHeaders[HttpHeaders.Authorization] = "Bearer nueva"
-                        respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "2"))
+                        respond(
+                            content = "{}",
+                            status = HttpStatusCode.TooManyRequests,
+                            headers = headersOf(
+                                name = HttpHeaders.RetryAfter,
+                                value = "2",
+                            ),
+                        )
                     }
-                    2 -> respond("{}", HttpStatusCode(529, "Overloaded"), headersOf(HttpHeaders.RetryAfter, "3"))
-                    else -> respond("""{"content":[],"stop_reason":"end_turn"}""")
+                    2 -> respond(
+                        content = "{}",
+                        status = HttpStatusCode(
+                            value = 529,
+                            description = "Overloaded",
+                        ),
+                        headers = headersOf(
+                            name = HttpHeaders.RetryAfter,
+                            value = "3",
+                        ),
+                    )
+                    else -> respond(content = """{"content":[],"stop_reason":"end_turn"}""")
                 }
             },
         ).use { http ->
@@ -144,80 +237,131 @@ class ClaudeClientTest {
                     sessionHeaders
                 },
                 httpClient = http,
-            ).complete(request)
+            ).complete(request = request)
         }
-        assertEquals(1, headerCalls)
-        assertEquals(3, calls)
-        assertEquals(5_000L, currentTime)
+        assertEquals(
+            expected = 1,
+            actual = headerCalls,
+        )
+        assertEquals(
+            expected = 3,
+            actual = calls,
+        )
+        assertEquals(
+            expected = 5_000L,
+            actual = currentTime,
+        )
     }
 
     @Test
     fun givenTransportFailures_whenRetried_thenUsesTheSameBackoffAsHttpErrors() = runTest {
         var calls = 0
         HttpClient(
-            MockEngine { http ->
+            engine = MockEngine { http ->
                 when (++calls) {
                     1 -> throw IOException("Conexión interrumpida")
-                    2 -> throw HttpRequestTimeoutException(http)
-                    else -> respond("""{"content":[],"stop_reason":"end_turn"}""")
+                    2 -> throw HttpRequestTimeoutException(request = http)
+                    else -> respond(content = """{"content":[],"stop_reason":"end_turn"}""")
                 }
             },
         ).use { http ->
-            assertEquals(LlmStopReason.EndTurn, ClaudeClient(httpClient = http).complete(request).stopReason)
+            assertEquals(
+                expected = LlmStopReason.EndTurn,
+                actual = ClaudeClient(httpClient = http).complete(request = request).stopReason,
+            )
         }
-        assertEquals(3, calls)
-        assertEquals(750L, currentTime)
+        assertEquals(
+            expected = 3,
+            actual = calls,
+        )
+        assertEquals(
+            expected = 750L,
+            actual = currentTime,
+        )
     }
 
     @Test
     fun givenCancellation_whenCompleting_thenPropagatesWithoutRetry() = runTest {
         var calls = 0
         HttpClient(
-            MockEngine {
+            engine = MockEngine {
                 calls++
                 throw CancellationException("Petición cancelada")
             },
         ).use { http ->
-            assertFailsWith<CancellationException> { ClaudeClient(httpClient = http).complete(request) }
+            assertFailsWith<CancellationException> { ClaudeClient(httpClient = http).complete(request = request) }
         }
-        assertEquals(1, calls)
-        assertEquals(0L, currentTime)
+        assertEquals(
+            expected = 1,
+            actual = calls,
+        )
+        assertEquals(
+            expected = 0L,
+            actual = currentTime,
+        )
     }
 
     @Test
     fun givenPersistentServerError_whenCompleted_thenRetriesTwiceWithBackoff() = runTest {
         var calls = 0
         HttpClient(
-            MockEngine {
+            engine = MockEngine {
                 calls++
-                respond("{}", HttpStatusCode.InternalServerError)
+                respond(
+                    content = "{}",
+                    status = HttpStatusCode.InternalServerError,
+                )
             },
         ).use { http ->
-            val error = assertFailsWith<ClaudeApiException> { ClaudeClient(httpClient = http).complete(request) }
-            assertEquals(500, error.status)
+            val error =
+                assertFailsWith<ClaudeApiException> { ClaudeClient(httpClient = http).complete(request = request) }
+            assertEquals(
+                expected = 500,
+                actual = error.status,
+            )
         }
-        assertEquals(3, calls)
-        assertEquals(750L, currentTime)
+        assertEquals(
+            expected = 3,
+            actual = calls,
+        )
+        assertEquals(
+            expected = 750L,
+            actual = currentTime,
+        )
     }
 
     @Test
     fun givenBadRequest_whenCompleted_thenReturnsTypedErrorWithoutRetry() = runTest {
         var calls = 0
         HttpClient(
-            MockEngine {
+            engine = MockEngine {
                 calls++
                 respond(
-                    """{"type":"error","error":{"type":"invalid_request_error","message":"Petición inválida"}}""",
-                    HttpStatusCode.BadRequest,
+                    content = """{"type":"error","error":{"type":"invalid_request_error",""" +
+                        """"message":"Petición inválida"}}""",
+                    status = HttpStatusCode.BadRequest,
                 )
             },
         ) { expectSuccess = true }.use { http ->
-            val error = assertFailsWith<ClaudeApiException> { ClaudeClient(httpClient = http).complete(request) }
-            assertEquals(400, error.status)
-            assertEquals("invalid_request_error", error.type)
-            assertEquals("Petición inválida", error.message)
+            val error =
+                assertFailsWith<ClaudeApiException> { ClaudeClient(httpClient = http).complete(request = request) }
+            assertEquals(
+                expected = 400,
+                actual = error.status,
+            )
+            assertEquals(
+                expected = "invalid_request_error",
+                actual = error.type,
+            )
+            assertEquals(
+                expected = "Petición inválida",
+                actual = error.message,
+            )
         }
-        assertEquals(1, calls)
+        assertEquals(
+            expected = 1,
+            actual = calls,
+        )
     }
 
     @Test
@@ -227,11 +371,15 @@ class ClaudeClientTest {
             "refusal" to LlmStopReason.Refusal,
             "nuevo" to LlmStopReason.Other,
         )) {
-            HttpClient(MockEngine { respond("""{"content":[],"stop_reason":"$reason"}""") }).use { http ->
-                assertEquals(expected, ClaudeClient(httpClient = http).complete(request).stopReason)
+            HttpClient(engine = MockEngine { respond(content = """{"content":[],"stop_reason":"$reason"}""") }).use {
+                http ->
+                assertEquals(
+                    expected = expected,
+                    actual = ClaudeClient(httpClient = http).complete(request = request).stopReason,
+                )
             }
         }
     }
 
-    private fun json(value: String) = Json.parseToJsonElement(value).jsonObject
+    private fun json(value: String) = Json.parseToJsonElement(string = value).jsonObject
 }

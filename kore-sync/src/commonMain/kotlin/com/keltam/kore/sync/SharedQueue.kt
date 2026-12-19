@@ -12,7 +12,7 @@ import kotlin.reflect.KClass
  * ```
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class SharedQueue(
     val marker: KClass<*>,
 )

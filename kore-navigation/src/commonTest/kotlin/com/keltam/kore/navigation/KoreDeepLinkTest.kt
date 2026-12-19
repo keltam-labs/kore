@@ -19,77 +19,193 @@ class KoreDeepLinkTest {
     @Test
     fun givenPathAndQuery_whenResolving_thenConvertsTypesAndDecodesUtf8() {
         val result = registry.resolveLink(
-            "https://ejemplo.test/notes/42?slug=a%2Fb+caf%C3%A9&visible=true&mode=edit#ignorado",
+            url = "https://ejemplo.test/notes/42?slug=a%2Fb+caf%C3%A9&visible=true&mode=edit#ignorado",
         )
 
-        assertEquals(KoreNavigationResult.Navigated(Note(42, "a/b café", true, Mode.Edit)), result)
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(
+                route = Note(
+                    id = 42,
+                    slug = "a/b café",
+                    visible = true,
+                    mode = Mode.Edit,
+                ),
+            ),
+            actual = result,
+        )
     }
 
     @Test
     fun givenOptionalFields_whenAbsentFromLink_thenAppliesDefaults() {
-        assertEquals(KoreNavigationResult.Navigated(Note(7, "a+b")), registry.resolveLink("/notes/7?slug=a%2Bb"))
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(
+                route = Note(
+                    id = 7,
+                    slug = "a+b",
+                ),
+            ),
+            actual = registry.resolveLink(url = "/notes/7?slug=a%2Bb"),
+        )
     }
 
     @Test
     fun givenRouteArguments_whenGeneratingUrl_thenRoundTripsEscapedPathAndQuery() {
-        val destination = destination(Search::class, Search.serializer(), "search", "search/{term}")
-        val registry = KoreDestinationRegistry(listOf(destination))
-        val route = Search("a/b+ñ", "café & té")
-        val observed = KoreObservedRoute("search", routeJson.encodeToJsonElement(Search.serializer(), route).jsonObject)
+        val destination =
+            destination(
+                route = Search::class,
+                serializer = Search.serializer(),
+                name = "search",
+                pattern = "search/{term}",
+            )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination))
+        val route = Search(
+            term = "a/b+ñ",
+            label = "café & té",
+        )
+        val observed =
+            KoreObservedRoute(
+                type = "search",
+                arguments = routeJson
+                    .encodeToJsonElement(
+                        serializer = Search.serializer(),
+                        value = route,
+                    ).jsonObject,
+            )
 
-        val url = registry.urlFor(observed)
-        assertEquals("/search/a%2Fb%2B%C3%B1?label=caf%C3%A9%20%26%20t%C3%A9", url)
-        assertEquals(KoreNavigationResult.Navigated(route), registry.resolveLink(checkNotNull(url)))
+        val url = registry.urlFor(route = observed)
+        assertEquals(
+            expected = "/search/a%2Fb%2B%C3%B1?label=caf%C3%A9%20%26%20t%C3%A9",
+            actual = url,
+        )
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(route = route),
+            actual = registry.resolveLink(url = checkNotNull(value = url)),
+        )
     }
 
     @Test
     fun givenLiteralOverlappingAField_whenGeneratingUrl_thenPublishesOnlyRoundTrips() {
         val registry = KoreDestinationRegistry(
-            listOf(
-                destination(Search::class, Search.serializer(), "note", "notes/{term}"),
-                destination(NewNote::class, NewNote.serializer(), "new", "notes/new"),
+            destinations = listOf(
+                destination(
+                    route = Search::class,
+                    serializer = Search.serializer(),
+                    name = "note",
+                    pattern = "notes/{term}",
+                ),
+                destination(
+                    route = NewNote::class,
+                    serializer = NewNote.serializer(),
+                    name = "new",
+                    pattern = "notes/new",
+                ),
             ),
         )
-        val new = KoreObservedRoute("new", routeJson.encodeToJsonElement(NewNote.serializer(), NewNote).jsonObject)
+        val new =
+            KoreObservedRoute(
+                type = "new",
+                arguments = routeJson
+                    .encodeToJsonElement(
+                        serializer = NewNote.serializer(),
+                        value = NewNote,
+                    ).jsonObject,
+            )
         val colliding = KoreObservedRoute(
-            "note",
-            routeJson.encodeToJsonElement(Search.serializer(), Search("new", "")).jsonObject,
+            type = "note",
+            arguments = routeJson
+                .encodeToJsonElement(
+                    serializer = Search.serializer(),
+                    value = Search(
+                        term = "new",
+                        label = "",
+                    ),
+                ).jsonObject,
         )
         val detail = KoreObservedRoute(
-            "note",
-            routeJson.encodeToJsonElement(Search.serializer(), Search("42", "")).jsonObject,
+            type = "note",
+            arguments = routeJson
+                .encodeToJsonElement(
+                    serializer = Search.serializer(),
+                    value = Search(
+                        term = "42",
+                        label = "",
+                    ),
+                ).jsonObject,
         )
 
-        assertEquals("/notes/new", registry.urlFor(new))
-        assertEquals(KoreNavigationResult.Navigated(NewNote), registry.resolveLink("/notes/new"))
-        assertNull(registry.urlFor(colliding))
-        assertEquals("/notes/42", registry.urlFor(detail))
-        assertEquals(KoreNavigationResult.Navigated(Search("42", "")), registry.resolveLink("/notes/42"))
+        assertEquals(
+            expected = "/notes/new",
+            actual = registry.urlFor(route = new),
+        )
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(route = NewNote),
+            actual = registry.resolveLink(url = "/notes/new"),
+        )
+        assertNull(actual = registry.urlFor(route = colliding))
+        assertEquals(
+            expected = "/notes/42",
+            actual = registry.urlFor(route = detail),
+        )
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(
+                route = Search(
+                    term = "42",
+                    label = "",
+                ),
+            ),
+            actual = registry.resolveLink(url = "/notes/42"),
+        )
     }
 
     @Test
     fun givenArgumentsThatChangeTypeDuringResolution_whenGeneratingUrl_thenReturnsNull() {
         val registry = KoreDestinationRegistry(
-            listOf(
-                destination(Search::class, Search.serializer(), "search", "search/{term}"),
+            destinations = listOf(
+                element = destination(
+                    route = Search::class,
+                    serializer = Search.serializer(),
+                    name = "search",
+                    pattern = "search/{term}",
+                ),
             ),
         )
-        val observed = KoreObservedRoute("search", JsonObject(mapOf("term" to JsonPrimitive(42))))
+        val observed = KoreObservedRoute(
+            type = "search",
+            arguments = JsonObject(
+                content = mapOf(
+                    pair =
+                        "term" to JsonPrimitive(value = 42),
+                ),
+            ),
+        )
 
-        assertNull(registry.urlFor(observed))
+        assertNull(actual = registry.urlFor(route = observed))
     }
 
     @Test
     fun givenEquivalentPatterns_whenBuildingRegistry_thenNamesBothPatterns() {
         val error = assertFailsWith<IllegalArgumentException> {
             KoreDestinationRegistry(
-                listOf(
-                    destination(Note::class, Note.serializer(), "note", "notes/{id}"),
-                    destination(Search::class, Search.serializer(), "search", "notes/{term}"),
+                destinations = listOf(
+                    destination(
+                        route = Note::class,
+                        serializer = Note.serializer(),
+                        name = "note",
+                        pattern = "notes/{id}",
+                    ),
+                    destination(
+                        route = Search::class,
+                        serializer = Search.serializer(),
+                        name = "search",
+                        pattern = "notes/{term}",
+                    ),
                 ),
             )
         }
-        assertEquals("Patrones deepLink duplicados: 'notes/{id}' (note), 'notes/{term}' (search)", error.message)
+        assertEquals(
+            expected = "Patrones deepLink duplicados: 'notes/{id}' (note), 'notes/{term}' (search)",
+            actual = error.message,
+        )
     }
 
     @Test
@@ -101,53 +217,93 @@ class KoreDeepLinkTest {
             "notes/1?slug=%FF",
             "notes/1?slug=a&id=2",
         )) {
-            val invalid = assertIs<KoreNavigationResult.InvalidArguments>(registry.resolveLink(url), url)
-            assertEquals("json", invalid.violations.single().rule)
+            val invalid =
+                assertIs<KoreNavigationResult.InvalidArguments>(
+                    value = registry.resolveLink(url = url),
+                    message = url,
+                )
+            assertEquals(
+                expected = "json",
+                actual = invalid.violations.single().rule,
+            )
         }
     }
 
     @Test
     fun givenUnregisteredPath_whenResolving_thenReturnsUnknownLink() {
-        assertEquals(KoreNavigationResult.UnknownLink, registry.resolveLink("/notes/1/more"))
+        assertEquals(
+            expected = KoreNavigationResult.UnknownLink,
+            actual = registry.resolveLink(url = "/notes/1/more"),
+        )
     }
 
     @Test
     fun givenTrackingParameters_whenResolving_thenIgnoresUnknownKeys() {
         assertEquals(
-            KoreNavigationResult.Navigated(Note(42, "conservar")),
-            registry.resolveLink("/notes/42?utm_source=correo&fbclid=%FF&slug=conservar"),
+            expected = KoreNavigationResult.Navigated(
+                route = Note(
+                    id = 42,
+                    slug = "conservar",
+                ),
+            ),
+            actual = registry.resolveLink(url = "/notes/42?utm_source=correo&fbclid=%FF&slug=conservar"),
         )
     }
 
     @Test
     fun givenObservedDefaults_whenGeneratingUrl_thenOmitsDefaultsAndKeepsRoundTrip() {
-        val route = Note(42)
-        val observed = KoreObservedRoute("note", routeJson.encodeToJsonElement(Note.serializer(), route).jsonObject)
+        val route = Note(id = 42)
+        val observed =
+            KoreObservedRoute(
+                type = "note",
+                arguments = routeJson
+                    .encodeToJsonElement(
+                        serializer = Note.serializer(),
+                        value = route,
+                    ).jsonObject,
+            )
 
-        assertEquals(setOf("id", "slug", "visible", "mode"), observed.arguments.keys)
-        assertEquals("/notes/42", registry.urlFor(observed))
         assertEquals(
-            KoreNavigationResult.Navigated(route),
-            registry.resolveLink(checkNotNull(registry.urlFor(observed))),
+            expected = setOf("id", "slug", "visible", "mode"),
+            actual = observed.arguments.keys,
+        )
+        assertEquals(
+            expected = "/notes/42",
+            actual = registry.urlFor(route = observed),
+        )
+        assertEquals(
+            expected = KoreNavigationResult.Navigated(route = route),
+            actual = registry.resolveLink(url = checkNotNull(value = registry.urlFor(route = observed))),
         )
     }
 
     @Test
     fun givenCustomScheme_whenResolving_thenKeepsTheHostAsFirstSegment() {
         for (url in listOf("notasapp://notes/42", "notasapp:///notes/42")) {
-            assertEquals(KoreNavigationResult.Navigated(Note(42)), registry.resolveLink(url))
+            assertEquals(
+                expected = KoreNavigationResult.Navigated(route = Note(id = 42)),
+                actual = registry.resolveLink(url = url),
+            )
         }
     }
 
     @Test
     fun givenEmptyOrDotSegment_whenMatchingPlaceholder_thenRejectsIt() {
         val registry = KoreDestinationRegistry(
-            listOf(
-                destination(Search::class, Search.serializer(), "note", "notes/{term}"),
+            destinations = listOf(
+                element = destination(
+                    route = Search::class,
+                    serializer = Search.serializer(),
+                    name = "note",
+                    pattern = "notes/{term}",
+                ),
             ),
         )
         for (segment in listOf("", ".", "..", "%2e", "%2E%2e")) {
-            assertEquals(KoreNavigationResult.UnknownLink, registry.resolveLink("/notes/$segment"))
+            assertEquals(
+                expected = KoreNavigationResult.UnknownLink,
+                actual = registry.resolveLink(url = "/notes/$segment"),
+            )
         }
     }
 
@@ -155,10 +311,19 @@ class KoreDeepLinkTest {
         useArrayPolymorphism = true
         encodeDefaults = true
     }
-    private val linkJson = Json(routeJson) { encodeDefaults = false }
+    private val linkJson = Json(from = routeJson) { encodeDefaults = false }
 
     private val registry =
-        KoreDestinationRegistry(listOf(destination(Note::class, Note.serializer(), "note", "notes/{id}")))
+        KoreDestinationRegistry(
+            destinations = listOf(
+                element = destination(
+                    route = Note::class,
+                    serializer = Note.serializer(),
+                    name = "note",
+                    pattern = "notes/{id}",
+                ),
+            ),
+        )
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> destination(
@@ -167,19 +332,38 @@ class KoreDeepLinkTest {
         name: String,
         pattern: String,
     ) = KoreDestination(
-        route,
-        name,
-        name,
-        Main,
-        DestinationKind.Screen,
-        "",
-        Unit::class,
-        decode = { KoreNavigationResult.Navigated(routeJson.decodeFromString(serializer, it)) },
+        route = route,
+        name = name,
+        serialName = name,
+        graph = Main,
+        kind = DestinationKind.Screen,
+        description = "",
+        viewModel = Unit::class,
+        decode = {
+            KoreNavigationResult.Navigated(
+                route = routeJson.decodeFromString(
+                    deserializer = serializer,
+                    string = it,
+                ),
+            )
+        },
         install = { _, _, _ -> },
-        encodeRoute = { routeJson.encodeToJsonElement(serializer, it as T).jsonObject },
+        encodeRoute = {
+            routeJson
+                .encodeToJsonElement(
+                    serializer = serializer,
+                    value = it as T,
+                ).jsonObject
+        },
         deepLink = pattern,
         routeDescriptor = serializer.descriptor,
-        encodeLinkArguments = { linkJson.encodeToJsonElement(serializer, it as T).jsonObject },
+        encodeLinkArguments = {
+            linkJson
+                .encodeToJsonElement(
+                    serializer = serializer,
+                    value = it as T,
+                ).jsonObject
+        },
     )
 
     @Serializable
@@ -194,7 +378,7 @@ class KoreDeepLinkTest {
     private enum class Mode {
         Read,
 
-        @SerialName("edit")
+        @SerialName(value = "edit")
         Edit,
     }
 

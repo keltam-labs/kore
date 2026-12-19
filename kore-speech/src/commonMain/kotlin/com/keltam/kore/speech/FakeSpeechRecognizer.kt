@@ -27,18 +27,18 @@ public class FakeSpeechRecognizer(
     public var stopCount: Int = 0
         private set
 
-    override fun listen(languageTag: String): Flow<SpeechEvent> = listen(languageTag) { true }
+    override fun listen(languageTag: String): Flow<SpeechEvent> = listen(languageTag = languageTag) { true }
 
     internal fun listen(
         languageTag: String,
         accepts: (SpeechEvent) -> Boolean,
     ): Flow<SpeechEvent> = flow {
-        requireLanguageTag(languageTag)
+        requireLanguageTag(languageTag = languageTag)
         events?.let {
-            it.trySend(SpeechEvent.Failure(SpeechError.Replaced))
+            it.trySend(element = SpeechEvent.Failure(error = SpeechError.Replaced))
             it.close()
         }
-        val channel = Channel<SpeechEvent>(Channel.UNLIMITED)
+        val channel = Channel<SpeechEvent>(capacity = Channel.UNLIMITED)
         events = channel
         languages += languageTag
         try {
@@ -46,7 +46,7 @@ public class FakeSpeechRecognizer(
                 if (!accepts(event)) {
                     continue
                 }
-                emit(event)
+                emit(value = event)
                 if (event is SpeechEvent.Final || event is SpeechEvent.Failure) {
                     break
                 }
@@ -67,13 +67,13 @@ public class FakeSpeechRecognizer(
 
     /** Encola un evento, con su audio si lo incluye, si hay una sesión activa. */
     public fun emit(event: SpeechEvent): Unit {
-        events?.trySend(event)
+        events?.trySend(element = event)
     }
 
     /** Captura el destino de un callback para invocarlo incluso después de cerrar o reemplazar la sesión. */
     public fun captureCallback(): (SpeechEvent) -> Unit {
-        val channel = checkNotNull(events)
-        return { event -> channel.trySend(event) }
+        val channel = checkNotNull(value = events)
+        return { event -> channel.trySend(element = event) }
     }
 
     /** Cierra la sesión activa sin un evento terminal. */

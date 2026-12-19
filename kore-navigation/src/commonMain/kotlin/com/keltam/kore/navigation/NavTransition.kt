@@ -69,7 +69,11 @@ internal val builtinTransitions = mapOf(
 )
 
 internal object NavigationDefaultTransition : NavTransition {
-    override fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() = fadeIn(tween(700))
+    override fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() = fadeIn(
+        animationSpec = tween(durationMillis = 700),
+    )
 
-    override fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() = fadeOut(tween(700))
+    override fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() = fadeOut(
+        animationSpec = tween(durationMillis = 700),
+    )
 }

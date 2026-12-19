@@ -22,4 +22,4 @@ public class NotesReader(
 )
 
 @Factory
-internal fun notesReader(reads: NotesReads): NotesReader = NotesReader(reads)
+internal fun notesReader(reads: NotesReads): NotesReader = NotesReader(reads = reads)

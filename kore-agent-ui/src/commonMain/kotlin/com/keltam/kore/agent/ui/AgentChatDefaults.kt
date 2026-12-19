@@ -72,7 +72,11 @@ public object AgentChatDefaults {
         style: AgentChatStyle = AgentChatStyle.system(),
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
-        BasicText(strings.title, Modifier.semantics { heading() }, style.title.copy(color = style.text))
+        BasicText(
+            text = strings.title,
+            modifier = Modifier.semantics { heading() },
+            style = style.title.copy(color = style.text),
+        )
     }
 
     /** Historial desplazable y estados del turno, con confirmación al final. */
@@ -81,13 +85,45 @@ public object AgentChatDefaults {
         state: AgentChatUiState,
         style: AgentChatStyle = AgentChatStyle.system(),
         strings: AgentChatStrings = AgentChatStrings(),
-        userMessage: @Composable (AgentChatItem.User) -> Unit = { UserMessage(it, style) },
-        assistantMessage: @Composable (AgentChatItem.Assistant) -> Unit = { AssistantMessage(it, style) },
-        toolCall: @Composable (AgentChatItem.Step) -> Unit = { ToolCall(it, style, strings) },
+        userMessage: @Composable (AgentChatItem.User) -> Unit = {
+            UserMessage(
+                item = it,
+                style = style,
+            )
+        },
+        assistantMessage: @Composable (
+            AgentChatItem.Assistant,
+        ) -> Unit = {
+            AssistantMessage(
+                item = it,
+                style = style,
+            )
+        },
+        toolCall: @Composable (AgentChatItem.Step) -> Unit = {
+            ToolCall(
+                item = it,
+                style = style,
+                strings = strings,
+            )
+        },
         approval: @Composable (AgentChatApproval) -> Unit,
-        empty: @Composable () -> Unit = { Empty(style, strings) },
+        empty: @Composable () -> Unit = {
+            Empty(
+                style = style,
+                strings = strings,
+            )
+        },
     ) {
-        History(state, style, strings, userMessage, assistantMessage, toolCall, empty, approval)
+        History(
+            state = state,
+            style = style,
+            strings = strings,
+            userMessage = userMessage,
+            assistantMessage = assistantMessage,
+            toolCall = toolCall,
+            empty = empty,
+            approval = approval,
+        )
     }
 
     @Composable
@@ -116,20 +152,25 @@ public object AgentChatDefaults {
                     (lastVisible != null && lastVisible.index >= layout.totalItemsCount - 2)
             }
         }
-        LaunchedEffect(state.items.size, state.thinking, state.error, approvalId) {
+        LaunchedEffect(
+            key1 = state.items.size,
+            key2 = state.thinking,
+            key3 = state.error,
+            key4 = approvalId,
+        ) {
             if (followTail && tail >= 0) {
-                list.scrollToItem(tail)
+                list.scrollToItem(index = tail)
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             state = list,
-            verticalArrangement = Arrangement.spacedBy(style.gap),
+            verticalArrangement = Arrangement.spacedBy(space = style.gap),
         ) {
             if (showEmpty) {
                 item(key = "empty") { empty() }
             }
-            items(state.items) { entry ->
+            items(items = state.items) { entry ->
                 when (entry) {
                     is AgentChatItem.User -> userMessage(entry)
                     is AgentChatItem.Assistant -> assistantMessage(entry)
@@ -138,12 +179,19 @@ public object AgentChatDefaults {
             }
             if (state.thinking) {
                 item(key = "waiting") {
-                    Waiting(style, strings)
+                    Waiting(
+                        style = style,
+                        strings = strings,
+                    )
                 }
             }
             state.error?.let { message ->
                 item(key = "error") {
-                    Error(message, style, strings)
+                    Error(
+                        message = message,
+                        style = style,
+                        strings = strings,
+                    )
                 }
             }
             if (approval != null) {
@@ -159,16 +207,16 @@ public object AgentChatDefaults {
         style: AgentChatStyle = AgentChatStyle.system(),
     ) {
         Box(
-            Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.CenterEnd,
         ) {
             BasicText(
-                item.text,
-                Modifier
-                    .clip(style.controlShape)
-                    .background(style.accent)
-                    .padding(style.gap),
-                style.body.copy(color = style.onAccent),
+                text = item.text,
+                modifier = Modifier
+                    .clip(shape = style.controlShape)
+                    .background(color = style.accent)
+                    .padding(all = style.gap),
+                style = style.body.copy(color = style.onAccent),
             )
         }
     }
@@ -183,7 +231,10 @@ public object AgentChatDefaults {
         item: AgentChatItem.Assistant,
         style: AgentChatStyle = AgentChatStyle.system(),
     ) {
-        AgentChatMarkdown(item.text, style)
+        AgentChatMarkdown(
+            source = item.text,
+            style = style,
+        )
     }
 
     /** Descripción de la herramienta y estado actual de su ejecución. */
@@ -202,20 +253,20 @@ public object AgentChatDefaults {
             KoreAgentToolStatus.Cancelled -> strings.cancelled
         }
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .clip(style.controlShape)
-                .background(style.container)
-                .padding(style.gap),
+                .clip(shape = style.controlShape)
+                .background(color = style.container)
+                .padding(all = style.gap),
         ) {
             BasicText(
-                item.description,
+                text = item.description,
                 style = style.body.copy(color = style.text),
             )
             BasicText(
-                status,
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style.body.copy(color = style.secondaryText),
+                text = status,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = style.body.copy(color = style.secondaryText),
             )
         }
     }
@@ -229,7 +280,7 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         BoxWithConstraints(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) {
@@ -238,70 +289,76 @@ public object AgentChatDefaults {
             val compact = available < 132.dp || icons
             val buttonStyle = if (compact) {
                 style.copy(
-                    controlSize = minOf(style.controlSize, 36.dp),
-                    gap = minOf(style.gap, 4.dp),
+                    controlSize = minOf(
+                        a = style.controlSize,
+                        b = 36.dp,
+                    ),
+                    gap = minOf(
+                        a = style.gap,
+                        b = 4.dp,
+                    ),
                 )
             } else {
                 style
             }
-            var viewport by remember { mutableStateOf(IntSize.Zero) }
-            var firstLineHeight by remember { mutableStateOf(0f) }
+            var viewport by remember { mutableStateOf(value = IntSize.Zero) }
+            var firstLineHeight by remember { mutableStateOf(value = 0f) }
             // El texto desplazable puede medirse aunque su ventana no deje ver una línea.
             val canApprove = approval.description.isNotBlank() && viewport.width > 0 &&
                 firstLineHeight > 0f && firstLineHeight <= viewport.height
             val description: @Composable (Modifier) -> Unit = { modifier ->
                 BasicText(
-                    approval.description,
-                    modifier
+                    text = approval.description,
+                    modifier = modifier
                         .onSizeChanged { viewport = it }
-                        .verticalScroll(rememberScrollState()),
-                    style.body.copy(color = style.text),
-                    onTextLayout = { firstLineHeight = if (it.lineCount > 0) it.getLineBottom(0) else 0f },
+                        .verticalScroll(state = rememberScrollState()),
+                    style = style.body.copy(color = style.text),
+                    onTextLayout = { firstLineHeight = if (it.lineCount > 0) it.getLineBottom(lineIndex = 0) else 0f },
                 )
             }
             val approve: @Composable (Modifier) -> Unit = { modifier ->
                 ChatButton(
-                    if (icons) "✓" else strings.approve,
-                    buttonStyle,
-                    modifier,
+                    label = if (icons) "✓" else strings.approve,
+                    style = buttonStyle,
+                    modifier = modifier,
                     description = if (icons) strings.approve else null,
                     enabled = canApprove,
-                ) { onIntent(AgentChatUiIntent.Approve(approval.id)) }
+                ) { onIntent(AgentChatUiIntent.Approve(id = approval.id)) }
             }
             val reject: @Composable (Modifier) -> Unit = { modifier ->
                 ChatButton(
-                    if (icons) "×" else strings.reject,
-                    buttonStyle,
-                    modifier,
+                    label = if (icons) "×" else strings.reject,
+                    style = buttonStyle,
+                    modifier = modifier,
                     description = if (icons) strings.reject else null,
-                ) { onIntent(AgentChatUiIntent.Reject(approval.id)) }
+                ) { onIntent(AgentChatUiIntent.Reject(id = approval.id)) }
             }
             if (icons) {
-                Column(Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     description(
                         Modifier
                             .weight(
-                                1f,
+                                weight = 1f,
                                 fill = false,
                             )
                             .fillMaxWidth(),
                     )
                     Row(
-                        Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = available / 2),
-                        horizontalArrangement = Arrangement.spacedBy(buttonStyle.gap),
+                        horizontalArrangement = Arrangement.spacedBy(space = buttonStyle.gap),
                     ) {
-                        approve(Modifier.weight(1f))
-                        reject(Modifier.weight(1f))
+                        approve(Modifier.weight(weight = 1f))
+                        reject(Modifier.weight(weight = 1f))
                     }
                 }
             } else if (compact) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    description(Modifier.weight(1f))
+                    description(Modifier.weight(weight = 1f))
                     Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(buttonStyle.gap),
+                        modifier = Modifier.horizontalScroll(state = rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(space = buttonStyle.gap),
                     ) {
                         approve(Modifier)
                         reject(Modifier)
@@ -309,20 +366,28 @@ public object AgentChatDefaults {
                 }
             } else {
                 Column(
-                    Modifier
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, style.accent, style.controlShape)
-                        .padding(style.gap),
-                    verticalArrangement = Arrangement.spacedBy(style.gap),
+                        .border(
+                            width = 1.dp,
+                            color = style.accent,
+                            shape = style.controlShape,
+                        )
+                        .padding(all = style.gap),
+                    verticalArrangement = Arrangement.spacedBy(space = style.gap),
                 ) {
-                    BasicText(strings.approval, Modifier.semantics { heading() }, style.title.copy(color = style.text))
+                    BasicText(
+                        text = strings.approval,
+                        modifier = Modifier.semantics { heading() },
+                        style = style.title.copy(color = style.text),
+                    )
                     description(
                         Modifier.weight(
-                            1f,
+                            weight = 1f,
                             fill = false,
                         ),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(style.gap)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(space = style.gap)) {
                         approve(Modifier)
                         reject(Modifier)
                     }
@@ -347,17 +412,26 @@ public object AgentChatDefaults {
             MutableInteractionSource()
         }
         val focused by interaction.collectIsFocusedAsState()
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val available = maxHeight
             val compact = maxWidth < 200.dp
             val short = available < 56.dp
             val voice = state.voice
             val showVoice = voice.availability?.isAvailable == true
-            val compactButtonWidth = minOf(40.dp, maxWidth / (if (showVoice) 5 else 3))
+            val compactButtonWidth = minOf(
+                a = 40.dp,
+                b = maxWidth / (if (showVoice) 5 else 3),
+            )
             val controls = if (available < style.controlSize || compact) {
                 style.copy(
-                    controlSize = minOf(style.controlSize, 36.dp),
-                    gap = minOf(style.gap, 4.dp),
+                    controlSize = minOf(
+                        a = style.controlSize,
+                        b = 36.dp,
+                    ),
+                    gap = minOf(
+                        a = style.gap,
+                        b = 4.dp,
+                    ),
                 )
             } else {
                 style
@@ -369,13 +443,14 @@ public object AgentChatDefaults {
                 voice.modeActive -> strings.voicePaused
                 else -> ""
             }
-            val failure = strings.voiceError(voice)
-            val notice = failure ?: listOf(status, voice.partial).filter { it.isNotBlank() }.joinToString(" · ")
+            val failure = strings.voiceError(voice = voice)
+            val notice =
+                failure ?: listOf(status, voice.partial).filter { it.isNotBlank() }.joinToString(separator = " · ")
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicTextField(
                         value = state.input,
-                        onValueChange = { onIntent(AgentChatUiIntent.UpdateInput(it)) },
+                        onValueChange = { onIntent(AgentChatUiIntent.UpdateInput(text = it)) },
                         enabled = !state.running,
                         maxLines = if (short) 1 else 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -386,9 +461,9 @@ public object AgentChatDefaults {
                         }),
                         interactionSource = interaction,
                         textStyle = style.body.copy(color = style.text),
-                        cursorBrush = SolidColor(style.accent),
+                        cursorBrush = SolidColor(value = style.accent),
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(weight = 1f)
                             .semantics { contentDescription = strings.input }
                             .onPreviewKeyEvent { event ->
                                 val sendKey = (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
@@ -403,25 +478,32 @@ public object AgentChatDefaults {
                             },
                         decorationBox = { editor ->
                             Box(
-                                Modifier
+                                modifier = Modifier
                                     .heightIn(min = controls.controlSize)
-                                    .clip(style.controlShape)
-                                    .background(style.container)
+                                    .clip(shape = style.controlShape)
+                                    .background(color = style.container)
                                     .border(
-                                        if (focused) 2.dp else 0.dp,
-                                        if (focused) style.accent else style.container,
-                                        style.controlShape,
+                                        width = if (focused) 2.dp else 0.dp,
+                                        color = if (focused) style.accent else style.container,
+                                        shape = style.controlShape,
                                     )
                                     .padding(
                                         horizontal = style.gap,
-                                        vertical = if (short) minOf(4.dp, style.gap) else style.gap,
+                                        vertical = if (short) {
+                                            minOf(
+                                                a = 4.dp,
+                                                b = style.gap,
+                                            )
+                                        } else {
+                                            style.gap
+                                        },
                                     ),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (state.input.isEmpty()) {
-                                    Box(Modifier.clearAndSetSemantics {}) {
+                                    Box(modifier = Modifier.clearAndSetSemantics {}) {
                                         BasicText(
-                                            strings.input,
+                                            text = strings.input,
                                             style = style.body.copy(color = style.secondaryText),
                                         )
                                     }
@@ -431,11 +513,13 @@ public object AgentChatDefaults {
                         },
                     )
                     if (showVoice) {
-                        val voiceButton = Modifier.width(if (compact) compactButtonWidth else controls.controlSize)
+                        val voiceButton = Modifier.width(
+                            width = if (compact) compactButtonWidth else controls.controlSize,
+                        )
                         ChatButton(
-                            if (voice.dictating) "■" else "🎙",
-                            controls,
-                            voiceButton,
+                            label = if (voice.dictating) "■" else "🎙",
+                            style = controls,
+                            modifier = voiceButton,
                             description = if (voice.dictating) strings.stopDictation else strings.startDictation,
                             enabled = !state.running,
                         ) {
@@ -447,9 +531,9 @@ public object AgentChatDefaults {
                             onIntent(intent)
                         }
                         ChatButton(
-                            if (voice.modeActive) "■" else "◉",
-                            controls,
-                            voiceButton,
+                            label = if (voice.modeActive) "■" else "◉",
+                            style = controls,
+                            modifier = voiceButton,
                             description = if (voice.modeActive) strings.disableVoiceMode else strings.enableVoiceMode,
                             enabled = !state.running || voice.modeActive,
                         ) {
@@ -463,23 +547,23 @@ public object AgentChatDefaults {
                     }
                     val label = if (state.running) strings.cancel else strings.send
                     ChatButton(
-                        if (compact) (if (state.running) "×" else "↑") else label,
-                        controls,
-                        modifier = if (compact) Modifier.width(compactButtonWidth) else Modifier,
+                        label = if (compact) (if (state.running) "×" else "↑") else label,
+                        style = controls,
+                        modifier = if (compact) Modifier.width(width = compactButtonWidth) else Modifier,
                         description = if (compact) label else null,
                         enabled = state.running || canSend,
                     ) { onIntent(if (state.running) AgentChatUiIntent.Cancel else AgentChatUiIntent.Send) }
                 }
                 if (!short && notice.isNotEmpty()) {
                     BasicText(
-                        notice,
-                        Modifier.semantics {
+                        text = notice,
+                        modifier = Modifier.semantics {
                             if (failure != null) {
-                                error(failure)
+                                error(description = failure)
                             }
                             liveRegion = LiveRegionMode.Polite
                         },
-                        style.body.copy(color = if (failure == null) style.secondaryText else style.error),
+                        style = style.body.copy(color = if (failure == null) style.secondaryText else style.error),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -495,7 +579,7 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         BasicText(
-            strings.empty,
+            text = strings.empty,
             style = style.body.copy(color = style.secondaryText),
         )
     }
@@ -507,9 +591,9 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         BasicText(
-            strings.waiting,
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style.body.copy(color = style.secondaryText),
+            text = strings.waiting,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = style.body.copy(color = style.secondaryText),
         )
     }
 
@@ -521,12 +605,12 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         BasicText(
-            "${strings.error} · $message",
-            Modifier.semantics {
-                error(message)
+            text = "${strings.error} · $message",
+            modifier = Modifier.semantics {
+                error(description = message)
                 liveRegion = LiveRegionMode.Polite
             },
-            style.body.copy(color = style.error),
+            style = style.body.copy(color = style.error),
         )
     }
 }
@@ -560,12 +644,16 @@ internal fun ChatButton(
     val focused by interaction.collectIsFocusedAsState()
     val background = if (enabled) style.accent else style.container
     Box(
-        modifier
+        modifier = modifier
             .widthIn(min = style.controlSize)
             .heightIn(min = style.controlSize)
-            .clip(style.controlShape)
-            .background(background)
-            .border(if (focused) 2.dp else 0.dp, if (focused) style.onAccent else background, style.controlShape)
+            .clip(shape = style.controlShape)
+            .background(color = background)
+            .border(
+                width = if (focused) 2.dp else 0.dp,
+                color = if (focused) style.onAccent else background,
+                shape = style.controlShape,
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -574,7 +662,7 @@ internal fun ChatButton(
                 onClick = onClick,
             )
             .then(
-                if (description ==
+                other = if (description ==
                     null
                 ) {
                     Modifier
@@ -586,7 +674,7 @@ internal fun ChatButton(
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
-            label,
+            text = label,
             style = style.body.copy(color = if (enabled) style.onAccent else style.secondaryText),
         )
     }

@@ -44,23 +44,32 @@ class ViewModelScopeTest {
     fun givenViewModelInStore_whenStoreCleared_thenHelperLaunchedInAndroidxViewModelScopeIsCancelled() = runKoreTest {
         val store = ViewModelStore()
         val factory = viewModelFactory { initializer { ProbeViewModel() } }
-        val viewModel = ViewModelProvider.create(store, factory)[ProbeViewModel::class]
+        val viewModel = ViewModelProvider.create(
+            store = store,
+            factory = factory,
+        )[ProbeViewModel::class]
         // androidx envuelve el scope que recibe en el suyo, con el mismo contexto: el mismo Job y el mismo dispatcher.
-        assertSame(viewModel.koreScope.coroutineContext, viewModel.viewModelScope.coroutineContext)
+        assertSame(
+            expected = viewModel.koreScope.coroutineContext,
+            actual = viewModel.viewModelScope.coroutineContext,
+        )
         val job = viewModel.viewModelScope.launch { awaitCancellation() }
         val singleJob = viewModel.singleJobHandler()
         val debounced = mutableListOf<String>()
 
         // El debounce corre con el reloj del test: el scope de androidx es el de Kore, en el dispatcher de runKoreTest.
         singleJob(debounce = 500.milliseconds) { debounced += "antes" }
-        advanceTimeBy(501)
+        advanceTimeBy(delayTimeMillis = 501)
         singleJob(debounce = 500.milliseconds) { debounced += "después" }
         store.clear()
-        advanceTimeBy(501)
+        advanceTimeBy(delayTimeMillis = 501)
 
-        assertFalse(job.isActive)
-        assertFalse(viewModel.koreScope.isActive)
-        assertEquals(listOf("antes"), debounced)
+        assertFalse(actual = job.isActive)
+        assertFalse(actual = viewModel.koreScope.isActive)
+        assertEquals(
+            expected = listOf(element = "antes"),
+            actual = debounced,
+        )
     }
 
     @Test
@@ -69,10 +78,10 @@ class ViewModelScopeTest {
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = ProbeViewModel()
 
-        viewModel.viewModelScope.launch { error("falló") }
+        viewModel.viewModelScope.launch { error(message = "falló") }
 
         awaitCondition { recorded.isNotEmpty() }
-        assertIs<IllegalStateException>(recorded.single())
+        assertIs<IllegalStateException>(value = recorded.single())
     }
 
     @Test
@@ -82,19 +91,25 @@ class ViewModelScopeTest {
         val viewModel = ProbeViewModel().also { vm ->
             vm.bindKoreIntents { intent ->
                 when (intent) {
-                    ProbeIntent.Fail -> error("falló")
+                    ProbeIntent.Fail -> error(message = "falló")
                     ProbeIntent.Count -> vm.count()
                     ProbeIntent.Wait -> Unit
                 }
             }
         }
 
-        viewModel.execUiIntent(ProbeIntent.Fail)
-        viewModel.execUiIntent(ProbeIntent.Count)
+        viewModel.execUiIntent(intent = ProbeIntent.Fail)
+        viewModel.execUiIntent(intent = ProbeIntent.Count)
 
-        awaitIdle(viewModel)
-        assertEquals(1, recorded.size)
-        assertEquals(1, viewModel.uiState.value)
+        awaitIdle(owner = viewModel)
+        assertEquals(
+            expected = 1,
+            actual = recorded.size,
+        )
+        assertEquals(
+            expected = 1,
+            actual = viewModel.uiState.value,
+        )
     }
 
     @Test
@@ -102,14 +117,17 @@ class ViewModelScopeTest {
         runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
-            val viewModel = probeViewModel { withTimeout(10) { awaitCancellation() } }
+            val viewModel = probeViewModel { withTimeout(timeMillis = 10) { awaitCancellation() } }
 
-            viewModel.execUiIntent(ProbeIntent.Wait)
-            viewModel.execUiIntent(ProbeIntent.Count)
+            viewModel.execUiIntent(intent = ProbeIntent.Wait)
+            viewModel.execUiIntent(intent = ProbeIntent.Count)
 
-            awaitIdle(viewModel)
-            assertIs<TimeoutCancellationException>(recorded.single())
-            assertEquals(1, viewModel.uiState.value)
+            awaitIdle(owner = viewModel)
+            assertIs<TimeoutCancellationException>(value = recorded.single())
+            assertEquals(
+                expected = 1,
+                actual = viewModel.uiState.value,
+            )
         }
 
     @Test
@@ -119,10 +137,13 @@ class ViewModelScopeTest {
         val cancelled = CompletableDeferred<Unit>().apply { cancel() }
         val viewModel = probeViewModel { cancelled.await() }
 
-        viewModel.execUiIntent(ProbeIntent.Wait)
+        viewModel.execUiIntent(intent = ProbeIntent.Wait)
 
-        awaitIdle(viewModel)
-        assertEquals(1, recorded.size)
+        awaitIdle(owner = viewModel)
+        assertEquals(
+            expected = 1,
+            actual = recorded.size,
+        )
     }
 
     @Test
@@ -130,19 +151,22 @@ class ViewModelScopeTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = probeViewModel { awaitCancellation() }
-        viewModel.execUiIntent(ProbeIntent.Wait)
+        viewModel.execUiIntent(intent = ProbeIntent.Wait)
 
         viewModel.viewModelScope.cancel()
 
-        awaitIdle(viewModel)
-        assertTrue(recorded.isEmpty(), "Registrado: $recorded")
+        awaitIdle(owner = viewModel)
+        assertTrue(
+            actual = recorded.isEmpty(),
+            message = "Registrado: $recorded",
+        )
     }
 
     /** Un [ProbeViewModel] cuyo intent `Wait` corre [wait] y cuyo intent `Count` suma uno. */
     private fun probeViewModel(wait: suspend () -> Unit) = ProbeViewModel().also { vm ->
         vm.bindKoreIntents { intent ->
             when (intent) {
-                ProbeIntent.Fail -> error("falló")
+                ProbeIntent.Fail -> error(message = "falló")
                 ProbeIntent.Count -> vm.count()
                 ProbeIntent.Wait -> wait()
             }
@@ -164,9 +188,12 @@ class ViewModelScopeTest {
     private sealed interface ProbeEffect : UiEffect
 
     private class ProbeViewModel :
-        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), {
-            ProbeState()
-        }) {
+        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = {
+                ProbeState()
+            },
+        ) {
         /** El scope propio de [KoreViewModel], el que ven las acciones dentro de la clase. */
         val koreScope: CoroutineScope get() = viewModelScope
 

@@ -55,18 +55,21 @@ public interface AppSignal {
          * Un flow por clave. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico: se envía
          * y se escucha desde cualquier hilo. Sin `replay`, un flow sin oyentes no retiene ninguna señal.
          */
-        private val flows = MutableStateFlow<Map<String, MutableSharedFlow<Any>>>(emptyMap())
+        private val flows = MutableStateFlow<Map<String, MutableSharedFlow<Any>>>(value = emptyMap())
 
         override fun send(
             key: String,
             data: Any,
         ) {
             // Sin flow no hay oyentes: no se crea uno solo para descartar la señal.
-            flows.value[key]?.tryEmit(data)
+            flows.value[key]?.tryEmit(value = data)
         }
 
         override fun send(key: String) {
-            send(key, Unit)
+            send(
+                key = key,
+                data = Unit,
+            )
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -74,7 +77,7 @@ public interface AppSignal {
             key: String,
             listener: suspend (T) -> Unit,
         ) {
-            flow(key).collect { data ->
+            flow(key = key).collect { data ->
                 try {
                     listener(data as T)
                 } catch (cancellation: CancellationException) {
@@ -83,9 +86,9 @@ public interface AppSignal {
                     if (!currentCoroutineContext().isActive) {
                         throw cancellation
                     }
-                    UncaughtIntentErrors.report(cancellation)
+                    UncaughtIntentErrors.report(error = cancellation)
                 } catch (error: Throwable) {
-                    UncaughtIntentErrors.report(error)
+                    UncaughtIntentErrors.report(error = error)
                 }
             }
         }
@@ -105,7 +108,7 @@ public interface AppSignal {
             val registered = flows.updateAndGet { current ->
                 if (key in current) current else current + (key to flow)
             }
-            return registered.getValue(key)
+            return registered.getValue(key = key)
         }
     }
 }
@@ -123,7 +126,10 @@ public fun <T> ViewModel.onSignal(
     listener: suspend (T) -> Unit,
 ) {
     viewModelScope.launch {
-        AppSignal.receive(key, listener)
+        AppSignal.receive(
+            key = key,
+            listener = listener,
+        )
     }
 }
 

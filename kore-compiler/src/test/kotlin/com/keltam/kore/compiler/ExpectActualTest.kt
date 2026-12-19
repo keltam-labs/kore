@@ -10,10 +10,27 @@ class ExpectActualTest {
         val expect = "expect fun create()"
         val actual = "actual fun create()"
         val overload = "fun create(name: String)"
-        val expectsOf: (String) -> Sequence<String> = { if (it == actual) sequenceOf(expect) else emptySequence() }
+        val expectsOf: (String) -> Sequence<String> = {
+            if (it ==
+                actual
+            ) {
+                sequenceOf(element = expect)
+            } else {
+                emptySequence()
+            }
+        }
 
-        assertEquals(listOf(actual), listOf(expect, actual).withoutPairedExpects(expectsOf))
-        assertEquals(listOf(expect), listOf(expect).withoutPairedExpects(expectsOf))
-        assertEquals(listOf(actual, overload), listOf(expect, actual, overload).withoutPairedExpects(expectsOf))
+        assertEquals(
+            expected = listOf(element = actual),
+            actual = listOf(expect, actual).withoutPairedExpects(expectsOf = expectsOf),
+        )
+        assertEquals(
+            expected = listOf(element = expect),
+            actual = listOf(element = expect).withoutPairedExpects(expectsOf = expectsOf),
+        )
+        assertEquals(
+            expected = listOf(actual, overload),
+            actual = listOf(expect, actual, overload).withoutPairedExpects(expectsOf = expectsOf),
+        )
     }
 }

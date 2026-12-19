@@ -27,7 +27,10 @@ class KoreViewModelSubstateTest {
 
         viewModel.open(message = "Hola")
 
-        assertEquals(Dialog(message = "Hola"), viewModel.getUiSubstate(Dialog::class))
+        assertEquals(
+            expected = Dialog(message = "Hola"),
+            actual = viewModel.getUiSubstate(kClass = Dialog::class),
+        )
     }
 
     @Test
@@ -37,7 +40,10 @@ class KoreViewModelSubstateTest {
 
         viewModel.open(message = "Segundo")
 
-        assertEquals(Dialog(message = "Primero"), viewModel.getUiSubstate(Dialog::class))
+        assertEquals(
+            expected = Dialog(message = "Primero"),
+            actual = viewModel.getUiSubstate(kClass = Dialog::class),
+        )
     }
 
     @Test
@@ -45,13 +51,16 @@ class KoreViewModelSubstateTest {
         val viewModel = SheetViewModel()
         viewModel.show(message = "Catálogo")
         val seen = mutableListOf<Dialog?>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.observeUiSubstate(Dialog::class).collect { value -> seen += value }
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
+            viewModel.observeUiSubstate(kClass = Dialog::class).collect { value -> seen += value }
         }
 
         viewModel.show(message = "Configuración")
 
-        assertEquals<List<Dialog?>>(listOf(Dialog(message = "Catálogo"), Dialog(message = "Configuración")), seen)
+        assertEquals<List<Dialog?>>(
+            expected = listOf(Dialog(message = "Catálogo"), Dialog(message = "Configuración")),
+            actual = seen,
+        )
     }
 
     @Test
@@ -60,7 +69,10 @@ class KoreViewModelSubstateTest {
 
         viewModel.show(message = "Hola")
 
-        assertEquals(Dialog(message = "Hola"), viewModel.getUiSubstate(Dialog::class))
+        assertEquals(
+            expected = Dialog(message = "Hola"),
+            actual = viewModel.getUiSubstate(kClass = Dialog::class),
+        )
     }
 
     @Test
@@ -71,8 +83,11 @@ class KoreViewModelSubstateTest {
 
         viewModel.close()
 
-        assertNull(viewModel.getUiSubstate(Dialog::class))
-        assertEquals(Panel, viewModel.getUiSubstate(Panel::class))
+        assertNull(actual = viewModel.getUiSubstate(kClass = Dialog::class))
+        assertEquals(
+            expected = Panel,
+            actual = viewModel.getUiSubstate(kClass = Panel::class),
+        )
     }
 
     @Test
@@ -83,9 +98,12 @@ class KoreViewModelSubstateTest {
             duration = 3.seconds,
         )
 
-        advanceTimeBy(2_000)
+        advanceTimeBy(delayTimeMillis = 2_000)
 
-        assertEquals(Dialog(message = "Guardado"), viewModel.getUiSubstate(Dialog::class))
+        assertEquals(
+            expected = Dialog(message = "Guardado"),
+            actual = viewModel.getUiSubstate(kClass = Dialog::class),
+        )
     }
 
     @Test
@@ -96,64 +114,76 @@ class KoreViewModelSubstateTest {
             duration = 3.seconds,
         )
 
-        advanceTimeBy(3_001)
+        advanceTimeBy(delayTimeMillis = 3_001)
 
-        assertFalse(viewModel.isUiSubstateEnabled(Dialog::class))
+        assertFalse(actual = viewModel.isUiSubstateEnabled(kClass = Dialog::class))
     }
 
     @Test
     fun givenValueDeclaredWithSealedSupertype_whenEnabledInside_thenReadableByItsClass() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.openSheet(Sheet.Confirm)
+        viewModel.openSheet(sheet = Sheet.Confirm)
 
-        assertEquals(Sheet.Confirm, viewModel.getUiSubstate(Sheet.Confirm::class))
-        assertNull(viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet.Confirm,
+            actual = viewModel.getUiSubstate(kClass = Sheet.Confirm::class),
+        )
+        assertNull(actual = viewModel.getUiSubstate(kClass = Sheet::class))
     }
 
     @Test
     fun givenValueDeclaredWithSealedSupertype_whenEnabledOrReplacedInside_thenReadableByItsClass() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.showSheet(Sheet.Progress(percent = 10))
+        viewModel.showSheet(sheet = Sheet.Progress(percent = 10))
 
-        viewModel.showSheet(Sheet.Progress(percent = 60))
+        viewModel.showSheet(sheet = Sheet.Progress(percent = 60))
 
-        assertEquals(Sheet.Progress(percent = 60), viewModel.getUiSubstate(Sheet.Progress::class))
-        assertNull(viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet.Progress(percent = 60),
+            actual = viewModel.getUiSubstate(kClass = Sheet.Progress::class),
+        )
+        assertNull(actual = viewModel.getUiSubstate(kClass = Sheet::class))
     }
 
     @Test
     fun givenValuesOfTwoSubtypesDeclaredWithSupertype_whenEnabledInside_thenEachInItsOwnSlot() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.openSheet(Sheet.Confirm)
-        viewModel.openSheet(Sheet.Progress(percent = 30))
+        viewModel.openSheet(sheet = Sheet.Confirm)
+        viewModel.openSheet(sheet = Sheet.Progress(percent = 30))
 
-        assertEquals(Sheet.Confirm, viewModel.getUiSubstate(Sheet.Confirm::class))
-        assertEquals(Sheet.Progress(percent = 30), viewModel.getUiSubstate(Sheet.Progress::class))
+        assertEquals(
+            expected = Sheet.Confirm,
+            actual = viewModel.getUiSubstate(kClass = Sheet.Confirm::class),
+        )
+        assertEquals(
+            expected = Sheet.Progress(percent = 30),
+            actual = viewModel.getUiSubstate(kClass = Sheet.Progress::class),
+        )
     }
 
     @Test
     fun givenValueDeclaredWithSealedSupertypeAndTime_whenTimePasses_thenItsClassDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.openSheet(
-            Sheet.Confirm,
+            sheet = Sheet.Confirm,
             duration = 3.seconds,
         )
 
-        advanceTimeBy(3_001)
+        advanceTimeBy(delayTimeMillis = 3_001)
 
-        assertFalse(viewModel.isUiSubstateEnabled(Sheet.Confirm::class))
+        assertFalse(actual = viewModel.isUiSubstateEnabled(kClass = Sheet.Confirm::class))
     }
 
     @Test
     fun givenValueDeclaredWithSealedSupertypeEnabled_whenItsClassDisabledInside_thenDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.openSheet(Sheet.Confirm)
+        viewModel.openSheet(sheet = Sheet.Confirm)
 
         viewModel.closeConfirm()
 
-        assertFalse(viewModel.isUiSubstateEnabled(Sheet.Confirm::class))
+        assertFalse(actual = viewModel.isUiSubstateEnabled(kClass = Sheet.Confirm::class))
     }
 
     private data class Dialog(
@@ -177,13 +207,16 @@ class KoreViewModelSubstateTest {
     private sealed interface SheetEffect : UiEffect
 
     private class SheetViewModel :
-        KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), { SheetState }) {
+        KoreViewModel<SheetState, SheetIntent, SheetEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { SheetState },
+        ) {
         fun open(
             message: String,
             duration: Duration? = null,
-        ) = Dialog(message).enable(duration)
+        ) = Dialog(message = message).enable(duration = duration)
 
-        fun show(message: String) = Dialog(message).enableOrReplace()
+        fun show(message: String) = Dialog(message = message).enableOrReplace()
 
         fun close() = disableUiSubstate<Dialog>()
 
@@ -192,7 +225,7 @@ class KoreViewModelSubstateTest {
         fun openSheet(
             sheet: Sheet,
             duration: Duration? = null,
-        ) = sheet.enable(duration)
+        ) = sheet.enable(duration = duration)
 
         fun showSheet(sheet: Sheet) = sheet.enableOrReplace()
 

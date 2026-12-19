@@ -34,7 +34,10 @@ internal sealed interface HomeUiEffect : UiEffect
 @KoreModel
 internal class HomeViewModel(
     savedStateHandle: SavedStateHandle,
-) : KoreViewModel<HomeUiState, HomeUiIntent, HomeUiEffect>(savedStateHandle, { HomeUiState() }) {
+) : KoreViewModel<HomeUiState, HomeUiIntent, HomeUiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { HomeUiState() },
+) {
     @Action(HomeUiIntent.Visit::class)
     fun visit() {
         setUiState { copy(visits = visits + 1) }

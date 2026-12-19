@@ -8,7 +8,7 @@ internal data class DesignToken(
     val kind: DesignTokenKind,
 )
 
-internal fun lexDesignSource(source: String): List<DesignToken> = DesignLexer(source).lex()
+internal fun lexDesignSource(source: String): List<DesignToken> = DesignLexer(source = source).lex()
 
 private class DesignLexer(
     private val source: String,
@@ -28,24 +28,29 @@ private class DesignLexer(
             val char = peek()
             when {
                 char == '}' && template && braces == 0 -> {
-                    emit("}", DesignTokenKind.Punctuation)
+                    emit(
+                        text = "}",
+                        kind = DesignTokenKind.Punctuation,
+                    )
                     advance()
                     return
                 }
                 char.isWhitespace() -> advance()
-                at("//") -> while (offset < source.length && peek() !in "\r\n") advance()
-                at("/*") -> blockComment()
+                at(text = "//") -> while (offset < source.length && peek() !in "\r\n") advance()
+                at(text = "/*") -> blockComment()
                 char == '"' -> string()
                 char == '\'' -> character()
                 char == '`' -> {
                     advance()
-                    scan(DesignTokenKind.Name) { it != '`' && it !in "\r\n" }
+                    scan(kind = DesignTokenKind.Name) { it != '`' && it !in "\r\n" }
                     if (peek() == '`') {
                         advance()
                     }
                 }
-                char.isLetter() || char == '_' -> scan(DesignTokenKind.Name) { it.isLetterOrDigit() || it == '_' }
-                char.isDigit() || (char == '.' && peek(1).isDigit()) -> number()
+                char.isLetter() || char == '_' -> scan(
+                    kind = DesignTokenKind.Name,
+                ) { it.isLetterOrDigit() || it == '_' }
+                char.isDigit() || (char == '.' && peek(ahead = 1).isDigit()) -> number()
                 else -> {
                     if (char == '{') {
                         braces++
@@ -53,26 +58,29 @@ private class DesignLexer(
                     if (char == '}') {
                         braces--
                     }
-                    val operator = operators.firstOrNull(::at) ?: char.toString()
-                    emit(operator, DesignTokenKind.Punctuation)
-                    advance(operator.length)
+                    val operator = operators.firstOrNull(predicate = ::at) ?: char.toString()
+                    emit(
+                        text = operator,
+                        kind = DesignTokenKind.Punctuation,
+                    )
+                    advance(count = operator.length)
                 }
             }
         }
     }
 
     private fun blockComment() {
-        advance(2)
+        advance(count = 2)
         var depth = 1
         while (offset < source.length && depth > 0) {
             when {
-                at("/*") -> {
+                at(text = "/*") -> {
                     depth++
-                    advance(2)
+                    advance(count = 2)
                 }
-                at("*/") -> {
+                at(text = "*/") -> {
                     depth--
-                    advance(2)
+                    advance(count = 2)
                 }
                 else -> advance()
             }
@@ -80,30 +88,39 @@ private class DesignLexer(
     }
 
     private fun string() {
-        val delimiter = if (at("\"\"\"")) "\"\"\"" else "\""
-        emit(delimiter, DesignTokenKind.Literal)
-        advance(delimiter.length)
-        while (offset < source.length && !at(delimiter)) {
+        val delimiter = if (at(text = "\"\"\"")) "\"\"\"" else "\""
+        emit(
+            text = delimiter,
+            kind = DesignTokenKind.Literal,
+        )
+        advance(count = delimiter.length)
+        while (offset < source.length && !at(text = delimiter)) {
             when {
-                delimiter.length == 1 && peek() == '\\' -> advance(2)
-                at("\${") -> {
-                    emit("{", DesignTokenKind.Punctuation)
-                    advance(2)
+                delimiter.length == 1 && peek() == '\\' -> advance(count = 2)
+                at(text = "\${") -> {
+                    emit(
+                        text = "{",
+                        kind = DesignTokenKind.Punctuation,
+                    )
+                    advance(count = 2)
                     code(template = true)
                 }
                 else -> advance()
             }
         }
-        if (at(delimiter)) {
-            advance(delimiter.length)
+        if (at(text = delimiter)) {
+            advance(count = delimiter.length)
         }
     }
 
     private fun character() {
-        emit("'", DesignTokenKind.Literal)
+        emit(
+            text = "'",
+            kind = DesignTokenKind.Literal,
+        )
         advance()
         while (offset < source.length && peek() !in "'\r\n") {
-            advance(if (peek() == '\\') 2 else 1)
+            advance(count = if (peek() == '\\') 2 else 1)
         }
         if (peek() == '\'') {
             advance()
@@ -113,24 +130,30 @@ private class DesignLexer(
     private fun number() {
         val start = offset
         val radix = when {
-            at("0x", true) -> 16
-            at("0b", true) -> 2
+            at(
+                text = "0x",
+                ignoreCase = true,
+            ) -> 16
+            at(
+                text = "0b",
+                ignoreCase = true,
+            ) -> 2
             else -> 10
         }
         if (radix != 10) {
-            advance(2)
+            advance(count = 2)
         }
-        digits(radix)
-        if (radix == 10 && peek() == '.' && peek(1).isDigit()) {
+        digits(radix = radix)
+        if (radix == 10 && peek() == '.' && peek(ahead = 1).isDigit()) {
             advance()
-            digits(radix)
+            digits(radix = radix)
         }
         if (radix == 10 && peek() in "eE") {
             advance()
             if (peek() in "+-") {
                 advance()
             }
-            digits(radix)
+            digits(radix = radix)
         }
         if (peek() in "uU") {
             advance()
@@ -138,11 +161,17 @@ private class DesignLexer(
         if (peek() in "lL" || (radix == 10 && peek() in "fF")) {
             advance()
         }
-        emit(source.substring(start, offset), DesignTokenKind.Number)
+        emit(
+            text = source.substring(
+                startIndex = start,
+                endIndex = offset,
+            ),
+            kind = DesignTokenKind.Number,
+        )
     }
 
     private fun digits(radix: Int) {
-        while (peek().digitToIntOrNull(radix) != null || peek() == '_') advance()
+        while (peek().digitToIntOrNull(radix = radix) != null || peek() == '_') advance()
     }
 
     private fun scan(
@@ -151,19 +180,34 @@ private class DesignLexer(
     ) {
         val start = offset
         while (offset < source.length && accepts(peek())) advance()
-        emit(source.substring(start, offset), kind)
+        emit(
+            text = source.substring(
+                startIndex = start,
+                endIndex = offset,
+            ),
+            kind = kind,
+        )
     }
 
     private fun at(
         text: String,
         ignoreCase: Boolean = false,
-    ) = source.startsWith(text, offset, ignoreCase)
+    ) = source.startsWith(
+        prefix = text,
+        startIndex = offset,
+        ignoreCase = ignoreCase,
+    )
 
-    private fun peek(ahead: Int = 0) = source.getOrElse(offset + ahead) { '\u0000' }
+    private fun peek(ahead: Int = 0) = source.getOrElse(index = offset + ahead) { '\u0000' }
 
     private fun advance(count: Int = 1) {
-        repeat(minOf(count, source.length - offset)) {
-            if (peek() == '\n' || (peek() == '\r' && peek(1) != '\n')) {
+        repeat(
+            times = minOf(
+                a = count,
+                b = source.length - offset,
+            ),
+        ) {
+            if (peek() == '\n' || (peek() == '\r' && peek(ahead = 1) != '\n')) {
                 line++
             }
             offset++
@@ -174,7 +218,11 @@ private class DesignLexer(
         text: String,
         kind: DesignTokenKind,
     ) {
-        tokens += DesignToken(text, line, kind)
+        tokens += DesignToken(
+            text = text,
+            line = line,
+            kind = kind,
+        )
     }
 }
 

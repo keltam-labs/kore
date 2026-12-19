@@ -36,9 +36,9 @@ public class AgentChatOwner internal constructor(
 ) : ViewModelStoreOwner,
     SavedStateRegistryOwner,
     HasDefaultViewModelProviderFactory {
-        override val lifecycle: LifecycleRegistry = LifecycleRegistry(this)
+        override val lifecycle: LifecycleRegistry = LifecycleRegistry(provider = this)
 
-        private val controller = SavedStateRegistryController.create(this)
+        private val controller = SavedStateRegistryController.create(owner = this)
         override val savedStateRegistry: SavedStateRegistry get() = controller.savedStateRegistry
 
         override val defaultViewModelCreationExtras: CreationExtras = MutableCreationExtras().apply {
@@ -49,14 +49,14 @@ public class AgentChatOwner internal constructor(
         init {
             controller.performAttach()
             enableSavedStateHandles()
-            controller.performRestore(restoredState)
-            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            controller.performRestore(savedState = restoredState)
+            lifecycle.handleLifecycleEvent(event = Lifecycle.Event.ON_CREATE)
         }
 
-        internal fun save(): SavedState = savedState().also { controller.performSave(it) }
+        internal fun save(): SavedState = savedState().also { controller.performSave(outBundle = it) }
 
         internal fun dispose() {
-            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+            lifecycle.handleLifecycleEvent(event = Lifecycle.Event.ON_DESTROY)
         }
     }
 
@@ -76,17 +76,25 @@ private val chatStoreFactory = viewModelFactory { initializer { AgentChatStore()
  * Llámala junto al host de navegación, fuera de sus destinos.
  */
 @Composable
-public fun rememberAgentChatOwner(): AgentChatOwner = rememberAgentChatOwner(LocalViewModelStoreOwner.current)
+public fun rememberAgentChatOwner(): AgentChatOwner = rememberAgentChatOwner(parent = LocalViewModelStoreOwner.current)
 
 /** Sin [parent], el chat usa su propio almacén y lo limpia al salir de la composición. */
 @Composable
 internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwner {
     val key = "com.keltam.kore.agent.ui.AgentChatStore:$currentCompositeKeyHashCode"
-    val store = remember(parent, key) {
+    val store = remember(
+        key1 = parent,
+        key2 = key,
+    ) {
         if (parent == null) {
             ViewModelStore()
         } else {
-            ViewModelProvider.create(parent.viewModelStore, chatStoreFactory)[key, AgentChatStore::class].store
+            ViewModelProvider
+                .create(
+                    store = parent.viewModelStore,
+                    factory = chatStoreFactory,
+                )[key, AgentChatStore::class]
+                .store
         }
     }
     val owner = rememberSaveable(
@@ -94,13 +102,19 @@ internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwne
         saver = Saver(
             save = { it.save() },
             restore = {
-                AgentChatOwner(store, it)
+                AgentChatOwner(
+                    viewModelStore = store,
+                    restoredState = it,
+                )
             },
         ),
     ) {
-        AgentChatOwner(store)
+        AgentChatOwner(viewModelStore = store)
     }
-    DisposableEffect(owner, parent) {
+    DisposableEffect(
+        key1 = owner,
+        key2 = parent,
+    ) {
         onDispose {
             owner.dispose()
             if (parent == null) {
@@ -120,7 +134,7 @@ internal fun agentChatViewModel(
     owner: AgentChatOwner,
     config: AgentChatConfig?,
 ): AgentChatViewModel = if (config == null) {
-    agentChatViewModel(owner)
+    agentChatViewModel(owner = owner)
 } else {
     koinViewModel(
         viewModelStoreOwner = owner,

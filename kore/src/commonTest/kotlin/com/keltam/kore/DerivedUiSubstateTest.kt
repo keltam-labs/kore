@@ -26,26 +26,38 @@ class DerivedUiSubstateTest {
 
         viewModel.select(key = "a")
 
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
     fun givenDerivedSubstate_whenSetUiStateWithValue_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.setUiState(SheetState(selected = "a"))
+        viewModel.setUiState(uiState = SheetState(selected = "a"))
 
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
     fun givenDerivedSubstate_whenCompareAndSetUiState_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        val changed = viewModel.compareAndSetUiState(viewModel.uiState, SheetState(selected = "a"))
+        val changed = viewModel.compareAndSetUiState(
+            expect = viewModel.uiState,
+            update = SheetState(selected = "a"),
+        )
 
-        assertTrue(changed)
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertTrue(actual = changed)
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -54,7 +66,10 @@ class DerivedUiSubstateTest {
 
         viewModel.updateUiState { copy(selected = "a") }
 
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -62,11 +77,20 @@ class DerivedUiSubstateTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
 
-        val changed = viewModel.compareAndSetUiState(SheetState(), SheetState(selected = "b"))
+        val changed = viewModel.compareAndSetUiState(
+            expect = SheetState(),
+            update = SheetState(selected = "b"),
+        )
 
-        assertFalse(changed)
-        assertEquals(SheetState(selected = "a"), viewModel.uiState)
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertFalse(actual = changed)
+        assertEquals(
+            expected = SheetState(selected = "a"),
+            actual = viewModel.uiState,
+        )
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -75,9 +99,12 @@ class DerivedUiSubstateTest {
         viewModel.select(key = "a")
         val derivations = viewModel.derivations
 
-        viewModel.setUiState(SheetState(selected = "a"))
+        viewModel.setUiState(uiState = SheetState(selected = "a"))
 
-        assertEquals(derivations, viewModel.derivations)
+        assertEquals(
+            expected = derivations,
+            actual = viewModel.derivations,
+        )
     }
 
     @Test
@@ -86,10 +113,16 @@ class DerivedUiSubstateTest {
         viewModel.select(key = "a")
         val derivations = viewModel.derivations
 
-        val changed = viewModel.compareAndSetUiState(viewModel.uiState, viewModel.uiState.copy())
+        val changed = viewModel.compareAndSetUiState(
+            expect = viewModel.uiState,
+            update = viewModel.uiState.copy(),
+        )
 
-        assertTrue(changed)
-        assertEquals(derivations, viewModel.derivations)
+        assertTrue(actual = changed)
+        assertEquals(
+            expected = derivations,
+            actual = viewModel.derivations,
+        )
     }
 
     @Test
@@ -100,21 +133,30 @@ class DerivedUiSubstateTest {
 
         viewModel.updateUiState { copy(selected = "a") }
 
-        assertEquals(derivations, viewModel.derivations)
+        assertEquals(
+            expected = derivations,
+            actual = viewModel.derivations,
+        )
     }
 
     @Test
     fun givenCollectorOfUiStateFlow_whenStateChangesByEachEntry_thenSubstateAlreadyFollowsEachState() = runKoreTest {
         val viewModel = SheetViewModel()
         val seen = mutableListOf<Pair<String?, Sheet?>>()
-        backgroundScope.launch(StandardTestDispatcher(testScheduler)) {
-            viewModel.uiStateFlow.collect { state -> seen += state.selected to viewModel.getUiSubstate(Sheet::class) }
+        backgroundScope.launch(context = StandardTestDispatcher(scheduler = testScheduler)) {
+            viewModel.uiStateFlow.collect { state ->
+                seen +=
+                    state.selected to viewModel.getUiSubstate(kClass = Sheet::class)
+            }
         }
         runCurrent()
 
-        viewModel.setUiState(SheetState(selected = "a"))
+        viewModel.setUiState(uiState = SheetState(selected = "a"))
         runCurrent()
-        viewModel.compareAndSetUiState(viewModel.uiState, SheetState(selected = "b"))
+        viewModel.compareAndSetUiState(
+            expect = viewModel.uiState,
+            update = SheetState(selected = "b"),
+        )
         runCurrent()
         viewModel.updateUiState { copy(selected = "c") }
         runCurrent()
@@ -122,14 +164,14 @@ class DerivedUiSubstateTest {
         runCurrent()
 
         assertEquals(
-            listOf(
+            expected = listOf(
                 null to null,
                 "a" to Sheet(key = "a"),
                 "b" to Sheet(key = "b"),
                 "c" to Sheet(key = "c"),
                 null to null,
             ),
-            seen,
+            actual = seen,
         )
     }
 
@@ -140,7 +182,10 @@ class DerivedUiSubstateTest {
 
         viewModel.select(key = "b")
 
-        assertEquals(Sheet(key = "b"), viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet(key = "b"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -150,7 +195,7 @@ class DerivedUiSubstateTest {
 
         viewModel.select(key = null)
 
-        assertNull(viewModel.getUiSubstate(Sheet::class))
+        assertNull(actual = viewModel.getUiSubstate(kClass = Sheet::class))
     }
 
     @Test
@@ -159,11 +204,14 @@ class DerivedUiSubstateTest {
         viewModel.select(key = "a")
 
         viewModel.hold(held = true)
-        val whileHeld = viewModel.getUiSubstate(Sheet::class)
+        val whileHeld = viewModel.getUiSubstate(kClass = Sheet::class)
         viewModel.hold(held = false)
 
-        assertNull(whileHeld)
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertNull(actual = whileHeld)
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -173,19 +221,28 @@ class DerivedUiSubstateTest {
 
         viewModel.disableAllUiSubstates()
 
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
     fun givenDerivedAndManualSubstatesOpen_whenDisableAllUiSubstates_thenOnlyManualCloses() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.select(key = "a")
-        viewModel.enableUiSubstate(Dialog::class, Dialog)
+        viewModel.enableUiSubstate(
+            kClass = Dialog::class,
+            value = Dialog,
+        )
 
         viewModel.disableAllUiSubstates()
 
-        assertNull(viewModel.getUiSubstate(Dialog::class))
-        assertEquals(Sheet(key = "a"), viewModel.getUiSubstate(Sheet::class))
+        assertNull(actual = viewModel.getUiSubstate(kClass = Dialog::class))
+        assertEquals(
+            expected = Sheet(key = "a"),
+            actual = viewModel.getUiSubstate(kClass = Sheet::class),
+        )
     }
 
     @Test
@@ -194,7 +251,7 @@ class DerivedUiSubstateTest {
 
         viewModel.disableAllUiSubstates()
 
-        assertNull(viewModel.getUiSubstate(Sheet::class))
+        assertNull(actual = viewModel.getUiSubstate(kClass = Sheet::class))
     }
 
     private data class Sheet(
@@ -213,9 +270,12 @@ class DerivedUiSubstateTest {
     private sealed interface SheetEffect : UiEffect
 
     private class SheetViewModel :
-        KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), {
-            SheetState()
-        }) {
+        KoreViewModel<SheetState, SheetIntent, SheetEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = {
+                SheetState()
+            },
+        ) {
         /** Algo que no es del estado y que la derivación lee (como otro substate abierto). */
         private var held = false
 
@@ -225,7 +285,7 @@ class DerivedUiSubstateTest {
 
         init {
             bindKoreIntents { }
-            deriveUiSubstate(Sheet::class) { state ->
+            deriveUiSubstate(kClass = Sheet::class) { state ->
                 derivations++
                 state.selected?.takeUnless { held }?.let { Sheet(key = it) }
             }

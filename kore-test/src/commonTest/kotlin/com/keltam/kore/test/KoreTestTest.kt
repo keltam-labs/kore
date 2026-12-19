@@ -39,25 +39,34 @@ class KoreTestTest {
     private val answer = CompletableDeferred<Unit>()
 
     @AfterTest fun tearDown() {
-        answer.complete(Unit)
+        answer.complete(value = Unit)
     }
 
     @Test
     fun givenRunKoreTest_whenViewModelScopeLaunches_thenRunsOnTestDispatcherWithTestClock() = runKoreTest {
-        assertNotSame(PlatformDispatchers, KoreDispatchers.provider)
+        assertNotSame(
+            illegal = PlatformDispatchers,
+            actual = KoreDispatchers.provider,
+        )
         val viewModel = ClockViewModel()
         var interceptor: ContinuationInterceptor? = null
         val ticks = mutableListOf<Long>()
 
         viewModel.viewModelScope.launch {
             interceptor = currentCoroutineContext()[ContinuationInterceptor]
-            delay(1_000)
+            delay(timeMillis = 1_000)
             ticks += testScheduler.currentTime
         }
-        advanceTimeBy(1_001)
+        advanceTimeBy(delayTimeMillis = 1_001)
 
-        assertSame(testScheduler, assertIs<TestDispatcher>(interceptor).scheduler)
-        assertEquals(listOf(1_000L), ticks)
+        assertSame(
+            expected = testScheduler,
+            actual = assertIs<TestDispatcher>(value = interceptor).scheduler,
+        )
+        assertEquals(
+            expected = listOf(element = 1_000L),
+            actual = ticks,
+        )
         viewModel.viewModelScope.cancel()
     }
 
@@ -65,69 +74,85 @@ class KoreTestTest {
     fun givenRunKoreTest_whenIntentExecuted_thenStartsInsideExecUiIntent() = runKoreTest {
         val viewModel = ClockViewModel()
 
-        viewModel.execUiIntent(ClockIntent.Tick)
+        viewModel.execUiIntent(intent = ClockIntent.Tick)
 
-        assertEquals(1, viewModel.uiState.ticks)
+        assertEquals(
+            expected = 1,
+            actual = viewModel.uiState.ticks,
+        )
     }
 
     @Test
     fun givenIntentWaitingForAnswer_whenAnswerArrivesFromAnotherCoroutine_thenAwaitIdleReturns() = runKoreTest {
         val viewModel = ClockViewModel()
-        viewModel.execUiIntent(ClockIntent.Wait)
+        viewModel.execUiIntent(intent = ClockIntent.Wait)
 
-        backgroundScope.launch { answer.complete(Unit) }
-        awaitIdle(viewModel)
+        backgroundScope.launch { answer.complete(value = Unit) }
+        awaitIdle(owner = viewModel)
 
-        assertTrue(viewModel.pendingWork.isIdle)
-        assertEquals(1, viewModel.uiState.ticks)
+        assertTrue(actual = viewModel.pendingWork.isIdle)
+        assertEquals(
+            expected = 1,
+            actual = viewModel.uiState.ticks,
+        )
     }
 
     @Test
     fun givenIntentThatNeverEnds_whenAwaitIdleTimesOut_thenFailsSayingWhichViewModel() = runKoreTest {
         val viewModel = ClockViewModel()
-        viewModel.execUiIntent(ClockIntent.Wait)
+        viewModel.execUiIntent(intent = ClockIntent.Wait)
 
         val error = assertFailsWith<AssertionError> {
             awaitIdle(
-                viewModel,
+                owner = viewModel,
                 timeout = 50.milliseconds,
             )
         }
 
         assertEquals(
-            "ClockViewModel sigue con intents en curso después de esperar 50ms (¿falta llamar a bindKoreIntents?)",
-            error.message,
+            expected = "ClockViewModel sigue con intents en curso después de esperar 50ms " +
+                "(¿falta llamar a bindKoreIntents?)",
+            actual = error.message,
         )
     }
 
     @Test
     fun givenConditionMetLater_whenAwaitCondition_thenReturnsOnceItHolds() = runKoreTest {
         val viewModel = ClockViewModel()
-        viewModel.execUiIntent(ClockIntent.Wait)
+        viewModel.execUiIntent(intent = ClockIntent.Wait)
 
-        backgroundScope.launch { answer.complete(Unit) }
+        backgroundScope.launch { answer.complete(value = Unit) }
         awaitCondition { viewModel.uiState.ticks == 1 }
 
-        assertEquals(1, viewModel.uiState.ticks)
+        assertEquals(
+            expected = 1,
+            actual = viewModel.uiState.ticks,
+        )
     }
 
     @Test
     fun givenConditionNeverMet_whenAwaitConditionTimesOut_thenFailsWithMessage() = runKoreTest {
         val error = assertFailsWith<AssertionError> { awaitCondition(timeout = 50.milliseconds) { false } }
 
-        assertEquals("La condición de awaitCondition no se cumplió después de esperar 50ms", error.message)
+        assertEquals(
+            expected = "La condición de awaitCondition no se cumplió después de esperar 50ms",
+            actual = error.message,
+        )
     }
 
     @Test
     fun givenEffectSentBeforeCollecting_whenCollectUiEffects_thenEachEffectArrivesInOrderWithoutWaiting() =
         runKoreTest {
             val viewModel = ClockViewModel()
-            viewModel.execUiIntent(ClockIntent.Notify(id = 1))
+            viewModel.execUiIntent(intent = ClockIntent.Notify(id = 1))
 
-            val effects = collectUiEffects(viewModel)
-            viewModel.execUiIntent(ClockIntent.Notify(id = 2))
+            val effects = collectUiEffects(handler = viewModel)
+            viewModel.execUiIntent(intent = ClockIntent.Notify(id = 2))
 
-            assertEquals(listOf(ClockEffect.Notified(id = 1), ClockEffect.Notified(id = 2)), effects)
+            assertEquals(
+                expected = listOf(ClockEffect.Notified(id = 1), ClockEffect.Notified(id = 2)),
+                actual = effects,
+            )
         }
 
     private sealed interface ClockIntent : UiIntent {
@@ -151,7 +176,10 @@ class KoreTestTest {
     }
 
     private inner class ClockViewModel :
-        KoreViewModel<ClockState, ClockIntent, ClockEffect>(SavedStateHandle(), { ClockState() }) {
+        KoreViewModel<ClockState, ClockIntent, ClockEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { ClockState() },
+        ) {
         init {
             bindKoreIntents { intent ->
                 when (intent) {
@@ -160,7 +188,7 @@ class KoreTestTest {
                         answer.await()
                         tick()
                     }
-                    is ClockIntent.Notify -> sendUiEffect(ClockEffect.Notified(intent.id))
+                    is ClockIntent.Notify -> sendUiEffect(effect = ClockEffect.Notified(id = intent.id))
                 }
             }
         }

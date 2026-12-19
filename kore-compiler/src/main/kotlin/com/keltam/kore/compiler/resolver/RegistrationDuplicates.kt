@@ -17,8 +17,8 @@ internal fun reportRegistrationDuplicates(
     val generalKeys = registrations.map { it.first }.toSet()
     (registrations + clientRegistrations.filter { it.first in generalKeys })
         .groupBy(
-            { it.first },
-            { it.second },
+            keySelector = { it.first },
+            valueTransform = { it.second },
         ).forEach {
             (key, declarations) ->
             val distinct = declarations.distinct()
@@ -30,8 +30,9 @@ internal fun reportRegistrationDuplicates(
             distinct.forEach { declaration ->
                 val others = distinct.filterNot { it == declaration }.joinToString { it.displayName() }
                 logger.error(
-                    "${declaration.displayName()} y $others registran ${key.type} ($qualifier) en Koin: quedaría solo una",
-                    declaration,
+                    message = "${declaration.displayName()} y $others registran ${key.type} ($qualifier) " +
+                        "en Koin: quedaría solo una",
+                    symbol = declaration,
                 )
             }
         }

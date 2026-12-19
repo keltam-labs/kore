@@ -40,15 +40,35 @@ internal object DefinitionResolver {
             DefinitionSpec.Kind.FACTORY
         }
         val label = "@${annotation.shortName.asString()}"
-        val name = (annotation.argument("name") as? String)?.takeIf { it.isNotEmpty() }
-        if (name.reportBlankQualifier(label, declaration, logger)) {
+        val name = (annotation.argument(name = "name") as? String)?.takeIf { it.isNotEmpty() }
+        if (name.reportBlankQualifier(
+                label = label,
+                symbol = declaration,
+                logger = logger,
+            )
+        ) {
             return null
         }
-        val binds = (annotation.argument("binds") as? List<*>).orEmpty().filterIsInstance<KSType>()
+        val binds = (annotation.argument(name = "binds") as? List<*>).orEmpty().filterIsInstance<KSType>()
 
         return when (declaration) {
-            is KSClassDeclaration -> resolveClass(declaration, label, kind, name, binds, logger)
-            is KSFunctionDeclaration -> resolveFunction(declaration, label, kind, name, binds, resolver, logger)
+            is KSClassDeclaration -> resolveClass(
+                declaration = declaration,
+                annotation = label,
+                kind = kind,
+                name = name,
+                binds = binds,
+                logger = logger,
+            )
+            is KSFunctionDeclaration -> resolveFunction(
+                function = declaration,
+                annotation = label,
+                kind = kind,
+                name = name,
+                binds = binds,
+                resolver = resolver,
+                logger = logger,
+            )
             else -> null
         }
     }
@@ -61,16 +81,20 @@ internal object DefinitionResolver {
         binds: List<KSType>,
         logger: TrackingLogger,
     ): ResolvedDefinition? {
-        val params = declaration.constructorParams(annotation, logger)
+        val params = declaration.constructorParams(
+            annotation = annotation,
+            logger = logger,
+        )
         val boundClasses = binds.map { it.declaration.expandedDeclaration() }
         val invalidBinds = boundClasses.filter { type ->
             type !is KSClassDeclaration || type == declaration ||
-                !type.asStarProjectedType().isAssignableFrom(declaration.asStarProjectedType())
+                !type.asStarProjectedType().isAssignableFrom(that = declaration.asStarProjectedType())
         }
         invalidBinds.forEach { type ->
             logger.error(
-                "$annotation ${declaration.displayName()}: ${type.displayName()} en binds debe ser un supertipo de la clase",
-                declaration,
+                message = "$annotation ${declaration.displayName()}: ${type.displayName()} " +
+                    "en binds debe ser un supertipo de la clase",
+                symbol = declaration,
             )
         }
         if (params == null || invalidBinds.isNotEmpty()) {
@@ -80,9 +104,16 @@ internal object DefinitionResolver {
         val type = declaration.toClassName()
         val sharedTypes = boundClasses.filterIsInstance<KSClassDeclaration>().map { it.toClassName() }.distinct()
         return ResolvedDefinition(
-            DefinitionSpec(kind, type, DefinitionSpec.Creation.Constructor(type), params, sharedTypes, name),
-            declaration,
-            (listOf(type) + sharedTypes).map { it.canonicalName }.toSet(),
+            spec = DefinitionSpec(
+                kind = kind,
+                type = type,
+                creation = DefinitionSpec.Creation.Constructor(type = type),
+                params = params,
+                binds = sharedTypes,
+                name = name,
+            ),
+            declaration = declaration,
+            registeredTypes = (listOf(element = type) + sharedTypes).map { it.canonicalName }.toSet(),
         )
     }
 
@@ -96,9 +127,15 @@ internal object DefinitionResolver {
         logger: TrackingLogger,
     ): ResolvedDefinition? {
         val label = "$annotation ${function.displayName()}"
-        var valid = function.isValidKoinProvider(label, logger)
+        var valid = function.isValidKoinProvider(
+            label = label,
+            logger = logger,
+        )
         if (binds.isNotEmpty()) {
-            logger.error("$label no admite binds en una función", function)
+            logger.error(
+                message = "$label no admite binds en una función",
+                symbol = function,
+            )
             valid = false
         }
         val returnType = function.returnType?.resolve()
@@ -106,27 +143,39 @@ internal object DefinitionResolver {
         if (returnType == null || returnType.isError || returnType.nullability == Nullability.NULLABLE ||
             registeredType == "kotlin.Unit" || registeredType == "kotlin.Nothing"
         ) {
-            logger.error("$label debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing", function)
+            logger.error(
+                message = "$label debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing",
+                symbol = function,
+            )
             valid = false
         }
         if (!valid || returnType == null || registeredType == null) {
             return null
         }
-        if (function.reportOverloads(label, resolver, logger)) {
+        if (function.reportOverloads(
+                label = label,
+                resolver = resolver,
+                logger = logger,
+            )
+        ) {
             return null
         }
 
-        val member = MemberName(function.packageName.asString(), function.simpleName.asString())
+        val member =
+            MemberName(
+                packageName = function.packageName.asString(),
+                simpleName = function.simpleName.asString(),
+            )
         return ResolvedDefinition(
-            DefinitionSpec(
+            spec = DefinitionSpec(
                 kind = kind,
                 type = returnType.toTypeName(),
-                creation = DefinitionSpec.Creation.Function(member),
-                params = function.parameters.injectedParams(logger) ?: return null,
+                creation = DefinitionSpec.Creation.Function(member = member),
+                params = function.parameters.injectedParams(logger = logger) ?: return null,
                 name = name,
             ),
-            function,
-            setOf(registeredType),
+            declaration = function,
+            registeredTypes = setOf(element = registeredType),
         )
     }
 }

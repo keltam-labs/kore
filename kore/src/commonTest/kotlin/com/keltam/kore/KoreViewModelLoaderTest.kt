@@ -19,19 +19,25 @@ class KoreViewModelLoaderTest {
     @Test
     fun givenActionThatLoads_whenIntentExecuted_thenLoadingWhileItRunsAndOffWhenItEnds() = runKoreTest {
         val gate = CompletableDeferred<Unit>()
-        val viewModel = LoadingViewModel().also { vm -> vm.bindKoreIntents { vm.load(gate) } }
+        val viewModel = LoadingViewModel().also { vm -> vm.bindKoreIntents { vm.load(gate = gate) } }
         val seen = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             viewModel.isLoadingFlow.collect { loading -> seen += loading }
         }
 
-        viewModel.execUiIntent(LoadingIntent.Load)
-        assertTrue(viewModel.isLoading, "La acción sigue en curso")
-        gate.complete(Unit)
+        viewModel.execUiIntent(intent = LoadingIntent.Load)
+        assertTrue(
+            actual = viewModel.isLoading,
+            message = "La acción sigue en curso",
+        )
+        gate.complete(value = Unit)
 
-        awaitIdle(viewModel)
-        assertFalse(viewModel.isLoading)
-        assertEquals(listOf(false, true, false), seen)
+        awaitIdle(owner = viewModel)
+        assertFalse(actual = viewModel.isLoading)
+        assertEquals(
+            expected = listOf(false, true, false),
+            actual = seen,
+        )
     }
 
     @Test
@@ -41,9 +47,9 @@ class KoreViewModelLoaderTest {
 
         loading.isLoading = true
 
-        assertTrue(loading.isLoadingFlow.value)
-        assertFalse(other.isLoading)
-        assertFalse(other.isLoadingFlow.value)
+        assertTrue(actual = loading.isLoadingFlow.value)
+        assertFalse(actual = other.isLoading)
+        assertFalse(actual = other.isLoadingFlow.value)
     }
 
     private data object LoadingState : UiState
@@ -55,7 +61,10 @@ class KoreViewModelLoaderTest {
     private sealed interface LoadingEffect : UiEffect
 
     private class LoadingViewModel :
-        KoreViewModel<LoadingState, LoadingIntent, LoadingEffect>(SavedStateHandle(), { LoadingState }) {
+        KoreViewModel<LoadingState, LoadingIntent, LoadingEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { LoadingState },
+        ) {
         suspend fun load(gate: CompletableDeferred<Unit>) {
             isLoading = true
             try {

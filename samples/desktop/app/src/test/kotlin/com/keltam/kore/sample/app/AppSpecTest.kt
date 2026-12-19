@@ -34,106 +34,162 @@ class AppSpecTest {
     @Test
     fun givenNotesSpec_whenDispatchingSerializedIntents_thenValidatesSchemasAndUpdatesEntry() = runComposeUiTest {
         startApp()
-        val spec = Json.parseToJsonElement(koreSpec).jsonObject
+        val spec = Json.parseToJsonElement(string = koreSpec).jsonObject
         val notesModel = spec
-            .getValue("modules")
+            .getValue(key = "modules")
             .jsonArray
-            .flatMap { it.jsonObject.getValue("viewModels").jsonArray }
+            .flatMap { it.jsonObject.getValue(key = "viewModels").jsonArray }
             .map { it.jsonObject }
-            .single { it.getValue("name").jsonPrimitive.content == "com.keltam.kore.sample.notes.NotesViewModel" }
-        assertEquals(true, notesModel.getValue("dispatchable").jsonPrimitive.boolean)
+            .single { it.getValue(key = "name").jsonPrimitive.content == "com.keltam.kore.sample.notes.NotesViewModel" }
+        assertEquals(
+            expected = true,
+            actual = notesModel.getValue(key = "dispatchable").jsonPrimitive.boolean,
+        )
         val stateFields = notesModel
-            .getValue("uiState")
+            .getValue(key = "uiState")
             .jsonObject
-            .getValue("fields")
+            .getValue(key = "fields")
             .jsonArray
             .map {
                 it.jsonObject
-                    .getValue("name")
+                    .getValue(key = "name")
                     .jsonPrimitive.content
             }
-        assertTrue("visibleNotes" !in stateFields)
-        val intents = notesModel.getValue("intents").jsonArray.map { it.jsonObject }
+        assertTrue(actual = "visibleNotes" !in stateFields)
+        val intents = notesModel.getValue(key = "intents").jsonArray.map { it.jsonObject }
 
         fun intentNamed(name: String) = intents.single {
             it
-                .getValue("name")
+                .getValue(key = "name")
                 .jsonPrimitive.content
-                .endsWith(".$name")
+                .endsWith(suffix = ".$name")
         }
 
-        fun typeOf(intent: String): String = intentNamed(intent).getValue("type").jsonPrimitive.content
+        fun typeOf(intent: String): String = intentNamed(name = intent).getValue(key = "type").jsonPrimitive.content
 
-        val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
+        val schema = Json
+            .parseToJsonElement(
+                string = File(System.getProperty("kore.spec.schema")).readText(),
+            ).jsonObject
         val schemaDefinition = schema
-            .getValue("\$defs")
+            .getValue(key = "\$defs")
             .jsonObject
-            .getValue("inputSchema")
+            .getValue(key = "inputSchema")
             .jsonObject
-        intents.forEach { validateInputSchema(schemaDefinition, it.getValue("inputSchema").jsonObject) }
-        val draftSchema = intentNamed("UpdateDraft").getValue("inputSchema").jsonObject
+        intents.forEach {
+            validateInputSchema(
+                definition = schemaDefinition,
+                value = it.getValue(key = "inputSchema").jsonObject,
+            )
+        }
+        val draftSchema = intentNamed(name = "UpdateDraft").getValue(key = "inputSchema").jsonObject
         val text = draftSchema
-            .getValue("properties")
+            .getValue(key = "properties")
             .jsonObject
-            .getValue("text")
+            .getValue(key = "text")
             .jsonObject
-        assertEquals(JsonPrimitive("Texto de la nueva nota"), text["description"])
-        assertEquals(JsonPrimitive(1), text["minLength"])
-        assertEquals(JsonPrimitive(500), text["maxLength"])
-        val detailSchema = intentNamed("ShowDetail").getValue("inputSchema").jsonObject
+        assertEquals(
+            expected = JsonPrimitive(value = "Texto de la nueva nota"),
+            actual = text["description"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 1),
+            actual = text["minLength"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 500),
+            actual = text["maxLength"],
+        )
+        val detailSchema = intentNamed(name = "ShowDetail").getValue(key = "inputSchema").jsonObject
         val noteRef = detailSchema
-            .getValue("properties")
+            .getValue(key = "properties")
             .jsonObject
-            .getValue("note")
+            .getValue(key = "note")
             .jsonObject
-            .getValue("\$ref")
+            .getValue(key = "\$ref")
             .jsonPrimitive.content
         val note = detailSchema
-            .getValue("\$defs")
+            .getValue(key = "\$defs")
             .jsonObject
-            .getValue(noteRef.removePrefix("#/\$defs/"))
+            .getValue(key = noteRef.removePrefix(prefix = "#/\$defs/"))
             .jsonObject
-        val noteFields = note.getValue("properties").jsonObject
-        assertEquals(JsonPrimitive("integer"), noteFields.getValue("id").jsonObject["type"])
-        assertEquals(JsonPrimitive("string"), noteFields.getValue("text").jsonObject["type"])
+        val noteFields = note.getValue(key = "properties").jsonObject
+        assertEquals(
+            expected = JsonPrimitive(value = "integer"),
+            actual = noteFields.getValue(key = "id").jsonObject["type"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = "string"),
+            actual = noteFields.getValue(key = "text").jsonObject["type"],
+        )
 
         val errors = mutableListOf<Throwable>()
         runOnUiThread { UncaughtIntentErrors.install { errors += it } }
         lateinit var bridgeViewModel: KoreViewModel<*, *, *>
         setContent {
             val navController = rememberNavController()
-            App(navController)
+            App(navController = navController)
             navController.currentBackStackEntryAsState().value?.let { entry ->
                 // El puente comparte el ViewModel del destino.
                 val viewModel = koinViewModel<NotesViewModel>(viewModelStoreOwner = entry)
                 SideEffect { bridgeViewModel = viewModel }
             }
         }
-        awaitText("Comprar pan")
+        awaitText(text = "Comprar pan")
 
-        bridgeViewModel.dispatch(typeOf("UpdateDraft"), """{"text":"Nota vía spec"}""")
-        awaitText("Nota vía spec")
-        bridgeViewModel.dispatch(typeOf("Add"), """{"text":"Nota vía spec"}""")
-        awaitText("Nota agregada: Nota vía spec")
+        bridgeViewModel.dispatch(
+            type = typeOf(intent = "UpdateDraft"),
+            json = """{"text":"Nota vía spec"}""",
+        )
+        awaitText(text = "Nota vía spec")
+        bridgeViewModel.dispatch(
+            type = typeOf(intent = "Add"),
+            json = """{"text":"Nota vía spec"}""",
+        )
+        awaitText(text = "Nota agregada: Nota vía spec")
 
-        bridgeViewModel.dispatch("desconocido", "{}")
-        bridgeViewModel.dispatch(typeOf("UpdateDraft"), "{")
+        bridgeViewModel.dispatch(
+            type = "desconocido",
+            json = "{}",
+        )
+        bridgeViewModel.dispatch(
+            type = typeOf(intent = "UpdateDraft"),
+            json = "{",
+        )
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { errors.size == 2 } }
         runOnUiThread {
-            val types = errors.map { assertIs<KoreIntentDecodingException>(it).type }.toSet()
-            assertEquals(setOf("desconocido", "update-draft"), types)
+            val types = errors.map { assertIs<KoreIntentDecodingException>(value = it).type }.toSet()
+            assertEquals(
+                expected = setOf("desconocido", "update-draft"),
+                actual = types,
+            )
             errors.clear()
         }
 
-        bridgeViewModel.dispatch(typeOf("UpdateDraft"), """{"text":"   "}""")
+        bridgeViewModel.dispatch(
+            type = typeOf(intent = "UpdateDraft"),
+            json = """{"text":"   "}""",
+        )
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { errors.size == 1 } }
         runOnUiThread {
-            val failure = assertIs<KoreIntentValidationException>(errors.single())
-            assertEquals("update-draft", failure.type)
+            val failure = assertIs<KoreIntentValidationException>(value = errors.single())
+            assertEquals(
+                expected = "update-draft",
+                actual = failure.type,
+            )
             val violation = failure.violations.single()
-            assertEquals("/text", violation.field)
-            assertEquals("notBlank", violation.rule)
-            assertEquals("", (bridgeViewModel as NotesViewModel).uiState.draft)
+            assertEquals(
+                expected = "/text",
+                actual = violation.field,
+            )
+            assertEquals(
+                expected = "notBlank",
+                actual = violation.rule,
+            )
+            assertEquals(
+                expected = "",
+                actual = (bridgeViewModel as NotesViewModel).uiState.draft,
+            )
         }
     }
 
@@ -142,21 +198,52 @@ class AppSpecTest {
         definition: JsonObject,
         value: JsonObject,
     ) {
-        val properties = definition.getValue("properties").jsonObject
-        definition.getValue("required").jsonArray.forEach { assertTrue(it.jsonPrimitive.content in value) }
-        assertEquals(emptySet(), value.keys - properties.keys)
+        val properties = definition.getValue(key = "properties").jsonObject
+        definition
+            .getValue(
+                key = "required",
+            ).jsonArray
+            .forEach { assertTrue(actual = it.jsonPrimitive.content in value) }
+        assertEquals(
+            expected = emptySet(),
+            actual = value.keys - properties.keys,
+        )
         value.forEach { (name, item) ->
-            val rule = properties.getValue(name).jsonObject
-            rule["const"]?.let { assertEquals(it, item, name) }
+            val rule = properties.getValue(key = name).jsonObject
+            rule["const"]?.let {
+                assertEquals(
+                    expected = it,
+                    actual = item,
+                    message = name,
+                )
+            }
             when (val type = rule["type"]?.jsonPrimitive?.content) {
                 null -> Unit
-                "object" -> assertIs<JsonObject>(item, name)
-                "string" -> assertTrue(item is JsonPrimitive && item.isString, name)
+                "object" -> assertIs<JsonObject>(
+                    value = item,
+                    message = name,
+                )
+                "string" -> assertTrue(
+                    actual = item is JsonPrimitive && item.isString,
+                    message = name,
+                )
                 "array" -> {
-                    assertEquals(JsonPrimitive("string"), rule.getValue("items").jsonObject["type"])
-                    assertIs<JsonArray>(item, name).forEach { assertTrue(it is JsonPrimitive && it.isString, name) }
+                    assertEquals(
+                        expected = JsonPrimitive(value = "string"),
+                        actual = rule.getValue(key = "items").jsonObject["type"],
+                    )
+                    assertIs<JsonArray>(
+                        value = item,
+                        message = name,
+                    ).forEach {
+                        assertTrue(
+                            actual =
+                                it is JsonPrimitive && it.isString,
+                            message = name,
+                        )
+                    }
                 }
-                else -> error("Tipo inesperado en el esquema del spec: $type")
+                else -> error(message = "Tipo inesperado en el esquema del spec: $type")
             }
         }
     }

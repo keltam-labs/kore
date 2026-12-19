@@ -12,13 +12,13 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
     override suspend fun hasMicrophone(): Boolean? = suspendCancellableCoroutine { continuation ->
         probeMicrophone { status ->
             if (continuation.isActive) {
-                continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+                continuation.resume(value = status.takeIf { it >= 0 }?.let { it == 1 })
             }
         }
     }
 
     override fun observeDevices(onChange: () -> Unit): () -> Unit {
-        val subscription = observeBrowserDevices(onChange)
+        val subscription = observeBrowserDevices(changed = onChange)
         return { subscription.dispose() }
     }
 
@@ -32,9 +32,15 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
             speechEnded = events::speechEnded,
             result = { results ->
                 events.result(
-                    List(results.length) { index ->
-                        val part = browserPart(results, index)
-                        WebSpeechPart(bestTranscript(part), part.isFinal)
+                    parts = List(size = results.length) { index ->
+                        val part = browserPart(
+                            results = results,
+                            index = index,
+                        )
+                        WebSpeechPart(
+                            text = bestTranscript(part = part),
+                            isFinal = part.isFinal,
+                        )
                     },
                 )
             },
@@ -71,17 +77,17 @@ private external interface BrowserPart : JsAny {
     val isFinal: Boolean
 }
 
-@JsFun("""() => typeof window === 'undefined' || window.isSecureContext === true""")
+@JsFun(code = """() => typeof window === 'undefined' || window.isSecureContext === true""")
 private external fun browserIsSecure(): Boolean
 
 @JsFun(
-    """() => typeof window !== 'undefined' &&
+    code = """() => typeof window !== 'undefined' &&
         (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""",
 )
 private external fun browserIsSupported(): Boolean
 
 @JsFun(
-    """(done) => {
+    code = """(done) => {
         Promise.resolve().then(function () {
             return navigator.mediaDevices.enumerateDevices();
         }).then(function (list) {
@@ -96,7 +102,7 @@ private external fun browserIsSupported(): Boolean
 private external fun probeMicrophone(done: (Int) -> Unit): Unit
 
 @JsFun(
-    """(changed) => {
+    code = """(changed) => {
         const devices = typeof navigator === 'undefined' ? null : navigator.mediaDevices;
         if (devices) devices.addEventListener('devicechange', changed);
         return { dispose() { if (devices) devices.removeEventListener('devicechange', changed); } };
@@ -105,7 +111,7 @@ private external fun probeMicrophone(done: (Int) -> Unit): Unit
 private external fun observeBrowserDevices(changed: () -> Unit): BrowserSubscription
 
 @JsFun(
-    """(languageTag, started, speechEnded, result, failed, ended) => {
+    code = """(languageTag, started, speechEnded, result, failed, ended) => {
         let recognition;
         return {
             start() {
@@ -149,11 +155,11 @@ private external fun createBrowserHandle(
     ended: () -> Unit,
 ): BrowserHandle
 
-@JsFun("""(results, index) => results[index]""")
+@JsFun(code = """(results, index) => results[index]""")
 private external fun browserPart(
     results: BrowserResults,
     index: Int,
 ): BrowserPart
 
-@JsFun("""(part) => part[0] ? part[0].transcript : ''""")
+@JsFun(code = """(part) => part[0] ? part[0].transcript : ''""")
 private external fun bestTranscript(part: BrowserPart): String

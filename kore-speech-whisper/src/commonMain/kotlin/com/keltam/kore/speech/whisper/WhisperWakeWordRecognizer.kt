@@ -36,11 +36,16 @@ internal class WhisperWakeWordRecognizer(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : WakeWordRecognizer {
-    private val policy = WhisperRecognitionPolicy(engine, microphone, permissionGranted)
+    private val policy =
+        WhisperRecognitionPolicy(
+            engine = engine,
+            microphone = microphone,
+            permissionGranted = permissionGranted,
+        )
 
     override val availability: SpeechAvailability get() = policy.availability
 
-    override suspend fun checkAvailability(): SpeechAvailability = withContext(dispatcher) {
+    override suspend fun checkAvailability(): SpeechAvailability = withContext(context = dispatcher) {
         policy.checkAvailability()
     }
 
@@ -48,15 +53,15 @@ internal class WhisperWakeWordRecognizer(
         wakeWord: WakeWord,
         languageTag: String,
     ): Flow<SpeechEvent> = channelFlow {
-        val terminal = withContext(dispatcher) {
+        val terminal = withContext(context = dispatcher) {
             recognize(
-                wakeWord,
-                languageTag,
-                onPreparing = { trySend(SpeechEvent.Preparing(it)) },
-                emit = { send(it) },
+                wakeWord = wakeWord,
+                languageTag = languageTag,
+                onPreparing = { trySend(element = SpeechEvent.Preparing(progress = it)) },
+                emit = { send(element = it) },
             )
         }
-        send(terminal)
+        send(element = terminal)
     }
 
     private suspend fun recognize(
@@ -65,27 +70,35 @@ internal class WhisperWakeWordRecognizer(
         onPreparing: (Float?) -> Unit,
         emit: suspend (SpeechEvent) -> Unit,
     ): SpeechEvent {
-        val language = SpeechLocales.whisperLanguage(languageTag)
-            ?: return SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported))
+        val language = SpeechLocales.whisperLanguage(tag = languageTag)
+            ?: return SpeechEvent.Failure(
+                error = SpeechError.Unavailable(reason = SpeechUnavailableReason.LanguageNotSupported),
+            )
         return try {
             val available = policy.checkListeningAvailability()
             if (available is SpeechAvailability.Unavailable) {
-                return SpeechEvent.Failure(SpeechError.Unavailable(available.reason))
+                return SpeechEvent.Failure(error = SpeechError.Unavailable(reason = available.reason))
             }
             microphone.lock.withLock {
-                val stream = withContext(NonCancellable) { microphone.open() }
+                val stream = withContext(context = NonCancellable) { microphone.open() }
                 try {
                     currentCoroutineContext().ensureActive()
                     emit(SpeechEvent.Listening)
-                    listenForPhrase(stream, wakeWord, language, onPreparing, emit)
+                    listenForPhrase(
+                        stream = stream,
+                        wakeWord = wakeWord,
+                        language = language,
+                        onPreparing = onPreparing,
+                        emit = emit,
+                    )
                 } finally {
-                    withContext(NonCancellable) { stream.close() }
+                    withContext(context = NonCancellable) { stream.close() }
                 }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            SpeechEvent.Failure(WhisperSpeechErrors.fromAudio(error))
+            SpeechEvent.Failure(error = WhisperSpeechErrors.fromAudio(error = error))
         }
     }
 
@@ -96,16 +109,20 @@ internal class WhisperWakeWordRecognizer(
         onPreparing: (Float?) -> Unit,
         emit: suspend (SpeechEvent) -> Unit,
     ): SpeechEvent = coroutineScope {
-        val matcher = WakeWordMatcher(wakeWord)
+        val matcher = WakeWordMatcher(wakeWord = wakeWord)
         val clips = WakeWordClipQueue()
         val recording = launch {
             try {
                 stream.readBlocks { samples, _, hasVoice ->
-                    clips.append(samples, hasVoice, timeSource.markNow())
+                    clips.append(
+                        samples = samples,
+                        hasVoice = hasVoice,
+                        now = timeSource.markNow(),
+                    )
                 }
                 clips.finish()
             } catch (error: CommandAudioOverflowException) {
-                withContext(NonCancellable) { stream.close() }
+                withContext(context = NonCancellable) { stream.close() }
                 throw error
             } finally {
                 clips.close()
@@ -113,53 +130,70 @@ internal class WhisperWakeWordRecognizer(
         }
         try {
             var prepared = false
-            val transcription = ClipTranscription(language)
+            val transcription = ClipTranscription(language = language)
             var pending = clips.receiveCandidate()
             while (pending != null) {
                 val clip = pending.audio.await()
                 if (!prepared) {
                     try {
-                        engine.prepare(onPreparing)
+                        engine.prepare(onPreparing = onPreparing)
                     } catch (error: Exception) {
                         return@coroutineScope WhisperSpeechErrors.recognitionFailure(
-                            error,
+                            error = error,
                             preparing = true,
                         )
                     }
                     prepared = true
                     emit(SpeechEvent.Listening)
                 }
-                val text = transcription.transcribe(clip.samples)
-                val match = text?.let { matcher.find(it) }
+                val text = transcription.transcribe(samples = clip.samples)
+                val match = text?.let { matcher.find(text = it) }
                 if (match == null) {
                     pending = clips.discardAndReceiveNextCandidate()
                     continue
                 }
-                val audio = WhisperAudio.toSpeechAudio(listOf(clip.samples))
+                val audio = WhisperAudio.toSpeechAudio(windows = listOf(element = clip.samples))
                 clips.confirmActivation(hasCommand = match.command != null)
                 if (match.command != null) {
-                    return@coroutineScope SpeechEvent.Final(text, audio)
+                    return@coroutineScope SpeechEvent.Final(
+                        text = text,
+                        audio = audio,
+                    )
                 }
-                emit(SpeechEvent.Partial(text, audio))
+                emit(
+                    SpeechEvent.Partial(
+                        text = text,
+                        audio = audio,
+                    ),
+                )
                 val commandAudio = mutableListOf<FloatArray>()
-                val command = awaitCommand(clips, matcher, transcription, commandAudio)
-                    ?: return@coroutineScope SpeechEvent.Final(text, audio)
+                val command =
+                    awaitCommand(
+                        clips = clips,
+                        matcher = matcher,
+                        transcription = transcription,
+                        commandAudio = commandAudio,
+                    )
+                        ?: return@coroutineScope SpeechEvent.Final(
+                            text = text,
+                            audio = audio,
+                        )
 
                 val joined = "$text $command"
                 // Las frases que solo valen por sí solas necesitan el saludo al añadir una orden.
-                val final = if (matcher.find(joined)?.command == command) {
+                val final = if (matcher.find(text = joined)?.command == command) {
                     joined
                 } else {
                     "${wakeWord.greeting} ${wakeWord.name} $command"
                 }
                 return@coroutineScope SpeechEvent.Final(
-                    final,
-                    WhisperAudio.toSpeechAudio(listOf(clip.samples) + commandAudio),
+                    text = final,
+                    audio = WhisperAudio.toSpeechAudio(windows = listOf(element = clip.samples) + commandAudio),
                 )
             }
-            SpeechEvent.Failure(SpeechError.NoSpeech)
+            SpeechEvent.Failure(error = SpeechError.NoSpeech)
         } catch (error: CommandAudioOverflowException) {
-            withContext(NonCancellable) { stream.close() }
+            withContext(context = NonCancellable) { stream.close() }
             throw error
         } finally {
             recording.cancel()
@@ -177,14 +211,14 @@ internal class WhisperWakeWordRecognizer(
         var deadline = timeSource.markNow() + COMMAND_WINDOW
         var restarted = false
         while (true) {
-            val pending = clips.receiveCommandBefore(deadline) ?: break
+            val pending = clips.receiveCommandBefore(deadline = deadline) ?: break
             val clip = pending.audio.await()
-            val text = transcription.transcribe(clip.samples)?.trim { !it.isLetterOrDigit() }
+            val text = transcription.transcribe(samples = clip.samples)?.trim { !it.isLetterOrDigit() }
             if (text.isNullOrEmpty()) {
                 continue
             }
 
-            val match = matcher.find(text)
+            val match = matcher.find(text = text)
             if (match != null && match.command == null) {
                 if (command == null && !restarted) {
                     deadline = timeSource.markNow() + COMMAND_WINDOW
@@ -199,13 +233,16 @@ internal class WhisperWakeWordRecognizer(
             commandAudio += clip.samples
             command = match?.command ?: command?.let { "$it $text" } ?: text
             val clipLimit = limit ?: (pending.startedAt + COMMAND_LIMIT).also {
-                clips.limitCommand(it)
+                clips.limitCommand(limit = it)
                 limit = it
             }
             if (clip.lastVoiceAt >= clipLimit) {
                 break
             }
-            deadline = minOf(clipLimit, clip.lastVoiceAt + COMMAND_PAUSE)
+            deadline = minOf(
+                a = clipLimit,
+                b = clip.lastVoiceAt + COMMAND_PAUSE,
+            )
         }
         return command
     }
@@ -216,7 +253,13 @@ internal class WhisperWakeWordRecognizer(
         private var consecutiveFailures = 0
 
         suspend fun transcribe(samples: FloatArray): String? = try {
-            WhisperText.clean(infer(samples, language)).also { consecutiveFailures = 0 }
+            WhisperText
+                .clean(
+                    raw = infer(
+                        samples = samples,
+                        language = language,
+                    ),
+                ).also { consecutiveFailures = 0 }
         } catch (error: Exception) {
             val clipFailure = error is WhisperWavWriteException || error is WhisperClipInferenceException
             if (!clipFailure || ++consecutiveFailures >= MAX_CONSECUTIVE_CLIP_FAILURES) {
@@ -231,8 +274,11 @@ internal class WhisperWakeWordRecognizer(
         samples: FloatArray,
         language: String,
     ): String {
-        val inference = CoroutineScope(dispatcher).async {
-            engine.transcribeClip(samples, language)
+        val inference = CoroutineScope(context = dispatcher).async {
+            engine.transcribeClip(
+                samples = samples,
+                language = language,
+            )
         }
         return try {
             inference.await()

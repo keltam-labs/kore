@@ -23,36 +23,48 @@ class AgentChatDictationTest {
     fun givenRecognizedPartial_whenTyping_thenPreservesDraftAndShowsSpeechFailures(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(
-            ScriptedClient(),
+            llm = ScriptedClient(),
             speech = speech,
         ) {
-            execUiIntent(UpdateInput("Texto"))
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = UpdateInput(text = "Texto"))
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             awaitCondition { speech.listenCount == 1 }
-            speech.emit(SpeechEvent.Partial("dictado"))
+            speech.emit(event = SpeechEvent.Partial(text = "dictado"))
             awaitCondition { uiState.voice.partial == "dictado" }
-            assertEquals("Texto dictado", uiState.input)
-            execUiIntent(UpdateInput("Texto dictado tecleado"))
+            assertEquals(
+                expected = "Texto dictado",
+                actual = uiState.input,
+            )
+            execUiIntent(intent = UpdateInput(text = "Texto dictado tecleado"))
             awaitCondition { speech.stopCount == 1 }
-            speech.emit(SpeechEvent.Final("dictado final"))
+            speech.emit(event = SpeechEvent.Final(text = "dictado final"))
             awaitCondition { !uiState.voice.dictating }
-            assertEquals("Texto dictado final tecleado", uiState.input)
+            assertEquals(
+                expected = "Texto dictado final tecleado",
+                actual = uiState.input,
+            )
 
-            execUiIntent(AgentChatUiIntent.EnableVoiceMode)
+            execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 2 }
-            speech.emit(SpeechEvent.Partial("Consulta incompleta"))
+            speech.emit(event = SpeechEvent.Partial(text = "Consulta incompleta"))
             awaitCondition { uiState.voice.partial == "Consulta incompleta" }
-            speech.emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+            speech.emit(event = SpeechEvent.Failure(error = SpeechError.PermissionDenied))
             awaitCondition { uiState.voice.error == SpeechError.PermissionDenied }
-            assertFalse(uiState.voice.modeActive)
-            assertEquals("", uiState.voice.partial)
-            assertTrue(uiState.items.isEmpty())
+            assertFalse(actual = uiState.voice.modeActive)
+            assertEquals(
+                expected = "",
+                actual = uiState.voice.partial,
+            )
+            assertTrue(actual = uiState.items.isEmpty())
 
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             awaitCondition { speech.listenCount == 3 }
-            speech.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+            speech.emit(event = SpeechEvent.Failure(error = SpeechError.NoSpeech))
             awaitCondition { uiState.voice.error == SpeechError.NoSpeech }
-            assertEquals("Texto dictado final tecleado", uiState.input)
+            assertEquals(
+                expected = "Texto dictado final tecleado",
+                actual = uiState.input,
+            )
         }
     }
 
@@ -60,26 +72,32 @@ class AgentChatDictationTest {
     fun givenQueuedDictationFinal_whenChatIsHiddenBeforeStopRuns_thenPreservesDraft(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(
-            ScriptedClient(),
+            llm = ScriptedClient(),
             queueActions = true,
             speech = speech,
         ) { clock ->
-            execUiIntent(UpdateInput("Borrador"))
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = UpdateInput(text = "Borrador"))
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             clock.runCurrent()
-            speech.emit(SpeechEvent.Partial("dictado"))
+            speech.emit(event = SpeechEvent.Partial(text = "dictado"))
             clock.runCurrent()
-            assertEquals("Borrador dictado", uiState.input)
+            assertEquals(
+                expected = "Borrador dictado",
+                actual = uiState.input,
+            )
 
             onChatHidden()
-            assertTrue(uiState.voice.dictating)
+            assertTrue(actual = uiState.voice.dictating)
             // El lector de intents agenda StopListening en otra corrutina, detrás del colector.
-            speech.emit(SpeechEvent.Partial("dictado posterior"))
-            speech.emit(SpeechEvent.Final("dictado final"))
+            speech.emit(event = SpeechEvent.Partial(text = "dictado posterior"))
+            speech.emit(event = SpeechEvent.Final(text = "dictado final"))
             clock.runCurrent()
 
-            assertFalse(uiState.voice.dictating)
-            assertEquals("Borrador dictado", uiState.input)
+            assertFalse(actual = uiState.voice.dictating)
+            assertEquals(
+                expected = "Borrador dictado",
+                actual = uiState.input,
+            )
         }
     }
 
@@ -87,30 +105,36 @@ class AgentChatDictationTest {
     fun givenChunkedDictation_whenFinalArrivesTwentySecondsAfterStop_thenUpdatesDraftWithoutError(): TestResult {
         val speech = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
         return withChat(
-            ScriptedClient(),
+            llm = ScriptedClient(),
             speech = speech,
         ) { clock ->
-            execUiIntent(UpdateInput("Borrador"))
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = UpdateInput(text = "Borrador"))
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             clock.runCurrent()
-            speech.emit(SpeechEvent.Partial("dictado"))
-            clock.runCurrent()
-
-            execUiIntent(AgentChatUiIntent.StopDictation)
-            clock.runCurrent()
-            assertEquals(1, speech.stopCount)
-            speech.emit(SpeechEvent.Transcribing)
-            clock.runCurrent()
-            clock.advanceTimeBy(20_000)
-            clock.runCurrent()
-            assertTrue(uiState.voice.transcribing)
-
-            speech.emit(SpeechEvent.Final("dictado completo"))
+            speech.emit(event = SpeechEvent.Partial(text = "dictado"))
             clock.runCurrent()
 
-            assertEquals("Borrador dictado completo", uiState.input)
-            assertFalse(uiState.voice.dictating)
-            assertNull(uiState.voice.error)
+            execUiIntent(intent = AgentChatUiIntent.StopDictation)
+            clock.runCurrent()
+            assertEquals(
+                expected = 1,
+                actual = speech.stopCount,
+            )
+            speech.emit(event = SpeechEvent.Transcribing)
+            clock.runCurrent()
+            clock.advanceTimeBy(delayTimeMillis = 20_000)
+            clock.runCurrent()
+            assertTrue(actual = uiState.voice.transcribing)
+
+            speech.emit(event = SpeechEvent.Final(text = "dictado completo"))
+            clock.runCurrent()
+
+            assertEquals(
+                expected = "Borrador dictado completo",
+                actual = uiState.input,
+            )
+            assertFalse(actual = uiState.voice.dictating)
+            assertNull(actual = uiState.voice.error)
         }
     }
 
@@ -119,28 +143,31 @@ class AgentChatDictationTest {
         val speech = FakeSpeechRecognizer()
         val config = AgentChatConfig(voiceFinalTimeout = 2.seconds)
         return withChat(
-            ScriptedClient(),
+            llm = ScriptedClient(),
             config = config,
             speech = speech,
         ) { clock ->
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             clock.runCurrent()
-            execUiIntent(AgentChatUiIntent.StopDictation)
+            execUiIntent(intent = AgentChatUiIntent.StopDictation)
             clock.runCurrent()
 
-            clock.advanceTimeBy(1_500)
-            speech.emit(SpeechEvent.Transcribing)
+            clock.advanceTimeBy(delayTimeMillis = 1_500)
+            speech.emit(event = SpeechEvent.Transcribing)
             clock.runCurrent()
-            clock.advanceTimeBy(1_500)
-            speech.emit(SpeechEvent.Transcribing)
+            clock.advanceTimeBy(delayTimeMillis = 1_500)
+            speech.emit(event = SpeechEvent.Transcribing)
             clock.runCurrent()
-            assertTrue(uiState.voice.transcribing)
-            assertNull(uiState.voice.error)
+            assertTrue(actual = uiState.voice.transcribing)
+            assertNull(actual = uiState.voice.error)
 
-            clock.advanceTimeBy(500)
+            clock.advanceTimeBy(delayTimeMillis = 500)
             clock.runCurrent()
-            assertFalse(uiState.voice.dictating)
-            assertEquals(SpeechError.FinalTimeout, uiState.voice.error)
+            assertFalse(actual = uiState.voice.dictating)
+            assertEquals(
+                expected = SpeechError.FinalTimeout,
+                actual = uiState.voice.error,
+            )
         }
     }
 
@@ -148,34 +175,49 @@ class AgentChatDictationTest {
     fun givenRecognizerThatNeverFinishes_whenStoppingDictation_thenTimesOutAndKeepsEditableDraft(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(
-            ScriptedClient(),
+            llm = ScriptedClient(),
             speech = speech,
         ) { clock ->
-            execUiIntent(UpdateInput("Borrador"))
-            execUiIntent(AgentChatUiIntent.StartDictation)
+            execUiIntent(intent = UpdateInput(text = "Borrador"))
+            execUiIntent(intent = AgentChatUiIntent.StartDictation)
             clock.runCurrent()
-            speech.emit(SpeechEvent.Partial("dictado"))
+            speech.emit(event = SpeechEvent.Partial(text = "dictado"))
             clock.runCurrent()
 
-            execUiIntent(AgentChatUiIntent.StopDictation)
+            execUiIntent(intent = AgentChatUiIntent.StopDictation)
             clock.runCurrent()
-            assertEquals(1, speech.stopCount)
-            clock.advanceTimeBy(4_999)
+            assertEquals(
+                expected = 1,
+                actual = speech.stopCount,
+            )
+            clock.advanceTimeBy(delayTimeMillis = 4_999)
             clock.runCurrent()
-            assertTrue(uiState.voice.dictating)
-            assertNull(uiState.voice.error)
+            assertTrue(actual = uiState.voice.dictating)
+            assertNull(actual = uiState.voice.error)
 
-            clock.advanceTimeBy(1)
+            clock.advanceTimeBy(delayTimeMillis = 1)
             clock.runCurrent()
-            assertFalse(uiState.voice.dictating)
-            assertEquals(SpeechError.FinalTimeout, uiState.voice.error)
-            assertEquals("Borrador dictado", uiState.input)
+            assertFalse(actual = uiState.voice.dictating)
+            assertEquals(
+                expected = SpeechError.FinalTimeout,
+                actual = uiState.voice.error,
+            )
+            assertEquals(
+                expected = "Borrador dictado",
+                actual = uiState.input,
+            )
             speech.stop()
-            assertEquals(1, speech.stopCount)
+            assertEquals(
+                expected = 1,
+                actual = speech.stopCount,
+            )
 
-            execUiIntent(UpdateInput("Borrador editado"))
+            execUiIntent(intent = UpdateInput(text = "Borrador editado"))
             clock.runCurrent()
-            assertEquals("Borrador editado", uiState.input)
+            assertEquals(
+                expected = "Borrador editado",
+                actual = uiState.input,
+            )
         }
     }
 }

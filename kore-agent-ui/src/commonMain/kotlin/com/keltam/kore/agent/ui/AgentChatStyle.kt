@@ -14,13 +14,13 @@ import androidx.compose.ui.unit.sp
 
 /** Apariencia de los componentes por defecto del chat. */
 public data class AgentChatStyle(
-    val surface: Color = Color(0xFFF8FAFC),
-    val text: Color = Color(0xFF182536),
-    val secondaryText: Color = Color(0xFF485C72),
-    val accent: Color = Color(0xFF254F82),
+    val surface: Color = Color(color = 0xFFF8FAFC),
+    val text: Color = Color(color = 0xFF182536),
+    val secondaryText: Color = Color(color = 0xFF485C72),
+    val accent: Color = Color(color = 0xFF254F82),
     val onAccent: Color = Color.White,
-    val container: Color = Color(0xFFE8EEF6),
-    val error: Color = Color(0xFF9D2637),
+    val container: Color = Color(color = 0xFFE8EEF6),
+    val error: Color = Color(color = 0xFF9D2637),
     val body: TextStyle = TextStyle(
         fontSize = 15.sp,
         lineHeight = 21.sp,
@@ -33,8 +33,8 @@ public data class AgentChatStyle(
         fontSize = 14.sp,
         fontFamily = FontFamily.Monospace,
     ),
-    val shape: Shape = RoundedCornerShape(16.dp),
-    val controlShape: Shape = RoundedCornerShape(10.dp),
+    val shape: Shape = RoundedCornerShape(size = 16.dp),
+    val controlShape: Shape = RoundedCornerShape(size = 10.dp),
     val padding: Dp = 12.dp,
     val gap: Dp = 8.dp,
     val controlSize: Dp = 48.dp,
@@ -44,13 +44,13 @@ public data class AgentChatStyle(
         @Composable
         public fun system(): AgentChatStyle = if (isSystemInDarkTheme()) {
             AgentChatStyle(
-                surface = Color(0xFF152131),
-                text = Color(0xFFF0F5FC),
-                secondaryText = Color(0xFFC3D1E4),
-                accent = Color(0xFFB5D4FF),
-                onAccent = Color(0xFF132B49),
-                container = Color(0xFF24354B),
-                error = Color(0xFFFFA9B3),
+                surface = Color(color = 0xFF152131),
+                text = Color(color = 0xFFF0F5FC),
+                secondaryText = Color(color = 0xFFC3D1E4),
+                accent = Color(color = 0xFFB5D4FF),
+                onAccent = Color(color = 0xFF132B49),
+                container = Color(color = 0xFF24354B),
+                error = Color(color = 0xFFFFA9B3),
             )
         } else {
             AgentChatStyle()

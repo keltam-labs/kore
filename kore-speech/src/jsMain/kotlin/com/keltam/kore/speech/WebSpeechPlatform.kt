@@ -12,13 +12,13 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
     override suspend fun hasMicrophone(): Boolean? = suspendCancellableCoroutine { continuation ->
         probeMicrophone { status ->
             if (continuation.isActive) {
-                continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+                continuation.resume(value = status.takeIf { it >= 0 }?.let { it == 1 })
             }
         }
     }
 
     override fun observeDevices(onChange: () -> Unit): () -> Unit {
-        val subscription = observeBrowserDevices(onChange)
+        val subscription = observeBrowserDevices(changed = onChange)
         return { subscription.dispose() }
     }
 
@@ -32,9 +32,15 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
             speechEnded = events::speechEnded,
             result = { results ->
                 events.result(
-                    List(results.length) { index ->
-                        val part = browserPart(results, index)
-                        WebSpeechPart(bestTranscript(part), part.isFinal)
+                    parts = List(size = results.length) { index ->
+                        val part = browserPart(
+                            results = results,
+                            index = index,
+                        )
+                        WebSpeechPart(
+                            text = bestTranscript(part = part),
+                            isFinal = part.isFinal,
+                        )
                     },
                 )
             },
@@ -71,10 +77,12 @@ private external interface BrowserPart {
     val isFinal: Boolean
 }
 
-private fun browserIsSecure(): Boolean = js("""typeof window === 'undefined' || window.isSecureContext === true""")
+private fun browserIsSecure(): Boolean = js(
+    code = """typeof window === 'undefined' || window.isSecureContext === true""",
+)
 
 private fun browserIsSupported(): Boolean = js(
-    """typeof window !== 'undefined' &&
+    code = """typeof window !== 'undefined' &&
         (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""",
 )
 
@@ -86,7 +94,7 @@ private fun probeMicrophone(done: (Int) -> Unit) {
 
 private val probeMicrophoneJs: dynamic =
     js(
-        """(function (done) {
+        code = """(function (done) {
         Promise.resolve().then(function () {
             return navigator.mediaDevices.enumerateDevices();
         }).then(function (list) {
@@ -104,7 +112,7 @@ private fun observeBrowserDevices(changed: () -> Unit): BrowserSubscription =
 
 private val observeBrowserDevicesJs: dynamic =
     js(
-        """(function (changed) {
+        code = """(function (changed) {
         var devices = typeof navigator === 'undefined' ? null : navigator.mediaDevices;
         if (devices) devices.addEventListener('devicechange', changed);
         return { dispose: function () { if (devices) devices.removeEventListener('devicechange', changed); } };
@@ -123,7 +131,7 @@ private fun createBrowserHandle(
 
 private val createBrowserHandleJs: dynamic =
     js(
-        """(function (languageTag, started, speechEnded, result, failed, ended) {
+        code = """(function (languageTag, started, speechEnded, result, failed, ended) {
         var recognition;
         return {
             start: function () {

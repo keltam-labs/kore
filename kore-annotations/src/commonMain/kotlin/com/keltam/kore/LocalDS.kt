@@ -13,5 +13,5 @@ package com.keltam.kore
  */
 @DataSource
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class LocalDS

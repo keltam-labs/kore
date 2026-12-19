@@ -50,7 +50,10 @@ class DispatcherProviderTest {
         viewModel.viewModelScope.launch { interceptor = currentCoroutineContext()[ContinuationInterceptor] }
         runCurrent()
 
-        assertSame(dispatcher, interceptor)
+        assertSame(
+            expected = dispatcher,
+            actual = interceptor,
+        )
     }
 
     @Test
@@ -59,15 +62,15 @@ class DispatcherProviderTest {
         val viewModel = newViewModel()
 
         viewModel.enableUiSubstate(
-            Toast,
+            value = Toast,
             duration = 1.seconds,
         )
         runCurrent()
-        assertTrue(viewModel.isUiSubstateEnabled<Toast>())
+        assertTrue(actual = viewModel.isUiSubstateEnabled<Toast>())
 
-        advanceTimeBy(1_001)
+        advanceTimeBy(delayTimeMillis = 1_001)
 
-        assertFalse(viewModel.isUiSubstateEnabled<Toast>())
+        assertFalse(actual = viewModel.isUiSubstateEnabled<Toast>())
     }
 
     @Test
@@ -77,9 +80,12 @@ class DispatcherProviderTest {
         val ran = mutableListOf<String>()
 
         viewModel.singleJobHandler().invoke(debounce = 500.milliseconds) { ran += "corrió" }
-        advanceTimeBy(501)
+        advanceTimeBy(delayTimeMillis = 501)
 
-        assertEquals(listOf("corrió"), ran)
+        assertEquals(
+            expected = listOf(element = "corrió"),
+            actual = ran,
+        )
     }
 
     @Test
@@ -90,15 +96,18 @@ class DispatcherProviderTest {
             vm.bindKoreIntents { interceptor = currentCoroutineContext()[ContinuationInterceptor] }
         }
 
-        viewModel.execUiIntent(ProbeIntent)
+        viewModel.execUiIntent(intent = ProbeIntent)
         runCurrent()
 
-        assertSame(dispatcher, interceptor)
+        assertSame(
+            expected = dispatcher,
+            actual = interceptor,
+        )
     }
 
     /** Instala en [KoreDispatchers.provider] un dispatcher con el reloj del test, y solo eso. */
     private fun TestScope.installProvider(): CoroutineDispatcher {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
         KoreDispatchers.provider = object : DispatcherProvider {
             override val main: CoroutineDispatcher = dispatcher
         }
@@ -118,5 +127,8 @@ class DispatcherProviderTest {
     private data object Toast : UiSubstate
 
     private class ProbeViewModel :
-        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), { ProbeState() })
+        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { ProbeState() },
+        )
 }

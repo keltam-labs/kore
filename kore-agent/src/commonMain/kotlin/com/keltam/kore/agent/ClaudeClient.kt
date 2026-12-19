@@ -64,34 +64,54 @@ public class ClaudeClient(
 
     /** Envía la conversación y devuelve la respuesta. Reintenta hasta dos veces los errores transitorios. */
     override suspend fun complete(request: LlmRequest): LlmResponse {
-        val payload = payload(request).toString()
+        val payload = payload(request = request).toString()
         val extraHeaders = headers().toMap()
         var retries = 0
         while (true) {
             val retryAfter = try {
-                val response = client.post("${baseUrl.trimEnd('/')}/v1/messages") {
+                val response = client.post(urlString = "${baseUrl.trimEnd('/')}/v1/messages") {
                     expectSuccess = false
-                    contentType(ContentType.Application.Json)
+                    contentType(type = ContentType.Application.Json)
                     headers {
-                        extraHeaders.forEach { (name, value) -> append(name, value) }
-                        append("anthropic-version", "2026-10-21")
+                        extraHeaders.forEach { (name, value) ->
+                            append(
+                                name = name,
+                                value = value,
+                            )
+                        }
+                        append(
+                            name = "anthropic-version",
+                            value = "2026-10-21",
+                        )
                         apiKey?.let {
-                            append("x-api-key", it)
-                            set("anthropic-dangerous-direct-browser-access", "true")
+                            append(
+                                name = "x-api-key",
+                                value = it,
+                            )
+                            set(
+                                name = "anthropic-dangerous-direct-browser-access",
+                                value = "true",
+                            )
                         }
                         if (fallbacks) {
-                            append("anthropic-beta", "server-side-fallback-2026-07-01")
+                            append(
+                                name = "anthropic-beta",
+                                value = "server-side-fallback-2026-07-01",
+                            )
                         }
                     }
-                    setBody(payload)
+                    setBody(body = payload)
                 }
                 val status = response.status.value
                 val body = response.bodyAsText()
                 if (status in 200..299) {
-                    return decode(body)
+                    return decode(body = body)
                 }
                 if (retries == 2 || (status != 429 && status !in 500..599)) {
-                    throw decodeError(status, body)
+                    throw decodeError(
+                        status = status,
+                        body = body,
+                    )
                 }
 
                 response.headers[HttpHeaders.RetryAfter]
@@ -106,7 +126,7 @@ public class ClaudeClient(
                 }
                 null
             }
-            delay(retryAfter?.seconds ?: (250L shl retries).milliseconds)
+            delay(duration = retryAfter?.seconds ?: (250L shl retries).milliseconds)
             retries++
         }
     }
@@ -119,36 +139,81 @@ public class ClaudeClient(
     }
 
     private fun payload(request: LlmRequest): JsonObject = buildJsonObject {
-        put("model", model)
-        put("max_tokens", maxTokens)
-        put("system", request.system)
         put(
-            "tools",
-            JsonArray(
-                request.tools.map { tool ->
+            key = "model",
+            value = model,
+        )
+        put(
+            key = "max_tokens",
+            value = maxTokens,
+        )
+        put(
+            key = "system",
+            value = request.system,
+        )
+        put(
+            key = "tools",
+            element = JsonArray(
+                content = request.tools.map { tool ->
                     buildJsonObject {
-                        put("name", tool.name)
-                        put("description", tool.description)
-                        put("input_schema", tool.inputSchema)
+                        put(
+                            key = "name",
+                            value = tool.name,
+                        )
+                        put(
+                            key = "description",
+                            value = tool.description,
+                        )
+                        put(
+                            key = "input_schema",
+                            element = tool.inputSchema,
+                        )
                     }
                 },
             ),
         )
         put(
-            "messages",
-            JsonArray(
-                request.messages.map { message ->
+            key = "messages",
+            element = JsonArray(
+                content = request.messages.map { message ->
                     buildJsonObject {
-                        put("role", if (message.role == LlmRole.User) "user" else "assistant")
-                        put("content", JsonArray(message.content.map(::encode)))
+                        put(
+                            key = "role",
+                            value = if (message.role == LlmRole.User) "user" else "assistant",
+                        )
+                        put(
+                            key = "content",
+                            element = JsonArray(content = message.content.map(transform = ::encode)),
+                        )
                     }
                 },
             ),
         )
-        effort?.let { put("output_config", buildJsonObject { put("effort", it) }) }
-        put("cache_control", buildJsonObject { put("type", "ephemeral") })
+        effort?.let {
+            put(
+                key = "output_config",
+                element = buildJsonObject {
+                    put(
+                        key = "effort",
+                        value = it,
+                    )
+                },
+            )
+        }
+        put(
+            key = "cache_control",
+            element = buildJsonObject {
+                put(
+                    key = "type",
+                    value = "ephemeral",
+                )
+            },
+        )
         if (fallbacks) {
-            put("fallbacks", "default")
+            put(
+                key = "fallbacks",
+                value = "default",
+            )
         }
     }
 }
@@ -156,7 +221,7 @@ public class ClaudeClient(
 internal expect fun claudeHttpClient(): HttpClient
 
 internal fun HttpClientConfig<*>.configureClaudeTimeouts() {
-    install(HttpTimeout) {
+    install(plugin = HttpTimeout) {
         requestTimeoutMillis = 10.minutes.inWholeMilliseconds
         socketTimeoutMillis = 10.minutes.inWholeMilliseconds
     }
@@ -164,41 +229,71 @@ internal fun HttpClientConfig<*>.configureClaudeTimeouts() {
 
 private fun encode(block: LlmBlock): JsonObject = when (block) {
     is LlmBlock.Text -> block.originalJson ?: buildJsonObject {
-        put("type", "text")
-        put("text", block.text)
+        put(
+            key = "type",
+            value = "text",
+        )
+        put(
+            key = "text",
+            value = block.text,
+        )
     }
     is LlmBlock.ToolUse -> block.originalJson ?: buildJsonObject {
-        put("type", "tool_use")
-        put("id", block.id)
-        put("name", block.name)
-        put("input", block.input)
+        put(
+            key = "type",
+            value = "tool_use",
+        )
+        put(
+            key = "id",
+            value = block.id,
+        )
+        put(
+            key = "name",
+            value = block.name,
+        )
+        put(
+            key = "input",
+            element = block.input,
+        )
     }
     is LlmBlock.ToolResult -> buildJsonObject {
-        put("type", "tool_result")
-        put("tool_use_id", block.toolUseId)
-        put("content", block.content)
-        put("is_error", block.isError)
+        put(
+            key = "type",
+            value = "tool_result",
+        )
+        put(
+            key = "tool_use_id",
+            value = block.toolUseId,
+        )
+        put(
+            key = "content",
+            value = block.content,
+        )
+        put(
+            key = "is_error",
+            value = block.isError,
+        )
     }
     is LlmBlock.Opaque -> block.json
 }
 
 private fun decode(body: String): LlmResponse {
-    val json = Json.parseToJsonElement(body).jsonObject
-    val content = json.getValue("content").jsonArray.map {
+    val json = Json.parseToJsonElement(string = body).jsonObject
+    val content = json.getValue(key = "content").jsonArray.map {
         val block = it.jsonObject
-        when (block.string("type")) {
-            "text" -> LlmBlock.Text(block.requiredString("text")).apply { originalJson = block }
+        when (block.string(key = "type")) {
+            "text" -> LlmBlock.Text(text = block.requiredString(key = "text")).apply { originalJson = block }
             "tool_use" ->
                 LlmBlock
                     .ToolUse(
-                        block.requiredString("id"),
-                        block.requiredString("name"),
-                        block.getValue("input").jsonObject,
+                        id = block.requiredString(key = "id"),
+                        name = block.requiredString(key = "name"),
+                        input = block.getValue(key = "input").jsonObject,
                     ).apply { originalJson = block }
-            else -> LlmBlock.Opaque(block)
+            else -> LlmBlock.Opaque(json = block)
         }
     }
-    val reason = when (json.string("stop_reason")) {
+    val reason = when (json.string(key = "stop_reason")) {
         "end_turn" -> LlmStopReason.EndTurn
         "tool_use" -> LlmStopReason.ToolUse
         "max_tokens" -> LlmStopReason.MaxTokens
@@ -206,19 +301,22 @@ private fun decode(body: String): LlmResponse {
         "refusal" -> LlmStopReason.Refusal
         else -> LlmStopReason.Other
     }
-    return LlmResponse(content, reason)
+    return LlmResponse(
+        content = content,
+        stopReason = reason,
+    )
 }
 
 private fun decodeError(
     status: Int,
     body: String,
 ): ClaudeApiException {
-    val envelope = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-    val error = envelope?.get("error") as? JsonObject
+    val envelope = runCatching { Json.parseToJsonElement(string = body) as? JsonObject }.getOrNull()
+    val error = envelope?.get(key = "error") as? JsonObject
     return ClaudeApiException(
-        status,
-        error?.string("type") ?: "http_error",
-        error?.string("message") ?: "Claude devolvió HTTP $status",
+        status = status,
+        type = error?.string(key = "type") ?: "http_error",
+        message = error?.string(key = "message") ?: "Claude devolvió HTTP $status",
     )
 }
 
@@ -226,4 +324,4 @@ private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 private fun JsonObject.requiredString(key: String): String =
-    requireNotNull(string(key)) { "La respuesta de Claude requiere el campo «$key»" }
+    requireNotNull(value = string(key = key)) { "La respuesta de Claude requiere el campo «$key»" }

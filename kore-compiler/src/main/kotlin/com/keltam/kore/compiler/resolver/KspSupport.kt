@@ -48,15 +48,16 @@ internal fun KSFunctionDeclaration.reportOverloads(
     val name = qualifiedName ?: return false
     val declarations = resolver
         .getFunctionDeclarationsByName(
-            name,
+            name = name,
             includeTopLevel = true,
         ).filter { it.parentDeclaration == null }
         .toList()
     val hasOverloads = (declarations + this).preferActualDeclarations().size > 1
     if (hasOverloads) {
         logger.error(
-            "$label tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
-            this,
+            message = "$label tiene sobrecargas: Kore la llama por su nombre " +
+                "y no puede elegir la anotada. Cámbiale el nombre",
+            symbol = this,
         )
     }
     return hasOverloads
@@ -75,7 +76,7 @@ internal fun Resolver.sourceClasses(): Sequence<KSClassDeclaration> =
     getAllFiles().flatMap { it.declarations.filterIsInstance<KSClassDeclaration>() }.flatMap { it.withNested() }
 
 private fun KSClassDeclaration.withNested(): Sequence<KSClassDeclaration> =
-    sequenceOf(this) + declarations.filterIsInstance<KSClassDeclaration>().flatMap { it.withNested() }
+    sequenceOf(element = this) + declarations.filterIsInstance<KSClassDeclaration>().flatMap { it.withNested() }
 
 /** El clasificador de un tipo, siguiendo los alias hasta su declaración. */
 internal tailrec fun KSDeclaration.expandedDeclaration(): KSDeclaration =
@@ -98,7 +99,10 @@ internal class TrackingLogger(
         symbol: KSNode?,
     ) {
         hasErrors = true
-        delegate.error("[Kore] $message", symbol)
+        delegate.error(
+            message = "[Kore] $message",
+            symbol = symbol,
+        )
     }
 }
 
@@ -113,7 +117,7 @@ internal fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
 
 /** El código generado debe poder acceder tanto a la declaración como a sus contenedores. */
 internal fun KSDeclaration.isAccessibleInModule(): Boolean =
-    generateSequence(this) { it.parentDeclaration }.all { it.isVisibleInModule() }
+    generateSequence(seed = this) { it.parentDeclaration }.all { it.isVisibleInModule() }
 
 /** Las llamadas generadas no proporcionan parámetros de contexto. */
 internal fun KSFunctionDeclaration.reportContextParameters(
@@ -123,7 +127,10 @@ internal fun KSFunctionDeclaration.reportContextParameters(
     if (contextParameters.isEmpty()) {
         return false
     }
-    logger.error("$label no admite parámetros de contexto", this)
+    logger.error(
+        message = "$label no admite parámetros de contexto",
+        symbol = this,
+    )
     return true
 }
 

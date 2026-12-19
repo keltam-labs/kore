@@ -5,11 +5,11 @@ import kotlin.test.Test
 class BrowserSpeechIntegrationTest {
     @Test
     fun givenElReconocedorDelNavegador_whenSeEscuchaLuegoSeCancela_thenUsaLaApiYLimpiaLosListeners() =
-        testBrowserRecognition(::fixture)
+        testBrowserRecognition(install = ::fixture)
 
     @Test
     fun givenDistintosPermisosYDispositivos_whenConsultaDisponibilidad_thenSoloBloqueaSinMicrofonoConfirmado() =
-        testBrowserMicrophone(::fixture)
+        testBrowserMicrophone(install = ::fixture)
 }
 
 private fun fixture(): BrowserSpeechFixture {
@@ -58,7 +58,7 @@ private external interface BrowserFixtureHandle {
 }
 
 private fun install(): BrowserFixtureHandle = js(
-    """(function () {
+    code = """(function () {
     var navigator = globalThis.navigator;
     var recognitionDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'SpeechRecognition');
     var devicesDescriptor = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');

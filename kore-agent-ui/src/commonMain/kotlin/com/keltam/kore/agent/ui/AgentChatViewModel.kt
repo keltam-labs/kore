@@ -48,17 +48,20 @@ public class AgentChatViewModel(
     private val llm: LlmClient,
     config: AgentChatConfig?,
     speechRecognizer: SpeechRecognizer?,
-) : KoreViewModel<AgentChatUiState, AgentChatUiIntent, UiEffect>(savedStateHandle, { AgentChatUiState() }) {
+) : KoreViewModel<AgentChatUiState, AgentChatUiIntent, UiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { AgentChatUiState() },
+) {
     public constructor(
         savedStateHandle: SavedStateHandle,
         driver: KoreDriver,
         llm: LlmClient,
         config: AgentChatConfig?,
     ) : this(
-        savedStateHandle,
-        driver,
-        llm,
-        config,
+        savedStateHandle = savedStateHandle,
+        driver = driver,
+        llm = llm,
+        config = config,
         speechRecognizer = null,
     )
 
@@ -100,15 +103,15 @@ public class AgentChatViewModel(
         val finalTimeout = settings.voiceFinalTimeout
         if (finalTimeout == null) {
             DictationController(
-                engine,
-                viewModelScope,
+                speechRecognizer = engine,
+                scope = viewModelScope,
                 currentText = { uiState.input },
                 onUpdate = onUpdate,
             )
         } else {
             DictationController(
-                engine,
-                viewModelScope,
+                speechRecognizer = engine,
+                scope = viewModelScope,
                 currentText = { uiState.input },
                 onUpdate = onUpdate,
                 finalTimeout = finalTimeout,
@@ -118,8 +121,8 @@ public class AgentChatViewModel(
 
     private val voiceMode = recognizer?.let { engine ->
         VoiceModeController(
-            engine,
-            viewModelScope,
+            speechRecognizer = engine,
+            scope = viewModelScope,
             onUpdate = { update ->
                 val phase = update.state.phase
                 val failure = when (val end = update.ended) {
@@ -147,7 +150,7 @@ public class AgentChatViewModel(
                     )
                 }
                 if (voiceModeGeneration == captureGeneration) {
-                    update.utterance?.let(::sendVoiceUtterance)
+                    update.utterance?.let(block = ::sendVoiceUtterance)
                 }
             },
             finalTimeout = settings.voiceFinalTimeout,
@@ -175,7 +178,7 @@ public class AgentChatViewModel(
         }
         voiceMode?.stop()
         dictationGeneration = captureGeneration
-        dictation?.start(settings.voiceLanguageTag)
+        dictation?.start(languageTag = settings.voiceLanguageTag)
     }
 
     @Action(AgentChatUiIntent.StopDictation::class)
@@ -200,7 +203,7 @@ public class AgentChatViewModel(
         }
         cancelDictation()
         voiceModeGeneration = captureGeneration
-        voiceMode?.start(settings.voiceLanguageTag)
+        voiceMode?.start(languageTag = settings.voiceLanguageTag)
     }
 
     @Action(AgentChatUiIntent.DisableVoiceMode::class)
@@ -211,7 +214,7 @@ public class AgentChatViewModel(
     /** Invalida la captura al ocultar o desmontar el chat. Llámalo desde el hilo de UI. */
     public fun onChatHidden() {
         captureGeneration++
-        execUiIntent(AgentChatUiIntent.StopListening)
+        execUiIntent(intent = AgentChatUiIntent.StopListening)
     }
 
     @Action(AgentChatUiIntent.StopListening::class)
@@ -226,9 +229,9 @@ public class AgentChatViewModel(
         }
         val availability = recognizer.availability
         val failure = when {
-            availability is SpeechAvailability.Unavailable -> SpeechError.Unavailable(availability.reason)
-            runCatching { requireLanguageTag(settings.voiceLanguageTag) }.isFailure ->
-                SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported)
+            availability is SpeechAvailability.Unavailable -> SpeechError.Unavailable(reason = availability.reason)
+            runCatching { requireLanguageTag(languageTag = settings.voiceLanguageTag) }.isFailure ->
+                SpeechError.Unavailable(reason = SpeechUnavailableReason.LanguageNotSupported)
             else -> null
         }
         setUiState {
@@ -257,14 +260,14 @@ public class AgentChatViewModel(
     public fun send() {
         setUiState { copy(voice = voice.copy(error = null)) }
         startTurn(
-            uiState.input,
+            text = uiState.input,
             fromDraft = true,
         )
     }
 
     private fun sendVoiceUtterance(text: String) {
         if (!startTurn(
-                text,
+                text = text,
                 fromDraft = false,
             )
         ) {
@@ -303,14 +306,21 @@ public class AgentChatViewModel(
                         thinking = true,
                     )
                 }
-                val observer = launch { session.messages.collect { project(session, it) } }
+                val observer = launch {
+                    session.messages.collect {
+                        project(
+                            session = session,
+                            messages = it,
+                        )
+                    }
+                }
                 try {
-                    session.send(text)
+                    session.send(text = text)
                 } finally {
                     observer.cancel()
                     project(
-                        session,
-                        session.messages.value,
+                        session = session,
+                        messages = session.messages.value,
                         running = clearing,
                     )
                     if (!clearing) {
@@ -337,7 +347,7 @@ public class AgentChatViewModel(
     @Action(AgentChatUiIntent.Approve::class)
     public fun approve(intent: AgentChatUiIntent.Approve) {
         resolve(
-            intent.id,
+            id = intent.id,
             allowed = true,
         )
     }
@@ -345,7 +355,7 @@ public class AgentChatViewModel(
     @Action(AgentChatUiIntent.Reject::class)
     public fun reject(intent: AgentChatUiIntent.Reject) {
         resolve(
-            intent.id,
+            id = intent.id,
             allowed = false,
         )
     }
@@ -359,27 +369,45 @@ public class AgentChatViewModel(
             turn = null
             descriptions.clear()
             agent = newSession()
-            setUiState(AgentChatUiState(voice = AgentChatVoiceState(availability = recognizer?.availability)))
+            setUiState(uiState = AgentChatUiState(voice = AgentChatVoiceState(availability = recognizer?.availability)))
         } finally {
             clearing = false
         }
     }
 
-    private fun newSession() = KoreAgent(driver, llm, settings.systemPrompt, settings.maxSteps, ::beforeCall)
+    private fun newSession() = KoreAgent(
+        driver = driver,
+        llm = llm,
+        system = settings.systemPrompt,
+        maxSteps = settings.maxSteps,
+        beforeCall = ::beforeCall,
+    )
 
     private suspend fun beforeCall(call: KoreAgentToolCall): Boolean {
         val session = agent
         val index = session.messages.value.lastIndex
-        val description = driver.toolDescription(call.name, call.input)
+        val description = driver.toolDescription(
+            name = call.name,
+            arguments = call.input,
+        )
         descriptions[index] = description
-        if (!settings.approvalPolicy.requiresApproval(call)) {
+        if (!settings.approvalPolicy.requiresApproval(call = call)) {
             return true
         }
 
-        val id = AgentChatApprovalId(turnId, index - turnStart)
-        val wait = ApprovalWait(id, CompletableDeferred())
+        val id = AgentChatApprovalId(
+            turn = turnId,
+            call = index - turnStart,
+        )
+        val wait = ApprovalWait(
+            id = id,
+            result = CompletableDeferred(),
+        )
         approval = wait
-        project(session, session.messages.value)
+        project(
+            session = session,
+            messages = session.messages.value,
+        )
         val approvalDescription = when (call.name) {
             "kore_dispatch", "kore_navigate" -> buildString {
                 append(description)
@@ -392,7 +420,15 @@ public class AgentChatViewModel(
             }
             else -> description
         }
-        setUiState { copy(pendingApproval = AgentChatApproval(id, call, approvalDescription)) }
+        setUiState {
+            copy(
+                pendingApproval = AgentChatApproval(
+                    id = id,
+                    call = call,
+                    description = approvalDescription,
+                ),
+            )
+        }
         return try {
             wait.result.await()
         } finally {
@@ -407,7 +443,7 @@ public class AgentChatViewModel(
         allowed: Boolean,
     ) {
         val wait = approval?.takeIf { it.id == id } ?: return
-        wait.result.complete(allowed)
+        wait.result.complete(value = allowed)
     }
 
     private fun project(
@@ -418,15 +454,15 @@ public class AgentChatViewModel(
         if (session !== agent) {
             return
         }
-        val latest = messages.drop(turnStart)
+        val latest = messages.drop(n = turnStart)
         val items = messages.mapIndexedNotNull { index, message ->
             when (message) {
-                is KoreAgentMessage.User -> AgentChatItem.User(message.text)
-                is KoreAgentMessage.Assistant -> AgentChatItem.Assistant(message.text)
+                is KoreAgentMessage.User -> AgentChatItem.User(text = message.text)
+                is KoreAgentMessage.Assistant -> AgentChatItem.Assistant(text = message.text)
                 is KoreAgentMessage.ToolCall -> AgentChatItem.Step(
-                    message.call,
-                    descriptions[index] ?: message.call.name,
-                    message.status,
+                    call = message.call,
+                    description = descriptions[index] ?: message.call.name,
+                    status = message.status,
                 )
                 is KoreAgentMessage.ToolResult, is KoreAgentMessage.Error -> null
             }

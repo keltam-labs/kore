@@ -25,12 +25,15 @@ import kotlin.test.assertTrue
 class AgentChatVoiceTurnTest {
     @Test
     fun givenAnOccupiedSessionMutex_whenVoiceCannotStartATurn_thenResumesListening() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        Dispatchers.setMain(dispatcher = StandardTestDispatcher(scheduler = testScheduler))
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
         val chat = AgentChatViewModel(
-            SavedStateHandle(),
-            KoreDriver(KoreNavigation(), """{"modules":[]}"""),
-            LlmClient { error("La frase rechazada no debe llegar al modelo") },
+            savedStateHandle = SavedStateHandle(),
+            driver = KoreDriver(
+                navigation = KoreNavigation(),
+                specJson = """{"modules":[]}""",
+            ),
+            llm = LlmClient { error(message = "La frase rechazada no debe llegar al modelo") },
             config = null,
             speechRecognizer = speech,
         )
@@ -42,14 +45,20 @@ class AgentChatVoiceTurnTest {
             try {
                 chat.enableVoiceMode()
                 runCurrent()
-                speech.emit(SpeechEvent.Final("Consulta"))
+                speech.emit(event = SpeechEvent.Final(text = "Consulta"))
                 runCurrent()
 
-                assertEquals(2, speech.listenCount)
-                speech.emit(SpeechEvent.Listening)
+                assertEquals(
+                    expected = 2,
+                    actual = speech.listenCount,
+                )
+                speech.emit(event = SpeechEvent.Listening)
                 runCurrent()
-                assertEquals(VoiceModePhase.Listening, chat.uiState.voice.mode)
-                assertTrue(chat.uiState.items.isEmpty())
+                assertEquals(
+                    expected = VoiceModePhase.Listening,
+                    actual = chat.uiState.voice.mode,
+                )
+                assertTrue(actual = chat.uiState.items.isEmpty())
             } finally {
                 mutex.unlock()
             }

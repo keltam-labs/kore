@@ -19,16 +19,25 @@ class RunKoreTestRestoreTest {
 
         runKoreTest { during = KoreDispatchers.provider }
 
-        assertNotSame(previous, during)
-        assertSame(previous, KoreDispatchers.provider)
+        assertNotSame(
+            illegal = previous,
+            actual = during,
+        )
+        assertSame(
+            expected = previous,
+            actual = KoreDispatchers.provider,
+        )
     }
 
     @Test
     fun givenTestThatFails_whenRunKoreTestEnds_thenPreviousProviderIsBack() {
         val previous = KoreDispatchers.provider
 
-        assertFailsWith<IllegalStateException> { runKoreTest { error("falló") } }
+        assertFailsWith<IllegalStateException> { runKoreTest { error(message = "falló") } }
 
-        assertSame(previous, KoreDispatchers.provider)
+        assertSame(
+            expected = previous,
+            actual = KoreDispatchers.provider,
+        )
     }
 }

@@ -18,13 +18,16 @@ import kotlin.test.assertTrue
 class ResourceStateTest {
     @Test
     fun givenSuccess_whenNextPageLoadsAndArrives_thenCombinesTheData() {
-        val firstPage: ResourceState<List<Int>> = successResource(listOf(1, 2))
+        val firstPage: ResourceState<List<Int>> = successResource(data = listOf(1, 2))
 
         val loading = firstPage.toLoadMoreOrLoading()
-        val next = loading.toSuccess(listOf(3)) { old, new -> old + new }
+        val next = loading.toSuccess(data = listOf(element = 3)) { old, new -> old + new }
 
-        assertIs<ResourceState.LoadMore<List<Int>>>(loading)
-        assertEquals(listOf(1, 2, 3), next.unwrap())
+        assertIs<ResourceState.LoadMore<List<Int>>>(value = loading)
+        assertEquals(
+            expected = listOf(1, 2, 3),
+            actual = next.unwrap(),
+        )
     }
 
     @Test
@@ -34,8 +37,8 @@ class ResourceStateTest {
             cause = IllegalStateException(),
         )
 
-        assertIs<ResourceState.Loading<List<Int>>>(failed.toLoadMoreOrLoading())
-        assertNull(failed.unwrapOrNull())
+        assertIs<ResourceState.Loading<List<Int>>>(value = failed.toLoadMoreOrLoading())
+        assertNull(actual = failed.unwrapOrNull())
     }
 
     @Test
@@ -49,10 +52,19 @@ class ResourceStateTest {
 
         val transformed = failed.transform { it * 10 }
 
-        assertIs<ResourceState.Error<Int>>(transformed)
-        assertEquals(20, transformed.data)
-        assertEquals("falló", transformed.error)
-        assertEquals(cause, transformed.cause)
+        assertIs<ResourceState.Error<Int>>(value = transformed)
+        assertEquals(
+            expected = 20,
+            actual = transformed.data,
+        )
+        assertEquals(
+            expected = "falló",
+            actual = transformed.error,
+        )
+        assertEquals(
+            expected = cause,
+            actual = transformed.cause,
+        )
     }
 
     // Igualdad
@@ -61,8 +73,8 @@ class ResourceStateTest {
     fun givenTwoStatesWithTheSameData_whenCompared_thenAreEqualWithTheSameHash() {
         val cause = IllegalStateException("x")
         val pairs = listOf(
-            successResource(listOf(1, 2)) to successResource(listOf(1, 2)),
-            loadMoreResource(listOf(1)) to loadMoreResource(listOf(1)),
+            successResource(data = listOf(1, 2)) to successResource(data = listOf(1, 2)),
+            loadMoreResource(data = listOf(element = 1)) to loadMoreResource(data = listOf(element = 1)),
             errorResource(
                 data = 1,
                 error = "falló",
@@ -78,18 +90,39 @@ class ResourceStateTest {
         )
 
         pairs.forEach { (first, second) ->
-            assertEquals(first, second)
-            assertEquals(first.hashCode(), second.hashCode())
+            assertEquals(
+                expected = first,
+                actual = second,
+            )
+            assertEquals(
+                expected = first.hashCode(),
+                actual = second.hashCode(),
+            )
         }
     }
 
     @Test
     fun givenStatesThatDifferInVariantOrData_whenCompared_thenAreNotEqual() {
-        assertNotEquals(successResource(1), successResource(2))
-        assertNotEquals<ResourceState<Int>>(successResource(1), loadMoreResource(1))
-        assertNotEquals<ResourceState<Int>>(errorResource(data = 1), successResource(1))
-        assertNotEquals(errorResource<Int>(error = "a"), errorResource(error = "b"))
-        assertNotEquals<ResourceState<Int>>(loadingResource(), noneResource())
+        assertNotEquals(
+            illegal = successResource(data = 1),
+            actual = successResource(data = 2),
+        )
+        assertNotEquals<ResourceState<Int>>(
+            illegal = successResource(data = 1),
+            actual = loadMoreResource(data = 1),
+        )
+        assertNotEquals<ResourceState<Int>>(
+            illegal = errorResource(data = 1),
+            actual = successResource(data = 1),
+        )
+        assertNotEquals(
+            illegal = errorResource<Int>(error = "a"),
+            actual = errorResource(error = "b"),
+        )
+        assertNotEquals<ResourceState<Int>>(
+            illegal = loadingResource(),
+            actual = noneResource(),
+        )
     }
 
     @Test
@@ -103,41 +136,67 @@ class ResourceStateTest {
             cause = IllegalStateException("x"),
         )
 
-        assertNotEquals(first, second)
+        assertNotEquals(
+            illegal = first,
+            actual = second,
+        )
     }
 
     @Test
     fun givenLoadingOfDifferentTypes_whenCompared_thenAreEqual() {
         // El tipo no existe en ejecución: un Loading no tiene nada que lo distinga de otro.
-        assertEquals<Any>(loadingResource<Int>(), loadingResource<String>())
+        assertEquals<Any>(
+            expected = loadingResource<Int>(),
+            actual = loadingResource<String>(),
+        )
     }
 
     @Test
     fun givenEachVariant_whenConvertedToString_thenShowsItsData() {
-        assertEquals("Success(data=[1, 2])", successResource(listOf(1, 2)).toString())
-        assertEquals("LoadMore(data=1)", loadMoreResource(1).toString())
-        assertEquals("Error(data=null, error=falló, cause=null)", errorResource<Int>(error = "falló").toString())
-        assertEquals("Loading", loadingResource<Int>().toString())
-        assertEquals("None", noneResource<Int>().toString())
+        assertEquals(
+            expected = "Success(data=[1, 2])",
+            actual = successResource(data = listOf(1, 2)).toString(),
+        )
+        assertEquals(
+            expected = "LoadMore(data=1)",
+            actual = loadMoreResource(data = 1).toString(),
+        )
+        assertEquals(
+            expected = "Error(data=null, error=falló, cause=null)",
+            actual = errorResource<Int>(error = "falló").toString(),
+        )
+        assertEquals(
+            expected = "Loading",
+            actual = loadingResource<Int>().toString(),
+        )
+        assertEquals(
+            expected = "None",
+            actual = noneResource<Int>().toString(),
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenUiStateWithLoading_whenLoadingIsAssignedAgain_thenDoesNotEmit() = runTest {
-        val handler = uiStateHandler(SavedStateHandle()) { ScreenState(items = loadingResource()) }
+        val handler = uiStateHandler(savedStateHandle = SavedStateHandle()) { ScreenState(items = loadingResource()) }
         val emitted = mutableListOf<ScreenState>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.uiStateFlow.collect { emitted += it }
         }
 
         handler.updateUiState { copy(items = loadingResource()) }
-        handler.setUiState(ScreenState(items = loadingResource()))
-        handler.updateUiState { copy(items = successResource(listOf(1))) }
-        handler.updateUiState { copy(items = successResource(listOf(1))) }
+        handler.setUiState(uiState = ScreenState(items = loadingResource()))
+        handler.updateUiState { copy(items = successResource(data = listOf(element = 1))) }
+        handler.updateUiState { copy(items = successResource(data = listOf(element = 1))) }
 
         assertEquals(
-            listOf(ScreenState(items = loadingResource()), ScreenState(items = successResource(listOf(1)))),
-            emitted,
+            expected = listOf(
+                ScreenState(
+                    items = loadingResource(),
+                ),
+                ScreenState(items = successResource(data = listOf(element = 1))),
+            ),
+            actual = emitted,
         )
     }
 
@@ -145,43 +204,73 @@ class ResourceStateTest {
 
     @Test
     fun givenBuilders_whenCalled_thenBuildEachVariantWithItsDefaults() {
-        assertEquals(ResourceState.Success(1), successResource(1))
-        assertEquals(ResourceState.LoadMore(1), loadMoreResource(1))
         assertEquals(
-            ResourceState.Error<Int>(
+            expected = ResourceState.Success(data = 1),
+            actual = successResource(data = 1),
+        )
+        assertEquals(
+            expected = ResourceState.LoadMore(data = 1),
+            actual = loadMoreResource(data = 1),
+        )
+        assertEquals(
+            expected = ResourceState.Error<Int>(
                 data = null,
                 error = "",
                 cause = null,
             ),
-            errorResource(),
+            actual = errorResource(),
         )
-        assertEquals(ResourceState.Loading<Int>(), loadingResource())
-        assertSame(ResourceState.None, noneResource<Int>())
+        assertEquals(
+            expected = ResourceState.Loading<Int>(),
+            actual = loadingResource(),
+        )
+        assertSame(
+            expected = ResourceState.None,
+            actual = noneResource<Int>(),
+        )
     }
 
     @Test
     fun givenEachVariant_whenAskingItsKind_thenOnlyItsPredicatesAreTrue() {
-        val success: ResourceState<Int> = successResource(1)
-        val loadMore: ResourceState<Int> = loadMoreResource(1)
+        val success: ResourceState<Int> = successResource(data = 1)
+        val loadMore: ResourceState<Int> = loadMoreResource(data = 1)
         val loading: ResourceState<Int> = loadingResource()
         val error: ResourceState<Int> = errorResource()
         val none: ResourceState<Int> = noneResource()
         val all = listOf(success, loadMore, loading, error, none)
 
-        assertEquals(listOf(true, false, false, false, false), all.map { it.isSuccess() })
-        assertEquals(listOf(false, true, true, true, true), all.map { it.isNotSuccess() })
-        assertEquals(listOf(false, true, true, false, false), all.map { it.isLoadingOrLoadMore() })
-        assertEquals(listOf(false, false, false, true, false), all.map { it.isError() })
-        assertEquals(listOf(false, false, false, false, true), all.map { it.isNone() })
+        assertEquals(
+            expected = listOf(true, false, false, false, false),
+            actual = all.map { it.isSuccess() },
+        )
+        assertEquals(
+            expected = listOf(false, true, true, true, true),
+            actual = all.map { it.isNotSuccess() },
+        )
+        assertEquals(
+            expected = listOf(false, true, true, false, false),
+            actual = all.map { it.isLoadingOrLoadMore() },
+        )
+        assertEquals(
+            expected = listOf(false, false, false, true, false),
+            actual = all.map { it.isError() },
+        )
+        assertEquals(
+            expected = listOf(false, false, false, false, true),
+            actual = all.map { it.isNone() },
+        )
     }
 
     // toSuccess
 
     @Test
     fun givenStateWithData_whenToSuccessWithoutCombine_thenReplacesTheData() {
-        val loadingMore: ResourceState<List<Int>> = loadMoreResource(listOf(1))
+        val loadingMore: ResourceState<List<Int>> = loadMoreResource(data = listOf(element = 1))
 
-        assertEquals(successResource(listOf(2)), loadingMore.toSuccess(listOf(2)))
+        assertEquals(
+            expected = successResource(data = listOf(element = 2)),
+            actual = loadingMore.toSuccess(data = listOf(element = 2)),
+        )
     }
 
     @Test
@@ -191,13 +280,19 @@ class ResourceStateTest {
         var combined = 0
 
         withoutData.forEach { state ->
-            val next = state.toSuccess(listOf(3)) { old, new ->
+            val next = state.toSuccess(data = listOf(element = 3)) { old, new ->
                 combined++
                 old + new
             }
-            assertEquals(successResource(listOf(3)), next)
+            assertEquals(
+                expected = successResource(data = listOf(element = 3)),
+                actual = next,
+            )
         }
-        assertEquals(0, combined)
+        assertEquals(
+            expected = 0,
+            actual = combined,
+        )
     }
 
     @Test
@@ -207,19 +302,30 @@ class ResourceStateTest {
             error = "sin red",
         )
 
-        val next = failedNextPage.toSuccess(listOf(3)) { old, new -> old + new }
+        val next = failedNextPage.toSuccess(data = listOf(element = 3)) { old, new -> old + new }
 
-        assertEquals(successResource(listOf(1, 2, 3)), next)
+        assertEquals(
+            expected = successResource(data = listOf(1, 2, 3)),
+            actual = next,
+        )
     }
 
     @Test
     fun givenSuccessOrLoadMoreWithNullData_whenToSuccessWithCombine_thenCombinesWithNull() {
         // Con un T que admite null, null es un dato previo: se combina con él en vez de descartarlo.
-        val withNullData = listOf<ResourceState<List<Int>?>>(successResource(null), loadMoreResource(null))
+        val withNullData =
+            listOf<ResourceState<List<Int>?>>(successResource(data = null), loadMoreResource(data = null))
 
         withNullData.forEach { state ->
-            val next = state.toSuccess(listOf(3)) { old, new -> listOf(old?.size ?: -1) + new.orEmpty() }
-            assertEquals(successResource(listOf(-1, 3)), next, "desde $state")
+            val next = state.toSuccess(data = listOf(element = 3)) { old, new ->
+                listOf(element = old?.size ?: -1) +
+                    new.orEmpty()
+            }
+            assertEquals(
+                expected = successResource(data = listOf(-1, 3)),
+                actual = next,
+                message = "desde $state",
+            )
         }
     }
 
@@ -228,44 +334,62 @@ class ResourceStateTest {
     @Test
     fun givenEachVariant_whenToLoadMoreOrLoading_thenKeepsTheDataIfThereIsAny() {
         val transitions = listOf<Pair<ResourceState<Int>, ResourceState<Int>>>(
-            successResource(1) to loadMoreResource(1),
+            successResource(data = 1) to loadMoreResource(data = 1),
             errorResource(
                 data = 1,
                 error = "x",
-            ) to loadMoreResource(1),
+            ) to loadMoreResource(data = 1),
             errorResource<Int>(error = "x") to loadingResource<Int>(),
-            loadMoreResource(1) to loadMoreResource(1),
+            loadMoreResource(data = 1) to loadMoreResource(data = 1),
             loadingResource<Int>() to loadingResource<Int>(),
             noneResource<Int>() to loadingResource<Int>(),
         )
 
-        transitions.forEach { (from, expected) -> assertEquals(expected, from.toLoadMoreOrLoading(), "desde $from") }
+        transitions.forEach { (from, expected) ->
+            assertEquals(
+                expected = expected,
+                actual = from.toLoadMoreOrLoading(),
+                message = "desde $from",
+            )
+        }
     }
 
     // unwrap y containsData
 
     @Test
     fun givenSuccessOrLoadMore_whenUnwrap_thenReturnsTheData() {
-        assertEquals(1, successResource(1).unwrap())
-        assertEquals(1, loadMoreResource(1).unwrap())
+        assertEquals(
+            expected = 1,
+            actual = successResource(data = 1).unwrap(),
+        )
+        assertEquals(
+            expected = 1,
+            actual = loadMoreResource(data = 1).unwrap(),
+        )
     }
 
     @Test
     fun givenSuccessOrLoadMoreWithNullData_whenUnwrap_thenReturnsNull() {
         // Con un T que admite null, null es un dato: containsData y unwrap coinciden en que lo hay.
-        val withNullData = listOf<ResourceState<Int?>>(successResource(null), loadMoreResource(null))
+        val withNullData = listOf<ResourceState<Int?>>(successResource(data = null), loadMoreResource(data = null))
 
         withNullData.forEach { state ->
-            assertTrue(state.containsData(), "desde $state")
-            assertNull(state.unwrap(), "desde $state")
+            assertTrue(
+                actual = state.containsData(),
+                message = "desde $state",
+            )
+            assertNull(
+                actual = state.unwrap(),
+                message = "desde $state",
+            )
         }
     }
 
     @Test
     fun givenErrorWithPreviousData_whenUnwrap_thenReturnsThePreviousData() {
         assertEquals(
-            1,
-            errorResource(
+            expected = 1,
+            actual = errorResource(
                 data = 1,
                 error = "x",
             ).unwrap(),
@@ -278,7 +402,10 @@ class ResourceStateTest {
 
         val error = assertFailsWith<IllegalStateException> { failed.unwrap() }
 
-        assertEquals("Error(data=null, error=x, cause=null) no tiene datos", error.message)
+        assertEquals(
+            expected = "Error(data=null, error=x, cause=null) no tiene datos",
+            actual = error.message,
+        )
     }
 
     @Test
@@ -287,7 +414,10 @@ class ResourceStateTest {
 
         val error = assertFailsWith<IllegalStateException> { loading.unwrap() }
 
-        assertEquals("Loading no tiene datos", error.message)
+        assertEquals(
+            expected = "Loading no tiene datos",
+            actual = error.message,
+        )
     }
 
     @Test
@@ -296,14 +426,17 @@ class ResourceStateTest {
 
         val error = assertFailsWith<IllegalStateException> { none.unwrap() }
 
-        assertEquals("None no tiene datos", error.message)
+        assertEquals(
+            expected = "None no tiene datos",
+            actual = error.message,
+        )
     }
 
     @Test
     fun givenEachVariant_whenContainsData_thenTrueOnlyIfItHasData() {
         val expected = listOf<Pair<ResourceState<Int>, Boolean>>(
-            successResource(1) to true,
-            loadMoreResource(1) to true,
+            successResource(data = 1) to true,
+            loadMoreResource(data = 1) to true,
             errorResource(
                 data = 1,
                 error = "x",
@@ -313,7 +446,13 @@ class ResourceStateTest {
             noneResource<Int>() to false,
         )
 
-        expected.forEach { (state, contains) -> assertEquals(contains, state.containsData(), "desde $state") }
+        expected.forEach { (state, contains) ->
+            assertEquals(
+                expected = contains,
+                actual = state.containsData(),
+                message = "desde $state",
+            )
+        }
     }
 
     // transform
@@ -321,15 +460,19 @@ class ResourceStateTest {
     @Test
     fun givenEachVariant_whenTransformed_thenKeepsTheVariantAndTransformsTheData() {
         val transitions = listOf<Pair<ResourceState<Int>, ResourceState<String>>>(
-            successResource(1) to successResource("1"),
-            loadMoreResource(2) to loadMoreResource("2"),
+            successResource(data = 1) to successResource(data = "1"),
+            loadMoreResource(data = 2) to loadMoreResource(data = "2"),
             errorResource<Int>(error = "x") to errorResource<String>(error = "x"),
             loadingResource<Int>() to loadingResource<String>(),
             noneResource<Int>() to noneResource<String>(),
         )
 
         transitions.forEach { (from, expected) ->
-            assertEquals(expected, from.transform { it.toString() }, "desde $from")
+            assertEquals(
+                expected = expected,
+                actual = from.transform { it.toString() },
+                message = "desde $from",
+            )
         }
     }
 
@@ -345,7 +488,10 @@ class ResourceStateTest {
             }
         }
 
-        assertEquals(0, calls)
+        assertEquals(
+            expected = 0,
+            actual = calls,
+        )
     }
 
     private data class ScreenState(

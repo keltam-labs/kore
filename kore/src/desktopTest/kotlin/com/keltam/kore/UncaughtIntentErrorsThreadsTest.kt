@@ -27,19 +27,22 @@ class UncaughtIntentErrorsThreadsTest {
 
     @Test
     fun givenSameErrorReportedFromSeveralThreadsAtOnce_whenRecorded_thenRecordedOnce() {
-        val errors = List(ROUNDS) { round -> IllegalStateException("falló $round") }
+        val errors = List(size = ROUNDS) { round -> IllegalStateException("falló $round") }
         val barrier = CyclicBarrier(THREADS)
 
-        List(THREADS) {
+        List(size = THREADS) {
             thread {
                 errors.forEach { error ->
                     barrier.await()
-                    UncaughtIntentErrors.report(error)
+                    UncaughtIntentErrors.report(error = error)
                 }
             }
         }.forEach { it.join() }
 
-        assertEquals(errors, recorded.toList())
+        assertEquals(
+            expected = errors,
+            actual = recorded.toList(),
+        )
     }
 
     private companion object {

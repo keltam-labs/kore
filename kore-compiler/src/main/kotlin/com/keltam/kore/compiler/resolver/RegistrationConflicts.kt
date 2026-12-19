@@ -15,7 +15,7 @@ internal fun KSDeclaration.registrationAnnotations(): List<String> = annotations
         when {
             qualified in directRegistrations -> "@${type.simpleName.asString()}"
             this is KSClassDeclaration && type.findAnnotation(
-                KoreNames.DATA_SOURCE,
+                fqn = KoreNames.DATA_SOURCE,
             ) != null -> "@${type.simpleName.asString()}"
             else -> null
         }
@@ -37,22 +37,35 @@ internal fun KSDeclaration.reportRegistrationConflicts(
 ) {
     if (registrations.size > 1) {
         logger.error(
-            "${displayName()} lleva más de una anotación de registro de Kore: ${registrations.joinToString()}",
-            this,
+            message = "${displayName()} lleva más de una anotación " +
+                "de registro de Kore: ${registrations.joinToString()}",
+            symbol = this,
         )
     }
     if (registrations.isEmpty()) {
         return
     }
 
-    if (findAnnotation(KoreNames.KORE_MODEL) == null && hasKoinViewModel()) {
-        reportDoubleRegistration(registrations, "KoinViewModel", logger)
+    if (findAnnotation(fqn = KoreNames.KORE_MODEL) == null && hasKoinViewModel()) {
+        reportDoubleRegistration(
+            registrations = registrations,
+            annotation = "KoinViewModel",
+            logger = logger,
+        )
     }
-    if (findAnnotation(KoreNames.KOIN_SINGLE) != null) {
-        reportDoubleRegistration(registrations, "Single", logger)
+    if (findAnnotation(fqn = KoreNames.KOIN_SINGLE) != null) {
+        reportDoubleRegistration(
+            registrations = registrations,
+            annotation = "Single",
+            logger = logger,
+        )
     }
-    if (findAnnotation(KoreNames.KOIN_FACTORY) != null) {
-        reportDoubleRegistration(registrations, "Factory", logger)
+    if (findAnnotation(fqn = KoreNames.KOIN_FACTORY) != null) {
+        reportDoubleRegistration(
+            registrations = registrations,
+            annotation = "Factory",
+            logger = logger,
+        )
     }
 }
 
@@ -75,7 +88,8 @@ private fun KSDeclaration.reportDoubleRegistration(
     logger: TrackingLogger,
 ) {
     logger.error(
-        "${displayName()} tiene ${registrations.joinToString()} de Kore y @$annotation de Koin Annotations: quedaría registrada dos veces en Koin",
-        this,
+        message = "${displayName()} tiene ${registrations.joinToString()} de Kore " +
+            "y @$annotation de Koin Annotations: quedaría registrada dos veces en Koin",
+        symbol = this,
     )
 }

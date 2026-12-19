@@ -12,7 +12,7 @@ package com.keltam.kore
  * [navigationKeys] reúne los nombres calificados de las claves de navegación públicas.
  */
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 @KoreInternalApi
 public annotation class KoreModuleHint(
     val id: String,

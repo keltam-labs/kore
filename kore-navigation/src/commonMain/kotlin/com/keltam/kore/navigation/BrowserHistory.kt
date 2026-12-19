@@ -32,15 +32,15 @@ internal class KoreBrowserHistory(
             if (restoring) {
                 return@collect
             }
-            val stack = routes(entries) ?: return@collect
+            val stack = routes(entries = entries) ?: return@collect
             if (stack.isEmpty()) {
                 return@collect
             }
-            val state = encode(stack)
+            val state = encode(stack = stack)
             if (state != previousState) {
                 writeStack(
-                    stack,
-                    state,
+                    stack = stack,
+                    state = state,
                     replace = previousState == null || replaceAfterRedirect,
                 )
             }
@@ -49,71 +49,79 @@ internal class KoreBrowserHistory(
 
     private fun writeStack(
         stack: List<KoreObservedRoute>,
-        state: String = encode(stack),
+        state: String = encode(stack = stack),
         replace: Boolean,
     ) {
-        val url = stack.asReversed().firstNotNullOfOrNull(registry::browserUrl) ?: "/"
+        val url = stack.asReversed().firstNotNullOfOrNull(transform = registry::browserUrl) ?: "/"
         replaceAfterRedirect = false
         write(state, url, replace)
         previousState = state
     }
 
     fun restore(state: String?) {
-        if (state == null || !state.startsWith(STATE_PREFIX)) {
+        if (state == null || !state.startsWith(prefix = STATE_PREFIX)) {
             return
         }
-        val current = routes(controller.currentBackStack.value) ?: return
+        val current = routes(entries = controller.currentBackStack.value) ?: return
         val desired = try {
-            Json.parseToJsonElement(state.removePrefix(STATE_PREFIX)).jsonArray.map {
+            Json.parseToJsonElement(string = state.removePrefix(prefix = STATE_PREFIX)).jsonArray.map {
                 val entry = it.jsonArray
-                KoreObservedRoute(entry[0].jsonPrimitive.content, entry[1].jsonObject)
+                KoreObservedRoute(
+                    type = entry[0].jsonPrimitive.content,
+                    arguments = entry[1].jsonObject,
+                )
             }
         } catch (_: IllegalArgumentException) {
             return writeStack(
-                current,
+                stack = current,
                 replace = true,
             )
         } catch (_: IndexOutOfBoundsException) {
             return writeStack(
-                current,
+                stack = current,
                 replace = true,
             )
         }
         if (desired.isEmpty()) {
             return writeStack(
-                current,
+                stack = current,
                 replace = true,
             )
         }
-        val common = current.zip(desired).takeWhile { (a, b) -> a == b }.size
-        val routes = desired.drop(common).map { route ->
-            val resolved = registry.resolveRoute(route.type, route.arguments.toString())
+        val common = current.zip(other = desired).takeWhile { (a, b) -> a == b }.size
+        val routes = desired.drop(n = common).map { route ->
+            val resolved = registry.resolveRoute(
+                type = route.type,
+                json = route.arguments.toString(),
+            )
             val target = (resolved as? KoreNavigationResult.Navigated)?.route
-            if (target == null || controller.graph.findNode(target::class) == null) {
+            if (target == null || controller.graph.findNode(route = target::class) == null) {
                 return writeStack(
-                    current,
+                    stack = current,
                     replace = true,
                 )
             }
             target
         }
 
-        val previousActivation = router.activation(controller)
+        val previousActivation = router.activation(controller = controller)
         previousState = state
         replaceAfterRedirect = false
         restoring = true
         try {
             if (common == 0) {
+                // Navigation llama al parámetro destinationId en Android y route en los demás targets.
+                @Suppress("KORE_POSITIONAL_ARGUMENT")
                 controller.popBackStack(
                     controller.graph.id,
                     inclusive = true,
                 )
             } else {
-                repeat(current.size - common) { controller.popBackStack() }
+                repeat(times = current.size - common) { controller.popBackStack() }
             }
-            routes.forEach { controller.navigate(it) }
+            routes.forEach { controller.navigate(route = it) }
             // El guard puede suspender. La marca pertenece solo a la activación restaurada.
-            router.activation(controller)?.takeIf { it !== previousActivation }?.let { restored ->
+            router.activation(controller = controller)?.takeIf { it !== previousActivation }?.let { restored ->
                 restored.onBrowserRedirect = { replaceAfterRedirect = true }
             }
         } finally {
@@ -122,10 +130,10 @@ internal class KoreBrowserHistory(
     }
 
     private fun routes(entries: List<NavBackStackEntry>): List<KoreObservedRoute>? =
-        entries.filterNot { it.destination is NavGraph }.map { registry.observedRoute(it) ?: return null }
+        entries.filterNot { it.destination is NavGraph }.map { registry.observedRoute(entry = it) ?: return null }
 
     private fun encode(stack: List<KoreObservedRoute>): String = STATE_PREFIX + JsonArray(
-        stack.map { JsonArray(listOf(JsonPrimitive(it.type), it.arguments)) },
+        content = stack.map { JsonArray(content = listOf(JsonPrimitive(value = it.type), it.arguments)) },
     )
 
     private companion object {

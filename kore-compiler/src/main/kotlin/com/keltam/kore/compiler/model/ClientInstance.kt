@@ -17,7 +17,9 @@ internal data class ProvidedInstance(
 
 /** Los nombres de instancia repetidos, con sus orígenes y el registro por defecto primero. */
 internal fun duplicateInstances(instances: List<ProvidedInstance>): List<Pair<String?, List<String>>> = instances
-    .groupBy({ it.name }, { it.origin })
-    .filterValues { it.size > 1 }
+    .groupBy(
+        keySelector = { it.name },
+        valueTransform = { it.origin },
+    ).filterValues { it.size > 1 }
     .toList()
     .sortedBy { (name, _) -> name.orEmpty() }

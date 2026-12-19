@@ -12,15 +12,15 @@ class LoaderHandlerTest {
 
         handler.isLoading = true
 
-        assertTrue(handler.isLoadingFlow.value)
+        assertTrue(actual = handler.isLoadingFlow.value)
         handler.isLoading = false
-        assertFalse(handler.isLoadingFlow.value)
+        assertFalse(actual = handler.isLoadingFlow.value)
     }
 
     @Test
     fun givenLoader_whenReadingItsFlow_thenCannotBeWrittenFromOutside() {
         val handler = loaderHandler()
 
-        assertFalse(handler.isLoadingFlow is MutableStateFlow<*>)
+        assertFalse(actual = handler.isLoadingFlow is MutableStateFlow<*>)
     }
 }

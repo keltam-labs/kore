@@ -15,35 +15,47 @@ public class WhisperSpeechTranscriber internal constructor(
         languageTag: String,
         onPreparing: (Float?) -> Unit = {},
     ): Result<String> {
-        val language = SpeechLocales.whisperLanguage(languageTag)
-            ?: return Result.failure(IllegalArgumentException("Whisper no admite el idioma «$languageTag»"))
+        val language = SpeechLocales.whisperLanguage(tag = languageTag)
+            ?: return Result.failure(exception = IllegalArgumentException("Whisper no admite el idioma «$languageTag»"))
         if (samples.isEmpty()) {
-            return Result.success("")
+            return Result.success(value = "")
         }
         return try {
             try {
-                engine.prepare(onPreparing)
+                engine.prepare(onPreparing = onPreparing)
             } catch (cancelled: CancellationException) {
                 currentCoroutineContext().ensureActive()
-                throw cancelledModelPreparation(cancelled)
+                throw cancelledModelPreparation(cause = cancelled)
             }
             val text = buildList {
                 var start = 0
                 while (start < samples.size) {
-                    val end = start + minOf(samples.size - start, WhisperAudio.WINDOW_SAMPLES)
-                    val chunk = samples.copyOfRange(start, end)
+                    val end = start + minOf(
+                        a = samples.size - start,
+                        b = WhisperAudio.WINDOW_SAMPLES,
+                    )
+                    val chunk = samples.copyOfRange(
+                        fromIndex = start,
+                        toIndex = end,
+                    )
                     if (chunk.any { it != 0f }) {
-                        add(engine.transcribe(chunk, language, prompt))
+                        add(
+                            element = engine.transcribe(
+                                samples = chunk,
+                                language = language,
+                                prompt = prompt,
+                            ),
+                        )
                     }
                     start = end
                 }
-            }.filter(String::isNotBlank).joinToString(" ")
-            Result.success(text)
+            }.filter(predicate = String::isNotBlank).joinToString(separator = " ")
+            Result.success(value = text)
         } catch (cancelled: CancellationException) {
             currentCoroutineContext().ensureActive()
-            Result.failure(cancelled)
+            Result.failure(exception = cancelled)
         } catch (error: Exception) {
-            Result.failure(error)
+            Result.failure(exception = error)
         }
     }
 }

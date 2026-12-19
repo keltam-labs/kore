@@ -90,24 +90,24 @@ public class KoreDestinationRegistry(
         context: CoroutineContext,
         isCompact: () -> Boolean,
     ): Pair<KoreHostRouter, () -> Unit> {
-        val standalone = standaloneRouters.getOrPut(controller) {
-            val scope = CoroutineScope(context.minusKey(Job))
+        val standalone = standaloneRouters.getOrPut(key = controller) {
+            val scope = CoroutineScope(context = context.minusKey(key = Job))
             StandaloneRouter(
-                scope,
-                KoreHostRouter(
-                    this,
-                    scope,
+                scope = scope,
+                router = KoreHostRouter(
+                    registry = this,
+                    scope = scope,
                     isCompact = isCompact,
                 ),
             )
         }
         standalone.users++
-        val unobserve = standalone.router.observe(controller)
+        val unobserve = standalone.router.observe(controller = controller)
         return standalone.router to {
             unobserve()
             standalone.users--
             if (standalone.users == 0) {
-                standaloneRouters.remove(controller)
+                standaloneRouters.remove(key = controller)
                 standalone.scope.cancel()
             }
         }
@@ -126,7 +126,12 @@ public class KoreDestinationRegistry(
 
     private val links = this.destinations
         .mapNotNull { destination ->
-            destination.deepLink?.let { DeepLinkPattern(destination, it) }
+            destination.deepLink?.let {
+                DeepLinkPattern(
+                    destination = destination,
+                    pattern = it,
+                )
+            }
         }.sortedByDescending { it.specificity }
     private val linksByType = links.associateBy { it.destination.serialName }
 
@@ -135,11 +140,13 @@ public class KoreDestinationRegistry(
     internal fun destination(route: KClass<*>): KoreDestination? = byRoute[route]
 
     internal fun destination(route: NavDestination): KoreDestination? =
-        destinations.firstOrNull { route.hasRoute(it.route) }
+        destinations.firstOrNull { route.hasRoute(route = it.route) }
 
     internal fun transition(destination: KoreDestination): NavTransition? =
         if (destination.kind == DestinationKind.Screen) {
-            (destination.transition ?: destination.graph.transition?.let { it::class })?.let(transitionsByKey::getValue)
+            (destination.transition ?: destination.graph.transition?.let { it::class })?.let(
+                block = transitionsByKey::getValue,
+            )
         } else {
             null
         }
@@ -149,10 +156,10 @@ public class KoreDestinationRegistry(
             val names = duplicates.joinToString { "'${it.pattern}' (${it.destination.name})" }
             throw IllegalArgumentException("Patrones deepLink duplicados: $names")
         }
-        require(guardsByKey.size == guards.size) { "Hay implementaciones de guard duplicadas" }
+        require(value = guardsByKey.size == guards.size) { "Hay implementaciones de guard duplicadas" }
         graphs.forEach { graph ->
             graph.guards.forEach { key ->
-                require(key::class in guardsByKey) {
+                require(value = key::class in guardsByKey) {
                     "El grafo ${graph::class} requiere el guard ${key::class}, que no tiene implementación"
                 }
             }
@@ -160,12 +167,12 @@ public class KoreDestinationRegistry(
         this.destinations.forEach { destination ->
             destination.guards.forEach { key ->
                 require(
-                    key in guardsByKey,
+                    value = key in guardsByKey,
                 ) { "La ruta ${destination.name} requiere el guard $key, que no tiene implementación" }
             }
         }
-        require(shellsByKey.size == shells.size) { "Hay implementaciones de Shell duplicadas" }
-        require(transitionsByKey.size == transitions.size + builtinTransitions.size) {
+        require(value = shellsByKey.size == shells.size) { "Hay implementaciones de Shell duplicadas" }
+        require(value = transitionsByKey.size == transitions.size + builtinTransitions.size) {
             "Hay implementaciones de transición duplicadas"
         }
         val shellKeys =
@@ -173,10 +180,14 @@ public class KoreDestinationRegistry(
         val screens = this.destinations.filter { it.kind == DestinationKind.Screen }
         val transitionKeys = screens.mapNotNull { it.graph.transition?.let { key -> key::class } } +
             screens.mapNotNull { it.transition }
-        shellKeys.forEach { require(it in shellsByKey) { "Falta la implementación de Shell para $it" } }
-        transitionKeys.forEach { require(it in transitionsByKey) { "Falta la implementación de transición para $it" } }
-        require(bySerialName.size == this.destinations.size) { "Hay nombres seriales de ruta duplicados" }
-        require(this.destinations.distinctBy { it.route }.size == this.destinations.size) {
+        shellKeys.forEach { require(value = it in shellsByKey) { "Falta la implementación de Shell para $it" } }
+        transitionKeys.forEach {
+            require(
+                value = it in transitionsByKey,
+            ) { "Falta la implementación de transición para $it" }
+        }
+        require(value = bySerialName.size == this.destinations.size) { "Hay nombres seriales de ruta duplicados" }
+        require(value = this.destinations.distinctBy { it.route }.size == this.destinations.size) {
             "Hay rutas registradas más de una vez"
         }
     }
@@ -189,18 +200,28 @@ public class KoreDestinationRegistry(
     public fun urlFor(route: KoreObservedRoute): String? {
         val link = linksByType[route.type] ?: return null
         val query = link.destination.encodeLinkArguments?.let { encode ->
-            val decoded = resolveRoute(route.type, route.arguments.toString()) as? KoreNavigationResult.Navigated
-                ?: return null
+            val decoded =
+                resolveRoute(
+                    type = route.type,
+                    json = route.arguments.toString(),
+                ) as? KoreNavigationResult.Navigated
+                    ?: return null
             encode(decoded.route)
         } ?: route.arguments
-        val url = link.url(route.arguments, query) ?: return null
-        val resolved = resolveLink(url) as? KoreNavigationResult.Navigated ?: return null
-        val destination = destination(resolved.route::class) ?: return null
+        val url = link.url(
+            arguments = route.arguments,
+            queryArguments = query,
+        ) ?: return null
+        val resolved = resolveLink(url = url) as? KoreNavigationResult.Navigated ?: return null
+        val destination = destination(route = resolved.route::class) ?: return null
         if (destination !== link.destination) {
             return null
         }
         val observed = try {
-            observedRoute(destination, resolved.route)
+            observedRoute(
+                destination = destination,
+                route = resolved.route,
+            )
         } catch (error: Exception) {
             if (error is CancellationException) {
                 throw error
@@ -211,30 +232,42 @@ public class KoreDestinationRegistry(
     }
 
     internal fun resolveLink(url: String): KoreNavigationResult {
-        val address = DeepLinkUrl(url)
-        val link = links.firstOrNull { it.matches(address.path) } ?: return KoreNavigationResult.UnknownLink
+        val address = DeepLinkUrl(url = url)
+        val link = links.firstOrNull { it.matches(path = address.path) } ?: return KoreNavigationResult.UnknownLink
         return decodeArguments {
-            resolveRoute(link.destination.serialName, link.arguments(address).toString())
+            resolveRoute(
+                type = link.destination.serialName,
+                json = link.arguments(url = address).toString(),
+            )
         }
     }
 
     internal fun browserUrl(route: KoreObservedRoute): String? =
-        if (bySerialName[route.type]?.kind == DestinationKind.Screen) urlFor(route) else null
+        if (bySerialName[route.type]?.kind == DestinationKind.Screen) urlFor(route = route) else null
 
     internal fun observedRoute(entry: NavBackStackEntry): KoreObservedRoute? {
-        val destination = destination(entry.destination) ?: return null
-        return observedRoute(destination, entry)
+        val destination = destination(route = entry.destination) ?: return null
+        return observedRoute(
+            destination = destination,
+            entry = entry,
+        )
     }
 
     internal fun observedRoute(
         destination: KoreDestination,
         entry: NavBackStackEntry,
-    ): KoreObservedRoute = observedRoute(destination, typedRoute(destination, entry))
+    ): KoreObservedRoute = observedRoute(
+        destination = destination,
+        route = typedRoute(
+            destination = destination,
+            entry = entry,
+        ),
+    )
 
     internal fun typedRoute(
         destination: KoreDestination,
         entry: NavBackStackEntry,
-    ): Any = destination.readRoute?.invoke(entry) ?: entry.toRoute<Any>(destination.route)
+    ): Any = destination.readRoute?.invoke(entry) ?: entry.toRoute<Any>(route = destination.route)
 
     @OptIn(ExperimentalSerializationApi::class)
     internal fun observedRoute(
@@ -242,8 +275,18 @@ public class KoreDestinationRegistry(
         route: Any,
     ): KoreObservedRoute {
         val arguments = destination.encodeRoute?.invoke(route)
-            ?: Json.encodeToJsonElement(serializer(destination.route, emptyList(), false), route) as JsonObject
-        return KoreObservedRoute(destination.serialName, arguments)
+            ?: Json.encodeToJsonElement(
+                serializer = serializer(
+                    kClass = destination.route,
+                    typeArgumentsSerializers = emptyList(),
+                    isNullable = false,
+                ),
+                value = route,
+            ) as JsonObject
+        return KoreObservedRoute(
+            type = destination.serialName,
+            arguments = arguments,
+        )
     }
 
     /** Decodifica los argumentos de [type]. La orden de navegación se aplica por separado. */
@@ -262,7 +305,14 @@ public class KoreDestinationRegistry(
             throw error
         }
         KoreNavigationResult.InvalidArguments(
-            listOf(KoreIntentViolation("", "json", error.message ?: "Argumentos inválidos")),
+            violations = listOf(
+                element = KoreIntentViolation(
+                    field = "",
+                    rule = "json",
+                    message =
+                        error.message ?: "Argumentos inválidos",
+                ),
+            ),
         )
     }
 }

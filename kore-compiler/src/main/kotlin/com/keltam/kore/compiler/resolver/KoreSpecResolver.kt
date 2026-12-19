@@ -34,81 +34,142 @@ internal object KoreSpecResolver {
         screens: List<ResolvedScreen>,
         navigationBindings: List<ResolvedNavigationBinding>,
     ): JsonObject = buildJsonObject {
-        put("id", id)
+        put(
+            key = "id",
+            value = id,
+        )
         val descriptions = screens
             .filter { it.description.isNotEmpty() }
             .sortedBy { it.route.displayName() }
             .groupBy { it.viewModel.displayName() }
-        putJsonArray("screens") {
+        putJsonArray(key = "screens") {
             screens.sortedBy { it.route.displayName() }.forEach { screen ->
                 add(
-                    buildJsonObject {
-                        putJsonObject("route") {
-                            put("name", screen.route.displayName())
-                            put("type", screen.payload.serialName)
+                    element = buildJsonObject {
+                        putJsonObject(key = "route") {
+                            put(
+                                key = "name",
+                                value = screen.route.displayName(),
+                            )
+                            put(
+                                key = "type",
+                                value = screen.payload.serialName,
+                            )
                         }
-                        put("graph", screen.graph.displayName())
-                        put("kind", screen.kind)
-                        screen.shell?.let { put("shell", checkNotNull(it.qualifiedName).asString()) }
-                        screen.transition?.let { put("transition", checkNotNull(it.qualifiedName).asString()) }
-                        putJsonArray("guards") { screen.guards.forEach { add(it.displayName()) } }
-                        put("description", screen.description)
-                        put("viewModel", screen.viewModel.displayName())
-                        put("inputSchema", screen.payload.schema())
-                        screen.deepLink?.let { put("deepLink", it) }
+                        put(
+                            key = "graph",
+                            value = screen.graph.displayName(),
+                        )
+                        put(
+                            key = "kind",
+                            value = screen.kind,
+                        )
+                        screen.shell?.let {
+                            put(
+                                key = "shell",
+                                value = checkNotNull(value = it.qualifiedName).asString(),
+                            )
+                        }
+                        screen.transition?.let {
+                            put(
+                                key = "transition",
+                                value = checkNotNull(value = it.qualifiedName).asString(),
+                            )
+                        }
+                        putJsonArray(key = "guards") { screen.guards.forEach { add(value = it.displayName()) } }
+                        put(
+                            key = "description",
+                            value = screen.description,
+                        )
+                        put(
+                            key = "viewModel",
+                            value = screen.viewModel.displayName(),
+                        )
+                        put(
+                            key = "inputSchema",
+                            element = screen.payload.schema(),
+                        )
+                        screen.deepLink?.let {
+                            put(
+                                key = "deepLink",
+                                value = it,
+                            )
+                        }
                         if (!screen.driver) {
-                            put("driver", false)
+                            put(
+                                key = "driver",
+                                value = false,
+                            )
                         }
                     },
                 )
             }
         }
         if (navigationBindings.any { it.guard != null }) {
-            putJsonArray("guards") {
+            putJsonArray(key = "guards") {
                 navigationBindings.filter { it.guard != null }.sortedBy { it.key.displayName() }.forEach {
                     add(
-                        buildJsonObject {
-                            put("key", it.key.displayName())
-                            put("implementation", it.implementation.displayName())
+                        element = buildJsonObject {
+                            put(
+                                key = "key",
+                                value = it.key.displayName(),
+                            )
+                            put(
+                                key = "implementation",
+                                value = it.implementation.displayName(),
+                            )
                         },
                     )
                 }
             }
         }
-        putJsonArray("shells") {
+        putJsonArray(key = "shells") {
             navigationBindings
                 .filter { it.implementation is KSFunctionDeclaration }
                 .sortedBy { it.key.displayName() }
                 .forEach { shell ->
                     add(
-                        buildJsonObject {
-                            put("key", checkNotNull(shell.key.qualifiedName).asString())
-                            put("function", checkNotNull(shell.implementation.qualifiedName).asString())
+                        element = buildJsonObject {
+                            put(
+                                key = "key",
+                                value = checkNotNull(value = shell.key.qualifiedName).asString(),
+                            )
+                            put(
+                                key = "function",
+                                value = checkNotNull(value = shell.implementation.qualifiedName).asString(),
+                            )
                         },
                     )
                 }
         }
-        putJsonArray("graphs") {
+        putJsonArray(key = "graphs") {
             screens.map { it.graph.displayName() }.distinct().sorted().forEach { name ->
-                add(buildJsonObject { put("name", name) })
+                add(
+                    element = buildJsonObject {
+                        put(
+                            key = "name",
+                            value = name,
+                        )
+                    },
+                )
             }
         }
-        putJsonArray("viewModels") {
+        putJsonArray(key = "viewModels") {
             viewModels
                 .sortedBy {
                     it.declaration.displayName()
                 }.forEach {
                     add(
-                        viewModel(
-                            it,
-                            substates,
-                            payloads.getValue(it),
-                            descriptions[it.declaration.displayName()]?.first()?.description,
+                        element = viewModel(
+                            model = it,
+                            substates = substates,
+                            payloads = payloads.getValue(key = it),
+                            screenDescription = descriptions[it.declaration.displayName()]?.first()?.description,
                         ),
                     )
                 }
         }
-        putJsonArray("useCases") {
+        putJsonArray(key = "useCases") {
             useCases.sortedBy { it.declaration.displayName() }.forEach { definition ->
                 val declaration = definition.declaration as KSClassDeclaration
                 val invoke = declaration.getDeclaredFunctions().first {
@@ -116,29 +177,37 @@ internal object KoreSpecResolver {
                         it.isOperatorInvoke()
                 }
                 add(
-                    buildJsonObject {
-                        put("name", declaration.displayName())
-                        putJsonArray("params") { invoke.parameters.forEach { add(field(it)) } }
-                        put("result", typeName(invoke.returnType?.resolve()))
+                    element = buildJsonObject {
+                        put(
+                            key = "name",
+                            value = declaration.displayName(),
+                        )
+                        putJsonArray(
+                            key = "params",
+                        ) { invoke.parameters.forEach { add(element = field(parameter = it)) } }
+                        put(
+                            key = "result",
+                            value = typeName(type = invoke.returnType?.resolve()),
+                        )
                     },
                 )
             }
         }
-        putJsonArray("repositories") {
-            repositories.sortedBy { it.declaration.displayName() }.forEach { add(binding(it)) }
+        putJsonArray(key = "repositories") {
+            repositories.sortedBy { it.declaration.displayName() }.forEach { add(element = binding(definition = it)) }
         }
-        putJsonArray("dataSources") {
-            dataSources.sortedBy { it.declaration.displayName() }.forEach { add(binding(it)) }
+        putJsonArray(key = "dataSources") {
+            dataSources.sortedBy { it.declaration.displayName() }.forEach { add(element = binding(definition = it)) }
         }
-        putJsonArray("apis") {
-            remoteSources.sortedBy { it.spec.contract.canonicalName }.forEach { add(api(it)) }
+        putJsonArray(key = "apis") {
+            remoteSources.sortedBy { it.spec.contract.canonicalName }.forEach { add(element = api(source = it)) }
         }
-        putJsonArray("substates") { substates.forEach { add(shape(it)) } }
+        putJsonArray(key = "substates") { substates.forEach { add(element = shape(declaration = it)) } }
     }
 
     fun substates(declarations: List<KSClassDeclaration>): List<KSClassDeclaration> = declarations
         .preferActualDeclarations()
-        .filter { it.isOrExtends(SUBSTATE) }
+        .filter { it.isOrExtends(qualifiedName = SUBSTATE) }
         .sortedBy { it.displayName() }
 
     private fun viewModel(
@@ -148,34 +217,74 @@ internal object KoreSpecResolver {
         screenDescription: String?,
     ): JsonObject = buildJsonObject {
         val declaration = model.declaration
-        val state = model.mviTypes.getOrNull(0)
+        val state = model.mviTypes.getOrNull(index = 0)
         val effect = model.mviTypes
-            .getOrNull(2)
+            .getOrNull(index = 2)
             ?.declaration
             ?.expandedDeclaration() as? KSClassDeclaration
 
-        put("name", declaration.displayName())
-        put("dispatchable", model.spec.dispatchable)
-        put("description", screenDescription.orEmpty())
-        putJsonObject("uiState") {
-            put("name", typeName(state))
-            putJsonArray("fields") {
+        put(
+            key = "name",
+            value = declaration.displayName(),
+        )
+        put(
+            key = "dispatchable",
+            value = model.spec.dispatchable,
+        )
+        put(
+            key = "description",
+            value = screenDescription.orEmpty(),
+        )
+        putJsonObject(key = "uiState") {
+            put(
+                key = "name",
+                value = typeName(type = state),
+            )
+            putJsonArray(key = "fields") {
                 val stateClass = state?.declaration?.expandedDeclaration() as? KSClassDeclaration
                 stateClass
                     ?.getAllProperties()
                     ?.filter { it.hasBackingField && !it.isDelegated() && it.getVisibility() != Visibility.PRIVATE }
                     ?.sortedBy { it.simpleName.asString() }
-                    ?.forEach { add(field(it.simpleName.asString(), it.type.resolve(), it.description())) }
+                    ?.forEach {
+                        add(
+                            element = field(
+                                name = it.simpleName.asString(),
+                                type = it.type.resolve(),
+                                description = it.description(),
+                            ),
+                        )
+                    }
             }
         }
-        putJsonArray("intents") {
-            payloads.forEach { (declaration, payload) -> add(intent(declaration, model.spec.actions, payload)) }
+        putJsonArray(key = "intents") {
+            payloads.forEach {
+                (declaration, payload) ->
+                add(
+                    element = intent(
+                        declaration = declaration,
+                        actions = model.spec.actions,
+                        payload = payload,
+                    ),
+                )
+            }
         }
-        putJsonArray("effects") {
-            effect?.let { variants(it).sortedBy { type -> type.displayName() }.forEach { type -> add(shape(type)) } }
+        putJsonArray(key = "effects") {
+            effect?.let {
+                variants(declaration = it)
+                    .sortedBy {
+                        type ->
+                        type.displayName()
+                    }.forEach { type -> add(element = shape(declaration = type)) }
+            }
         }
-        putJsonArray("substates") {
-            substates.filter { it.displayName().startsWith(declaration.displayName() + ".") }.forEach { add(shape(it)) }
+        putJsonArray(key = "substates") {
+            substates
+                .filter {
+                    it.displayName().startsWith(
+                        prefix = declaration.displayName() + ".",
+                    )
+                }.forEach { add(element = shape(declaration = it)) }
         }
     }
 
@@ -184,17 +293,17 @@ internal object KoreSpecResolver {
         constraints: IntentConstraints,
     ): Map<KSClassDeclaration, IntentPayload> {
         val root = model.mviTypes
-            .getOrNull(1)
+            .getOrNull(index = 1)
             ?.declaration
             ?.expandedDeclaration() as? KSClassDeclaration
             ?: return emptyMap()
-        return variants(root)
+        return variants(declaration = root)
             .distinctBy { it.displayName() }
             .sortedBy { it.displayName() }
             .filter { declaration ->
                 Modifier.ABSTRACT !in declaration.modifiers && declaration.classKind != ClassKind.INTERFACE &&
-                    model.spec.actions.any { declaration.isOrExtends(it.intent.canonicalName) }
-            }.associateWith { IntentPayloadResolver(constraints).resolve(it) }
+                    model.spec.actions.any { declaration.isOrExtends(qualifiedName = it.intent.canonicalName) }
+            }.associateWith { IntentPayloadResolver(constraints = constraints).resolve(declaration = it) }
     }
 
     private fun intent(
@@ -203,41 +312,80 @@ internal object KoreSpecResolver {
         payload: IntentPayload,
     ): JsonObject = buildJsonObject {
         // El when generado ejecuta la primera rama compatible.
-        val action = actions.first { declaration.isOrExtends(it.intent.canonicalName) }
-        put("name", declaration.displayName())
-        put("type", payload.serialName)
-        put("description", payload.root.description)
-        put("inputSchema", payload.schema())
-        putJsonArray("fields") {
+        val action = actions.first { declaration.isOrExtends(qualifiedName = it.intent.canonicalName) }
+        put(
+            key = "name",
+            value = declaration.displayName(),
+        )
+        put(
+            key = "type",
+            value = payload.serialName,
+        )
+        put(
+            key = "description",
+            value = payload.root.description,
+        )
+        put(
+            key = "inputSchema",
+            element = payload.schema(),
+        )
+        putJsonArray(key = "fields") {
             payload.root.fields.forEach { field ->
                 add(
-                    buildJsonObject {
-                        put("name", field.name)
-                        put("type", typeName(field.kotlinType))
-                        put("required", field.required)
+                    element = buildJsonObject {
+                        put(
+                            key = "name",
+                            value = field.name,
+                        )
+                        put(
+                            key = "type",
+                            value = typeName(type = field.kotlinType),
+                        )
+                        put(
+                            key = "required",
+                            value = field.required,
+                        )
                     },
                 )
             }
         }
-        putJsonObject("action") {
-            put("name", action.functionName)
-            put("handles", action.intent.canonicalName)
+        putJsonObject(key = "action") {
+            put(
+                key = "name",
+                value = action.functionName,
+            )
+            put(
+                key = "handles",
+                value = action.intent.canonicalName,
+            )
             if (!action.driver) {
-                put("driver", false)
+                put(
+                    key = "driver",
+                    value = false,
+                )
             }
-            putJsonArray("navigatesTo") {
+            putJsonArray(key = "navigatesTo") {
                 action.navigatesTo.forEach { route ->
                     add(
-                        buildJsonObject {
-                            put("name", route.type.canonicalName)
-                            put("type", route.serialName)
+                        element = buildJsonObject {
+                            put(
+                                key = "name",
+                                value = route.type.canonicalName,
+                            )
+                            put(
+                                key = "type",
+                                value = route.serialName,
+                            )
                         },
                     )
                 }
             }
-            putJsonArray("returnsResult") { action.returnsResult.forEach { add(it.canonicalName) } }
+            putJsonArray(key = "returnsResult") { action.returnsResult.forEach { add(value = it.canonicalName) } }
             if (action.takesNavigator) {
-                put("navigates", true)
+                put(
+                    key = "navigates",
+                    value = true,
+                )
             }
         }
     }
@@ -245,69 +393,119 @@ internal object KoreSpecResolver {
     private fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> = if (Modifier.SEALED in
         declaration.modifiers
     ) {
-        sealedChildren(declaration).flatMap(::variants)
+        sealedChildren(declaration = declaration).flatMap(transform = ::variants)
     } else {
-        listOf(declaration)
+        listOf(element = declaration)
     }
 
     private fun sealedChildren(declaration: KSClassDeclaration): List<KSClassDeclaration> =
         if (Modifier.SEALED in declaration.modifiers) declaration.getSealedSubclasses().toList() else emptyList()
 
     private fun shape(declaration: KSClassDeclaration): JsonObject = buildJsonObject {
-        put("name", declaration.displayName())
-        putJsonArray("fields") { declaration.primaryConstructor?.parameters?.forEach { add(field(it)) } }
+        put(
+            key = "name",
+            value = declaration.displayName(),
+        )
+        putJsonArray(
+            key = "fields",
+        ) { declaration.primaryConstructor?.parameters?.forEach { add(element = field(parameter = it)) } }
     }
 
     private fun binding(definition: ResolvedDefinition): JsonObject = buildJsonObject {
-        put("name", definition.declaration.displayName())
-        putJsonArray("registeredTypes") { definition.registeredTypes.sorted().forEach { add(it) } }
+        put(
+            key = "name",
+            value = definition.declaration.displayName(),
+        )
+        putJsonArray(key = "registeredTypes") { definition.registeredTypes.sorted().forEach { add(value = it) } }
     }
 
     private fun api(source: ResolvedRemoteDataSource): JsonObject = buildJsonObject {
-        put("name", source.spec.contract.canonicalName)
-        source.spec.client?.let { put("client", it) }
-        putJsonArray("endpoints") {
+        put(
+            key = "name",
+            value = source.spec.contract.canonicalName,
+        )
+        source.spec.client?.let {
+            put(
+                key = "client",
+                value = it,
+            )
+        }
+        putJsonArray(key = "endpoints") {
             source.spec.functions
-                .zip(source.functionDeclarations)
+                .zip(other = source.functionDeclarations)
                 .map { (function, declaration) ->
-                    val signature = declaration.asMemberOf(source.declaration.asStarProjectedType())
+                    val signature = declaration.asMemberOf(containing = source.declaration.asStarProjectedType())
 
                     fun declaredOrResolved(
                         declared: KSType?,
                         resolved: KSType?,
                     ): KSType? = if (declared?.expandedType() != null) declared else resolved
                     buildJsonObject {
-                        put("name", function.name)
-                        put("method", function.method.uppercase())
-                        put("path", function.path)
-                        putJsonArray("params") {
+                        put(
+                            key = "name",
+                            value = function.name,
+                        )
+                        put(
+                            key = "method",
+                            value = function.method.uppercase(),
+                        )
+                        put(
+                            key = "path",
+                            value = function.path,
+                        )
+                        putJsonArray(key = "params") {
                             declaration.parameters.forEachIndexed { index, parameter ->
-                                val type = declaredOrResolved(parameter.type.resolve(), signature.parameterTypes[index])
-                                add(field(parameter.name?.asString().orEmpty(), type))
+                                val type =
+                                    declaredOrResolved(
+                                        declared = parameter.type.resolve(),
+                                        resolved = signature.parameterTypes[index],
+                                    )
+                                add(
+                                    element = field(
+                                        name = parameter.name?.asString().orEmpty(),
+                                        type = type,
+                                    ),
+                                )
                             }
                         }
                         put(
-                            "result",
-                            typeName(declaredOrResolved(declaration.returnType?.resolve(), signature.returnType)),
+                            key = "result",
+                            value = typeName(
+                                type = declaredOrResolved(
+                                    declared = declaration.returnType?.resolve(),
+                                    resolved = signature.returnType,
+                                ),
+                            ),
                         )
                     }
                 }.sortedBy { it.toString() }
-                .forEach { add(it) }
+                .forEach { add(element = it) }
         }
     }
 
-    private fun field(parameter: KSValueParameter): JsonObject =
-        field(parameter.name?.asString().orEmpty(), parameter.type.resolve())
+    private fun field(parameter: KSValueParameter): JsonObject = field(
+        name = parameter.name?.asString().orEmpty(),
+        type = parameter.type.resolve(),
+    )
 
     private fun field(
         name: String,
         type: KSType?,
         description: String = "",
     ): JsonObject = buildJsonObject {
-        put("name", name)
-        put("type", typeName(type))
+        put(
+            key = "name",
+            value = name,
+        )
+        put(
+            key = "type",
+            value = typeName(type = type),
+        )
         if (description.isNotEmpty()) {
-            put("description", description)
+            put(
+                key = "description",
+                value = description,
+            )
         }
     }
 }
@@ -326,9 +524,9 @@ internal fun typeName(type: KSType?): String {
                 ) { argument ->
                     when (argument.variance) {
                         Variance.STAR -> "*"
-                        Variance.COVARIANT -> "out " + typeName(argument.type?.resolve())
-                        Variance.CONTRAVARIANT -> "in " + typeName(argument.type?.resolve())
-                        Variance.INVARIANT -> typeName(argument.type?.resolve())
+                        Variance.COVARIANT -> "out " + typeName(type = argument.type?.resolve())
+                        Variance.CONTRAVARIANT -> "in " + typeName(type = argument.type?.resolve())
+                        Variance.INVARIANT -> typeName(type = argument.type?.resolve())
                     }
                 },
             )

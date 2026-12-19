@@ -10,23 +10,33 @@ package com.keltam.kore.speech.whisper
  *   la puntuacion suelta al empezar.
  */
 internal object WhisperText {
-    private val markers = Regex("""\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+""")
+    private val markers = Regex(pattern = """\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+""")
     private val amara = Regex(
-        """subt[ií]tulos?\s+(?:realizados\s+)?por\s+la\s+comunidad\s+de\s+amara\.org\.?""",
-        RegexOption.IGNORE_CASE,
+        pattern = """subt[ií]tulos?\s+(?:realizados\s+)?por\s+la\s+comunidad\s+de\s+amara\.org\.?""",
+        option = RegexOption.IGNORE_CASE,
     )
-    private val spaces = Regex("""\s+""")
-    private val spaceBeforePunctuation = Regex("""\s+([,.;:!?…])""")
-    private val leadingPunctuation = Regex("""^[\s,.;:]+""")
+    private val spaces = Regex(pattern = """\s+""")
+    private val spaceBeforePunctuation = Regex(pattern = """\s+([,.;:!?…])""")
+    private val leadingPunctuation = Regex(pattern = """^[\s,.;:]+""")
 
     /** El texto de los segmentos de una transcripcion, limpio. */
     fun clean(raw: String): String = raw
-        .replace(markers, " ")
-        .replace(amara, " ")
-        .replace(spaces, " ")
-        .replace(spaceBeforePunctuation, "$1")
-        .replace(leadingPunctuation, "")
-        .trim()
+        .replace(
+            regex = markers,
+            replacement = " ",
+        ).replace(
+            regex = amara,
+            replacement = " ",
+        ).replace(
+            regex = spaces,
+            replacement = " ",
+        ).replace(
+            regex = spaceBeforePunctuation,
+            replacement = "$1",
+        ).replace(
+            regex = leadingPunctuation,
+            replacement = "",
+        ).trim()
 
     /**
      * [text], o vacío si es un eco de la pista ([hint]): con casi nada que oír, Whisper copia el `initial_prompt`. Un eco
@@ -41,13 +51,16 @@ internal object WhisperText {
         if (words.size < MIN_ECHO_WORDS) {
             return text
         }
-        val isEcho = hint.comparableWords().windowed(words.size).any { it == words }
+        val isEcho = hint.comparableWords().windowed(size = words.size).any { it == words }
         return if (isEcho) "" else text
     }
 
-    private fun String.comparableWords(): List<String> = lowercase().split(notLetters).filter { it.isNotEmpty() }
+    private fun String.comparableWords(): List<String> = lowercase()
+        .split(
+            regex = notLetters,
+        ).filter { it.isNotEmpty() }
 
-    private val notLetters = Regex("""[^\p{L}]+""")
+    private val notLetters = Regex(pattern = """[^\p{L}]+""")
 
     private const val MIN_ECHO_WORDS = 5
 }

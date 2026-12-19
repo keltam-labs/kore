@@ -43,10 +43,10 @@ internal expect fun checkBridgeHost(host: String)
 internal expect fun bridgeWarning(message: String)
 
 internal fun checkBridgeMain(dispatcher: CoroutineDispatcher): Boolean = try {
-    dispatcher.isDispatchNeeded(EmptyCoroutineContext)
+    dispatcher.isDispatchNeeded(context = EmptyCoroutineContext)
     true
 } catch (error: IllegalStateException) {
-    bridgeWarning("Dispatchers.Main no está disponible (${bridgeFailureReason(error)}).")
+    bridgeWarning(message = "Dispatchers.Main no está disponible (${bridgeFailureReason(error = error)}).")
     false
 }
 
@@ -57,24 +57,24 @@ private const val BRIDGE_FRAME_LIMIT = 16 * 1024 * 1024
  * dependen de la comprobación común de [decodeBridgeMessage].
  */
 internal fun HttpClientConfig<*>.configureBridge(engineFrameLimit: Boolean) {
-    install(WebSockets) {
+    install(plugin = WebSockets) {
         if (engineFrameLimit) {
             maxFrameSize = BRIDGE_FRAME_LIMIT.toLong()
         }
     }
-    install(HttpTimeout) { connectTimeoutMillis = 5_000 }
+    install(plugin = HttpTimeout) { connectTimeoutMillis = 5_000 }
 }
 
 private fun Frame.Text.decodeBridgeMessage(): BridgeMessage {
-    require(data.size <= BRIDGE_FRAME_LIMIT)
-    return bridgeJson.decodeFromString<BridgeMessage>(readText())
+    require(value = data.size <= BRIDGE_FRAME_LIMIT)
+    return bridgeJson.decodeFromString<BridgeMessage>(string = readText())
 }
 
 internal suspend fun <T> openBridge(
     hosts: List<String>,
     open: suspend (String) -> T,
 ): T {
-    for (host in hosts.dropLast(1)) {
+    for (host in hosts.dropLast(n = 1)) {
         try {
             return open(host)
         } catch (_: Exception) {
@@ -94,20 +94,20 @@ public fun startKoreMcp(
     projectId: String,
     projectKey: String,
     hasJvm: Boolean,
-): Job = if (!checkBridgeMain(Dispatchers.Main)) {
+): Job = if (!checkBridgeMain(dispatcher = Dispatchers.Main)) {
     Job().apply { complete() }
 } else {
-    CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
+    CoroutineScope(context = Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) {
         val key = projectKey.hexToByteArray()
         val driver = try {
             koin.get<KoreDriver>()
         } catch (_: NoDefinitionFoundException) {
-            bridgeWarning("Koin no tiene una definición de KoreDriver.")
+            bridgeWarning(message = "Koin no tiene una definición de KoreDriver.")
             return@launch
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            bridgeWarning("Koin no pudo crear KoreDriver (${bridgeFailureReason(error)}).")
+            bridgeWarning(message = "Koin no pudo crear KoreDriver (${bridgeFailureReason(error = error)}).")
             return@launch
         }
         val client = try {
@@ -115,7 +115,7 @@ public fun startKoreMcp(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            bridgeWarning("No se pudo crear el cliente WebSocket (${bridgeFailureReason(error)}).")
+            bridgeWarning(message = "No se pudo crear el cliente WebSocket (${bridgeFailureReason(error = error)}).")
             return@launch
         }
         try {
@@ -125,7 +125,7 @@ public fun startKoreMcp(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                bridgeWarning("No se pudo leer el historial inicial (${bridgeFailureReason(error)}).")
+                bridgeWarning(message = "No se pudo leer el historial inicial (${bridgeFailureReason(error = error)}).")
                 emptyList()
             }
             val hosts = bridgeHosts()
@@ -134,28 +134,28 @@ public fun startKoreMcp(
             var stage = "apertura del WebSocket"
             retryBridge(
                 onFailure = { reason, count ->
-                    bridgeWarning("Fallo en $stage en $endpoint ($reason, ocurrencia $count).")
+                    bridgeWarning(message = "Fallo en $stage en $endpoint ($reason, ocurrencia $count).")
                 },
                 stage = { stage },
             ) { connected ->
                 stage = "apertura del WebSocket"
-                val session = openBridge(hosts) { host ->
+                val session = openBridge(hosts = hosts) { host ->
                     endpoint = "ws://$host:$port/"
-                    if (checkedHosts.add(host)) {
-                        checkBridgeHost(host)
+                    if (checkedHosts.add(element = host)) {
+                        checkBridgeHost(host = host)
                     }
-                    withTimeout(5_000) { client.webSocketSession(endpoint) }
+                    withTimeout(timeMillis = 5_000) { client.webSocketSession(urlString = endpoint) }
                 }
                 try {
                     stage = "autenticación"
 
                     suspend fun send(message: BridgeMessage) {
-                        session.send(Frame.Text(bridgeJson.encodeToString(message)))
+                        session.send(frame = Frame.Text(text = bridgeJson.encodeToString(value = message)))
                     }
-                    withTimeout(5_000) {
+                    withTimeout(timeMillis = 5_000) {
                         authenticateBridge(
-                            key,
-                            BridgeMessage(
+                            projectKey = key,
+                            hello = BridgeMessage(
                                 type = "hello",
                                 protocol = BRIDGE_PROTOCOL,
                                 project = projectId,
@@ -173,36 +173,45 @@ public fun startKoreMcp(
                     }
                     connected()
                     stage = "envío del catálogo"
-                    withTimeout(5_000) { send(driver.bridgeCatalog()) }
+                    withTimeout(timeMillis = 5_000) { send(message = driver.bridgeCatalog()) }
                     stage = "sesión WebSocket"
                     coroutineScope {
-                        val calls = Semaphore(16)
+                        val calls = Semaphore(permits = 16)
                         val events = launch historyEvents@{
                             val history = try {
                                 driver.history()
                             } catch (error: KoreDriverException) {
-                                bridgeWarning("Historial de navegación no disponible (${bridgeFailureReason(error)}).")
+                                bridgeWarning(
+                                    message = "Historial de navegación no disponible (${bridgeFailureReason(
+                                        error = error,
+                                    )}).",
+                                )
                                 return@historyEvents
                             }
                             try {
                                 history.collect {
                                     val snapshot = driver.historyJson() ?: return@collect
-                                    for (event in newHistory(seen, snapshot)) {
-                                        withTimeoutOrNull(5_000) {
+                                    for (event in newHistory(
+                                        previous = seen,
+                                        current = snapshot,
+                                    )) {
+                                        withTimeoutOrNull(timeMillis = 5_000) {
                                             send(
-                                                BridgeMessage(
+                                                message = BridgeMessage(
                                                     type = "navigation",
                                                     event = event,
                                                 ),
                                             )
                                         } ?: throw BridgeEventTimeout()
-                                        seen = (seen + event).takeLast(50)
+                                        seen = (seen + event).takeLast(n = 50)
                                     }
                                     seen = snapshot
                                 }
                             } catch (error: KoreDriverException) {
                                 bridgeWarning(
-                                    "Se interrumpió el historial de navegación (${bridgeFailureReason(error)}).",
+                                    message = "Se interrumpió el historial de navegación (${bridgeFailureReason(
+                                        error = error,
+                                    )}).",
                                 )
                             }
                         }
@@ -216,18 +225,26 @@ public fun startKoreMcp(
                                     continue
                                 }
                                 if (!calls.tryAcquire()) {
-                                    withTimeout(5_000) {
+                                    withTimeout(timeMillis = 5_000) {
                                         send(
-                                            BridgeMessage(
+                                            message = BridgeMessage(
                                                 id = request.id,
-                                                error = BridgeError("busy", "Demasiadas llamadas pendientes"),
+                                                error = BridgeError(
+                                                    code = "busy",
+                                                    message = "Demasiadas llamadas pendientes",
+                                                ),
                                             ),
                                         )
                                     }
                                     continue
                                 }
                                 launch {
-                                    replyToBridgeCall(request, calls, driver::call, ::send)
+                                    replyToBridgeCall(
+                                        request = request,
+                                        calls = calls,
+                                        call = driver::call,
+                                        send = ::send,
+                                    )
                                 }
                             }
                         } finally {
@@ -253,14 +270,17 @@ internal suspend fun replyToBridgeCall(
     send: suspend (BridgeMessage) -> Unit,
 ) {
     try {
-        val reply = handleBridgeCall(request, call)
-        withTimeoutOrNull(5_000) { send(reply) } ?: throw BridgeReplyTimeout()
+        val reply = handleBridgeCall(
+            request = request,
+            call = call,
+        )
+        withTimeoutOrNull(timeMillis = 5_000) { send(reply) } ?: throw BridgeReplyTimeout()
     } finally {
         calls.release()
     }
 }
 
-internal suspend fun KoreDriver.historyJson(): JsonArray? = call("kore_history") as? JsonArray
+internal suspend fun KoreDriver.historyJson(): JsonArray? = call(name = "kore_history") as? JsonArray
 
 internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
     val tools = tools()
@@ -273,7 +293,10 @@ internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
     } catch (error: KoreDriverException) {
         BridgeMessage(
             type = "spec",
-            error = BridgeError("forbidden", error.message.orEmpty()),
+            error = BridgeError(
+                code = "forbidden",
+                message = error.message.orEmpty(),
+            ),
             tools = tools,
         )
     }
@@ -283,8 +306,13 @@ internal fun newHistory(
     previous: List<JsonElement>,
     current: List<JsonElement>,
 ): List<JsonElement> {
-    val overlap = (minOf(previous.size, current.size) downTo 1).firstOrNull { count ->
-        previous.takeLast(count) == current.take(count)
+    val overlap = (
+        minOf(
+            a = previous.size,
+            b = current.size,
+        ) downTo 1
+    ).firstOrNull { count ->
+        previous.takeLast(n = count) == current.take(n = count)
     } ?: 0
-    return current.drop(overlap)
+    return current.drop(n = overlap)
 }

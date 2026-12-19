@@ -78,28 +78,34 @@ public interface UiSubstateHandler {
 
 /** Observa el slot del substate [E]: emite su valor, o `null` mientras está deshabilitado. */
 public inline fun <reified E : UiSubstate> UiSubstateHandler.observeUiSubstate(): StateFlow<E?> =
-    observeUiSubstate(E::class)
+    observeUiSubstate(kClass = E::class)
 
 /** El valor actual del substate [E], o `null` si está deshabilitado. */
-public inline fun <reified E : UiSubstate> UiSubstateHandler.getUiSubstate(): E? = getUiSubstate(E::class)
+public inline fun <reified E : UiSubstate> UiSubstateHandler.getUiSubstate(): E? = getUiSubstate(kClass = E::class)
 
 /** Si el substate [E] está habilitado. */
 public inline fun <reified E : UiSubstate> UiSubstateHandler.isUiSubstateEnabled(): Boolean =
-    isUiSubstateEnabled(E::class)
+    isUiSubstateEnabled(kClass = E::class)
 
 /** Habilita el substate [E] con [value] (ver [UiSubstateHandler.enableUiSubstate]). */
 public inline fun <reified E : UiSubstate> UiSubstateHandler.enableUiSubstate(value: E) {
-    enableUiSubstate(E::class, value)
+    enableUiSubstate(
+        kClass = E::class,
+        value = value,
+    )
 }
 
 /** Habilita el substate [E] o lo reemplaza por [value] (ver [UiSubstateHandler.replaceUiSubstate]). */
 public inline fun <reified E : UiSubstate> UiSubstateHandler.replaceUiSubstate(value: E) {
-    replaceUiSubstate(E::class, value)
+    replaceUiSubstate(
+        kClass = E::class,
+        value = value,
+    )
 }
 
 /** Deshabilita el substate [E]. */
 public inline fun <reified E : UiSubstate> UiSubstateHandler.disableUiSubstate() {
-    disableUiSubstate(E::class)
+    disableUiSubstate(kClass = E::class)
 }
 
 /** Habilita el substate [E] con [value] durante [duration]. */
@@ -107,7 +113,11 @@ public inline fun <reified E : UiSubstate> UiSubstateHandler.enableUiSubstate(
     value: E,
     duration: Duration,
 ) {
-    enableUiSubstate(E::class, value, duration)
+    enableUiSubstate(
+        kClass = E::class,
+        value = value,
+        duration = duration,
+    )
 }
 
 /**
@@ -130,7 +140,7 @@ private class DefaultUiSubstateHandler(
      * Un slot por tipo de substate. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico:
      * leer y registrar un slot ([observeUiSubstate]) se puede desde cualquier hilo, mientras `main` registra otros.
      */
-    private val substates = MutableStateFlow<Map<KClass<*>, MutableStateFlow<Any?>>>(emptyMap())
+    private val substates = MutableStateFlow<Map<KClass<*>, MutableStateFlow<Any?>>>(value = emptyMap())
 
     private fun <E : UiSubstate> slot(kClass: KClass<E>): MutableStateFlow<Any?> {
         substates.value[kClass]?.let { return it }
@@ -138,44 +148,45 @@ private class DefaultUiSubstateHandler(
         val registered = substates.updateAndGet { current ->
             if (kClass in current) current else current + (kClass to slot)
         }
-        return registered.getValue(kClass)
+        return registered.getValue(key = kClass)
     }
 
     /** El slot de cada tipo solo guarda valores de ese tipo (o `null`), así que el cast no falla. */
     @Suppress("UNCHECKED_CAST")
     override fun <E : UiSubstate> observeUiSubstate(kClass: KClass<E>): StateFlow<E?> =
-        slot(kClass).asStateFlow() as StateFlow<E?>
+        slot(kClass = kClass).asStateFlow() as StateFlow<E?>
 
     @Suppress("UNCHECKED_CAST")
     override fun <E : UiSubstate> getUiSubstate(kClass: KClass<E>): E? = substates.value[kClass]?.value as E?
 
-    override fun <E : UiSubstate> isUiSubstateEnabled(kClass: KClass<E>): Boolean = getUiSubstate(kClass) != null
+    override fun <E : UiSubstate> isUiSubstateEnabled(kClass: KClass<E>): Boolean =
+        getUiSubstate(kClass = kClass) != null
 
     override fun <E : UiSubstate> enableUiSubstate(
         kClass: KClass<E>,
         value: E,
     ) {
-        cancelTimer(kClass)
-        if (isUiSubstateEnabled(kClass)) {
+        cancelTimer(kClass = kClass)
+        if (isUiSubstateEnabled(kClass = kClass)) {
             return
         }
-        slot(kClass).value = value
+        slot(kClass = kClass).value = value
     }
 
     override fun <E : UiSubstate> replaceUiSubstate(
         kClass: KClass<E>,
         value: E,
     ) {
-        cancelTimer(kClass)
-        slot(kClass).value = value
+        cancelTimer(kClass = kClass)
+        slot(kClass = kClass).value = value
     }
 
     override fun <E : UiSubstate> disableUiSubstate(kClass: KClass<E>) {
-        cancelTimer(kClass)
-        if (!isUiSubstateEnabled(kClass)) {
+        cancelTimer(kClass = kClass)
+        if (!isUiSubstateEnabled(kClass = kClass)) {
             return
         }
-        slot(kClass).value = null
+        slot(kClass = kClass).value = null
     }
 
     /**
@@ -188,12 +199,12 @@ private class DefaultUiSubstateHandler(
         value: E,
         duration: Duration,
     ) {
-        cancelTimer(kClass)
+        cancelTimer(kClass = kClass)
         val timer = coroutineScope.launch(start = CoroutineStart.LAZY) {
-            slot(kClass).value = value
-            delay(duration)
-            timers.remove(kClass)
-            slot(kClass).value = null
+            slot(kClass = kClass).value = value
+            delay(duration = duration)
+            timers.remove(key = kClass)
+            slot(kClass = kClass).value = null
         }
         timers[kClass] = timer
         timer.start()
@@ -206,7 +217,7 @@ private class DefaultUiSubstateHandler(
     }
 
     private fun cancelTimer(kClass: KClass<*>) {
-        timers.remove(kClass)?.cancel()
+        timers.remove(key = kClass)?.cancel()
     }
 }
 
@@ -217,4 +228,4 @@ private class DefaultUiSubstateHandler(
  *   cancelan con él.
  */
 public fun uiSubstateHandler(coroutineScope: CoroutineScope): UiSubstateHandler =
-    DefaultUiSubstateHandler(coroutineScope)
+    DefaultUiSubstateHandler(coroutineScope = coroutineScope)

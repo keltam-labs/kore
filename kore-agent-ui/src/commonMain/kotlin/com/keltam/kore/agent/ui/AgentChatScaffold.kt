@@ -26,57 +26,122 @@ public fun AgentChatScaffold(
     modifier: Modifier = Modifier,
     style: AgentChatStyle = AgentChatStyle.system(),
     strings: AgentChatStrings = AgentChatStrings(),
-    header: @Composable () -> Unit = { AgentChatDefaults.Header(style, strings) },
-    userMessage: @Composable (AgentChatItem.User) -> Unit = { AgentChatDefaults.UserMessage(it, style) },
-    assistantMessage: @Composable (AgentChatItem.Assistant) -> Unit = { AgentChatDefaults.AssistantMessage(it, style) },
-    toolCall: @Composable (AgentChatItem.Step) -> Unit = { AgentChatDefaults.ToolCall(it, style, strings) },
-    approval: @Composable (AgentChatApproval) -> Unit = { AgentChatDefaults.Approval(it, onIntent, style, strings) },
-    input: @Composable (AgentChatUiState) -> Unit = { AgentChatDefaults.Input(it, onIntent, style, strings) },
-    empty: @Composable () -> Unit = { AgentChatDefaults.Empty(style, strings) },
+    header: @Composable () -> Unit = {
+        AgentChatDefaults.Header(
+            style = style,
+            strings = strings,
+        )
+    },
+    userMessage: @Composable (AgentChatItem.User) -> Unit = {
+        AgentChatDefaults.UserMessage(
+            item = it,
+            style = style,
+        )
+    },
+    assistantMessage: @Composable (
+        AgentChatItem.Assistant,
+    ) -> Unit = {
+        AgentChatDefaults.AssistantMessage(
+            item = it,
+            style = style,
+        )
+    },
+    toolCall: @Composable (
+        AgentChatItem.Step,
+    ) -> Unit = {
+        AgentChatDefaults.ToolCall(
+            item = it,
+            style = style,
+            strings = strings,
+        )
+    },
+    approval: @Composable (
+        AgentChatApproval,
+    ) -> Unit = {
+        AgentChatDefaults.Approval(
+            approval = it,
+            onIntent = onIntent,
+            style = style,
+            strings = strings,
+        )
+    },
+    input: @Composable (
+        AgentChatUiState,
+    ) -> Unit = {
+        AgentChatDefaults.Input(
+            state = it,
+            onIntent = onIntent,
+            style = style,
+            strings = strings,
+        )
+    },
+    empty: @Composable () -> Unit = {
+        AgentChatDefaults.Empty(
+            style = style,
+            strings = strings,
+        )
+    },
     messages: @Composable (AgentChatUiState) -> Unit = {
         AgentChatDefaults.History(
-            it,
-            style,
-            strings,
-            userMessage,
-            assistantMessage,
-            toolCall,
-            empty,
+            state = it,
+            style = style,
+            strings = strings,
+            userMessage = userMessage,
+            assistantMessage = assistantMessage,
+            toolCall = toolCall,
+            empty = empty,
         )
     },
 ) {
     BoxWithConstraints(
-        modifier
-            .clip(style.shape)
-            .background(style.surface),
+        modifier = modifier
+            .clip(shape = style.shape)
+            .background(color = style.surface),
     ) {
         val compact = maxHeight < 160.dp
-        val padding = if (compact) minOf(style.padding, 4.dp) else style.padding
-        Column(Modifier.padding(padding)) {
+        val padding = if (compact) {
+            minOf(
+                a = style.padding,
+                b = 4.dp,
+            )
+        } else {
+            style.padding
+        }
+        Column(modifier = Modifier.padding(all = padding)) {
             if (!compact) {
                 header()
-                Spacer(Modifier.height(style.gap))
+                Spacer(modifier = Modifier.height(height = style.gap))
             }
             BoxWithConstraints {
                 val request = state.pendingApproval
                 val historyGap = if (compact) 0.dp else style.gap
                 val approvalGap = if (compact || request == null) 0.dp else style.gap
-                val available = (maxHeight - historyGap - approvalGap).coerceAtLeast(0.dp)
+                val available = (maxHeight - historyGap - approvalGap).coerceAtLeast(minimumValue = 0.dp)
                 val inputHeight = if (request == null) {
                     available
                 } else {
                     // En el modo compacto se conserva el reparto que deja sitio a ambas acciones.
-                    val minimum = if (compact) minOf(style.controlSize, available / 2) else style.controlSize
-                    maxOf(available / 2, minimum).coerceAtMost(available)
+                    val minimum = if (compact) {
+                        minOf(
+                            a = style.controlSize,
+                            b = available / 2,
+                        )
+                    } else {
+                        style.controlSize
+                    }
+                    maxOf(
+                        a = available / 2,
+                        b = minimum,
+                    ).coerceAtMost(maximumValue = available)
                 }
                 Column {
-                    Box(Modifier.weight(1f)) { messages(state) }
-                    Spacer(Modifier.height(historyGap))
+                    Box(modifier = Modifier.weight(weight = 1f)) { messages(state) }
+                    Spacer(modifier = Modifier.height(height = historyGap))
                     if (request != null) {
-                        Box(Modifier.heightIn(max = available - inputHeight)) { approval(request) }
-                        Spacer(Modifier.height(approvalGap))
+                        Box(modifier = Modifier.heightIn(max = available - inputHeight)) { approval(request) }
+                        Spacer(modifier = Modifier.height(height = approvalGap))
                     }
-                    Box(Modifier.heightIn(max = inputHeight)) { input(state) }
+                    Box(modifier = Modifier.heightIn(max = inputHeight)) { input(state) }
                 }
             }
         }

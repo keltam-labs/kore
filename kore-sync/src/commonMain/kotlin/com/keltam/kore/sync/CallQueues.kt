@@ -40,7 +40,7 @@ public class CallQueues {
         block: suspend () -> T,
     ): T {
         val entry = entriesMutex.withLock {
-            entries.getOrPut(key) { Entry() }.also { it.users++ }
+            entries.getOrPut(key = key) { Entry() }.also { it.users++ }
         }
         try {
             return entry.mutex.withLock {
@@ -48,11 +48,11 @@ public class CallQueues {
                 block()
             }
         } finally {
-            withContext(NonCancellable) {
+            withContext(context = NonCancellable) {
                 entriesMutex.withLock {
                     entry.users--
                     if (entry.users == 0) {
-                        entries.remove(key)
+                        entries.remove(key = key)
                     }
                 }
             }

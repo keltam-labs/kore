@@ -20,7 +20,12 @@ internal class DictationEditingTest : DictationFixture() {
             speechRecognizer = recognizer,
             scope = backgroundScope,
             currentText = { text },
-            corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
+            corrections = SpeechCorrections {
+                it.replace(
+                    oldValue = "Mundo",
+                    newValue = "mundo",
+                )
+            },
             onUpdate = { update ->
                 updates += update
                 update.text?.let { text = it }
@@ -28,7 +33,7 @@ internal class DictationEditingTest : DictationFixture() {
         )
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Partial(text = "mundo"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "mundo"))
         runCurrent()
 
         // Act
@@ -36,8 +41,11 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Assert
-        assertEquals("Hola", text)
-        assertFalse(controller.state.isListening)
+        assertEquals(
+            expected = "Hola",
+            actual = text,
+        )
+        assertFalse(actual = controller.state.isListening)
     }
 
     @Test
@@ -49,18 +57,24 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Act
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
-        val partialAudio = SpeechAudio(shortArrayOf(10), 16_000)
-        val finalAudio = SpeechAudio(shortArrayOf(10, -20), 16_000)
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        val partialAudio = SpeechAudio(
+            samples = shortArrayOf(10),
+            sampleRate = 16_000,
+        )
+        val finalAudio = SpeechAudio(
+            samples = shortArrayOf(10, -20),
+            sampleRate = 16_000,
+        )
         recognizer.emit(
-            SpeechEvent.Partial(
+            event = SpeechEvent.Partial(
                 text = "amaso 20 minutos",
                 audio = partialAudio,
             ),
         )
         recognizer.emit(
-            SpeechEvent.Final(
+            event = SpeechEvent.Final(
                 text = "amaso 20 minutos y horneo",
                 audio = finalAudio,
             ),
@@ -68,12 +82,24 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Assert
-        assertEquals("Saco harina, amaso 20 minutos y horneo", field)
-        assertEquals(partialAudio, updates.single { it.state.heard == "amaso 20 minutos" }.audio)
+        assertEquals(
+            expected = "Saco harina, amaso 20 minutos y horneo",
+            actual = field,
+        )
+        assertEquals(
+            expected = partialAudio,
+            actual = updates.single { it.state.heard == "amaso 20 minutos" }.audio,
+        )
         val final = updates.single { it.isFinal }
-        assertTrue(final.needsReview)
-        assertEquals(finalAudio, final.audio)
-        assertEquals(DictationState(), controller.state)
+        assertTrue(actual = final.needsReview)
+        assertEquals(
+            expected = finalAudio,
+            actual = final.audio,
+        )
+        assertEquals(
+            expected = DictationState(),
+            actual = controller.state,
+        )
     }
 
     @Test
@@ -82,21 +108,30 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Saco harina"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Saco harina"))
         runCurrent()
 
         // Act
         field = "Saco harina, amaso"
         controller.onUserTyped()
         controller.onUserTyped()
-        recognizer.emit(SpeechEvent.Final(text = "Saco harina y levadura"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Saco harina y levadura"))
         runCurrent()
 
         // Assert
-        assertEquals(1, recognizer.stopCount)
-        assertEquals("Saco harina y levadura, amaso", field)
-        assertFalse(updates.single { it.isFinal }.needsReview, "ya estaba escribiendo: no se le pide revisar")
+        assertEquals(
+            expected = 1,
+            actual = recognizer.stopCount,
+        )
+        assertEquals(
+            expected = "Saco harina y levadura, amaso",
+            actual = field,
+        )
+        assertFalse(
+            actual = updates.single { it.isFinal }.needsReview,
+            message = "ya estaba escribiendo: no se le pide revisar",
+        )
     }
 
     @Test
@@ -105,16 +140,19 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Partial(text = "Saco harina"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Saco harina"))
         runCurrent()
 
         // Act
         field = "Saco arina"
-        recognizer.emit(SpeechEvent.Final(text = "Saco harina y levadura"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Saco harina y levadura"))
         runCurrent()
 
         // Assert
-        assertEquals("Saco arina", field)
+        assertEquals(
+            expected = "Saco arina",
+            actual = field,
+        )
     }
 
     @Test
@@ -125,11 +163,14 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Act
-        recognizer.emit(SpeechEvent.Partial(text = "amaso veinte minutos"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso veinte minutos"))
         runCurrent()
 
         // Assert
-        assertEquals("amaso vein", field)
+        assertEquals(
+            expected = "amaso vein",
+            actual = field,
+        )
     }
 
     @Test
@@ -141,14 +182,20 @@ internal class DictationEditingTest : DictationFixture() {
 
         field += " tú"
         controller.onUserTyped()
-        recognizer.emit(SpeechEvent.Partial(text = "h"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "h"))
         runCurrent()
-        assertEquals("hola h tú", field)
+        assertEquals(
+            expected = "hola h tú",
+            actual = field,
+        )
 
-        recognizer.emit(SpeechEvent.Final(text = "hola mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "hola mundo"))
         runCurrent()
 
-        assertEquals("hola ho tú", field)
+        assertEquals(
+            expected = "hola ho tú",
+            actual = field,
+        )
     }
 
     @Test
@@ -160,10 +207,13 @@ internal class DictationEditingTest : DictationFixture() {
 
         field += " tú y todos"
         controller.onUserTyped()
-        recognizer.emit(SpeechEvent.Final(text = "hola mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "hola mundo"))
         runCurrent()
 
-        assertEquals("hola tú y todos", field)
+        assertEquals(
+            expected = "hola tú y todos",
+            actual = field,
+        )
     }
 
     @Test
@@ -175,33 +225,36 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Act
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Level(value = LEVEL))
-        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
-        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Level(value = LEVEL))
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso 20 minutos"))
         runCurrent()
         val afterPartials = controller.state
-        recognizer.emit(SpeechEvent.Level(value = LEVEL / 2))
+        recognizer.emit(event = SpeechEvent.Level(value = LEVEL / 2))
         runCurrent()
 
         // Assert
         assertEquals(
-            DictationState(
+            expected = DictationState(
                 isListening = true,
                 level = LEVEL,
                 heard = "amaso 20 minutos",
             ),
-            afterPartials,
+            actual = afterPartials,
         )
         assertEquals(
-            DictationState(
+            expected = DictationState(
                 isListening = true,
                 level = LEVEL / 2,
                 heard = "amaso 20 minutos",
             ),
-            controller.state,
+            actual = controller.state,
         )
-        assertEquals("Saco harina, amaso 20 minutos", field)
+        assertEquals(
+            expected = "Saco harina, amaso 20 minutos",
+            actual = field,
+        )
     }
 
     @Test
@@ -210,17 +263,26 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
         runCurrent()
 
         // Act
-        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        recognizer.emit(event = SpeechEvent.Failure(error = SpeechError.NoSpeech))
         runCurrent()
 
         // Assert
-        assertEquals("", controller.state.heard)
-        assertEquals("amaso", field)
-        assertEquals(null, updates.last().error)
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+        )
+        assertEquals(
+            expected = "amaso",
+            actual = field,
+        )
+        assertEquals(
+            expected = null,
+            actual = updates.last().error,
+        )
     }
 
     @Test
@@ -230,15 +292,21 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
         runCurrent()
 
         // Act
         controller.discard()
 
         // Assert
-        assertEquals(DictationState(), controller.state)
-        assertEquals("Saco harina", field)
+        assertEquals(
+            expected = DictationState(),
+            actual = controller.state,
+        )
+        assertEquals(
+            expected = "Saco harina",
+            actual = field,
+        )
     }
 
     @Test
@@ -249,17 +317,26 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Act
-        recognizer.emit(SpeechEvent.Partial(text = "Hola Mundo para María"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hola Mundo para María"))
         runCurrent()
         val partial = field
         val heard = controller.state.heard
-        recognizer.emit(SpeechEvent.Final(text = "Hola Mundo para María."))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo para María."))
         runCurrent()
 
         // Assert
-        assertEquals("Hola mundo para María", partial)
-        assertEquals("Hola mundo para María", heard)
-        assertEquals("Hola mundo para María.", field)
+        assertEquals(
+            expected = "Hola mundo para María",
+            actual = partial,
+        )
+        assertEquals(
+            expected = "Hola mundo para María",
+            actual = heard,
+        )
+        assertEquals(
+            expected = "Hola mundo para María.",
+            actual = field,
+        )
     }
 
     @Test
@@ -268,12 +345,15 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Final(text = "  "))
+        recognizer.emit(event = SpeechEvent.Final(text = "  "))
         runCurrent()
 
         val final = updates.filter { it.isFinal }.single()
-        assertEquals("Texto existente", final.text)
-        assertFalse(final.needsReview)
+        assertEquals(
+            expected = "Texto existente",
+            actual = final.text,
+        )
+        assertFalse(actual = final.needsReview)
     }
 
     @Test
@@ -282,9 +362,9 @@ internal class DictationEditingTest : DictationFixture() {
         val controller = controller(maxLength = 5)
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Final(text = "mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "mundo"))
         runCurrent()
 
-        assertFalse(updates.filter { it.isFinal }.single().needsReview)
+        assertFalse(actual = updates.filter { it.isFinal }.single().needsReview)
     }
 }

@@ -46,9 +46,12 @@ public fun <E : UiSubstate> StatefulScope<*>.BottomSheetUiSubstate(
     onCancel: () -> Unit = {},
     content: @Composable UiSubstateBottomSheetScope.(E) -> Unit,
 ) {
-    ModalUiSubstate(kClass, onDismiss) { value ->
+    ModalUiSubstate(
+        kClass = kClass,
+        onDismiss = onDismiss,
+    ) { value ->
         val focusManager = LocalFocusManager.current
-        val cancelable by rememberUpdatedState(isCancelable)
+        val cancelable by rememberUpdatedState(newValue = isCancelable)
         // La función es la misma en cada recomposición: si cambiara, el estado de la hoja se rehace oculto y la hoja
         // queda invisible. Al ocultarla el usuario, quita el foco para que se cierre el teclado.
         val confirmValueChange = remember {
@@ -68,19 +71,22 @@ public fun <E : UiSubstate> StatefulScope<*>.BottomSheetUiSubstate(
             confirmValueChange = confirmValueChange,
         )
         val coroutineScope = rememberCoroutineScope()
-        val sheetScope = remember(kClass, sheetState) {
+        val sheetScope = remember(
+            key1 = kClass,
+            key2 = sheetState,
+        ) {
             object : UiSubstateBottomSheetScope {
                 override fun dismiss() {
                     coroutineScope.launch {
                         sheetState.hide()
-                        disableUiSubstate(kClass)
+                        disableUiSubstate(kClass = kClass)
                     }
                 }
             }
         }
         ModalBottomSheet(
             onDismissRequest = {
-                disableUiSubstate(kClass)
+                disableUiSubstate(kClass = kClass)
                 onCancel()
             },
             sheetState = sheetState,
@@ -103,7 +109,14 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.BottomSheetUiSubstat
     noinline onCancel: () -> Unit = {},
     noinline content: @Composable UiSubstateBottomSheetScope.(E) -> Unit,
 ) {
-    BottomSheetUiSubstate(E::class, isCancelable, skipPartiallyExpanded, onDismiss, onCancel, content)
+    BottomSheetUiSubstate(
+        kClass = E::class,
+        isCancelable = isCancelable,
+        skipPartiallyExpanded = skipPartiallyExpanded,
+        onDismiss = onDismiss,
+        onCancel = onCancel,
+        content = content,
+    )
 }
 
 /** El receptor del contenido de un [FlexModalUiSubstate]: lo común al diálogo y al bottom sheet. */
@@ -133,28 +146,28 @@ public fun <E : UiSubstate> StatefulScope<*>.FlexModalUiSubstate(
     onCancel: () -> Unit = {},
     content: @Composable UiSubstateFlexModalScope.(E) -> Unit,
 ) {
-    val windowWidth = with(LocalDensity.current) {
+    val windowWidth = with(receiver = LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width
             .toDp()
     }
     if (windowWidth >= dialogMinWidth) {
         DialogUiSubstate(
-            kClass,
-            isCancelable,
+            kClass = kClass,
+            isCancelable = isCancelable,
             maxWidth = maxWidth,
             onDismiss = onDismiss,
             onCancel = onCancel,
         ) { value ->
-            remember(this) { flexModalScope(::dismiss) }.content(value)
+            remember(key1 = this) { flexModalScope(dismiss = ::dismiss) }.content(value)
         }
     } else {
         BottomSheetUiSubstate(
-            kClass,
-            isCancelable,
+            kClass = kClass,
+            isCancelable = isCancelable,
             onDismiss = onDismiss,
             onCancel = onCancel,
         ) { value ->
-            remember(this) { flexModalScope(::dismiss) }.content(value)
+            remember(key1 = this) { flexModalScope(dismiss = ::dismiss) }.content(value)
         }
     }
 }
@@ -169,7 +182,15 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.FlexModalUiSubstate(
     noinline onCancel: () -> Unit = {},
     noinline content: @Composable UiSubstateFlexModalScope.(E) -> Unit,
 ) {
-    FlexModalUiSubstate(E::class, isCancelable, dialogMinWidth, maxWidth, onDismiss, onCancel, content)
+    FlexModalUiSubstate(
+        kClass = E::class,
+        isCancelable = isCancelable,
+        dialogMinWidth = dialogMinWidth,
+        maxWidth = maxWidth,
+        onDismiss = onDismiss,
+        onCancel = onCancel,
+        content = content,
+    )
 }
 
 /** El ancho de ventana desde el que [FlexModalUiSubstate] es un diálogo: el de una tableta en vertical. */

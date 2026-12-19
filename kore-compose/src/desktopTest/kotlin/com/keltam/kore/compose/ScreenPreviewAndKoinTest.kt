@@ -43,41 +43,47 @@ class ScreenPreviewAndKoinTest {
             setContent {
                 ScreenPreview(
                     uiState = CounterUiState(count = 7),
-                    substates = { Confirm("de la preview").enable() },
+                    substates = { Confirm(text = "de la preview").enable() },
                     intents = { on<CounterUiIntent.Increment> { setUiState { copy(count = count + 1) } } },
                 ) {
                     // Sin Koin: en una preview, Stateful<VM> no lo pide.
                     Stateful<CounterViewModel> {
                         val state by uiState()
-                        OnInit { error("OnInit no corre en una preview") }
+                        OnInit { error(message = "OnInit no corre en una preview") }
                         Column {
-                            Text("count=${state.count}", Modifier.clickable { execUiIntent(CounterUiIntent.Increment) })
-                            UiSubstateIsEnabled<Confirm> { Text("substate ${it.text}") }
-                            Text(if (isPreview()) "preview" else "app")
+                            Text(
+                                text = "count=${state.count}",
+                                modifier = Modifier.clickable { execUiIntent(intent = CounterUiIntent.Increment) },
+                            )
+                            UiSubstateIsEnabled<Confirm> { Text(text = "substate ${it.text}") }
+                            Text(text = if (isPreview()) "preview" else "app")
                         }
                     }
                 }
             }
 
-            onNodeWithText("substate de la preview").assertExists()
-            onNodeWithText("preview").assertExists()
-            onNodeWithText("count=7").performClick()
-            onNodeWithText("count=8").assertExists()
+            onNodeWithText(text = "substate de la preview").assertExists()
+            onNodeWithText(text = "preview").assertExists()
+            onNodeWithText(text = "count=7").performClick()
+            onNodeWithText(text = "count=8").assertExists()
         }
 
     @Test
     fun givenKoinModule_whenStatefulOfViewModel_thenKoinCreatesItWithItsSavedStateHandle() = runComposeUiTest {
         startKoin {
-            modules(module { viewModel { CounterViewModel(savedStateHandle = get()) } })
+            modules(modules = module { viewModel { CounterViewModel(savedStateHandle = get()) } })
         }
         setContent {
             Stateful<CounterViewModel> {
                 val state by uiState()
-                Text("count=${state.count}", Modifier.clickable { execUiIntent(CounterUiIntent.Increment) })
+                Text(
+                    text = "count=${state.count}",
+                    modifier = Modifier.clickable { execUiIntent(intent = CounterUiIntent.Increment) },
+                )
             }
         }
 
-        onNodeWithText("count=0").performClick()
-        onNodeWithText("count=1").assertExists()
+        onNodeWithText(text = "count=0").performClick()
+        onNodeWithText(text = "count=1").assertExists()
     }
 }

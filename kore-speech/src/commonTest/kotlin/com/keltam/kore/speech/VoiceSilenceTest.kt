@@ -24,12 +24,12 @@ class VoiceSilenceTest {
         ).forEach {
             text ->
             assertEquals(
-                open,
-                silence.after(
-                    text,
+                expected = open,
+                actual = silence.after(
+                    text = text,
                     languageTag = "es",
                 ),
-                text,
+                message = text,
             )
         }
     }
@@ -41,12 +41,12 @@ class VoiceSilenceTest {
         listOf("¿Cuánto debo?", "Crea el contacto, gracias.", "Agrégalo por favor", "Eso es todo", "¡Listo!").forEach {
             text ->
             assertEquals(
-                closed,
-                silence.after(
-                    text,
+                expected = closed,
+                actual = silence.after(
+                    text = text,
                     languageTag = "es",
                 ),
-                text,
+                message = text,
             )
         }
     }
@@ -55,24 +55,24 @@ class VoiceSilenceTest {
     fun givenUnaFraseConPuntoFinalOSinTextoTodavia_whenSeCalculaLaEspera_thenEsLaBase() {
         // Act / Assert
         assertEquals(
-            2.seconds,
-            silence.after(
-                "Crea un contacto.",
+            expected = 2.seconds,
+            actual = silence.after(
+                text = "Crea un contacto.",
                 languageTag = "es",
             ),
-            "El reconocedor pone el punto en cada borrador: no cierra nada",
+            message = "El reconocedor pone el punto en cada borrador: no cierra nada",
         )
         assertEquals(
-            2.seconds,
-            silence.after(
-                "Crea un contacto",
+            expected = 2.seconds,
+            actual = silence.after(
+                text = "Crea un contacto",
                 languageTag = "es",
             ),
         )
         assertEquals(
-            2.seconds,
-            silence.after(
-                "",
+            expected = 2.seconds,
+            actual = silence.after(
+                text = "",
                 languageTag = "es",
             ),
         )
@@ -85,9 +85,9 @@ class VoiceSilenceTest {
 
         // Act / Assert
         assertEquals(
-            VoiceSilence.MaxSilence,
-            longest.after(
-                "Crea un contacto y",
+            expected = VoiceSilence.MaxSilence,
+            actual = longest.after(
+                text = "Crea un contacto y",
                 languageTag = "es",
             ),
         )
@@ -96,10 +96,21 @@ class VoiceSilenceTest {
     @Test
     fun givenCadaOpcionDelUsuario_whenSeEligePorSuNombre_thenSeGuardaYSeRecuperaYLoDesconocidoEsNormal() {
         // Act / Assert
-        VoiceSilenceLength.entries.forEach { assertEquals(it, VoiceSilenceLength.fromName(it.name)) }
-        assertEquals(VoiceSilenceLength.Normal, VoiceSilenceLength.fromName(null))
-        assertEquals(VoiceSilenceLength.Normal, VoiceSilenceLength.fromName("Otra"))
-        assertTrue(VoiceSilenceLength.Short.base < VoiceSilenceLength.Normal.base)
-        assertTrue(VoiceSilenceLength.Normal.base < VoiceSilenceLength.Long.base)
+        VoiceSilenceLength.entries.forEach {
+            assertEquals(
+                expected = it,
+                actual = VoiceSilenceLength.fromName(name = it.name),
+            )
+        }
+        assertEquals(
+            expected = VoiceSilenceLength.Normal,
+            actual = VoiceSilenceLength.fromName(name = null),
+        )
+        assertEquals(
+            expected = VoiceSilenceLength.Normal,
+            actual = VoiceSilenceLength.fromName(name = "Otra"),
+        )
+        assertTrue(actual = VoiceSilenceLength.Short.base < VoiceSilenceLength.Normal.base)
+        assertTrue(actual = VoiceSilenceLength.Normal.base < VoiceSilenceLength.Long.base)
     }
 }

@@ -18,5 +18,5 @@ package com.keltam.kore
  * ```
  */
 @Target(AnnotationTarget.ANNOTATION_CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class DataSource

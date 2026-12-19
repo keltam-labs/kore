@@ -7,79 +7,142 @@ class WhisperTextTest {
     @Test
     fun givenSegmentosConEspacioAlInicio_whenSeLimpia_thenQuedaElTextoSinEspaciosDeMas() {
         // Act
-        val result = WhisperText.clean(" Saco la harina.  Luego amaso   diez minutos.")
+        val result = WhisperText.clean(raw = " Saco la harina.  Luego amaso   diez minutos.")
 
         // Assert
-        assertEquals("Saco la harina. Luego amaso diez minutos.", result)
+        assertEquals(
+            expected = "Saco la harina. Luego amaso diez minutos.",
+            actual = result,
+        )
     }
 
     @Test
     fun givenMarcasDeSonidos_whenSeLimpia_thenLasQuita() {
         // Act
-        val result = WhisperText.clean("[música] Pongo el horno (risas) a 180 grados *aplausos* ♪♪")
+        val result = WhisperText.clean(raw = "[música] Pongo el horno (risas) a 180 grados *aplausos* ♪♪")
 
         // Assert
-        assertEquals("Pongo el horno a 180 grados", result)
+        assertEquals(
+            expected = "Pongo el horno a 180 grados",
+            actual = result,
+        )
     }
 
     @Test
     fun givenSoloAudioEnBlanco_whenSeLimpia_thenQuedaVacio() {
         // Act / Assert
-        assertEquals("", WhisperText.clean(" [BLANK_AUDIO]"))
-        assertEquals("", WhisperText.clean("(Música)"))
+        assertEquals(
+            expected = "",
+            actual = WhisperText.clean(raw = " [BLANK_AUDIO]"),
+        )
+        assertEquals(
+            expected = "",
+            actual = WhisperText.clean(raw = "(Música)"),
+        )
     }
 
     @Test
     fun givenUnaMarcaAntesDeLaPuntuacion_whenSeLimpia_thenNoDejaElEspacioAntesDeLaComa() {
         // Act
-        val result = WhisperText.clean("Mezclo [inaudible], y horneo (pausa).")
+        val result = WhisperText.clean(raw = "Mezclo [inaudible], y horneo (pausa).")
 
         // Assert
-        assertEquals("Mezclo, y horneo.", result)
+        assertEquals(
+            expected = "Mezclo, y horneo.",
+            actual = result,
+        )
     }
 
     @Test
     fun givenPuntuacionSueltaAlEmpezar_whenSeLimpia_thenLaQuitaYConservaLosSignosDeApertura() {
         // Act / Assert
-        assertEquals("¿Cuánto horneo?", WhisperText.clean("(risas). ¿Cuánto horneo?"))
-        assertEquals("¡Listo!", WhisperText.clean("¡Listo!"))
+        assertEquals(
+            expected = "¿Cuánto horneo?",
+            actual = WhisperText.clean(raw = "(risas). ¿Cuánto horneo?"),
+        )
+        assertEquals(
+            expected = "¡Listo!",
+            actual = WhisperText.clean(raw = "¡Listo!"),
+        )
     }
 
     @Test
     fun givenLaFraseDeSubtitulosQueWhisperInventa_whenSeLimpia_thenLaQuita() {
         // Act / Assert
-        assertEquals("", WhisperText.clean(" Subtítulos realizados por la comunidad de Amara.org"))
-        assertEquals("Corto la masa.", WhisperText.clean("Corto la masa. Subtitulos por la comunidad de amara.org"))
+        assertEquals(
+            expected = "",
+            actual = WhisperText.clean(raw = " Subtítulos realizados por la comunidad de Amara.org"),
+        )
+        assertEquals(
+            expected = "Corto la masa.",
+            actual = WhisperText.clean(raw = "Corto la masa. Subtitulos por la comunidad de amara.org"),
+        )
     }
 
     @Test
     fun givenTildesYEnie_whenSeLimpia_thenSeConservan() {
         // Act / Assert
-        assertEquals("Añado azúcar al Ñandú.", WhisperText.clean("Añado azúcar al Ñandú."))
+        assertEquals(
+            expected = "Añado azúcar al Ñandú.",
+            actual = WhisperText.clean(raw = "Añado azúcar al Ñandú."),
+        )
     }
 
     @Test
     fun givenWhisperCopiandoLaPista_whenLlegaCasiNadaDeAudio_thenNoQuedaComoDictado() {
         // Act / Assert
-        assertEquals("", WhisperText.withoutHintEcho("Crea una cotización, un comprobante, una receta.", HINT))
+        assertEquals(
+            expected = "",
+            actual = WhisperText.withoutHintEcho(
+                text = "Crea una cotización, un comprobante, una receta.",
+                hint = HINT,
+            ),
+        )
     }
 
     @Test
     fun givenUnComandoCortoQueTambienEstaEnLaPista_whenSeDijoDeVerdad_thenSeConserva() {
         // Act / Assert
-        assertEquals("Crea un contacto.", WhisperText.withoutHintEcho("Crea un contacto.", HINT))
         assertEquals(
-            "Crea un contacto para mi empresa hoy.",
-            WhisperText.withoutHintEcho("Crea un contacto para mi empresa hoy.", HINT),
+            expected = "Crea un contacto.",
+            actual = WhisperText.withoutHintEcho(
+                text = "Crea un contacto.",
+                hint = HINT,
+            ),
+        )
+        assertEquals(
+            expected = "Crea un contacto para mi empresa hoy.",
+            actual = WhisperText.withoutHintEcho(
+                text = "Crea un contacto para mi empresa hoy.",
+                hint = HINT,
+            ),
         )
     }
 
     @Test
     fun givenCoincidenciaParcialDePalabras_whenSeComparaConLaPista_thenConservaElDictado() {
         val text = "Crea una orden de compra"
-        assertEquals(text, WhisperText.withoutHintEcho(text, "Crea una orden de compras"))
-        assertEquals(text, WhisperText.withoutHintEcho(text, "Recrea una orden de compra"))
-        assertEquals("", WhisperText.withoutHintEcho(text, "Por favor, crea una orden de compra hoy"))
+        assertEquals(
+            expected = text,
+            actual = WhisperText.withoutHintEcho(
+                text = text,
+                hint = "Crea una orden de compras",
+            ),
+        )
+        assertEquals(
+            expected = text,
+            actual = WhisperText.withoutHintEcho(
+                text = text,
+                hint = "Recrea una orden de compra",
+            ),
+        )
+        assertEquals(
+            expected = "",
+            actual = WhisperText.withoutHintEcho(
+                text = text,
+                hint = "Por favor, crea una orden de compra hoy",
+            ),
+        )
     }
 
     private companion object {

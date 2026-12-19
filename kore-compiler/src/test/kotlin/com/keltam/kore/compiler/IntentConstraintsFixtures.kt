@@ -3,8 +3,8 @@ package com.keltam.kore.compiler
 import com.tschuchort.compiletesting.SourceFile
 
 internal fun patternSource(fields: String) = SourceFile.kotlin(
-    "Patterns.kt",
-    """
+    name = "Patterns.kt",
+    contents = """
     package limits
 
     import com.keltam.kore.Length
@@ -17,8 +17,8 @@ internal fun patternSource(fields: String) = SourceFile.kotlin(
 )
 
 internal fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin(
-    "Limits.kt",
-    """
+    name = "Limits.kt",
+    contents = """
     package limits
 
     import androidx.lifecycle.SavedStateHandle
@@ -103,8 +103,8 @@ internal fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin(
 )
 
 internal fun constraintDispatchCheck() = SourceFile.kotlin(
-    "DispatchCheck.kt",
-    """
+    name = "DispatchCheck.kt",
+    contents = """
     package limits
 
     import androidx.lifecycle.SavedStateHandle

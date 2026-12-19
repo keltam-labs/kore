@@ -65,7 +65,7 @@ internal class MicrophoneAudio {
             )
         }?.let { return it }
         val input = engine.inputNode
-        val format = input.outputFormatForBus(BUS)
+        val format = input.outputFormatForBus(bus = BUS)
         if (format.sampleRate <= 0 || format.channelCount == 0u) {
             return NoMicrophoneException()
         }
@@ -73,17 +73,17 @@ internal class MicrophoneAudio {
             bus = BUS,
             bufferSize = BUFFER_SIZE,
             format = format,
-        ) { buffer, _ -> buffer?.let(onBuffer) }
+        ) { buffer, _ -> buffer?.let(block = onBuffer) }
         isTapInstalled = true
         engine.prepare()
-        return attempt { error -> engine.startAndReturnError(error) }
+        return attempt { error -> engine.startAndReturnError(outError = error) }
     }
 
     /** Deja de leer el microfono. */
     fun stop() {
         engine.stop()
         if (isTapInstalled) {
-            engine.inputNode.removeTapOnBus(BUS)
+            engine.inputNode.removeTapOnBus(bus = BUS)
             isTapInstalled = false
         }
     }
@@ -108,7 +108,7 @@ internal class MicrophoneAudio {
         if (call(error.ptr)) {
             null
         } else {
-            IllegalStateException(error.value?.localizedDescription ?: "No se pudo usar el microfono")
+            IllegalStateException(message = error.value?.localizedDescription ?: "No se pudo usar el microfono")
         }
     }
 

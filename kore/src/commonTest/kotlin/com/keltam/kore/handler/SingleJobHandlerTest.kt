@@ -19,12 +19,15 @@ class SingleJobHandlerTest {
         handler(debounce = 350.milliseconds) { executed += "primera" }
         handler(debounce = 350.milliseconds) { executed += "segunda" }
 
-        advanceTimeBy(349)
+        advanceTimeBy(delayTimeMillis = 349)
         runCurrent()
-        assertTrue(executed.isEmpty())
-        advanceTimeBy(1)
+        assertTrue(actual = executed.isEmpty())
+        advanceTimeBy(delayTimeMillis = 1)
         runCurrent()
-        assertEquals(listOf("segunda"), executed)
+        assertEquals(
+            expected = listOf(element = "segunda"),
+            actual = executed,
+        )
     }
 
     @Test
@@ -38,9 +41,9 @@ class SingleJobHandlerTest {
             debounce = 350.milliseconds,
         ) { executed += "segunda" }
 
-        advanceTimeBy(350)
+        advanceTimeBy(delayTimeMillis = 350)
         runCurrent()
-        assertTrue(executed.isEmpty())
+        assertTrue(actual = executed.isEmpty())
     }
 
     @Test
@@ -53,9 +56,15 @@ class SingleJobHandlerTest {
             onStart = { states += "loading" },
         ) { states += "loaded" }
 
-        assertEquals(listOf("loading"), states)
-        advanceTimeBy(350)
+        assertEquals(
+            expected = listOf(element = "loading"),
+            actual = states,
+        )
+        advanceTimeBy(delayTimeMillis = 350)
         runCurrent()
-        assertEquals(listOf("loading", "loaded"), states)
+        assertEquals(
+            expected = listOf("loading", "loaded"),
+            actual = states,
+        )
     }
 }

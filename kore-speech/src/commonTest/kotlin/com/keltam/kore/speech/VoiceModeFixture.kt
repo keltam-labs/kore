@@ -10,7 +10,12 @@ internal open class VoiceModeFixture {
         VoiceModeController(
             speechRecognizer = recognizer,
             scope = backgroundScope,
-            corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
+            corrections = SpeechCorrections {
+                it.replace(
+                    oldValue = "Mundo",
+                    newValue = "mundo",
+                )
+            },
             onUpdate = { updates += it },
         )
 }

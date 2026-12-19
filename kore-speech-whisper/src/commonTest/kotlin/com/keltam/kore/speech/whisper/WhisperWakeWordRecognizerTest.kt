@@ -20,17 +20,29 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenQuietInput_whenListening_thenDoesNotLoadTheModel() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error("Inferencia inesperada") }
-        val recognizer = recognizer(engine, microphone)
-        val listening = async { recognizer.listen(phrase, "es-PE").toList() }
-        repeat(80) { microphone.feed(1) }
+        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val recognizer = recognizer(
+            engine = engine,
+            microphone = microphone,
+        )
+        val listening = async {
+            recognizer
+                .listen(
+                    wakeWord = phrase,
+                    languageTag = "es-PE",
+                ).toList()
+        }
+        repeat(times = 80) { microphone.feed(amplitude = 1) }
         runCurrent()
 
-        assertEquals(0, engine.preparations)
-        assertFalse(listening.isCompleted)
+        assertEquals(
+            expected = 0,
+            actual = engine.preparations,
+        )
+        assertFalse(actual = listening.isCompleted)
         listening.cancelAndJoin()
-        assertTrue(microphone.closed)
-        assertFalse(microphone.lock.isLocked)
+        assertTrue(actual = microphone.closed)
+        assertFalse(actual = microphone.lock.isLocked)
     }
 
     @Test
@@ -46,57 +58,102 @@ class WhisperWakeWordRecognizerTest {
             }
             if (peak == 11_000) "Oye Luma, abre la lista" else "Hablamos de Luma ayer"
         }
-        val recognizer = recognizer(engine, microphone)
-        val listening = async { recognizer.listen(phrase, "es-PE").toList() }
-        microphone.feed(1)
-        microphone.utterance(8_000)
+        val recognizer = recognizer(
+            engine = engine,
+            microphone = microphone,
+        )
+        val listening = async {
+            recognizer
+                .listen(
+                    wakeWord = phrase,
+                    languageTag = "es-PE",
+                ).toList()
+        }
+        microphone.feed(amplitude = 1)
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
 
-        microphone.utterance(9_000)
-        microphone.utterance(10_000)
-        microphone.utterance(11_000)
+        microphone.utterance(amplitude = 9_000)
+        microphone.utterance(amplitude = 10_000)
+        microphone.utterance(amplitude = 11_000)
         runCurrent()
-        assertEquals(listOf(8_000), transcribed)
-        release.complete(Unit)
+        assertEquals(
+            expected = listOf(element = 8_000),
+            actual = transcribed,
+        )
+        release.complete(value = Unit)
 
         val events = listening.await()
-        assertEquals(listOf(8_000, 10_000, 11_000), transcribed)
-        assertEquals(1, engine.preparations)
-        assertTrue(events.none { it is SpeechEvent.Partial || it is SpeechEvent.Failure })
-        assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
-        assertTrue(microphone.closed)
-        assertFalse(microphone.lock.isLocked)
+        assertEquals(
+            expected = listOf(8_000, 10_000, 11_000),
+            actual = transcribed,
+        )
+        assertEquals(
+            expected = 1,
+            actual = engine.preparations,
+        )
+        assertTrue(actual = events.none { it is SpeechEvent.Partial || it is SpeechEvent.Failure })
+        assertEquals(
+            expected = "Oye Luma, abre la lista",
+            actual = (events.last() as SpeechEvent.Final).text,
+        )
+        assertTrue(actual = microphone.closed)
+        assertFalse(actual = microphone.lock.isLocked)
     }
 
     @Test
     fun givenMicrophoneInUse_whenStarting_thenWaitsForTheSharedLock() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error("Inferencia inesperada") }
-        val recognizer = recognizer(engine, microphone)
+        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val recognizer = recognizer(
+            engine = engine,
+            microphone = microphone,
+        )
         microphone.lock.lock()
-        val listening = async { recognizer.listen(phrase, "es").toList() }
+        val listening = async {
+            recognizer
+                .listen(
+                    wakeWord = phrase,
+                    languageTag = "es",
+                ).toList()
+        }
         runCurrent()
-        assertFalse(microphone.opened)
+        assertFalse(actual = microphone.opened)
         microphone.lock.unlock()
         microphone.blocks.close()
 
-        assertEquals(SpeechEvent.Failure(SpeechError.NoSpeech), listening.await().last())
-        assertTrue(microphone.closed)
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.NoSpeech),
+            actual = listening.await().last(),
+        )
+        assertTrue(actual = microphone.closed)
     }
 
     @Test
     fun givenEngineEchoingItsPrompt_whenNoiseReachesInference_thenDoesNotActivate() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error("Debe devolver la pista") }.apply {
+        val engine = TestEngine { error(message = "Debe devolver la pista") }.apply {
             echoPrompt = true
         }
-        microphone.feed(1)
-        microphone.utterance(8_000)
+        microphone.feed(amplitude = 1)
+        microphone.utterance(amplitude = 8_000)
         microphone.blocks.close()
 
-        val events = recognizer(engine, microphone).listen(phrase, "es").toList()
-        assertEquals(1, engine.transcriptions)
-        assertEquals(SpeechEvent.Failure(SpeechError.NoSpeech), events.last())
+        val events = recognizer(
+            engine = engine,
+            microphone = microphone,
+        ).listen(
+            wakeWord = phrase,
+            languageTag = "es",
+        ).toList()
+        assertEquals(
+            expected = 1,
+            actual = engine.transcriptions,
+        )
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.NoSpeech),
+            actual = events.last(),
+        )
     }
 
     @Test
@@ -105,19 +162,31 @@ class WhisperWakeWordRecognizerTest {
         val engine = TestEngine { samples ->
             if (samples.max() < 0.3f) "Oye Luma, abre" else "la lista"
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
 
-        assertTrue(listening.isCompleted)
+        assertTrue(actual = listening.isCompleted)
         val expected = activationAudioWithPreRoll()
-        assertEquals(SpeechEvent.Final("Oye Luma, abre", expected), listening.await().last())
+        assertEquals(
+            expected = SpeechEvent.Final(
+                text = "Oye Luma, abre",
+                audio = expected,
+            ),
+            actual = listening.await().last(),
+        )
 
-        advanceTimeBy(500)
-        microphone.utterance(12_000)
+        advanceTimeBy(delayTimeMillis = 500)
+        microphone.utterance(amplitude = 12_000)
         runCurrent()
 
-        assertEquals(1, engine.transcriptions)
+        assertEquals(
+            expected = 1,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
@@ -132,46 +201,79 @@ class WhisperWakeWordRecognizerTest {
                 "ruido que parece voz"
             }
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
 
-        advanceTimeBy(600)
-        microphone.utterance(12_000)
+        advanceTimeBy(delayTimeMillis = 600)
+        microphone.utterance(amplitude = 12_000)
         runCurrent()
-        release.complete(Unit)
+        release.complete(value = Unit)
         runCurrent()
 
-        assertTrue(listening.isCompleted)
-        assertEquals("Oye Luma, abre la lista", (listening.await().last() as SpeechEvent.Final).text)
-        assertEquals(1, engine.transcriptions)
-        assertTrue(microphone.closed)
+        assertTrue(actual = listening.isCompleted)
+        assertEquals(
+            expected = "Oye Luma, abre la lista",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
+        )
+        assertEquals(
+            expected = 1,
+            actual = engine.transcriptions,
+        )
+        assertTrue(actual = microphone.closed)
     }
 
     @Test
     fun givenQuietVoiceAfterDigitalSilence_whenListening_thenUsesWhisperThreshold() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { "Oye Luma, abre la lista" }
-        repeat(5) { microphone.feed(0) }
-        microphone.feed(1)
-        microphone.utterance(500)
+        repeat(times = 5) { microphone.feed(amplitude = 0) }
+        microphone.feed(amplitude = 1)
+        microphone.utterance(amplitude = 500)
         microphone.blocks.close()
 
-        val events = recognizer(engine, microphone).listen(phrase, "es").toList()
-        assertEquals("Oye Luma, abre la lista", (events.last() as SpeechEvent.Final).text)
-        assertEquals(1, engine.transcriptions)
+        val events = recognizer(
+            engine = engine,
+            microphone = microphone,
+        ).listen(
+            wakeWord = phrase,
+            languageTag = "es",
+        ).toList()
+        assertEquals(
+            expected = "Oye Luma, abre la lista",
+            actual = (events.last() as SpeechEvent.Final).text,
+        )
+        assertEquals(
+            expected = 1,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
     fun givenDigitalSilenceThenSteadyBackground_whenListening_thenCalibratesOnTheBackground() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error("Inferencia inesperada") }
-        repeat(5) { microphone.feed(0) }
-        repeat(10) { microphone.feed(1_000) }
+        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        repeat(times = 5) { microphone.feed(amplitude = 0) }
+        repeat(times = 10) { microphone.feed(amplitude = 1_000) }
         microphone.blocks.close()
 
-        val events = recognizer(engine, microphone).listen(phrase, "es").toList()
-        assertEquals(SpeechEvent.Failure(SpeechError.NoSpeech), events.last())
-        assertEquals(0, engine.preparations)
+        val events = recognizer(
+            engine = engine,
+            microphone = microphone,
+        ).listen(
+            wakeWord = phrase,
+            languageTag = "es",
+        ).toList()
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.NoSpeech),
+            actual = events.last(),
+        )
+        assertEquals(
+            expected = 0,
+            actual = engine.preparations,
+        )
     }
 }

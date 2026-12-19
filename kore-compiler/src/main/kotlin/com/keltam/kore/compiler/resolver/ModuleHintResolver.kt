@@ -16,52 +16,65 @@ import com.squareup.kotlinpoet.ksp.toClassName
 internal object ModuleHintResolver {
     @OptIn(KspExperimental::class)
     fun discover(resolver: Resolver): List<ModuleHint> = resolver
-        .getDeclarationsFromPackage(KoreNames.GENERATED_PACKAGE)
+        .getDeclarationsFromPackage(packageName = KoreNames.GENERATED_PACKAGE)
         .filterIsInstance<KSClassDeclaration>()
         .filter { it.containingFile == null && it.classKind == ClassKind.OBJECT }
-        .mapNotNull(::read)
+        .mapNotNull(transform = ::read)
         .sortedBy { it.id }
         .toList()
 
     private fun read(declaration: KSClassDeclaration): ModuleHint? {
-        val hint = declaration.findAnnotation(KoreNames.MODULE_HINT.canonicalName) ?: return null
-        val id = hint.argument("id") as? String ?: return null
-        val httpClientsBy = hint.strings("httpClientsBy")
-        val remoteClientModules = hint.strings("remoteClientModules")
+        val hint = declaration.findAnnotation(fqn = KoreNames.MODULE_HINT.canonicalName) ?: return null
+        val id = hint.argument(name = "id") as? String ?: return null
+        val httpClientsBy = hint.strings(name = "httpClientsBy")
+        val remoteClientModules = hint.strings(name = "remoteClientModules")
         return ModuleHint(
             id = id,
             type = declaration.toClassName(),
-            httpClients = hint.strings("httpClients").mapIndexed { index, name ->
-                ProvidedInstance(name.ifEmpty { null }, httpClientsBy.getOrElse(index) { id })
+            httpClients = hint.strings(name = "httpClients").mapIndexed { index, name ->
+                ProvidedInstance(
+                    name = name.ifEmpty { null },
+                    origin = httpClientsBy.getOrElse(index = index) { id },
+                )
             },
             remoteClients = hint
-                .strings("remoteClients")
-                .zip(hint.strings("remoteClientsBy"))
+                .strings(name = "remoteClients")
+                .zip(other = hint.strings(name = "remoteClientsBy"))
                 .mapIndexed { index, (name, contract) ->
                     RemoteClientRequirement(
-                        name.ifEmpty { null },
-                        contract,
-                        remoteClientModules.getOrElse(index) { id },
+                        client = name.ifEmpty { null },
+                        contract = contract,
+                        module = remoteClientModules.getOrElse(index = index) { id },
                     )
                 },
-            includes = hint.strings("includes"),
-            hasDestinations = hint.argument("hasDestinations") == true,
+            includes = hint.strings(name = "includes"),
+            hasDestinations = hint.argument(name = "hasDestinations") == true,
             destinations = hint
-                .strings("destinationModules")
-                .zip(hint.strings("destinationRoutes"))
+                .strings(name = "destinationModules")
+                .zip(other = hint.strings(name = "destinationRoutes"))
                 .zip(
-                    hint.strings("destinationTypes"),
-                ) { (module, route), type -> DestinationHint(module, route, type) },
-            navigationBindings = hint
-                .strings("navigationBindingKeys")
-                .zip(hint.strings("navigationImplementations"))
-                .zip(hint.strings("navigationBindingModules")) { (key, implementation), module ->
-                    NavigationBindingHint(key, implementation, module)
+                    other = hint.strings(name = "destinationTypes"),
+                ) { (module, route), type ->
+                    DestinationHint(
+                        module = module,
+                        route = route,
+                        serialName = type,
+                    )
                 },
-            requiredNavigationKeys = hint.strings("requiredNavigationKeys"),
-            navigationKeys = hint.strings("navigationKeys"),
-            hasSpec = hint.argument("hasSpec") == true,
-            featureEntry = (hint.argument("featureEntry") as? String)?.ifEmpty { null },
+            navigationBindings = hint
+                .strings(name = "navigationBindingKeys")
+                .zip(other = hint.strings(name = "navigationImplementations"))
+                .zip(other = hint.strings(name = "navigationBindingModules")) { (key, implementation), module ->
+                    NavigationBindingHint(
+                        key = key,
+                        implementation = implementation,
+                        module = module,
+                    )
+                },
+            requiredNavigationKeys = hint.strings(name = "requiredNavigationKeys"),
+            navigationKeys = hint.strings(name = "navigationKeys"),
+            hasSpec = hint.argument(name = "hasSpec") == true,
+            featureEntry = (hint.argument(name = "featureEntry") as? String)?.ifEmpty { null },
         )
     }
 }

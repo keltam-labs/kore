@@ -10,32 +10,46 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.assertEquals
 
-internal val phrase = WakeWord("Oye", "Luma")
+internal val phrase = WakeWord(
+    greeting = "Oye",
+    name = "Luma",
+)
 
 internal fun commandPcm(
     amplitude: Short,
     silence: Short = 1,
-): ShortArray = ShortArray(9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
+): ShortArray = ShortArray(size = 9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
 
 internal fun activationAudioWithPreRoll(): SpeechAudio {
-    val samples = ShortArray(10 * 1_600) { if (it in 1_600 until 5 * 1_600) 8_000 else 1 }
-    return SpeechAudio(samples, 16_000)
+    val samples = ShortArray(size = 10 * 1_600) { if (it in 1_600 until 5 * 1_600) 8_000 else 1 }
+    return SpeechAudio(
+        samples = samples,
+        sampleRate = 16_000,
+    )
 }
 
 internal fun TestScope.startListening(
     engine: TestEngine,
     microphone: TestMicrophone,
-) = async { recognizer(engine, microphone).listen(phrase, "es").toList() }.also { microphone.feed(1) }
+) = async {
+    recognizer(
+        engine = engine,
+        microphone = microphone,
+    ).listen(
+        wakeWord = phrase,
+        languageTag = "es",
+    ).toList()
+}.also { microphone.feed(amplitude = 1) }
 
 internal fun TestScope.recognizer(
     engine: TestEngine,
     microphone: TestMicrophone,
 ): WhisperWakeWordRecognizer = WhisperWakeWordRecognizer(
-    engine,
-    microphone,
-    { true },
-    StandardTestDispatcher(testScheduler),
-    testScheduler.timeSource,
+    engine = engine,
+    microphone = microphone,
+    permissionGranted = { true },
+    dispatcher = StandardTestDispatcher(scheduler = testScheduler),
+    timeSource = testScheduler.timeSource,
 )
 
 internal class TestEngine(
@@ -59,7 +73,10 @@ internal class TestEngine(
         language: String,
         prompt: String,
     ): String {
-        assertEquals("es", language)
+        assertEquals(
+            expected = "es",
+            actual = language,
+        )
         transcriptions++
         return if (echoPrompt) prompt else result(samples)
     }
@@ -69,19 +86,19 @@ internal class TestMicrophone(
     private val blockBytes: Int = PcmMicrophone.CHUNK_BYTES,
 ) : PcmMicrophone {
     override val lock = Mutex()
-    val blocks = Channel<Int>(Channel.UNLIMITED)
+    val blocks = Channel<Int>(capacity = Channel.UNLIMITED)
     var opened = false
     var closed = false
     var onEndOfInput: suspend () -> Unit = {}
     var onClose: () -> Unit = {}
 
     fun feed(amplitude: Int) {
-        check(blocks.trySend(amplitude).isSuccess)
+        check(value = blocks.trySend(element = amplitude).isSuccess)
     }
 
     fun utterance(amplitude: Int) {
-        repeat(4) { feed(amplitude) }
-        repeat(5) { feed(1) }
+        repeat(times = 4) { feed(amplitude = amplitude) }
+        repeat(times = 5) { feed(amplitude = 1) }
     }
 
     override fun isAvailable() = true

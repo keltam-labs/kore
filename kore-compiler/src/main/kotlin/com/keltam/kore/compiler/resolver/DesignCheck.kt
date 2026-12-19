@@ -14,7 +14,7 @@ internal object DesignCheck {
         options: Map<String, String>,
     ) {
         if (options["kore.design"] != "true" || options["kore.designCheck"].equals(
-                "off",
+                other = "off",
                 ignoreCase = true,
             )
         ) {
@@ -29,7 +29,7 @@ internal object DesignCheck {
         val files = resolver
             .getAllFiles()
             .filter { source ->
-                source.fileName.endsWith(".kt") &&
+                source.fileName.endsWith(suffix = ".kt") &&
                     generated?.let { File(source.filePath).toPath().normalize().startsWith(it) } != true
             }.toList()
 
@@ -41,16 +41,33 @@ internal object DesignCheck {
         ) {
             val diagnostic = "${file.fileName}:$line $message"
             when {
-                ambiguous -> logger.warn("[Kore] $diagnostic No se pudo determinar la identidad con certeza.", file)
+                ambiguous -> logger.warn(
+                    message = "[Kore] $diagnostic No se pudo determinar la identidad con certeza.",
+                    symbol = file,
+                )
                 options["kore.designCheck"].equals(
-                    "warn",
+                    other = "warn",
                     ignoreCase = true,
-                ) -> logger.warn("[Kore] $diagnostic", file)
-                else -> logger.error(diagnostic, file)
+                ) -> logger.warn(
+                    message = "[Kore] $diagnostic",
+                    symbol = file,
+                )
+                else -> logger.error(
+                    message = diagnostic,
+                    symbol = file,
+                )
             }
         }
         if (layer == "design") {
-            DesignDeclarations.validate(files) { file, line, message -> report(file, line, message) }
+            DesignDeclarations.validate(
+                files = files,
+            ) { file, line, message ->
+                report(
+                    file = file,
+                    line = line,
+                    message = message,
+                )
+            }
         } else {
             val moduleNames = files
                 .asSequence()
@@ -59,15 +76,26 @@ internal object DesignCheck {
                 .groupBy { it.qualifiedName?.asString().orEmpty() }
             val annotatedDeclarations = resolver
                 .getSymbolsWithAnnotation(
-                    KoreNames.OUTSIDE_THEME,
+                    annotationName = KoreNames.OUTSIDE_THEME,
                     inDepth = true,
                 ).filterIsInstance<KSDeclaration>()
                 .groupBy { it.containingFile }
             for (file in files) {
                 val source = File(file.filePath).readText()
-                DesignSourceRules(source, file, resolver, moduleNames, annotatedDeclarations[file].orEmpty()) {
+                DesignSourceRules(
+                    source = source,
+                    file = file,
+                    resolver = resolver,
+                    moduleNames = moduleNames,
+                    annotatedDeclarations = annotatedDeclarations[file].orEmpty(),
+                ) {
                     line, message, ambiguous ->
-                    report(file, line, message, ambiguous)
+                    report(
+                        file = file,
+                        line = line,
+                        message = message,
+                        ambiguous = ambiguous,
+                    )
                 }.validate()
             }
         }

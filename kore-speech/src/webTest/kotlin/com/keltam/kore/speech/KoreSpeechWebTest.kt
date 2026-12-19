@@ -11,11 +11,24 @@ class KoreSpeechWebTest {
         val recognizer = KoreSpeech.wakeWordRecognizer()
         val reason = SpeechUnavailableReason.PlatformNotSupported
 
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.availability)
-        assertEquals(SpeechAvailability.Unavailable(reason), recognizer.checkAvailability())
         assertEquals(
-            SpeechEvent.Failure(SpeechError.Unavailable(reason)),
-            recognizer.listen(WakeWord("Oye", "Luma"), "es").single(),
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.availability,
+        )
+        assertEquals(
+            expected = SpeechAvailability.Unavailable(reason = reason),
+            actual = recognizer.checkAvailability(),
+        )
+        assertEquals(
+            expected = SpeechEvent.Failure(error = SpeechError.Unavailable(reason = reason)),
+            actual = recognizer
+                .listen(
+                    wakeWord = WakeWord(
+                        greeting = "Oye",
+                        name = "Luma",
+                    ),
+                    languageTag = "es",
+                ).single(),
         )
     }
 }

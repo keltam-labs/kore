@@ -23,13 +23,13 @@ internal class ControlledCleanupRecognizer(
             try {
                 firstSession()
             } finally {
-                withContext(NonCancellable) {
-                    cleaningUp.complete(Unit)
+                withContext(context = NonCancellable) {
+                    cleaningUp.complete(value = Unit)
                     finishCleanup.await()
                 }
             }
         }
-        emit(SpeechEvent.Listening)
+        emit(value = SpeechEvent.Listening)
         awaitCancellation()
     }
 }

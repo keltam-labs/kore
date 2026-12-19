@@ -36,9 +36,12 @@ class SafeApiCallTest {
 
     @Test
     fun given2xx_whenCallingApi_thenReturnsData() = runTest {
-        HttpClient(MockEngine { respond("notas") }).use { client ->
-            val result = safeApiCall { client.get(url).requireSuccess().bodyAsText() }
-            assertEquals(Output.Success("notas"), result)
+        HttpClient(engine = MockEngine { respond(content = "notas") }).use { client ->
+            val result = safeApiCall { client.get(urlString = url).requireSuccess().bodyAsText() }
+            assertEquals(
+                expected = Output.Success(data = "notas"),
+                actual = result,
+            )
         }
     }
 
@@ -46,20 +49,40 @@ class SafeApiCallTest {
     fun given4xxAnd5xx_whenValidatingWithKtorOrExplicitly_thenKeepsStatusBodyAndHeaders() = runTest {
         for (expectSuccess in listOf(true, false)) {
             for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.ServiceUnavailable)) {
-                val headers = headersOf("X-Trace", listOf("primera", "segunda"))
-                HttpClient(MockEngine { respond("fallo", status, headers) }) {
+                val headers = headersOf(
+                    name = "X-Trace",
+                    values = listOf("primera", "segunda"),
+                )
+                HttpClient(
+                    engine = MockEngine {
+                        respond(
+                            content = "fallo",
+                            status = status,
+                            headers = headers,
+                        )
+                    },
+                ) {
                     this.expectSuccess = expectSuccess
                 }.use { client ->
                     val result = safeApiCall {
-                        val response = client.get(url)
+                        val response = client.get(urlString = url)
                         if (expectSuccess) response else response.requireSuccess()
                     }
-                    val error = assertIs<NetworkError.Http>(assertIs<Output.Failure<NetworkError>>(result).error)
-                    assertEquals(status.value, error.code)
-                    assertEquals("fallo", error.body)
+                    val error =
+                        assertIs<NetworkError.Http>(
+                            value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                        )
                     assertEquals(
-                        listOf("primera", "segunda"),
-                        error.headers.entries
+                        expected = status.value,
+                        actual = error.code,
+                    )
+                    assertEquals(
+                        expected = "fallo",
+                        actual = error.body,
+                    )
+                    assertEquals(
+                        expected = listOf("primera", "segunda"),
+                        actual = error.headers.entries
                             .single()
                             .value,
                     )
@@ -70,22 +93,36 @@ class SafeApiCallTest {
 
     @Test
     fun givenUnreadableErrorBody_whenValidatingResponse_thenReturnsEmptyText() = runTest {
-        val error = assertIs<NetworkError.Http>(failedBody(IOException("lectura interrumpida")))
-        assertEquals("", error.body)
-        assertEquals(502, error.code)
+        val error =
+            assertIs<NetworkError.Http>(value = failedBody(cause = IOException("lectura interrumpida")))
+        assertEquals(
+            expected = "",
+            actual = error.body,
+        )
+        assertEquals(
+            expected = 502,
+            actual = error.code,
+        )
     }
 
     @Test
     fun givenCancellationDuringBodyRead_whenValidatingResponse_thenRethrowsCancellation() = runTest {
         val reading = CompletableDeferred<Unit>()
         val body = ByteChannel()
-        HttpClient(MockEngine { respond(body, HttpStatusCode.BadGateway) }).use { client ->
+        HttpClient(
+            engine = MockEngine {
+                respond(
+                    content = body,
+                    status = HttpStatusCode.BadGateway,
+                )
+            },
+        ).use { client ->
             var rethrown = false
             val call = launch {
-                client.prepareGet(url).execute { response ->
+                client.prepareGet(urlString = url).execute { response ->
                     assertFailsWith<CancellationException> {
                         safeApiCall {
-                            reading.complete(Unit)
+                            reading.complete(value = Unit)
                             response.requireSuccess()
                         }
                     }
@@ -94,96 +131,134 @@ class SafeApiCallTest {
             }
             reading.await()
             call.cancelAndJoin()
-            assertTrue(rethrown)
+            assertTrue(actual = rethrown)
         }
     }
 
     private suspend fun failedBody(cause: Throwable): NetworkError {
         HttpClient(
-            MockEngine {
-                val body = ByteChannel().apply { cancel(cause) }
-                respond(body, HttpStatusCode.BadGateway)
+            engine = MockEngine {
+                val body = ByteChannel().apply { cancel(cause = cause) }
+                respond(
+                    content = body,
+                    status = HttpStatusCode.BadGateway,
+                )
             },
         ).use { client ->
-            return client.prepareGet(url).execute { response ->
+            return client.prepareGet(urlString = url).execute { response ->
                 val result = safeApiCall { response.requireSuccess() }
-                assertIs<Output.Failure<NetworkError>>(result).error
+                assertIs<Output.Failure<NetworkError>>(value = result).error
             }
         }
     }
 
     @Test
     fun givenRequestTimeout_whenEngineWaits_thenReturnsConnectivityTimeout() = runTest {
-        HttpClient(MockEngine { awaitCancellation() }) {
-            install(HttpTimeout) { requestTimeoutMillis = 30 }
+        HttpClient(engine = MockEngine { awaitCancellation() }) {
+            install(plugin = HttpTimeout) { requestTimeoutMillis = 30 }
         }.use { client ->
-            val result = safeApiCall { client.get(url) }
+            val result = safeApiCall { client.get(urlString = url) }
             assertEquals(
-                true,
-                assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error).isTimeout,
+                expected = true,
+                actual = assertIs<NetworkError.Connectivity>(
+                    value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                ).isTimeout,
             )
         }
     }
 
     @Test
     fun givenWrappedIoFailure_whenEngineThrows_thenReturnsConnectivity() = runTest {
-        HttpClient(MockEngine { throw IllegalStateException("transporte", IOException("conexión perdida")) }).use {
+        HttpClient(
+            engine = MockEngine {
+                throw IllegalStateException(
+                    "transporte",
+                    IOException("conexión perdida"),
+                )
+            },
+        ).use {
             client ->
-            val result = safeApiCall { client.get(url) }
+            val result = safeApiCall { client.get(urlString = url) }
             assertEquals(
-                false,
-                assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error).isTimeout,
+                expected = false,
+                actual = assertIs<NetworkError.Connectivity>(
+                    value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                ).isTimeout,
             )
         }
     }
 
     @Test
     fun givenNestedCancellationInTransportFailure_whenCoroutineIsActive_thenReturnsConnectivity() = runTest {
-        val failure = IOException("transporte interrumpido", CancellationException("lectura cancelada"))
-        HttpClient(MockEngine { throw failure }).use { client ->
-            val result = safeApiCall { client.get(url) }
-            val error = assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
-            assertEquals(false, error.isTimeout)
+        val failure =
+            IOException(
+                "transporte interrumpido",
+                CancellationException("lectura cancelada"),
+            )
+        HttpClient(engine = MockEngine { throw failure }).use { client ->
+            val result = safeApiCall { client.get(urlString = url) }
+            val error =
+                assertIs<NetworkError.Connectivity>(
+                    value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                )
+            assertEquals(
+                expected = false,
+                actual = error.isTimeout,
+            )
         }
     }
 
     @Test
     fun givenInvalidJson_whenDecodingResponse_thenReturnsSerializationFailure() = runTest {
         HttpClient(
-            MockEngine {
+            engine = MockEngine {
                 respond(
-                    "[",
-                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    content = "[",
+                    headers = headersOf(
+                        name = HttpHeaders.ContentType,
+                        value = "application/json",
+                    ),
                 )
             },
         ) {
-            install(ContentNegotiation) { json() }
+            install(plugin = ContentNegotiation) { json() }
         }.use { client ->
-            val result = safeApiCall { client.get(url).body<List<Int>>() }
-            assertIs<NetworkError.Serialization>(assertIs<Output.Failure<NetworkError>>(result).error)
+            val result = safeApiCall { client.get(urlString = url).body<List<Int>>() }
+            assertIs<NetworkError.Serialization>(value = assertIs<Output.Failure<NetworkError>>(value = result).error)
         }
     }
 
     @Test
     fun givenIoWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
-        val failure = IOException("transporte", AssertionError("invariante"))
-        assertTrue(assertFailsWith<IOException> { safeApiCall { throw failure } } === failure)
+        val failure = IOException(
+            "transporte",
+            AssertionError("invariante"),
+        )
+        assertTrue(actual = assertFailsWith<IOException> { safeApiCall { throw failure } } === failure)
     }
 
     @Test
     fun givenSerializationWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
-        val failure = SerializationException("datos", IllegalStateException(AssertionError("invariante")))
-        assertTrue(assertFailsWith<SerializationException> { safeApiCall { throw failure } } === failure)
+        val failure =
+            SerializationException(
+                message = "datos",
+                cause = IllegalStateException(AssertionError("invariante")),
+            )
+        assertTrue(actual = assertFailsWith<SerializationException> { safeApiCall { throw failure } } === failure)
     }
 
     @Test
     @OptIn(KoreInternalApi::class)
     fun givenDtoMapperWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
-        val failure = IllegalStateException("mapper", IllegalArgumentException(AssertionError("invariante")))
+        val failure =
+            IllegalStateException(
+                "mapper",
+                IllegalArgumentException(AssertionError("invariante")),
+            )
         val thrown = assertFailsWith<IllegalStateException> {
             safeApiCall { mapNetworkDto { throw failure } }
         }
-        assertTrue(thrown === failure)
+        assertTrue(actual = thrown === failure)
     }
 
     @Test
@@ -194,19 +269,36 @@ class SafeApiCallTest {
 
     @Test
     fun givenHttpError_whenDecodingBody_thenReturnsValueOrNull() {
-        val error = NetworkError.Http(400, "[1,2]", emptyMap())
-        assertEquals(listOf(1, 2), error.decodeBody<List<Int>>())
-        assertNull(error.decodeBody<Int>())
+        val error = NetworkError.Http(
+            code = 400,
+            body = "[1,2]",
+            headers = emptyMap(),
+        )
+        assertEquals(
+            expected = listOf(1, 2),
+            actual = error.decodeBody<List<Int>>(),
+        )
+        assertNull(actual = error.decodeBody<Int>())
     }
 
     @Test
     fun givenMapper_whenCallFails_thenReturnsMappedError() = runTest {
-        val mapped = NetworkError.Http(401, "", emptyMap())
+        val mapped = NetworkError.Http(
+            code = 401,
+            body = "",
+            headers = emptyMap(),
+        )
         val mapper = NetworkErrorMapper {
-            assertIs<NetworkError.Unexpected>(it)
+            assertIs<NetworkError.Unexpected>(value = it)
             mapped
         }
-        assertEquals(Output.Failure(mapped), safeApiCall(mapper) { error("fallo de la llamada") })
-        assertEquals(Output.Success("ok"), safeApiCall(mapper) { "ok" })
+        assertEquals(
+            expected = Output.Failure(error = mapped),
+            actual = safeApiCall(mapper = mapper) { error(message = "fallo de la llamada") },
+        )
+        assertEquals(
+            expected = Output.Success(data = "ok"),
+            actual = safeApiCall(mapper = mapper) { "ok" },
+        )
     }
 }

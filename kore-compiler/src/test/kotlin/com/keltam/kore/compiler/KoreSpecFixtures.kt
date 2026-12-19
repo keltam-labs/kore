@@ -6,8 +6,8 @@ internal fun featureSource(
     pkg: String,
     description: String = "",
 ) = SourceFile.kotlin(
-    "Feature.kt",
-    """
+    name = "Feature.kt",
+    contents = """
         package $pkg
         import androidx.lifecycle.SavedStateHandle
         import com.keltam.kore.*

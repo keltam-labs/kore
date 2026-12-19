@@ -13,23 +13,47 @@ import kotlin.test.assertIs
 class WebConnectivityTest {
     @Test
     fun givenKtorFetchRejectionWithArbitraryMessage_whenCallingApi_thenReturnsConnectivity() = runTest {
-        val rejection = Error("mensaje independiente del navegador", IllegalStateException("rechazo de fetch"))
-        assertEquals(Output.Failure(NetworkError.Connectivity(rejection, false)), safeApiCall { throw rejection })
+        val rejection =
+            Error(
+                message = "mensaje independiente del navegador",
+                cause = IllegalStateException(message = "rechazo de fetch"),
+            )
+        assertEquals(
+            expected = Output.Failure(
+                error = NetworkError.Connectivity(
+                    cause = rejection,
+                    isTimeout = false,
+                ),
+            ),
+            actual = safeApiCall { throw rejection },
+        )
     }
 
     @Test
     fun givenFetchWrapperWithNestedAssertionError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
-        val failure = Error("rechazo", AssertionError("invariante"))
-        assertEquals(failure, assertFailsWith<Error> { safeApiCall { throw failure } })
+        val failure = Error(
+            message = "rechazo",
+            cause = AssertionError(message = "invariante"),
+        )
+        assertEquals(
+            expected = failure,
+            actual = assertFailsWith<Error> { safeApiCall { throw failure } },
+        )
     }
 
     @Test
     fun givenClosedLoopbackPort_whenBrowserFetches_thenReturnsConnectivity() = runTest {
-        HttpClient(Js).use { client ->
+        HttpClient(engineFactory = Js).use { client ->
             // Karma no usa este puerto. Debe quedar libre al ejecutar la suite.
-            val result = safeApiCall { client.get("http://127.0.0.1:65534/") }
-            val error = assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
-            assertEquals(false, error.isTimeout)
+            val result = safeApiCall { client.get(urlString = "http://127.0.0.1:65534/") }
+            val error =
+                assertIs<NetworkError.Connectivity>(
+                    value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                )
+            assertEquals(
+                expected = false,
+                actual = error.isTimeout,
+            )
         }
     }
 }

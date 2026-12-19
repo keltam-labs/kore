@@ -32,10 +32,13 @@ class UncaughtIntentErrorsTest {
         UncaughtIntentErrors.install { recorded += it }
         val error = IllegalStateException("falló")
 
-        UncaughtIntentErrors.report(error)
-        UncaughtIntentErrors.report(error)
+        UncaughtIntentErrors.report(error = error)
+        UncaughtIntentErrors.report(error = error)
 
-        assertEquals(listOf<Throwable>(error), recorded)
+        assertEquals(
+            expected = listOf<Throwable>(element = error),
+            actual = recorded,
+        )
     }
 
     @Test
@@ -43,10 +46,13 @@ class UncaughtIntentErrorsTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
 
-        UncaughtIntentErrors.report(IllegalStateException("uno"))
-        UncaughtIntentErrors.report(IllegalArgumentException("dos"))
+        UncaughtIntentErrors.report(error = IllegalStateException("uno"))
+        UncaughtIntentErrors.report(error = IllegalArgumentException("dos"))
 
-        assertEquals(2, recorded.size)
+        assertEquals(
+            expected = 2,
+            actual = recorded.size,
+        )
     }
 
     @Test
@@ -56,29 +62,35 @@ class UncaughtIntentErrorsTest {
         val first = IllegalStateException("uno")
         val second = IllegalArgumentException("dos")
 
-        UncaughtIntentErrors.report(first)
-        UncaughtIntentErrors.report(second)
-        UncaughtIntentErrors.report(first)
+        UncaughtIntentErrors.report(error = first)
+        UncaughtIntentErrors.report(error = second)
+        UncaughtIntentErrors.report(error = first)
 
-        assertEquals(listOf<Throwable>(first, second, first), recorded)
+        assertEquals(
+            expected = listOf<Throwable>(first, second, first),
+            actual = recorded,
+        )
     }
 
     @Test
     fun givenRecorderInstalled_whenErrorReported_thenDefaultRecorderNotCalled() {
         UncaughtIntentErrors.install {}
 
-        UncaughtIntentErrors.report(IllegalStateException("falló"))
+        UncaughtIntentErrors.report(error = IllegalStateException("falló"))
 
-        assertTrue(recordedByDefault.isEmpty())
+        assertTrue(actual = recordedByDefault.isEmpty())
     }
 
     @Test
     fun givenNoRecorderInstalled_whenErrorReported_thenReachesDefaultRecorder() {
         val error = IllegalStateException("falló")
 
-        UncaughtIntentErrors.report(error)
+        UncaughtIntentErrors.report(error = error)
 
-        assertEquals(listOf<Throwable>(error), recordedByDefault)
+        assertEquals(
+            expected = listOf<Throwable>(element = error),
+            actual = recordedByDefault,
+        )
     }
 
     @Test
@@ -88,10 +100,13 @@ class UncaughtIntentErrorsTest {
         UncaughtIntentErrors.uninstall()
         val error = IllegalStateException("falló")
 
-        UncaughtIntentErrors.report(error)
+        UncaughtIntentErrors.report(error = error)
 
-        assertEquals(listOf<Throwable>(error), recordedByDefault)
-        assertTrue(recorded.isEmpty())
+        assertEquals(
+            expected = listOf<Throwable>(element = error),
+            actual = recordedByDefault,
+        )
+        assertTrue(actual = recorded.isEmpty())
     }
 
     @Test
@@ -99,9 +114,12 @@ class UncaughtIntentErrorsTest {
         val received = collectErrors()
         val error = IllegalStateException("falló")
 
-        UncaughtIntentErrors.report(error)
+        UncaughtIntentErrors.report(error = error)
 
-        assertEquals(listOf<Throwable>(error), received)
+        assertEquals(
+            expected = listOf<Throwable>(element = error),
+            actual = received,
+        )
     }
 
     @Test
@@ -110,36 +128,42 @@ class UncaughtIntentErrorsTest {
         val second = collectErrors()
         val error = IllegalStateException("falló")
 
-        UncaughtIntentErrors.report(error)
+        UncaughtIntentErrors.report(error = error)
 
-        assertEquals(listOf<Throwable>(error), first + second)
+        assertEquals(
+            expected = listOf<Throwable>(element = error),
+            actual = first + second,
+        )
     }
 
     @Test
     fun givenNoCollector_whenTwoErrorsReported_thenLateCollectorReceivesOnlyTheLast() = runTest {
         val last = IllegalArgumentException("dos")
-        UncaughtIntentErrors.report(IllegalStateException("uno"))
-        UncaughtIntentErrors.report(last)
+        UncaughtIntentErrors.report(error = IllegalStateException("uno"))
+        UncaughtIntentErrors.report(error = last)
 
         val received = collectErrors()
 
-        assertEquals(listOf<Throwable>(last), received)
+        assertEquals(
+            expected = listOf<Throwable>(element = last),
+            actual = received,
+        )
     }
 
     @Test
     fun givenErrorPending_whenUninstalled_thenLateCollectorReceivesNothing() = runTest {
-        UncaughtIntentErrors.report(IllegalStateException("falló"))
+        UncaughtIntentErrors.report(error = IllegalStateException("falló"))
         UncaughtIntentErrors.uninstall()
 
         val received = collectErrors()
 
-        assertTrue(received.isEmpty())
+        assertTrue(actual = received.isEmpty())
     }
 
     /** Empieza a recibir los errores hasta que el test termine; cada uno llega en cuanto se informa. */
     private fun TestScope.collectErrors(): List<Throwable> {
         val received = mutableListOf<Throwable>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             UncaughtIntentErrors.collect { error -> received += error }
         }
         return received

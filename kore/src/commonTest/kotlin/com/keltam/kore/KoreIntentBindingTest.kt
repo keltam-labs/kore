@@ -24,67 +24,138 @@ class KoreIntentBindingTest {
 
     @Test
     fun givenIntentsBound_whenExecuted_thenEachReachesItsAction() = runKoreTest {
-        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents {
+                intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
 
-        viewModel.execUiIntent(EchoIntent.Ping)
-        viewModel.execUiIntent(EchoIntent.Echo("hola"))
+        viewModel.execUiIntent(intent = EchoIntent.Ping)
+        viewModel.execUiIntent(intent = EchoIntent.Echo(text = "hola"))
 
         awaitCondition { viewModel.uiState.log.size == 2 }
-        assertEquals(setOf("ping", "hola"), viewModel.uiState.log.toSet())
+        assertEquals(
+            expected = setOf("ping", "hola"),
+            actual = viewModel.uiState.log.toSet(),
+        )
     }
 
     @Test
     fun givenIntentsBound_whenSentWithExec_thenReachesItsAction() = runKoreTest {
-        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents {
+                intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
 
-        with(viewModel) { EchoIntent.Echo("exec").exec() }
+        with(receiver = viewModel) { EchoIntent.Echo(text = "exec").exec() }
 
-        awaitIdle(viewModel)
-        assertEquals(listOf("exec"), viewModel.uiState.log)
+        awaitIdle(owner = viewModel)
+        assertEquals(
+            expected = listOf(element = "exec"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     @Test
     fun givenSerializedIntentSentBeforeBinding_whenBound_thenSharesTheTypedDispatchPath() = runKoreTest {
         val viewModel: KoreViewModel<*, *, *> = EchoViewModel().also {
-            it.dispatch("echo", """{"text":"serializado"}""")
-            it.bindKoreIntents(EchoDecoder) { intent -> dispatch(it, intent) }
-            with(it) { EchoIntent.Echo("exec").exec() }
-            it.execUiIntent(EchoIntent.Echo("tipado"))
+            it.dispatch(
+                type = "echo",
+                json = """{"text":"serializado"}""",
+            )
+            it.bindKoreIntents(decoder = EchoDecoder) { intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+            with(receiver = it) { EchoIntent.Echo(text = "exec").exec() }
+            it.execUiIntent(intent = EchoIntent.Echo(text = "tipado"))
         }
 
-        awaitIdle(viewModel)
-        assertEquals(listOf("serializado", "exec", "tipado"), assertIs<EchoState>(viewModel.uiState).log)
+        awaitIdle(owner = viewModel)
+        assertEquals(
+            expected = listOf("serializado", "exec", "tipado"),
+            actual = assertIs<EchoState>(value = viewModel.uiState).log,
+        )
     }
 
     @Test
     fun givenInvalidSerializedIntents_whenDispatched_thenReportsTypedErrorsAndContinues() = runKoreTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
-        val viewModel = EchoViewModel().also { it.bindKoreIntents(EchoDecoder) { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents(
+                decoder = EchoDecoder,
+            ) { intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
 
-        viewModel.dispatch("desconocido", "{}")
-        viewModel.dispatch("echo", "{")
-        viewModel.execUiIntent(EchoIntent.Ping)
+        viewModel.dispatch(
+            type = "desconocido",
+            json = "{}",
+        )
+        viewModel.dispatch(
+            type = "echo",
+            json = "{",
+        )
+        viewModel.execUiIntent(intent = EchoIntent.Ping)
 
-        awaitIdle(viewModel)
-        val errors = recorded.map { assertIs<KoreIntentDecodingException>(it) }
-        assertEquals(listOf("desconocido", "echo"), errors.map { it.type })
-        errors.forEach { assertIs<IllegalArgumentException>(it.cause) }
-        assertEquals(listOf("ping"), viewModel.uiState.log)
+        awaitIdle(owner = viewModel)
+        val errors = recorded.map { assertIs<KoreIntentDecodingException>(value = it) }
+        assertEquals(
+            expected = listOf("desconocido", "echo"),
+            actual = errors.map { it.type },
+        )
+        errors.forEach { assertIs<IllegalArgumentException>(value = it.cause) }
+        assertEquals(
+            expected = listOf(element = "ping"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     @Test
     fun givenBindingWithoutDecoder_whenSerializedIntentDispatched_thenReportsTypedError() = runKoreTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
-        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents {
+                intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
 
-        viewModel.dispatch("ping", "{}")
-        viewModel.execUiIntent(EchoIntent.Ping)
+        viewModel.dispatch(
+            type = "ping",
+            json = "{}",
+        )
+        viewModel.execUiIntent(intent = EchoIntent.Ping)
 
-        awaitIdle(viewModel)
-        assertEquals("ping", assertIs<KoreIntentDecodingException>(recorded.single()).type)
-        assertEquals(listOf("ping"), viewModel.uiState.log)
+        awaitIdle(owner = viewModel)
+        assertEquals(
+            expected = "ping",
+            actual = assertIs<KoreIntentDecodingException>(value = recorded.single()).type,
+        )
+        assertEquals(
+            expected = listOf(element = "ping"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     private object EchoDecoder : KoreIntentDecoder<EchoIntent> {
@@ -92,41 +163,71 @@ class KoreIntentBindingTest {
             type: String,
             json: String,
         ): EchoIntent {
-            require(type == "echo")
-            require(json == """{"text":"serializado"}""")
-            return EchoIntent.Echo("serializado")
+            require(value = type == "echo")
+            require(value = json == """{"text":"serializado"}""")
+            return EchoIntent.Echo(text = "serializado")
         }
     }
 
     @Test
     fun givenIntentSentBeforeBinding_whenBound_thenReachesItsAction() = runKoreTest {
         val viewModel = EchoViewModel()
-        viewModel.execUiIntent(EchoIntent.Echo("temprano"))
+        viewModel.execUiIntent(intent = EchoIntent.Echo(text = "temprano"))
 
-        viewModel.bindKoreIntents { intent -> dispatch(viewModel, intent) }
+        viewModel.bindKoreIntents { intent ->
+            dispatch(
+                viewModel = viewModel,
+                intent = intent,
+            )
+        }
 
         awaitCondition { viewModel.uiState.log.isNotEmpty() }
-        assertEquals(listOf("temprano"), viewModel.uiState.log)
+        assertEquals(
+            expected = listOf(element = "temprano"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     @Test
     fun givenIntentsBound_whenBoundAgain_thenFails() = runKoreTest {
-        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents {
+                intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
 
         assertFailsWith<IllegalStateException> { viewModel.bindKoreIntents { } }
     }
 
     @Test
     fun givenViewModel_whenIntentReaderInitializedAgain_thenFailsAndIntentsKeepReachingTheirAction() = runKoreTest {
-        val viewModel = EchoViewModel().also { it.bindKoreIntents { intent -> dispatch(it, intent) } }
+        val viewModel = EchoViewModel().also {
+            it.bindKoreIntents {
+                intent ->
+                dispatch(
+                    viewModel = it,
+                    intent = intent,
+                )
+            }
+        }
         val stolen = mutableListOf<EchoIntent>()
 
-        assertFailsWith<IllegalStateException> { viewModel.initialize(backgroundScope) { stolen += it } }
-        viewModel.execUiIntent(EchoIntent.Echo("sigue"))
+        assertFailsWith<IllegalStateException> { viewModel.initialize(scope = backgroundScope) { stolen += it } }
+        viewModel.execUiIntent(intent = EchoIntent.Echo(text = "sigue"))
 
         awaitCondition { viewModel.uiState.log.isNotEmpty() }
-        assertEquals(listOf("sigue"), viewModel.uiState.log)
-        assertEquals(emptyList(), stolen)
+        assertEquals(
+            expected = listOf(element = "sigue"),
+            actual = viewModel.uiState.log,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = stolen,
+        )
     }
 
     @Test
@@ -134,16 +235,19 @@ class KoreIntentBindingTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = EchoViewModel()
-        viewModel.execUiIntent(EchoIntent.Ping)
-        viewModel.execUiIntent(EchoIntent.Echo("perdido"))
+        viewModel.execUiIntent(intent = EchoIntent.Ping)
+        viewModel.execUiIntent(intent = EchoIntent.Echo(text = "perdido"))
 
-        advanceTimeBy(5_001)
-        viewModel.execUiIntent(EchoIntent.Ping)
-        advanceTimeBy(10_000)
+        advanceTimeBy(delayTimeMillis = 5_001)
+        viewModel.execUiIntent(intent = EchoIntent.Ping)
+        advanceTimeBy(delayTimeMillis = 10_000)
 
-        val warning = assertIs<IllegalStateException>(recorded.single())
-        assertTrue("bindKoreIntents" in warning.message.orEmpty())
-        assertEquals(emptyList(), viewModel.uiState.log)
+        val warning = assertIs<IllegalStateException>(value = recorded.single())
+        assertTrue(actual = "bindKoreIntents" in warning.message.orEmpty())
+        assertEquals(
+            expected = emptyList(),
+            actual = viewModel.uiState.log,
+        )
     }
 
     @Test
@@ -151,14 +255,25 @@ class KoreIntentBindingTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = EchoViewModel()
-        viewModel.execUiIntent(EchoIntent.Echo("a tiempo"))
+        viewModel.execUiIntent(intent = EchoIntent.Echo(text = "a tiempo"))
 
-        advanceTimeBy(4_000)
-        viewModel.bindKoreIntents { intent -> dispatch(viewModel, intent) }
-        advanceTimeBy(10_000)
+        advanceTimeBy(delayTimeMillis = 4_000)
+        viewModel.bindKoreIntents { intent ->
+            dispatch(
+                viewModel = viewModel,
+                intent = intent,
+            )
+        }
+        advanceTimeBy(delayTimeMillis = 10_000)
 
-        assertEquals(emptyList(), recorded)
-        assertEquals(listOf("a tiempo"), viewModel.uiState.log)
+        assertEquals(
+            expected = emptyList(),
+            actual = recorded,
+        )
+        assertEquals(
+            expected = listOf(element = "a tiempo"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     private suspend fun dispatch(
@@ -167,7 +282,7 @@ class KoreIntentBindingTest {
     ) {
         when (intent) {
             is EchoIntent.Ping -> viewModel.ping()
-            is EchoIntent.Echo -> viewModel.echo(intent)
+            is EchoIntent.Echo -> viewModel.echo(intent = intent)
         }
     }
 
@@ -186,7 +301,10 @@ class KoreIntentBindingTest {
     private sealed interface EchoEffect : UiEffect
 
     private class EchoViewModel :
-        KoreViewModel<EchoState, EchoIntent, EchoEffect>(SavedStateHandle(), { EchoState() }) {
+        KoreViewModel<EchoState, EchoIntent, EchoEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { EchoState() },
+        ) {
         fun ping() = setUiState { copy(log = log + "ping") }
 
         fun echo(intent: EchoIntent.Echo) = setUiState { copy(log = log + intent.text) }

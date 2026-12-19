@@ -9,7 +9,7 @@ package com.keltam.kore.networking
  * La app y sus features comparten una instancia por defecto y una por cada nombre.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class HttpClientInstance(
     public val name: String = "",
 )

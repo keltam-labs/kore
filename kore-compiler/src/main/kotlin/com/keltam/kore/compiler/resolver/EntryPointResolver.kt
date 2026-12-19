@@ -28,14 +28,15 @@ internal object EntryPointResolver {
         resolver: Resolver,
         logger: TrackingLogger,
     ): ResolvedEntryPoint? {
-        val apps = resolver.getSymbolsWithAnnotation(KoreNames.KORE).toList()
-        val features = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODULE).toList()
+        val apps = resolver.getSymbolsWithAnnotation(annotationName = KoreNames.KORE).toList()
+        val features = resolver.getSymbolsWithAnnotation(annotationName = KoreNames.KORE_MODULE).toList()
         val all = (apps + features).preferActualDeclarations()
         if (all.size > 1) {
             all.forEach {
                 logger.error(
-                    "Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay ${all.size}",
-                    it,
+                    message = "Un módulo Gradle tiene un solo punto de entrada " +
+                        "(@Kore o @KoreModule), pero hay ${all.size}",
+                    symbol = it,
                 )
             }
             return null
@@ -43,10 +44,11 @@ internal object EntryPointResolver {
         val declaration = all.singleOrNull() ?: return null
         val isApp = declaration in apps
         val annotation = if (isApp) "@Kore" else "@KoreModule"
-        if (declaration !is KSClassDeclaration || !isInstantiable(declaration)) {
+        if (declaration !is KSClassDeclaration || !isInstantiable(declaration = declaration)) {
             logger.error(
-                "$annotation va sobre una clase concreta, no genérica, con un constructor sin parámetros: se crea con `Clase()`",
-                declaration,
+                message = "$annotation va sobre una clase concreta, no genérica, " +
+                    "con un constructor sin parámetros: se crea con `Clase()`",
+                symbol = declaration,
             )
             return null
         }
@@ -56,32 +58,41 @@ internal object EntryPointResolver {
         if (!isApp) {
             if (visibility != Visibility.PUBLIC) {
                 logger.error(
-                    "@KoreModule $name debe ser pública: la app la lista en @Kore y usa su koinModule",
-                    declaration,
+                    message = "@KoreModule $name debe ser pública: la app la lista en @Kore y usa su koinModule",
+                    symbol = declaration,
                 )
                 return null
             }
-            return ResolvedEntryPoint(EntryPointSpec.Feature(declaration.toClassName()), declaration)
+            return ResolvedEntryPoint(
+                spec = EntryPointSpec.Feature(entry = declaration.toClassName()),
+                declaration = declaration,
+            )
         }
 
         if (visibility != Visibility.PUBLIC && visibility != Visibility.INTERNAL) {
-            logger.error("@Kore $name debe ser pública o internal", declaration)
+            logger.error(
+                message = "@Kore $name debe ser pública o internal",
+                symbol = declaration,
+            )
             return null
         }
-        val listed = (declaration.findAnnotation(KoreNames.KORE)?.argument("modules") as? List<*>)
+        val listed = (declaration.findAnnotation(fqn = KoreNames.KORE)?.argument(name = "modules") as? List<*>)
             .orEmpty()
             .filterIsInstance<KSType>()
             .mapNotNull { it.declaration as? KSClassDeclaration }
             .map { it.toClassName() }
         var valid = true
         listed.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { module ->
-            logger.error("@Kore lista ${module.canonicalName} más de una vez", declaration)
+            logger.error(
+                message = "@Kore lista ${module.canonicalName} más de una vez",
+                symbol = declaration,
+            )
             valid = false
         }
         if (declaration.toClassName() in listed) {
             logger.error(
-                "@Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features",
-                declaration,
+                message = "@Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features",
+                symbol = declaration,
             )
             valid = false
         }
@@ -89,12 +100,12 @@ internal object EntryPointResolver {
             return null
         }
         return ResolvedEntryPoint(
-            EntryPointSpec.App(
-                declaration.toClassName(),
+            spec = EntryPointSpec.App(
+                entry = declaration.toClassName(),
                 isPublic = visibility == Visibility.PUBLIC,
                 subModules = listed,
             ),
-            declaration,
+            declaration = declaration,
         )
     }
 

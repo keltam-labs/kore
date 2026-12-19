@@ -62,22 +62,31 @@ class KoreNavigationHostsTest {
         val models = mutableListOf<Modelo>()
         val registry = registro {
             // El NavHost recibe el local del padre, pero tiene su propio ViewModelStoreOwner.
-            NavHost(rememberNavController(), Inicio) {
+            NavHost(
+                navController = rememberNavController(),
+                startDestination = Inicio,
+            ) {
                 composable<Inicio> {
-                    Stateful<Modelo> { BasicText("Modelo anidado") }
-                    Stateful<PanelViewModel> { BasicText("Panel anidado") }
+                    Stateful<Modelo> { BasicText(text = "Modelo anidado") }
+                    Stateful<PanelViewModel> { BasicText(text = "Panel anidado") }
                 }
             }
         }
-        iniciarKoin(registry) { models.add(it) }
-        loadKoinModules(module { viewModel { PanelViewModel() } })
-        setContent { KoreNavHost(Ficha(1)) }
+        iniciarKoin(registry = registry) { models.add(element = it) }
+        loadKoinModules(module = module { viewModel { PanelViewModel() } })
+        setContent { KoreNavHost(start = Ficha(id = 1)) }
 
-        onNodeWithText("Modelo anidado").assertExists()
-        onNodeWithText("Panel anidado").assertExists()
+        onNodeWithText(text = "Modelo anidado").assertExists()
+        onNodeWithText(text = "Panel anidado").assertExists()
         runOnIdle {
-            assertEquals(2, models.size)
-            assertNotSame(models[0], models[1])
+            assertEquals(
+                expected = 2,
+                actual = models.size,
+            )
+            assertNotSame(
+                illegal = models[0],
+                actual = models[1],
+            )
         }
     }
 
@@ -87,78 +96,143 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        onNodeWithText("Inicio").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Ficha(7))) }
-        onNodeWithText("7: Nueva").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Ficha(11, "Guardada"))) }
-        onNodeWithText("11: Guardada").assertIsDisplayed()
-        runOnIdle { nav.apply(NavCommand.Back("Modelo", "cerrar", null)) }
-        onNodeWithText("7: Nueva").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Ficha(id = 7))) }
+        onNodeWithText(text = "7: Nueva").assertIsDisplayed()
+        runOnIdle {
+            nav.apply(
+                command = abrir(
+                    route = Ficha(
+                        id = 11,
+                        titulo = "Guardada",
+                    ),
+                ),
+            )
+        }
+        onNodeWithText(text = "11: Guardada").assertIsDisplayed()
+        runOnIdle {
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "cerrar",
+                    result = null,
+                ),
+            )
+        }
+        onNodeWithText(text = "7: Nueva").assertIsDisplayed()
     }
 
     @Test
     fun givenSingleTop_whenArgumentsChange_thenReplacesViewModelAndKeepsStack() = runComposeUiTest {
         lateinit var model: Modelo
-        iniciarKoin(registro(onFicha = { model = it }))
+        iniciarKoin(registry = registro(onFicha = { model = it }))
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        runOnIdle { nav.apply(abrir(Ficha(0))) }
-        onNodeWithText("0: Nueva").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Ficha(1))) }
-        onNodeWithText("1: Nueva").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Ficha(id = 0))) }
+        onNodeWithText(text = "0: Nueva").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Ficha(id = 1))) }
+        onNodeWithText(text = "1: Nueva").assertIsDisplayed()
         val anterior = runOnIdle { model }
         val entradaAnterior = runOnIdle { nav.previousBackStackEntry }
-        runOnIdle { nav.apply(abrir(Ficha(1), NavOptions(singleTop = true))) }
-        runOnIdle { assertSame(anterior, model) }
-        runOnIdle { nav.apply(abrir(Ficha(2), NavOptions(singleTop = true))) }
-        onNodeWithText("2: Nueva").assertIsDisplayed()
         runOnIdle {
-            assertNotSame(anterior, model)
-            assertSame(entradaAnterior, nav.previousBackStackEntry)
-            nav.apply(NavCommand.Back("Modelo", "cerrar", null))
+            nav.apply(
+                command = abrir(
+                    route = Ficha(id = 1),
+                    options = NavOptions(singleTop = true),
+                ),
+            )
         }
-        onNodeWithText("0: Nueva").assertIsDisplayed()
+        runOnIdle {
+            assertSame(
+                expected = anterior,
+                actual = model,
+            )
+        }
+        runOnIdle {
+            nav.apply(
+                command = abrir(
+                    route = Ficha(id = 2),
+                    options = NavOptions(singleTop = true),
+                ),
+            )
+        }
+        onNodeWithText(text = "2: Nueva").assertIsDisplayed()
+        runOnIdle {
+            assertNotSame(
+                illegal = anterior,
+                actual = model,
+            )
+            assertSame(
+                expected = entradaAnterior,
+                actual = nav.previousBackStackEntry,
+            )
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "cerrar",
+                    result = null,
+                ),
+            )
+        }
+        onNodeWithText(text = "0: Nueva").assertIsDisplayed()
     }
 
     @Test
     fun givenGeneratedDestination_whenViewModelNavigates_thenConsumesCommand() = runComposeUiTest {
         lateinit var model: Modelo
-        iniciarKoin(registro(onFicha = { model = it }))
+        iniciarKoin(registry = registro(onFicha = { model = it }))
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        runOnIdle { nav.apply(abrir(Ficha(1))) }
-        onNodeWithText("1: Nueva").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Ficha(id = 1))) }
+        onNodeWithText(text = "1: Nueva").assertIsDisplayed()
         runOnIdle { model.abrirAviso() }
-        onNodeWithText("Aviso").assertIsDisplayed()
+        onNodeWithText(text = "Aviso").assertIsDisplayed()
     }
 
     @Test
     fun givenGeneratedDestination_whenInstallingOnNavigation_thenRejectsSecondConsumer() {
-        iniciarKoin(registro(onFicha = { it.OnNavigation {} }))
+        iniciarKoin(registry = registro(onFicha = { it.OnNavigation {} }))
         val error = assertFailsWith<IllegalStateException> {
             runComposeUiTest {
-                setContent { KoreNavHost(Ficha(1)) }
+                setContent { KoreNavHost(start = Ficha(id = 1)) }
                 waitForIdle()
             }
         }
-        assertEquals("KoreNavHost ya aplica la navegación de este ViewModel", error.message)
+        assertEquals(
+            expected = "KoreNavHost ya aplica la navegación de este ViewModel",
+            actual = error.message,
+        )
     }
 
     @Test
     fun givenStandaloneViewModel_whenUsingOnNavigation_thenConsumesCommands() = runComposeUiTest {
-        val model = Modelo(SavedStateHandle())
+        val model = Modelo(handle = SavedStateHandle())
         val commands = mutableListOf<NavCommand>()
-        setContent { model.OnNavigation { commands.add(it) } }
+        setContent { model.OnNavigation { commands.add(element = it) } }
         runOnIdle { model.abrirAviso() }
-        runOnIdle { assertEquals(abrir(Aviso), commands.single()) }
+        runOnIdle {
+            assertEquals(
+                expected = abrir(route = Aviso),
+                actual = commands.single(),
+            )
+        }
     }
 
     @Test
@@ -167,11 +241,22 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        runOnIdle { nav.apply(NavCommand.Back("Modelo", "cerrar", null)) }
-        onNodeWithText("Inicio").assertIsDisplayed()
-        runOnIdle { assertNull(nav.previousBackStackEntry) }
+        runOnIdle {
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "cerrar",
+                    result = null,
+                ),
+            )
+        }
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        runOnIdle { assertNull(actual = nav.previousBackStackEntry) }
     }
 
     @Test
@@ -180,15 +265,27 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        runOnIdle { nav.apply(abrir(Hoja)) }
-        val hoja = onNodeWithText("Hoja")
+        runOnIdle { nav.apply(command = abrir(route = Hoja)) }
+        val hoja = onNodeWithText(text = "Hoja")
         runOnUiThread { hoja.performTouchInput { click() } }
         hoja.assertIsDisplayed()
-        runOnUiThread { hoja.performTouchInput { click(Offset(center.x, -20f)) } }
-        onNodeWithText("Inicio").assertIsDisplayed()
-        runOnIdle { assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true) }
+        runOnUiThread {
+            hoja.performTouchInput {
+                click(
+                    position = Offset(
+                        x = center.x,
+                        y = -20f,
+                    ),
+                )
+            }
+        }
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        runOnIdle { assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true) }
     }
 
     @Test
@@ -197,21 +294,35 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            NavHost(nav, Inicio) {
-                koreDestinations(Main, nav)
-                composable<Manual> { BasicText("Manual") }
+            NavHost(
+                navController = nav,
+                startDestination = Inicio,
+            ) {
+                koreDestinations(
+                    graph = Main,
+                    navController = nav,
+                )
+                composable<Manual> { BasicText(text = "Manual") }
             }
         }
-        runOnIdle { nav.apply(abrir(Manual)) }
-        onNodeWithText("Manual").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Aviso)) }
-        onNodeWithText("Aviso").assertIsDisplayed()
-        runOnIdle { assertIs<DialogNavigator.Destination>(nav.currentDestination) }
-        runOnIdle { nav.apply(NavCommand.Back("Modelo", "cerrar", null)) }
-        onNodeWithText("Manual").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Hoja)) }
-        onNodeWithText("Hoja").assertIsDisplayed()
-        runOnIdle { assertIs<DialogNavigator.Destination>(nav.currentDestination) }
+        runOnIdle { nav.apply(command = abrir(route = Manual)) }
+        onNodeWithText(text = "Manual").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Aviso)) }
+        onNodeWithText(text = "Aviso").assertIsDisplayed()
+        runOnIdle { assertIs<DialogNavigator.Destination>(value = nav.currentDestination) }
+        runOnIdle {
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "cerrar",
+                    result = null,
+                ),
+            )
+        }
+        onNodeWithText(text = "Manual").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Hoja)) }
+        onNodeWithText(text = "Hoja").assertIsDisplayed()
+        runOnIdle { assertIs<DialogNavigator.Destination>(value = nav.currentDestination) }
     }
 
     @Test
@@ -220,42 +331,72 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
         runOnIdle {
-            nav.apply(abrir(Ficha(1)))
-            nav.apply(abrir(Ficha(2), NavOptions(singleTop = true)))
-            assertEquals(Ficha(2), nav.currentBackStackEntry?.toRoute<Ficha>())
-            assertTrue(nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
-
-            nav.apply(abrir(Seccion))
-            nav.apply(abrir(Ficha(3), NavOptions(popUpTo = NavOptions.PopUpTo(Ficha::class, true))))
-            assertTrue(nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
+            nav.apply(command = abrir(route = Ficha(id = 1)))
             nav.apply(
-                NavCommand.BackTo(
-                    "Modelo",
-                    "volver",
-                    Inicio::class,
+                command = abrir(
+                    route = Ficha(id = 2),
+                    options = NavOptions(singleTop = true),
+                ),
+            )
+            assertEquals(
+                expected = Ficha(id = 2),
+                actual = nav.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertTrue(actual = nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
+
+            nav.apply(command = abrir(route = Seccion))
+            nav.apply(
+                command = abrir(
+                    route = Ficha(id = 3),
+                    options = NavOptions(
+                        popUpTo = NavOptions.PopUpTo(
+                            route = Ficha::class,
+                            inclusive = true,
+                        ),
+                    ),
+                ),
+            )
+            assertTrue(actual = nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
+            nav.apply(
+                command = NavCommand.BackTo(
+                    viewModel = "Modelo",
+                    action = "volver",
+                    route = Inicio::class,
                     inclusive = false,
                 ),
             )
-            assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
+            assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true)
 
-            nav.apply(abrir(Seccion))
-            nav.apply(abrir(Ficha(4)))
+            nav.apply(command = abrir(route = Seccion))
+            nav.apply(command = abrir(route = Ficha(id = 4)))
             nav.apply(
-                NavCommand.BackTo(
-                    "Modelo",
-                    "volver",
-                    Seccion::class,
+                command = NavCommand.BackTo(
+                    viewModel = "Modelo",
+                    action = "volver",
+                    route = Seccion::class,
                     inclusive = true,
                 ),
             )
-            assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
-            nav.apply(abrir(Seccion))
-            nav.apply(NavCommand.ReplaceAll("Modelo", "reemplazar", Ficha(5)))
-            assertEquals(Ficha(5), nav.currentBackStackEntry?.toRoute<Ficha>())
-            assertNull(nav.previousBackStackEntry)
+            assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true)
+            nav.apply(command = abrir(route = Seccion))
+            nav.apply(
+                command = NavCommand.ReplaceAll(
+                    viewModel = "Modelo",
+                    action = "reemplazar",
+                    route = Ficha(id = 5),
+                ),
+            )
+            assertEquals(
+                expected = Ficha(id = 5),
+                actual = nav.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertNull(actual = nav.previousBackStackEntry)
         }
     }
 
@@ -265,24 +406,60 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
         runOnIdle {
             val restore = NavOptions(restoreStack = true)
-            nav.apply(abrir(Ficha(3)))
-            nav.apply(abrir(Seccion, restore))
-            assertTrue(nav.currentDestination?.hasRoute<Seccion>() == true)
-            nav.apply(abrir(Ficha(9)))
-            nav.apply(abrir(Inicio, restore))
-            assertEquals(Ficha(3), nav.currentBackStackEntry?.toRoute<Ficha>())
-            assertTrue(nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
-            nav.apply(abrir(Seccion, restore))
-            assertEquals(Ficha(9), nav.currentBackStackEntry?.toRoute<Ficha>())
-            assertTrue(nav.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
-            nav.apply(NavCommand.Back("Modelo", "volver", null))
-            assertTrue(nav.currentDestination?.hasRoute<Seccion>() == true)
-            nav.apply(NavCommand.Back("Modelo", "volver", null))
-            assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
+            nav.apply(command = abrir(route = Ficha(id = 3)))
+            nav.apply(
+                command = abrir(
+                    route = Seccion,
+                    options = restore,
+                ),
+            )
+            assertTrue(actual = nav.currentDestination?.hasRoute<Seccion>() == true)
+            nav.apply(command = abrir(route = Ficha(id = 9)))
+            nav.apply(
+                command = abrir(
+                    route = Inicio,
+                    options = restore,
+                ),
+            )
+            assertEquals(
+                expected = Ficha(id = 3),
+                actual = nav.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertTrue(actual = nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
+            nav.apply(
+                command = abrir(
+                    route = Seccion,
+                    options = restore,
+                ),
+            )
+            assertEquals(
+                expected = Ficha(id = 9),
+                actual = nav.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertTrue(actual = nav.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "volver",
+                    result = null,
+                ),
+            )
+            assertTrue(actual = nav.currentDestination?.hasRoute<Seccion>() == true)
+            nav.apply(
+                command = NavCommand.Back(
+                    viewModel = "Modelo",
+                    action = "volver",
+                    result = null,
+                ),
+            )
+            assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true)
         }
     }
 
@@ -291,7 +468,7 @@ class KoreNavigationHostsTest {
         lateinit var model: Modelo
         lateinit var main: NavHostController
         lateinit var panel: NavHostController
-        iniciarKoin(registroHosts { model = it })
+        iniciarKoin(registry = registroHosts { model = it })
         setContent {
             main = rememberNavController()
             panel = rememberNavController()
@@ -309,64 +486,85 @@ class KoreNavigationHostsTest {
                 }
             }
         }
-        runOnIdle { model.abrir(DetallePanel) }
-        onNodeWithText("Detalle del panel").assertIsDisplayed()
+        runOnIdle { model.abrir(route = DetallePanel) }
+        onNodeWithText(text = "Detalle del panel").assertIsDisplayed()
         runOnIdle {
-            assertTrue(main.currentDestination?.hasRoute<Inicio>() == true)
-            assertTrue(panel.currentDestination?.hasRoute<DetallePanel>() == true)
+            assertTrue(actual = main.currentDestination?.hasRoute<Inicio>() == true)
+            assertTrue(actual = panel.currentDestination?.hasRoute<DetallePanel>() == true)
         }
     }
 
     @Test
     fun givenCompactLayout_whenOpeningPanelRoute_thenUsesMainHost() = runComposeUiTest {
         lateinit var model: Modelo
-        iniciarKoin(registroHosts { model = it })
+        iniciarKoin(registry = registroHosts { model = it })
         setContent {
-            CompositionLocalProvider(LocalKoreCompact provides true) { KoreNavHost(start = Inicio) }
+            CompositionLocalProvider(value = LocalKoreCompact provides true) { KoreNavHost(start = Inicio) }
         }
-        runOnIdle { model.abrir(DetallePanel) }
-        onNodeWithText("Detalle del panel").assertIsDisplayed()
+        runOnIdle { model.abrir(route = DetallePanel) }
+        onNodeWithText(text = "Detalle del panel").assertIsDisplayed()
     }
 
     @Test
     fun givenTwoStacks_whenSwitchingToCompact_thenKeepsStacksAndRoutesNextCommandToMain() = runComposeUiTest {
-        val compact = mutableStateOf(false)
+        val compact = mutableStateOf(value = false)
         lateinit var main: NavHostController
         lateinit var panel: NavHostController
         lateinit var model: Modelo
-        iniciarKoin(registroHosts { model = it })
+        iniciarKoin(registry = registroHosts { model = it })
         setContent {
             main = rememberNavController()
             panel = rememberNavController()
-            CompositionLocalProvider(LocalKoreCompact provides compact.value) {
+            CompositionLocalProvider(value = LocalKoreCompact provides compact.value) {
                 KoreNavigationScope {
                     Row {
-                        KoreNavHost(Inicio, main)
                         KoreNavHost(
-                            PanelInicio,
-                            panel,
+                            start = Inicio,
+                            navController = main,
+                        )
+                        KoreNavHost(
+                            start = PanelInicio,
+                            navController = panel,
                             host = Panel,
                         )
                     }
                 }
             }
         }
-        runOnIdle { main.apply(abrir(Ficha(3))) }
+        runOnIdle { main.apply(command = abrir(route = Ficha(id = 3))) }
         val ficha = runOnIdle { main.currentBackStackEntry }
         val inicio = runOnIdle { main.previousBackStackEntry }
         val panelInicio = runOnIdle { panel.currentBackStackEntry }
         runOnIdle { compact.value = true }
         runOnIdle {
-            assertEquals(Ficha(3), main.currentBackStackEntry?.toRoute<Ficha>())
-            assertSame(ficha, main.currentBackStackEntry)
-            assertSame(inicio, main.previousBackStackEntry)
-            assertSame(panelInicio, panel.currentBackStackEntry)
-            model.abrir(DetallePanel)
+            assertEquals(
+                expected = Ficha(id = 3),
+                actual = main.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertSame(
+                expected = ficha,
+                actual = main.currentBackStackEntry,
+            )
+            assertSame(
+                expected = inicio,
+                actual = main.previousBackStackEntry,
+            )
+            assertSame(
+                expected = panelInicio,
+                actual = panel.currentBackStackEntry,
+            )
+            model.abrir(route = DetallePanel)
         }
-        onNodeWithText("Detalle del panel").assertIsDisplayed()
+        onNodeWithText(text = "Detalle del panel").assertIsDisplayed()
         runOnIdle {
-            assertSame(ficha, main.previousBackStackEntry)
-            assertSame(panelInicio, panel.currentBackStackEntry)
+            assertSame(
+                expected = ficha,
+                actual = main.previousBackStackEntry,
+            )
+            assertSame(
+                expected = panelInicio,
+                actual = panel.currentBackStackEntry,
+            )
         }
     }
 
@@ -376,7 +574,7 @@ class KoreNavigationHostsTest {
         lateinit var second: NavHostController
         lateinit var model: Modelo
         iniciarKoin(
-            registro(onFicha = {
+            registry = registro(onFicha = {
                 if (it.route<Ficha>().id == 1) {
                     model = it
                 }
@@ -386,14 +584,25 @@ class KoreNavigationHostsTest {
             first = rememberNavController()
             second = rememberNavController()
             Row {
-                KoreNavHost(Ficha(1), first)
-                KoreNavHost(Ficha(2), second)
+                KoreNavHost(
+                    start = Ficha(id = 1),
+                    navController = first,
+                )
+                KoreNavHost(
+                    start = Ficha(id = 2),
+                    navController = second,
+                )
             }
         }
-        onNodeWithText("1: Nueva").assertIsDisplayed()
-        runOnIdle { model.abrir(Seccion) }
-        onNodeWithText("Sección").assertIsDisplayed()
-        runOnIdle { assertEquals(Ficha(2), second.currentBackStackEntry?.toRoute<Ficha>()) }
+        onNodeWithText(text = "1: Nueva").assertIsDisplayed()
+        runOnIdle { model.abrir(route = Seccion) }
+        onNodeWithText(text = "Sección").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(
+                expected = Ficha(id = 2),
+                actual = second.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+        }
     }
 
     @Test
@@ -405,49 +614,52 @@ class KoreNavigationHostsTest {
         var historyBound = false
         lateinit var panel: NavHostController
         val registry = KoreDestinationRegistry(
-            listOf(
+            destinations = listOf(
                 destino<Inicio>(
-                    "inicio",
+                    serialName = "inicio",
                     deepLink = "inicio",
-                ) { BasicText("Inicio") },
+                ) { BasicText(text = "Inicio") },
                 destino<PanelInicio>(
-                    "panel",
+                    serialName = "panel",
                     graph = GrafoPanel,
-                    guards = listOf(Pantalla::class),
+                    guards = listOf(element = Pantalla::class),
                 ) {
-                    BasicText("Inicio del panel")
+                    BasicText(text = "Inicio del panel")
                 },
                 destino<DetallePanel>(
-                    "detalle-panel",
+                    serialName = "detalle-panel",
                     graph = GrafoPanel,
                     deepLink = "detalle-panel",
                 ) {
-                    BasicText("Detalle del panel")
+                    BasicText(text = "Detalle del panel")
                 },
             ),
             guards = listOf(
-                KoreGuardEntry(Pantalla::class) {
+                element = KoreGuardEntry(key = Pantalla::class) {
                     Guard {
-                        checkingStart.complete(Unit)
+                        checkingStart.complete(value = Unit)
                         allowStart.await()
                         GuardResult.Allow
                     }
                 },
             ),
         )
-        iniciarKoin(registry)
+        iniciarKoin(registry = registry)
         setContent {
             CompositionLocalProvider(
                 LocalKoreBrowserHistoryBinder provides { _, _ -> historyBound = true },
                 LocalKoreDeepLinkQueue provides deepLinks,
             ) {
-                KoreNavigationScope(registry, navigation) {
+                KoreNavigationScope(
+                    registry = registry,
+                    navigation = navigation,
+                ) {
                     Row {
-                        KoreNavHost(Inicio)
+                        KoreNavHost(start = Inicio)
                         panel = rememberNavController()
                         KoreNavHost(
-                            PanelInicio,
-                            panel,
+                            start = PanelInicio,
+                            navController = panel,
                             host = Panel,
                         )
                     }
@@ -456,33 +668,39 @@ class KoreNavigationHostsTest {
         }
 
         waitUntil { checkingStart.isCompleted }
-        onNodeWithText("Inicio").assertIsDisplayed()
-        onNodeWithText("Detalle del panel").assertDoesNotExist()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Detalle del panel").assertDoesNotExist()
         runOnIdle {
-            assertTrue(historyBound)
-            allowStart.complete(Unit)
+            assertTrue(actual = historyBound)
+            allowStart.complete(value = Unit)
         }
 
         waitUntil { navigation.history.value.any { it.cause == KoreNavigationCause.DeepLink } }
-        onNodeWithText("Detalle del panel").assertIsDisplayed()
+        onNodeWithText(text = "Detalle del panel").assertIsDisplayed()
         runOnIdle {
-            assertEquals(DetallePanel, panel.currentBackStackEntry?.toRoute<DetallePanel>())
-            assertEquals(PanelInicio, panel.previousBackStackEntry?.toRoute<PanelInicio>())
             assertEquals(
-                Panel,
-                navigation.history.value
+                expected = DetallePanel,
+                actual = panel.currentBackStackEntry?.toRoute<DetallePanel>(),
+            )
+            assertEquals(
+                expected = PanelInicio,
+                actual = panel.previousBackStackEntry?.toRoute<PanelInicio>(),
+            )
+            assertEquals(
+                expected = Panel,
+                actual = navigation.history.value
                     .single { it.cause == KoreNavigationCause.DeepLink }
                     .host,
             )
-            assertTrue(historyBound)
+            assertTrue(actual = historyBound)
         }
     }
 
     @Test
     fun givenMissingHost_whenInitialLinkWaits_thenProcessesOtherLinksAndRetriesAfterUnmount() = runComposeUiTest {
-        val mounted = mutableStateOf(true)
+        val mounted = mutableStateOf(value = true)
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         var bindings = 0
         var urlReads = 0
         val deepLinks = KoreDeepLinkQueue {
@@ -490,20 +708,20 @@ class KoreNavigationHostsTest {
             "/detalle-panel"
         }
         val registry = KoreDestinationRegistry(
-            listOf(
-                destino<Inicio>("inicio") { BasicText("Inicio") },
+            destinations = listOf(
+                destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
                 destino<Salida>(
-                    "salida",
+                    serialName = "salida",
                     deepLink = "salida",
-                ) { BasicText("Salida") },
+                ) { BasicText(text = "Salida") },
                 destino<DetallePanel>(
-                    "detalle-panel",
+                    serialName = "detalle-panel",
                     graph = GrafoPanel,
                     deepLink = "detalle-panel",
                 ) {},
             ),
         )
-        iniciarKoin(registry)
+        iniciarKoin(registry = registry)
         val bindHistory: suspend (NavController, KoreHostRouter) -> Unit = { _, _ -> bindings++ }
         setContent {
             CompositionLocalProvider(
@@ -512,45 +730,57 @@ class KoreNavigationHostsTest {
             ) {
                 if (mounted.value) {
                     KoreNavHost(
-                        Inicio,
+                        start = Inicio,
                         registry = registry,
                     )
                 }
             }
         }
 
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         runOnIdle {
-            assertEquals(1, bindings)
-            assertEquals(1, urlReads)
-            deepLinks.open("/salida")
+            assertEquals(
+                expected = 1,
+                actual = bindings,
+            )
+            assertEquals(
+                expected = 1,
+                actual = urlReads,
+            )
+            deepLinks.open(url = "/salida")
         }
-        onNodeWithText("Salida").assertIsDisplayed()
+        onNodeWithText(text = "Salida").assertIsDisplayed()
         runOnIdle {
-            assertTrue(errors.isEmpty())
+            assertTrue(actual = errors.isEmpty())
             mounted.value = false
         }
-        onNodeWithText("Salida").assertDoesNotExist()
+        onNodeWithText(text = "Salida").assertDoesNotExist()
 
         runOnIdle { mounted.value = true }
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         waitUntil(timeoutMillis = DEEP_LINK_HOST_TIMEOUT_MS + 3_000) { errors.isNotEmpty() }
         runOnIdle {
-            assertEquals(2, bindings)
-            assertEquals(1, urlReads)
+            assertEquals(
+                expected = 2,
+                actual = bindings,
+            )
+            assertEquals(
+                expected = 1,
+                actual = urlReads,
+            )
             assertTrue(
-                errors
+                actual = errors
                     .single()
                     .message
                     .orEmpty()
-                    .contains("no se montó"),
+                    .contains(other = "no se montó"),
             )
         }
     }
 
     @Test
     fun givenNestedHosts_whenMountingAgain_thenOnlyOuterHostUsesBrowserHistory() = runComposeUiTest {
-        val mounted = mutableStateOf(true)
+        val mounted = mutableStateOf(value = true)
         var initialUrl = "/fichas/42?titulo=Nota"
         var urlReads = 0
         val deepLinks = KoreDeepLinkQueue {
@@ -559,25 +789,28 @@ class KoreNavigationHostsTest {
         }
         val bound = mutableListOf<NavController>()
         val bindHistory: suspend (NavController, KoreHostRouter) -> Unit = { controller, _ ->
-            bound.add(controller)
+            bound.add(element = controller)
         }
         lateinit var outer: NavHostController
         lateinit var inner: NavHostController
         val registry = KoreDestinationRegistry(
-            listOf(
-                destino<Inicio>("inicio") { BasicText("Inicio") },
+            destinations = listOf(
+                destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
                 destino<Ficha>(
-                    "ficha",
+                    serialName = "ficha",
                     deepLink = "fichas/{id}",
                 ) {
                     inner = rememberNavController()
-                    KoreNavHost(Seccion, inner)
+                    KoreNavHost(
+                        start = Seccion,
+                        navController = inner,
+                    )
                 },
-                destino<Seccion>("seccion") { BasicText("Host anidado") },
-                destino<Salida>("salida") { BasicText("Salida anidada") },
+                destino<Seccion>(serialName = "seccion") { BasicText(text = "Host anidado") },
+                destino<Salida>(serialName = "salida") { BasicText(text = "Salida anidada") },
             ),
         )
-        iniciarKoin(registry)
+        iniciarKoin(registry = registry)
         setContent {
             CompositionLocalProvider(
                 LocalKoreBrowserHistoryBinder provides bindHistory,
@@ -586,66 +819,120 @@ class KoreNavigationHostsTest {
                 if (mounted.value) {
                     outer = rememberNavController()
                     KoreNavHost(
-                        Inicio,
-                        outer,
+                        start = Inicio,
+                        navController = outer,
                         registry = registry,
                     )
                 }
             }
         }
 
-        onNodeWithText("Host anidado").assertIsDisplayed()
+        onNodeWithText(text = "Host anidado").assertIsDisplayed()
         val firstOuter = runOnIdle {
-            assertEquals(Ficha(42, "Nota"), outer.currentBackStackEntry?.toRoute<Ficha>())
-            assertEquals(Inicio, outer.previousBackStackEntry?.toRoute<Inicio>())
-            assertEquals(listOf<NavController>(outer), bound)
-            assertEquals(1, urlReads)
-            inner.navigate(Salida)
+            assertEquals(
+                expected = Ficha(
+                    id = 42,
+                    titulo = "Nota",
+                ),
+                actual = outer.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertEquals(
+                expected = Inicio,
+                actual = outer.previousBackStackEntry?.toRoute<Inicio>(),
+            )
+            assertEquals(
+                expected = listOf<NavController>(element = outer),
+                actual = bound,
+            )
+            assertEquals(
+                expected = 1,
+                actual = urlReads,
+            )
+            inner.navigate(route = Salida)
             outer
         }
-        onNodeWithText("Salida anidada").assertIsDisplayed()
+        onNodeWithText(text = "Salida anidada").assertIsDisplayed()
         runOnIdle {
-            assertEquals(Ficha(42, "Nota"), firstOuter.currentBackStackEntry?.toRoute<Ficha>())
-            assertEquals(listOf<NavController>(firstOuter), bound)
+            assertEquals(
+                expected = Ficha(
+                    id = 42,
+                    titulo = "Nota",
+                ),
+                actual = firstOuter.currentBackStackEntry?.toRoute<Ficha>(),
+            )
+            assertEquals(
+                expected = listOf<NavController>(element = firstOuter),
+                actual = bound,
+            )
             mounted.value = false
         }
-        onNodeWithText("Salida anidada").assertDoesNotExist()
+        onNodeWithText(text = "Salida anidada").assertDoesNotExist()
 
         runOnIdle {
             initialUrl = "/fichas/8"
             mounted.value = true
         }
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         runOnIdle {
-            assertNotSame(firstOuter, outer)
-            assertEquals(Inicio, outer.currentBackStackEntry?.toRoute<Inicio>())
-            assertEquals(listOf<NavController>(firstOuter, outer), bound)
-            assertEquals(1, urlReads)
+            assertNotSame(
+                illegal = firstOuter,
+                actual = outer,
+            )
+            assertEquals(
+                expected = Inicio,
+                actual = outer.currentBackStackEntry?.toRoute<Inicio>(),
+            )
+            assertEquals(
+                expected = listOf<NavController>(firstOuter, outer),
+                actual = bound,
+            )
+            assertEquals(
+                expected = 1,
+                actual = urlReads,
+            )
         }
     }
 
     @Test
     fun givenInvalidCommand_whenControllerFails_thenRouterReportsError() = runComposeUiTest {
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
+        UncaughtIntentErrors.install { errors.add(element = it) }
         val registry = registroHosts {}
-        iniciarKoin(registry)
+        iniciarKoin(registry = registry)
         lateinit var nav: NavHostController
         lateinit var router: KoreHostRouter
         setContent {
             nav = rememberNavController()
             val scope = rememberCoroutineScope()
-            router = remember(registry, scope) { KoreHostRouter(registry, scope) { false } }
-            KoreNavHost(Inicio, nav)
+            router =
+                remember(
+                    key1 = registry,
+                    key2 = scope,
+                ) {
+                    KoreHostRouter(
+                        registry = registry,
+                        scope = scope,
+                    ) { false }
+                }
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
         lateinit var unmount: () -> Unit
         runOnIdle {
-            unmount = router.mount(MainHost, nav)
-            router.dispatch(nav, abrir(Manual))
+            unmount = router.mount(
+                host = MainHost,
+                controller = nav,
+            )
+            router.dispatch(
+                source = nav,
+                command = abrir(route = Manual),
+            )
         }
         waitUntil { errors.isNotEmpty() }
         runOnIdle {
-            assertIs<IllegalArgumentException>(errors.single())
+            assertIs<IllegalArgumentException>(value = errors.single())
             unmount()
         }
     }
@@ -654,26 +941,26 @@ class KoreNavigationHostsTest {
     fun givenMissingHost_whenNavigating_thenReportsErrorAndAcceptsNextCommand() = runComposeUiTest {
         lateinit var model: Modelo
         val errors = mutableListOf<Throwable>()
-        UncaughtIntentErrors.install { errors.add(it) }
-        iniciarKoin(registroHosts { model = it })
+        UncaughtIntentErrors.install { errors.add(element = it) }
+        iniciarKoin(registry = registroHosts { model = it })
         setContent { KoreNavHost(start = Inicio) }
-        runOnIdle { model.abrir(DetallePanel) }
+        runOnIdle { model.abrir(route = DetallePanel) }
         runOnIdle {
             assertTrue(
-                errors
+                actual = errors
                     .single()
                     .message
                     .orEmpty()
-                    .contains("no está montado"),
+                    .contains(other = "no está montado"),
             )
-            model.abrir(Seccion)
+            model.abrir(route = Seccion)
         }
-        onNodeWithText("Sección").assertIsDisplayed()
+        onNodeWithText(text = "Sección").assertIsDisplayed()
     }
 
     @Test
     fun givenStartOnAnotherHost_whenMounting_thenRejectsStart() {
-        iniciarKoin(registroHosts {})
+        iniciarKoin(registry = registroHosts {})
         val error = assertFailsWith<IllegalArgumentException> {
             runComposeUiTest {
                 setContent {
@@ -685,33 +972,33 @@ class KoreNavigationHostsTest {
                 waitForIdle()
             }
         }
-        assertTrue(error.message.orEmpty().contains("no pertenece al host"))
+        assertTrue(actual = error.message.orEmpty().contains(other = "no pertenece al host"))
     }
 
     @Test
     fun givenShellViewModel_whenChangingMenuEntry_thenRestoresStack() = runComposeUiTest {
         iniciarKoin(
-            KoreDestinationRegistry(
-                listOf(
+            registry = KoreDestinationRegistry(
+                destinations = listOf(
                     destino<Inicio>(
-                        "inicio",
+                        serialName = "inicio",
                         graph = ConMarco,
-                    ) { BasicText("Inicio") },
+                    ) { BasicText(text = "Inicio") },
                     destino<Seccion>(
-                        "seccion",
+                        serialName = "seccion",
                         graph = ConMarco,
-                    ) { BasicText("Sección") },
+                    ) { BasicText(text = "Sección") },
                 ),
                 shells = listOf(
-                    KoreShellEntry(Marco::class) { content ->
+                    element = KoreShellEntry(key = Marco::class) { content ->
                         val menu = koinViewModel<Modelo>()
                         menu.NavigateWithKore()
                         Row {
                             BasicText(
-                                "Abrir sección",
-                                Modifier.clickable {
+                                text = "Abrir sección",
+                                modifier = Modifier.clickable {
                                     menu.abrir(
-                                        Seccion,
+                                        route = Seccion,
                                         restaurarPila = true,
                                     )
                                 },
@@ -722,13 +1009,13 @@ class KoreNavigationHostsTest {
                 ),
             ),
         )
-        setContent { KoreNavHost(Inicio) }
+        setContent { KoreNavHost(start = Inicio) }
 
-        onNodeWithText("Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertIsDisplayed()
         // Ejecuta el onClick en el hilo de UI con el dispatcher no confinado de runComposeUiTest.
-        onNodeWithText("Abrir sección").performSemanticsAction(SemanticsActions.OnClick)
-        onNodeWithText("Sección").assertIsDisplayed()
-        onNodeWithText("Inicio").assertDoesNotExist()
+        onNodeWithText(text = "Abrir sección").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Inicio").assertDoesNotExist()
     }
 
     @Test
@@ -737,53 +1024,67 @@ class KoreNavigationHostsTest {
         var shells = 0
         var hosts = 0
         val registry = KoreDestinationRegistry(
-            listOf(
+            destinations = listOf(
                 destino<Inicio>(
-                    "inicio",
+                    serialName = "inicio",
                     graph = ConMarco,
-                ) { BasicText("Inicio") },
+                ) { BasicText(text = "Inicio") },
                 destino<Seccion>(
-                    "seccion",
+                    serialName = "seccion",
                     graph = ConMarco,
-                ) { BasicText("Sección") },
+                ) { BasicText(text = "Sección") },
                 destino<Manual>(
-                    "fuera",
+                    serialName = "fuera",
                     graph = ConMarco,
                     shell = null,
-                ) { BasicText("Fuera") },
+                ) { BasicText(text = "Fuera") },
             ),
             shells = listOf(
-                KoreShellEntry(Marco::class) { content ->
+                element = KoreShellEntry(key = Marco::class) { content ->
                     val instance = remember { ++shells }
                     Row {
-                        BasicText("Shell $instance")
+                        BasicText(text = "Shell $instance")
                         content()
                     }
                 },
             ),
         )
-        iniciarKoin(registry)
+        iniciarKoin(registry = registry)
         setContent {
             nav = rememberNavController()
-            KoreShellHost(nav) {
+            KoreShellHost(navController = nav) {
                 val instance = remember { ++hosts }
-                BasicText("Host $instance")
-                NavHost(nav, Inicio) { koreDestinations(ConMarco, nav, registry) }
+                BasicText(text = "Host $instance")
+                NavHost(
+                    navController = nav,
+                    startDestination = Inicio,
+                ) {
+                    koreDestinations(
+                        graph = ConMarco,
+                        navController = nav,
+                        registry = registry,
+                    )
+                }
             }
         }
-        onNodeWithText("Shell 1").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Seccion)) }
-        onNodeWithText("Sección").assertIsDisplayed()
-        onNodeWithText("Shell 1").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Manual)) }
-        onNodeWithText("Fuera").assertIsDisplayed()
-        onNodeWithText("Shell 1").assertDoesNotExist()
-        onNodeWithText("Host 1").assertIsDisplayed()
+        onNodeWithText(text = "Shell 1").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Seccion)) }
+        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Shell 1").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Manual)) }
+        onNodeWithText(text = "Fuera").assertIsDisplayed()
+        onNodeWithText(text = "Shell 1").assertDoesNotExist()
+        onNodeWithText(text = "Host 1").assertIsDisplayed()
         runOnIdle { nav.popBackStack() }
-        onNodeWithText("Sección").assertIsDisplayed()
-        onNodeWithText("Shell 2").assertIsDisplayed()
-        onNodeWithText("Host 1").assertIsDisplayed()
-        runOnIdle { assertEquals(1, hosts) }
+        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Shell 2").assertIsDisplayed()
+        onNodeWithText(text = "Host 1").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(
+                expected = 1,
+                actual = hosts,
+            )
+        }
     }
 
     @Test
@@ -791,44 +1092,60 @@ class KoreNavigationHostsTest {
         lateinit var nav: NavHostController
         var shells = 0
         val registry = KoreDestinationRegistry(
-            listOf(
+            destinations = listOf(
                 destino<Inicio>(
-                    "inicio",
+                    serialName = "inicio",
                     graph = ConMarco,
-                ) { BasicText("Inicio") },
-                destino<Aviso>("aviso", DestinationKind.Dialog, ConTransicion) { BasicText("Aviso") },
-                destino<Hoja>("hoja", DestinationKind.BottomSheet, ConTransicion) { BasicText("Hoja") },
+                ) { BasicText(text = "Inicio") },
+                destino<Aviso>(
+                    serialName = "aviso",
+                    kind = DestinationKind.Dialog,
+                    graph = ConTransicion,
+                ) { BasicText(text = "Aviso") },
+                destino<Hoja>(
+                    serialName = "hoja",
+                    kind = DestinationKind.BottomSheet,
+                    graph = ConTransicion,
+                ) { BasicText(text = "Hoja") },
             ),
             shells = listOf(
-                KoreShellEntry(Marco::class) { content ->
+                element = KoreShellEntry(key = Marco::class) { content ->
                     val instance = remember { ++shells }
                     Row {
-                        BasicText("Shell $instance")
+                        BasicText(text = "Shell $instance")
                         content()
                     }
                 },
             ),
         )
-        assertNull(registry.transition(registry.destinations[1]))
-        assertNull(registry.transition(registry.destinations[2]))
-        iniciarKoin(registry)
+        assertNull(actual = registry.transition(destination = registry.destinations[1]))
+        assertNull(actual = registry.transition(destination = registry.destinations[2]))
+        iniciarKoin(registry = registry)
         setContent {
             nav = rememberNavController()
-            KoreNavHost(Inicio, nav)
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+            )
         }
-        onNodeWithText("Shell 1").assertIsDisplayed()
-        runOnIdle { nav.apply(abrir(Aviso)) }
-        onNodeWithText("Aviso").assertIsDisplayed()
-        onNodeWithText("Shell 1").assertExists()
-        runOnIdle { nav.apply(abrir(Hoja)) }
-        onNodeWithText("Hoja").assertIsDisplayed()
-        onNodeWithText("Shell 1").assertExists()
+        onNodeWithText(text = "Shell 1").assertIsDisplayed()
+        runOnIdle { nav.apply(command = abrir(route = Aviso)) }
+        onNodeWithText(text = "Aviso").assertIsDisplayed()
+        onNodeWithText(text = "Shell 1").assertExists()
+        runOnIdle { nav.apply(command = abrir(route = Hoja)) }
+        onNodeWithText(text = "Hoja").assertIsDisplayed()
+        onNodeWithText(text = "Shell 1").assertExists()
         runOnIdle {
             nav.popBackStack()
             nav.popBackStack()
         }
-        onNodeWithText("Shell 1").assertIsDisplayed()
-        runOnIdle { assertEquals(1, shells) }
+        onNodeWithText(text = "Shell 1").assertIsDisplayed()
+        runOnIdle {
+            assertEquals(
+                expected = 1,
+                actual = shells,
+            )
+        }
     }
 
     @Test
@@ -842,23 +1159,29 @@ class KoreNavigationHostsTest {
             }
         }
         iniciarKoin(
-            KoreDestinationRegistry(
-                listOf(
-                    destino<Inicio>("inicio") { BasicText("Inicio") },
+            registry = KoreDestinationRegistry(
+                destinations = listOf(
+                    destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
                     destino<Seccion>(
-                        "seccion",
+                        serialName = "seccion",
                         graph = ConTransicion,
-                    ) { BasicText("Sección") },
+                    ) { BasicText(text = "Sección") },
                     destino<Manual>(
-                        "pantalla",
+                        serialName = "pantalla",
                         graph = ConTransicion,
                         transition = AnimacionPantalla::class,
-                    ) { BasicText("Pantalla") },
-                    destino<Ficha>("ficha") { BasicText("Ficha") },
+                    ) { BasicText(text = "Pantalla") },
+                    destino<Ficha>(serialName = "ficha") { BasicText(text = "Ficha") },
                 ),
                 transitions = listOf(
-                    KoreTransitionEntry(AnimacionGrafo::class, transition("grafo")),
-                    KoreTransitionEntry(AnimacionPantalla::class, transition("pantalla")),
+                    KoreTransitionEntry(
+                        key = AnimacionGrafo::class,
+                        transition = transition(label = "grafo"),
+                    ),
+                    KoreTransitionEntry(
+                        key = AnimacionPantalla::class,
+                        transition = transition(label = "pantalla"),
+                    ),
                 ),
             ),
         )
@@ -868,7 +1191,7 @@ class KoreNavigationHostsTest {
             KoreNavHost(
                 start = Inicio,
                 navController = nav,
-                transition = transition("host"),
+                transition = transition(label = "host"),
             )
         }
 
@@ -879,35 +1202,52 @@ class KoreNavigationHostsTest {
         ) {
             runOnIdle {
                 events.clear()
-                nav.apply(abrir(route))
+                nav.apply(command = abrir(route = route))
             }
-            onNodeWithText(text).assertIsDisplayed()
-            runOnIdle { assertEquals(setOf(expected), events) }
+            onNodeWithText(text = text).assertIsDisplayed()
+            runOnIdle {
+                assertEquals(
+                    expected = setOf(element = expected),
+                    actual = events,
+                )
+            }
         }
-        comprobar(Seccion, "Sección", "grafo")
-        comprobar(Manual, "Pantalla", "pantalla")
-        comprobar(Ficha(1), "Ficha", "host")
+        comprobar(
+            route = Seccion,
+            text = "Sección",
+            expected = "grafo",
+        )
+        comprobar(
+            route = Manual,
+            text = "Pantalla",
+            expected = "pantalla",
+        )
+        comprobar(
+            route = Ficha(id = 1),
+            text = "Ficha",
+            expected = "host",
+        )
     }
 
     private fun registroHosts(onInicio: (Modelo) -> Unit) = KoreDestinationRegistry(
-        listOf(
-            destino<Inicio>("inicio") {
+        destinations = listOf(
+            destino<Inicio>(serialName = "inicio") {
                 onInicio(modeloDeEntrada())
-                BasicText("Inicio")
+                BasicText(text = "Inicio")
             },
-            destino<Ficha>("ficha") {
+            destino<Ficha>(serialName = "ficha") {
                 onInicio(modeloDeEntrada())
-                BasicText("Ficha")
+                BasicText(text = "Ficha")
             },
-            destino<Seccion>("seccion") { BasicText("Sección") },
+            destino<Seccion>(serialName = "seccion") { BasicText(text = "Sección") },
             destino<PanelInicio>(
-                "panel",
+                serialName = "panel",
                 graph = GrafoPanel,
-            ) { BasicText("Panel") },
+            ) { BasicText(text = "Panel") },
             destino<DetallePanel>(
-                "detalle-panel",
+                serialName = "detalle-panel",
                 graph = GrafoPanel,
-            ) { BasicText("Detalle del panel") },
+            ) { BasicText(text = "Detalle del panel") },
         ),
     )
 

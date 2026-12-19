@@ -14,22 +14,36 @@ internal class DesignSourceRules(
     annotatedDeclarations: List<KSDeclaration>,
     private val report: (Int, String, Boolean) -> Unit,
 ) {
-    private val syntax = DesignSyntax(source)
-    private val names = DesignNames(syntax, file, resolver, moduleNames)
-    private val scopes = DesignScopes(syntax, file, annotatedDeclarations, report)
+    private val syntax = DesignSyntax(source = source)
+    private val names = DesignNames(
+        syntax = syntax,
+        file = file,
+        resolver = resolver,
+        moduleNames = moduleNames,
+    )
+    private val scopes =
+        DesignScopes(
+            syntax = syntax,
+            file = file,
+            annotatedDeclarations = annotatedDeclarations,
+            report = report,
+        )
 
     fun validate() {
         for (index in syntax.indices) {
-            if (!syntax.isName(index) || index in names.directives || scopes.excludes(index)) {
+            if (!syntax.isName(index = index) || index in names.directives || scopes.excludes(index = index)) {
                 continue
             }
-            if (syntax[index + 1] in setOf("=", ":") || scopes.isLambdaParameter(index)) {
+            if (syntax[index + 1] in setOf("=", ":") || scopes.isLambdaParameter(index = index)) {
                 continue
             }
-            val call = syntax.isCall(index)
-            checkReference(index, call)
+            val call = syntax.isCall(index = index)
+            checkReference(
+                index = index,
+                call = call,
+            )
             if (call) {
-                checkCall(index)
+                checkCall(index = index)
             }
         }
     }
@@ -43,47 +57,63 @@ internal class DesignSourceRules(
         }
         val member = syntax[index]
         if (member !in materialRoles && member !in namedColors &&
-            (syntax.receiver(index) != null || !names.isExplicitImport(member))
+            (syntax.receiver(selector = index) != null || !names.isExplicitImport(name = member))
         ) {
             return
         }
-        val matches = candidates(index)
-        val materialMember = matches.firstOrNull { it in materialMembers }?.substringAfterLast('.')
+        val matches = candidates(index = index)
+        val materialMember = matches.firstOrNull { it in materialMembers }?.substringAfterLast(delimiter = '.')
         if (materialMember != null) {
-            emitMaterial(index, materialMember, matches.size > 1)
-        } else if (syntax.receiver(index) == null && matches.isEmpty() && member in materialRoles) {
-            materialReceiver(index)?.let { emitMaterial(index, member, it) }
+            emitMaterial(
+                index = index,
+                member = materialMember,
+                ambiguous = matches.size > 1,
+            )
+        } else if (syntax.receiver(selector = index) == null && matches.isEmpty() && member in materialRoles) {
+            materialReceiver(index = index)?.let {
+                emitMaterial(
+                    index = index,
+                    member = member,
+                    ambiguous = it,
+                )
+            }
         }
         val namedColor = matches.firstOrNull { it in composeColors }
         if (namedColor != null) {
             emit(
-                index,
-                "Color.${namedColor.substringAfterLast(
-                    '.',
+                index = index,
+                message = "Color.${namedColor.substringAfterLast(
+                    delimiter = '.',
                 )} fija un color. Usa un color por rol de <Prefijo>Theme.colors.",
-                matches.size > 1,
+                ambiguous = matches.size > 1,
             )
         }
     }
 
     private fun materialReceiver(index: Int): Boolean? {
-        for (scope in syntax.scopes(index)) {
+        for (scope in syntax.scopes(index = index)) {
             if (syntax[scope] != "{") {
                 continue
             }
             val end = scope - 1
-            val open = syntax.pair(end)
+            val open = syntax.pair(index = end)
             if (syntax[end] != ")" || open < 0 || syntax[open - 1] != "with") {
                 continue
             }
-            val receiver = syntax.arguments(open).singleOrNull()?.expression ?: return null
-            val path = syntax.path(receiver) ?: return null
-            val matches = resolve(path, receiver.first)
+            val receiver = syntax.arguments(open = open).singleOrNull()?.expression ?: return null
+            val path = syntax.path(range = receiver) ?: return null
+            val matches = resolve(
+                path = path,
+                at = receiver.first,
+            )
             if (matches.none { it in materialThemes }) {
                 return null
             }
-            val localWith = scopes.binding("with", open - 1) != null ||
-                candidates(open - 1).any { it != "kotlin.with" }
+            val localWith = scopes.binding(
+                name = "with",
+                at = open - 1,
+            ) != null ||
+                candidates(index = open - 1).any { it != "kotlin.with" }
             return matches.size > 1 || localWith
         }
         return null
@@ -94,11 +124,12 @@ internal class DesignSourceRules(
         member: String,
         ambiguous: Boolean,
     ) {
-        val role = materialRoles.getValue(member)
+        val role = materialRoles.getValue(key = member)
         emit(
-            index,
-            "La lectura directa de MaterialTheme.$member usa el tema de Material. Lee $role del objeto del tema del design system.",
-            ambiguous,
+            index = index,
+            message = "La lectura directa de MaterialTheme.$member usa el tema de Material. " +
+                "Lee $role del objeto del tema del design system.",
+            ambiguous = ambiguous,
         )
     }
 
@@ -106,43 +137,70 @@ internal class DesignSourceRules(
         if (syntax[index - 1] in setOf("fun", "class", "interface", "object", "@", "::")) {
             return
         }
-        val arguments = syntax.arguments(index + 1)
+        val arguments = syntax.arguments(open = index + 1)
         val typography = arguments.filter { it.name in typographyArguments }
-        val alpha = arguments.firstOrNull { it.name == "alpha" && isNumber(it.expression) }
+        val alpha = arguments.firstOrNull { it.name == "alpha" && isNumber(range = it.expression) }
         val callee = syntax[index]
         if (callee == "copy") {
-            val receiver = syntax.receiver(index) ?: return
+            val receiver = syntax.receiver(selector = index) ?: return
             if (typography.isEmpty() && alpha == null) {
                 return
             }
-            val kind = valueKind(receiver)
+            val kind = valueKind(range = receiver)
             if (kind in setOf(ValueKind.Typography, ValueKind.Unknown)) {
-                typography.forEach { emitTypography(it, kind == ValueKind.Unknown) }
+                typography.forEach {
+                    emitTypography(
+                        argument = it,
+                        ambiguous = kind == ValueKind.Unknown,
+                    )
+                }
             }
             if (alpha != null && kind in setOf(ValueKind.Color, ValueKind.Unknown)) {
                 emit(
-                    alpha.start,
-                    "copy(alpha = …) fija una transparencia. Usa un valor de Alpha con nombre.",
-                    kind == ValueKind.Unknown,
+                    index = alpha.start,
+                    message = "copy(alpha = …) fija una transparencia. Usa un valor de Alpha con nombre.",
+                    ambiguous = kind == ValueKind.Unknown,
                 )
             }
             return
         }
 
-        val matches = candidates(index)
+        val matches = candidates(index = index)
         val ambiguous = matches.size > 1
         val shape = matches.firstOrNull { it in cornerShapes }
         when {
-            COLOR in matches && concreteColor(arguments) ->
-                emit(index, "Color(...) fija un color. Usa un color por rol de <Prefijo>Theme.colors.", ambiguous)
+            COLOR in matches && concreteColor(arguments = arguments) ->
+                emit(
+                    index = index,
+                    message = "Color(...) fija un color. Usa un color por rol de <Prefijo>Theme.colors.",
+                    ambiguous = ambiguous,
+                )
             "$FOUNDATION.isSystemInDarkTheme" in matches ->
-                emit(index, "isSystemInDarkTheme() consulta el sistema. Lee <Prefijo>Theme.isDark.", ambiguous)
-            shape != null -> checkShape(index, shape, arguments, ambiguous)
+                emit(
+                    index = index,
+                    message = "isSystemInDarkTheme() consulta el sistema. Lee <Prefijo>Theme.isDark.",
+                    ambiguous = ambiguous,
+                )
+            shape != null -> checkShape(
+                index = index,
+                shape = shape,
+                arguments = arguments,
+                ambiguous = ambiguous,
+            )
         }
         for (argument in typography) {
-            val parameter = requireNotNull(argument.name)
-            if (matches.any { hasTypographyArgument(it, parameter) }) {
-                emitTypography(argument, ambiguous)
+            val parameter = requireNotNull(value = argument.name)
+            if (matches.any {
+                    hasTypographyArgument(
+                        name = it,
+                        parameter = parameter,
+                    )
+                }
+            ) {
+                emitTypography(
+                    argument = argument,
+                    ambiguous = ambiguous,
+                )
             }
         }
     }
@@ -153,15 +211,17 @@ internal class DesignSourceRules(
         arguments: List<DesignArgument>,
         ambiguous: Boolean,
     ) {
-        val kinds = arguments.map { valueKind(it.expression) }.filterNot { it == ValueKind.Shape }
+        val kinds = arguments.map { valueKind(range = it.expression) }.filterNot { it == ValueKind.Shape }
         if (kinds.isEmpty()) {
             return
         }
         val unresolved = kinds.all { it == ValueKind.Unknown }
         emit(
-            index,
-            "${shape.substringAfterLast('.')}(...) fija una medida. Usa una forma de <Prefijo>Theme.shapes.",
-            ambiguous || unresolved,
+            index = index,
+            message = "${shape.substringAfterLast(
+                delimiter = '.',
+            )}(...) fija una medida. Usa una forma de <Prefijo>Theme.shapes.",
+            ambiguous = ambiguous || unresolved,
         )
     }
 
@@ -172,43 +232,60 @@ internal class DesignSourceRules(
         if (name in textStyles) {
             return true
         }
-        val pkg = name.substringBeforeLast('.')
+        val pkg = name.substringBeforeLast(delimiter = '.')
         if (pkg != MATERIAL && pkg != "${MATERIAL}3" && pkg != FOUNDATION &&
-            !pkg.startsWith("$FOUNDATION.")
+            !pkg.startsWith(prefix = "$FOUNDATION.")
         ) {
             return false
         }
         return name == "$FOUNDATION.text.BasicText" || name in materialText ||
-            names.takesTypographyArgument(name, parameter)
+            names.takesTypographyArgument(
+                name = name,
+                parameter = parameter,
+            )
     }
 
     private fun emitTypography(
         argument: DesignArgument,
         ambiguous: Boolean,
     ) = emit(
-        argument.start,
-        "${argument.name} fija una propiedad tipográfica. Usa un rol de <Prefijo>Theme.typography.",
-        ambiguous,
+        index = argument.start,
+        message = "${argument.name} fija una propiedad tipográfica. Usa un rol de <Prefijo>Theme.typography.",
+        ambiguous = ambiguous,
     )
 
     private fun candidates(index: Int): Set<String> {
-        val receiver = syntax.receiver(index)
+        val receiver = syntax.receiver(selector = index)
         val path = if (receiver == null) {
-            listOf(syntax[index])
+            listOf(element = syntax[index])
         } else {
-            syntax.path(receiver)?.plus(syntax[index]) ?: return emptySet()
+            syntax.path(range = receiver)?.plus(element = syntax[index]) ?: return emptySet()
         }
-        return resolve(path, index)
+        return resolve(
+            path = path,
+            at = index,
+        )
     }
 
     private fun resolve(
         path: List<String>,
         at: Int,
     ): Set<String> {
-        val binding = scopes.binding(path.first(), at) ?: return names.candidates(path)
+        val binding = scopes.binding(
+            name = path.first(),
+            at = at,
+        ) ?: return names.candidates(path = path)
         val symbol = binding.symbol
         return if (symbol is KSTypeAlias || (symbol?.parentDeclaration == null && symbol?.qualifiedName != null)) {
-            setOfNotNull(symbol.designName()?.let { (listOf(it) + path.drop(1)).joinToString(".") })
+            setOfNotNull(
+                element = symbol.designName()?.let {
+                    (
+                        listOf(
+                            element = it,
+                        ) + path.drop(n = 1)
+                    ).joinToString(separator = ".")
+                },
+            )
         } else {
             emptySet()
         }
@@ -218,22 +295,35 @@ internal class DesignSourceRules(
         range: IntRange,
         visited: Set<Int> = emptySet(),
     ): ValueKind {
-        val expression = syntax.unwrap(range)
+        val expression = syntax.unwrap(range = range)
         if (expression.isEmpty() || expression.first in visited) {
             return ValueKind.Unknown
         }
-        if (isNumber(expression) || (syntax.isNumber(expression.first) && syntax.isDot(expression.first + 1))) {
+        if (isNumber(range = expression) ||
+            (syntax.isNumber(index = expression.first) && syntax.isDot(index = expression.first + 1))
+        ) {
             return ValueKind.Other
         }
-        val path = syntax.path(expression)
+        val path = syntax.path(range = expression)
         if (path != null) {
-            val matches = resolve(path, expression.first)
-            if (matches.isNotEmpty() && matches.all { it.startsWith("$COLOR.") }) {
+            val matches = resolve(
+                path = path,
+                at = expression.first,
+            )
+            if (matches.isNotEmpty() && matches.all { it.startsWith(prefix = "$COLOR.") }) {
                 return ValueKind.Color
             }
-            val binding = scopes.binding(path.first(), expression.first)
+            val binding = scopes.binding(
+                name = path.first(),
+                at = expression.first,
+            )
             if (path.size == 1 && binding != null) {
-                val initializer = binding.initializer?.let { valueKind(it, visited + expression.first) }
+                val initializer = binding.initializer?.let {
+                    valueKind(
+                        range = it,
+                        visited = visited + expression.first,
+                    )
+                }
                 if (initializer == ValueKind.Shape) {
                     return initializer
                 }
@@ -243,14 +333,23 @@ internal class DesignSourceRules(
                     ?.declaration
                     ?.designName()
                 if (className != null) {
-                    return kindOfType(className)
+                    return kindOfType(name = className)
                 }
                 binding.type?.let { type ->
-                    val resolved = syntax.path(type)?.let { resolve(it, type.first).singleOrNull() }
-                    if (resolved != null) {
-                        return kindOfType(resolved)
+                    val resolved = syntax.path(range = type)?.let {
+                        resolve(
+                            path = it,
+                            at = type.first,
+                        ).singleOrNull()
                     }
-                    if (scopes.binding(syntax[type.first], type.first) != null) {
+                    if (resolved != null) {
+                        return kindOfType(name = resolved)
+                    }
+                    if (scopes.binding(
+                            name = syntax[type.first],
+                            at = type.first,
+                        ) != null
+                    ) {
                         return ValueKind.Other
                     }
                     return ValueKind.Unknown
@@ -259,27 +358,34 @@ internal class DesignSourceRules(
                     return initializer
                 }
             }
-            val roles = (matches + path.joinToString(".")).mapNotNull(::themeRole).toSet()
+            val roles = (matches + path.joinToString(separator = ".")).mapNotNull(transform = ::themeRole).toSet()
             if (roles.size == 1) {
                 return roles.single()
             }
             if (matches.size == 1) {
-                names.propertyType(matches.single())?.let { return kindOfType(it) }
+                names.propertyType(name = matches.single())?.let { return kindOfType(name = it) }
             }
         }
 
-        val open = syntax.pair(expression.last)
-        if (syntax[expression.last] == ")" && open > expression.first && syntax.isName(open - 1)) {
+        val open = syntax.pair(index = expression.last)
+        if (syntax[expression.last] == ")" && open > expression.first && syntax.isName(index = open - 1)) {
             val callee = open - 1
             if (syntax[callee] == "copy") {
-                val receiver = syntax.receiver(callee) ?: return ValueKind.Unknown
-                return valueKind(receiver, visited + expression.first)
+                val receiver = syntax.receiver(selector = callee) ?: return ValueKind.Unknown
+                return valueKind(
+                    range = receiver,
+                    visited = visited + expression.first,
+                )
             }
-            val matches = candidates(callee)
+            val matches = candidates(index = callee)
             if (matches.size == 1) {
-                return kindOfType(matches.single())
+                return kindOfType(name = matches.single())
             }
-            if (scopes.binding(syntax[callee], callee) != null) {
+            if (scopes.binding(
+                    name = syntax[callee],
+                    at = callee,
+                ) != null
+            ) {
                 return ValueKind.Other
             }
         }
@@ -287,10 +393,10 @@ internal class DesignSourceRules(
     }
 
     private fun concreteColor(arguments: List<DesignArgument>): Boolean {
-        val first = arguments.firstOrNull()?.expression?.let(syntax::unwrap)
-        if (first != null && first.first == first.last && syntax.isNumber(first.first) &&
+        val first = arguments.firstOrNull()?.expression?.let(block = syntax::unwrap)
+        if (first != null && first.first == first.last && syntax.isNumber(index = first.first) &&
             syntax[first.first].startsWith(
-                "0x",
+                prefix = "0x",
                 ignoreCase = true,
             )
         ) {
@@ -298,25 +404,26 @@ internal class DesignSourceRules(
         }
         return listOf("red", "green", "blue").withIndex().all { (index, name) ->
             val argument =
-                arguments.firstOrNull { it.name == name } ?: arguments.getOrNull(index)?.takeIf { it.name == null }
-            argument != null && isNumber(argument.expression)
+                arguments.firstOrNull { it.name == name }
+                    ?: arguments.getOrNull(index = index)?.takeIf { it.name == null }
+            argument != null && isNumber(range = argument.expression)
         }
     }
 
     private fun isNumber(range: IntRange): Boolean {
-        val expression = syntax.unwrap(range)
+        val expression = syntax.unwrap(range = range)
         if (expression.isEmpty()) {
             return false
         }
         val start = expression.first + if (syntax[expression.first] in setOf("+", "-")) 1 else 0
-        return start == expression.last && syntax.isNumber(start)
+        return start == expression.last && syntax.isNumber(index = start)
     }
 
     private fun emit(
         index: Int,
         message: String,
         ambiguous: Boolean,
-    ) = report(syntax.line(index), message, ambiguous)
+    ) = report(syntax.line(index = index), message, ambiguous)
 }
 
 private enum class ValueKind { Color, Typography, Shape, Other, Unknown }
@@ -349,11 +456,11 @@ private val materialText = setOf("$MATERIAL.Text", "${MATERIAL}3.Text")
 
 private fun themeRole(name: String): ValueKind? {
     val path = name.split('.')
-    val root = path.indexOfFirst { it.endsWith("Theme") }
+    val root = path.indexOfFirst { it.endsWith(suffix = "Theme") }
     if (root < 0) {
         return null
     }
-    return when (path.getOrNull(root + 1)) {
+    return when (path.getOrNull(index = root + 1)) {
         "colors", "colorScheme" -> ValueKind.Color
         "typography" -> ValueKind.Typography
         "shapes" -> ValueKind.Shape

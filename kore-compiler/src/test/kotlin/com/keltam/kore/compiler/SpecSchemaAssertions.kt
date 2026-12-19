@@ -14,10 +14,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 internal fun modules(json: String): List<JsonObject> {
-    val document = Json.parseToJsonElement(json).jsonObject
-    val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
-    validate(schema, schema, document, "$")
-    return document.objects("modules")
+    val document = Json.parseToJsonElement(string = json).jsonObject
+    val schema = Json.parseToJsonElement(string = File(System.getProperty("kore.spec.schema")).readText()).jsonObject
+    validate(
+        root = schema,
+        schema = schema,
+        value = document,
+        path = "$",
+    )
+    return document.objects(key = "modules")
 }
 
 /** Evalúa el subconjunto de JSON Schema que usa el contrato, y falla si aparece una regla nueva. */
@@ -32,55 +37,105 @@ private fun validate(
             "\$schema", "\$defs", "title", "description" -> Unit
             "\$ref" -> {
                 val reference = rule.jsonPrimitive.content
-                assertTrue(reference.startsWith("#/\$defs/"), reference)
+                assertTrue(
+                    actual = reference.startsWith(prefix = "#/\$defs/"),
+                    message = reference,
+                )
                 validate(
-                    root,
-                    root
-                        .getValue("\$defs")
+                    root = root,
+                    schema = root
+                        .getValue(key = "\$defs")
                         .jsonObject
-                        .getValue(reference.substringAfterLast('/'))
+                        .getValue(key = reference.substringAfterLast(delimiter = '/'))
                         .jsonObject,
-                    value,
-                    path,
+                    value = value,
+                    path = path,
                 )
             }
-            "const" -> assertEquals(rule, value, path)
-            "enum" -> assertTrue(value in rule.jsonArray, path)
+            "const" -> assertEquals(
+                expected = rule,
+                actual = value,
+                message = path,
+            )
+            "enum" -> assertTrue(
+                actual = value in rule.jsonArray,
+                message = path,
+            )
             "type" -> when (rule.jsonPrimitive.content) {
-                "object" -> assertTrue(value is JsonObject, path)
-                "array" -> assertTrue(value is JsonArray, path)
-                "string" -> assertTrue(value is JsonPrimitive && value.isString, path)
-                "boolean" -> assertTrue(value is JsonPrimitive && !value.isString && value.booleanOrNull != null, path)
-                else -> error("Tipo de esquema desconocido: $rule")
+                "object" -> assertTrue(
+                    actual = value is JsonObject,
+                    message = path,
+                )
+                "array" -> assertTrue(
+                    actual = value is JsonArray,
+                    message = path,
+                )
+                "string" -> assertTrue(
+                    actual = value is JsonPrimitive && value.isString,
+                    message = path,
+                )
+                "boolean" -> assertTrue(
+                    actual =
+                        value is JsonPrimitive && !value.isString && value.booleanOrNull != null,
+                    message = path,
+                )
+                else -> error(message = "Tipo de esquema desconocido: $rule")
             }
             "uniqueItems" -> {
-                assertEquals(JsonPrimitive(true), rule)
-                assertEquals(value.jsonArray.distinct().size, value.jsonArray.size, path)
+                assertEquals(
+                    expected = JsonPrimitive(value = true),
+                    actual = rule,
+                )
+                assertEquals(
+                    expected = value.jsonArray.distinct().size,
+                    actual = value.jsonArray.size,
+                    message = path,
+                )
             }
             "items" -> value.jsonArray.forEachIndexed {
                 index,
                 item,
                 ->
-                validate(root, rule.jsonObject, item, "$path[$index]")
+                validate(
+                    root = root,
+                    schema = rule.jsonObject,
+                    value = item,
+                    path = "$path[$index]",
+                )
             }
             "required" -> rule.jsonArray.forEach {
                 assertTrue(
-                    it.jsonPrimitive.content in value.jsonObject,
-                    "$path: falta $it",
+                    actual = it.jsonPrimitive.content in value.jsonObject,
+                    message = "$path: falta $it",
                 )
             }
             "properties" -> rule.jsonObject.forEach { (name, property) ->
-                value.jsonObject[name]?.let { validate(root, property.jsonObject, it, "$path.$name") }
+                value.jsonObject[name]?.let {
+                    validate(
+                        root = root,
+                        schema = property.jsonObject,
+                        value = it,
+                        path = "$path.$name",
+                    )
+                }
             }
             "additionalProperties" -> {
-                assertEquals(JsonPrimitive(false), rule)
-                assertEquals(emptySet(), value.jsonObject.keys - schema.getValue("properties").jsonObject.keys, path)
+                assertEquals(
+                    expected = JsonPrimitive(value = false),
+                    actual = rule,
+                )
+                assertEquals(
+                    expected = emptySet(),
+                    actual =
+                        value.jsonObject.keys - schema.getValue(key = "properties").jsonObject.keys,
+                    message = path,
+                )
             }
-            else -> error("Regla de esquema desconocida: $keyword")
+            else -> error(message = "Regla de esquema desconocida: $keyword")
         }
     }
 }
 
-internal fun JsonObject.objects(key: String) = getValue(key).jsonArray.map { it.jsonObject }
+internal fun JsonObject.objects(key: String) = getValue(key = key).jsonArray.map { it.jsonObject }
 
-internal fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
+internal fun JsonObject.string(key: String) = getValue(key = key).jsonPrimitive.content

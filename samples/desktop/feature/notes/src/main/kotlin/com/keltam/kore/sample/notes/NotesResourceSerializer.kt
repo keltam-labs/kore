@@ -14,19 +14,19 @@ import kotlinx.serialization.encoding.Encoder
 internal object NotesResourceSerializer : KSerializer<ResourceState<List<Note>>> {
     @Serializable
     private enum class Variant {
-        @SerialName("none")
+        @SerialName(value = "none")
         None,
 
-        @SerialName("loading")
+        @SerialName(value = "loading")
         Loading,
 
-        @SerialName("success")
+        @SerialName(value = "success")
         Success,
 
-        @SerialName("loadMore")
+        @SerialName(value = "loadMore")
         LoadMore,
 
-        @SerialName("error")
+        @SerialName(value = "error")
         Error,
     }
 
@@ -51,19 +51,26 @@ internal object NotesResourceSerializer : KSerializer<ResourceState<List<Note>>>
             is ResourceState.Error -> Variant.Error
         }
         encoder.encodeSerializableValue(
-            Snapshot.serializer(),
-            Snapshot(variant, value.unwrapOrNull(), (value as? ResourceState.Error)?.error),
+            serializer = Snapshot.serializer(),
+            value = Snapshot(
+                variant = variant,
+                data = value.unwrapOrNull(),
+                message = (value as? ResourceState.Error)?.error,
+            ),
         )
     }
 
     override fun deserialize(decoder: Decoder): ResourceState<List<Note>> {
-        val snapshot = decoder.decodeSerializableValue(Snapshot.serializer())
+        val snapshot = decoder.decodeSerializableValue(deserializer = Snapshot.serializer())
         return when (snapshot.variant) {
             Variant.None -> ResourceState.None
             Variant.Loading -> ResourceState.Loading()
-            Variant.Success -> ResourceState.Success(requireNotNull(snapshot.data))
-            Variant.LoadMore -> ResourceState.LoadMore(requireNotNull(snapshot.data))
-            Variant.Error -> ResourceState.Error(snapshot.data, requireNotNull(snapshot.message))
+            Variant.Success -> ResourceState.Success(data = requireNotNull(value = snapshot.data))
+            Variant.LoadMore -> ResourceState.LoadMore(data = requireNotNull(value = snapshot.data))
+            Variant.Error -> ResourceState.Error(
+                data = snapshot.data,
+                error = requireNotNull(value = snapshot.message),
+            )
         }
     }
 }

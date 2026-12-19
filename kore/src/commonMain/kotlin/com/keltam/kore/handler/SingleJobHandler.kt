@@ -48,7 +48,7 @@ public class SingleJobHandler(
                 return@launch
             }
             onStart()
-            delay(debounce)
+            delay(duration = debounce)
             block()
         }
     }

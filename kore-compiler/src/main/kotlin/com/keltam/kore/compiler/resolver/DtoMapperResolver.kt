@@ -23,7 +23,11 @@ internal data class ResolvedDtoMapper(
     val receiver: TypeName,
     val result: TypeName,
 ) {
-    val member = MemberName(declaration.packageName.asString(), declaration.simpleName.asString())
+    val member =
+        MemberName(
+            packageName = declaration.packageName.asString(),
+            simpleName = declaration.simpleName.asString(),
+        )
     val signature: String get() = "${member.canonicalName} ($receiver): $result"
 }
 
@@ -33,13 +37,18 @@ internal object DtoMapperResolver {
         logger: TrackingLogger,
     ): List<ResolvedDtoMapper> = resolver
         .getSymbolsWithAnnotation(
-            KoreNames.DTO_MAPPER,
+            annotationName = KoreNames.DTO_MAPPER,
             inDepth = true,
         ).filterIsInstance<KSFunctionDeclaration>()
         .filter { it.containingFile != null }
         .toList()
         .preferActualDeclarations()
-        .mapNotNull { resolve(it, logger) }
+        .mapNotNull {
+            resolve(
+                function = it,
+                logger = logger,
+            )
+        }
 
     private fun resolve(
         function: KSFunctionDeclaration,
@@ -52,8 +61,9 @@ internal object DtoMapperResolver {
             Modifier.SUSPEND in function.modifiers
         ) {
             logger.error(
-                "$label debe ser una extensión de primer nivel pública o internal, sin parámetros, genéricos ni suspend",
-                function,
+                message = "$label debe ser una extensión de primer nivel pública o internal, " +
+                    "sin parámetros, genéricos ni suspend",
+                symbol = function,
             )
             return null
         }
@@ -61,15 +71,25 @@ internal object DtoMapperResolver {
         val result = function.returnType?.resolve()?.expandedType()
         val resultClass = result?.rawClass()
         if (receiver == null || result == null || resultClass == null) {
-            logger.error("$label requiere tipos de receptor y retorno resueltos", function)
+            logger.error(
+                message = "$label requiere tipos de receptor y retorno resueltos",
+                symbol = function,
+            )
             return null
         }
         val expectedName = "to${resultClass.simpleName}"
         if (function.simpleName.asString() != expectedName) {
-            logger.error("$label debe llamarse $expectedName", function)
+            logger.error(
+                message = "$label debe llamarse $expectedName",
+                symbol = function,
+            )
             return null
         }
-        return ResolvedDtoMapper(function, receiver, result)
+        return ResolvedDtoMapper(
+            declaration = function,
+            receiver = receiver,
+            result = result,
+        )
     }
 }
 
@@ -87,8 +107,14 @@ internal fun KSType.expandedType(substitutions: Map<KSTypeParameter, TypeName> =
     val type = when (val classifier = declaration) {
         is KSTypeParameter -> substitutions[classifier]
         is KSTypeAlias -> {
-            val arguments = arguments.map { it.type?.resolve()?.expandedType(substitutions) ?: return null }
-            classifier.type.resolve().expandedType(substitutions + classifier.typeParameters.zip(arguments))
+            val arguments = arguments.map {
+                it.type?.resolve()?.expandedType(substitutions = substitutions)
+                    ?: return null
+            }
+            classifier.type.resolve().expandedType(
+                substitutions =
+                    substitutions + classifier.typeParameters.zip(other = arguments),
+            )
         }
         is KSClassDeclaration -> {
             val raw = classifier.toClassName()
@@ -96,15 +122,15 @@ internal fun KSType.expandedType(substitutions: Map<KSTypeParameter, TypeName> =
                 if (argument.variance == Variance.STAR) {
                     STAR
                 } else {
-                    val resolved = argument.type?.resolve()?.expandedType(substitutions) ?: return null
+                    val resolved = argument.type?.resolve()?.expandedType(substitutions = substitutions) ?: return null
                     when (argument.variance) {
-                        Variance.COVARIANT -> WildcardTypeName.producerOf(resolved)
-                        Variance.CONTRAVARIANT -> WildcardTypeName.consumerOf(resolved)
+                        Variance.COVARIANT -> WildcardTypeName.producerOf(outType = resolved)
+                        Variance.CONTRAVARIANT -> WildcardTypeName.consumerOf(inType = resolved)
                         else -> resolved
                     }
                 }
             }
-            if (types.isEmpty()) raw else raw.parameterizedBy(types)
+            if (types.isEmpty()) raw else raw.parameterizedBy(typeArguments = types)
         }
         else -> null
     }

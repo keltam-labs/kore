@@ -16,36 +16,52 @@ class NavigationAssertionsTest {
     @Test
     fun `comprueba cada orden en secuencia y señala las diferencias`() = runKoreTest {
         val vm = Model()
-        val nav = vm.navigatorForAction("Model", "acción", setOf(String::class), setOf(Int::class))
-        nav.navigate("notas")
-        nav.back(2)
+        val nav = vm.navigatorForAction(
+            viewModel = "Model",
+            action = "acción",
+            navigatesTo = setOf(element = String::class),
+            returnsResult = setOf(element = Int::class),
+        )
+        nav.navigate(route = "notas")
+        nav.back(result = 2)
         nav.backTo<String>(inclusive = true)
-        nav.replaceAll("inicio")
+        nav.replaceAll(route = "inicio")
 
-        val orders = collectNavigation(vm)
-        assertFailure("No se esperaba navegación, pero llegó Navigate") { orders.assertNoNavigation() }
-        assertFailure("Se esperaba Navigate(otra), pero llegó Navigate") { orders.assertNavigated("otra") }
-        orders.assertNavigated("notas")
-        assertFailure("Se esperaba Back(3), pero llegó Back") { orders.assertBack(3) }
-        orders.assertBack(2)
+        val orders = collectNavigation(viewModel = vm)
+        assertFailure(message = "No se esperaba navegación, pero llegó Navigate") { orders.assertNoNavigation() }
         assertFailure(
-            "Se esperaba BackTo(String, inclusive=false), pero llegó BackTo",
+            message = "Se esperaba Navigate(otra), pero llegó Navigate",
+        ) { orders.assertNavigated(route = "otra") }
+        orders.assertNavigated(route = "notas")
+        assertFailure(message = "Se esperaba Back(3), pero llegó Back") { orders.assertBack(result = 3) }
+        orders.assertBack(result = 2)
+        assertFailure(
+            message = "Se esperaba BackTo(String, inclusive=false), pero llegó BackTo",
         ) { orders.assertBackTo<String>() }
         orders.assertBackTo<String>(inclusive = true)
-        assertFailure("Se esperaba ReplaceAll(otra), pero llegó ReplaceAll") { orders.assertReplacedAll("otra") }
-        orders.assertReplacedAll("inicio")
+        assertFailure(
+            message = "Se esperaba ReplaceAll(otra), pero llegó ReplaceAll",
+        ) { orders.assertReplacedAll(route = "otra") }
+        orders.assertReplacedAll(route = "inicio")
         orders.assertNoNavigation()
-        assertFailure("Se esperaba Back(null), pero no llegó ninguna orden") { orders.assertBack() }
+        assertFailure(message = "Se esperaba Back(null), pero no llegó ninguna orden") { orders.assertBack() }
     }
 
     private fun assertFailure(
         message: String,
         assertion: () -> Unit,
     ) {
-        assertContains(assertFailsWith<AssertionError> { assertion() }.message.orEmpty(), message)
+        assertContains(
+            charSequence = assertFailsWith<AssertionError> { assertion() }.message.orEmpty(),
+            other = message,
+        )
     }
 
     private object State : UiState
 
-    private class Model : KoreViewModel<State, UiIntent, UiEffect>(SavedStateHandle(), { State })
+    private class Model :
+        KoreViewModel<State, UiIntent, UiEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { State },
+        )
 }

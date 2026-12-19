@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.flow
 public class FakeWakeWordRecognizer(
     override val availability: SpeechAvailability = SpeechAvailability.Available,
 ) : WakeWordRecognizer {
-    private val recognizer = FakeSpeechRecognizer(availability)
+    private val recognizer = FakeSpeechRecognizer(availability = availability)
 
     /** Cantidad de escuchas iniciadas. */
     public val listenCount: Int get() = recognizer.listenCount
@@ -19,21 +19,21 @@ public class FakeWakeWordRecognizer(
     ): Flow<SpeechEvent> = flow {
         val unavailable = availability as? SpeechAvailability.Unavailable
         if (unavailable != null) {
-            emit(SpeechEvent.Failure(SpeechError.Unavailable(unavailable.reason)))
+            emit(value = SpeechEvent.Failure(error = SpeechError.Unavailable(reason = unavailable.reason)))
         } else {
-            val matcher = WakeWordMatcher(wakeWord)
+            val matcher = WakeWordMatcher(wakeWord = wakeWord)
             var awaitingCommand = false
             emitAll(
-                recognizer.listen(languageTag) { event ->
+                flow = recognizer.listen(languageTag = languageTag) { event ->
                     when (event) {
                         is SpeechEvent.Partial -> {
-                            val startsWait = !awaitingCommand && matcher.find(event.text) == WakeWordMatch()
+                            val startsWait = !awaitingCommand && matcher.find(text = event.text) == WakeWordMatch()
                             if (startsWait) {
                                 awaitingCommand = true
                             }
                             startsWait
                         }
-                        is SpeechEvent.Final -> matcher.find(event.text) != null
+                        is SpeechEvent.Final -> matcher.find(text = event.text) != null
                         else -> true
                     }
                 },
@@ -42,5 +42,5 @@ public class FakeWakeWordRecognizer(
     }
 
     /** Entrega un evento de prueba a la escucha activa, con su audio si lo incluye. */
-    public fun emit(event: SpeechEvent): Unit = recognizer.emit(event)
+    public fun emit(event: SpeechEvent): Unit = recognizer.emit(event = event)
 }

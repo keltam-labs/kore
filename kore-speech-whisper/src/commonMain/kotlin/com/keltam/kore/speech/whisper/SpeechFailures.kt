@@ -18,11 +18,11 @@ internal object WhisperSpeechErrors {
             currentCoroutineContext().ensureActive()
         }
         val failure = if (preparing) {
-            fromModel(if (error is CancellationException) cancelledModelPreparation(error) else error)
+            fromModel(error = if (error is CancellationException) cancelledModelPreparation(cause = error) else error)
         } else {
-            fromAudio(error)
+            fromAudio(error = error)
         }
-        return SpeechEvent.Failure(failure)
+        return SpeechEvent.Failure(error = failure)
     }
 
     /** Al preparar el modelo: cargar la libreria nativa, descargar el modelo o cargarlo en whisper.cpp. */
@@ -32,8 +32,8 @@ internal object WhisperSpeechErrors {
         // La descarga se corto, respondio con error, el archivo no es el modelo o whisper.cpp no pudo cargarlo.
         is ModelDownloadException -> SpeechError.ModelDownloadFailed
         // Llamatik no trae su libreria nativa para este sistema o procesador, o no carga.
-        is WhisperUnsupportedException -> SpeechError.Unavailable(SpeechUnavailableReason.PlatformNotSupported)
-        else -> SpeechError.Failed(error)
+        is WhisperUnsupportedException -> SpeechError.Unavailable(reason = SpeechUnavailableReason.PlatformNotSupported)
+        else -> SpeechError.Failed(cause = error)
     }
 
     /** Al abrir o leer el microfono, o al transcribir (un fallo de whisper.cpp, [WhisperException], es `Failed`). */
@@ -41,9 +41,9 @@ internal object WhisperSpeechErrors {
         is MicrophoneDeniedException -> SpeechError.PermissionDenied
         is MicrophoneSilentException -> SpeechError.NoAudio
         is MicrophoneBusyException -> SpeechError.Busy
-        is NoMicrophoneException -> SpeechError.Unavailable(SpeechUnavailableReason.NoMicrophone)
-        is WhisperUnsupportedException -> SpeechError.Unavailable(SpeechUnavailableReason.PlatformNotSupported)
-        else -> SpeechError.Failed(error)
+        is NoMicrophoneException -> SpeechError.Unavailable(reason = SpeechUnavailableReason.NoMicrophone)
+        is WhisperUnsupportedException -> SpeechError.Unavailable(reason = SpeechUnavailableReason.PlatformNotSupported)
+        else -> SpeechError.Failed(cause = error)
     }
 }
 
@@ -77,13 +77,18 @@ internal open class ModelDownloadException(
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
-internal fun cancelledModelPreparation(cause: CancellationException): ModelDownloadException =
-    ModelDownloadException("Se canceló la preparación del modelo de Whisper", cause)
+internal fun cancelledModelPreparation(cause: CancellationException): ModelDownloadException = ModelDownloadException(
+    message = "Se canceló la preparación del modelo de Whisper",
+    cause = cause,
+)
 
 /** No se pudo llegar al servidor del modelo. Se traduce a [SpeechError.NoNetwork]. */
 internal class ModelNetworkException(
     cause: Throwable? = null,
-) : ModelDownloadException("Sin conexion para descargar el modelo de voz", cause)
+) : ModelDownloadException(
+    message = "Sin conexion para descargar el modelo de voz",
+    cause = cause,
+)
 
 /** Este sistema no puede correr Whisper, o su libreria nativa no carga. Se traduce a `PlatformNotSupported`. */
 internal class WhisperUnsupportedException(
@@ -98,7 +103,7 @@ internal open class WhisperException(
 /** La inferencia falló para este tramo y se puede intentar con el siguiente. */
 internal class WhisperClipInferenceException(
     message: String,
-) : WhisperException(message)
+) : WhisperException(message = message)
 
 /** La captura agotó el espacio para los tramos de la orden pendientes de transcripción. */
 internal class CommandAudioOverflowException : Exception("Demasiado audio de la orden pendiente de transcripción")

@@ -12,7 +12,7 @@ internal object DataSourceResolver {
     fun annotationsOf(declaration: KSClassDeclaration): List<KSAnnotation> = declaration.annotations
         .filter { annotation ->
             annotation.annotationType.resolve().declaration.expandedDeclaration().findAnnotation(
-                KoreNames.DATA_SOURCE,
+                fqn = KoreNames.DATA_SOURCE,
             ) !=
                 null
         }.toList()
@@ -22,10 +22,13 @@ internal object DataSourceResolver {
         logger: TrackingLogger,
     ) {
         if (declaration.classKind == ClassKind.ANNOTATION_CLASS &&
-            declaration.findAnnotation(KoreNames.DATA_SOURCE) != null &&
-            !LayerNames.isDataSourceAnnotation(declaration.simpleName.asString())
+            declaration.findAnnotation(fqn = KoreNames.DATA_SOURCE) != null &&
+            !LayerNames.isDataSourceAnnotation(name = declaration.simpleName.asString())
         ) {
-            logger.error("La anotación @DataSource ${declaration.displayName()} debe terminar en DS", declaration)
+            logger.error(
+                message = "La anotación @DataSource ${declaration.displayName()} debe terminar en DS",
+                symbol = declaration,
+            )
         }
     }
 
@@ -37,7 +40,10 @@ internal object DataSourceResolver {
         val names = annotations.joinToString {
             "@${it.annotationType.resolve().declaration.expandedDeclaration().simpleName.asString()}"
         }
-        logger.error("${declaration.displayName()} lleva más de una anotación de fuente de datos: $names", declaration)
+        logger.error(
+            message = "${declaration.displayName()} lleva más de una anotación de fuente de datos: $names",
+            symbol = declaration,
+        )
     }
 
     fun resolve(
@@ -54,21 +60,38 @@ internal object DataSourceResolver {
                 .asString()
         }
         val name = declaration.displayName()
-        val remote = declaration.findAnnotation(KoreNames.REMOTE_DS)
+        val remote = declaration.findAnnotation(fqn = KoreNames.REMOTE_DS)
         if (remote?.arguments?.any { it.name?.asString() == "client" && !it.isDefault() } == true) {
-            logger.error("@RemoteDS $name solo admite client en una interfaz", declaration)
+            logger.error(
+                message = "@RemoteDS $name solo admite client en una interfaz",
+                symbol = declaration,
+            )
             return null
         }
-        val params = declaration.constructorParams("@${names.first()}", logger)
+        val params = declaration.constructorParams(
+            annotation = "@${names.first()}",
+            logger = logger,
+        )
         if (names.size > 1) {
-            reportMultiple(declaration, annotations, logger)
+            reportMultiple(
+                declaration = declaration,
+                annotations = annotations,
+                logger = logger,
+            )
             return null
         }
         val suffix = names.single()
-        if (!LayerNames.matchesDataSource(declaration.simpleName.asString(), suffix)) {
-            logger.error("La fuente de datos $name debe terminar en $suffix", declaration)
+        if (!LayerNames.matchesDataSource(
+                name = declaration.simpleName.asString(),
+                annotation = suffix,
+            )
+        ) {
+            logger.error(
+                message = "La fuente de datos $name debe terminar en $suffix",
+                symbol = declaration,
+            )
             return null
         }
-        return params?.let { declaration.factoryDefinition(it) }
+        return params?.let { declaration.factoryDefinition(params = it) }
     }
 }

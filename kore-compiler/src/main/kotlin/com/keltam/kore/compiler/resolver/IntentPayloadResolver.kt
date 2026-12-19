@@ -22,12 +22,12 @@ import java.net.URI
 
 private const val SERIALIZATION = "kotlinx.serialization."
 
-private fun KSAnnotated.serialAnnotation(name: String) = findAnnotation(SERIALIZATION + name)
+private fun KSAnnotated.serialAnnotation(name: String) = findAnnotation(fqn = SERIALIZATION + name)
 
-internal fun KSAnnotated.serialName() = serialAnnotation("SerialName")?.argument("value") as? String
+internal fun KSAnnotated.serialName() = serialAnnotation(name = "SerialName")?.argument(name = "value") as? String
 
 private fun KSAnnotated.hasCustomSerializer(): Boolean {
-    val serializer = findAnnotation(KoreNames.SERIALIZABLE)?.argument("with") as? KSType ?: return false
+    val serializer = findAnnotation(fqn = KoreNames.SERIALIZABLE)?.argument(name = "with") as? KSType ?: return false
     return serializer.declaration.displayName() != SERIALIZATION + "KSerializer"
 }
 
@@ -51,80 +51,163 @@ internal data class PayloadValue(
     val rules: List<IntentRule> = emptyList(),
 ) {
     fun needsValidation(objects: Set<String>): Boolean = rules.isNotEmpty() || ref in objects ||
-        variants?.values?.any { it.needsValidation(objects) } == true ||
-        items?.needsValidation(objects) == true || mapValue?.needsValidation(objects) == true
+        variants?.values?.any { it.needsValidation(objects = objects) } == true ||
+        items?.needsValidation(objects = objects) == true || mapValue?.needsValidation(objects = objects) == true
 
-    fun needsLength(): Boolean =
-        rules.any { it.keyword.endsWith("Length") } || items?.needsLength() == true || mapValue?.needsLength() == true
+    fun needsLength(): Boolean = rules.any { it.keyword.endsWith(suffix = "Length") } || items?.needsLength() == true ||
+        mapValue?.needsLength() == true
 
     fun schema(description: String = ""): JsonObject = buildJsonObject {
         type?.let {
             if (nullable) {
-                putJsonArray("type") {
-                    add(it)
-                    add("null")
+                putJsonArray(key = "type") {
+                    add(value = it)
+                    add(value = "null")
                 }
             } else {
-                put("type", it)
+                put(
+                    key = "type",
+                    value = it,
+                )
             }
         }
         enumValues?.let { entries ->
-            putJsonArray("enum") {
-                entries.forEach { add(it) }
+            putJsonArray(key = "enum") {
+                entries.forEach { add(value = it) }
                 if (nullable) {
-                    add(JsonNull)
+                    add(element = JsonNull)
                 }
             }
         }
-        items?.let { put("items", it.schema()) }
-        mapValue?.let { put("additionalProperties", it.schema()) }
+        items?.let {
+            put(
+                key = "items",
+                element = it.schema(),
+            )
+        }
+        mapValue?.let {
+            put(
+                key = "additionalProperties",
+                element = it.schema(),
+            )
+        }
         ref?.let {
-            val path = "/\$defs/" + it.replace("~", "~0").replace("/", "~1")
+            val path = "/\$defs/" + it
+                .replace(
+                    oldValue = "~",
+                    newValue = "~0",
+                ).replace(
+                    oldValue = "/",
+                    newValue = "~1",
+                )
             val pointer = URI(null, null, "", path).toASCIIString()
             if (nullable) {
-                putJsonArray("anyOf") {
-                    add(buildJsonObject { put("\$ref", pointer) })
-                    add(buildJsonObject { put("type", "null") })
+                putJsonArray(key = "anyOf") {
+                    add(
+                        element = buildJsonObject {
+                            put(
+                                key = "\$ref",
+                                value = pointer,
+                            )
+                        },
+                    )
+                    add(
+                        element = buildJsonObject {
+                            put(
+                                key = "type",
+                                value = "null",
+                            )
+                        },
+                    )
                 }
             } else {
-                put("\$ref", pointer)
+                put(
+                    key = "\$ref",
+                    value = pointer,
+                )
             }
         }
         variants?.let { branches ->
             if (branches.isEmpty() && !nullable) {
-                put("not", buildJsonObject {})
+                put(
+                    key = "not",
+                    element = buildJsonObject {},
+                )
             } else {
-                putJsonArray("oneOf") {
+                putJsonArray(key = "oneOf") {
                     branches.forEach { (serialName, variant) ->
                         add(
-                            buildJsonObject {
-                                put("type", "array")
-                                put("minItems", 2)
-                                put("maxItems", 2)
-                                putJsonArray("prefixItems") {
-                                    add(buildJsonObject { put("const", serialName) })
-                                    add(variant.schema())
+                            element = buildJsonObject {
+                                put(
+                                    key = "type",
+                                    value = "array",
+                                )
+                                put(
+                                    key = "minItems",
+                                    value = 2,
+                                )
+                                put(
+                                    key = "maxItems",
+                                    value = 2,
+                                )
+                                putJsonArray(key = "prefixItems") {
+                                    add(
+                                        element = buildJsonObject {
+                                            put(
+                                                key = "const",
+                                                value = serialName,
+                                            )
+                                        },
+                                    )
+                                    add(element = variant.schema())
                                 }
                             },
                         )
                     }
                     if (nullable) {
-                        add(buildJsonObject { put("type", "null") })
+                        add(
+                            element = buildJsonObject {
+                                put(
+                                    key = "type",
+                                    value = "null",
+                                )
+                            },
+                        )
                     }
                 }
             }
         }
         val detail = listOfNotNull(description.takeIf { it.isNotEmpty() }, unknownType?.let { "Tipo Kotlin: $it." })
         if (detail.isNotEmpty()) {
-            put("description", detail.joinToString(" "))
+            put(
+                key = "description",
+                value = detail.joinToString(separator = " "),
+            )
         }
         val patterns = rules.filter { it.runtimePattern != null }
-        rules.filter { it.runtimePattern == null }.forEach { put(it.keyword, it.value) }
+        rules.filter { it.runtimePattern == null }.forEach {
+            put(
+                key = it.keyword,
+                element = it.value,
+            )
+        }
         when (patterns.size) {
             0 -> Unit
-            1 -> put("pattern", patterns.single().value)
-            else -> putJsonArray("allOf") {
-                patterns.forEach { add(buildJsonObject { put("pattern", it.value) }) }
+            1 -> put(
+                key = "pattern",
+                element = patterns.single().value,
+            )
+            else -> putJsonArray(key = "allOf") {
+                patterns.forEach {
+                    add(
+                        element = buildJsonObject {
+                            put(
+                                key = "pattern",
+                                element = it.value,
+                            )
+                        },
+                    )
+                }
             }
         }
     }
@@ -135,13 +218,31 @@ internal data class PayloadObject(
     val fields: List<PayloadField>,
 ) {
     fun schema(): JsonObject = buildJsonObject {
-        put("type", "object")
+        put(
+            key = "type",
+            value = "object",
+        )
         if (description.isNotEmpty()) {
-            put("description", description)
+            put(
+                key = "description",
+                value = description,
+            )
         }
-        putJsonObject("properties") { fields.forEach { put(it.name, it.value.schema(it.description)) } }
-        putJsonArray("required") { fields.filter { it.required }.forEach { add(it.name) } }
-        put("additionalProperties", false)
+        putJsonObject(
+            key = "properties",
+        ) {
+            fields.forEach {
+                put(
+                    key = it.name,
+                    element = it.value.schema(description = it.description),
+                )
+            }
+        }
+        putJsonArray(key = "required") { fields.filter { it.required }.forEach { add(value = it.name) } }
+        put(
+            key = "additionalProperties",
+            value = false,
+        )
     }
 }
 
@@ -152,11 +253,24 @@ internal data class IntentPayload(
     val files: Set<KSFile>,
 ) {
     fun schema(): JsonObject = buildJsonObject {
-        put("\$schema", "https://json-schema.org/draft/2020-12/schema")
-        root.schema().forEach { (key, value) -> put(key, value) }
+        put(
+            key = "\$schema",
+            value = "https://json-schema.org/draft/2020-12/schema",
+        )
+        root.schema().forEach { (key, value) ->
+            put(
+                key = key,
+                element = value,
+            )
+        }
         if (definitions.isNotEmpty()) {
-            putJsonObject("\$defs") {
-                definitions.forEach { (name, shape) -> put(name, shape.schema()) }
+            putJsonObject(key = "\$defs") {
+                definitions.forEach { (name, shape) ->
+                    put(
+                        key = name,
+                        element = shape.schema(),
+                    )
+                }
             }
         }
     }
@@ -165,9 +279,9 @@ internal data class IntentPayload(
         val validated = mutableSetOf<String>()
         do {
             val changed = validated.addAll(
-                definitions
+                elements = definitions
                     .filterValues { shape ->
-                        shape.fields.any { it.value.needsValidation(validated) }
+                        shape.fields.any { it.value.needsValidation(objects = validated) }
                     }.keys,
             )
         } while (changed)
@@ -184,16 +298,24 @@ internal class IntentPayloadResolver(
     private val files = mutableSetOf<KSFile>()
 
     fun resolve(declaration: KSClassDeclaration): IntentPayload {
-        val root = shape(declaration, declaration.asStarProjectedType())
-        return IntentPayload(declaration.serialName() ?: declaration.displayName(), root, definitions, files)
+        val root = shape(
+            declaration = declaration,
+            owner = declaration.asStarProjectedType(),
+        )
+        return IntentPayload(
+            serialName = declaration.serialName() ?: declaration.displayName(),
+            root = root,
+            definitions = definitions,
+            files = files,
+        )
     }
 
     private fun shape(
         declaration: KSClassDeclaration,
         owner: KSType,
     ): PayloadObject {
-        declaration.containingFile?.let(files::add)
-        val serializable = declaration.findAnnotation(KoreNames.SERIALIZABLE) != null
+        declaration.containingFile?.let(block = files::add)
+        val serializable = declaration.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null
         val parameters = declaration.primaryConstructor?.parameters.orEmpty()
         val properties = declaration.getDeclaredProperties().associateBy { it.simpleName.asString() }
         val constructor = parameters.filter { it.isVal || it.isVar }.associateBy { it.name?.asString().orEmpty() }
@@ -202,28 +324,45 @@ internal class IntentPayloadResolver(
                 .mapNotNull {
                     it.resolve().declaration.expandedDeclaration() as? KSClassDeclaration
                 }.firstOrNull { parent ->
-                    parent.classKind == ClassKind.CLASS && parent.findAnnotation(KoreNames.SERIALIZABLE) != null
-                }?.let { parent -> shape(parent, owner).fields }
-                .orEmpty()
+                    parent.classKind == ClassKind.CLASS && parent.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null
+                }?.let { parent ->
+                    shape(
+                        declaration = parent,
+                        owner = owner,
+                    ).fields
+                }.orEmpty()
             val names = constructor.keys.toList() + (properties.keys - constructor.keys).sorted()
             inherited + names.mapNotNull { name ->
                 val property = properties[name] ?: return@mapNotNull null
                 if (!property.hasBackingField || property.isDelegated() ||
-                    property.serialAnnotation("Transient") != null
+                    property.serialAnnotation(name = "Transient") != null
                 ) {
                     return@mapNotNull null
                 }
-                val required = property.serialAnnotation("Required") != null ||
+                val required = property.serialAnnotation(name = "Required") != null ||
                     (constructor[name]?.let { !it.hasDefault } ?: (Modifier.LATEINIT in property.modifiers))
-                field(property.serialName() ?: name, property.asMemberOf(owner), required, property)
+                field(
+                    name = property.serialName() ?: name,
+                    type = property.asMemberOf(containing = owner),
+                    required = required,
+                    property = property,
+                )
             }
         } else {
             parameters.map {
                 val name = it.name?.asString().orEmpty()
-                field(name, it.type.resolve(), !it.hasDefault, properties[name])
+                field(
+                    name = name,
+                    type = it.type.resolve(),
+                    required = !it.hasDefault,
+                    property = properties[name],
+                )
             }
         }
-        return PayloadObject(declaration.description(), fields)
+        return PayloadObject(
+            description = declaration.description(),
+            fields = fields,
+        )
     }
 
     private fun field(
@@ -232,55 +371,67 @@ internal class IntentPayloadResolver(
         required: Boolean,
         property: KSPropertyDeclaration?,
     ): PayloadField = PayloadField(
-        name,
-        type,
-        required,
-        property?.description().orEmpty(),
-        value(type).copy(rules = property?.let(constraints::rules).orEmpty()),
+        name = name,
+        kotlinType = type,
+        required = required,
+        description = property?.description().orEmpty(),
+        value = value(type = type).copy(rules = property?.let(block = constraints::rules).orEmpty()),
     )
 
     private fun value(type: KSType): PayloadValue {
         if (type.isError) {
-            return PayloadValue(unknownType = typeName(type))
+            return PayloadValue(unknownType = typeName(type = type))
         }
         val alias = type.declaration as? KSTypeAlias
         if (alias != null && alias.typeParameters.isEmpty()) {
             val expanded = alias.type.resolve()
-            return value(if (type.isMarkedNullable) expanded.makeNullable() else expanded)
+            return value(type = if (type.isMarkedNullable) expanded.makeNullable() else expanded)
         }
 
         val declaration = type.declaration.expandedDeclaration()
-        declaration.containingFile?.let(files::add)
+        declaration.containingFile?.let(block = files::add)
         val name = declaration.displayName()
         val nullable = type.isMarkedNullable
 
         fun argument(index: Int) = type.arguments
-            .getOrNull(index)
+            .getOrNull(index = index)
             ?.type
             ?.resolve()
         return when {
-            name in integerTypes || name in unsignedTypes -> PayloadValue("integer", nullable)
-            name in decimalTypes -> PayloadValue("number", nullable)
-            name == "kotlin.String" -> PayloadValue("string", nullable)
-            name == "kotlin.Boolean" -> PayloadValue("boolean", nullable)
+            name in integerTypes || name in unsignedTypes -> PayloadValue(
+                type = "integer",
+                nullable = nullable,
+            )
+            name in decimalTypes -> PayloadValue(
+                type = "number",
+                nullable = nullable,
+            )
+            name == "kotlin.String" -> PayloadValue(
+                type = "string",
+                nullable = nullable,
+            )
+            name == "kotlin.Boolean" -> PayloadValue(
+                type = "boolean",
+                nullable = nullable,
+            )
             name in arrayTypes -> PayloadValue(
-                "array",
-                nullable,
-                items = argument(0)?.let(::value) ?: PayloadValue(),
+                type = "array",
+                nullable = nullable,
+                items = argument(index = 0)?.let(block = ::value) ?: PayloadValue(),
             )
             name in mapTypes &&
-                argument(0)?.let {
+                argument(index = 0)?.let {
                     !it.isMarkedNullable &&
                         it.declaration.expandedDeclaration().displayName() == "kotlin.String"
                 } ==
                 true ->
                 PayloadValue(
-                    "object",
-                    nullable,
-                    mapValue = argument(1)?.let(::value) ?: PayloadValue(),
+                    type = "object",
+                    nullable = nullable,
+                    mapValue = argument(index = 1)?.let(block = ::value) ?: PayloadValue(),
                 )
             declaration is KSClassDeclaration && declaration.hasCustomSerializer() -> PayloadValue(
-                unknownType = typeName(type),
+                unknownType = typeName(type = type),
             )
             declaration is KSClassDeclaration && declaration.classKind == ClassKind.ENUM_CLASS -> {
                 val entries = declaration.declarations
@@ -289,19 +440,23 @@ internal class IntentPayloadResolver(
                     .map { it.serialName() ?: it.simpleName.asString() }
                     .toList()
                 if (entries.isEmpty()) {
-                    PayloadValue("string", nullable)
+                    PayloadValue(
+                        type = "string",
+                        nullable = nullable,
+                    )
                 } else {
                     PayloadValue(
-                        "string",
-                        nullable,
+                        type = "string",
+                        nullable = nullable,
                         enumValues = entries,
                     )
                 }
             }
             declaration is KSClassDeclaration && Modifier.SEALED in declaration.modifiers &&
-                declaration.findAnnotation(KoreNames.SERIALIZABLE) != null -> {
-                val variants = sealedVariants(declaration).sortedBy { it.displayName() }.associate { variant ->
-                    (variant.serialName() ?: variant.displayName()) to value(variant.asStarProjectedType())
+                declaration.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null -> {
+                val variants = sealedVariants(declaration = declaration).sortedBy { it.displayName() }.associate {
+                    variant ->
+                    (variant.serialName() ?: variant.displayName()) to value(type = variant.asStarProjectedType())
                 }
                 PayloadValue(
                     nullable = nullable,
@@ -310,24 +465,27 @@ internal class IntentPayloadResolver(
             }
             declaration is KSClassDeclaration && Modifier.SEALED !in declaration.modifiers &&
                 (declaration.classKind == ClassKind.INTERFACE || Modifier.ABSTRACT in declaration.modifiers) -> {
-                constraints.warnOpenPolymorphism(declaration)
-                PayloadValue(unknownType = typeName(type))
+                constraints.warnOpenPolymorphism(declaration = declaration)
+                PayloadValue(unknownType = typeName(type = type))
             }
             declaration is KSClassDeclaration &&
                 (declaration.isConcreteClass() || declaration.classKind == ClassKind.OBJECT) &&
                 Modifier.VALUE !in declaration.modifiers &&
-                declaration.findAnnotation(KoreNames.SERIALIZABLE) != null -> {
-                val key = typeName(type.makeNotNullable())
+                declaration.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null -> {
+                val key = typeName(type = type.makeNotNullable())
                 when {
                     active[declaration] == key || key in definitions -> PayloadValue(
                         nullable = nullable,
                         ref = key,
                     )
-                    declaration in active -> PayloadValue(unknownType = typeName(type))
+                    declaration in active -> PayloadValue(unknownType = typeName(type = type))
                     else -> {
                         active[declaration] = key
-                        definitions[key] = shape(declaration, type.makeNotNullable())
-                        active.remove(declaration)
+                        definitions[key] = shape(
+                            declaration = declaration,
+                            owner = type.makeNotNullable(),
+                        )
+                        active.remove(key = declaration)
                         PayloadValue(
                             nullable = nullable,
                             ref = key,
@@ -335,20 +493,20 @@ internal class IntentPayloadResolver(
                     }
                 }
             }
-            else -> PayloadValue(unknownType = typeName(type))
+            else -> PayloadValue(unknownType = typeName(type = type))
         }
     }
 
     private fun sealedVariants(declaration: KSClassDeclaration): Sequence<KSClassDeclaration> {
-        declaration.containingFile?.let(files::add)
+        declaration.containingFile?.let(block = files::add)
         return declaration.getSealedSubclasses().flatMap { child ->
             when {
-                Modifier.SEALED in child.modifiers -> sealedVariants(child)
+                Modifier.SEALED in child.modifiers -> sealedVariants(declaration = child)
                 Modifier.ABSTRACT in child.modifiers || child.classKind == ClassKind.INTERFACE -> {
-                    constraints.warnOpenPolymorphism(child)
+                    constraints.warnOpenPolymorphism(declaration = child)
                     emptySequence()
                 }
-                else -> sequenceOf(child)
+                else -> sequenceOf(element = child)
             }
         }
     }

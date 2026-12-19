@@ -16,33 +16,52 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
     fun givenUnReconocedorQueRepiteAudioAlReabrir_whenSigueHablando_thenReabreYConcatenaSinPerderNiRepetir() = runTest {
         // Arrange
         val recognizer = FakeSpeechRecognizer(replaysOverlap = true)
-        val controller = controller(recognizer)
+        val controller = controller(recognizer = recognizer)
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
         runCurrent()
 
         // Act: el reconocedor cierra tras una pausa corta, sin que nadie se lo pida
-        recognizer.emit(SpeechEvent.Final(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
         val afterCut = controller.state
-        advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "un contacto para mi empresa"))
+        advanceTimeBy(delayTimeMillis = VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "un contacto para mi empresa"))
         runCurrent()
         val heard = controller.state.heard
-        advanceTimeBy(2_001)
-        recognizer.emit(SpeechEvent.Final(text = "un contacto para mi empresa"))
+        advanceTimeBy(delayTimeMillis = 2_001)
+        recognizer.emit(event = SpeechEvent.Final(text = "un contacto para mi empresa"))
         runCurrent()
 
         // Assert
-        assertEquals(VoiceModePhase.Listening, afterCut.phase)
-        assertEquals("Crea un contacto", afterCut.heard, "lo oído sigue a la vista")
-        assertEquals(2, recognizer.listenCount)
-        assertEquals("Crea un contacto para mi empresa", heard)
-        assertEquals("Crea un contacto para mi empresa", updates.mapNotNull { it.utterance }.single())
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+        assertEquals(
+            expected = VoiceModePhase.Listening,
+            actual = afterCut.phase,
+        )
+        assertEquals(
+            expected = "Crea un contacto",
+            actual = afterCut.heard,
+            message = "lo oído sigue a la vista",
+        )
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
+        assertEquals(
+            expected = "Crea un contacto para mi empresa",
+            actual = heard,
+        )
+        assertEquals(
+            expected = "Crea un contacto para mi empresa",
+            actual = updates.mapNotNull { it.utterance }.single(),
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
     }
 
     @Test
@@ -51,21 +70,31 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un contacto"))
-        recognizer.emit(SpeechEvent.Final(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
-        advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
-        recognizer.emit(SpeechEvent.Listening)
+        advanceTimeBy(delayTimeMillis = VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
+        recognizer.emit(event = SpeechEvent.Listening)
         runCurrent()
 
         // Act
-        advanceTimeBy(5_000)
+        advanceTimeBy(delayTimeMillis = 5_000)
 
         // Assert
-        assertEquals("Crea un contacto", updates.mapNotNull { it.utterance }.single())
-        assertEquals(0, recognizer.stopCount, "no hay nada que transcribir en la sesión reabierta")
-        assertEquals(2, recognizer.listenCount)
+        assertEquals(
+            expected = "Crea un contacto",
+            actual = updates.mapNotNull { it.utterance }.single(),
+        )
+        assertEquals(
+            expected = 0,
+            actual = recognizer.stopCount,
+            message = "no hay nada que transcribir en la sesión reabierta",
+        )
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
     }
 
     @Test
@@ -74,19 +103,25 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Hola"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hola"))
         runCurrent()
 
         // Act
         recognizer.end()
         runCurrent()
-        advanceTimeBy(2_500)
+        advanceTimeBy(delayTimeMillis = 2_500)
 
         // Assert
-        assertTrue(updates.none { it.utterance != null })
-        assertEquals("", controller.state.heard)
-        assertEquals(2, recognizer.listenCount)
+        assertTrue(actual = updates.none { it.utterance != null })
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+        )
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
     }
 
     @Test
@@ -95,27 +130,33 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        repeat(10) { recognizer.emit(SpeechEvent.Level(value = 0.02f)) }
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un contacto"))
-        recognizer.emit(SpeechEvent.Final(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        repeat(times = 10) { recognizer.emit(event = SpeechEvent.Level(value = 0.02f)) }
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
-        advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
-        recognizer.emit(SpeechEvent.Listening)
+        advanceTimeBy(delayTimeMillis = VoiceModeController.ReopenDelay.inWholeMilliseconds + 1)
+        recognizer.emit(event = SpeechEvent.Listening)
 
         // Act: quien ya hablaba al reabrir no se toma como el ruido de la sala
-        repeat(3) {
-            recognizer.emit(SpeechEvent.Level(value = 0.4f))
+        repeat(times = 3) {
+            recognizer.emit(event = SpeechEvent.Level(value = 0.4f))
             runCurrent()
-            advanceTimeBy(100)
+            advanceTimeBy(delayTimeMillis = 100)
         }
-        advanceTimeBy(2_100)
-        recognizer.emit(SpeechEvent.Final(text = "para mi empresa"))
+        advanceTimeBy(delayTimeMillis = 2_100)
+        recognizer.emit(event = SpeechEvent.Final(text = "para mi empresa"))
         runCurrent()
 
         // Assert
-        assertEquals(1, recognizer.stopCount)
-        assertEquals("Crea un contacto para mi empresa", updates.mapNotNull { it.utterance }.single())
+        assertEquals(
+            expected = 1,
+            actual = recognizer.stopCount,
+        )
+        assertEquals(
+            expected = "Crea un contacto para mi empresa",
+            actual = updates.mapNotNull { it.utterance }.single(),
+        )
     }
 
     @Test
@@ -124,20 +165,26 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         for (failure in listOf(
             SpeechError.PermissionDenied,
             SpeechError.ServiceNotAllowed,
-            SpeechError.Unavailable(SpeechUnavailableReason.NoMicrophone),
+            SpeechError.Unavailable(reason = SpeechUnavailableReason.NoMicrophone),
             SpeechError.NoNetwork,
         )) {
             controller.start(languageTag = "es")
             runCurrent()
-            recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
-            recognizer.emit(SpeechEvent.SpeechEnded)
+            recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+            recognizer.emit(event = SpeechEvent.SpeechEnded)
             runCurrent()
-            recognizer.emit(SpeechEvent.Failure(failure))
+            recognizer.emit(event = SpeechEvent.Failure(error = failure))
             runCurrent()
 
-            assertEquals(VoiceModeEnd.Failed(failure), updates.last().ended)
-            assertEquals(VoiceModeState(), controller.state)
-            assertTrue(updates.none { it.utterance != null })
+            assertEquals(
+                expected = VoiceModeEnd.Failed(error = failure),
+                actual = updates.last().ended,
+            )
+            assertEquals(
+                expected = VoiceModeState(),
+                actual = controller.state,
+            )
+            assertTrue(actual = updates.none { it.utterance != null })
         }
     }
 
@@ -146,18 +193,33 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
-        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Failure(error = SpeechError.NoSpeech))
         runCurrent()
 
-        assertTrue(updates.none { it.utterance != null })
-        assertEquals("", controller.state.heard)
-        assertEquals(SpeechError.NoSpeech, updates.last().retryError)
-        assertEquals(VoiceModePhase.Listening, controller.state.phase)
-        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
-        assertEquals(1, recognizer.listenCount)
+        assertTrue(actual = updates.none { it.utterance != null })
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+        )
+        assertEquals(
+            expected = SpeechError.NoSpeech,
+            actual = updates.last().retryError,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Listening,
+            actual = controller.state.phase,
+        )
+        advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        assertEquals(
+            expected = 1,
+            actual = recognizer.listenCount,
+        )
         runCurrent()
-        assertEquals(2, recognizer.listenCount)
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
     }
 
     @Test
@@ -165,26 +227,44 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Final("Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
-        advanceTimeBy(VoiceModeController.ReopenDelay.inWholeMilliseconds)
-        runCurrent()
-
-        assertEquals(2, recognizer.listenCount)
-        assertEquals("Crea un contacto", controller.state.heard)
-        recognizer.emit(SpeechEvent.Transcribing)
-        runCurrent()
-        assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
-
-        advanceTimeBy(5_000)
+        advanceTimeBy(delayTimeMillis = VoiceModeController.ReopenDelay.inWholeMilliseconds)
         runCurrent()
 
-        assertTrue(updates.none { it.utterance != null })
-        assertEquals("", controller.state.heard)
-        assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
-        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
+        assertEquals(
+            expected = "Crea un contacto",
+            actual = controller.state.heard,
+        )
+        recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
-        assertEquals(3, recognizer.listenCount)
+        assertEquals(
+            expected = VoiceModePhase.Transcribing,
+            actual = controller.state.phase,
+        )
+
+        advanceTimeBy(delayTimeMillis = 5_000)
+        runCurrent()
+
+        assertTrue(actual = updates.none { it.utterance != null })
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+        )
+        assertEquals(
+            expected = SpeechError.FinalTimeout,
+            actual = updates.last().retryError,
+        )
+        advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+        assertEquals(
+            expected = 3,
+            actual = recognizer.listenCount,
+        )
     }
 
     @Test
@@ -199,24 +279,39 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Final("Hola Mundo"))
-        advanceTimeBy(101)
-        assertEquals(2, recognizer.listenCount)
+        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo"))
+        advanceTimeBy(delayTimeMillis = 101)
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
 
         if (!deliversPrefix) {
-            recognizer.emit(SpeechEvent.Listening)
-            recognizer.emit(SpeechEvent.SpeechEnded)
-            recognizer.emit(SpeechEvent.Transcribing)
+            recognizer.emit(event = SpeechEvent.Listening)
+            recognizer.emit(event = SpeechEvent.SpeechEnded)
+            recognizer.emit(event = SpeechEvent.Transcribing)
         }
-        recognizer.emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+        recognizer.emit(event = SpeechEvent.Failure(error = SpeechError.PermissionDenied))
         runCurrent()
 
-        assertEquals(if (deliversPrefix) listOf("Hola mundo") else emptyList(), updates.mapNotNull { it.utterance })
+        assertEquals(
+            expected = if (deliversPrefix) listOf(element = "Hola mundo") else emptyList(),
+            actual = updates.mapNotNull { it.utterance },
+        )
         if (deliversPrefix) {
-            assertEquals("Hola mundo", updates[updates.lastIndex - 1].utterance)
+            assertEquals(
+                expected = "Hola mundo",
+                actual = updates[updates.lastIndex - 1].utterance,
+            )
         }
-        assertEquals(VoiceModeEnd.Failed(SpeechError.PermissionDenied), updates.last().ended)
-        assertEquals(VoiceModePhase.Off, controller.state.phase)
+        assertEquals(
+            expected = VoiceModeEnd.Failed(error = SpeechError.PermissionDenied),
+            actual = updates.last().ended,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Off,
+            actual = controller.state.phase,
+        )
     }
 
     @Test
@@ -224,16 +319,25 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Final("Hola Mundo"))
-        advanceTimeBy(101)
-        assertEquals(2, recognizer.listenCount)
+        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo"))
+        advanceTimeBy(delayTimeMillis = 101)
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
 
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.SpeechEnded)
-        recognizer.emit(SpeechEvent.Failure(SpeechError.NoSpeech))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.SpeechEnded)
+        recognizer.emit(event = SpeechEvent.Failure(error = SpeechError.NoSpeech))
         runCurrent()
 
-        assertEquals(listOf("Hola mundo"), updates.mapNotNull { it.utterance })
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+        assertEquals(
+            expected = listOf(element = "Hola mundo"),
+            actual = updates.mapNotNull { it.utterance },
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
     }
 }

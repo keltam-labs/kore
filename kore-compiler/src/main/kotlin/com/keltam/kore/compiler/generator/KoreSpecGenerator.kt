@@ -34,84 +34,128 @@ internal object KoreSpecGenerator {
     ): FileSpec {
         val dependencies = included.filter { it.hasSpec }
         val type = TypeSpec
-            .objectBuilder(hint.specType)
+            .objectBuilder(className = hint.specType)
             .addProperty(
-                PropertySpec
-                    .builder("localJson", STRING)
-                    .addModifiers(KModifier.PRIVATE)
+                propertySpec = PropertySpec
+                    .builder(
+                        name = "localJson",
+                        type = STRING,
+                    ).addModifiers(KModifier.PRIVATE)
                     .delegate(
-                        CodeBlock
+                        codeBlock = CodeBlock
                             .builder()
-                            .beginControlFlow("lazy")
+                            .beginControlFlow(controlFlow = "lazy")
                             .apply {
-                                val raw = jsonLiteral(local.toString())
+                                val raw = jsonLiteral(json = local.toString())
                                 if (graphs.isEmpty()) {
-                                    addStatement("%L", raw)
+                                    addStatement(
+                                        format = "%L",
+                                        raw,
+                                    )
                                 } else {
                                     add(
-                                        "%M(%L, mapOf(\n",
-                                        MemberName("com.keltam.kore.navigation", "koreGraphSpec"),
+                                        format = "%M(%L, mapOf(\n",
+                                        MemberName(
+                                            packageName = "com.keltam.kore.navigation",
+                                            simpleName = "koreGraphSpec",
+                                        ),
                                         raw,
                                     )
                                     indent()
                                     graphs.map { it.toClassName() }.distinct().sortedBy { it.canonicalName }.forEach {
-                                        addStatement("%S to %T,", it.canonicalName, it)
+                                        addStatement(
+                                            format = "%S to %T,",
+                                            it.canonicalName,
+                                            it,
+                                        )
                                     }
-                                    unindent().add("), mapOf(\n")
+                                    unindent().add(format = "), mapOf(\n")
                                     indent()
                                     navigationKeys
                                         .map { it.toClassName() }
                                         .distinct()
                                         .sortedBy { it.canonicalName }
                                         .forEach {
-                                            addStatement("%T::class to %S,", it, it.canonicalName)
+                                            addStatement(
+                                                format = "%T::class to %S,",
+                                                it,
+                                                it.canonicalName,
+                                            )
                                         }
-                                    unindent().add("), setOf(\n")
+                                    unindent().add(format = "), setOf(\n")
                                     indent()
-                                    noShellRoutes.sorted().forEach { addStatement("%S,", it) }
-                                    unindent().add("))\n")
+                                    noShellRoutes.sorted().forEach {
+                                        addStatement(
+                                            format = "%S,",
+                                            it,
+                                        )
+                                    }
+                                    unindent().add(format = "))\n")
                                 }
                             }.endControlFlow()
                             .build(),
                     ).build(),
             ).addProperty(
-                PropertySpec
-                    .builder("json", STRING)
-                    .addKdoc("Kore spec de este módulo en JSON, con su versión de esquema.")
+                propertySpec = PropertySpec
+                    .builder(
+                        name = "json",
+                        type = STRING,
+                    ).addKdoc(format = "Kore spec de este módulo en JSON, con su versión de esquema.")
                     .getter(
-                        FunSpec
+                        getter = FunSpec
                             .getterBuilder()
-                            .addStatement("return %S + localJson + %S", PREFIX, SUFFIX)
-                            .build(),
+                            .addStatement(
+                                format = "return %S + localJson + %S",
+                                PREFIX,
+                                SUFFIX,
+                            ).build(),
                     ).build(),
             ).addProperty(
-                PropertySpec
-                    .builder("moduleSpecs", MAP.parameterizedBy(STRING, STRING))
-                    .addKdoc("Specs JSON con versión por id de módulo, incluidos los de las dependencias transitivas.")
-                    .delegate(
-                        CodeBlock
+                propertySpec = PropertySpec
+                    .builder(
+                        name = "moduleSpecs",
+                        type = MAP.parameterizedBy(STRING, STRING),
+                    ).addKdoc(
+                        format = "Specs JSON con versión por id de módulo, " +
+                            "incluidos los de las dependencias transitivas.",
+                    ).delegate(
+                        codeBlock = CodeBlock
                             .builder()
-                            .beginControlFlow("lazy")
-                            .beginControlFlow("buildMap")
-                            .apply { dependencies.forEach { addStatement("putAll(%T.moduleSpecs)", it.specType) } }
-                            .addStatement("put(%S, json)", hint.id)
-                            .endControlFlow()
+                            .beginControlFlow(controlFlow = "lazy")
+                            .beginControlFlow(controlFlow = "buildMap")
+                            .apply {
+                                dependencies.forEach {
+                                    addStatement(
+                                        format = "putAll(%T.moduleSpecs)",
+                                        it.specType,
+                                    )
+                                }
+                            }.addStatement(
+                                format = "put(%S, json)",
+                                hint.id,
+                            ).endControlFlow()
                             .endControlFlow()
                             .build(),
                     ).build(),
             ).apply {
                 if (hint.hasDestinations) {
-                    addProperty(destinationProviders(hint, included, hasLocalDestinations))
+                    addProperty(
+                        propertySpec = destinationProviders(
+                            hint = hint,
+                            included = included,
+                            hasLocalDestinations = hasLocalDestinations,
+                        ),
+                    )
                 }
             }.build()
         return FileSpec
-            .builder(hint.specType)
-            .addFileComment(GENERATED_FILE_COMMENT)
+            .builder(className = hint.specType)
+            .addFileComment(format = GENERATED_FILE_COMMENT)
             .apply {
                 if (graphs.isNotEmpty()) {
-                    addAnnotation(internalApiOptIn)
+                    addAnnotation(annotationSpec = internalApiOptIn)
                 }
-            }.addType(type)
+            }.addType(typeSpec = type)
             .build()
     }
 
@@ -121,21 +165,24 @@ internal object KoreSpecGenerator {
         hasLocalDestinations: Boolean,
     ): PropertySpec = PropertySpec
         .builder(
-            "moduleDestinationProviders",
-            MAP.parameterizedBy(STRING, LambdaTypeName.get(returnType = LIST.parameterizedBy(ANY))),
-        ).addKdoc("Proveedores por módulo, transitivos incluso en capas sin kore-navigation.")
+            name = "moduleDestinationProviders",
+            type = MAP.parameterizedBy(STRING, LambdaTypeName.get(returnType = LIST.parameterizedBy(ANY))),
+        ).addKdoc(format = "Proveedores por módulo, transitivos incluso en capas sin kore-navigation.")
         .delegate(
-            CodeBlock
+            codeBlock = CodeBlock
                 .builder()
-                .beginControlFlow("lazy")
-                .beginControlFlow("buildMap")
+                .beginControlFlow(controlFlow = "lazy")
+                .beginControlFlow(controlFlow = "buildMap")
                 .apply {
                     included.filter { it.hasDestinations }.forEach {
-                        addStatement("putAll(%T.moduleDestinationProviders)", it.specType)
+                        addStatement(
+                            format = "putAll(%T.moduleDestinationProviders)",
+                            it.specType,
+                        )
                     }
                     if (hasLocalDestinations) {
                         addStatement(
-                            "put(%S) { %T.destinations + %T.bindings }",
+                            format = "put(%S) { %T.destinations + %T.bindings }",
                             hint.id,
                             hint.destinationType,
                             hint.destinationType,
@@ -151,14 +198,20 @@ internal object KoreSpecGenerator {
         navigationAvailable: Boolean,
     ): CodeBlock = if (navigationAvailable) {
         CodeBlock.of(
-            "%M(%T.moduleSpecs)",
-            MemberName("com.keltam.kore.navigation", "koreAppSpec"),
+            format = "%M(%T.moduleSpecs)",
+            MemberName(
+                packageName = "com.keltam.kore.navigation",
+                simpleName = "koreAppSpec",
+            ),
             hint.specType,
         )
     } else {
         CodeBlock.of(
-            "%M(%T.moduleSpecs)",
-            MemberName("com.keltam.kore", "assembleKoreSpec"),
+            format = "%M(%T.moduleSpecs)",
+            MemberName(
+                packageName = "com.keltam.kore",
+                simpleName = "assembleKoreSpec",
+            ),
             hint.specType,
         )
     }
@@ -166,19 +219,31 @@ internal object KoreSpecGenerator {
     /** Los literales de la JVM se limitan a 64 KiB en UTF-8 modificado. Cada fragmento ocupa a lo sumo 24 KiB. */
     private fun jsonLiteral(json: String): CodeBlock {
         if (json.length <= 8000) {
-            return CodeBlock.of("%S", json)
+            return CodeBlock.of(
+                format = "%S",
+                json,
+            )
         }
         return CodeBlock
             .builder()
-            .beginControlFlow("buildString")
+            .beginControlFlow(controlFlow = "buildString")
             .apply {
                 var start = 0
                 while (start < json.length) {
-                    var end = minOf(start + 8000, json.length)
+                    var end = minOf(
+                        a = start + 8000,
+                        b = json.length,
+                    )
                     if (end < json.length && json[end - 1].isHighSurrogate()) {
                         end--
                     }
-                    add("append(%S)\n", json.substring(start, end))
+                    add(
+                        format = "append(%S)\n",
+                        json.substring(
+                            startIndex = start,
+                            endIndex = end,
+                        ),
+                    )
                     start = end
                 }
             }.endControlFlow()

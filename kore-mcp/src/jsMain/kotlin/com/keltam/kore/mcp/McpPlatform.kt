@@ -4,11 +4,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 
 // El motor Js rechaza el límite de frame al abrir el WebSocket. Kore lo comprueba al decodificar.
-internal actual fun bridgeClient(): HttpClient = HttpClient(Js) { configureBridge(engineFrameLimit = false) }
+internal actual fun bridgeClient(): HttpClient = HttpClient(
+    engineFactory = Js,
+) { configureBridge(engineFrameLimit = false) }
 
 internal actual val bridgePlatform: String = "web-js"
 
-internal actual fun bridgeHosts(): List<String> = listOf("127.0.0.1")
+internal actual fun bridgeHosts(): List<String> = listOf(element = "127.0.0.1")
 
 internal actual fun checkBridgeHost(host: String) = Unit
 

@@ -8,39 +8,51 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Entrega enlaces al [MainHost] exterior, incluso si llegan antes de que se monte. */
 public object KoreDeepLinks {
-    internal val queue = KoreDeepLinkQueue(browserInitialUrl)
+    internal val queue = KoreDeepLinkQueue(readInitialUrl = browserInitialUrl)
 
     /** Encola una URL para abrirla en el host principal. */
-    public fun open(url: String): Unit = queue.open(url)
+    public fun open(url: String): Unit = queue.open(url = url)
 }
 
 internal class KoreDeepLinkQueue(
     private val readInitialUrl: (() -> String)?,
 ) {
-    private val initialHandled = MutableStateFlow(false)
+    private val initialHandled = MutableStateFlow(value = false)
     private val pending = Channel<String>(
-        Channel.UNLIMITED,
+        capacity = Channel.UNLIMITED,
         onUndeliveredElement = ::requeue,
     )
 
     private fun requeue(url: String) {
-        pending.trySend(url)
+        pending.trySend(element = url)
     }
 
     fun open(url: String) {
         initialHandled.value = true
-        requeue(url)
+        requeue(url = url)
     }
 
     suspend fun deliverInitialTo(router: KoreHostRouter) {
         val readUrl = readInitialUrl ?: return
-        if (initialHandled.compareAndSet(false, true)) {
-            deliver(router, readUrl())
+        if (initialHandled.compareAndSet(
+                expect = false,
+                update = true,
+            )
+        ) {
+            deliver(
+                router = router,
+                url = readUrl(),
+            )
         }
     }
 
     suspend fun deliverTo(router: KoreHostRouter) {
-        for (url in pending) deliver(router, url)
+        for (url in pending) {
+            deliver(
+                router = router,
+                url = url,
+            )
+        }
     }
 
     @OptIn(KoreInternalApi::class)
@@ -50,17 +62,17 @@ internal class KoreDeepLinkQueue(
     ) {
         val result = try {
             router.open(
-                url,
+                url = url,
                 waitForHost = true,
             )
         } catch (error: CancellationException) {
-            requeue(url)
+            requeue(url = url)
             throw error
         } catch (error: Throwable) {
-            KoreNavigationResult.Failed(error)
+            KoreNavigationResult.Failed(error = error)
         }
         if (result is KoreNavigationResult.Failed) {
-            UncaughtIntentErrors.reportNavigationError(result.error)
+            UncaughtIntentErrors.reportNavigationError(error = result.error)
         }
     }
 }

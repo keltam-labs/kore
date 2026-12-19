@@ -18,14 +18,16 @@ public class AndroidMicrophonePermission(
     private val activity: ComponentActivity,
 ) : SpeechMicrophonePermission {
     private var pending: CompletableDeferred<Boolean>? = null
-    private val launcher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        pending?.complete(granted)
+    private val launcher = activity.registerForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        pending?.complete(value = granted)
         pending = null
     }
 
-    override suspend fun isGranted(): Boolean = hasMicrophonePermission(activity)
+    override suspend fun isGranted(): Boolean = hasMicrophonePermission(context = activity)
 
-    override suspend fun request(): Boolean = withContext(Dispatchers.Main.immediate) {
+    override suspend fun request(): Boolean = withContext(context = Dispatchers.Main.immediate) {
         if (isGranted()) {
             return@withContext true
         }
@@ -33,10 +35,10 @@ public class AndroidMicrophonePermission(
         val result = CompletableDeferred<Boolean>()
         pending = result
         try {
-            launcher.launch(Manifest.permission.RECORD_AUDIO)
+            launcher.launch(input = Manifest.permission.RECORD_AUDIO)
         } catch (error: Exception) {
             pending = null
-            result.completeExceptionally(error)
+            result.completeExceptionally(exception = error)
         }
         result.await()
     }

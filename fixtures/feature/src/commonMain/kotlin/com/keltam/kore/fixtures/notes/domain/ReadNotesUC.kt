@@ -7,7 +7,7 @@ public class ReadNotesUC(
     private val repository: NotesRepository,
 ) {
     public suspend operator fun invoke(params: ReadNotesParams): ReadNotesResult =
-        ReadNotesResult(params.prefix + repository.notes())
+        ReadNotesResult(text = params.prefix + repository.notes())
 }
 
 public data class ReadNotesParams(

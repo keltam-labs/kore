@@ -45,42 +45,58 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AgentChatScaffoldTest {
-    private val call = KoreAgentToolCall("1", "kore_dispatch", JsonObject(emptyMap()))
-    private val approval = AgentChatApproval(AgentChatApprovalId(1, 0), call, "Guardar nota")
+    private val call = KoreAgentToolCall(
+        id = "1",
+        name = "kore_dispatch",
+        input = JsonObject(content = emptyMap()),
+    )
+    private val approval =
+        AgentChatApproval(
+            id = AgentChatApprovalId(
+                turn = 1,
+                call = 0,
+            ),
+            call = call,
+            description = "Guardar nota",
+        )
     private val strings = AgentChatStrings()
 
     @Test
     fun reemplazaTodosLosSlots() = runComposeUiTest {
-        var state by mutableStateOf(AgentChatUiState())
-        var replaceMessages by mutableStateOf(false)
+        var state by mutableStateOf(value = AgentChatUiState())
+        var replaceMessages by mutableStateOf(value = false)
         setContent {
             if (replaceMessages) {
                 AgentChatScaffold(
-                    state,
-                    {},
-                    messages = { BasicText("Historial propio") },
+                    state = state,
+                    onIntent = {},
+                    messages = { BasicText(text = "Historial propio") },
                 )
             } else {
                 AgentChatScaffold(
-                    state,
-                    {},
-                    header = { BasicText("Encabezado propio") },
-                    userMessage = { BasicText("Usuario: ${it.text}") },
-                    assistantMessage = { BasicText("Agente: ${it.text}") },
-                    toolCall = { BasicText("Paso: ${it.description}") },
-                    approval = { BasicText("Confirmación: ${it.description}") },
-                    input = { BasicText("Entrada propia") },
-                    empty = { BasicText("Vacío propio") },
+                    state = state,
+                    onIntent = {},
+                    header = { BasicText(text = "Encabezado propio") },
+                    userMessage = { BasicText(text = "Usuario: ${it.text}") },
+                    assistantMessage = { BasicText(text = "Agente: ${it.text}") },
+                    toolCall = { BasicText(text = "Paso: ${it.description}") },
+                    approval = { BasicText(text = "Confirmación: ${it.description}") },
+                    input = { BasicText(text = "Entrada propia") },
+                    empty = { BasicText(text = "Vacío propio") },
                 )
             }
         }
-        onNodeWithText("Vacío propio").assertIsDisplayed()
+        onNodeWithText(text = "Vacío propio").assertIsDisplayed()
         runOnIdle {
             state = AgentChatUiState(
                 items = listOf(
-                    AgentChatItem.User("Hola"),
-                    AgentChatItem.Assistant("Listo"),
-                    AgentChatItem.Step(call, "Guardar", KoreAgentToolStatus.Running),
+                    AgentChatItem.User(text = "Hola"),
+                    AgentChatItem.Assistant(text = "Listo"),
+                    AgentChatItem.Step(
+                        call = call,
+                        description = "Guardar",
+                        status = KoreAgentToolStatus.Running,
+                    ),
                 ),
                 pendingApproval = approval,
             )
@@ -92,45 +108,50 @@ class AgentChatScaffoldTest {
             "Paso: Guardar",
             "Confirmación: Guardar nota",
             "Entrada propia",
-        ).forEach { onNodeWithText(it).assertIsDisplayed() }
+        ).forEach { onNodeWithText(text = it).assertIsDisplayed() }
         runOnIdle { replaceMessages = true }
-        onNodeWithText("Historial propio").assertIsDisplayed()
-        onNodeWithText("Usuario: Hola").assertDoesNotExist()
+        onNodeWithText(text = "Historial propio").assertIsDisplayed()
+        onNodeWithText(text = "Usuario: Hola").assertDoesNotExist()
     }
 
     @Test
     fun muestraEsperaMarkdownPasosConfirmacionYError() = runComposeUiTest {
         var state by mutableStateOf(
-            AgentChatUiState(
+            value = AgentChatUiState(
                 running = true,
                 thinking = true,
             ),
         )
         val intents = mutableListOf<AgentChatUiIntent>()
-        setContent { AgentChatScaffold(state, { intents.add(it) }) }
-        onNodeWithText(strings.waiting).assertIsDisplayed()
-        onNodeWithContentDescription(strings.input).assertIsNotEnabled()
-        onNodeWithText(strings.cancel).performClick()
+        setContent {
+            AgentChatScaffold(
+                state = state,
+                onIntent = { intents.add(element = it) },
+            )
+        }
+        onNodeWithText(text = strings.waiting).assertIsDisplayed()
+        onNodeWithContentDescription(label = strings.input).assertIsNotEnabled()
+        onNodeWithText(text = strings.cancel).performClick()
         runOnIdle {
             state = AgentChatUiState(
-                items = listOf(AgentChatItem.User("Hola"), AgentChatItem.Assistant("## **Respuesta**")),
+                items = listOf(AgentChatItem.User(text = "Hola"), AgentChatItem.Assistant(text = "## **Respuesta**")),
                 running = true,
                 pendingApproval = approval,
             )
         }
-        onNodeWithText("Hola").assertIsDisplayed()
-        onNodeWithText("Respuesta").assertIsDisplayed()
-        onNodeWithText(approval.description).assertIsDisplayed()
-        onNodeWithText(strings.approve).performClick()
-        onNodeWithText(strings.reject).performClick()
+        onNodeWithText(text = "Hola").assertIsDisplayed()
+        onNodeWithText(text = "Respuesta").assertIsDisplayed()
+        onNodeWithText(text = approval.description).assertIsDisplayed()
+        onNodeWithText(text = strings.approve).performClick()
+        onNodeWithText(text = strings.reject).performClick()
         runOnIdle {
             assertEquals(
-                listOf(
+                expected = listOf(
                     AgentChatUiIntent.Cancel,
-                    AgentChatUiIntent.Approve(approval.id),
-                    AgentChatUiIntent.Reject(approval.id),
+                    AgentChatUiIntent.Approve(id = approval.id),
+                    AgentChatUiIntent.Reject(id = approval.id),
                 ),
-                intents,
+                actual = intents,
             )
         }
         val statuses = listOf(
@@ -140,124 +161,156 @@ class AgentChatScaffoldTest {
             KoreAgentToolStatus.Cancelled to strings.cancelled,
         )
         for ((status, label) in statuses) {
-            runOnIdle { state = AgentChatUiState(items = listOf(AgentChatItem.Step(call, "Guardar", status))) }
-            onNodeWithText("Guardar").assertIsDisplayed()
-            onNodeWithText(label).assertIsDisplayed()
+            runOnIdle {
+                state =
+                    AgentChatUiState(
+                        items = listOf(
+                            element = AgentChatItem.Step(
+                                call = call,
+                                description = "Guardar",
+                                status = status,
+                            ),
+                        ),
+                    )
+            }
+            onNodeWithText(text = "Guardar").assertIsDisplayed()
+            onNodeWithText(text = label).assertIsDisplayed()
         }
         runOnIdle { state = AgentChatUiState(error = "Sin conexión") }
         onNodeWithText(
-            "Sin conexión",
+            text = "Sin conexión",
             substring = true,
         ).assertIsDisplayed()
     }
 
     @Test
     fun conservaEntradaCancelacionYConfirmacionDe80A120Dp() = runComposeUiTest {
-        var height by mutableStateOf(120.dp)
+        var height by mutableStateOf(value = 120.dp)
         val intents = mutableListOf<AgentChatUiIntent>()
         setContent {
-            Box(Modifier.size(300.dp, height)) {
+            Box(
+                modifier = Modifier.size(
+                    width = 300.dp,
+                    height = height,
+                ),
+            ) {
                 AgentChatScaffold(
-                    AgentChatUiState(
+                    state = AgentChatUiState(
                         input = "Borrador",
                         running = true,
-                        items = List(30) { AgentChatItem.User("Mensaje anterior $it") },
+                        items = List(size = 30) { AgentChatItem.User(text = "Mensaje anterior $it") },
                         pendingApproval = approval,
                     ),
-                    { intents.add(it) },
+                    onIntent = { intents.add(element = it) },
                 )
             }
         }
         for (size in listOf(120.dp, 100.dp, 80.dp)) {
             runOnIdle { height = size }
-            onNodeWithText(strings.title).assertDoesNotExist()
-            onNodeWithContentDescription(strings.input).assertIsDisplayed()
-            onNodeWithText(approval.description).assertIsDisplayed()
-            onNodeWithText(strings.cancel).assertIsDisplayed().performClick()
-            onNodeWithText(strings.approve).assertIsDisplayed().performClick()
-            onNodeWithText(strings.reject).assertIsDisplayed().performClick()
+            onNodeWithText(text = strings.title).assertDoesNotExist()
+            onNodeWithContentDescription(label = strings.input).assertIsDisplayed()
+            onNodeWithText(text = approval.description).assertIsDisplayed()
+            onNodeWithText(text = strings.cancel).assertIsDisplayed().performClick()
+            onNodeWithText(text = strings.approve).assertIsDisplayed().performClick()
+            onNodeWithText(text = strings.reject).assertIsDisplayed().performClick()
         }
         runOnIdle {
             assertEquals(
-                List(3) {
+                expected = List(size = 3) {
                     listOf(
                         AgentChatUiIntent.Cancel,
-                        AgentChatUiIntent.Approve(approval.id),
-                        AgentChatUiIntent.Reject(approval.id),
+                        AgentChatUiIntent.Approve(id = approval.id),
+                        AgentChatUiIntent.Reject(id = approval.id),
                     )
                 }.flatten(),
-                intents,
+                actual = intents,
             )
         }
     }
 
     @Test
     fun puedeEditarYEnviarCon120DpDeAncho() = runComposeUiTest {
-        var state by mutableStateOf(AgentChatUiState())
+        var state by mutableStateOf(value = AgentChatUiState())
         val intents = mutableListOf<AgentChatUiIntent>()
         setContent {
-            Box(Modifier.size(120.dp, 260.dp)) {
-                AgentChatScaffold(state, { intent ->
-                    if (intent is AgentChatUiIntent.UpdateInput) {
-                        state = state.copy(input = intent.text)
-                    }
-                    intents += intent
-                })
+            Box(
+                modifier = Modifier.size(
+                    width = 120.dp,
+                    height = 260.dp,
+                ),
+            ) {
+                AgentChatScaffold(
+                    state = state,
+                    onIntent = { intent ->
+                        if (intent is AgentChatUiIntent.UpdateInput) {
+                            state = state.copy(input = intent.text)
+                        }
+                        intents += intent
+                    },
+                )
             }
         }
-        val editor = onNodeWithContentDescription(strings.input)
-        editor.assertIsDisplayed().assertWidthIsAtLeast(60.dp).performTextInput("Hola")
-        onNodeWithContentDescription(strings.send).assertIsDisplayed().performClick()
+        val editor = onNodeWithContentDescription(label = strings.input)
+        editor.assertIsDisplayed().assertWidthIsAtLeast(expectedMinWidth = 60.dp).performTextInput(text = "Hola")
+        onNodeWithContentDescription(label = strings.send).assertIsDisplayed().performClick()
         runOnIdle {
             state = state.copy(
                 running = true,
                 pendingApproval = approval,
             )
         }
-        editor.assertWidthIsAtLeast(60.dp)
-        onNodeWithContentDescription(strings.approve).assertIsDisplayed().performClick()
-        onNodeWithContentDescription(strings.reject).assertIsDisplayed().performClick()
-        onNodeWithContentDescription(strings.cancel).assertIsDisplayed().performClick()
+        editor.assertWidthIsAtLeast(expectedMinWidth = 60.dp)
+        onNodeWithContentDescription(label = strings.approve).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.reject).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.cancel).assertIsDisplayed().performClick()
         runOnIdle {
-            assertEquals("Hola", state.input)
             assertEquals(
-                listOf(
+                expected = "Hola",
+                actual = state.input,
+            )
+            assertEquals(
+                expected = listOf(
                     AgentChatUiIntent.Send,
-                    AgentChatUiIntent.Approve(approval.id),
-                    AgentChatUiIntent.Reject(approval.id),
+                    AgentChatUiIntent.Approve(id = approval.id),
+                    AgentChatUiIntent.Reject(id = approval.id),
                     AgentChatUiIntent.Cancel,
                 ),
-                intents.filterNot { it is AgentChatUiIntent.UpdateInput },
+                actual = intents.filterNot { it is AgentChatUiIntent.UpdateInput },
             )
         }
     }
 
     @Test
     fun apilaLaDescripcionYLasAccionesDe72A120DpDeAncho() = runComposeUiTest {
-        var width by mutableStateOf(120.dp)
-        var height by mutableStateOf(140.dp)
+        var width by mutableStateOf(value = 120.dp)
+        var height by mutableStateOf(value = 140.dp)
         val intents = mutableListOf<AgentChatUiIntent>()
         setContent {
-            Box(Modifier.size(width, height)) {
+            Box(
+                modifier = Modifier.size(
+                    width = width,
+                    height = height,
+                ),
+            ) {
                 AgentChatDefaults.Approval(
-                    approval,
-                    { intents.add(it) },
+                    approval = approval,
+                    onIntent = { intents.add(element = it) },
                     strings = strings,
                 )
             }
         }
 
-        val description = onNodeWithText(approval.description)
-        val approve = onNodeWithContentDescription(strings.approve)
-        val reject = onNodeWithContentDescription(strings.reject)
+        val description = onNodeWithText(text = approval.description)
+        val approve = onNodeWithContentDescription(label = strings.approve)
+        val reject = onNodeWithContentDescription(label = strings.reject)
         for (size in listOf(72.dp, 96.dp, 120.dp)) {
             runOnIdle { width = size }
-            description.assertIsDisplayed().assertWidthIsAtLeast(size)
+            description.assertIsDisplayed().assertWidthIsAtLeast(expectedMinWidth = size)
             approve.assertIsDisplayed().assertIsEnabled()
             reject.assertIsDisplayed().assertIsEnabled()
             val descriptionBounds = description.fetchSemanticsNode().boundsInRoot
             val approveBounds = approve.fetchSemanticsNode().boundsInRoot
-            assertTrue(descriptionBounds.bottom <= approveBounds.top)
+            assertTrue(actual = descriptionBounds.bottom <= approveBounds.top)
             approve.performClick()
             reject.performClick()
         }
@@ -266,38 +319,49 @@ class AgentChatScaffoldTest {
         approve.assertIsNotEnabled()
         reject.assertIsDisplayed().assertIsEnabled().performClick()
         runOnIdle {
-            val decisions = listOf(AgentChatUiIntent.Approve(approval.id), AgentChatUiIntent.Reject(approval.id))
-            assertEquals(List(3) { decisions }.flatten() + AgentChatUiIntent.Reject(approval.id), intents)
+            val decisions =
+                listOf(AgentChatUiIntent.Approve(id = approval.id), AgentChatUiIntent.Reject(id = approval.id))
+            assertEquals(
+                expected = List(size = 3) { decisions }.flatten() + AgentChatUiIntent.Reject(id = approval.id),
+                actual = intents,
+            )
         }
     }
 
     @Test
     fun conservaElMinimoDeEntradaConDescripcionLargaDe160A300Dp() = runComposeUiTest {
-        var height by mutableStateOf(160.dp)
+        var height by mutableStateOf(value = 160.dp)
         val style = AgentChatStyle()
-        val longApproval = approval.copy(description = "Guardar la nota y todos sus cambios. ".repeat(40))
+        val longApproval = approval.copy(description = "Guardar la nota y todos sus cambios. ".repeat(n = 40))
         setContent {
-            Box(Modifier.size(300.dp, height)) {
+            Box(
+                modifier = Modifier.size(
+                    width = 300.dp,
+                    height = height,
+                ),
+            ) {
                 AgentChatScaffold(
-                    AgentChatUiState(pendingApproval = longApproval),
-                    {},
+                    state = AgentChatUiState(pendingApproval = longApproval),
+                    onIntent = {},
                     style = style,
                 )
             }
         }
         for (size in listOf(160.dp, 180.dp, 220.dp, 260.dp, 300.dp)) {
             runOnIdle { height = size }
-            onNodeWithText(strings.title).assertIsDisplayed()
-            onNodeWithText(longApproval.description).assertIsDisplayed()
-            onNodeWithText(strings.approve).assertIsDisplayed().assertIsEnabled()
-            onNodeWithText(strings.reject).assertIsDisplayed()
-            onNodeWithContentDescription(strings.input).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
+            onNodeWithText(text = strings.title).assertIsDisplayed()
+            onNodeWithText(text = longApproval.description).assertIsDisplayed()
+            onNodeWithText(text = strings.approve).assertIsDisplayed().assertIsEnabled()
+            onNodeWithText(text = strings.reject).assertIsDisplayed()
+            onNodeWithContentDescription(
+                label = strings.input,
+            ).assertIsDisplayed().assertHeightIsAtLeast(expectedMinHeight = style.controlSize)
         }
     }
 
     @Test
     fun conservaLaFilaDeEntradaAAmbosLadosDe56DpConAvisoDeVoz() = runComposeUiTest {
-        var height by mutableStateOf(55.dp)
+        var height by mutableStateOf(value = 55.dp)
         val style = AgentChatStyle()
         val state = AgentChatUiState(
             voice = AgentChatVoiceState(
@@ -306,19 +370,32 @@ class AgentChatScaffoldTest {
             ),
         )
         setContent {
-            Box(Modifier.size(300.dp, height)) {
-                AgentChatDefaults.Input(state, {}, style)
+            Box(
+                modifier = Modifier.size(
+                    width = 300.dp,
+                    height = height,
+                ),
+            ) {
+                AgentChatDefaults.Input(
+                    state = state,
+                    onIntent = {},
+                    style = style,
+                )
             }
         }
 
         for (size in listOf(55.dp, 57.dp)) {
             runOnIdle { height = size }
-            onNodeWithContentDescription(strings.input).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
             onNodeWithContentDescription(
-                strings.startDictation,
-            ).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
-            onNodeWithText(strings.send).assertIsDisplayed().assertHeightIsAtLeast(style.controlSize)
-            val notice = onNodeWithText(strings.voiceListening)
+                label = strings.input,
+            ).assertIsDisplayed().assertHeightIsAtLeast(expectedMinHeight = style.controlSize)
+            onNodeWithContentDescription(
+                label = strings.startDictation,
+            ).assertIsDisplayed().assertHeightIsAtLeast(expectedMinHeight = style.controlSize)
+            onNodeWithText(
+                text = strings.send,
+            ).assertIsDisplayed().assertHeightIsAtLeast(expectedMinHeight = style.controlSize)
+            val notice = onNodeWithText(text = strings.voiceListening)
             if (size < 56.dp) {
                 notice.assertDoesNotExist()
             } else {
@@ -331,46 +408,67 @@ class AgentChatScaffoldTest {
     fun vozNoDisponibleOcultaLosControlesYSoloAnunciaUnIntentoFallido() = runComposeUiTest {
         val reason = SpeechUnavailableReason.NoMicrophone
         var state by mutableStateOf(
-            AgentChatUiState(
-                voice = AgentChatVoiceState(availability = SpeechAvailability.Unavailable(reason)),
+            value = AgentChatUiState(
+                voice = AgentChatVoiceState(availability = SpeechAvailability.Unavailable(reason = reason)),
             ),
         )
         setContent {
-            Box(Modifier.size(300.dp, 120.dp)) {
-                AgentChatDefaults.Input(state, {}, AgentChatStyle())
+            Box(
+                modifier = Modifier.size(
+                    width = 300.dp,
+                    height = 120.dp,
+                ),
+            ) {
+                AgentChatDefaults.Input(
+                    state = state,
+                    onIntent = {},
+                    style = AgentChatStyle(),
+                )
             }
         }
 
-        onNodeWithContentDescription(strings.startDictation).assertDoesNotExist()
-        onNodeWithContentDescription(strings.enableVoiceMode).assertDoesNotExist()
-        onNodeWithText(strings.voiceNoMicrophone).assertDoesNotExist()
+        onNodeWithContentDescription(label = strings.startDictation).assertDoesNotExist()
+        onNodeWithContentDescription(label = strings.enableVoiceMode).assertDoesNotExist()
+        onNodeWithText(text = strings.voiceNoMicrophone).assertDoesNotExist()
 
-        runOnIdle { state = state.copy(voice = state.voice.copy(error = SpeechError.Unavailable(reason))) }
-        onNodeWithText(strings.voiceNoMicrophone).assertIsDisplayed()
-        onNodeWithContentDescription(strings.enableVoiceMode).assertDoesNotExist()
+        runOnIdle { state = state.copy(voice = state.voice.copy(error = SpeechError.Unavailable(reason = reason))) }
+        onNodeWithText(text = strings.voiceNoMicrophone).assertIsDisplayed()
+        onNodeWithContentDescription(label = strings.enableVoiceMode).assertDoesNotExist()
     }
 
     @Test
     fun sigueElFinalSoloCuandoYaEstaCerca() = runComposeUiTest {
-        var state by mutableStateOf(AgentChatUiState(items = List(30) { AgentChatItem.User("Mensaje $it") }))
+        var state by mutableStateOf(
+            value = AgentChatUiState(items = List(size = 30) { AgentChatItem.User(text = "Mensaje $it") }),
+        )
         setContent {
-            Box(Modifier.size(300.dp, 260.dp)) { AgentChatScaffold(state, {}) }
+            Box(
+                modifier = Modifier.size(
+                    width = 300.dp,
+                    height = 260.dp,
+                ),
+            ) {
+                AgentChatScaffold(
+                    state = state,
+                    onIntent = {},
+                )
+            }
         }
 
-        onNodeWithText("Mensaje 29").assertIsDisplayed()
-        onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        runOnIdle { state = state.copy(items = state.items + AgentChatItem.User("Mensaje nuevo")) }
-        onNodeWithText("Mensaje 0").assertIsDisplayed()
-        onNodeWithText("Mensaje nuevo").assertDoesNotExist()
+        onNodeWithText(text = "Mensaje 29").assertIsDisplayed()
+        onNode(matcher = hasScrollToIndexAction()).performScrollToIndex(index = 0)
+        runOnIdle { state = state.copy(items = state.items + AgentChatItem.User(text = "Mensaje nuevo")) }
+        onNodeWithText(text = "Mensaje 0").assertIsDisplayed()
+        onNodeWithText(text = "Mensaje nuevo").assertDoesNotExist()
 
-        onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        onNode(matcher = hasScrollToIndexAction()).performScrollToIndex(index = 30)
         runOnIdle {
             state = state.copy(
                 running = true,
                 thinking = true,
             )
         }
-        onNodeWithText(strings.waiting).assertIsDisplayed()
+        onNodeWithText(text = strings.waiting).assertIsDisplayed()
         runOnIdle {
             state = state.copy(
                 running = false,
@@ -379,80 +477,121 @@ class AgentChatScaffoldTest {
             )
         }
         onNodeWithText(
-            "Sin conexión",
+            text = "Sin conexión",
             substring = true,
         ).assertIsDisplayed()
     }
 
     @Test
     fun ofreceEnviarEnElImeYConservaLaSemanticaEditable() = runComposeUiTest {
-        var state by mutableStateOf(AgentChatUiState())
+        var state by mutableStateOf(value = AgentChatUiState())
         var sent = 0
         setContent {
-            Box(Modifier.size(140.dp, 240.dp)) {
-                AgentChatScaffold(state, { intent ->
-                    when (intent) {
-                        is AgentChatUiIntent.UpdateInput -> state = state.copy(input = intent.text)
-                        AgentChatUiIntent.Send -> sent++
-                        else -> Unit
-                    }
-                })
+            Box(
+                modifier = Modifier.size(
+                    width = 140.dp,
+                    height = 240.dp,
+                ),
+            ) {
+                AgentChatScaffold(
+                    state = state,
+                    onIntent = { intent ->
+                        when (intent) {
+                            is AgentChatUiIntent.UpdateInput -> state = state.copy(input = intent.text)
+                            AgentChatUiIntent.Send -> sent++
+                            else -> Unit
+                        }
+                    },
+                )
             }
         }
-        val editor = onNode(hasSetTextAction() and hasImeAction(ImeAction.Send))
-        onNodeWithContentDescription(strings.input).assertExists()
-        onNodeWithText(strings.input).assertDoesNotExist()
+        val editor = onNode(matcher = hasSetTextAction() and hasImeAction(actionType = ImeAction.Send))
+        onNodeWithContentDescription(label = strings.input).assertExists()
+        onNodeWithText(text = strings.input).assertDoesNotExist()
         editor.performClick().performImeAction()
-        runOnIdle { assertEquals(0, sent) }
-        editor.performTextInput("Hola")
-        val send = onNodeWithContentDescription(strings.send)
+        runOnIdle {
+            assertEquals(
+                expected = 0,
+                actual = sent,
+            )
+        }
+        editor.performTextInput(text = "Hola")
+        val send = onNodeWithContentDescription(label = strings.send)
         send.assertIsEnabled()
-        onNodeWithText("↑").assertDoesNotExist()
+        onNodeWithText(text = "↑").assertDoesNotExist()
         editor.performImeAction()
-        runOnIdle { assertEquals(1, sent) }
+        runOnIdle {
+            assertEquals(
+                expected = 1,
+                actual = sent,
+            )
+        }
     }
 
     @Test
     fun permiteEmbeberElHistorialDentroDeUnPadreDesplazableConAltoAcotado() = runComposeUiTest {
         setContent {
             Column(
-                Modifier
-                    .size(300.dp, 240.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .size(
+                        width = 300.dp,
+                        height = 240.dp,
+                    )
+                    .verticalScroll(state = rememberScrollState()),
             ) {
                 AgentChatScaffold(
-                    AgentChatUiState(items = List(20) { AgentChatItem.User("Mensaje $it") }),
-                    {},
-                    Modifier.heightIn(max = 240.dp),
+                    state = AgentChatUiState(items = List(size = 20) { AgentChatItem.User(text = "Mensaje $it") }),
+                    onIntent = {},
+                    modifier = Modifier.heightIn(max = 240.dp),
                 )
             }
         }
-        onNodeWithText("Mensaje 19").assertIsDisplayed()
-        onNodeWithContentDescription(strings.input).assertIsDisplayed()
+        onNodeWithText(text = "Mensaje 19").assertIsDisplayed()
+        onNodeWithContentDescription(label = strings.input).assertIsDisplayed()
     }
 
     @Test
     fun enterEnviaYShiftEnterAgregaUnaLinea() = runComposeUiTest {
-        var state by mutableStateOf(AgentChatUiState(input = "Hola"))
+        var state by mutableStateOf(value = AgentChatUiState(input = "Hola"))
         var sent = 0
         setContent {
-            AgentChatScaffold(state, { intent ->
-                when (intent) {
-                    is AgentChatUiIntent.UpdateInput -> state = state.copy(input = intent.text)
-                    AgentChatUiIntent.Send -> sent++
-                    else -> Unit
-                }
-            })
+            AgentChatScaffold(
+                state = state,
+                onIntent = { intent ->
+                    when (intent) {
+                        is AgentChatUiIntent.UpdateInput -> state = state.copy(input = intent.text)
+                        AgentChatUiIntent.Send -> sent++
+                        else -> Unit
+                    }
+                },
+            )
         }
-        val editor = onNodeWithContentDescription(strings.input)
+        val editor = onNodeWithContentDescription(label = strings.input)
         editor.performClick()
-        editor.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
+        editor.performKeyInput { withKeyDown(key = Key.ShiftLeft) { pressKey(key = Key.Enter) } }
         runOnIdle {
-            assertEquals("Hola", state.input.replace("\n", ""))
-            assertEquals(5, state.input.length)
-            assertEquals(0, sent)
+            assertEquals(
+                expected = "Hola",
+                actual = state.input.replace(
+                    oldValue = "\n",
+                    newValue = "",
+                ),
+            )
+            assertEquals(
+                expected = 5,
+                actual = state.input.length,
+            )
+            assertEquals(
+                expected = 0,
+                actual = sent,
+            )
         }
-        editor.performKeyInput { pressKey(Key.Enter) }
-        runOnIdle { assertEquals(1, sent) }
+        editor.performKeyInput { pressKey(key = Key.Enter) }
+        runOnIdle {
+            assertEquals(
+                expected = 1,
+                actual = sent,
+            )
+        }
     }
 }

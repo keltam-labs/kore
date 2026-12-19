@@ -12,7 +12,7 @@ internal class CounterViewModel(
     savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : KoreViewModel<CounterUiState, CounterUiIntent, CounterUiEffect>(
     savedStateHandle = savedStateHandle,
-    defaultUiState = { CounterUiState(title = get<String>("title")) },
+    defaultUiState = { CounterUiState(title = get<String>(key = "title")) },
 ) {
     var loads = 0
         private set
@@ -22,7 +22,7 @@ internal class CounterViewModel(
             when (intent) {
                 CounterUiIntent.Load -> loads++
                 CounterUiIntent.Increment -> setUiState { copy(count = count + 1) }
-                CounterUiIntent.Notify -> CounterUiEffect.Notified(uiState.count).send()
+                CounterUiIntent.Notify -> CounterUiEffect.Notified(count = uiState.count).send()
             }
         }
     }

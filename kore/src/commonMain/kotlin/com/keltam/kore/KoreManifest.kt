@@ -10,6 +10,6 @@ package com.keltam.kore
  * Tiene retención binaria para que la app la lea del classpath, ya compilada.
  */
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 @KoreInternalApi
 public annotation class KoreManifest

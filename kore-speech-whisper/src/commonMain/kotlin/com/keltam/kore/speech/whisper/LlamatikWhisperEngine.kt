@@ -17,17 +17,17 @@ internal class LlamatikWhisperEngine(
     scope: CoroutineScope,
     override val isSupported: Boolean,
 ) : WhisperEngine {
-    private val model = SharedModel(scope) { onProgress ->
+    private val model = SharedModel(scope = scope) { onProgress ->
         if (!isSupported) {
             throw WhisperUnsupportedException()
         }
         var downloaded = false
         store.prepare { progress ->
             downloaded = progress == 1f
-            onProgress(ModelPreparation.Downloading(progress))
+            onProgress(ModelPreparation.Downloading(progress = progress))
         }
-        onProgress(ModelPreparation.Loading(downloaded))
-        withContext(nativeDispatcher) { loadModel() }
+        onProgress(ModelPreparation.Loading(downloaded = downloaded))
+        withContext(context = nativeDispatcher) { loadModel() }
     }
 
     override suspend fun prepare(onPreparing: (Float?) -> Unit) = model.get { stage ->
@@ -41,7 +41,11 @@ internal class LlamatikWhisperEngine(
         language: String,
         prompt: String,
     ): String = try {
-        transcribeWav(samples, language, prompt)
+        transcribeWav(
+            samples = samples,
+            language = language,
+            prompt = prompt,
+        )
     } catch (error: WhisperWavWriteException) {
         throw error.ioError
     }
@@ -50,8 +54,8 @@ internal class LlamatikWhisperEngine(
         samples: FloatArray,
         language: String,
     ): String = transcribeWav(
-        samples,
-        language,
+        samples = samples,
+        language = language,
         prompt = "",
     )
 
@@ -61,35 +65,44 @@ internal class LlamatikWhisperEngine(
         prompt: String,
     ): String {
         prepare {}
-        return withContext(nativeDispatcher) {
+        return withContext(context = nativeDispatcher) {
             loadModel()
             val files = store.files
             val wav = store.temporaryDirectory / "${Random.nextLong().toULong()}.wav"
             try {
                 try {
-                    files.createDirectories(store.temporaryDirectory)
+                    files.createDirectories(dir = store.temporaryDirectory)
                     files
                         .sink(
-                            wav,
+                            file = wav,
                             mustCreate = true,
                         ).buffer()
                         .use { sink ->
-                            sink.write(WhisperAudio.toWav(WhisperAudio.padToMinimum(samples)))
+                            sink.write(
+                                source = WhisperAudio.toWav(samples = WhisperAudio.padToMinimum(samples = samples)),
+                            )
                         }
                 } catch (error: IOException) {
-                    throw WhisperWavWriteException(error)
+                    throw WhisperWavWriteException(ioError = error)
                 }
-                val raw = bridgeCall { WhisperBridge.transcribeWav(wav.toString(), language, prompt) }
-                if (raw.startsWith("ERROR:")) {
-                    throw WhisperClipInferenceException(raw)
+                val raw =
+                    bridgeCall {
+                        WhisperBridge.transcribeWav(
+                            wavPath = wav.toString(),
+                            language = language,
+                            initialPrompt = prompt,
+                        )
+                    }
+                if (raw.startsWith(prefix = "ERROR:")) {
+                    throw WhisperClipInferenceException(message = raw)
                 }
                 WhisperText.withoutHintEcho(
-                    text = WhisperText.clean(raw),
+                    text = WhisperText.clean(raw = raw),
                     hint = prompt,
                 )
             } finally {
                 try {
-                    files.delete(wav)
+                    files.delete(path = wav)
                 } catch (_: IOException) {
                     // Un fallo de limpieza no oculta el resultado de la pasada.
                 }
@@ -106,8 +119,8 @@ internal class LlamatikWhisperEngine(
                 WhisperBridge.release()
             }
             loadedPath = null
-            if (!WhisperBridge.initModel(store.modelPath.toString())) {
-                throw ModelDownloadException("Whisper no pudo cargar el modelo verificado")
+            if (!WhisperBridge.initModel(modelPath = store.modelPath.toString())) {
+                throw ModelDownloadException(message = "Whisper no pudo cargar el modelo verificado")
             }
             loadedPath = store.modelPath
         }
@@ -116,15 +129,15 @@ internal class LlamatikWhisperEngine(
     private inline fun <T> bridgeCall(call: () -> T): T = try {
         call()
     } catch (error: Throwable) {
-        if (isNativeLoadFailure(error)) {
-            throw WhisperUnsupportedException(error)
+        if (isNativeLoadFailure(error = error)) {
+            throw WhisperUnsupportedException(cause = error)
         }
         throw error
     }
 
     private companion object {
         // El contexto nativo es global. Cargar y transcribir deben compartir la misma cola.
-        val nativeDispatcher = Dispatchers.IO.limitedParallelism(1)
+        val nativeDispatcher = Dispatchers.IO.limitedParallelism(parallelism = 1)
         var loadedPath: Path? = null
     }
 }

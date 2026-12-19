@@ -30,8 +30,13 @@ public data class VoiceSilence(
     public fun after(
         text: String,
         languageTag: String,
-    ): Duration = when (endingOf(text, languageTag)) {
-        SpeechEnding.Open -> (base * OPEN_FACTOR).coerceAtMost(MaxSilence)
+    ): Duration = when (
+        endingOf(
+            text = text,
+            languageTag = languageTag,
+        )
+    ) {
+        SpeechEnding.Open -> (base * OPEN_FACTOR).coerceAtMost(maximumValue = MaxSilence)
         SpeechEnding.Closed -> base * CLOSED_FACTOR
         SpeechEnding.Neutral -> base
     }
@@ -60,11 +65,11 @@ private fun endingOf(
     if (trimmed.isEmpty()) {
         return SpeechEnding.Neutral
     }
-    if (trimmed.endsWith(",") || trimmed.endsWith("…") || trimmed.endsWith("...")) {
+    if (trimmed.endsWith(suffix = ",") || trimmed.endsWith(suffix = "…") || trimmed.endsWith(suffix = "...")) {
         return SpeechEnding.Open
     }
-    val spanish = languageTag.substringBefore('-').equals(
-        "es",
+    val spanish = languageTag.substringBefore(delimiter = '-').equals(
+        other = "es",
         ignoreCase = true,
     )
     val words = trimmed
@@ -77,13 +82,13 @@ private fun endingOf(
     return when {
         spanish && words.lastOrNull() in OPEN_WORDS -> SpeechEnding.Open
         trimmed.last() == '?' || trimmed.last() == '!' -> SpeechEnding.Closed
-        spanish && CLOSING_PHRASES.any { phrase -> words.endsWith(phrase) } -> SpeechEnding.Closed
+        spanish && CLOSING_PHRASES.any { phrase -> words.endsWith(phrase = phrase) } -> SpeechEnding.Closed
         else -> SpeechEnding.Neutral
     }
 }
 
 private fun List<String>.endsWith(phrase: List<String>): Boolean =
-    size >= phrase.size && takeLast(phrase.size) == phrase
+    size >= phrase.size && takeLast(n = phrase.size) == phrase
 
 /** Las palabras con que una frase no puede terminar: conectores, artículos, preposiciones y muletillas. */
 private val OPEN_WORDS = setOf(
@@ -147,11 +152,11 @@ private val OPEN_WORDS = setOf(
 
 /** Con qué se termina claramente un pedido. */
 private val CLOSING_PHRASES = listOf(
-    listOf("gracias"),
+    listOf(element = "gracias"),
     listOf("por", "favor"),
     listOf("eso", "es", "todo"),
     listOf("eso", "sería", "todo"),
     listOf("nada", "más"),
     listOf("ya", "está"),
-    listOf("listo"),
+    listOf(element = "listo"),
 )

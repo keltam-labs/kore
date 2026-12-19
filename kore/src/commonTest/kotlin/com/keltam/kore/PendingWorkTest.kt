@@ -25,57 +25,66 @@ class PendingWorkTest {
     private val answer = CompletableDeferred<Unit>()
 
     @AfterTest fun tearDown() {
-        answer.complete(Unit)
+        answer.complete(value = Unit)
     }
 
     @Test
     fun givenNewViewModel_whenNoIntentSent_thenIsIdle() = runKoreTest {
         val viewModel = WorkViewModel()
 
-        assertTrue(viewModel.pendingWork.isIdle)
+        assertTrue(actual = viewModel.pendingWork.isIdle)
     }
 
     @Test
     fun givenIntentWaitingForAnswer_whenSent_thenIsNotIdle() = runKoreTest {
         val viewModel = WorkViewModel()
 
-        viewModel.execUiIntent(WorkIntent.Wait)
-        awaitCondition { viewModel.uiState.log == listOf("esperando") }
+        viewModel.execUiIntent(intent = WorkIntent.Wait)
+        awaitCondition { viewModel.uiState.log == listOf(element = "esperando") }
 
-        assertFalse(viewModel.pendingWork.isIdle)
+        assertFalse(actual = viewModel.pendingWork.isIdle)
     }
 
     @Test
     fun givenIntentWaiting_whenAnswerArrives_thenAwaitIdleReturnsWithIntentDone() = runKoreTest {
         val viewModel = WorkViewModel()
-        viewModel.execUiIntent(WorkIntent.Wait)
-        awaitCondition { viewModel.uiState.log == listOf("esperando") }
+        viewModel.execUiIntent(intent = WorkIntent.Wait)
+        awaitCondition { viewModel.uiState.log == listOf(element = "esperando") }
 
-        answer.complete(Unit)
-        awaitIdle(viewModel)
+        answer.complete(value = Unit)
+        awaitIdle(owner = viewModel)
 
-        assertEquals(listOf("esperando", "respondido"), viewModel.uiState.log)
-        assertTrue(viewModel.pendingWork.isIdle)
+        assertEquals(
+            expected = listOf("esperando", "respondido"),
+            actual = viewModel.uiState.log,
+        )
+        assertTrue(actual = viewModel.pendingWork.isIdle)
     }
 
     @Test
     fun givenParallelLoadWithCoroutineScope_whenAwaitIdle_thenAllPartsFinished() = runKoreTest {
         val viewModel = WorkViewModel()
 
-        viewModel.execUiIntent(WorkIntent.LoadInParallel)
-        awaitIdle(viewModel)
+        viewModel.execUiIntent(intent = WorkIntent.LoadInParallel)
+        awaitIdle(owner = viewModel)
 
-        assertEquals(listOf("rapida", "lenta"), viewModel.uiState.log)
+        assertEquals(
+            expected = listOf("rapida", "lenta"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     @Test
     fun givenIntentThatSendsAnother_whenAwaitIdle_thenChainedOneFinishedToo() = runKoreTest {
         val viewModel = WorkViewModel()
 
-        viewModel.execUiIntent(WorkIntent.Chain)
-        awaitIdle(viewModel)
+        viewModel.execUiIntent(intent = WorkIntent.Chain)
+        awaitIdle(owner = viewModel)
 
-        assertEquals(listOf("encadena", "rapida", "lenta"), viewModel.uiState.log)
+        assertEquals(
+            expected = listOf("encadena", "rapida", "lenta"),
+            actual = viewModel.uiState.log,
+        )
     }
 
     private sealed interface WorkIntent : UiIntent {
@@ -93,9 +102,12 @@ class PendingWorkTest {
     private sealed interface WorkEffect : UiEffect
 
     private inner class WorkViewModel :
-        KoreViewModel<WorkState, WorkIntent, WorkEffect>(SavedStateHandle(), {
-            WorkState()
-        }) {
+        KoreViewModel<WorkState, WorkIntent, WorkEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = {
+                WorkState()
+            },
+        ) {
         init {
             bindKoreIntents { intent ->
                 when (intent) {
@@ -109,23 +121,23 @@ class PendingWorkTest {
         private fun log(entry: String) = setUiState { copy(log = log + entry) }
 
         private suspend fun waitForAnswer() {
-            log("esperando")
+            log(entry = "esperando")
             answer.await()
-            log("respondido")
+            log(entry = "respondido")
         }
 
         /** Varias partes que cargan a la par: la lenta escribe al final. */
         private suspend fun loadInParallel() = coroutineScope {
-            launch { log("rapida") }
+            launch { log(entry = "rapida") }
             launch {
-                withContext(Dispatchers.Default) { delay(50) }
-                log("lenta")
+                withContext(context = Dispatchers.Default) { delay(timeMillis = 50) }
+                log(entry = "lenta")
             }
         }
 
         private fun chain() {
-            log("encadena")
-            execUiIntent(WorkIntent.LoadInParallel)
+            log(entry = "encadena")
+            execUiIntent(intent = WorkIntent.LoadInParallel)
         }
     }
 }

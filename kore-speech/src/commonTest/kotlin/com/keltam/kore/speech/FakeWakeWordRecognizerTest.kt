@@ -15,29 +15,60 @@ class FakeWakeWordRecognizerTest {
         val recognizer = FakeWakeWordRecognizer()
         val events = mutableListOf<SpeechEvent>()
         val listening = backgroundScope.launch {
-            recognizer.listen(WakeWord("Oye", "Luma"), "es").collect { events += it }
+            recognizer
+                .listen(
+                    wakeWord = WakeWord(
+                        greeting = "Oye",
+                        name = "Luma",
+                    ),
+                    languageTag = "es",
+                ).collect {
+                    events +=
+                        it
+                }
         }
         runCurrent()
 
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial("Hablamos de Luma"))
-        recognizer.emit(SpeechEvent.Partial("Oye Luma, abre la lista"))
-        recognizer.emit(SpeechEvent.Final("Hablamos de Luma"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hablamos de Luma"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Oye Luma, abre la lista"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hablamos de Luma"))
         runCurrent()
-        assertEquals(listOf<SpeechEvent>(SpeechEvent.Listening), events)
+        assertEquals(
+            expected = listOf<SpeechEvent>(element = SpeechEvent.Listening),
+            actual = events,
+        )
 
-        val audio = SpeechAudio(shortArrayOf(1, -2), 16_000)
-        val notice = SpeechEvent.Partial("Oye Luma", audio)
-        recognizer.emit(notice)
-        recognizer.emit(notice)
+        val audio = SpeechAudio(
+            samples = shortArrayOf(1, -2),
+            sampleRate = 16_000,
+        )
+        val notice = SpeechEvent.Partial(
+            text = "Oye Luma",
+            audio = audio,
+        )
+        recognizer.emit(event = notice)
+        recognizer.emit(event = notice)
         runCurrent()
-        assertEquals(listOf(SpeechEvent.Listening, notice), events)
+        assertEquals(
+            expected = listOf(SpeechEvent.Listening, notice),
+            actual = events,
+        )
 
-        val activation = SpeechEvent.Final("Oye Luma, abre la lista", audio)
-        recognizer.emit(activation)
+        val activation = SpeechEvent.Final(
+            text = "Oye Luma, abre la lista",
+            audio = audio,
+        )
+        recognizer.emit(event = activation)
         runCurrent()
-        assertTrue(listening.isCompleted)
-        assertEquals(listOf(SpeechEvent.Listening, notice, activation), events)
-        assertEquals(1, recognizer.listenCount)
+        assertTrue(actual = listening.isCompleted)
+        assertEquals(
+            expected = listOf(SpeechEvent.Listening, notice, activation),
+            actual = events,
+        )
+        assertEquals(
+            expected = 1,
+            actual = recognizer.listenCount,
+        )
     }
 }

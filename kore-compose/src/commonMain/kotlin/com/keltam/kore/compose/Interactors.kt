@@ -33,7 +33,7 @@ public fun <S : UiState, H : UiStateHandler<S>> StatefulScope<H>.uiState(): Stat
 /** Envía [intent] al ViewModel, como la pantalla: se atiende en su `@Action`. */
 public fun <I : UiIntent, H : UiIntentHandler<I>> StatefulScope<H>.execUiIntent(intent: I) {
     @Suppress("UNCHECKED_CAST")
-    (handler as UiIntentHandler<I>).execUiIntent(intent)
+    (handler as UiIntentHandler<I>).execUiIntent(intent = intent)
 }
 
 /**
@@ -45,8 +45,8 @@ public fun <I : UiIntent, H : UiIntentHandler<I>> StatefulScope<H>.execUiIntent(
 public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(handle: suspend (E) -> Unit) {
     @Suppress("UNCHECKED_CAST")
     val effectHandler = handler as UiEffectHandler<E>
-    val latestHandle by rememberUpdatedState(handle)
-    LaunchedEffect(effectHandler) {
+    val latestHandle by rememberUpdatedState(newValue = handle)
+    LaunchedEffect(key1 = effectHandler) {
         effectHandler.collectUiEffects { latestHandle(it) }
     }
 }
@@ -59,16 +59,16 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
 @Composable
 public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
     val viewModel = handler as? KoreViewModel<*, *, *> ?: return
-    viewModel.OnNavigation(handle)
+    viewModel.OnNavigation(handle = handle)
 }
 
 /** Recibe las órdenes de este ViewModel en un destino que ya lo obtuvo. */
 @OptIn(KoreInternalApi::class)
 @Composable
 public fun KoreViewModel<*, *, *>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
-    check(!navigationHandledByHost) { "KoreNavHost ya aplica la navegación de este ViewModel" }
-    val latestHandle by rememberUpdatedState(handle)
-    LaunchedEffect(this) {
+    check(value = !navigationHandledByHost) { "KoreNavHost ya aplica la navegación de este ViewModel" }
+    val latestHandle by rememberUpdatedState(newValue = handle)
+    LaunchedEffect(key1 = this) {
         navigationCommands.collect { latestHandle(it) }
     }
 }
@@ -82,24 +82,27 @@ public fun <H : LoaderHandler> StatefulScope<H>.isLoading(): State<Boolean> =
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.uiSubstate(kClass: KClass<E>): State<E?> {
     val substates = substateHandler
-    return remember(substates, kClass) { substates.observeUiSubstate(kClass) }.collectAsState()
+    return remember(
+        key1 = substates,
+        key2 = kClass,
+    ) { substates.observeUiSubstate(kClass = kClass) }.collectAsState()
 }
 
 /** El substate [E] del ViewModel: su valor si está habilitado, o `null`. */
 @Composable
-public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstate(): State<E?> = uiSubstate(E::class)
+public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstate(): State<E?> = uiSubstate(kClass = E::class)
 
 /** Si el substate [kClass] está habilitado. */
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.uiSubstateIsEnabled(kClass: KClass<E>): State<Boolean> {
-    val substate = uiSubstate(kClass)
-    return remember(substate) { derivedStateOf { substate.value != null } }
+    val substate = uiSubstate(kClass = kClass)
+    return remember(key1 = substate) { derivedStateOf { substate.value != null } }
 }
 
 /** Si el substate [E] está habilitado. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstateIsEnabled(): State<Boolean> =
-    uiSubstateIsEnabled(E::class)
+    uiSubstateIsEnabled(kClass = E::class)
 
 /** Dibuja [content] con el valor del substate [E] mientras está habilitado, en el lugar donde se declara. */
 @Composable
@@ -120,9 +123,16 @@ public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     duration: Duration? = null,
 ) {
     if (duration == null) {
-        substateHandler.enableUiSubstate(kClass, value)
+        substateHandler.enableUiSubstate(
+            kClass = kClass,
+            value = value,
+        )
     } else {
-        substateHandler.enableUiSubstate(kClass, value, duration)
+        substateHandler.enableUiSubstate(
+            kClass = kClass,
+            value = value,
+            duration = duration,
+        )
     }
 }
 
@@ -131,17 +141,21 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     value: E,
     duration: Duration? = null,
 ) {
-    enableUiSubstate(E::class, value, duration)
+    enableUiSubstate(
+        kClass = E::class,
+        value = value,
+        duration = duration,
+    )
 }
 
 /** Cierra el substate [kClass]. */
 public fun <E : UiSubstate> StatefulScope<*>.disableUiSubstate(kClass: KClass<E>) {
-    substateHandler.disableUiSubstate(kClass)
+    substateHandler.disableUiSubstate(kClass = kClass)
 }
 
 /** Cierra el substate [E]. */
 public inline fun <reified E : UiSubstate> StatefulScope<*>.disableUiSubstate() {
-    disableUiSubstate(E::class)
+    disableUiSubstate(kClass = E::class)
 }
 
 /** Cierra los substates habilitados a mano; los derivados del estado se vuelven a derivar. */

@@ -33,53 +33,53 @@ import com.keltam.kore.sample.notes.ServerInfoRoute
 @Composable
 fun AboutScreen() = Stateful<AboutViewModel> {
     val state by uiState()
-    OnInit { execUiIntent(AboutUiIntent.Initialization) }
+    OnInit { execUiIntent(intent = AboutUiIntent.Initialization) }
 
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
-        TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) {
-            Text("← Volver")
+        TextButton(onClick = { execUiIntent(intent = AboutUiIntent.Back) }) {
+            Text(text = "← Volver")
         }
         Text(
-            "Notas, un ejemplo de Kore",
+            text = "Notas, un ejemplo de Kore",
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(
-            when (val status = state.status) {
+            text = when (val status = state.status) {
                 is ResourceState.Success -> status.data
                 is ResourceState.Error -> status.error
                 else -> "Consultando el servidor…"
             },
         )
         state.serverInfo?.let {
-            Text(it)
+            Text(text = it)
         }
-        TextButton(onClick = { execUiIntent(AboutUiIntent.OpenServerInfo) }) {
-            Text("Detalles del servidor")
+        TextButton(onClick = { execUiIntent(intent = AboutUiIntent.OpenServerInfo) }) {
+            Text(text = "Detalles del servidor")
         }
-        Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) {
-            Text("Reiniciar las notas")
+        Button(onClick = { execUiIntent(intent = AboutUiIntent.ResetNotes) }) {
+            Text(text = "Reiniciar las notas")
         }
         UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
             Text(
-                "Notas reiniciadas",
+                text = "Notas reiniciadas",
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         UiSubstateIsEnabled<AboutUiSubstate.ResetFailed> {
             Text(
-                "No se pudieron reiniciar las notas",
+                text = "No se pudieron reiniciar las notas",
                 color = MaterialTheme.colorScheme.error,
             )
         }
     }
 }
 
-@Guarded(ServerAvailable::class)
+@Guarded(key = ServerAvailable::class)
 @KoreScreen(
     route = ServerInfoRoute::class,
     deepLink = "notes/server",
@@ -88,19 +88,19 @@ fun AboutScreen() = Stateful<AboutViewModel> {
 @Composable
 internal fun ServerInfoScreen() = Stateful<ServerInfoViewModel> {
     Column(
-        Modifier.padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
         Text(
-            "Servidor del ejemplo",
+            text = "Servidor del ejemplo",
             style = MaterialTheme.typography.headlineSmall,
         )
-        Text("El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
-        Button(onClick = { execUiIntent(ServerInfoUiIntent.ConfirmServerInfo) }) {
-            Text("Marcar como leído")
+        Text(text = "El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
+        Button(onClick = { execUiIntent(intent = ServerInfoUiIntent.ConfirmServerInfo) }) {
+            Text(text = "Marcar como leído")
         }
-        TextButton(onClick = { execUiIntent(ServerInfoUiIntent.Back) }) {
-            Text("← Volver")
+        TextButton(onClick = { execUiIntent(intent = ServerInfoUiIntent.Back) }) {
+            Text(text = "← Volver")
         }
     }
 }

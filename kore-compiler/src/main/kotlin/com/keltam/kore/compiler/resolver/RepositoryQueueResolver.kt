@@ -59,7 +59,7 @@ internal class RepositoryQueueResolver(
         )) {
             resolver
                 .getSymbolsWithAnnotation(
-                    annotation,
+                    annotationName = annotation,
                     inDepth = true,
                 ).forEach { symbol ->
                     val repository = when (symbol) {
@@ -68,7 +68,7 @@ internal class RepositoryQueueResolver(
                         is KSValueParameter -> (symbol.parent as? KSFunctionDeclaration)?.parentDeclaration
                         else -> null
                     } as? KSClassDeclaration
-                    if (repository?.findAnnotation(KoreNames.REPOSITORY) == null) {
+                    if (repository?.findAnnotation(fqn = KoreNames.REPOSITORY) == null) {
                         val declaration = when (symbol) {
                             is KSClassDeclaration -> symbol.displayName()
                             is KSFunctionDeclaration -> symbol.displayName()
@@ -78,7 +78,10 @@ internal class RepositoryQueueResolver(
                             }
                             else -> symbol.toString()
                         }
-                        logger.error("$name $declaration va en una implementación @Repository", symbol)
+                        logger.error(
+                            message = "$name $declaration va en una implementación @Repository",
+                            symbol = symbol,
+                        )
                     }
                 }
         }
@@ -97,96 +100,117 @@ internal class RepositoryQueueResolver(
             .toList()
         val overrides = implementation.declarations.filterIsInstance<KSFunctionDeclaration>().toList()
         val overridesByMember = members.associateWith { member ->
-            overrides.firstOrNull { it.simpleName == member.simpleName && resolver.overrides(it, member) }
+            overrides.firstOrNull {
+                it.simpleName == member.simpleName &&
+                    resolver.overrides(
+                        overrider = it,
+                        overridee = member,
+                    )
+            }
         }
         val recognized = overridesByMember.values.toSet()
         overrides.filterNot { it in recognized }.forEach { function ->
             function.queueAnnotations().forEach { annotation ->
                 val declaration = "${implementation.displayName()}.${function.simpleName.asString()}"
                 logger.error(
-                    "$annotation $declaration debe sobrescribir una función de ${repository.displayName()}",
-                    function,
+                    message = "$annotation $declaration debe sobrescribir una función de ${repository.displayName()}",
+                    symbol = function,
                 )
             }
         }
 
-        val concurrentClass = implementation.findAnnotation(KoreNames.CONCURRENT) != null
+        val concurrentClass = implementation.findAnnotation(fqn = KoreNames.CONCURRENT) != null
         val queuesAvailable = resolver.getClassDeclarationByName(
-            resolver.getKSNameFromString(KoreNames.CALL_QUEUES.canonicalName),
+            name = resolver.getKSNameFromString(name = KoreNames.CALL_QUEUES.canonicalName),
         ) != null
         val functions = members.mapNotNull { member ->
             val override = overridesByMember[member]
             val label = override?.displayName() ?: "${implementation.displayName()}.${member.simpleName.asString()}"
             val node = override ?: implementation
-            val signature = member.takeIf { Modifier.SUSPEND in it.modifiers }?.asMemberOf(owner)
+            val signature = member.takeIf { Modifier.SUSPEND in it.modifiers }?.asMemberOf(containing = owner)
             val queuedBySignature = signature != null && signature.returnType?.isFlow() != true
-            val concurrent = override?.findAnnotation(KoreNames.CONCURRENT) != null
+            val concurrent = override?.findAnnotation(fqn = KoreNames.CONCURRENT) != null
             val keyParams = override?.parameters.orEmpty().mapIndexedNotNull { index, parameter ->
-                index.takeIf { parameter.findAnnotation(KoreNames.QUEUE_KEY) != null }
+                index.takeIf { parameter.findAnnotation(fqn = KoreNames.QUEUE_KEY) != null }
             }
-            val shared = override?.findAnnotation(KoreNames.SHARED_QUEUE)
+            val shared = override?.findAnnotation(fqn = KoreNames.SHARED_QUEUE)
             if (concurrent && (!queuedBySignature || concurrentClass)) {
-                logger.error("@Concurrent $label sobra: la función ya pasa directo", node)
+                logger.error(
+                    message = "@Concurrent $label sobra: la función ya pasa directo",
+                    symbol = node,
+                )
             }
             if (!queuedBySignature || concurrent || concurrentClass) {
                 if (keyParams.isNotEmpty()) {
-                    logger.error("@QueueKey $label requiere una función en cola", node)
+                    logger.error(
+                        message = "@QueueKey $label requiere una función en cola",
+                        symbol = node,
+                    )
                 }
                 if (shared != null) {
-                    logger.error("@SharedQueue $label requiere una función en cola", node)
+                    logger.error(
+                        message = "@SharedQueue $label requiere una función en cola",
+                        symbol = node,
+                    )
                 }
                 return@mapNotNull null
             }
             if (!queuesAvailable) {
                 logger.error(
-                    "@Repository $label necesita kore-sync: aplica el plugin de Kore o agrega kore-sync al classpath. @Concurrent saca la función de la cola",
-                    node,
+                    message = "@Repository $label necesita kore-sync: aplica el plugin de Kore " +
+                        "o agrega kore-sync al classpath. @Concurrent saca la función de la cola",
+                    symbol = node,
                 )
                 return@mapNotNull null
             }
             for (index in keyParams) {
-                val parameter = checkNotNull(override).parameters[index]
+                val parameter = checkNotNull(value = override).parameters[index]
                 if (parameter.isVararg || !parameter.type.resolve().hasStructuralEquality()) {
                     logger.error(
-                        "@QueueKey $label(${parameter.name?.asString()}) requiere un tipo con igualdad estructural",
-                        parameter,
+                        message = "@QueueKey $label(${parameter.name?.asString()}) " +
+                            "requiere un tipo con igualdad estructural",
+                        symbol = parameter,
                     )
                 }
             }
             val marker = (
                 shared?.argument(
-                    "marker",
+                    name = "marker",
                 ) as? KSType
             )?.declaration?.expandedDeclaration()?.qualifiedName?.asString()
             if (shared != null && marker == null) {
-                logger.error("@SharedQueue $label necesita una clase marcadora con nombre calificado", node)
+                logger.error(
+                    message = "@SharedQueue $label necesita una clase marcadora con nombre calificado",
+                    symbol = node,
+                )
                 return@mapNotNull null
             }
 
-            val queuedSignature = checkNotNull(signature)
+            val queuedSignature = checkNotNull(value = signature)
             val function = runCatching {
                 member.queuedFunction(
-                    queuedSignature,
-                    repository.displayName(),
-                    marker?.let { "shared:$it" },
-                    keyParams,
+                    signature = queuedSignature,
+                    repository = repository.displayName(),
+                    sharedKey = marker?.let { "shared:$it" },
+                    keyParams = keyParams,
                 )
             }.getOrElse {
                 logger.error(
-                    "@Repository $label tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
-                    node,
+                    message = "@Repository $label tiene una firma que Kore no puede reproducir: " +
+                        "marca la función con @Concurrent",
+                    symbol = node,
                 )
                 return@mapNotNull null
             }
 
             if (marker != null) {
-                val shape = keyParams.map { checkNotNull(queuedSignature.parameterTypes[it]) }
+                val shape = keyParams.map { checkNotNull(value = queuedSignature.parameterTypes[it]) }
                 val previous = sharedKeys.putIfAbsent(marker, shape)
                 if (previous != null && previous != shape) {
                     logger.error(
-                        "@SharedQueue $label: las funciones con $marker comparten cola solo si usan " +
+                        message = "@SharedQueue $label: las funciones con $marker comparten cola solo si usan " +
                             "los mismos @QueueKey (cantidad y tipos en el mismo orden) o ninguno",
-                        node,
+                        symbol = node,
                     )
                 }
             }
@@ -199,21 +223,32 @@ internal class RepositoryQueueResolver(
         val name = implementation
             .toClassName()
             .simpleNames
-            .joinToString("_")
-            .removeSuffix("Impl") + "Queued"
-        val type = ClassName(implementation.packageName.asString(), name)
-        val existing = resolver.getClassDeclarationByName(resolver.getKSNameFromString(type.canonicalName))
+            .joinToString(separator = "_")
+            .removeSuffix(suffix = "Impl") + "Queued"
+        val type = ClassName(
+            packageName = implementation.packageName.asString(),
+            name,
+        )
+        val existing = resolver.getClassDeclarationByName(
+            name = resolver.getKSNameFromString(name = type.canonicalName),
+        )
         val otherOwner = wrapperOwners.putIfAbsent(type, implementation)
         if (existing != null || otherOwner != null) {
             val conflict =
                 otherOwner?.let { "es el envoltorio de ${it.displayName()}" } ?: "ya existe una clase con ese nombre"
             logger.error(
-                "@Repository ${implementation.displayName()} no puede generar ${type.canonicalName}: $conflict",
-                implementation,
+                message = "@Repository ${implementation.displayName()} no puede " +
+                    "generar ${type.canonicalName}: $conflict",
+                symbol = implementation,
             )
         }
         val names = (members.asSequence() + repository.getAllProperties()).map { it.simpleName.asString() }.toSet()
-        return QueuedRepositorySpec(type, contract.toTypeName(), functions, names)
+        return QueuedRepositorySpec(
+            type = type,
+            contract = contract.toTypeName(),
+            functions = functions,
+            memberNames = names,
+        )
     }
 
     private fun KSFunctionDeclaration.queuedFunction(
@@ -223,56 +258,62 @@ internal class RepositoryQueueResolver(
         keyParams: List<Int>,
     ): QueuedFunctionSpec {
         // La llamada delegada requiere un receptor de despacho explícito sin extensión ni contexto.
-        check(!signature.isError && extensionReceiver == null && contextParameters.isEmpty())
-        check(this.parameters.all { it.type.element.canRender() } && returnType?.element.canRender())
-        check(signature.typeParameters.all { variable -> variable.bounds.all { it.element.canRender() } })
+        check(value = !signature.isError && extensionReceiver == null && contextParameters.isEmpty())
+        check(value = this.parameters.all { it.type.element.canRender() } && returnType?.element.canRender())
+        check(value = signature.typeParameters.all { variable -> variable.bounds.all { it.element.canRender() } })
         val typeParameters = signature.typeParameters.toTypeParameterResolver()
         val parameters = this.parameters.mapIndexed { index, parameter ->
-            val type = checkNotNull(signature.parameterTypes[index])
+            val type = checkNotNull(value = signature.parameterTypes[index])
             val rendered = if (type == parameter.type.resolve()) {
-                parameter.type.toTypeName(typeParameters)
+                parameter.type.toTypeName(typeParamResolver = typeParameters)
             } else {
-                type.toTypeName(typeParameters)
+                type.toTypeName(typeParamResolver = typeParameters)
             }
             ParameterSpec
-                .builder(checkNotNull(parameter.name).asString(), rendered)
-                .apply {
+                .builder(
+                    name = checkNotNull(value = parameter.name).asString(),
+                    type = rendered,
+                ).apply {
                     if (parameter.isVararg) {
                         addModifiers(KModifier.VARARG)
                     }
                 }.build()
         }
-        val returnType = checkNotNull(signature.returnType)
-        val returnReference = checkNotNull(this.returnType)
+        val returnType = checkNotNull(value = signature.returnType)
+        val returnReference = checkNotNull(value = this.returnType)
         val result = if (returnType == returnReference.resolve()) {
-            returnReference.toTypeName(typeParameters)
+            returnReference.toTypeName(typeParamResolver = typeParameters)
         } else {
-            returnType.toTypeName(typeParameters)
+            returnType.toTypeName(typeParamResolver = typeParameters)
         }
         val name = simpleName.asString()
         val variables = signature.typeParameters.map { typeParameters[it.name.asString()] }
-        val types = parameters.joinToString(",") {
+        val types = parameters.joinToString(separator = ",") {
             if (KModifier.VARARG in it.modifiers) "vararg ${it.type}" else it.type.toString()
         }
         val bounds = if (variables.isEmpty()) {
             ""
         } else {
-            variables.joinToString(",", "<", ">") { variable ->
-                variable.name + ":" + variable.bounds.joinToString("&")
+            variables.joinToString(
+                separator = ",",
+                prefix = "<",
+                postfix = ">",
+            ) { variable ->
+                variable.name + ":" + variable.bounds.joinToString(separator = "&")
             }
         }
         return QueuedFunctionSpec(
-            name,
-            listOfNotNull(
+            name = name,
+            modifiers = listOfNotNull(
                 KModifier.OPERATOR.takeIf { Modifier.OPERATOR in modifiers },
                 KModifier.INFIX.takeIf { Modifier.INFIX in modifiers },
             ),
-            parameters,
-            result,
-            variables,
-            sharedKey ?: "$repository#$name($types)$bounds",
-            keyParams.map { parameters[it].name },
-            optInMarkers(signature),
+            parameters = parameters,
+            result = result,
+            typeVariables = variables,
+            baseKey = sharedKey ?: "$repository#$name($types)$bounds",
+            keyParameters = keyParams.map { parameters[it].name },
+            optInMarkers = optInMarkers(signature = signature),
         )
     }
 
@@ -285,9 +326,9 @@ internal class RepositoryQueueResolver(
     }
 
     private fun KSFunctionDeclaration.queueAnnotations(): List<String> = listOfNotNull(
-        "@Concurrent".takeIf { findAnnotation(KoreNames.CONCURRENT) != null },
-        "@SharedQueue".takeIf { findAnnotation(KoreNames.SHARED_QUEUE) != null },
-        "@QueueKey".takeIf { parameters.any { it.findAnnotation(KoreNames.QUEUE_KEY) != null } },
+        "@Concurrent".takeIf { findAnnotation(fqn = KoreNames.CONCURRENT) != null },
+        "@SharedQueue".takeIf { findAnnotation(fqn = KoreNames.SHARED_QUEUE) != null },
+        "@QueueKey".takeIf { parameters.any { it.findAnnotation(fqn = KoreNames.QUEUE_KEY) != null } },
     )
 
     private fun KSFunctionDeclaration.optInMarkers(signature: KSFunction): Set<ClassName> = buildSet {
@@ -297,8 +338,8 @@ internal class RepositoryQueueResolver(
                     .resolve()
                     .declaration
                     .expandedDeclaration() as? KSClassDeclaration
-                if (marker?.findAnnotation("kotlin.RequiresOptIn") != null) {
-                    add(marker.toClassName())
+                if (marker?.findAnnotation(fqn = "kotlin.RequiresOptIn") != null) {
+                    add(element = marker.toClassName())
                 }
             }
         }
@@ -306,25 +347,25 @@ internal class RepositoryQueueResolver(
         val visited = mutableSetOf<KSType>()
 
         fun visit(type: KSType) {
-            if (!visited.add(type)) {
+            if (!visited.add(element = type)) {
                 return
             }
             when (val declaration = type.declaration) {
-                is KSClassDeclaration -> collect(declaration)
-                is KSTypeAlias -> visit(declaration.type.resolve())
-                is KSTypeParameter -> declaration.bounds.forEach { visit(it.resolve()) }
+                is KSClassDeclaration -> collect(symbol = declaration)
+                is KSTypeAlias -> visit(type = declaration.type.resolve())
+                is KSTypeParameter -> declaration.bounds.forEach { visit(type = it.resolve()) }
             }
-            type.arguments.forEach { it.type?.resolve()?.let(::visit) }
+            type.arguments.forEach { it.type?.resolve()?.let(block = ::visit) }
         }
 
-        collect(this@optInMarkers)
-        signature.parameterTypes.filterNotNull().forEach(::visit)
-        signature.returnType?.let(::visit)
-        signature.typeParameters.forEach { parameter -> parameter.bounds.forEach { visit(it.resolve()) } }
+        collect(symbol = this@optInMarkers)
+        signature.parameterTypes.filterNotNull().forEach(action = ::visit)
+        signature.returnType?.let(block = ::visit)
+        signature.typeParameters.forEach { parameter -> parameter.bounds.forEach { visit(type = it.resolve()) } }
     }
 
     private fun KSType.isFlow(): Boolean = when (val type = declaration.expandedDeclaration()) {
-        is KSClassDeclaration -> type.isOrExtends("kotlinx.coroutines.flow.Flow")
+        is KSClassDeclaration -> type.isOrExtends(qualifiedName = "kotlinx.coroutines.flow.Flow")
         is KSTypeParameter -> type.bounds.any { it.resolve().isFlow() }
         else -> false
     }

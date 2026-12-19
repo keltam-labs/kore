@@ -12,7 +12,10 @@ import com.keltam.kore.navigation.Navigator
 @KoreModel
 internal class ServerInfoViewModel(
     handle: SavedStateHandle,
-) : KoreViewModel<ServerInfoUiState, ServerInfoUiIntent, UiEffect>(handle, { ServerInfoUiState }) {
+) : KoreViewModel<ServerInfoUiState, ServerInfoUiIntent, UiEffect>(
+    savedStateHandle = handle,
+    defaultUiState = { ServerInfoUiState },
+) {
     @Action(ServerInfoUiIntent.Back::class)
     fun back(nav: Navigator) {
         nav.back()
@@ -23,7 +26,7 @@ internal class ServerInfoViewModel(
         returnsResult = [AboutUiIntent.ServerInfoRead::class],
     )
     fun confirmServerInfo(nav: Navigator) {
-        nav.back(result = AboutUiIntent.ServerInfoRead("Detalles del servidor leídos"))
+        nav.back(result = AboutUiIntent.ServerInfoRead(message = "Detalles del servidor leídos"))
     }
 }
 

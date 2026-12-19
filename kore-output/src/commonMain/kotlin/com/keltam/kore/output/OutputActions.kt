@@ -28,7 +28,7 @@ public inline fun <T, E, F : Any> Output<T, E>.onFailure(
     type: KClass<F>,
     action: (F) -> Unit,
 ): Output<T, E> {
-    if (this is Output.Failure && type.isInstance(error)) {
+    if (this is Output.Failure && type.isInstance(value = error)) {
         @Suppress("UNCHECKED_CAST")
         action(error as F)
     }

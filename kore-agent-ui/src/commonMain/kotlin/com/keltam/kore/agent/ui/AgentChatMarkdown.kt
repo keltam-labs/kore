@@ -45,13 +45,13 @@ private sealed interface MarkdownBlock {
     ) : MarkdownBlock
 }
 
-private val headingPattern = Regex("""(#{1,6})\s+(.+)""")
-private val listPattern = Regex("""([-+*]|[0-9]+[.)])\s+(.+)""")
-private val fencePattern = Regex("""(`{3,}|~{3,})(.*)""")
+private val headingPattern = Regex(pattern = """(#{1,6})\s+(.+)""")
+private val listPattern = Regex(pattern = """([-+*]|[0-9]+[.)])\s+(.+)""")
+private val fencePattern = Regex(pattern = """(`{3,}|~{3,})(.*)""")
 
 // Un delimitador ocupa toda su secuencia. Así una negrita abierta no se convierte en cursiva.
 private val inlinePattern = Regex(
-    """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
+    pattern = """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
         """|__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
         """|\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" +
         """|_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",
@@ -64,7 +64,7 @@ private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
         if (paragraph.isEmpty()) {
             return
         }
-        add(MarkdownBlock.Paragraph(paragraph.joinToString(" ")))
+        add(element = MarkdownBlock.Paragraph(text = paragraph.joinToString(separator = " ")))
         paragraph.clear()
     }
 
@@ -72,9 +72,9 @@ private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
     while (lines.hasNext()) {
         val original = lines.next()
         val line = original.trim()
-        val fence = fencePattern.matchEntire(line)
-        val heading = headingPattern.matchEntire(line)
-        val listItem = listPattern.matchEntire(line)
+        val fence = fencePattern.matchEntire(input = line)
+        val heading = headingPattern.matchEntire(input = line)
+        val listItem = listPattern.matchEntire(input = line)
         when {
             fence != null -> {
                 flush()
@@ -91,18 +91,31 @@ private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
                     code += codeLine
                 }
                 if (!closed) {
-                    code.add(0, original)
+                    code.add(
+                        index = 0,
+                        element = original,
+                    )
                 }
-                add(MarkdownBlock.Code(code.joinToString("\n")))
+                add(element = MarkdownBlock.Code(text = code.joinToString(separator = "\n")))
             }
             heading != null -> {
                 flush()
-                add(MarkdownBlock.Heading(heading.groupValues[1].length, heading.groupValues[2]))
+                add(
+                    element = MarkdownBlock.Heading(
+                        level = heading.groupValues[1].length,
+                        text = heading.groupValues[2],
+                    ),
+                )
             }
             listItem != null -> {
                 flush()
                 val marker = listItem.groupValues[1]
-                add(MarkdownBlock.ListItem(if (marker.first().isDigit()) marker else "•", listItem.groupValues[2]))
+                add(
+                    element = MarkdownBlock.ListItem(
+                        marker = if (marker.first().isDigit()) marker else "•",
+                        text = listItem.groupValues[2],
+                    ),
+                )
             }
             line.isBlank() -> flush()
             else -> paragraph += line
@@ -121,9 +134,12 @@ internal fun markdownInline(
     var cursor = 0
     var searchFrom = 0
     while (searchFrom < text.length) {
-        val match = inlinePattern.find(text, searchFrom) ?: break
+        val match = inlinePattern.find(
+            input = text,
+            startIndex = searchFrom,
+        ) ?: break
         val start = match.range.first
-        val previous = text.getOrNull(start - 1)
+        val previous = text.getOrNull(index = start - 1)
         val startsInsideDelimiter = when (text[start]) {
             '*' -> previous == '*'
             '_' -> previous != null && (
@@ -136,18 +152,23 @@ internal fun markdownInline(
             searchFrom = start + 1
             continue
         }
-        append(text.substring(cursor, match.range.first))
+        append(
+            text = text.substring(
+                startIndex = cursor,
+                endIndex = match.range.first,
+            ),
+        )
         val groups = match.groupValues
         when {
-            groups[1].isNotEmpty() -> withStyle(code) { append(groups[1]) }
-            groups[2].isNotEmpty() -> withStyle(bold) { append(groups[2]) }
-            groups[3].isNotEmpty() -> withStyle(bold) { append(groups[3]) }
-            else -> withStyle(italic) { append(groups[4].ifEmpty { groups[5] }) }
+            groups[1].isNotEmpty() -> withStyle(style = code) { append(text = groups[1]) }
+            groups[2].isNotEmpty() -> withStyle(style = bold) { append(text = groups[2]) }
+            groups[3].isNotEmpty() -> withStyle(style = bold) { append(text = groups[3]) }
+            else -> withStyle(style = italic) { append(text = groups[4].ifEmpty { groups[5] }) }
         }
         cursor = match.range.last + 1
         searchFrom = cursor
     }
-    append(text.substring(cursor))
+    append(text = text.substring(startIndex = cursor))
 }
 
 @Composable
@@ -155,9 +176,14 @@ internal fun AgentChatMarkdown(
     source: String,
     style: AgentChatStyle,
 ) {
-    val blocks = remember(source) { markdownBlocks(source) }
-    Column(verticalArrangement = Arrangement.spacedBy(style.gap)) {
-        for (block in blocks) MarkdownBlockContent(block, style)
+    val blocks = remember(key1 = source) { markdownBlocks(source = source) }
+    Column(verticalArrangement = Arrangement.spacedBy(space = style.gap)) {
+        for (block in blocks) {
+            MarkdownBlockContent(
+                block = block,
+                style = style,
+            )
+        }
     }
 }
 
@@ -169,13 +195,19 @@ private fun MarkdownBlockContent(
     val body = style.body.copy(color = style.text)
     when (block) {
         is MarkdownBlock.Paragraph -> BasicText(
-            rememberInline(block.text, style),
+            text = rememberInline(
+                text = block.text,
+                style = style,
+            ),
             style = body,
         )
         is MarkdownBlock.Heading -> BasicText(
-            rememberInline(block.text, style),
-            Modifier.semantics { heading() },
-            style.title
+            text = rememberInline(
+                text = block.text,
+                style = style,
+            ),
+            modifier = Modifier.semantics { heading() },
+            style = style.title
                 .copy(
                     color = style.text,
                     letterSpacing = 0.sp,
@@ -184,22 +216,29 @@ private fun MarkdownBlockContent(
                     if (size.isSpecified) it.copy(fontSize = size * (1f + (6 - block.level) * 0.06f)) else it
                 },
         )
-        is MarkdownBlock.ListItem -> Row(horizontalArrangement = Arrangement.spacedBy(style.gap)) {
+        is MarkdownBlock.ListItem -> Row(horizontalArrangement = Arrangement.spacedBy(space = style.gap)) {
             BasicText(
-                block.marker,
+                text = block.marker,
                 style = body,
             )
-            BasicText(rememberInline(block.text, style), Modifier.weight(1f), body)
+            BasicText(
+                text = rememberInline(
+                    text = block.text,
+                    style = style,
+                ),
+                modifier = Modifier.weight(weight = 1f),
+                style = body,
+            )
         }
         is MarkdownBlock.Code -> BasicText(
-            block.text,
-            Modifier
+            text = block.text,
+            modifier = Modifier
                 .fillMaxWidth()
-                .clip(style.controlShape)
-                .background(style.container)
-                .horizontalScroll(rememberScrollState())
-                .padding(style.gap),
-            style.code.copy(color = style.text),
+                .clip(shape = style.controlShape)
+                .background(color = style.container)
+                .horizontalScroll(state = rememberScrollState())
+                .padding(all = style.gap),
+            style = style.code.copy(color = style.text),
         )
     }
 }
@@ -208,4 +247,13 @@ private fun MarkdownBlockContent(
 private fun rememberInline(
     text: String,
     style: AgentChatStyle,
-) = remember(text, style.code, style.container) { markdownInline(text, style) }
+) = remember(
+    key1 = text,
+    key2 = style.code,
+    key3 = style.container,
+) {
+    markdownInline(
+        text = text,
+        style = style,
+    )
+}

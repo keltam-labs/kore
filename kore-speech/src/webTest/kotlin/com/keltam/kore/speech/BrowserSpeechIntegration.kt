@@ -32,49 +32,85 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
     try {
         browser.configure("audioinput", "", "prompt")
         val recognizer = KoreSpeech.recognizer()
-        assertTrue(recognizer.endsWithUtterance)
+        assertTrue(actual = recognizer.endsWithUtterance)
         // Las consultas del navegador resuelven promesas con el reloj real.
         assertEquals(
-            SpeechAvailability.Available,
-            withContext(Dispatchers.Default) {
+            expected = SpeechAvailability.Available,
+            actual = withContext(context = Dispatchers.Default) {
                 recognizer.availabilityChanges.first()
             },
         )
-        assertEquals(0, browser.deviceListeners())
+        assertEquals(
+            expected = 0,
+            actual = browser.deviceListeners(),
+        )
 
         val events = mutableListOf<SpeechEvent>()
-        val listening = launch { recognizer.listen("es-PE").toList(events) }
+        val listening = launch { recognizer.listen(languageTag = "es-PE").toList(destination = events) }
         runCurrent()
-        assertEquals(1, browser.starts())
-        assertEquals("es-PE,true,false,1", browser.configuration())
+        assertEquals(
+            expected = 1,
+            actual = browser.starts(),
+        )
+        assertEquals(
+            expected = "es-PE,true,false,1",
+            actual = browser.configuration(),
+        )
 
         browser.result("Hol", false)
         recognizer.stop()
         recognizer.stop()
-        assertEquals(1, browser.stops())
-        assertEquals(0, browser.aborts())
+        assertEquals(
+            expected = 1,
+            actual = browser.stops(),
+        )
+        assertEquals(
+            expected = 0,
+            actual = browser.aborts(),
+        )
 
         browser.result("Hola.", true)
         listening.join()
-        assertEquals(listOf(SpeechEvent.Listening, SpeechEvent.Partial("Hol"), SpeechEvent.Final("Hola.")), events)
-        assertEquals(1, browser.aborts())
-        assertFalse(browser.hasHandlers())
+        assertEquals(
+            expected = listOf(
+                SpeechEvent.Listening,
+                SpeechEvent.Partial(
+                    text = "Hol",
+                ),
+                SpeechEvent.Final(text = "Hola."),
+            ),
+            actual = events,
+        )
+        assertEquals(
+            expected = 1,
+            actual = browser.aborts(),
+        )
+        assertFalse(actual = browser.hasHandlers())
 
-        val cancelled = launch { recognizer.listen("en-GB").toList() }
+        val cancelled = launch { recognizer.listen(languageTag = "en-GB").toList() }
         runCurrent()
-        assertTrue(browser.hasHandlers())
+        assertTrue(actual = browser.hasHandlers())
         cancelled.cancelAndJoin()
-        assertEquals(2, browser.aborts())
-        assertFalse(browser.hasHandlers())
+        assertEquals(
+            expected = 2,
+            actual = browser.aborts(),
+        )
+        assertFalse(actual = browser.hasHandlers())
 
         val errors = mutableListOf<SpeechEvent>()
-        val failed = launch { recognizer.listen("en-GB").toList(errors) }
+        val failed = launch { recognizer.listen(languageTag = "en-GB").toList(destination = errors) }
         runCurrent()
         browser.error("service-not-allowed")
         failed.join()
-        assertEquals(listOf(SpeechEvent.Listening, SpeechEvent.Failure(SpeechError.ServiceNotAllowed)), errors)
-        assertEquals(3, browser.aborts())
-        assertFalse(browser.hasHandlers())
+        assertEquals(
+            expected = listOf(SpeechEvent.Listening, SpeechEvent.Failure(error = SpeechError.ServiceNotAllowed)),
+            actual = errors,
+        )
+        assertEquals(
+            expected = 3,
+            actual = browser.aborts(),
+        )
+        assertFalse(actual = browser.hasHandlers())
     } finally {
         browser.restore()
     }
@@ -85,31 +121,56 @@ internal fun testBrowserMicrophone(install: () -> BrowserSpeechFixture) = runTes
     val browser = install()
     try {
         val recognizer = KoreSpeech.recognizer()
-        val absent = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+        val absent = SpeechAvailability.Unavailable(reason = SpeechUnavailableReason.NoMicrophone)
 
-        suspend fun availability() = withContext(Dispatchers.Default) { recognizer.checkAvailability() }
+        suspend fun availability() = withContext(context = Dispatchers.Default) { recognizer.checkAvailability() }
 
         browser.configure("", "", "granted")
-        assertEquals(absent, availability())
         assertEquals(
-            listOf(SpeechEvent.Failure(SpeechError.Unavailable(SpeechUnavailableReason.NoMicrophone))),
-            withContext(Dispatchers.Default) { recognizer.listen("es-PE").toList() },
+            expected = absent,
+            actual = availability(),
         )
-        assertEquals(0, browser.starts())
+        assertEquals(
+            expected = listOf(
+                element = SpeechEvent.Failure(
+                    error = SpeechError.Unavailable(reason = SpeechUnavailableReason.NoMicrophone),
+                ),
+            ),
+            actual = withContext(context = Dispatchers.Default) { recognizer.listen(languageTag = "es-PE").toList() },
+        )
+        assertEquals(
+            expected = 0,
+            actual = browser.starts(),
+        )
 
         browser.configure("", "", "prompt")
-        assertEquals(SpeechAvailability.Available, availability())
-        val listening = launch { recognizer.listen("es-PE").toList() }
+        assertEquals(
+            expected = SpeechAvailability.Available,
+            actual = availability(),
+        )
+        val listening = launch { recognizer.listen(languageTag = "es-PE").toList() }
         runCurrent()
-        assertEquals(1, browser.starts())
+        assertEquals(
+            expected = 1,
+            actual = browser.starts(),
+        )
         listening.cancelAndJoin()
 
         browser.configure("audiooutput", "Altavoces", "unsupported")
-        assertEquals(absent, availability())
+        assertEquals(
+            expected = absent,
+            actual = availability(),
+        )
         browser.configure("", "", "unsupported")
-        assertEquals(SpeechAvailability.Available, availability())
+        assertEquals(
+            expected = SpeechAvailability.Available,
+            actual = availability(),
+        )
         browser.configure("audioinput", "", "denied")
-        assertEquals(SpeechAvailability.Available, availability())
+        assertEquals(
+            expected = SpeechAvailability.Available,
+            actual = availability(),
+        )
     } finally {
         browser.restore()
     }

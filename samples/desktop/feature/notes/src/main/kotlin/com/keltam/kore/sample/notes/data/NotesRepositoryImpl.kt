@@ -16,17 +16,17 @@ internal class NotesRepositoryImpl(
     @Concurrent
     override suspend fun notes() = remote.notes().mapFailure { it.toNotesError() }
 
-    @SharedQueue(NoteWrites::class)
-    override suspend fun add(text: String) = remote.add(NewNoteDto(text)).mapFailure { it.toNotesError() }
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun add(text: String) = remote.add(note = NewNoteDto(text = text)).mapFailure { it.toNotesError() }
 
-    @SharedQueue(NoteWrites::class)
-    override suspend fun delete(id: Int) = remote.delete(id).mapFailure { it.toNotesError() }
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun delete(id: Int) = remote.delete(id = id).mapFailure { it.toNotesError() }
 }
 
 private fun NetworkError.toNotesError(): NotesError = when (this) {
-    is NetworkError.Connectivity -> NotesError(cause)
-    is NetworkError.Serialization -> NotesError(cause)
-    is NetworkError.Unexpected -> NotesError(cause)
+    is NetworkError.Connectivity -> NotesError(cause = cause)
+    is NetworkError.Serialization -> NotesError(cause = cause)
+    is NetworkError.Unexpected -> NotesError(cause = cause)
     is NetworkError.Http -> NotesError()
 }
 

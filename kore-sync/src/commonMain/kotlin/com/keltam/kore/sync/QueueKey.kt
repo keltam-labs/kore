@@ -9,5 +9,5 @@ package com.keltam.kore.sync
  * ```
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class QueueKey

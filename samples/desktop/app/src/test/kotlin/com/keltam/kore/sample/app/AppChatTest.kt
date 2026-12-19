@@ -54,23 +54,33 @@ class AppChatTest {
     private fun assertNotesClickableWithChat(custom: Boolean) = runComposeUiTest {
         koin = startApp()
         setContent {
-            Box(Modifier.size(720.dp, 640.dp)) {
+            Box(
+                modifier = Modifier.size(
+                    width = 720.dp,
+                    height = 640.dp,
+                ),
+            ) {
                 App {
                     if (custom) CustomNotesChat() else StyledNotesChat()
                 }
             }
         }
-        awaitText("Asistente de Notas")
-        awaitText("Comprar pan")
+        awaitText(text = "Asistente de Notas")
+        awaitText(text = "Comprar pan")
 
         // Toca el texto dentro de la tarjeta, en la parte que queda a la izquierda del panel.
         onNodeWithText(
-            "Comprar pan",
+            text = "Comprar pan",
             useUnmergedTree = true,
         ).performTouchInput {
-            click(Offset(5f, center.y))
+            click(
+                position = Offset(
+                    x = 5f,
+                    y = center.y,
+                ),
+            )
         }
-        awaitText("Nota 1")
+        awaitText(text = "Nota 1")
     }
 
     @Test
@@ -79,39 +89,42 @@ class AppChatTest {
         lateinit var chat: AgentChatViewModel
         setContent {
             App {
-                val model = agentChatViewModel(rememberAgentChatOwner())
+                val model = agentChatViewModel(owner = rememberAgentChatOwner())
                 SideEffect { chat = model }
-                StyledNotesChat(model)
+                StyledNotesChat(model = model)
             }
         }
-        awaitText("Comprar pan")
+        awaitText(text = "Comprar pan")
 
-        sendChat("Consulta las notas.")
-        awaitText("3 notas")
+        sendChat(text = "Consulta las notas.")
+        awaitText(text = "3 notas")
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
-        sendChat("añade compras")
-        awaitText("Añade una nota · text: \"compras\"")
-        val draft = koin.get<KoreDriver>().dispatch("update-draft", """{"text":"Otro borrador"}""")
-        assertNull(draft.error)
-        onNodeWithText("Aprobar").performClick()
-        awaitText("Nota añadida: compras")
-        val stored = assertNotNull(koin.get<NotesRepository>().notes().getOrNull())
-        assertTrue(stored.any { it.text == "compras" })
-        assertTrue(stored.none { it.text == "Otro borrador" })
+        sendChat(text = "añade compras")
+        awaitText(text = "Añade una nota · text: \"compras\"")
+        val draft = koin.get<KoreDriver>().dispatch(
+            type = "update-draft",
+            json = """{"text":"Otro borrador"}""",
+        )
+        assertNull(actual = draft.error)
+        onNodeWithText(text = "Aprobar").performClick()
+        awaitText(text = "Nota añadida: compras")
+        val stored = assertNotNull(actual = koin.get<NotesRepository>().notes().getOrNull())
+        assertTrue(actual = stored.any { it.text == "compras" })
+        assertTrue(actual = stored.none { it.text == "Otro borrador" })
         assertTrue(
-            notesResource().getValue("data").jsonArray.any {
-                it.jsonObject["text"] == JsonPrimitive("compras")
+            actual = notesResource().getValue(key = "data").jsonArray.any {
+                it.jsonObject["text"] == JsonPrimitive(value = "compras")
             },
         )
 
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
-        sendChat("Añade: Rechazada")
-        awaitText("Aprobar")
-        onNodeWithText("Rechazar").performClick()
-        awaitText("Una operación quedó sin completar.")
+        sendChat(text = "Añade: Rechazada")
+        awaitText(text = "Aprobar")
+        onNodeWithText(text = "Rechazar").performClick()
+        awaitText(text = "Una operación quedó sin completar.")
         assertTrue(
-            notesResource().getValue("data").jsonArray.none {
-                it.jsonObject["text"] == JsonPrimitive("Rechazada")
+            actual = notesResource().getValue(key = "data").jsonArray.none {
+                it.jsonObject["text"] == JsonPrimitive(value = "Rechazada")
             },
         )
     }
@@ -122,33 +135,42 @@ class AppChatTest {
         lateinit var chat: AgentChatViewModel
         setContent {
             App {
-                val model = agentChatViewModel(rememberAgentChatOwner())
+                val model = agentChatViewModel(owner = rememberAgentChatOwner())
                 SideEffect { chat = model }
-                StyledNotesChat(model)
+                StyledNotesChat(model = model)
             }
         }
-        awaitText("Comprar pan")
+        awaitText(text = "Comprar pan")
 
-        sendChat("Limpia las notas")
+        sendChat(text = "Limpia las notas")
         for (text in listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")) {
-            awaitText("Aprobar")
-            val approval = runOnUiThread { assertNotNull(chat.uiState.pendingApproval) }
+            awaitText(text = "Aprobar")
+            val approval = runOnUiThread { assertNotNull(actual = chat.uiState.pendingApproval) }
             val note = approval.call.input
-                .getValue("json")
+                .getValue(key = "json")
                 .jsonObject
-                .getValue("note")
+                .getValue(key = "note")
                 .jsonObject
-            assertEquals(JsonPrimitive(text), note["text"])
-            assertEquals("Borra la nota confirmada · note: $note", approval.description)
-            awaitText(approval.description)
-            val decision = if (approval.description.contains("Llamar a Ana")) "Rechazar" else "Aprobar"
+            assertEquals(
+                expected = JsonPrimitive(value = text),
+                actual = note["text"],
+            )
+            assertEquals(
+                expected = "Borra la nota confirmada · note: $note",
+                actual = approval.description,
+            )
+            awaitText(text = approval.description)
+            val decision = if (approval.description.contains(other = "Llamar a Ana")) "Rechazar" else "Aprobar"
             if (text == "Pagar la luz") {
-                onNodeWithText(decision).performClick()
+                onNodeWithText(text = decision).performClick()
             } else {
-                decideAndAwaitNextApproval(chat, decision)
+                decideAndAwaitNextApproval(
+                    chat = chat,
+                    decision = decision,
+                )
             }
         }
-        awaitText("Borrada: Pagar la luz")
+        awaitText(text = "Borrada: Pagar la luz")
 
         val reply = runOnUiThread {
             chat.uiState.items
@@ -157,14 +179,14 @@ class AppChatTest {
                 .text
         }
         assertEquals(
-            listOf("Borrada: Comprar pan", "Borrado rechazado: Llamar a Ana", "Borrada: Pagar la luz"),
-            reply.split("\n\n"),
+            expected = listOf("Borrada: Comprar pan", "Borrado rechazado: Llamar a Ana", "Borrada: Pagar la luz"),
+            actual = reply.split("\n\n"),
         )
         assertEquals(
-            listOf("Llamar a Ana"),
-            notesResource().getValue("data").jsonArray.map {
+            expected = listOf(element = "Llamar a Ana"),
+            actual = notesResource().getValue(key = "data").jsonArray.map {
                 it.jsonObject
-                    .getValue("text")
+                    .getValue(key = "text")
                     .jsonPrimitive.content
             },
         )
@@ -174,65 +196,85 @@ class AppChatTest {
     fun givenMultilineNote_whenSavingAndReloadingThroughChat_thenPreservesText() = runComposeUiTest {
         koin = startApp()
         setContent { App { StyledNotesChat() } }
-        awaitText("Comprar pan")
+        awaitText(text = "Comprar pan")
 
         val text = "Primera línea | detalle\nSegunda línea"
-        sendChat("Añade: $text")
-        awaitText("Aprobar")
-        onNodeWithText("Aprobar").performClick()
+        sendChat(text = "Añade: $text")
+        awaitText(text = "Aprobar")
+        onNodeWithText(text = "Aprobar").performClick()
         // La respuesta pasa por Markdown y reparte las líneas en nodos distintos: el contenido exacto lo comprueba el repositorio.
         waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithText(
-                "Nota añadida: Primera línea",
+                text = "Nota añadida: Primera línea",
                 substring = true,
             ).fetchSemanticsNodes().isNotEmpty()
         }
 
-        val stored = assertNotNull(koin.get<NotesRepository>().notes().getOrNull())
-        assertEquals(4, stored.size)
-        assertEquals(text, stored.single { it.id == 4 }.text)
+        val stored = assertNotNull(actual = koin.get<NotesRepository>().notes().getOrNull())
+        assertEquals(
+            expected = 4,
+            actual = stored.size,
+        )
+        assertEquals(
+            expected = text,
+            actual = stored.single { it.id == 4 }.text,
+        )
     }
 
     @Test
     fun givenNotesLoadFailure_whenQueryingScreenAndChat_thenShowsErrorWithoutException() = runComposeUiTest {
         koin = startApp(
-            FakeServer(
+            server = FakeServer(
                 latency = Duration.ZERO,
                 failNotesLoad = true,
             ),
         )
         setContent { App { StyledNotesChat() } }
-        awaitText("Reintentar")
+        awaitText(text = "Reintentar")
         val notes = notesResource()
-        assertEquals(JsonPrimitive("error"), notes["variant"])
-        assertEquals(JsonPrimitive("No se pudieron cargar las notas"), notes["message"])
-        assertEquals(JsonNull, notes["data"])
-        assertEquals(setOf("variant", "data", "message"), notes.keys)
+        assertEquals(
+            expected = JsonPrimitive(value = "error"),
+            actual = notes["variant"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = "No se pudieron cargar las notas"),
+            actual = notes["message"],
+        )
+        assertEquals(
+            expected = JsonNull,
+            actual = notes["data"],
+        )
+        assertEquals(
+            expected = setOf("variant", "data", "message"),
+            actual = notes.keys,
+        )
 
-        sendChat("Consulta las notas")
-        awaitText("Error de carga: No se pudieron cargar las notas")
+        sendChat(text = "Consulta las notas")
+        awaitText(text = "Error de carga: No se pudieron cargar las notas")
     }
 
     private suspend fun notesResource(): JsonObject {
         val screen = koin
             .get<KoreDriver>()
-            .call("kore_screen", "{}")
-            .jsonObject
-            .getValue("screens")
+            .call(
+                name = "kore_screen",
+                argumentsJson = "{}",
+            ).jsonObject
+            .getValue(key = "screens")
             .jsonArray
             .singleOrNull()
             ?.jsonObject
-        val state = screen?.get("state") as? JsonObject
-        return state?.get("notes") as? JsonObject ?: JsonObject(emptyMap())
+        val state = screen?.get(key = "state") as? JsonObject
+        return state?.get(key = "notes") as? JsonObject ?: JsonObject(content = emptyMap())
     }
 
     private fun ComposeUiTest.decideAndAwaitNextApproval(
         chat: AgentChatViewModel,
         decision: String,
     ) {
-        awaitText("Aprobar")
-        val currentApproval = runOnUiThread { assertNotNull(chat.uiState.pendingApproval).id }
-        onNodeWithText(decision).performClick()
+        awaitText(text = "Aprobar")
+        val currentApproval = runOnUiThread { assertNotNull(actual = chat.uiState.pendingApproval).id }
+        onNodeWithText(text = decision).performClick()
         waitUntil(timeoutMillis = 5_000) {
             runOnUiThread {
                 chat.uiState.pendingApproval
@@ -243,7 +285,7 @@ class AppChatTest {
     }
 
     private fun ComposeUiTest.sendChat(text: String) {
-        onNodeWithContentDescription("Mensaje").performTextInput(text)
-        onNodeWithText("Enviar").performClick()
+        onNodeWithContentDescription(label = "Mensaje").performTextInput(text = text)
+        onNodeWithText(text = "Enviar").performClick()
     }
 }

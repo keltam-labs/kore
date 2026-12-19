@@ -36,10 +36,13 @@ public fun interface NoteFormatter {
 public class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val formatter: NoteFormatter,
-) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(savedStateHandle, { NotesUiState() }) {
+) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = { NotesUiState() },
+) {
     @Action(NotesUiIntent.Add::class)
     public suspend fun add(intent: NotesUiIntent.Add) {
-        setUiState { copy(notes = notes + formatter.format(intent.text)) }
+        setUiState { copy(notes = notes + formatter.format(text = intent.text)) }
     }
 
     @Action(NotesUiIntent.Clear::class)

@@ -20,5 +20,6 @@ public class StatefulScope<H : Any> internal constructor(
 internal val StatefulScope<*>.substateHandler: UiSubstateHandler
     get() = handler as? UiSubstateHandler
         ?: error(
-            "${handler::class.simpleName} no implementa UiSubstateHandler: los substates necesitan un KoreViewModel",
+            message = "${handler::class.simpleName} no implementa UiSubstateHandler: " +
+                "los substates necesitan un KoreViewModel",
         )
