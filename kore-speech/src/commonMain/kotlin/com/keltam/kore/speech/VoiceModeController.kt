@@ -2,13 +2,9 @@ package com.keltam.kore.speech
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -48,8 +44,8 @@ public class VoiceModeController(
     public var state: VoiceModeState = VoiceModeState()
         private set
 
-    /** La sesión del reconocedor en curso (o la espera para volver a escuchar). */
-    private var sessionJob: Job? = null
+    private val recognition = RecognitionSession(speechRecognizer, scope, this.finalTimeout)
+    private var reopenJob: Job? = null
 
     /** La espera de [silence] desde la última voz: al cumplirse, se cierra la frase. */
     private var silenceJob: Job? = null
@@ -59,9 +55,6 @@ public class VoiceModeController(
 
     /** La espera de [maxUtterance] desde la primera voz de la frase: al cumplirse, se cierra aunque siga sonando. */
     private var utteranceJob: Job? = null
-
-    /** El número de la sesión en curso: el fin de una sesión vieja no cuenta. */
-    private var session: Int = 0
 
     /** El reconocedor de esta sesión da el nivel del micrófono. */
     private var firstLevel = CompletableDeferred<Unit>()
@@ -77,16 +70,8 @@ public class VoiceModeController(
     /** En esta sesión hubo voz o texto: si se cierra, hay algo más que lo de [carried] por esperar. */
     private var voiceInSession: Boolean = false
 
-    /** Ya se pidió el final de esta sesión: su fin cierra la frase. */
-    private var stopRequested: Boolean = false
-
     private var detector = newDetector()
     private var languageTag: String? = null
-    private var finalJob: Job? = null
-    private var captureEnded: Boolean = false
-
-    /** La colección anterior puede seguir liberando recursos tras publicar el resultado. */
-    private var sessionCleanup: Job? = null
 
     /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
     public fun start(languageTag: String): Unit {
@@ -126,75 +111,56 @@ public class VoiceModeController(
      * silencio sigue corriendo desde la última voz.
      */
     private fun openSession(reopening: Boolean = false, relistening: Boolean = false) {
-        val current = ++session
         if (!reopening || firstLevel.isCompleted) firstLevel = CompletableDeferred()
         lastPartial = ""
         lastPartialAudio = null
         voiceInSession = false
-        stopRequested = false
-        captureEnded = false
         // el ruido de la sala sigue siendo el mismo: empezar de cero tomaría como ruido a quien ya está hablando
         detector.recalibrate()
         if (!reopening) silenceJob?.cancel()
-        val listening = scope.launch(start = CoroutineStart.LAZY) {
-            sessionCleanup?.join()
-            sessionCleanup = null
-            var terminalReceived = false
-            speechRecognizer.listen(checkNotNull(languageTag))
-                .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
-                .takeWhile { event ->
-                    if (current != session || terminalReceived) return@takeWhile false
-                    when (event) {
-                        is SpeechEvent.Preparing -> {
-                            idleJob?.cancel()
-                            update(state.copy(phase = VoiceModePhase.Preparing, progress = event.progress))
-                        }
-                        SpeechEvent.Listening -> {
-                            if (idleJob?.isActive != true) armIdle()
-                            update(state.copy(phase = VoiceModePhase.Listening, progress = null))
-                        }
-                        is SpeechEvent.Level -> onLevel(level = event.value)
-                        SpeechEvent.Transcribing -> {
-                            voiceInSession = true
-                            silenceJob?.cancel()
-                            if (!captureEnded) {
-                                captureEnded = true
-                                armFinalTimeout()
-                            }
-                            update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
-                        }
-                        // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
-                        SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
-                        is SpeechEvent.Partial -> onPartial(text = event.text, audio = event.audio)
-                        is SpeechEvent.Final, is SpeechEvent.Failure -> {
-                            terminalReceived = true
-                            sessionCleanup = coroutineContext.job
-                            sessionJob = null
-                            onSessionEnd(
-                                text = (event as? SpeechEvent.Final)?.text,
-                                audio = (event as? SpeechEvent.Final)?.audio,
-                                failure = (event as? SpeechEvent.Failure)?.error,
-                            )
-                            return@takeWhile false
-                        }
-                    }
-                    true
-                }.collect {}
-            if (current == session && !terminalReceived) onSessionEnd(text = null, failure = null)
-        }
-        sessionJob = listening
-        update(
-            if (reopening || relistening) state.copy(phase = VoiceModePhase.Listening, level = null, progress = null)
-            else VoiceModeState(isOn = true, phase = VoiceModePhase.Preparing),
+        recognition.start(
+            languageTag = checkNotNull(languageTag),
+            onStart = {
+                update(
+                    if (reopening || relistening) state.copy(phase = VoiceModePhase.Listening, level = null, progress = null)
+                    else VoiceModeState(isOn = true, phase = VoiceModePhase.Preparing),
+                )
+            },
+            onEvent = ::onEvent,
+            onTerminal = ::onEvent,
         )
-        listening.start()
+    }
+
+    private fun onEvent(event: SpeechEvent?) {
+        when (event) {
+            is SpeechEvent.Preparing -> {
+                idleJob?.cancel()
+                update(state.copy(phase = VoiceModePhase.Preparing, progress = event.progress))
+            }
+            SpeechEvent.Listening -> {
+                if (idleJob?.isActive != true) armIdle()
+                update(state.copy(phase = VoiceModePhase.Listening, progress = null))
+            }
+            is SpeechEvent.Level -> onLevel(level = event.value)
+            SpeechEvent.Transcribing -> {
+                voiceInSession = true
+                silenceJob?.cancel()
+                update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
+            }
+            // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
+            SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
+            is SpeechEvent.Partial -> onPartial(text = event.text, audio = event.audio)
+            is SpeechEvent.Final -> onSessionEnd(text = event.text, audio = event.audio, failure = null)
+            is SpeechEvent.Failure -> onSessionEnd(text = null, failure = event.error)
+            null -> onSessionEnd(text = null, failure = null)
+        }
     }
 
     private fun onLevel(level: Float) {
         firstLevel.complete(Unit)
         val isVoice = detector.isVoice(level)
         if (isVoice) voiceInSession = true
-        if (isVoice && !stopRequested &&
+        if (isVoice && !recognition.stopRequested &&
             (state.phase == VoiceModePhase.Preparing || state.phase == VoiceModePhase.Listening)
         ) {
             onVoice()
@@ -217,12 +183,12 @@ public class VoiceModeController(
         lastPartialAudio = audio
         val hasNewWords = partial.wordCount() > lastPartial.wordCount()
         val hasLevels = firstLevel.isCompleted
-        val startsListening = state.phase == VoiceModePhase.Preparing && !stopRequested
+        val startsListening = state.phase == VoiceModePhase.Preparing && !recognition.stopRequested
         lastPartial = partial
         voiceInSession = true
         when {
             startsListening -> onVoice()
-            stopRequested || state.phase != VoiceModePhase.Listening -> Unit
+            recognition.stopRequested || state.phase != VoiceModePhase.Listening -> Unit
             hasLevels && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked -> {
                 // El motor puede reconocer voz por debajo del umbral. Un parcial tardío no alarga la pausa.
                 if (silenceJob?.isActive != true) onVoice()
@@ -263,7 +229,7 @@ public class VoiceModeController(
         idleJob?.cancel()
         idleJob = scope.launch {
             delay(idleTimeout)
-            if (stopRequested || state.phase == VoiceModePhase.Transcribing) {
+            if (recognition.stopRequested || state.phase == VoiceModePhase.Transcribing) {
                 armIdle()
                 return@launch
             }
@@ -286,33 +252,18 @@ public class VoiceModeController(
     /** El usuario terminó de hablar: lo oído se entrega o, si esta sesión oyó algo, se pide su final. */
     private fun finishUtterance(waitForTerminal: Boolean = false) {
         when {
-            stopRequested -> Unit
+            recognition.stopRequested -> Unit
             // Se cierra con el texto acumulado si la reapertura no detectó voz.
             !waitForTerminal && carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
             state.phase == VoiceModePhase.Listening -> {
-                stopRequested = true
-                val current = session
-                update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
-                if (current != session) return
-                armFinalTimeout()
-                speechRecognizer.stop()
+                recognition.requestFinal {
+                    update(state.copy(phase = VoiceModePhase.Transcribing, level = null))
+                }
             }
         }
     }
 
-    private fun armFinalTimeout() {
-        finalJob?.cancel()
-        val current = session
-        finalJob = scope.launch {
-            delay(finalTimeout)
-            if (current != session) return@launch
-            onSessionEnd(text = null, failure = SpeechError.FinalTimeout)
-        }
-    }
-
     private fun onSessionEnd(text: String?, failure: SpeechError?, audio: SpeechAudio? = null) {
-        finalJob?.cancel()
-        finalJob = null
         val confirmed = text?.trim().orEmpty()
         val timedOut = failure == SpeechError.FinalTimeout
         val fatal = failure?.takeUnless { it == SpeechError.NoSpeech || timedOut }
@@ -323,7 +274,7 @@ public class VoiceModeController(
             }
             confirmed.isNotEmpty() -> {
                 val heard = phrase(next = confirmed)
-                if (stopRequested || speechRecognizer.endsWithUtterance) {
+                if (recognition.stopRequested || speechRecognizer.endsWithUtterance) {
                     deliver(utterance = heard, audio = audio)
                 } else {
                     carryOn(heard = heard, audio = audio)
@@ -332,12 +283,11 @@ public class VoiceModeController(
             carried.isNotEmpty() && !voiceInSession && !timedOut -> deliver(utterance = carried)
             else -> {
                 val retryError = failure ?: SpeechError.NoSpeech.takeIf { carried.isNotEmpty() }
-                if (timedOut) sessionJob?.let { sessionCleanup = it }
                 closeSession()
                 if (idleJob?.isActive != true) armIdle()
-                sessionJob = scope.launch {
+                reopenJob = scope.launch {
                     delay(RelistenDelay)
-                    sessionCleanup?.join()
+                    recognition.awaitCleanup()
                     openSession(relistening = true)
                 }
                 update(VoiceModeUpdate(
@@ -358,7 +308,7 @@ public class VoiceModeController(
         // la pausa cuenta desde la última voz; si no corría (sin parciales, o se estaba transcribiendo), desde ahora
         if (silenceJob?.isActive != true) armSilence()
         if (idleJob?.isActive != true) armIdle()
-        sessionJob = scope.launch {
+        reopenJob = scope.launch {
             delay(ReopenDelay)
             openSession(reopening = true)
         }
@@ -392,21 +342,18 @@ public class VoiceModeController(
 
     /** Corta la sesión en curso (o la espera para volver a escuchar), la pausa y lo oído: su fin ya no cuenta. */
     private fun closeSession() {
-        session++
-        finalJob?.cancel()
-        finalJob = null
+        recognition.cancel()
         carried = ""
         carriedAudio = null
         lastPartial = ""
         lastPartialAudio = null
         voiceInSession = false
-        stopRequested = false
         silenceJob?.cancel()
         silenceJob = null
         utteranceJob?.cancel()
         utteranceJob = null
-        sessionJob?.cancel()
-        sessionJob = null
+        reopenJob?.cancel()
+        reopenJob = null
     }
 
     /** Lo oído de la frase hasta ahora, con lo de las sesiones anteriores. */

@@ -41,10 +41,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
-- La cola de órdenes de Whisper admite hasta 20 segundos de PCM y 32 tramos pendientes.
-  Ambos límites incluyen los tramos que siguen en la cola al detectar la activación; mientras
-  busca la frase, la cola conserva solo los dos más recientes.
-  Si se excede un límite, libera el micrófono y entrega `SpeechError.Failed`.
+- Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.
+  Conserva en orden hasta 20 segundos de PCM y 32 tramos posteriores. Solo al descartar
+  la candidata retoma la búsqueda con los dos más recientes. Si la activación se confirma
+  sin orden y se ha superado algún límite, o si se supera durante la orden, la escucha libera
+  el micrófono y entrega `SpeechError.Failed` sin esperar a que termine la inferencia pendiente.
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.

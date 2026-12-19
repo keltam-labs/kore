@@ -142,11 +142,16 @@ Solo cuando la frase llega sola, la escucha añade al primer tramo de la orden l
 de un segundo de la última voz aceptada. Si vuelve a detectar la frase con otra orden
 durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tramos
 que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.
-Si un tramo cruza ese límite, se conserva entero y cierra la unión. Mientras busca la
-frase, la cola descarta el tramo más antiguo cuando se llena. Durante la captura de la
-orden, la cola admite hasta 20 segundos de PCM pendiente y un máximo de 32 tramos.
-Si se supera cualquiera de esos límites, Whisper libera el micrófono y la escucha
-termina con `SpeechError.Failed`.
+Si un tramo cruza ese límite, se conserva entero y cierra la unión.
+
+La cola reserva el tramo que Whisper va a evaluar, aunque lleguen más tramos antes de
+que empiece a transcribirlo. Solo los tramos siguientes cuentan para el límite de
+20 segundos de PCM y 32 tramos pendientes. Si la frase no coincide, la búsqueda continúa
+con los dos tramos más recientes. Si la frase llega sola, los tramos pendientes forman
+parte de la cola de la orden y cuentan para los mismos límites. Si ya se ha superado
+alguno de ellos al confirmar la activación o se supera durante la orden, la escucha
+libera el micrófono y termina con `SpeechError.Failed`. Otra escucha puede abrir el
+micrófono de inmediato. La siguiente inferencia espera a que termine la anterior.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

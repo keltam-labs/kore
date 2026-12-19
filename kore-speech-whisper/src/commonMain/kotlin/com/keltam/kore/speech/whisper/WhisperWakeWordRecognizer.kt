@@ -8,15 +8,13 @@ import com.keltam.kore.speech.WakeWord
 import com.keltam.kore.speech.WakeWordMatcher
 import com.keltam.kore.speech.WakeWordRecognizer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -24,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -41,6 +38,8 @@ internal class WhisperWakeWordRecognizer(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : WakeWordRecognizer {
     private val policy = WhisperRecognitionPolicy(engine, microphone, permissionGranted)
+
+    private val inferenceLock = Mutex()
 
     override val availability: SpeechAvailability get() = policy.availability
 
@@ -97,14 +96,10 @@ internal class WhisperWakeWordRecognizer(
         emit: suspend (SpeechEvent) -> Unit,
     ): SpeechEvent = coroutineScope {
         val matcher = WakeWordMatcher(wakeWord)
-        val clips = ClipQueue()
+        val clips = WakeWordClipQueue()
         val recording = launch {
             try {
                 record(stream, clips)
-            } catch (overflow: CommandAudioOverflowException) {
-                // La llamada nativa puede tardar en atender la cancelación. El cierre es idempotente.
-                withContext(NonCancellable) { stream.close() }
-                throw overflow
             } finally {
                 clips.close()
             }
@@ -112,7 +107,8 @@ internal class WhisperWakeWordRecognizer(
         try {
             var prepared = false
             val transcription = ClipTranscription(language)
-            for (pending in clips.phrases) {
+            var pending = clips.receiveCandidate()
+            while (pending != null) {
                 val clip = pending.audio.await()
                 if (!prepared) {
                     try {
@@ -123,8 +119,12 @@ internal class WhisperWakeWordRecognizer(
                     prepared = true
                     emit(SpeechEvent.Listening)
                 }
-                val text = transcription.transcribe(clip.samples) ?: continue
-                val match = matcher.find(text) ?: continue
+                val text = transcription.transcribe(clip.samples)
+                val match = text?.let { matcher.find(it) }
+                if (match == null) {
+                    pending = clips.discardAndReceiveNextCandidate()
+                    continue
+                }
                 val audio = WhisperAudio.toSpeechAudio(listOf(clip.samples))
                 if (match.command != null) return@coroutineScope SpeechEvent.Final(text, audio)
                 clips.beginCommand()
@@ -149,7 +149,7 @@ internal class WhisperWakeWordRecognizer(
     }
 
     private suspend fun awaitCommand(
-        clips: ClipQueue,
+        clips: WakeWordClipQueue,
         matcher: WakeWordMatcher,
         transcription: ClipTranscription,
         commandAudio: MutableList<FloatArray>,
@@ -160,7 +160,7 @@ internal class WhisperWakeWordRecognizer(
         var restarted = false
         while (true) {
             val pending = clips.receiveCommandBefore(deadline) ?: break
-            val clip = clips.takeAudio(pending)
+            val clip = pending.audio.await()
             val text = transcription.transcribe(clip.samples)?.trim { !it.isLetterOrDigit() }
             if (text.isNullOrEmpty()) continue
 
@@ -190,7 +190,7 @@ internal class WhisperWakeWordRecognizer(
         private var consecutiveFailures = 0
 
         suspend fun transcribe(samples: FloatArray): String? = try {
-            WhisperText.clean(engine.transcribeClip(samples, language)).also { consecutiveFailures = 0 }
+            WhisperText.clean(infer(samples, language)).also { consecutiveFailures = 0 }
         } catch (error: Exception) {
             val clipFailure = error is WhisperWavWriteException || error is WhisperClipInferenceException
             if (!clipFailure || ++consecutiveFailures >= MAX_CONSECUTIVE_CLIP_FAILURES) throw error
@@ -198,115 +198,37 @@ internal class WhisperWakeWordRecognizer(
         }
     }
 
-    private class ClipQueue {
-        val phrases = Channel<PendingClip>(capacity = 2, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-        private val commands = Channel<PendingClip>(capacity = 32)
-        private var pendingSamples = 0
-        private val lock = Mutex()
-        private var capturingCommand = false
-        private var commandLimit: ComparableTimeMark? = null
-
-        /** Transfiere en orden los tramos acumulados mientras Whisper reconoce la activación. */
-        suspend fun beginCommand() = lock.withLock {
-            capturingCommand = true
-            while (true) {
-                val next = phrases.tryReceive()
-                val pending = next.getOrNull()
-                if (pending == null) {
-                    if (next.isClosed) commands.close()
-                    break
-                }
-                enqueueCommand(pending)
-            }
+    /** La llamada nativa puede seguir en curso al cancelar la espera. Solo ella conserva el bloqueo del motor. */
+    private suspend fun infer(samples: FloatArray, language: String): String {
+        val inference = CoroutineScope(dispatcher).async {
+            inferenceLock.withLock { engine.transcribeClip(samples, language) }
         }
-
-        suspend fun limitCommand(limit: ComparableTimeMark) = lock.withLock { commandLimit = limit }
-
-        suspend fun add(clip: PendingClip): Boolean = lock.withLock {
-            val limit = commandLimit
-            if (limit != null && clip.startedAt >= limit) return@withLock false
-            if (!capturingCommand) return@withLock phrases.trySend(clip).isSuccess
-            enqueueCommand(clip)
-            true
-        }
-
-        /** Bajo el bloqueo, reserva un lugar y cuenta el PCM si el tramo ya está completo. */
-        private fun enqueueCommand(pending: PendingClip) {
-            pending.isCommand = true
-            if (!commands.trySend(pending).isSuccess) throw CommandAudioOverflowException()
-            countSamples(pending.sampleCount)
-        }
-
-        private fun countSamples(size: Int) {
-            pendingSamples += size
-            if (pendingSamples > MAX_PENDING_SAMPLES) throw CommandAudioOverflowException()
-        }
-
-        suspend fun complete(pending: PendingClip, clip: VoiceClip) {
-            lock.withLock {
-                pending.sampleCount = clip.samples.size
-                if (pending.isCommand) countSamples(pending.sampleCount)
-            }
-            pending.audio.complete(clip)
-        }
-
-        suspend fun takeAudio(pending: PendingClip): VoiceClip {
-            val clip = pending.audio.await()
-            lock.withLock { pendingSamples -= clip.samples.size }
-            return clip
-        }
-
-        suspend fun receiveCommandBefore(deadline: ComparableTimeMark): PendingClip? {
-            val clip = commands.tryReceive().getOrNull()
-                ?: withTimeoutOrNull(-deadline.elapsedNow()) { commands.receiveCatching().getOrNull() }
-            return clip?.takeIf { it.startedAt < deadline }
-        }
-
-        suspend fun close() = lock.withLock {
-            // Si la grabación termina antes de la activación, beginCommand aún transfiere la cola.
-            phrases.close()
-            if (capturingCommand) commands.close()
+        return try {
+            inference.await()
+        } finally {
+            inference.cancel()
         }
     }
 
-    private class PendingClip(val startedAt: ComparableTimeMark) {
-        var sampleCount = 0
-        var isCommand = false
-        val audio = CompletableDeferred<VoiceClip>()
-    }
-
-    private class VoiceClip(val samples: FloatArray, val lastVoiceAt: ComparableTimeMark)
-
-    private suspend fun record(stream: PcmAudioStream, clips: ClipQueue) {
-        val voice = WhisperVoiceActivity()
-        val silence = SilenceWatch()
+    private suspend fun record(stream: PcmAudioStream, clips: WakeWordClipQueue) {
         val clipper = WakeWordClipper()
-        val buffer = ByteArray(PcmMicrophone.CHUNK_BYTES)
         var pending: PendingClip? = null
         var lastVoiceAt = timeSource.markNow()
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val size = stream.readWithTimeout(buffer)
-            if (size < 0) break
-            if (size == 0) {
-                delay(10)
-                continue
-            }
-            if (silence.isSilentTooLong(buffer, size)) throw MicrophoneSilentException()
-            val samples = WhisperAudio.toFloat(buffer, size)
-            val hasVoice = voice.isVoice(buffer, size, WhisperAudio.level(samples))
+        stream.readBlocks { samples, _, hasVoice ->
             // Anuncia el inicio para aceptar órdenes que terminan después de la ventana.
             if (hasVoice) {
                 lastVoiceAt = timeSource.markNow()
                 if (pending == null) {
-                    pending = PendingClip(lastVoiceAt)
-                    if (!clips.add(pending)) break
+                    val next = PendingClip(lastVoiceAt)
+                    if (!clips.add(next)) return@readBlocks false
+                    pending = next
                 }
             }
             clipper.append(samples, hasVoice)?.let { samplesInClip ->
                 clips.complete(checkNotNull(pending), VoiceClip(samplesInClip, lastVoiceAt))
                 pending = null
             }
+            true
         }
         clipper.finish()?.let { clips.complete(checkNotNull(pending), VoiceClip(it, lastVoiceAt)) }
     }
@@ -320,9 +242,6 @@ internal class WhisperWakeWordRecognizer(
 
         /** Límite de captura desde el primer tramo que contiene la orden. */
         val COMMAND_LIMIT = 10.seconds
-
-        /** Diez segundos de orden más margen para un tramo entero de hasta nueve segundos y el audio previo. */
-        const val MAX_PENDING_SAMPLES = 20 * WhisperAudio.SAMPLE_RATE
 
         /** Una racha de fallos de tramo indica que la escucha no puede avanzar. */
         const val MAX_CONSECUTIVE_CLIP_FAILURES = 3

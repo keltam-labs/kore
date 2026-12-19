@@ -107,6 +107,21 @@ public class KoreAgent(
     }
 
     private suspend fun runTurn(text: String) {
+        val turn = prepareTurn(text)
+        repeat(maxSteps) {
+            ensureTurnActive()
+            val response = llm.complete(LlmRequest(system, turn.toList(), driver.tools()))
+            response.content.filterIsInstance<LlmBlock.Text>().forEach { publish(KoreAgentMessage.Assistant(it.text)) }
+            if (response.content.isNotEmpty()) {
+                turn += LlmMessage(LlmRole.Assistant, response.content)
+            }
+            if (resolveResponse(turn, response)) return
+        }
+        ensureTurnActive()
+        publish(KoreAgentMessage.Error("El agente alcanzó el límite de pasos ($maxSteps)"))
+    }
+
+    private fun prepareTurn(text: String): MutableList<LlmMessage> {
         val turn = history.toMutableList()
         val textBlock = LlmBlock.Text(text)
         val last = turn.lastOrNull()
@@ -117,73 +132,69 @@ public class KoreAgent(
             turn += LlmMessage(LlmRole.User, listOf(textBlock))
         }
         history = turn.toList()
-        repeat(maxSteps) {
-            ensureTurnActive()
-            val response = llm.complete(LlmRequest(system, turn.toList(), driver.tools()))
-            response.content.filterIsInstance<LlmBlock.Text>().forEach { publish(KoreAgentMessage.Assistant(it.text)) }
-            val calls = response.content.filterIsInstance<LlmBlock.ToolUse>()
-            if (response.content.isNotEmpty()) {
-                turn += LlmMessage(LlmRole.Assistant, response.content)
-            }
-            val stopError = when (response.stopReason) {
-                LlmStopReason.Refusal -> "El modelo rechazó el turno"
-                LlmStopReason.MaxTokens -> "El modelo alcanzó el límite de tokens"
-                LlmStopReason.Other -> "El modelo terminó el turno con un motivo desconocido"
-                else -> null
-            }
-            val pause = response.stopReason == LlmStopReason.PauseTurn
-            if (stopError != null || pause) {
-                if (calls.isNotEmpty()) {
-                    val reason = stopError ?: "El modelo pausó el turno"
-                    val results = calls.map { LlmBlock.ToolResult(it.id, "No se ejecutó: $reason", true) }
-                    turn += LlmMessage(LlmRole.User, results)
-                    results.forEach { publish(KoreAgentMessage.ToolResult(it)) }
-                }
-                history = turn.toList()
-                ensureTurnActive()
-                if (stopError != null) {
-                    publish(KoreAgentMessage.Error(stopError))
-                    return
-                }
-                return@repeat
-            }
-
-            if (calls.isNotEmpty()) {
-                val results = mutableListOf<LlmBlock.ToolResult>()
-                val failure = try {
-                    for (call in calls) results += execute(call)
-                    null
-                } catch (error: Exception) {
-                    val cancelled = error is CancellationException && !currentCoroutineContext().isActive
-                    val interrupted = visibleMessages.value.lastOrNull() as? KoreAgentMessage.ToolCall
-                    for (call in calls.drop(results.size)) {
-                        val message = when {
-                            !cancelled -> "Tanda interrumpida por un error"
-                            interrupted?.status == KoreAgentToolStatus.Running && interrupted.call.id == call.id ->
-                                "Cancelado durante la ejecución"
-                            else -> "No se ejecutó: turno cancelado"
-                        }
-                        val result = LlmBlock.ToolResult(call.id, message, true)
-                        results += result
-                        publish(KoreAgentMessage.ToolResult(result))
-                    }
-                    error
-                }
-                turn += LlmMessage(LlmRole.User, results.toList())
-                history = turn.toList()
-                if (failure != null) throw failure
-            } else {
-                history = turn.toList()
-            }
-            ensureTurnActive()
-            if (response.stopReason == LlmStopReason.EndTurn) return
-            check(calls.isNotEmpty()) { "El modelo indicó herramientas sin incluir llamadas" }
-        }
-        ensureTurnActive()
-        publish(KoreAgentMessage.Error("El agente alcanzó el límite de pasos ($maxSteps)"))
+        return turn
     }
 
-    private suspend fun execute(block: LlmBlock.ToolUse): LlmBlock.ToolResult {
+    /** Consolida la respuesta con todos sus resultados e indica si termina el turno. */
+    private suspend fun resolveResponse(turn: MutableList<LlmMessage>, response: LlmResponse): Boolean {
+        val calls = response.content.filterIsInstance<LlmBlock.ToolUse>()
+        val stopError = when (response.stopReason) {
+            LlmStopReason.Refusal -> "El modelo rechazó el turno"
+            LlmStopReason.MaxTokens -> "El modelo alcanzó el límite de tokens"
+            LlmStopReason.Other -> "El modelo terminó el turno con un motivo desconocido"
+            else -> null
+        }
+        val pause = response.stopReason == LlmStopReason.PauseTurn
+        var failure: Exception? = null
+        if (stopError != null || pause) {
+            if (calls.isNotEmpty()) {
+                val reason = stopError ?: "El modelo pausó el turno"
+                val results = calls.map { LlmBlock.ToolResult(it.id, "No se ejecutó: $reason", true) }
+                turn += LlmMessage(LlmRole.User, results)
+                results.forEach { publish(KoreAgentMessage.ToolResult(it)) }
+            }
+        } else if (calls.isNotEmpty()) {
+            val results = mutableListOf<LlmBlock.ToolResult>()
+            failure = executeBatch(calls, results)
+            turn += LlmMessage(LlmRole.User, results.toList())
+        }
+        history = turn.toList()
+        if (failure != null) throw failure
+        ensureTurnActive()
+        if (stopError != null) publish(KoreAgentMessage.Error(stopError))
+        if (stopError != null || response.stopReason == LlmStopReason.EndTurn) return true
+        check(pause || calls.isNotEmpty()) { "El modelo indicó herramientas sin incluir llamadas" }
+        return false
+    }
+
+    private suspend fun executeBatch(
+        calls: List<LlmBlock.ToolUse>,
+        results: MutableList<LlmBlock.ToolResult>,
+    ): Exception? {
+        var running: LlmBlock.ToolUse? = null
+        try {
+            for (call in calls) {
+                results += execute(call) { running = call }
+                running = null
+            }
+            return null
+        } catch (error: Exception) {
+            val cancelled = error is CancellationException && !currentCoroutineContext().isActive
+            for (call in calls.drop(results.size)) {
+                val message = when {
+                    !cancelled -> "Tanda interrumpida por un error"
+                    running === call -> "Cancelado durante la ejecución"
+                    else -> "No se ejecutó: turno cancelado"
+                }
+                val result = LlmBlock.ToolResult(call.id, message, true)
+                results += result
+                publish(KoreAgentMessage.ToolResult(result))
+            }
+            return error
+        }
+    }
+
+    private suspend fun execute(block: LlmBlock.ToolUse, onRunning: () -> Unit): LlmBlock.ToolResult {
         ensureTurnActive()
         val call = KoreAgentToolCall(block.id, block.name, block.input)
         val index = visibleMessages.value.size
@@ -197,11 +208,13 @@ public class KoreAgent(
                 withContext(NonCancellable) {
                     withContext(Dispatchers.Main.immediate) {
                         turnContext.ensureActive()
+                        onRunning()
                         setCallStatus(index, call, KoreAgentToolStatus.Running)
                         driver.call(call.name, call.input)
                     }
                 }
             } else {
+                onRunning()
                 setCallStatus(index, call, KoreAgentToolStatus.Running)
                 driver.call(call.name, call.input)
             }

@@ -2,19 +2,8 @@ package com.keltam.kore.speech
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Incorpora parciales y finales a un campo editable. Conserva las ediciones del usuario
@@ -42,11 +31,7 @@ public class DictationController(
     public var state: DictationState = DictationState()
         private set
 
-    /** La sesión en curso: cancelarla descarta lo que falte y libera el micrófono. */
-    private var job: Job? = null
-
-    /** La colección anterior puede seguir liberando el micrófono tras publicar el resultado. */
-    private var collectionCleanup: Job? = null
+    private val recognition = RecognitionSession(speechRecognizer, scope, finalTimeout)
 
     /** Lo que había en el campo al empezar a dictar: cada parcial trae todo lo reconocido y se suma a esto. */
     private var textBefore: String = ""
@@ -59,145 +44,69 @@ public class DictationController(
     /** El usuario escribió mientras se dictaba: ya se pidió terminar y lo que llega no se marca para revisar. */
     private var typedDuringDictation: Boolean = false
 
-    /** El número de la última sesión: solo el fin de esa apaga el micrófono. */
-    private var session: Int = 0
-    private var collecting: Boolean = false
-    private var finalRequested = CompletableDeferred<Unit>()
-
     /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
     public fun start(languageTag: String): Unit {
         requireLanguageTag(languageTag)
         if (!scope.isActive) return
-        val current = ++session
-        job?.cancel()
+        recognition.cancel()
         textBefore = currentText()
         lastDictated = textBefore
         typedDuringDictation = false
-        collecting = false
-        val finalRequest = CompletableDeferred<Unit>()
-        val captureEnded = CompletableDeferred<Unit>()
-        finalRequested = finalRequest
-        val listening = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                collectionCleanup?.join()
-                if (current != session) return@launch
-                collectionCleanup = null
-                var expired = false
-                coroutineScope {
-                    var timer: Job? = null
-                    val collection = launch(start = CoroutineStart.UNDISPATCHED) {
-                        collecting = true
-                        speechRecognizer.listen(languageTag)
-                            .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
-                            .takeWhile { event ->
-                                if (current != session || !collecting) return@takeWhile false
-                                if (event == SpeechEvent.Transcribing) captureEnded.complete(Unit)
-                                val terminal = event is SpeechEvent.Final || event is SpeechEvent.Failure
-                                if (terminal) {
-                                    timer?.cancel()
-                                    collectionCleanup = coroutineContext.job
-                                    job = null
-                                    collecting = false
-                                }
-                                if (event is SpeechEvent.Failure && event.error == SpeechError.NoSpeech &&
-                                    lastDictated.removePrefix(textBefore).isNotBlank() && currentText().startsWith(lastDictated)
-                                ) {
-                                    if (expired) {
-                                        finish(spoken = state.heard)
-                                    } else {
-                                        update(DictationUpdate(state = DictationState()))
-                                    }
-                                } else if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
-                                    finish(spoken = state.heard, error = event.error)
-                                } else {
-                                    onEvent(event)
-                                }
-                                !terminal
-                            }
-                            .collect {}
-                        if (expired && current == session && collecting) {
-                            timer?.cancel()
-                            job = null
-                            collecting = false
-                            finish(spoken = state.heard)
-                        }
-                    }
-                    if (collection.isActive && current == session && collecting) {
-                        val deadline = launch(start = CoroutineStart.LAZY) {
-                            val closing = withTimeoutOrNull(maxDuration) {
-                                select<Unit> {
-                                    finalRequest.onAwait { }
-                                    captureEnded.onAwait { }
-                                }
-                            }
-                            if (closing == null) {
-                                expired = true
-                                requestFinal()
-                            }
-                            // La primera confirmación de captura inicia un plazo completo para el final.
-                            if (withTimeoutOrNull(finalTimeout) { captureEnded.await() } != null) {
-                                delay(finalTimeout)
-                            }
-                            if (current == session && state.isListening) {
-                                session++
-                                job = null
-                                collecting = false
-                                collectionCleanup = collection
-                                collection.cancel()
-                                if (expired) {
-                                    finish(spoken = state.heard, error = SpeechError.FinalTimeout)
-                                } else {
-                                    update(DictationUpdate(state = DictationState(), error = SpeechError.FinalTimeout))
-                                }
-                            }
-                        }
-                        timer = deadline
-                        deadline.start()
-                        collection.join()
-                        deadline.cancel()
-                    }
+        Session().start(languageTag)
+    }
+
+    private inner class Session {
+        private var expired = false
+
+        fun start(languageTag: String) {
+            recognition.start(
+                languageTag = languageTag,
+                onStart = { update(DictationUpdate(state = DictationState(isListening = true))) },
+                maxDuration = maxDuration,
+                onMaxDuration = { expired = true },
+                onCancelled = { update(DictationUpdate(state = DictationState())) },
+                onEvent = ::onEvent,
+                onTerminal = ::handleTerminal,
+            )
+        }
+
+        private fun handleTerminal(event: SpeechEvent?) {
+            val hasDraft = event is SpeechEvent.Failure && event.error == SpeechError.NoSpeech &&
+                lastDictated.removePrefix(textBefore).isNotBlank() && currentText().startsWith(lastDictated)
+            if (event == null || hasDraft) {
+                if (expired) {
+                    finish(spoken = state.heard)
+                } else {
+                    update(DictationUpdate(state = DictationState()))
                 }
-            } finally {
-                if (current == session) {
-                    job = null
-                    collecting = false
-                    if (state.isListening) update(DictationUpdate(state = DictationState()))
-                }
+            } else if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
+                finish(spoken = state.heard, error = event.error)
+            } else {
+                onEvent(event)
             }
         }
-        job = listening
-        update(DictationUpdate(state = DictationState(isListening = true)))
-        listening.start()
     }
 
     /** Pide el final del dictado activo o cancela la sesión si aún se está preparando. */
     public fun stop(): Unit {
         if (!state.isListening) return
-        if (!collecting || (state.isPreparing && !state.isTranscribing)) {
+        if (!recognition.collecting || (state.isPreparing && !state.isTranscribing)) {
             cancel()
         } else {
-            requestFinal()
+            recognition.requestFinal()
         }
-    }
-
-    private fun requestFinal() {
-        if (finalRequested.complete(Unit)) speechRecognizer.stop()
     }
 
     /** Corta el dictado sin esperar el final (al enviar, salir o perder el permiso): el campo queda como está. */
     public fun cancel(): Unit {
-        session++
-        job?.cancel()
-        job = null
+        recognition.cancel()
         update(DictationUpdate(state = DictationState()))
     }
 
     /** «Cancelar» en la barra de voz: corta el dictado y el campo vuelve a como estaba al empezar. */
     public fun discard(): Unit {
         if (!state.isListening) return
-        session++
-        job?.cancel()
-        job = null
+        recognition.cancel()
         update(DictationUpdate(state = DictationState(), text = textBefore))
     }
 

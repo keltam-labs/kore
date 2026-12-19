@@ -1,0 +1,138 @@
+package com.keltam.kore.speech
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+import kotlin.time.Duration
+
+/** Coordina una escucha y la limpieza de la anterior en el contexto serializado del controlador. */
+internal class RecognitionSession(
+    private val recognizer: SpeechRecognizer,
+    private val scope: CoroutineScope,
+    private val finalTimeout: Duration,
+) {
+    private var current: Listen? = null
+
+    /** La colección anterior puede seguir liberando el micrófono tras publicar el resultado. */
+    private var cleanup: Job? = null
+
+    val collecting: Boolean get() = current?.collecting == true
+
+    /** El fin de una sesión cuya parada se ha pedido cierra la frase. */
+    var stopRequested = false
+        private set
+
+    fun start(
+        languageTag: String,
+        onStart: () -> Unit,
+        onEvent: (SpeechEvent) -> Unit,
+        onTerminal: (SpeechEvent?) -> Unit,
+        maxDuration: Duration? = null,
+        onMaxDuration: () -> Unit = {},
+        onCancelled: () -> Unit = {},
+    ) {
+        val session = Listen(onTerminal)
+        stopRequested = false
+        current = session
+        session.collection = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                awaitCleanup()
+                if (current !== session) return@launch
+                session.collecting = true
+                if (maxDuration != null) {
+                    session.timer = launch duration@{
+                        delay(maxDuration)
+                        if (current !== session) return@duration
+                        onMaxDuration()
+                        requestFinal()
+                    }
+                }
+                session.collectSession(languageTag, onEvent)
+                if (current === session) session.finish(null)
+            } finally {
+                session.timer?.cancel()
+                if (current === session) {
+                    current = null
+                    onCancelled()
+                }
+            }
+        }
+        onStart()
+        session.collection.start()
+    }
+
+    suspend fun awaitCleanup() {
+        cleanup?.join()
+        cleanup = null
+    }
+
+    fun requestFinal(beforeStop: () -> Unit = {}) {
+        val session = current ?: return
+        if (stopRequested) return
+        stopRequested = true
+        beforeStop()
+        if (current !== session) return
+        if (!session.captureEnded) session.awaitFinalDeadline()
+        recognizer.stop()
+    }
+
+    fun cancel() {
+        stopRequested = false
+        val session = current ?: return
+        current = null
+        session.timer?.cancel()
+        session.collection.cancel()
+    }
+
+    private inner class Listen(val onTerminal: (SpeechEvent?) -> Unit) {
+        lateinit var collection: Job
+        var timer: Job? = null
+        var collecting = false
+        var captureEnded = false
+
+        suspend fun collectSession(languageTag: String, onEvent: (SpeechEvent) -> Unit) {
+            recognizer.listen(languageTag)
+                .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                .takeWhile { event ->
+                    if (current !== this) return@takeWhile false
+                    if (event is SpeechEvent.Final || event is SpeechEvent.Failure) {
+                        finish(event)
+                        return@takeWhile false
+                    }
+                    // La primera confirmación de captura inicia un plazo completo para el final.
+                    if (event == SpeechEvent.Transcribing && !captureEnded) {
+                        captureEnded = true
+                        awaitFinalDeadline()
+                    }
+                    onEvent(event)
+                    true
+                }.collect {}
+        }
+
+        fun awaitFinalDeadline() {
+            timer?.cancel()
+            timer = scope.launch {
+                delay(finalTimeout)
+                if (current === this@Listen) finishTimedOutSession()
+            }
+        }
+
+        private fun finishTimedOutSession() {
+            current = null
+            cleanup = collection
+            collection.cancel()
+            onTerminal(SpeechEvent.Failure(SpeechError.FinalTimeout))
+        }
+
+        fun finish(event: SpeechEvent?) {
+            current = null
+            timer?.cancel()
+            cleanup = collection
+            onTerminal(event)
+        }
+    }
+}
