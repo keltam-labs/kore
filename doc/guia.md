@@ -604,5 +604,12 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 ```
 
 Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Testear un ViewModel](testear.md).
-La demo prueba la app entera con Compose, Koin y el motor simulado en
-[`AppTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppTest.kt).
+
+La demo prueba la app con Compose, Koin y el motor simulado en tres suites:
+
+- [`AppTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppTest.kt)
+  comprueba el arranque, el manejo de las notas con el driver y la navegación entre pantallas.
+- [`AppChatTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppChatTest.kt)
+  prueba la interacción con el chat, la aprobación y el rechazo de cambios y los errores de carga.
+- [`AppSpecTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppSpecTest.kt)
+  valida los esquemas del Kore spec y comprueba que los intents serializados actualizan la entrada de texto.

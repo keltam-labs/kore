@@ -132,92 +132,12 @@ func byName[T any](items []T, name func(T) string) {
 }
 
 func renderDocs(spec specDocument, observed []observedEvent) (map[string][]byte, error) {
-	byName(spec.Modules, func(m specModule) string { return m.ID })
-	features := make(map[string]*docsFeature)
-	graphs := make(map[string]docsGraph)
-	models := make(map[string]specViewModel)
-	screens := make(map[string]*docsScreen)
-	serialRoutes := make(map[string]*docsScreen)
-	modelScreens := make(map[string][]*docsScreen)
-	for _, module := range spec.Modules {
-		for _, vm := range module.ViewModels {
-			models[vm.Name] = vm
-		}
-		for _, graph := range module.Graphs {
-			if _, exists := graphs[graph.Name]; !exists {
-				graphs[graph.Name] = docsGraph{graph, module.ID, "graph:" + graph.Name}
-			}
-		}
+	var pages docsPages
+	entries, err := buildDocsIndex(spec, &pages)
+	if err != nil {
+		return nil, err
 	}
-	for _, module := range spec.Modules {
-		feature := docsFeatureName(module.ID)
-		if len(module.Screens)+len(module.ViewModels)+len(module.UseCases) == 0 {
-			continue
-		}
-		if features[feature] == nil {
-			features[feature] = &docsFeature{}
-		}
-		f := features[feature]
-		f.modules = append(f.modules, module)
-		for _, screen := range module.Screens {
-			s := &docsScreen{screen, module.ID, "screen:" + screen.Route.Name}
-			if screens[screen.Route.Name] != nil || serialRoutes[screen.Route.Type] != nil {
-				return nil, fmt.Errorf("ruta duplicada en el spec: %s (%s)", screen.Route.Name, screen.Route.Type)
-			}
-			f.screens = append(f.screens, s)
-			screens[screen.Route.Name] = s
-			serialRoutes[screen.Route.Type] = s
-			modelScreens[screen.ViewModel] = append(modelScreens[screen.ViewModel], s)
-			if _, exists := graphs[screen.Graph]; !exists {
-				graphs[screen.Graph] = docsGraph{specGraph: specGraph{Name: screen.Graph}, module: module.ID, id: "graph:" + screen.Graph}
-			}
-		}
-	}
-
-	var edges []docsEdge
-	var entries []*docsEntry
-	screenActions := make(map[string][]string)
-	for _, feature := range slices.Sorted(maps.Keys(features)) {
-		f := features[feature]
-		for _, module := range f.modules {
-			for _, model := range module.ViewModels {
-				for _, intent := range model.Intents {
-					action := intent.Action
-					id := "action:" + model.Name + "." + action.Name + ":" + intent.Name
-					text := docsText(action.Description, fmt.Sprintf("%s ejecuta la acción %s.", model.Name, action.Name))
-					text += fmt.Sprintf(" Atiende el intent %s.", intent.Name)
-					if intent.Description != "" && oneLine(intent.Description) != oneLine(action.Description) {
-						text += " " + oneLine(intent.Description)
-					}
-					entry := &docsEntry{ID: id, Kind: "action", Module: module.ID, Title: action.Name,
-						Text: text, Schema: intent.InputSchema}
-					for _, from := range modelScreens[model.Name] {
-						screenActions[from.id] = append(screenActions[from.id], id)
-						entry.Links = append(entry.Links, from.id)
-						for _, target := range action.NavigatesTo {
-							edges = append(edges, docsEdge{from: from.Route.Type, to: target.Type, label: action.Name})
-						}
-					}
-					for _, target := range action.NavigatesTo {
-						if len(modelScreens[model.Name]) == 0 {
-							edges = append(edges, docsEdge{from: model.Name, to: target.Type, label: action.Name, fromModel: true})
-						}
-						if screen := screens[target.Name]; screen != nil {
-							entry.Links = append(entry.Links, screen.id)
-						}
-					}
-					entries = append(entries, entry)
-				}
-			}
-			for _, uc := range module.UseCases {
-				entries = append(entries, &docsEntry{
-					ID: "usecase:" + uc.Name, Kind: "usecase", Module: module.ID,
-					Title: shortName(uc.Name), Text: fmt.Sprintf("El caso de uso %s recibe %s y devuelve %s.",
-						shortName(uc.Name), useCaseParams(uc.Params), uc.Result),
-				})
-			}
-		}
-	}
+	edges := pages.edges
 	for _, event := range observed {
 		from := ""
 		if event.From != nil {
@@ -225,59 +145,49 @@ func renderDocs(spec specDocument, observed []observedEvent) (map[string][]byte,
 		}
 		edges = append(edges, docsEdge{from: from, to: event.To.Type, observed: true, label: event.Cause + " (" + event.Host + ")"})
 	}
-	graphScreens := make(map[string][]string)
-	for _, s := range screens {
-		graph := graphs[s.Graph]
-		graphScreens[s.Graph] = append(graphScreens[s.Graph], s.id)
-		links := append([]string{graph.id}, screenActions[s.id]...)
-		entries = append(entries, &docsEntry{ID: s.id, Kind: "screen", Module: s.module, Title: shortName(s.Route.Name),
-			Text:  docsText(s.Description, fmt.Sprintf("La ruta %s abre un destino de tipo %s en el grafo %s.", s.Route.Name, s.Kind, s.Graph)),
-			Links: links, Schema: s.InputSchema})
-	}
-
 	var index, llms strings.Builder
 	index.WriteString("# Documentación de Kore\n\n## Features\n\n")
 	llms.WriteString("# Documentación de Kore\n\n> Pantallas, navegación y contratos de la app generados a partir del Kore spec.\n\n## Páginas\n\n- [Índice](index.md): Features y grafos de navegación.\n")
 	files := make(map[string][]byte)
-	for _, feature := range slices.Sorted(maps.Keys(features)) {
+	for _, feature := range slices.Sorted(maps.Keys(pages.features)) {
 		name := featureFile(feature)
 		fmt.Fprintf(&index, "- [%s](%s)\n", md(feature), name)
 		fmt.Fprintf(&llms, "- [%s](%s): Pantallas, intents y casos de uso de %s.\n", md(feature), name, md(feature))
-		files[name] = renderFeature(feature, features[feature], graphs, models)
+		files[name] = renderFeature(feature, pages.features[feature], pages.graphs, pages.models)
 	}
 	index.WriteString("\n## Grafos\n\n")
-	for _, name := range slices.Sorted(maps.Keys(graphs)) {
-		graph := graphs[name]
+	for _, name := range slices.Sorted(maps.Keys(pages.graphs)) {
+		graph := pages.graphs[name]
 		fmt.Fprintf(&index, "### %s\n\n%s\n\n", md(shortName(name)), mdCode(name))
 		fmt.Fprintf(&index, "- Shell: %s\n- Guards: %s\n- Host: %s\n- Host compacto: %s\n- Transición: %s\n\n",
 			listedNames(nonempty(graph.Shell)), listedNames(graph.Guards), listed(nonempty(graph.Host)),
 			listed(nonempty(graph.CompactHost)), listed(nonempty(graph.Transition)))
-		entries = append(entries, &docsEntry{ID: graph.id, Kind: "graph", Module: graph.module, Title: shortName(name),
-			Text: graphText(graph), Links: graphScreens[name]})
 	}
 	index.WriteString("## Navegación general\n\n")
-	index.WriteString(renderDiagram("", serialRoutes, edges))
-	for _, name := range slices.Sorted(maps.Keys(graphs)) {
+	index.WriteString(renderDiagram("", pages.serialRoutes, edges))
+	for _, name := range slices.Sorted(maps.Keys(pages.graphs)) {
 		fmt.Fprintf(&index, "\n### Flujo de %s\n\n%s\n\n", md(shortName(name)), mdCode(name))
-		index.WriteString(renderDiagram(name, serialRoutes, edges))
+		index.WriteString(renderDiagram(name, pages.serialRoutes, edges))
 	}
 
+	jsonl, err := encodeDocsIndex(entries)
+	if err != nil {
+		return nil, err
+	}
+	files["index.md"], files["llms.txt"], files["index.jsonl"] = []byte(index.String()), []byte(llms.String()), jsonl
+	return files, nil
+}
+
+func encodeDocsIndex(entries []docsEntry) ([]byte, error) {
 	var jsonl bytes.Buffer
 	encoder := json.NewEncoder(&jsonl)
 	encoder.SetEscapeHTML(false)
-	byName(entries, func(entry *docsEntry) string { return entry.ID })
 	for _, entry := range entries {
-		slices.Sort(entry.Links)
-		entry.Links = slices.Compact(entry.Links)
-		if entry.Links == nil {
-			entry.Links = []string{}
-		}
 		if err := encoder.Encode(entry); err != nil {
 			return nil, err
 		}
 	}
-	files["index.md"], files["llms.txt"], files["index.jsonl"] = []byte(index.String()), []byte(llms.String()), jsonl.Bytes()
-	return files, nil
+	return jsonl.Bytes(), nil
 }
 
 func nonempty(text string) []string {
