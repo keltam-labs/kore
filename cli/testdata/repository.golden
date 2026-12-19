@@ -80,6 +80,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":features:mi-perfil:domain"))
+            implementation(libs.kore.output)
         }
     }
 }

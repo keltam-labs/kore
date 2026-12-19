@@ -171,7 +171,7 @@ func TestDocsCheck(t *testing.T) {
 	}
 }
 
-func TestReadSpecAcceptsBothClientFields(t *testing.T) {
+func TestGivenV2AndV3_whenReadingSpec_thenValidatesApiClients(t *testing.T) {
 	for _, tc := range []struct {
 		version int
 		field   string
@@ -181,12 +181,24 @@ func TestReadSpecAcceptsBothClientFields(t *testing.T) {
 			"useCases":[],"repositories":[],"dataSources":[],"substates":[],
 			"apis":[{"name":"notes.NotesRemoteDS","%s":"notes","endpoints":[]}]
 		}]}`, tc.version, tc.field)
-		spec, err := readSpec(data)
-		if err != nil {
+		if _, err := readSpec(data); err != nil {
 			t.Fatalf("spec v%d: %v", tc.version, err)
 		}
-		if got := spec.Modules[0].APIs[0].Client; got != "notes" {
-			t.Fatalf("spec v%d: cliente = %q", tc.version, got)
+		invalid := bytes.Replace(data, []byte(`"notes"`), []byte("42"), 1)
+		if _, err := readSpec(invalid); err == nil {
+			t.Fatalf("spec v%d: aceptó un cliente numérico", tc.version)
+		}
+		if tc.version == 2 {
+			var root map[string]any
+			if err := json.Unmarshal(data, &root); err != nil {
+				t.Fatal(err)
+			}
+			upgradeSpecV2(root)
+			module := root["modules"].([]any)[0].(map[string]any)
+			api := module["apis"].([]any)[0].(map[string]any)
+			if _, legacy := api["ktorfit"]; legacy || api["client"] != "notes" || root["schemaVersion"] != 3 {
+				t.Fatalf("normalización v2: %v", root)
+			}
 		}
 	}
 }

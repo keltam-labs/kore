@@ -1,3 +1,5 @@
+import disableWebComposeTestChecks
+
 plugins {
     id("kore.kmp-library")
     alias(libs.plugins.kotlin.serialization)
@@ -27,4 +29,4 @@ kotlin {
     }
 }
 
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+disableWebComposeTestChecks()

@@ -17,8 +17,8 @@ repositorios, fuentes de datos, APIs y substates.
 
 ## Fuentes remotas
 
-`modules[].apis[]` identifica cada interfaz HTTP y su `client`. Una cadena vacía
-identifica el cliente por defecto.
+Cada entrada de `modules[].apis[]` identifica una interfaz HTTP. Si usa el cliente por defecto,
+omite la propiedad `client`. Si usa un cliente con nombre, `client` contiene ese nombre.
 
 ## Navegación
 

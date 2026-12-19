@@ -5,7 +5,12 @@
   "required": ["basePackage", "koreVersion"],
   "properties": {
     "name": { "type": "string", "description": "Nombre opcional para la identidad MCP del proyecto." },
-    "basePackage": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+    "basePackage": {
+      "type": "string",
+      "description": "Cada segmento debe evitar las palabras reservadas de Kotlin y Java.",
+      "not": { "pattern": "(^|\\.)(as|break|class|continue|do|else|false|for|fun|if|in|interface|is|null|object|package|return|super|this|throw|true|try|typealias|typeof|val|var|when|while|abstract|assert|boolean|byte|case|catch|char|const|default|double|enum|extends|final|finally|float|goto|implements|import|instanceof|int|long|native|new|private|protected|public|record|short|static|strictfp|switch|synchronized|throws|transient|void|volatile)(\\.|$)" },
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+    },
     "koreVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.+-]+)?$" },
     "targets": { "type": "array", "items": { "type": "string" } },
     "web": {
@@ -14,7 +19,7 @@
         "basePath": {
           "type": "string",
           "default": "/",
-          "pattern": "^/([^/?#\\\\\\u0000-\\u001f\\u007f][^?#\\\\\\u0000-\\u001f\\u007f]*/)?$",
+          "pattern": "^/([^/?#\\\\\u0000-\u001f\u007f][^?#\\\\\u0000-\u001f\u007f]*/)?$",
           "description": "Ruta del sitio donde se publica la app web. Empieza y termina en /."
         }
       }
@@ -44,7 +49,11 @@
       "type": "object",
       "properties": {
         "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 37941 },
-        "module": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*(/[A-Za-z][A-Za-z0-9_-]*)*$" }
+        "module": {
+          "type": "string",
+          "description": "Una cadena vacía usa el módulo predeterminado.",
+          "pattern": "^([A-Za-z][A-Za-z0-9_-]*(/[A-Za-z][A-Za-z0-9_-]*)*)?$"
+        }
       }
     }
   }

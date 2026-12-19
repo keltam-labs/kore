@@ -322,6 +322,28 @@ func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
 	}
 }
 
+func TestRepositoryAddsOutputToLegacyCatalog(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const alias = `kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }`
+	previous := strings.Replace(string(read(t, root, catalog)), alias+"\n", "", 1)
+	put(t, root, catalog, previous)
+	invoke(t, root, "new", "feature", "perfil")
+	invoke(t, root, "new", "repository", "perfil", "Usuario")
+	build := string(read(t, root, "features/perfil/fixture/build.gradle.kts"))
+	if !strings.Contains(build, "implementation(libs.kore.output)") {
+		t.Fatal("el fixture no depende de libs.kore.output")
+	}
+	updated := string(read(t, root, catalog))
+	if strings.Count(updated, alias) != 1 || strings.Replace(updated, alias+"\n", "", 1) != previous {
+		t.Fatal("el catálogo debe conservar su contenido y agregar solo kore-output")
+	}
+	invoke(t, root, "new", "repository", "perfil", "Contacto")
+	if string(read(t, root, catalog)) != updated {
+		t.Fatal("el segundo repositorio modifica el catálogo")
+	}
+}
+
 func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)

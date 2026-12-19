@@ -2,6 +2,7 @@ package com.keltam.kore.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -39,6 +40,116 @@ class SubstateComponentsTest {
 
     @AfterTest fun tearDown() {
         KoreDispatchers.provider = previous
+    }
+
+    @Test
+    fun givenReplacedHandler_whenDismissingDialog_thenOnlyCurrentSubstateCloses() =
+        checkReplacedHandler(sheet = false)
+
+    @Test
+    fun givenReplacedHandler_whenDismissingBottomSheet_thenOnlyCurrentSubstateCloses() =
+        checkReplacedHandler(sheet = true)
+
+    private fun checkReplacedHandler(sheet: Boolean) = runComposeUiTest {
+        val first = CounterViewModel().apply { enableUiSubstate(Confirm("primero")) }
+        val second = CounterViewModel().apply { enableUiSubstate(Confirm("segundo")) }
+        val current = mutableStateOf(first)
+        setContent {
+            Stateful(handlerFactory = { current.value }) {
+                if (sheet) {
+                    BottomSheetUiSubstate<Confirm> { Text(it.text, Modifier.clickable { dismiss() }) }
+                } else {
+                    DialogUiSubstate<Confirm> { Text(it.text, Modifier.clickable { dismiss() }) }
+                }
+            }
+        }
+        onNodeWithText("primero").assertExists()
+        runOnIdle { current.value = second }
+        onNodeWithText("segundo").performClick()
+        waitUntil { second.getUiSubstate(Confirm::class) == null }
+        assertEquals(Confirm("primero"), first.getUiSubstate(Confirm::class))
+    }
+
+    @Test
+    fun givenHidingSheet_whenHandlerChanges_thenPendingDismissalIsCancelled() = runComposeUiTest {
+        val first = CounterViewModel().apply { enableUiSubstate(Confirm("primero")) }
+        val second = CounterViewModel().apply { enableUiSubstate(Confirm("segundo")) }
+        val current = mutableStateOf(first)
+        lateinit var close: () -> Unit
+        setContent {
+            Stateful(handlerFactory = { current.value }) {
+                BottomSheetUiSubstate<Confirm> {
+                    close = ::dismiss
+                    Text(it.text)
+                }
+            }
+        }
+        assertAtBottom("primero")
+        mainClock.autoAdvance = false
+        runOnIdle { close() }
+        mainClock.advanceTimeByFrame()
+        current.value = second
+        mainClock.advanceTimeByFrame()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertAtBottom("segundo")
+        assertEquals(Confirm("primero"), first.getUiSubstate(Confirm::class))
+        assertEquals(Confirm("segundo"), second.getUiSubstate(Confirm::class))
+    }
+
+    @Test
+    fun givenOpenModal_whenReplacedByDisabledHandler_thenDoesNotReportDismissal() = runComposeUiTest {
+        val current = mutableStateOf(CounterViewModel().apply { enableUiSubstate(Confirm("abierto")) })
+        var dismissals = 0
+        setContent {
+            Stateful(handlerFactory = { current.value }) {
+                ModalUiSubstate<Confirm>(onDismiss = { dismissals++ }) { Text(it.text) }
+            }
+        }
+        onNodeWithText("abierto").assertExists()
+        runOnIdle { current.value = CounterViewModel() }
+        onNodeWithText("abierto").assertDoesNotExist()
+        assertEquals(0, dismissals)
+    }
+
+    @Test
+    fun givenOpenModal_whenSubstateClassChanges_thenDoesNotReportPreviousDismissal() = runComposeUiTest {
+        val viewModel = CounterViewModel().apply { enableUiSubstate(Confirm("abierto")) }
+        val showConfirm = mutableStateOf(true)
+        var dismissals = 0
+        setContent {
+            Stateful(handlerFactory = { viewModel }) {
+                val type = if (showConfirm.value) Confirm::class else Toast::class
+                ModalUiSubstate(type, onDismiss = { dismissals++ }) { Text("abierto") }
+            }
+        }
+        onNodeWithText("abierto").assertExists()
+        runOnIdle { showConfirm.value = false }
+        onNodeWithText("abierto").assertDoesNotExist()
+        assertEquals(0, dismissals)
+    }
+
+    @Test
+    fun givenUpdatedDuration_whenNextSnackbarArrives_thenUsesLatestDuration() = runComposeUiTest {
+        val viewModel = CounterViewModel()
+        val duration = mutableStateOf(60.seconds)
+        setContent {
+            Stateful(handlerFactory = { viewModel }) {
+                SnackbarHostUiSubstate {
+                    SnackbarUiSubstate<Toast>(duration.value) { Text(it.text, Modifier.clickable { dismiss() }) }
+                }
+            }
+        }
+        viewModel.enableUiSubstate(Toast("primero"))
+        onNodeWithText("primero").performClick()
+        mainClock.autoAdvance = false
+        duration.value = 1.seconds
+        mainClock.advanceTimeByFrame()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        viewModel.enableUiSubstate(Toast("siguiente"))
+        onNodeWithText("siguiente").assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("siguiente").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

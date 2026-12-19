@@ -1,3 +1,6 @@
+import composeDesktopTests
+import disableWebComposeTestChecks
+
 plugins {
     id("kore.kmp-library")
     alias(libs.plugins.compose.multiplatform)
@@ -22,16 +25,8 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
         }
-        // Los tests que dibujan Compose corren solo en escritorio: ver «Tests de Compose» en el plan.
-        val desktopTest by getting {
-            dependencies {
-                implementation(compose.desktop.currentOs)
-                implementation(libs.compose.ui.test)
-            }
-        }
     }
 }
 
-// El plugin de Compose exige un binario ejecutable en js y wasmJs para correr ahí tests de UI. Este módulo no los
-// tiene (los tests que dibujan Compose corren solo en escritorio), así que el chequeo no aplica.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+composeDesktopTests(compose.dependencies.desktop.currentOs)
+disableWebComposeTestChecks()

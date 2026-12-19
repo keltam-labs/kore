@@ -125,33 +125,42 @@ func (p *plan) insert(path, marker, content string) {
 	p.insertInBlock(path, marker, content, nil)
 }
 
-// peers permite reutilizar declaraciones dentro del mismo bloque contiguo.
-func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp) {
+// editable devuelve el archivo pendiente o una copia que el plan puede modificar.
+func (p *plan) editable(path, marker string) *change {
 	if p.err != nil {
-		return
+		return nil
 	}
 	entry, pending := p.changes[path]
 	if !pending {
 		absolute := filepath.Join(p.root, path)
 		if err := checkParents(filepath.Dir(absolute)); err != nil {
 			p.err = err
-			return
+			return nil
 		}
 		info, err := os.Lstat(absolute)
 		if err != nil {
 			p.err = fmt.Errorf("agrega %s en %s: %w", marker, path, err)
-			return
+			return nil
 		}
 		if !info.Mode().IsRegular() {
 			p.err = fmt.Errorf("%s debe ser un archivo regular", path)
-			return
+			return nil
 		}
 		data, err := os.ReadFile(absolute)
 		if err != nil {
 			p.err = fmt.Errorf("no se pudo leer %s: %w", path, err)
-			return
+			return nil
 		}
 		entry = &change{data: data, old: data, mode: info.Mode().Perm(), edit: true}
+	}
+	return entry
+}
+
+// peers permite reutilizar declaraciones dentro del mismo bloque contiguo.
+func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp) {
+	entry := p.editable(path, marker)
+	if entry == nil {
+		return
 	}
 	original := string(entry.data)
 	newline := "\n"

@@ -13,6 +13,7 @@ import (
 	"strings"
 )
 
+const catalog = "gradle/libs.versions.toml"
 const settings = "settings.gradle.kts"
 const app = "apps/main"
 
@@ -122,7 +123,7 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	for _, file := range []struct{ path, template string }{
 		{settings, "settings"}, {"build.gradle.kts", "root-build"},
-		{"gradle/libs.versions.toml", "versions"},
+		{catalog, "versions"},
 		{"gradle.properties", "properties"}, {".gitignore", "gitignore"},
 		{"README.md", "project-readme"}, {"AGENTS.md", "agents"},
 		{app + "/androidApp/build.gradle.kts", "android-build"},
@@ -472,7 +473,46 @@ func (g *generator) usecase(m model) {
 var featureIncludes = regexp.MustCompile(`^include\(":features:[^"]+"(?:, ":features:[^"]+")*\)$`)
 var dataTestDependencies = regexp.MustCompile(`^implementation\((?:project\(":features:[^"]+:fixture"\)|libs\.ktor\.client\.mock)\)$`)
 
+var outputAlias = regexp.MustCompile(`^["']?kore[-_.]output["']?\s*=`)
+
+// Los proyectos con el catálogo anterior también necesitan libs.kore.output en fixture.
+func (g *generator) ensureOutputAlias() {
+	entry := g.editable(catalog, "[libraries]")
+	if entry == nil {
+		return
+	}
+	original := string(entry.data)
+	newline := "\n"
+	if strings.Contains(original, "\r\n") {
+		newline = "\r\n"
+	}
+	lines := strings.Split(original, newline)
+	start := -1
+	for i, line := range lines {
+		line, _, _ = strings.Cut(line, "#")
+		line = strings.TrimSpace(line)
+		if line == "[libraries]" {
+			start = i + 1
+		} else if start >= 0 {
+			if strings.HasPrefix(line, "[") {
+				break
+			}
+			if outputAlias.MatchString(line) {
+				return
+			}
+		}
+	}
+	if start < 0 {
+		g.err = fmt.Errorf("falta [libraries] en %s", catalog)
+		return
+	}
+	const alias = `kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }`
+	entry.data = []byte(strings.Join(slices.Insert(lines, start, alias), newline))
+	g.changes[catalog] = entry
+}
+
 func (g *generator) repository(m model) {
+	g.ensureOutputAlias()
 	dir := "features/" + m.Feature
 	domain := g.model(m.Feature, "domain", m.Name)
 	domain.Package += ".repository"
