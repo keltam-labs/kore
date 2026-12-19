@@ -104,28 +104,66 @@ func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing
 	}
 }
 
-func TestGivenSlowIndex_whenAnotherRefreshFinishes_thenKeepsNewerEntries(t *testing.T) {
-	file, err := statProjectFile("testdata/docs/spec.json")
+func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/declared-index.jsonl.golden")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var p mcpProject
-	_, err = p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
-		if !p.mu.TryLock() {
-			t.Fatal("el cálculo del índice retiene el mutex")
+	synctest.Test(t, func(t *testing.T) {
+		var p mcpProject
+		release := make(chan struct{})
+		go func() {
+			_, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
+				<-release
+				return []docsEntry{{ID: "anterior"}}, nil
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		}()
+		synctest.Wait()
+
+		// Si se cancela quien reservó la recarga, otro debe poder iniciarla.
+		ctx, cancel := context.WithCancel(t.Context())
+		go func() {
+			_, err := p.cachedIndex(ctx, file, nil, true, func() ([]docsEntry, error) {
+				t.Error("el refresco cancelado construyó el índice")
+				return nil, nil
+			})
+			if err != context.Canceled {
+				t.Errorf("error al cancelar el refresco: %v", err)
+			}
+		}()
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+
+		calls := 0
+		refresh := func() {
+			entries, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
+				calls++
+				return []docsEntry{{ID: "nuevo"}}, nil
+			})
+			if err != nil || len(entries) != 1 || entries[0].ID != "nuevo" {
+				t.Errorf("índice: %v, error: %v", entries, err)
+			}
 		}
-		p.mu.Unlock()
-		_, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
-			return []docsEntry{{ID: "nuevo"}}, nil
-		})
-		return []docsEntry{{ID: "anterior"}}, err
+		for range 8 {
+			go refresh()
+			synctest.Wait()
+		}
+		if calls != 0 {
+			t.Errorf("empezaron %d refrescos mientras se construía el índice anterior", calls)
+		}
+		close(release)
+		synctest.Wait()
+		if calls != 1 {
+			t.Errorf("se reconstruyó el índice %d veces", calls)
+		}
+		if p.indexCache == nil || len(p.indexCache.entries) != 1 || p.indexCache.entries[0].ID != "nuevo" {
+			t.Fatalf("índice obsoleto: %v", p.indexCache)
+		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.indexCache == nil || len(p.indexCache.entries) != 1 || p.indexCache.entries[0].ID != "nuevo" {
-		t.Fatalf("índice obsoleto: %v", p.indexCache)
-	}
 }
 
 func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *testing.T) {

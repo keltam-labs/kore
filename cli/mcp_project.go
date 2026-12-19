@@ -26,11 +26,12 @@ type specLoad struct {
 }
 
 type indexLoad struct {
-	file    projectFile
-	spec    *specLoad
-	done    chan struct{}
-	entries []docsEntry
-	err     error
+	file     projectFile
+	spec     *specLoad
+	done     chan struct{}
+	previous <-chan struct{}
+	entries  []docsEntry
+	err      error
 }
 
 type mcpProject struct {
@@ -114,20 +115,38 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 
 func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *specLoad, refresh bool, build func() ([]docsEntry, error)) ([]docsEntry, error) {
 	p.mu.Lock()
-	if pending := p.indexCache; !refresh && pending != nil && pending.file == file && pending.spec == load {
+	index := p.indexCache
+	switch {
+	case index == nil || index.file != file || index.spec != load:
+		index = &indexLoad{file: file, spec: load, done: make(chan struct{})}
+		if load == nil || load == p.current {
+			p.indexCache = index
+		}
+	case index.previous != nil:
+		// La recarga pendiente aún no empezó y sirve para este refresco.
+	case refresh:
+		index = &indexLoad{file: file, spec: load, done: make(chan struct{}), previous: index.done}
+		p.indexCache = index
+	default:
+		p.mu.Unlock()
+		return index.wait(ctx)
+	}
+
+	if index.previous != nil {
+		previous := index.previous
 		p.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-pending.done:
-			return pending.entries, pending.err
+		case <-previous:
 		}
-	}
-
-	// La misma carga representa la construcción en curso y, al cerrar done, su resultado.
-	index := &indexLoad{file: file, spec: load, done: make(chan struct{})}
-	if load == nil || load == p.current {
-		p.indexCache = index
+		p.mu.Lock()
+		if index.previous == nil {
+			p.mu.Unlock()
+			return index.wait(ctx)
+		}
+		// El primero en despertar construye el índice aunque otro haya cancelado.
+		index.previous = nil
 	}
 	p.mu.Unlock()
 
@@ -142,6 +161,15 @@ func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *sp
 	close(index.done)
 	p.mu.Unlock()
 	return index.entries, index.err
+}
+
+func (index *indexLoad) wait(ctx context.Context) ([]docsEntry, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-index.done:
+		return index.entries, index.err
+	}
 }
 
 func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile, *projectSpec, error) {
