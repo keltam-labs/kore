@@ -130,12 +130,12 @@ setUiState { copy(notes = loadedNotes) }
 
 Formateador: manual.
 
-### E10 · `public` y `: Unit` explícitos solo en las librerías
+### E10 · `public` y `: Unit` explícitos solo en los módulos KMP publicados
 
-Las librerías de Kore usan explicit API mode. En los samples y en el código que genera la CLI no se escriben `public`
-ni `: Unit`.
+Los módulos KMP publicados de Kore usan *explicit API mode*. `kore-compiler` y `build-logic` no lo usan.
+En los samples y en el código que genera la CLI no se escriben `public` ni `: Unit`.
 
-Formateador: el compilador en las librerías; en el resto, manual.
+Formateador: el compilador en los módulos KMP publicados; en el resto, manual.
 
 ### E4 · Imports ordenados y sin nombres calificados
 
@@ -170,8 +170,9 @@ Formateador: manual (o regla propia).
 
 ### E12 · Cadenas de `Modifier`: una llamada por línea
 
-Un `Modifier` con dos o más llamadas pone cada una en su propia línea, debajo de `Modifier`. El argumento que lo
-recibe se parte como en E1 aunque sea el único de la llamada. Con una sola llamada queda en línea.
+Si la cadena parte de `Modifier` o del parámetro `modifier` y tiene dos o más llamadas, cada llamada va en su
+propia línea, debajo del receptor. El argumento que recibe la cadena se parte como en E1 aunque sea el único
+de la llamada. Con una sola llamada queda en línea.
 
 ```kotlin
 Column(
@@ -187,13 +188,14 @@ Snackbar(modifier = Modifier.padding(all = 16.dp)) {
 }
 ```
 
-Formateador: `kore:modifier-chain-argument` separa las llamadas de `Modifier` y parte la lista de argumentos que
-recibe la cadena. Las demás cadenas conservan el umbral predeterminado de ktlint.
+Formateador: `kore:modifier-chain-argument` separa las llamadas de `Modifier` y `modifier` y parte la lista de
+argumentos que recibe la cadena. Las demás cadenas conservan el umbral predeterminado de ktlint.
 
 ### E13 · El contenido de un composable siempre en su propio bloque
 
 La lambda de contenido de un composable (la final y los slots como `title` o `label`) abre un bloque, aunque tenga
-una sola llamada. Las lambdas de eventos (`onClick`, `onValueChange`) pueden quedar en línea si caben.
+una sola llamada como `content()`. Si hay varias llamadas de contenido, cada una va en su propia línea, sin
+separarlas con `;`. Las lambdas de eventos (`onClick`, `onValueChange`) pueden quedar en línea si caben.
 El formateador conserva los bloques que el autor escribió en varias líneas.
 
 ```kotlin
@@ -202,9 +204,9 @@ TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
 }
 ```
 
-Formateador: `kore:composable-content-block` reconoce una sola llamada en PascalCase en una lambda final o
-nombrada dentro del cuerpo de una función anotada con `@Composable`, incluso en lambdas anidadas. Dentro de ese
-cuerpo, la convención de nombres también puede coincidir con un constructor.
+Formateador: `kore:composable-content-block` reconoce una o más llamadas a `content` o a nombres en PascalCase
+cuando son las únicas sentencias de una lambda final o nombrada dentro del cuerpo de una función anotada con
+`@Composable`, incluso en lambdas anidadas. La convención de nombres también puede coincidir con un constructor.
 
 ### E14 · Los argumentos nombrados siguen el orden de la declaración
 
@@ -258,6 +260,6 @@ Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo
   Viven en [build-logic/ktlint-rules](../build-logic/ktlint-rules), junto a los plugins del build. Gradle sustituye
   la dependencia de Spotless por el JAR local. No hace falta publicarlo ni instalar ktlint.
 - **Revisión manual** para E3, los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la
-  API explícita en las librerías. Revisa el código de los samples y de la CLI a mano. En E6 revisa también las
+  API explícita en los módulos KMP publicados. Revisa el resto a mano. En E6 revisa también las
   anotaciones sin argumentos que ktlint permite dejar junto a la declaración. En E8 el formateador conserva el
   último `if` con `else` de una lambda porque puede devolver un valor.

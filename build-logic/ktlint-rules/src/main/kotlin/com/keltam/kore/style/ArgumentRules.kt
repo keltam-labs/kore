@@ -83,7 +83,8 @@ internal fun KtExpression?.isModifierChain(): Boolean {
         }
         receiver = receiver.receiverExpression
     }
-    return calls >= 2 && receiver is KtNameReferenceExpression && receiver.getReferencedName() == "Modifier"
+    val name = (receiver as? KtNameReferenceExpression)?.getReferencedName()
+    return calls >= 2 && (name == "Modifier" || name == "modifier")
 }
 
 private fun KtValueArgumentList.wrap(emit: Emit) {

@@ -66,6 +66,12 @@ class KoreRulesTest {
         checkFormat("val a = Box(Modifier.a().b())", "val a = Box(\n    Modifier\n        .a()\n        .b(),\n)")
         checkFormat("val a = Modifier.a().b()", "val a = Modifier\n    .a()\n    .b()")
         checkFormat("val a = Box(modifier = Modifier.a(b()))")
+        checkFormat(
+            "val a = BoxWithConstraints(modifier.clip(style.shape).background(style.surface))",
+            "val a = BoxWithConstraints(\n    modifier\n        .clip(style.shape)\n" +
+                "        .background(style.surface),\n)",
+        )
+        checkFormat("val a = Box(modifier.a())")
         checkFormat("val a = Box(modifier = other.a().b())")
     }
 
@@ -92,7 +98,11 @@ class KoreRulesTest {
         checkFormat("${ui}Box(onClick = { execUiIntent(intent) })")
         checkFormat("${ui}OnInit {\n    execUiIntent(intent)\n}")
         checkFormat("${ui}Box({ Text() })")
-        checkFormat("${ui}Box { Text(); Text() }")
+        checkFormat("${ui}Box { content() }", "${ui}Box {\n    content()\n}")
+        checkFormat("${ui}Box { Text(); Text() }", "${ui}Box {\n    Text()\n    Text()\n}")
+        checkFormat("${ui}Box {\n    Text(); content()\n}", "${ui}Box {\n    Text()\n    content()\n}")
+        checkFormat("${ui}Box(onClick = { save(); close() })")
+        checkFormat("fun f() = Box { content() }")
         checkFormat("fun f() = error?.let { LoadFailed(it) }")
         checkFormat("@Composable fun Screen(x: X = f(value = { X() })) = Unit")
         checkFormat("val a = setUiState {\n    copy(x)\n}")
@@ -160,6 +170,15 @@ class KoreRulesTest {
         )
         assertTrue(".offset { pos }\n" in result, result)
         assertTrue(") {\n        Text()\n" in result, result)
+    }
+
+    @Test
+    fun modifierParameterAndContentCallsKeepTheirBreaks() {
+        val result = checkCombined(
+            "@Composable fun Screen() = Box(modifier.offset { pos }.size(1)) { Text(); content() }",
+        )
+        assertTrue("modifier\n        .offset { pos }\n        .size(1)," in result, result)
+        assertTrue(") {\n    Text()\n    content()\n}" in result, result)
     }
 
     @Test

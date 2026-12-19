@@ -5,8 +5,10 @@ import com.pinterest.ktlint.rule.engine.core.api.indent20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -24,20 +26,14 @@ internal class ComposableContentBlockRule : KoreRule("composable-content-block")
             return
         }
         val body = lambda.bodyExpression ?: return
-        val expression = body.statements
-            .singleOrNull() ?: return
-        val call = when (expression) {
-            is KtCallExpression -> expression
-            is KtDotQualifiedExpression -> expression.selectorExpression as? KtCallExpression ?: return
-            else -> return
+        val statements = body.statements
+        if (statements.isEmpty() || !statements.all { it.isContentCall() }) {
+            return
         }
-        val callee = call.calleeExpression as? KtNameReferenceExpression ?: return
-        val first = callee
-            .getReferencedName()
-            .firstOrNull() ?: return
         val close = lambda.functionLiteral.rBrace ?: return
         val start = body.node
-        if (!first.isUpperCase() || (start.startsLine() && close.node.startsLine())) {
+        val missingBreaks = statements.drop(1).filterNot { it.node.startsLine() }
+        if (start.startsLine() && close.node.startsLine() && missingBreaks.isEmpty()) {
             return
         }
         val function = PsiTreeUtil.getParentOfType(lambda, KtNamedFunction::class.java) ?: return
@@ -49,7 +45,25 @@ internal class ComposableContentBlockRule : KoreRule("composable-content-block")
         emit(node.startOffset, "El contenido del composable va en bloque", true).ifAutocorrectAllowed {
             val indent = node.indent20
             start.upsertWhitespaceBeforeMe("$indent    ")
+            if (missingBreaks.isNotEmpty()) {
+                start
+                    .getChildren(null)
+                    .filter { it.elementType == KtTokens.SEMICOLON }
+                    .forEach { start.removeChild(it) }
+                missingBreaks.forEach { it.node.upsertWhitespaceBeforeMe("$indent    ") }
+            }
             close.node.upsertWhitespaceBeforeMe(indent)
         }
     }
+}
+
+private fun KtExpression.isContentCall(): Boolean {
+    val call = when (this) {
+        is KtCallExpression -> this
+        is KtDotQualifiedExpression -> selectorExpression as? KtCallExpression ?: return false
+        else -> return false
+    }
+    val callee = call.calleeExpression as? KtNameReferenceExpression ?: return false
+    val name = callee.getReferencedName()
+    return name == "content" || name.firstOrNull()?.isUpperCase() == true
 }
