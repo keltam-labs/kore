@@ -36,7 +36,16 @@ class TasksViewModel(
         setUiState {
             copy(
                 ready = true,
-                tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas")),
+                tasks = listOf(
+                    Task(
+                        id = 1,
+                        label = "Comprar pan",
+                    ),
+                    Task(
+                        id = 2,
+                        label = "Regar las plantas",
+                    ),
+                ),
             )
         }
     }

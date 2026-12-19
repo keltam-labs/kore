@@ -23,10 +23,10 @@ fun main() {
                 MaterialTheme {
                     Stateful<TasksViewModel> {
                         val state by uiState()
-                        OnInit { execUiIntent(TasksIntent.Init) }
+                        OnInit { execUiIntent(intent = TasksIntent.Init) }
                         Column {
-                            Text("Tareas")
-                            state.tasks.forEach { Text(it.label) }
+                            Text(text = "Tareas")
+                            state.tasks.forEach { Text(text = it.label) }
                         }
                     }
                 }

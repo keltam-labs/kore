@@ -12,7 +12,10 @@ import io.ktor.http.headersOf
 import kotlinx.serialization.json.Json
 
 internal class TaskResponses {
-    private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+    private val jsonHeaders = headersOf(
+        name = HttpHeaders.ContentType,
+        value = ContentType.Application.Json.toString(),
+    )
     private val tasks = linkedMapOf(1 to "Comprar pan", 2 to "Regar las plantas")
     private var nextId = 3
 
@@ -21,34 +24,64 @@ internal class TaskResponses {
         if (path == "/tasks" && request.method == HttpMethod.Get) {
             val status = beforeGet()
             if (status != HttpStatusCode.OK) {
-                return@MockEngine respond("", status)
+                return@MockEngine respond(
+                    content = "",
+                    status = status,
+                )
             }
         }
         when (request.method) {
             HttpMethod.Get -> respond(
-                Json.encodeToString(tasks.map { (id, title) -> TaskPayload(id, title) }),
+                content = Json.encodeToString(
+                    value = tasks.map { (id, title) ->
+                        TaskPayload(
+                            id = id,
+                            title = title,
+                        )
+                    },
+                ),
                 headers = jsonHeaders,
             )
             HttpMethod.Post -> {
-                val title = Json.decodeFromString<TaskTitle>(request.body.toByteArray().decodeToString()).title
+                val title = Json.decodeFromString<TaskTitle>(string = request.body.toByteArray().decodeToString()).title
                 val id = nextId++
                 tasks[id] = title
-                respond(Json.encodeToString(TaskPayload(id, title)), HttpStatusCode.Created, jsonHeaders)
+                respond(
+                    content = Json.encodeToString(
+                        value = TaskPayload(
+                            id = id,
+                            title = title,
+                        ),
+                    ),
+                    status = HttpStatusCode.Created,
+                    headers = jsonHeaders,
+                )
             }
             HttpMethod.Put -> {
-                val id = path.substringAfterLast('/').toInt()
-                val title = Json.decodeFromString<TaskTitle>(request.body.toByteArray().decodeToString()).title
+                val id = path.substringAfterLast(delimiter = '/').toInt()
+                val title = Json.decodeFromString<TaskTitle>(string = request.body.toByteArray().decodeToString()).title
                 tasks[id] = title
                 respond(
-                    Json.encodeToString(TaskPayload(id, title)),
+                    content = Json.encodeToString(
+                        value = TaskPayload(
+                            id = id,
+                            title = title,
+                        ),
+                    ),
                     headers = jsonHeaders,
                 )
             }
             HttpMethod.Delete -> {
-                tasks.remove(path.substringAfterLast('/').toInt())
-                respond("", HttpStatusCode.NoContent)
+                tasks.remove(path.substringAfterLast(delimiter = '/').toInt())
+                respond(
+                    content = "",
+                    status = HttpStatusCode.NoContent,
+                )
             }
-            else -> respond("", HttpStatusCode.MethodNotAllowed)
+            else -> respond(
+                content = "",
+                status = HttpStatusCode.MethodNotAllowed,
+            )
         }
     }
 }

@@ -14,52 +14,127 @@ import tutorial.recorder.recordEffects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
+private val initial = listOf(
+    Task(
+        id = 1,
+        title = "Comprar pan",
+    ),
+    Task(
+        id = 2,
+        title = "Regar las plantas",
+    ),
+)
 
 class TasksTest {
     @Test
     fun recordScenarios() = runKoreTest {
-        Timeline("05-compose").apply {
-            editing(this)
+        Timeline(step = "05-compose").apply {
+            editing(timeline = this)
             write()
         }
     }
 
     private suspend fun TestScope.editing(timeline: Timeline) {
-        val vm = TasksViewModel(SavedStateHandle())
-        val observer = observe(vm)
+        val vm = TasksViewModel(handle = SavedStateHandle())
+        val observer = observe(vm = vm)
         try {
-            vm.execUiIntent(TasksIntent.Init)
-            awaitIdle(vm)
-            observer.capture("local-init", "initialization", "OnInit")
-            vm.execUiIntent(TasksIntent.Draft("Ordenar el escritorio"))
-            awaitIdle(vm)
-            assertEquals("Ordenar el escritorio", vm.uiState.draft)
-            assertEquals(initial, vm.uiState.tasks)
-            assertEquals(emptyList(), observer.effectsSeen())
-            observer.capture("draft", "ui")
-            vm.execUiIntent(TasksIntent.Add)
-            awaitIdle(vm)
-            assertEquals(Task(3, "Ordenar el escritorio"), vm.uiState.tasks.last())
-            assertEquals("", vm.uiState.draft)
-            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
-            observer.capture("add", "ui")
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "local-init",
+                origin = "initialization",
+                callback = "OnInit",
+            )
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Ordenar el escritorio"))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = "Ordenar el escritorio",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = initial,
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = emptyList(),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = Task(
+                    id = 3,
+                    title = "Ordenar el escritorio",
+                ),
+                actual = vm.uiState.tasks.last(),
+            )
+            assertEquals(
+                expected = "",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "add",
+                origin = "ui",
+            )
 
-            vm.execUiIntent(TasksIntent.Add)
-            awaitIdle(vm)
-            assertEquals(initial + Task(3, "Ordenar el escritorio"), vm.uiState.tasks)
-            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
-            observer.capture("empty-add", "ui")
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = initial + Task(
+                    id = 3,
+                    title = "Ordenar el escritorio",
+                ),
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "empty-add",
+                origin = "ui",
+            )
 
-            vm.execUiIntent(TasksIntent.Draft("Tender la ropa"))
-            awaitIdle(vm)
-            observer.capture("second-draft", "ui")
-            vm.execUiIntent(TasksIntent.Add)
-            awaitIdle(vm)
-            assertEquals(initial + Task(3, "Ordenar el escritorio") + Task(4, "Tender la ropa"), vm.uiState.tasks)
-            assertEquals(List(2) { TasksEffect.FocusDraft }, observer.effectsSeen())
-            observer.capture("second-add", "ui")
-            timeline.scenario("editing", "Escribir y agregar una tarea", observer.events)
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Tender la ropa"))
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "second-draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected =
+                    initial + Task(
+                        id = 3,
+                        title = "Ordenar el escritorio",
+                    ) + Task(
+                        id = 4,
+                        title = "Tender la ropa",
+                    ),
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = List(size = 2) { TasksEffect.FocusDraft },
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "second-add",
+                origin = "ui",
+            )
+            timeline.scenario(
+                id = "editing",
+                label = "Escribir y agregar una tarea",
+                events = observer.events,
+            )
         } finally {
             vm.viewModelScope.cancel()
         }
@@ -72,13 +147,13 @@ class TasksTest {
                 mapOf(
                     "draft" to vm.uiState.draft,
                     "ready" to vm.uiState.ready,
-                    "tasks" to vm.uiState.tasks.map(Task::json),
+                    "tasks" to vm.uiState.tasks.map(transform = Task::json),
                 )
             },
-            effects = recordEffects(vm),
+            effects = recordEffects(handler = vm),
             effectJson = { effect ->
                 when (effect) {
-                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                    TasksEffect.FocusDraft -> mapOf(pair = "type" to "FocusDraft")
                 }
             },
             actions = mapOf(
@@ -95,12 +170,20 @@ class TasksTest {
             },
             intentParameters = { intent ->
                 when (intent) {
-                    is TasksIntent.Draft -> mapOf("title" to intent.title)
+                    is TasksIntent.Draft -> mapOf(pair = "title" to intent.title)
                     TasksIntent.Init, TasksIntent.Add -> emptyMap()
                 }
             },
         )
-        vm.bindKoreIntents { intent -> observer.dispatch(intent) { dispatchTasksViewModelIntent(vm, it) } }
+        vm.bindKoreIntents {
+            intent ->
+            observer.dispatch(intent = intent) {
+                dispatchTasksViewModelIntent(
+                    viewModel = vm,
+                    intent = it,
+                )
+            }
+        }
         return observer
     }
 }

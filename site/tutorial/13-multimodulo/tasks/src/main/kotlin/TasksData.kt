@@ -28,28 +28,31 @@ data class TaskDraft(
 )
 
 @DtoMapper
-fun TaskPayload.toTask(): Task = Task(id, title)
+fun TaskPayload.toTask(): Task = Task(
+    id = id,
+    title = title,
+)
 
 @DtoMapper
-fun TaskDraft.toTaskTitle(): TaskTitle = TaskTitle(title)
+fun TaskDraft.toTaskTitle(): TaskTitle = TaskTitle(title = title)
 
 @RemoteDS
 interface TasksRemoteDS {
-    @Get("tasks")
+    @Get(path = "tasks")
     suspend fun list(): NetworkOutput<List<Task>>
 
-    @Post("tasks")
+    @Post(path = "tasks")
     suspend fun add(
         @Body draft: TaskDraft,
     ): NetworkOutput<Task>
 
-    @Put("tasks/{id}")
+    @Put(path = "tasks/{id}")
     suspend fun edit(
         @Path id: Int,
         @Body draft: TaskDraft,
     ): NetworkOutput<Task>
 
-    @Delete("tasks/{id}")
+    @Delete(path = "tasks/{id}")
     suspend fun delete(
         @Path id: Int,
     ): NetworkOutput<Unit>
@@ -74,14 +77,17 @@ class TasksRepositoryImpl(
 ) : TasksRepository {
     override suspend fun reload(): NetworkOutput<List<Task>> = remote.list()
 
-    override suspend fun add(title: String): NetworkOutput<Task> = remote.add(TaskDraft(title))
+    override suspend fun add(title: String): NetworkOutput<Task> = remote.add(draft = TaskDraft(title = title))
 
     override suspend fun edit(
         id: Int,
         title: String,
-    ): NetworkOutput<Task> = remote.edit(id, TaskDraft(title))
+    ): NetworkOutput<Task> = remote.edit(
+        id = id,
+        draft = TaskDraft(title = title),
+    )
 
-    override suspend fun delete(id: Int): NetworkOutput<Unit> = remote.delete(id)
+    override suspend fun delete(id: Int): NetworkOutput<Unit> = remote.delete(id = id)
 }
 
 class TitlePolicy {
@@ -98,17 +104,24 @@ data class SaveTaskResult(
 @UseCase
 class SaveTaskUC(
     private val repository: TasksRepository,
-    @Named("task-title") private val policy: TitlePolicy,
+    @Named(value = "task-title") private val policy: TitlePolicy,
 ) {
     suspend operator fun invoke(
         title: String,
         id: Int? = null,
     ): NetworkOutput<SaveTaskResult?> {
-        val normalized = policy.normalize(title)
+        val normalized = policy.normalize(title = title)
         if (normalized.isBlank()) {
-            return Output.Success(null)
+            return Output.Success(data = null)
         }
-        val task = if (id == null) repository.add(normalized) else repository.edit(id, normalized)
-        return task.map(::SaveTaskResult)
+        val task = if (id == null) {
+            repository.add(title = normalized)
+        } else {
+            repository.edit(
+                id = id,
+                title = normalized,
+            )
+        }
+        return task.map(transform = ::SaveTaskResult)
     }
 }

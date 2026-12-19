@@ -13,7 +13,7 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '03-estado-intents';
 
-`Draft(title)` lleva el texto del campo al estado y `Add` agrega la tarea.
+`Draft(title = title)` lleva el texto del campo al estado y `Add` agrega la tarea.
 
 ## Actualiza el estado
 
@@ -21,12 +21,12 @@ export const step = '03-estado-intents';
 
 `Draft` actualiza `TasksState.draft`.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[53, 56]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[62, 65]} />
 
 En `Add`, la lista y el borrador cambian juntos. La tarea ya tiene un identificador al entrar
 en `setUiState`, cuyo reductor debe ser puro porque puede volver a ejecutarse.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[62, 68]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[71, 80]} />
 
 ## Pruébalo
 

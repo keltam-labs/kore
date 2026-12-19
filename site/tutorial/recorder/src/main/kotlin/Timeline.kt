@@ -24,7 +24,7 @@ internal class Timeline(
         label: String,
         events: List<Snapshot>,
     ) {
-        check(id !in scenarios) { "$step: escenario repetido $id" }
+        check(value = id !in scenarios) { "$step: escenario repetido $id" }
         scenarios[id] = mapOf("id" to id, "label" to label, "events" to events)
     }
 
@@ -32,7 +32,12 @@ internal class Timeline(
         val output = System.getProperty("tutorial.recording") ?: return
         File(output).apply {
             parentFile.mkdirs()
-            writeText(json(mapOf("version" to 1, "step" to step, "scenarios" to scenarios.values.toList())) + "\n")
+            writeText(
+                text =
+                    json(
+                        value = mapOf("version" to 1, "step" to step, "scenarios" to scenarios.values.toList()),
+                    ) + "\n",
+            )
         }
     }
 }
@@ -71,7 +76,12 @@ internal class Observer<I, E>(
         generated: suspend (I) -> Unit,
     ) {
         val name = intentName(intent)
-        val current = Dispatch(name, actions.getValue(name), intentParameters(intent))
+        val current =
+            Dispatch(
+                name = name,
+                action = actions.getValue(key = name),
+                parameters = intentParameters(intent),
+            )
         dispatch.set(current)
         try {
             generated(intent)
@@ -103,9 +113,22 @@ internal class Observer<I, E>(
             "dispatchFailed" to (currentDispatch?.failed?.get() ?: false),
             "before" to before,
             "after" to after,
-            "diff" to changes(before, after, "added", "removed", "changed"),
-            "effects" to currentEffects.drop(effectCount).map(effectJson),
-            "substates" to changes(slots, nextSlots, "opened", "closed", "replaced"),
+            "diff" to changes(
+                before = before,
+                after = after,
+                added = "added",
+                removed = "removed",
+                changed = "changed",
+            ),
+            "effects" to currentEffects.drop(n = effectCount).map(transform = effectJson),
+            "substates" to
+                changes(
+                    before = slots,
+                    after = nextSlots,
+                    added = "opened",
+                    removed = "closed",
+                    changed = "replaced",
+                ),
         )
         before = after
         slots = nextSlots
@@ -116,7 +139,7 @@ internal class Observer<I, E>(
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun <E : UiEffect> TestScope.recordEffects(handler: UiEffectHandler<E>): CopyOnWriteArrayList<E> {
     val effects = CopyOnWriteArrayList<E>()
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+    backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
         handler.collectUiEffects { effects.add(it) }
     }
     return effects
@@ -142,7 +165,7 @@ private fun json(
     value: Any?,
     depth: Int = 0,
 ): String {
-    val indent = "  ".repeat(depth)
+    val indent = "  ".repeat(n = depth)
     val child = "$indent  "
     return when (value) {
         null -> "null"
@@ -154,7 +177,12 @@ private fun json(
                     when (char) {
                         '"' -> "\\\""
                         '\\' -> "\\\\"
-                        in '\u0000'..'\u001f' -> "\\u" + char.code.toString(16).padStart(4, '0')
+                        in '\u0000'..'\u001f' ->
+                            "\\u" +
+                                char.code.toString(radix = 16).padStart(
+                                    length = 4,
+                                    padChar = '0',
+                                )
                         else -> char.toString()
                     },
                 )
@@ -166,17 +194,31 @@ private fun json(
         } else {
             value.entries
                 .sortedBy { it.key as String }
-                .joinToString(",\n", "{\n", "\n$indent}") { (key, item) ->
-                    "$child${json(key)}: ${json(item, depth + 1)}"
+                .joinToString(
+                    separator = ",\n",
+                    prefix = "{\n",
+                    postfix = "\n$indent}",
+                ) { (key, item) ->
+                    "$child${json(value = key)}: ${json(
+                        value = item,
+                        depth = depth + 1,
+                    )}"
                 }
         }
         is List<*> -> if (value.isEmpty()) {
             "[]"
         } else {
-            value.joinToString(",\n", "[\n", "\n$indent]") {
-                "$child${json(it, depth + 1)}"
+            value.joinToString(
+                separator = ",\n",
+                prefix = "[\n",
+                postfix = "\n$indent]",
+            ) {
+                "$child${json(
+                    value = it,
+                    depth = depth + 1,
+                )}"
             }
         }
-        else -> error("Valor sin proyección JSON: ${value::class.simpleName}")
+        else -> error(message = "Valor sin proyección JSON: ${value::class.simpleName}")
     }
 }

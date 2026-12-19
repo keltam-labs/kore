@@ -81,11 +81,11 @@ class TasksViewModel(
     private val repository: TasksRepository,
     private val saveTask: SaveTaskUC,
 ) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
-    handle,
+    savedStateHandle = handle,
     defaultUiState = { TasksState() },
 ) {
     init {
-        onSignal(REFRESH) { TasksIntent.ReloadFromSignal.exec() }
+        onSignal(key = REFRESH) { TasksIntent.ReloadFromSignal.exec() }
     }
 
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
@@ -96,7 +96,7 @@ class TasksViewModel(
         navigatesTo = [RefreshRoute::class],
     )
     fun openRefresh(nav: Navigator) {
-        nav.navigate(RefreshRoute)
+        nav.navigate(route = RefreshRoute)
     }
 
     @Action(TasksIntent.ReloadFromSignal::class)
@@ -111,7 +111,7 @@ class TasksViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            Failure("No se pudo completar la petición").enableOrReplace()
+            Failure(message = "No se pudo completar la petición").enableOrReplace()
         } finally {
             isLoading = false
         }
@@ -128,7 +128,7 @@ class TasksViewModel(
         if (title.isEmpty()) {
             return
         }
-        val task = saveTask(title)?.task ?: return
+        val task = saveTask(title = title)?.task ?: return
         setUiState {
             copy(
                 tasks = tasks + task,
@@ -136,33 +136,36 @@ class TasksViewModel(
             )
         }
         TasksEffect.FocusDraft.send()
-        Notice("Tarea agregada").enable(3.seconds)
+        Notice(message = "Tarea agregada").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.Edit::class)
     fun edit(intent: TasksIntent.Edit) {
-        EditTask(intent.task).enableOrReplace()
+        EditTask(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Save::class)
     suspend fun save(intent: TasksIntent.Save) {
-        val task = saveTask(intent.title, intent.id)?.task ?: return
+        val task = saveTask(
+            title = intent.title,
+            id = intent.id,
+        )?.task ?: return
         setUiState { copy(tasks = tasks.map { if (it.id == task.id) task else it }) }
         disableUiSubstate<EditTask>()
-        Notice("Tarea editada").enable(3.seconds)
+        Notice(message = "Tarea editada").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.AskDelete::class)
     fun askDelete(intent: TasksIntent.AskDelete) {
-        ConfirmDelete(intent.task).enableOrReplace()
+        ConfirmDelete(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Delete::class)
     suspend fun delete(intent: TasksIntent.Delete) {
-        repository.delete(intent.id)
+        repository.delete(id = intent.id)
         setUiState { copy(tasks = tasks.filterNot { it.id == intent.id }) }
         disableUiSubstate<ConfirmDelete>()
-        Notice("Tarea borrada").enable(3.seconds)
+        Notice(message = "Tarea borrada").enable(duration = 3.seconds)
     }
 }
 
@@ -180,7 +183,7 @@ sealed interface RefreshEffect : UiEffect
 class RefreshViewModel(
     handle: SavedStateHandle,
 ) : KoreViewModel<RefreshState, RefreshIntent, RefreshEffect>(
-    handle,
+    savedStateHandle = handle,
     defaultUiState = { RefreshState },
 ) {
     @Action(RefreshIntent.Back::class)
@@ -190,6 +193,6 @@ class RefreshViewModel(
 
     @Action(RefreshIntent.Request::class)
     fun refresh() {
-        AppSignal.send(REFRESH)
+        AppSignal.send(key = REFRESH)
     }
 }

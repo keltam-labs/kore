@@ -26,21 +26,21 @@ fun main() {
                 MaterialTheme {
                     Stateful<TasksViewModel> {
                         val state by uiState()
-                        OnInit { execUiIntent(TasksIntent.Init) }
+                        OnInit { execUiIntent(intent = TasksIntent.Init) }
                         // Consumimos FocusDraft. El siguiente paso lo conecta al campo de texto.
                         OnUiEffect { }
                         Column {
-                            Text("Tareas")
+                            Text(text = "Tareas")
                             OutlinedTextField(
                                 value = state.draft,
-                                onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
-                                label = { Text("Nueva tarea") },
+                                onValueChange = { execUiIntent(intent = TasksIntent.Draft(title = it)) },
+                                label = { Text(text = "Nueva tarea") },
                             )
                             Button(
                                 enabled = state.draft.isNotBlank(),
-                                onClick = { execUiIntent(TasksIntent.Add) },
-                            ) { Text("Agregar") }
-                            state.tasks.forEach { Text(it.title) }
+                                onClick = { execUiIntent(intent = TasksIntent.Add) },
+                            ) { Text(text = "Agregar") }
+                            state.tasks.forEach { Text(text = it.title) }
                         }
                     }
                 }

@@ -51,7 +51,7 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
         FocusRequester()
     }
 
-    OnInit { execUiIntent(TasksIntent.Init) }
+    OnInit { execUiIntent(intent = TasksIntent.Init) }
     OnUiEffect { effect ->
         when (effect) {
             TasksEffect.FocusDraft -> draftFocus.requestFocus()
@@ -59,58 +59,61 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
     }
 
     Column(
-        Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(all = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
     ) {
-        Button(onClick = { execUiIntent(TasksIntent.OpenRefresh) }) {
-            Text("Abrir sincronización")
+        Button(onClick = { execUiIntent(intent = TasksIntent.OpenRefresh) }) {
+            Text(text = "Abrir sincronización")
         }
         if (loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         UiSubstateIsEnabled<Failure> { failure ->
-            Text(failure.message)
-            Button(onClick = { execUiIntent(TasksIntent.Reload) }) {
-                Text("Reintentar")
+            Text(text = failure.message)
+            Button(onClick = { execUiIntent(intent = TasksIntent.Reload) }) {
+                Text(text = "Reintentar")
             }
             Button(onClick = { disableUiSubstate<Failure>() }) {
-                Text("Cerrar")
+                Text(text = "Cerrar")
             }
         }
         UiSubstateIsEnabled<Notice> { notice ->
             Snackbar {
-                Text(notice.message)
+                Text(text = notice.message)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(space = 8.dp)) {
             OutlinedTextField(
                 value = state.draft,
-                onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
+                onValueChange = { execUiIntent(intent = TasksIntent.Draft(title = it)) },
                 label = {
-                    Text("Nueva tarea")
+                    Text(text = "Nueva tarea")
                 },
                 singleLine = true,
-                modifier = Modifier.focusRequester(draftFocus),
+                modifier = Modifier.focusRequester(focusRequester = draftFocus),
             )
             Button(
                 enabled = state.draft.isNotBlank(),
-                onClick = { execUiIntent(TasksIntent.Add) },
+                onClick = { execUiIntent(intent = TasksIntent.Add) },
             ) {
-                Text("Agregar")
+                Text(text = "Agregar")
             }
         }
         LazyColumn {
             items(
-                state.tasks,
+                items = state.tasks,
                 key = { it.id },
             ) { task ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(task.title, Modifier.weight(1f))
-                    Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) {
-                        Text("Editar")
+                Row(horizontalArrangement = Arrangement.spacedBy(space = 8.dp)) {
+                    Text(
+                        text = task.title,
+                        modifier = Modifier.weight(weight = 1f),
+                    )
+                    Button(onClick = { execUiIntent(intent = TasksIntent.Edit(task = task)) }) {
+                        Text(text = "Editar")
                     }
-                    Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) {
-                        Text("Borrar")
+                    Button(onClick = { execUiIntent(intent = TasksIntent.AskDelete(task = task)) }) {
+                        Text(text = "Borrar")
                     }
                 }
             }
@@ -119,38 +122,45 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
 
     DialogUiSubstate<ConfirmDelete> { confirm ->
         Surface {
-            Column(Modifier.padding(20.dp)) {
-                Text("¿Borrar «${confirm.task.title}»?")
+            Column(modifier = Modifier.padding(all = 20.dp)) {
+                Text(text = "¿Borrar «${confirm.task.title}»?")
                 Button(onClick = ::dismiss) {
-                    Text("Cancelar")
+                    Text(text = "Cancelar")
                 }
-                Button(onClick = { execUiIntent(TasksIntent.Delete(confirm.task.id)) }) {
-                    Text("Borrar")
+                Button(onClick = { execUiIntent(intent = TasksIntent.Delete(id = confirm.task.id)) }) {
+                    Text(text = "Borrar")
                 }
             }
         }
     }
     BottomSheetUiSubstate<EditTask> { edit ->
-        Surface(Modifier.fillMaxWidth()) {
+        Surface(modifier = Modifier.fillMaxWidth()) {
             key(edit.task.id) {
-                var title by remember { mutableStateOf(edit.task.title) }
-                Column(Modifier.padding(20.dp)) {
+                var title by remember { mutableStateOf(value = edit.task.title) }
+                Column(modifier = Modifier.padding(all = 20.dp)) {
                     OutlinedTextField(
-                        title,
-                        { title = it },
+                        value = title,
+                        onValueChange = { title = it },
                         label = {
-                            Text("Título")
+                            Text(text = "Título")
                         },
                         singleLine = true,
                     )
                     Button(onClick = ::dismiss) {
-                        Text("Cancelar")
+                        Text(text = "Cancelar")
                     }
                     Button(
                         enabled = title.isNotBlank(),
-                        onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
+                        onClick = {
+                            execUiIntent(
+                                intent = TasksIntent.Save(
+                                    id = edit.task.id,
+                                    title = title,
+                                ),
+                            )
+                        },
                     ) {
-                        Text("Guardar")
+                        Text(text = "Guardar")
                     }
                 }
             }
@@ -165,14 +175,14 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
 @Composable
 internal fun RefreshScreen() = Stateful<RefreshViewModel> {
     Column(
-        Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(all = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
     ) {
-        Button(onClick = { execUiIntent(RefreshIntent.Request) }) {
-            Text("Recargar tareas")
+        Button(onClick = { execUiIntent(intent = RefreshIntent.Request) }) {
+            Text(text = "Recargar tareas")
         }
-        Button(onClick = { execUiIntent(RefreshIntent.Back) }) {
-            Text("Volver a tareas")
+        Button(onClick = { execUiIntent(intent = RefreshIntent.Back) }) {
+            Text(text = "Volver a tareas")
         }
     }
 }

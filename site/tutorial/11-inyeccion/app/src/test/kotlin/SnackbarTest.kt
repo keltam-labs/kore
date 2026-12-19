@@ -19,26 +19,57 @@ class SnackbarTest {
     @Test
     fun addingTaskFocusesDraftAndDismissesNoticeAfterThreeSeconds() = runKoreTest {
         val fake = MemoryTasks()
-        val vm = TasksViewModel(SavedStateHandle(), fake, SaveTaskUC(fake, TitlePolicy()))
-        vm.bindKoreIntents { dispatchTasksViewModelIntent(vm, it) }
-        val effects = collectUiEffects(vm)
+        val vm =
+            TasksViewModel(
+                handle = SavedStateHandle(),
+                repository = fake,
+                saveTask = SaveTaskUC(
+                    repository = fake,
+                    policy = TitlePolicy(),
+                ),
+            )
+        vm.bindKoreIntents {
+            dispatchTasksViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
+        val effects = collectUiEffects(handler = vm)
         try {
-            vm.execUiIntent(TasksIntent.Init)
-            awaitIdle(vm)
-            vm.execUiIntent(TasksIntent.Draft("  Ordenar la mesa  "))
-            vm.execUiIntent(TasksIntent.Add)
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "  Ordenar la mesa  "))
+            vm.execUiIntent(intent = TasksIntent.Add)
             runCurrent()
-            assertEquals(Notice("Tarea agregada"), vm.getUiSubstate<Notice>())
-            awaitIdle(vm)
-            assertEquals(Task(3, "Ordenar la mesa"), vm.uiState.tasks.last())
-            assertEquals("", vm.uiState.draft)
-            assertEquals(listOf(TasksEffect.FocusDraft), effects)
+            assertEquals(
+                expected = Notice(message = "Tarea agregada"),
+                actual = vm.getUiSubstate<Notice>(),
+            )
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = Task(
+                    id = 3,
+                    title = "Ordenar la mesa",
+                ),
+                actual = vm.uiState.tasks.last(),
+            )
+            assertEquals(
+                expected = "",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = effects,
+            )
 
-            advanceTimeBy(2_999)
-            assertEquals(Notice("Tarea agregada"), vm.getUiSubstate<Notice>())
-            advanceTimeBy(1)
+            advanceTimeBy(delayTimeMillis = 2_999)
+            assertEquals(
+                expected = Notice(message = "Tarea agregada"),
+                actual = vm.getUiSubstate<Notice>(),
+            )
+            advanceTimeBy(delayTimeMillis = 1)
             runCurrent()
-            assertNull(vm.getUiSubstate<Notice>())
+            assertNull(actual = vm.getUiSubstate<Notice>())
         } finally {
             vm.viewModelScope.cancel()
         }

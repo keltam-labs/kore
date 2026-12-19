@@ -32,21 +32,33 @@ class DiscoveryTest {
         val engine = TaskResponses().engine()
         val app = startKore {
             modules(
-                module {
+                modules = module {
                     single<HttpClientEngine> { engine }
-                    single(named("tasks-base-url")) { "https://tareas.example/" }
+                    single(qualifier = named(name = "tasks-base-url")) { "https://tareas.example/" }
                 },
             )
         }
         try {
             val koin = app.koin
-            assertLayers(koin)
+            assertLayers(koin = koin)
             val vm = koin.get<TasksViewModel> { parametersOf(SavedStateHandle()) }
             val refresh = koin.get<RefreshViewModel> { parametersOf(SavedStateHandle()) }
             try {
-                vm.execUiIntent(TasksIntent.Init)
-                awaitIdle(vm)
-                assertEquals(listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas")), vm.uiState.tasks)
+                vm.execUiIntent(intent = TasksIntent.Init)
+                awaitIdle(owner = vm)
+                assertEquals(
+                    expected = listOf(
+                        Task(
+                            id = 1,
+                            title = "Comprar pan",
+                        ),
+                        Task(
+                            id = 2,
+                            title = "Regar las plantas",
+                        ),
+                    ),
+                    actual = vm.uiState.tasks,
+                )
             } finally {
                 vm.viewModelScope.cancel()
                 refresh.viewModelScope.cancel()
@@ -58,11 +70,26 @@ class DiscoveryTest {
     }
 
     private fun assertLayers(koin: Koin) {
-        assertSame(koin.get<HttpClient>(), koin.get<HttpClient>())
-        assertNotSame(koin.get<TasksRemoteDS>(), koin.get<TasksRemoteDS>())
-        assertNotSame(koin.get<TasksRepository>(), koin.get<TasksRepository>())
-        assertNotSame(koin.get<SaveTaskUC>(), koin.get<SaveTaskUC>())
-        val qualifier = named("task-title")
-        assertNotSame(koin.get<TitlePolicy>(qualifier), koin.get<TitlePolicy>(qualifier))
+        assertSame(
+            expected = koin.get<HttpClient>(),
+            actual = koin.get<HttpClient>(),
+        )
+        assertNotSame(
+            illegal = koin.get<TasksRemoteDS>(),
+            actual = koin.get<TasksRemoteDS>(),
+        )
+        assertNotSame(
+            illegal = koin.get<TasksRepository>(),
+            actual = koin.get<TasksRepository>(),
+        )
+        assertNotSame(
+            illegal = koin.get<SaveTaskUC>(),
+            actual = koin.get<SaveTaskUC>(),
+        )
+        val qualifier = named(name = "task-title")
+        assertNotSame(
+            illegal = koin.get<TitlePolicy>(qualifier = qualifier),
+            actual = koin.get<TitlePolicy>(qualifier = qualifier),
+        )
     }
 }

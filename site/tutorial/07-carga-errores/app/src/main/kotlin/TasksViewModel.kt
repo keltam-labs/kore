@@ -17,7 +17,16 @@ data class Task(
     val title: String,
 )
 
-private val initialTasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
+private val initialTasks = listOf(
+    Task(
+        id = 1,
+        title = "Comprar pan",
+    ),
+    Task(
+        id = 2,
+        title = "Regar las plantas",
+    ),
+)
 
 data class TasksState(
     val tasks: List<Task> = emptyList(),
@@ -78,7 +87,7 @@ class TasksViewModel(
     handle: SavedStateHandle,
     private val loadTasks: suspend (List<Task>) -> List<Task> = { it },
 ) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
-    handle,
+    savedStateHandle = handle,
     defaultUiState = { TasksState() },
 ) {
     private var nextId = 3
@@ -97,7 +106,7 @@ class TasksViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            Failure("No se pudo completar la petición").enableOrReplace()
+            Failure(message = "No se pudo completar la petición").enableOrReplace()
         } finally {
             isLoading = false
         }
@@ -114,7 +123,10 @@ class TasksViewModel(
         if (title.isEmpty()) {
             return
         }
-        val updated = tasks + Task(nextId++, title)
+        val updated = tasks + Task(
+            id = nextId++,
+            title = title,
+        )
         tasks = updated
         setUiState {
             copy(
@@ -123,12 +135,12 @@ class TasksViewModel(
             )
         }
         TasksEffect.FocusDraft.send()
-        Notice("Tarea agregada").enable(3.seconds)
+        Notice(message = "Tarea agregada").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.Edit::class)
     fun edit(intent: TasksIntent.Edit) {
-        EditTask(intent.task).enableOrReplace()
+        EditTask(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Save::class)
@@ -141,12 +153,12 @@ class TasksViewModel(
         tasks = updated
         setUiState { copy(tasks = updated) }
         disableUiSubstate<EditTask>()
-        Notice("Tarea editada").enable(3.seconds)
+        Notice(message = "Tarea editada").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.AskDelete::class)
     fun askDelete(intent: TasksIntent.AskDelete) {
-        ConfirmDelete(intent.task).enableOrReplace()
+        ConfirmDelete(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Delete::class)
@@ -155,6 +167,6 @@ class TasksViewModel(
         tasks = updated
         setUiState { copy(tasks = updated) }
         disableUiSubstate<ConfirmDelete>()
-        Notice("Tarea borrada").enable(3.seconds)
+        Notice(message = "Tarea borrada").enable(duration = 3.seconds)
     }
 }

@@ -4,9 +4,9 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description("Consulta y edita las tareas.")
+@Description(value = "Consulta y edita las tareas.")
 data object TasksRoute
 
 @Serializable
-@Description("Solicita una recarga de tareas.")
+@Description(value = "Solicita una recarga de tareas.")
 data object RefreshRoute
