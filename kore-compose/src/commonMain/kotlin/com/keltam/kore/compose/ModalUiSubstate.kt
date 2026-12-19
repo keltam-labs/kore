@@ -46,7 +46,9 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
             }
             wasEnabled = value != null
         }
-        value?.let { content(it) }
+        value?.let {
+            content(it)
+        }
     }
 }
 
@@ -103,8 +105,12 @@ public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
             ),
         ) {
             when {
-                isFullScreen -> Box(Modifier.fillMaxSize()) { dialogScope.content(value) }
-                maxWidth.isSpecified -> WideDialogBox(maxWidth) { dialogScope.content(value) }
+                isFullScreen -> Box(Modifier.fillMaxSize()) {
+                    dialogScope.content(value)
+                }
+                maxWidth.isSpecified -> WideDialogBox(maxWidth) {
+                    dialogScope.content(value)
+                }
                 else -> dialogScope.content(value)
             }
         }
@@ -136,7 +142,9 @@ private fun WideDialogBox(
             .fillMaxWidth()
             .padding(horizontal = WIDE_DIALOG_MARGIN),
     ) {
-        Box(Modifier.widthIn(max = maxWidth)) { content() }
+        Box(Modifier.widthIn(max = maxWidth)) {
+            content()
+        }
     }
 }
 

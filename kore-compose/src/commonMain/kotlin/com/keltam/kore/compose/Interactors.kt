@@ -105,7 +105,9 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstateIsEnabled(
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.UiSubstateIsEnabled(content: @Composable (E) -> Unit) {
     val substate by uiSubstate<E>()
-    substate?.let { content(it) }
+    substate?.let {
+        content(it)
+    }
 }
 
 /**

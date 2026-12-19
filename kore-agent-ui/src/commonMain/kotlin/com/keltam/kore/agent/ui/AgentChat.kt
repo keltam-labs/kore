@@ -84,7 +84,9 @@ public fun AgentChat(
     when (mode) {
         AgentChatMode.Embedded -> AgentChatScaffold(state, onIntent, modifier, style, strings)
         AgentChatMode.Panel -> Box(
-            modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.CenterEnd,
         ) {
             AgentChatScaffold(
@@ -133,7 +135,9 @@ internal fun ChatBubble(
     var restoreFocus by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
-        modifier.fillMaxSize().windowInsetsPadding(insets),
+        modifier
+            .fillMaxSize()
+            .windowInsetsPadding(insets),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
         if (view == BubbleView.Launcher || view == BubbleView.Tab) {

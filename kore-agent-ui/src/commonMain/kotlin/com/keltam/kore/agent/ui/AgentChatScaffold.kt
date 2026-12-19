@@ -45,7 +45,11 @@ public fun AgentChatScaffold(
         )
     },
 ) {
-    BoxWithConstraints(modifier.clip(style.shape).background(style.surface)) {
+    BoxWithConstraints(
+        modifier
+            .clip(style.shape)
+            .background(style.surface),
+    ) {
         val compact = maxHeight < 160.dp
         val padding = if (compact) minOf(style.padding, 4.dp) else style.padding
         Column(Modifier.padding(padding)) {

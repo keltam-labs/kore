@@ -109,7 +109,9 @@ internal fun NotesSidebar(
                 }
             }
         }
-        Box(Modifier.weight(1f)) { content() }
+        Box(Modifier.weight(1f)) {
+            content()
+        }
     }
 }
 

@@ -252,7 +252,9 @@ public object AgentChatDefaults {
             val description: @Composable (Modifier) -> Unit = { modifier ->
                 BasicText(
                     approval.description,
-                    modifier.onSizeChanged { viewport = it }.verticalScroll(rememberScrollState()),
+                    modifier
+                        .onSizeChanged { viewport = it }
+                        .verticalScroll(rememberScrollState()),
                     style.body.copy(color = style.text),
                     onTextLayout = { firstLineHeight = if (it.lineCount > 0) it.getLineBottom(0) else 0f },
                 )
@@ -570,7 +572,8 @@ internal fun ChatButton(
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
-            ).then(
+            )
+            .then(
                 if (description ==
                     null
                 ) {
@@ -578,7 +581,8 @@ internal fun ChatButton(
                 } else {
                     Modifier.clearAndSetSemantics { contentDescription = description }
                 },
-            ).padding(horizontal = style.gap),
+            )
+            .padding(horizontal = style.gap),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
