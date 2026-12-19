@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 )
 
 func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRendering(t *testing.T) {
@@ -62,6 +63,45 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 		}
 	}
 	t.Fatal("no se devolvió el esquema en memoria")
+}
+
+func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := specDocument{Modules: []specModule{{ID: ":app", Graphs: []specGraph{{Name: "Notas"}}}}}
+	p := mcpProject{root: t.TempDir(), current: &specLoad{file: file, spec: &projectSpec{doc: doc}}}
+	path := filepath.Join(p.root, "docs", "kore", "index.jsonl")
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	modified := time.Now().Truncate(time.Second)
+	writeIndex := func(id string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(`{"id":"`+id+`","text":"disco"}`), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, modified, modified); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkIndex := func(want string) {
+		t.Helper()
+		entries, err := p.index(t.Context(), false)
+		if err != nil || len(entries) != 1 || entries[0].ID != want {
+			t.Fatalf("índice esperado %q, obtenido %v, error %v", want, entries, err)
+		}
+	}
+
+	writeIndex("A")
+	checkIndex("A")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	checkIndex("graph:Notas")
+	writeIndex("B")
+	checkIndex("B")
 }
 
 func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing.T) {

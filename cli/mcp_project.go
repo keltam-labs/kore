@@ -80,6 +80,12 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 	path := filepath.Join(p.root, "docs", "kore", "index.jsonl")
 	file, err := statProjectFile(path)
 	if errors.Is(err, os.ErrNotExist) {
+		// El JSONL puede volver con el mismo tamaño y fecha. Las cargas en curso
+		// conservan su propio canal y no vuelven a instalarse al terminar.
+		p.mu.Lock()
+		p.jsonlIndex = nil
+		p.mu.Unlock()
+
 		load, err := p.diskSpec(ctx, refresh)
 		if err != nil {
 			return nil, err
