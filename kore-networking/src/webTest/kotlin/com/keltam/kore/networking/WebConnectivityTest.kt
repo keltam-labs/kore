@@ -7,6 +7,7 @@ import io.ktor.client.request.get
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 class WebConnectivityTest {
@@ -14,6 +15,12 @@ class WebConnectivityTest {
     fun givenKtorFetchRejectionWithArbitraryMessage_whenCallingApi_thenReturnsConnectivity() = runTest {
         val rejection = Error("mensaje independiente del navegador", IllegalStateException("rechazo de fetch"))
         assertEquals(Output.Failure(NetworkError.Connectivity(rejection, false)), safeApiCall { throw rejection })
+    }
+
+    @Test
+    fun givenFetchWrapperWithNestedAssertionError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
+        val failure = Error("rechazo", AssertionError("invariante"))
+        assertEquals(failure, assertFailsWith<Error> { safeApiCall { throw failure } })
     }
 
     @Test

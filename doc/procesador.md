@@ -396,6 +396,9 @@ y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos c
   Kore pasa `String` y `ByteArray` por un árbol JSON para que ContentNegotiation del cliente
   los procese como cadena JSON y arreglo de bytes, respectivamente.
 - Los fallos de un mapper de DTO producen `NetworkError.Serialization`. La cancelación se propaga.
+  Si la cadena de causas contiene un `Error`, se propaga la excepción original, salvo cuando ese
+  `Error` es el envoltorio de un rechazo de `fetch` en Web. Consulta
+  [Resultados y errores](https://docs.keltam.com/kore/guias/red/#resultados-y-errores).
 
 | Diagnóstico | Cómo resolverlo |
 |---|---|

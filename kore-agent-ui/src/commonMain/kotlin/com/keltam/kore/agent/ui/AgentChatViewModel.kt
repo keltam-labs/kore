@@ -157,6 +157,8 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.CancelDictation::class)
     public fun cancelDictation() {
+        // Al ocultar el chat, el final puede haberse descartado y la UI seguir mostrando el dictado.
+        if (dictation?.state?.isListening != true && !uiState.voice.dictating) return
         dictationGeneration = captureGeneration
         dictation?.cancel()
     }

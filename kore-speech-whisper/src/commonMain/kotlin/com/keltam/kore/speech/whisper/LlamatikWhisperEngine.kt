@@ -58,7 +58,7 @@ internal class LlamatikWhisperEngine(
                     throw WhisperWavWriteException(error)
                 }
                 val raw = bridgeCall { WhisperBridge.transcribeWav(wav.toString(), language, prompt) }
-                if (raw.startsWith("ERROR:")) throw WhisperException(raw)
+                if (raw.startsWith("ERROR:")) throw WhisperClipInferenceException(raw)
                 WhisperText.withoutHintEcho(text = WhisperText.clean(raw), hint = prompt)
             } finally {
                 try {

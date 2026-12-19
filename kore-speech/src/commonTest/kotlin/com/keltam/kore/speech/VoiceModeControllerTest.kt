@@ -147,6 +147,51 @@ class VoiceModeControllerTest {
     }
 
     @Test
+    fun givenUnMotorChunkedConNivelBajo_whenLlegaUnParcialYLuegoSilencio_thenPideElFinal() = runTest {
+        val engine = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        controller(engine).start("es")
+        runCurrent()
+        engine.emit(SpeechEvent.Listening)
+        engine.emit(SpeechEvent.Level(0.001f))
+        repeat(3) { engine.emit(SpeechEvent.Level(0.045f)) }
+        engine.emit(SpeechEvent.Partial("una receta"))
+        advanceTimeBy(1_500)
+        assertEquals(0, engine.stopCount)
+        engine.emit(SpeechEvent.Partial("una receta fácil"))
+        advanceTimeBy(501)
+        assertEquals(1, engine.stopCount)
+    }
+
+    @Test
+    fun givenUnMotorChunkedConVozBaja_whenVenceLaDuracionMaxima_thenPideElFinalSinEsperarLaPausa() = runTest {
+        val engine = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
+        controller(engine).apply { maxUtterance = 1.seconds }.start("es")
+        runCurrent()
+        engine.emit(SpeechEvent.Listening)
+        engine.emit(SpeechEvent.Level(0.045f))
+        engine.emit(SpeechEvent.Partial("una receta"))
+        advanceTimeBy(1_001)
+        assertEquals(1, engine.stopCount)
+    }
+
+    @Test
+    fun givenElMismoTexto_whenCambiaElAudio_thenPublicaElPcmSinReiniciarLaPausa() = runTest {
+        val first = SpeechAudio(shortArrayOf(1), 16_000)
+        val second = SpeechAudio(shortArrayOf(2), 16_000)
+        controller().start("es")
+        runCurrent()
+        recognizer.emit(SpeechEvent.Listening)
+        recognizer.emit(SpeechEvent.Partial("hola", first))
+        advanceTimeBy(1_500)
+        recognizer.emit(SpeechEvent.Partial("hola", second))
+        recognizer.emit(SpeechEvent.Partial("hola", SpeechAudio(shortArrayOf(2), 16_000)))
+        advanceTimeBy(501)
+
+        assertEquals(listOf(first, second), updates.mapNotNull { it.audio })
+        assertEquals(1, recognizer.stopCount)
+    }
+
+    @Test
     fun givenElReconocedorConNivel_whenLlegaUnParcialConVozBaja_thenLaPausaIgualCierraLaFrase() = runTest {
         // Arrange
         val controller = controller()
