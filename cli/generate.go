@@ -62,14 +62,15 @@ func catalogKoreVersion(root string) (string, error) {
 
 type generator struct {
 	plan
-	cfg  config
-	next []string
+	cfg          config
+	next         []string
+	themeProject string
 }
 
 type model struct {
 	config
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
-	IOSBundleID, Graph, Shell, Host, DeepLink, WebBasePath              string
+	IOSBundleID, Theme, Graph, Shell, Host, DeepLink, WebBasePath       string
 	LinkFields                                                          []linkField
 	RouteArgs                                                           []string
 	Web, MavenLocal, Example, Params, Result, ReceiveLinks              bool
@@ -354,6 +355,10 @@ func newComponent(o options, cwd string) (generator, error) {
 	switch kind {
 	case "screen":
 		m := g.model(feature, "ui", name)
+		m.Theme = g.projectTheme()
+		if g.err != nil {
+			return g, g.err
+		}
 		m.Description = o.flags["description"]
 		m.DeepLink = o.flags["deep-link"]
 		if o.has("route-args") {
@@ -505,6 +510,11 @@ func (g *generator) screen(m model) {
 	}
 
 	dir := "features/" + m.Feature + "/ui"
+	if m.Theme == "" {
+		m.Theme = materialTheme
+	} else {
+		g.ensureThemeDependency(dir)
+	}
 	m.Package += "." + identifier(strings.ToLower(m.Name))
 	g.kotlin(dir, "commonMain", m.Name+"Screen", "screen", m)
 	g.kotlin(dir, "commonMain", m.Name+"ViewModel", "viewmodel", m)
@@ -573,8 +583,16 @@ func (g *generator) ensureOutputAlias() {
 	g.changes[catalog] = entry
 }
 
-var fixtureMain = regexp.MustCompile(`(?m)^[ \t]*commonMain\.dependencies[ \t]*\{[ \t]*\r?$`)
+var commonMainBlock = regexp.MustCompile(`(?m)^[ \t]*commonMain\.dependencies[ \t]*\{[ \t]*\r?$`)
 var fixtureOutput = regexp.MustCompile(`^(?:implementation|api)\s*\(\s*libs\.kore\.output\s*\)\s*;?$`)
+
+func commonMainStart(file, code string) (int, error) {
+	blocks := commonMainBlock.FindAllStringIndex(code, 2)
+	if len(blocks) != 1 {
+		return 0, fmt.Errorf("se esperaba un único bloque commonMain.dependencies en %s", file)
+	}
+	return blocks[0][1], nil
+}
 
 // Solo se edita el bloque plano que generaba la CLI anterior.
 func (g *generator) ensureFixtureOutput(path, feature string) {
@@ -584,14 +602,14 @@ func (g *generator) ensureFixtureOutput(path, feature string) {
 	}
 	original := string(entry.data)
 	code := kotlinCode(original)
-	blocks := fixtureMain.FindAllStringIndex(code, 2)
-	if len(blocks) != 1 {
-		g.err = fmt.Errorf("se esperaba un único bloque commonMain.dependencies en %s", path)
+	offset, err := commonMainStart(path, code)
+	if err != nil {
+		g.err = err
 		return
 	}
 	domain := fmt.Sprintf(`implementation(project(":features:%s:domain"))`, feature)
 	lines := strings.Split(original, "\n")
-	start := strings.Count(code[:blocks[0][1]], "\n") + 1
+	start := strings.Count(code[:offset], "\n") + 1
 	anchor := -1
 	closed, declared := false, false
 	codeLines := strings.Split(code, "\n")

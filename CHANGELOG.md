@@ -7,6 +7,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- `@KoreTheme` marca el tema del design system que la CLI aplica en las previews de las pantallas
+  nuevas con `kore new screen`. KSP valida su firma y admite uno por módulo. `kore init` siempre
+  genera la raíz de la app con `MaterialTheme`. Para usar tu tema, cámbialo a mano en `App.kt`.
 - `kore_screen` incluye la descripción de cada pantalla visible y de los destinos de
   `intents[].navigatesTo`. El esquema de `type` de `kore_navigate` describe los destinos navegables.
 - Palabra de activación configurable en `kore-speech`, con saludos y nombres de varias palabras.

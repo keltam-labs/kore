@@ -1036,7 +1036,6 @@ fun NotesScreen() = Stateful<NotesViewModel> {
     ) {
         Text(
             text = "Notas",
-            style = MaterialTheme.typography.headlineSmall,
         )
         OutlinedTextField(
             value = state.draft,

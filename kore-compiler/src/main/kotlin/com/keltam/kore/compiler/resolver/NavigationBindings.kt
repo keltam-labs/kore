@@ -30,7 +30,6 @@ internal data class ResolvedNavigationBinding(val key: KSClassDeclaration, val i
 }
 
 internal object NavigationBindings {
-    private const val COMPOSABLE = "androidx.compose.runtime.Composable"
     private val builtins = listOf("Fade", "SlideHorizontal", "SlideVertical", "None").map { "$NAVIGATION_PACKAGE.$it" }
 
     fun resolve(resolver: Resolver, logger: TrackingLogger): List<ResolvedNavigationBinding> =
@@ -100,14 +99,7 @@ internal object NavigationBindings {
             function.returnType?.resolve()?.declaration?.qualifiedName?.asString() != "kotlin.Unit"
         ) return false
         val content = function.parameters.singleOrNull { it.name?.asString() == "content" } ?: return false
-        val type = content.type.resolve()
-        val result = type.arguments.singleOrNull()?.type?.resolve()
-        val composable = (content.type.annotations + type.annotations).any {
-            it.annotationType.resolve().declaration.qualifiedName?.asString() == COMPOSABLE
-        }
-        return !content.isVararg && !type.isMarkedNullable && composable &&
-            type.declaration.expandedDeclaration().qualifiedName?.asString() == "kotlin.Function0" &&
-            result?.declaration?.qualifiedName?.asString() == "kotlin.Unit" && !result.isMarkedNullable &&
+        return content.isComposableContent() &&
             function.parameters.all { it == content || it.hasDefault }
     }
 

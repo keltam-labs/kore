@@ -9,8 +9,9 @@ adicionales, como exigir que una clase sea concreta o que una función sea de pr
 ## Runtime y registro en Koin
 
 Estas anotaciones se importan desde `com.keltam.kore`. `kore-annotations` declara `@Action`,
-`UiIntent` y las anotaciones de capa, registro en Koin y campos del Kore spec. El artefacto `kore`
-expone `kore-annotations` mediante `api` y contiene `@KoreModel` y el runtime MVI.
+`UiIntent` y las anotaciones de capa, registro en Koin, navegación, campos del Kore spec y
+design system (`@KoreTheme` y `@OutsideTheme`). El artefacto `kore` expone `kore-annotations`
+mediante `api` y contiene `@KoreModel` y el runtime MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
@@ -24,6 +25,15 @@ expone `kore-annotations` mediante `api` y contiene `@KoreModel` y el runtime MV
 | `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
 | `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
 | `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. En `@Named`, `@Single` y `@Factory`, la cadena vacía equivale a omitir el nombre. Kore rechaza los nombres formados solo por espacios. |
+
+## Design system
+
+Importa `KoreTheme` y `OutsideTheme` desde `com.keltam.kore`.
+
+| Anotación | Target | Retención | Para qué se usa |
+|---|---|---|---|
+| `@KoreTheme` | `FUNCTION` | `SOURCE` | Marca el tema que usa la CLI. Admite una función `@Composable` pública de nivel superior por módulo, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit` y los demás tienen valor por defecto. |
+| `@OutsideTheme` | `FILE`, `CLASS`, `FUNCTION`, `PROPERTY` | `SOURCE` | Excluye del chequeo visual una pieza con valores propios. Explica el motivo en `reason`. |
 
 ## Navegación
 

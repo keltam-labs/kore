@@ -12,6 +12,7 @@ import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.symbol.KSTypeAlias
+import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 
@@ -94,4 +95,17 @@ internal fun KSFunctionDeclaration.reportContextParameters(label: String, logger
     if (contextParameters.isEmpty()) return false
     logger.error("$label no admite parámetros de contexto", this)
     return true
+}
+
+internal const val COMPOSABLE = "androidx.compose.runtime.Composable"
+
+internal fun KSValueParameter.isComposableContent(): Boolean {
+    val resolved = type.resolve()
+    val result = resolved.arguments.singleOrNull()?.type?.resolve()
+    val composable = (type.annotations + resolved.annotations).any {
+        it.annotationType.resolve().declaration.qualifiedName?.asString() == COMPOSABLE
+    }
+    return !isVararg && !resolved.isMarkedNullable && composable &&
+        resolved.declaration.expandedDeclaration().qualifiedName?.asString() == "kotlin.Function0" &&
+        result?.declaration?.qualifiedName?.asString() == "kotlin.Unit" && !result.isMarkedNullable
 }

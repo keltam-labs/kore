@@ -17,6 +17,7 @@ internal object KoreNames {
     val KORE_DRIVER = ClassName(DRIVER_PACKAGE, "KoreDriver")
     val KORE_DRIVER_POLICY = ClassName(DRIVER_PACKAGE, "KoreDriverPolicy")
 
+    const val KORE_THEME = "$KORE_PACKAGE.KoreTheme"
     const val OUTSIDE_THEME = "$KORE_PACKAGE.OutsideTheme"
     const val KORE = "$KORE_PACKAGE.Kore"
     const val GENERATED_PACKAGE = "$KORE_PACKAGE.generated"

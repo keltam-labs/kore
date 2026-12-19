@@ -9,6 +9,7 @@ import com.google.devtools.ksp.symbol.KSAnnotated
 import com.keltam.kore.compiler.resolver.DesignCheck
 import com.keltam.kore.compiler.resolver.EntryPointResolver
 import com.keltam.kore.compiler.resolver.KoreSpecResolver
+import com.keltam.kore.compiler.resolver.ThemeCheck
 import com.keltam.kore.compiler.resolver.TrackingLogger
 
 /** Valida los registros locales y las dependencias, y genera el despacho, el módulo de Koin y sus exportaciones. */
@@ -27,14 +28,13 @@ internal class KoreProcessor(
         if (processed) return emptyList()
         processed = true
 
-        if (options["kore.designOnly"] == "true") {
-            DesignCheck.validate(resolver, logger, options)
-            return emptyList()
-        }
-
-        val entryPoint = EntryPointResolver.resolve(resolver, logger)
+        val designOnly = options["kore.designOnly"] == "true"
+        val entryPoint = if (designOnly) null else EntryPointResolver.resolve(resolver, logger)
         val entryPointInvalid = logger.hasErrors
+        ThemeCheck.validate(resolver, logger)
         DesignCheck.validate(resolver, logger, options)
+        if (designOnly) return emptyList()
+
         val round = ProcessorRound(resolver, logger, options)
         val local = round.resolveLocalDeclarations()
         val config = round.resolveProcessorOptions(entryPoint, entryPointInvalid, local)
