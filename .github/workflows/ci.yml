@@ -39,6 +39,8 @@ jobs:
         with:
           # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
           cache-disabled: true
+      - run: ./gradlew spotlessCheck
+      - run: ./gradlew :build-logic:ktlint-rules:test
       # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.

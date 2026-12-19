@@ -29,7 +29,12 @@ internal class KorePluginTest : KorePluginTestKit() {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-compose"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
+        val runtime = listOf(
+            coordinate("kore"),
+            coordinate("kore-compose"),
+            coordinate("kore-output"),
+            coordinate("kore-sync"),
+        ).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
         assertContains(result.output, "processors=${coordinate("kore-compiler")}")
         assertContains(result.output, "tests=${coordinate("kore-test")}")
@@ -56,7 +61,10 @@ internal class KorePluginTest : KorePluginTestKit() {
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
         assertContains(result.output, "kore.moduleId=:consumer")
         assertFalse("kore.design=true" in result.output)
-        assertContains(result.output, "runtime=${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            result.output,
+            "runtime=${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertFalse(result.output.lineSequence().any { it.startsWith("kore.app=") || it.startsWith("kore.start=") })
         val tasks = runner(fixture, ":consumer:tasks", "--all").build()
         assertFalse("generateKoreStart" in tasks.output)
@@ -94,7 +102,12 @@ internal class KorePluginTest : KorePluginTestKit() {
         )
         val result = runner(fixture, ":consumer:diagnose").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:diagnose")?.outcome)
-        val runtime = listOf(coordinate("kore"), coordinate("kore-networking"), coordinate("kore-output"), coordinate("kore-sync")).sorted().joinToString(",")
+        val runtime = listOf(
+            coordinate("kore"),
+            coordinate("kore-networking"),
+            coordinate("kore-output"),
+            coordinate("kore-sync"),
+        ).sorted().joinToString(",")
         assertContains(result.output, "runtime=$runtime")
         assertContains(result.output, "processors=${coordinate("kore-compiler")}")
         assertContains(result.output, "tests=${coordinate("kore-test")}")
@@ -107,7 +120,10 @@ internal class KorePluginTest : KorePluginTestKit() {
     fun givenAndroidAndDesktopOnly_whenRunningKsp_thenResolvesCommonMainDependencies() {
         val domain = ":features:notes:domain"
         val data = ":features:notes:data"
-        val fixture = androidFixture("", withKoreBuild = true)
+        val fixture = androidFixture(
+            "",
+            withKoreBuild = true,
+        )
         fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
         fixture.resolve("settings.gradle.kts").appendText("\ninclude(\"$domain\", \"$data\")\n")
 
@@ -181,9 +197,11 @@ internal class KorePluginTest : KorePluginTestKit() {
         ).build()
         assertEquals(TaskOutcome.SUCCESS, result.task("$data:kspCommonMainKotlinMetadata")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task("$data:compileKotlinDesktop")?.outcome)
-        assertTrue(result.tasks.any {
-            it.path.startsWith("$data:compile") && "Android" in it.path && it.outcome == TaskOutcome.SUCCESS
-        })
+        assertTrue(
+            result.tasks.any {
+                it.path.startsWith("$data:compile") && "Android" in it.path && it.outcome == TaskOutcome.SUCCESS
+            },
+        )
     }
 
     @Test
@@ -233,7 +251,10 @@ internal class KorePluginTest : KorePluginTestKit() {
 
     @Test
     fun givenLayeredJvmApp_whenRunning_thenCompilesDomainWithAnnotationsAndStarts() {
-        val fixture = fixture("", withKoreBuild = true)
+        val fixture = fixture(
+            "",
+            withKoreBuild = true,
+        )
         val domain = ":features:notes:domain"
         val data = ":features:notes:data"
         val ui = ":features:notes:ui"

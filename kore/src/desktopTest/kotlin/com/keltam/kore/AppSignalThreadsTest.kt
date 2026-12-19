@@ -17,7 +17,6 @@ import kotlin.test.assertNotNull
  * hilo, comparten su flow, así que una señal llega a todos. Es de escritorio porque en JS y Wasm no hay hilos.
  */
 class AppSignalThreadsTest {
-
     @AfterTest fun tearDown() {
         AppSignal.reset()
     }

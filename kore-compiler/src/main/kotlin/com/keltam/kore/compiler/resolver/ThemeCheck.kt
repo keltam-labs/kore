@@ -8,11 +8,20 @@ import com.keltam.kore.compiler.KoreNames
 
 /** Comprueba que la CLI puede invocar el tema desde otro módulo con una sola lambda final. */
 internal object ThemeCheck {
-    fun validate(resolver: Resolver, logger: TrackingLogger) {
-        val themes = resolver.getSymbolsWithAnnotation(KoreNames.KORE_THEME, inDepth = true)
-            .filterIsInstance<KSFunctionDeclaration>().toList()
+    fun validate(
+        resolver: Resolver,
+        logger: TrackingLogger,
+    ) {
+        val themes = resolver
+            .getSymbolsWithAnnotation(
+                KoreNames.KORE_THEME,
+                inDepth = true,
+            ).filterIsInstance<KSFunctionDeclaration>()
+            .toList()
         for (theme in themes) {
-            if (themes.size > 1) logger.error("Solo se admite un @KoreTheme por módulo", theme)
+            if (themes.size > 1) {
+                logger.error("Solo se admite un @KoreTheme por módulo", theme)
+            }
             if (theme.findAnnotation(COMPOSABLE) == null) {
                 logger.error("@KoreTheme requiere una función @Composable", theme)
             }

@@ -10,4 +10,6 @@ package com.keltam.kore.networking
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)
-public annotation class HttpClientInstance(public val name: String = "")
+public annotation class HttpClientInstance(
+    public val name: String = "",
+)

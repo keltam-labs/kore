@@ -11,22 +11,31 @@ import kotlin.time.Instant
  * @property type nombre serial de la ruta.
  * @property arguments argumentos de la entrada como objeto JSON.
  */
-public data class KoreObservedRoute(public val type: String, public val arguments: JsonObject)
+public data class KoreObservedRoute(
+    public val type: String,
+    public val arguments: JsonObject,
+)
 
 /** Qué originó un cambio efectivo de entrada. */
 public enum class KoreNavigationCause {
     /** Orden de navegación emitida por una acción de ViewModel. */
     Action,
+
     /** Un guard desvió la navegación a otra ruta. */
     GuardRedirect,
+
     /** Orden de retroceso emitida por una acción de ViewModel. */
     Back,
+
     /** Retroceso sin una orden del router a una entrada de la pila previa, como Atrás del sistema o del navegador. */
     SystemBack,
+
     /** Cambio externo hacia una entrada ausente de la pila previa, como Adelante o una llamada directa al controlador. */
     External,
+
     /** Navegación solicitada mediante [KoreNavigation.navigate]. */
     Text,
+
     /** Navegación solicitada mediante un enlace. */
     DeepLink,
 }

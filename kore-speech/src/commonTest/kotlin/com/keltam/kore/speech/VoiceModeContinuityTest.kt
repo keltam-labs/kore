@@ -212,7 +212,9 @@ internal class VoiceModeContinuityTest : VoiceModeFixture() {
         runCurrent()
 
         assertEquals(if (deliversPrefix) listOf("Hola mundo") else emptyList(), updates.mapNotNull { it.utterance })
-        if (deliversPrefix) assertEquals("Hola mundo", updates[updates.lastIndex - 1].utterance)
+        if (deliversPrefix) {
+            assertEquals("Hola mundo", updates[updates.lastIndex - 1].utterance)
+        }
         assertEquals(VoiceModeEnd.Failed(SpeechError.PermissionDenied), updates.last().ended)
         assertEquals(VoiceModePhase.Off, controller.state.phase)
     }

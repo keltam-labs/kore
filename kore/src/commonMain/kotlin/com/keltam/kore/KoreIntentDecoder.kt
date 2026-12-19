@@ -9,7 +9,10 @@ public fun interface KoreIntentDecoder<I : UiIntent> {
      * [KoreIntentValidationException] si alguna falla. Los campos omitidos toman los valores por defecto
      * del código, que se consideran confiables y quedan fuera de la validación.
      */
-    public fun decode(type: String, json: String): I
+    public fun decode(
+        type: String,
+        json: String,
+    ): I
 }
 
 /** Un fallo al preparar el intent de nombre serial [type] para su despacho. */

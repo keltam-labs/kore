@@ -34,9 +34,10 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UiIntentHandlerTest {
-
     private sealed interface Intent : UiIntent {
-        data class Say(val text: String) : Intent
+        data class Say(
+            val text: String,
+        ) : Intent
     }
 
     @Test
@@ -78,7 +79,9 @@ class UiIntentHandlerTest {
         handler.initialize(backgroundScope) { intent ->
             val text = (intent as Intent.Say).text
             events += "empieza $text"
-            if (text == "uno") gate.await()
+            if (text == "uno") {
+                gate.await()
+            }
             events += "termina $text"
         }
 
@@ -177,8 +180,13 @@ class UiIntentHandlerTest {
     }
 
     /** Un `main` propio y con nombre, sobre el reloj del test: nada corre hasta `runCurrent()`. */
-    private class TestDispatchers(scheduler: TestCoroutineScheduler) : DispatcherProvider {
-        override val main: CoroutineDispatcher = StandardTestDispatcher(scheduler, name = "main")
+    private class TestDispatchers(
+        scheduler: TestCoroutineScheduler,
+    ) : DispatcherProvider {
+        override val main: CoroutineDispatcher = StandardTestDispatcher(
+            scheduler,
+            name = "main",
+        )
     }
 
     private companion object {

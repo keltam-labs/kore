@@ -19,16 +19,20 @@ internal object RepositoryResolver {
             return null
         }
 
-        val matches = declaration.superTypes.map { it.resolve() }.filter { type ->
-            !type.isError && (type.declaration.expandedDeclaration() as? KSClassDeclaration)?.let {
-                it.classKind == ClassKind.INTERFACE && it.simpleName.asString() == expected
-            } == true
-        }.toList()
+        val matches = declaration.superTypes
+            .map { it.resolve() }
+            .filter { type ->
+                !type.isError && (type.declaration.expandedDeclaration() as? KSClassDeclaration)?.let {
+                    it.classKind == ClassKind.INTERFACE && it.simpleName.asString() == expected
+                } == true
+            }.toList()
         if (matches.size != 1) {
             logger.error("@Repository $name debe implementar directamente una única interfaz $expected", declaration)
             return null
         }
-        if (params == null) return null
+        if (params == null) {
+            return null
+        }
         val contract = matches.single()
         val definition = declaration.factoryDefinition(params, contract)
         val queued = queues.resolve(declaration, contract)

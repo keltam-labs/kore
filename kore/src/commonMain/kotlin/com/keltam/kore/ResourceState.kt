@@ -14,9 +14,10 @@ import kotlin.contracts.contract
  * `loadingResource()`…) y lo consulta con las demás. El runtime de Kore no lo lee.
  */
 public sealed class ResourceState<out T> {
-
     /** Cargada con [data]. */
-    public data class Success<T>(public val data: T) : ResourceState<T>()
+    public data class Success<T>(
+        public val data: T,
+    ) : ResourceState<T>()
 
     /**
      * La carga falló. [data] son los datos previos (solo cuando falló la página siguiente), [error] el mensaje y
@@ -42,7 +43,9 @@ public sealed class ResourceState<out T> {
     }
 
     /** Cargando la página siguiente; [data] es lo que ya había, para seguir mostrándolo. */
-    public data class LoadMore<T>(public val data: T) : ResourceState<T>()
+    public data class LoadMore<T>(
+        public val data: T,
+    ) : ResourceState<T>()
 
     /** Todavía no se pidió nada. */
     public data object None : ResourceState<Nothing>()
@@ -59,7 +62,11 @@ public fun <T> errorResource(
     data: T? = null,
     error: String = "",
     cause: Throwable? = null,
-): ResourceState.Error<T> = ResourceState.Error(data = data, error = error, cause = cause)
+): ResourceState.Error<T> = ResourceState.Error(
+    data = data,
+    error = error,
+    cause = cause,
+)
 
 /** Crea un [ResourceState.Loading]. */
 public fun <T> loadingResource(): ResourceState.Loading<T> = ResourceState.Loading()
@@ -115,7 +122,9 @@ public fun <T> ResourceState<T>.toSuccess(
     data: T,
     combine: ((old: T, new: T) -> T)? = null,
 ): ResourceState<T> {
-    if (combine == null) return ResourceState.Success(data)
+    if (combine == null) {
+        return ResourceState.Success(data)
+    }
     val newData = when (this) {
         is ResourceState.Success -> combine(this.data, data)
         is ResourceState.LoadMore -> combine(this.data, data)

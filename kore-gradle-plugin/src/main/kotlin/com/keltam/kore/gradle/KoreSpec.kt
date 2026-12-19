@@ -19,13 +19,13 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.process.ExecOperations
+import org.gradle.work.DisableCachingByDefault
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import org.gradle.work.DisableCachingByDefault
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -65,36 +65,45 @@ abstract class GenerateKoreSpecMain : DefaultTask() {
 
 /** Ejecuta el exportador en una JVM con el classpath de la app. */
 @DisableCachingByDefault(because = "Ejecuta constructores de grafos de la app")
-abstract class ExportKoreSpec @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
-    @get:Classpath
-    abstract val runtimeClasspath: ConfigurableFileCollection
+abstract class ExportKoreSpec
+    @Inject
+    constructor(
+        private val exec: ExecOperations,
+    ) : DefaultTask() {
+        @get:Classpath
+        abstract val runtimeClasspath: ConfigurableFileCollection
 
-    @get:Nested
-    abstract val launcher: Property<JavaLauncher>
+        @get:Nested
+        abstract val launcher: Property<JavaLauncher>
 
-    @get:OutputFile
-    abstract val specFile: RegularFileProperty
+        @get:OutputFile
+        abstract val specFile: RegularFileProperty
 
-    @TaskAction
-    fun export() {
-        val output = ByteArrayOutputStream()
-        exec.javaexec {
-            it.executable(launcher.get().executablePath.asFile)
-            it.classpath(runtimeClasspath)
-            it.mainClass.set("$SPEC_PACKAGE.$SPEC_MAIN")
-            it.standardOutput = output
-        }
-        val file = specFile.get().asFile
-        file.parentFile.mkdirs()
-        val temporary = Files.createTempFile(file.parentFile.toPath(), ".kore-spec-", ".json")
-        try {
-            Files.write(temporary, output.toByteArray())
-            Files.move(temporary, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(temporary)
+        @TaskAction
+        fun export() {
+            val output = ByteArrayOutputStream()
+            exec.javaexec {
+                it.executable(launcher.get().executablePath.asFile)
+                it.classpath(runtimeClasspath)
+                it.mainClass.set("$SPEC_PACKAGE.$SPEC_MAIN")
+                it.standardOutput = output
+            }
+            val file = specFile.get().asFile
+            file.parentFile.mkdirs()
+            val temporary = Files.createTempFile(file.parentFile.toPath(), ".kore-spec-", ".json")
+            try {
+                Files.write(temporary, output.toByteArray())
+                Files.move(
+                    temporary,
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } finally {
+                Files.deleteIfExists(temporary)
+            }
         }
     }
-}
 
 /** Informa la ruta aunque la exportación ya esté al día. */
 @DisableCachingByDefault(because = "Solo informa la ruta del spec")
@@ -113,10 +122,16 @@ internal fun Project.registerJvmKoreSpec(appPackage: String) {
 }
 
 internal fun Project.registerMultiplatformKoreSpec(appPackage: String) {
-    val target = extensions.getByType(KotlinMultiplatformExtension::class.java).targets
+    val target = extensions
+        .getByType(KotlinMultiplatformExtension::class.java)
+        .targets
         .filter { it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidIfPresent(this) }
         .minWithOrNull(compareBy({ it.name != "desktop" }, { it.name }))
-    if (target == null) registerKoreSpecWithoutJvm() else registerKoreSpec(appPackage, target)
+    if (target == null) {
+        registerKoreSpecWithoutJvm()
+    } else {
+        registerKoreSpec(appPackage, target)
+    }
 }
 
 internal fun Project.registerKoreSpecWithoutJvm() {
@@ -127,7 +142,10 @@ internal fun Project.registerKoreSpecWithoutJvm() {
     }
 }
 
-private fun Project.registerKoreSpec(appPackage: String, target: KotlinTarget) {
+private fun Project.registerKoreSpec(
+    appPackage: String,
+    target: KotlinTarget,
+) {
     val compilation = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
     val main = tasks.register("generateKoreSpecMain", GenerateKoreSpecMain::class.java) {
         it.appPackage.set(appPackage)
@@ -138,11 +156,19 @@ private fun Project.registerKoreSpec(appPackage: String, target: KotlinTarget) {
     val version = compilation.compileTaskProvider.map {
         (it as KotlinCompile).kotlinJavaToolchain.javaVersion.get()
     }
-    val compiler = if (java != null) toolchains.compilerFor(java.toolchain) else toolchains.compilerFor {
-        it.languageVersion.set(version.map { value -> JavaLanguageVersion.of(value.majorVersion) })
+    val compiler = if (java != null) {
+        toolchains.compilerFor(java.toolchain)
+    } else {
+        toolchains.compilerFor {
+            it.languageVersion.set(version.map { value -> JavaLanguageVersion.of(value.majorVersion) })
+        }
     }
-    val launcher = if (java != null) toolchains.launcherFor(java.toolchain) else toolchains.launcherFor {
-        it.languageVersion.set(version.map { value -> JavaLanguageVersion.of(value.majorVersion) })
+    val launcher = if (java != null) {
+        toolchains.launcherFor(java.toolchain)
+    } else {
+        toolchains.launcherFor {
+            it.languageVersion.set(version.map { value -> JavaLanguageVersion.of(value.majorVersion) })
+        }
     }
     val compile = tasks.register("compileKoreSpecMain", JavaCompile::class.java) {
         it.source(main.flatMap { task -> task.outputDirectory })

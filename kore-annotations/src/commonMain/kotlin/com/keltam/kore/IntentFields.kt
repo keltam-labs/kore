@@ -3,32 +3,45 @@ package com.keltam.kore
 /** Describe una clase o propiedad en el Kore spec. */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Description(val value: String)
+public annotation class Description(
+    val value: String,
+)
 
 /** Límite inferior inclusivo de un campo entero. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Min(val value: Long)
+public annotation class Min(
+    val value: Long,
+)
 
 /** Límite superior inclusivo de un campo entero. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Max(val value: Long)
+public annotation class Max(
+    val value: Long,
+)
 
 /** Límite inferior inclusivo y finito de un campo decimal. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class DecimalMin(val value: Double)
+public annotation class DecimalMin(
+    val value: Double,
+)
 
 /** Límite superior inclusivo y finito de un campo decimal. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class DecimalMax(val value: Double)
+public annotation class DecimalMax(
+    val value: Double,
+)
 
 /** Límites inclusivos de longitud de un String, en puntos de código Unicode. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Length(val min: Int = 0, val max: Int = Int.MAX_VALUE)
+public annotation class Length(
+    val min: Int = 0,
+    val max: Int = Int.MAX_VALUE,
+)
 
 /**
  * Busca una coincidencia en el String. Usa el subconjunto común de Kotlin Regex y ECMA-262
@@ -40,12 +53,17 @@ public annotation class Length(val min: Int = 0, val max: Int = Int.MAX_VALUE)
  */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Pattern(val regex: String)
+public annotation class Pattern(
+    val regex: String,
+)
 
 /** Límites inclusivos de cantidad de elementos de una lista o set. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Size(val min: Int = 0, val max: Int = Int.MAX_VALUE)
+public annotation class Size(
+    val min: Int = 0,
+    val max: Int = Int.MAX_VALUE,
+)
 
 /**
  * Exige al menos un carácter para el que [Char.isWhitespace] devuelve `false`.

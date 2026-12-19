@@ -13,7 +13,6 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UncaughtIntentErrorsTest {
-
     /** Lo que llega al registro por defecto. Se reemplaza para no imprimir trazas en la salida de los tests. */
     private val recordedByDefault = mutableListOf<Throwable>()
     private val originalDefaultRecorder = UncaughtIntentErrors.defaultRecorder

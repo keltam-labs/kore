@@ -12,7 +12,6 @@ import kotlin.test.assertFalse
  * corre, lo vuelve a aplicar sobre el nuevo en vez de pisar el cambio.
  */
 class SetUiStateTest {
-
     @Test
     fun givenNoConcurrentChange_whenSetUiState_thenReducerRunsOnce() = runKoreTest {
         val viewModel = LogViewModel()
@@ -27,7 +26,10 @@ class SetUiStateTest {
     fun givenConcurrentChange_whenSetUiState_thenReducerRunsAgainOnNewState() = runKoreTest {
         val viewModel = LogViewModel()
 
-        viewModel.append(entry = "a", concurrent = "otro")
+        viewModel.append(
+            entry = "a",
+            concurrent = "otro",
+        )
 
         assertEquals(listOf("otro", "a"), viewModel.uiState.log)
         assertEquals(listOf(emptyList(), listOf("otro")), viewModel.reducedFrom)
@@ -43,14 +45,15 @@ class SetUiStateTest {
         assertFalse(viewModel.uiStateFlow is MutableStateFlow<*>)
     }
 
-    private data class LogState(val log: List<String> = emptyList()) : UiState
+    private data class LogState(
+        val log: List<String> = emptyList(),
+    ) : UiState
 
     private sealed interface LogIntent : UiIntent
 
     private sealed interface LogEffect : UiEffect
 
     private class LogViewModel : KoreViewModel<LogState, LogIntent, LogEffect>(SavedStateHandle(), { LogState() }) {
-
         /** El estado sobre el que corrió el reductor, en cada vuelta. */
         val reducedFrom = mutableListOf<List<String>>()
 
@@ -62,9 +65,14 @@ class SetUiStateTest {
          * Agrega [entry] al log. Con [concurrent], la primera vuelta del reductor cambia antes el estado, como lo haría
          * otro intent que termina entretanto.
          */
-        fun append(entry: String, concurrent: String? = null) = setUiState {
+        fun append(
+            entry: String,
+            concurrent: String? = null,
+        ) = setUiState {
             reducedFrom += log
-            if (concurrent != null && reducedFrom.size == 1) setUiState(LogState(log = log + concurrent))
+            if (concurrent != null && reducedFrom.size == 1) {
+                setUiState(LogState(log = log + concurrent))
+            }
             copy(log = log + entry)
         }
     }

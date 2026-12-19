@@ -20,7 +20,9 @@ internal class TaskResponses {
         val path = request.url.encodedPath
         if (path == "/tasks" && request.method == HttpMethod.Get) {
             val status = beforeGet()
-            if (status != HttpStatusCode.OK) return@MockEngine respond("", status)
+            if (status != HttpStatusCode.OK) {
+                return@MockEngine respond("", status)
+            }
         }
         when (request.method) {
             HttpMethod.Get -> respond(
@@ -37,7 +39,10 @@ internal class TaskResponses {
                 val id = path.substringAfterLast('/').toInt()
                 val title = Json.decodeFromString<TaskTitle>(request.body.toByteArray().decodeToString()).title
                 tasks[id] = title
-                respond(Json.encodeToString(TaskPayload(id, title)), headers = jsonHeaders)
+                respond(
+                    Json.encodeToString(TaskPayload(id, title)),
+                    headers = jsonHeaders,
+                )
             }
             HttpMethod.Delete -> {
                 tasks.remove(path.substringAfterLast('/').toInt())

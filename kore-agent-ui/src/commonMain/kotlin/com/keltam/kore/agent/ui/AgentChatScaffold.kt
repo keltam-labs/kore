@@ -1,9 +1,9 @@
 package com.keltam.kore.agent.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,11 +35,21 @@ public fun AgentChatScaffold(
     empty: @Composable () -> Unit = { AgentChatDefaults.Empty(style, strings) },
     messages: @Composable (AgentChatUiState) -> Unit = {
         AgentChatDefaults.History(
-            it, style, strings, userMessage, assistantMessage, toolCall, empty,
+            it,
+            style,
+            strings,
+            userMessage,
+            assistantMessage,
+            toolCall,
+            empty,
         )
     },
 ) {
-    BoxWithConstraints(modifier.clip(style.shape).background(style.surface)) {
+    BoxWithConstraints(
+        modifier
+            .clip(style.shape)
+            .background(style.surface),
+    ) {
         val compact = maxHeight < 160.dp
         val padding = if (compact) minOf(style.padding, 4.dp) else style.padding
         Column(Modifier.padding(padding)) {
@@ -52,7 +62,9 @@ public fun AgentChatScaffold(
                 val historyGap = if (compact) 0.dp else style.gap
                 val approvalGap = if (compact || request == null) 0.dp else style.gap
                 val available = (maxHeight - historyGap - approvalGap).coerceAtLeast(0.dp)
-                val inputHeight = if (request == null) available else {
+                val inputHeight = if (request == null) {
+                    available
+                } else {
                     // En el modo compacto se conserva el reparto que deja sitio a ambas acciones.
                     val minimum = if (compact) minOf(style.controlSize, available / 2) else style.controlSize
                     maxOf(available / 2, minimum).coerceAtMost(available)

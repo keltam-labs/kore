@@ -12,7 +12,6 @@ public class VoiceActivityDetector(
     private val fallRate: Float = FALL_RATE,
     private val minRun: Int = MIN_RUN,
 ) {
-
     /** El ruido de fondo estimado hasta ahora, de 0 a 1; null antes del primer bloque. */
     public var noiseFloor: Float? = null
         private set

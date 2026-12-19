@@ -13,24 +13,31 @@ public class FakeWakeWordRecognizer(
     /** Cantidad de escuchas iniciadas. */
     public val listenCount: Int get() = recognizer.listenCount
 
-    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> = flow {
+    override fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent> = flow {
         val unavailable = availability as? SpeechAvailability.Unavailable
         if (unavailable != null) {
             emit(SpeechEvent.Failure(SpeechError.Unavailable(unavailable.reason)))
         } else {
             val matcher = WakeWordMatcher(wakeWord)
             var awaitingCommand = false
-            emitAll(recognizer.listen(languageTag) { event ->
-                when (event) {
-                    is SpeechEvent.Partial -> {
-                        val startsWait = !awaitingCommand && matcher.find(event.text) == WakeWordMatch()
-                        if (startsWait) awaitingCommand = true
-                        startsWait
+            emitAll(
+                recognizer.listen(languageTag) { event ->
+                    when (event) {
+                        is SpeechEvent.Partial -> {
+                            val startsWait = !awaitingCommand && matcher.find(event.text) == WakeWordMatch()
+                            if (startsWait) {
+                                awaitingCommand = true
+                            }
+                            startsWait
+                        }
+                        is SpeechEvent.Final -> matcher.find(event.text) != null
+                        else -> true
                     }
-                    is SpeechEvent.Final -> matcher.find(event.text) != null
-                    else -> true
-                }
-            })
+                },
+            )
         }
     }
 

@@ -6,10 +6,18 @@ package com.keltam.kore.speech
  * se omiten las ventanas sin voz.
  * El constructor público copia las muestras que recibe.
  */
-public class SpeechAudio internal constructor(samples: ShortArray, public val sampleRate: Int, takeOwnership: Boolean) {
+public class SpeechAudio internal constructor(
+    samples: ShortArray,
+    public val sampleRate: Int,
+    takeOwnership: Boolean,
+) {
     private val pcm = if (takeOwnership) samples else samples.copyOf()
 
-    public constructor(samples: ShortArray, sampleRate: Int) : this(samples, sampleRate, takeOwnership = false)
+    public constructor(samples: ShortArray, sampleRate: Int) : this(
+        samples,
+        sampleRate,
+        takeOwnership = false,
+    )
 
     /** Número de muestras PCM. */
     public val size: Int get() = pcm.size
@@ -20,8 +28,14 @@ public class SpeechAudio internal constructor(samples: ShortArray, public val sa
     public companion object {
         /** Transfiere [samples] al resultado. El motor debe dejar de usar el arreglo. */
         @SpeechAudioOwnership
-        public fun takeOwnership(samples: ShortArray, sampleRate: Int): SpeechAudio =
-            SpeechAudio(samples, sampleRate, takeOwnership = true)
+        public fun takeOwnership(
+            samples: ShortArray,
+            sampleRate: Int,
+        ): SpeechAudio = SpeechAudio(
+            samples,
+            sampleRate,
+            takeOwnership = true,
+        )
     }
 
     override fun equals(other: Any?): Boolean =

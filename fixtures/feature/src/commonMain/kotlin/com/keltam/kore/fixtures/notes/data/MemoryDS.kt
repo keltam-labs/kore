@@ -9,4 +9,4 @@ import com.keltam.kore.DataSource
 public annotation class MemoryDS
 
 @MemoryDS
-public class NotesMemoryDS()
+public class NotesMemoryDS

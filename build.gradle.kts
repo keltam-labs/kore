@@ -1,6 +1,11 @@
+// El JAR debe existir cuando Spotless resuelve su configuración separada, incluso con la caché de configuración.
+// El build incluido sustituye las mismas coordenadas en ambos classpaths. El motor lo aporta Spotless.
+buildscript { dependencies { classpath("com.keltam.kore.buildlogic:ktlint-rules:local") { isTransitive = false } } }
+
 // Los plugins se cargan una sola vez aquí; cada módulo los aplica por sus convention plugins (build-logic).
 plugins {
     base
+    alias(libs.plugins.spotless)
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -8,6 +13,36 @@ plugins {
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.ksp) apply false
+}
+
+val kotlinExclusions = arrayOf(
+    "**/build/**",
+    "**/.gradle/**",
+    "**/.kotlin/**",
+    "**/node_modules/**",
+    "**/generated/ksp/**",
+    "site/src/data/generated/**",
+    "cli/**",
+)
+val koreRules = listOf("com.keltam.kore.buildlogic:ktlint-rules:local")
+val ktlintVersion = libs.versions.ktlint
+    .get()
+
+spotless {
+    kotlin {
+        target("**/*.kt")
+        targetExclude(*kotlinExclusions)
+        ktlint(ktlintVersion)
+            .customRuleSets(koreRules)
+            .setEditorConfigPath(".editorconfig")
+    }
+    kotlinGradle {
+        target("**/*.kts")
+        targetExclude(*kotlinExclusions)
+        ktlint(ktlintVersion)
+            .customRuleSets(koreRules)
+            .setEditorConfigPath(".editorconfig")
+    }
 }
 
 // La demo puede usar el plugin y probar los módulos de este checkout sin publicar los artefactos.
@@ -36,15 +71,27 @@ tasks.register("publishToMavenLocal") { dependsOn(koreGradlePlugin.task(":publis
 tasks.register("publish") { dependsOn(koreGradlePlugin.task(":publish")) }
 
 // CI y los scripts del sitio usan una sola ejecución para compilar y probar los pasos elegidos.
-if (providers.gradleProperty("kore.tutorial").orNull == "true") {
-    val selection = providers.gradleProperty("kore.tutorial.step").orNull
+if (providers
+        .gradleProperty("kore.tutorial")
+        .orNull == "true"
+) {
+    val selection = providers
+        .gradleProperty("kore.tutorial.step")
+        .orNull
     val steps = project(":tutorial").childProjects
-    val selected = if (selection == null) steps.values else listOf(
-        requireNotNull(steps[selection]) { "Paso del tutorial desconocido: $selection" },
-    )
+    val selected = if (selection == null) {
+        steps.values
+    } else {
+        listOf(
+            requireNotNull(steps[selection]) { "Paso del tutorial desconocido: $selection" },
+        )
+    }
     tasks.register("tutorialTest") {
-        dependsOn(selected.flatMap { step ->
-            step.childProjects.values.map { "${it.path}:test" }
-        })
+        dependsOn(
+            selected.flatMap { step ->
+                step.childProjects.values
+                    .map { "${it.path}:test" }
+            },
+        )
     }
 }

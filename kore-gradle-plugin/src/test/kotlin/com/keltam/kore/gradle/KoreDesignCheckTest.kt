@@ -48,11 +48,13 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         fixture.addDesignModule(":brand")
         fixture.resolve("gradle.properties").appendText("kore.designModules=:brand\n")
         fixture.addMainSource(
-            ":brand", "Composable.kt",
+            ":brand",
+            "Composable.kt",
             "package androidx.compose.runtime\nannotation class Composable",
         )
         fixture.addMainSource(
-            ":brand", "Badge.kt",
+            ":brand",
+            "Badge.kt",
             """
             import androidx.compose.runtime.Composable
             data class BadgeColors(val text: Int)
@@ -78,7 +80,10 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             """.trimIndent(),
         )
         fixture.addImplementation(":core:http", ":core:design")
-        fixture.moduleScript(":core:design").appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
+        fixture
+            .moduleScript(
+                ":core:design",
+            ).appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
 
         val result = runner(fixture, ":core:design:diagnose", ":core:http:koreCheckModules").build()
 
@@ -95,7 +100,12 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         fixture.resolve("gradle.properties").appendText("kore.designModules=:brand\n")
         val ui = fixture.moduleScript(":features:notes:ui")
         ui.appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
-        val result = runner(fixture, ":features:notes:ui:diagnose", "--configure-on-demand", "--no-configuration-cache").build()
+        val result = runner(
+            fixture,
+            ":features:notes:ui:diagnose",
+            "--configure-on-demand",
+            "--no-configuration-cache",
+        ).build()
         assertContains(result.output, "kore.design=true")
     }
 
@@ -110,7 +120,10 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
                     id("com.keltam.kore") version "$koreVersion"
                 }
                 android {
-                    ${androidSdkConfig("com.ejemplo.android", app = true)}
+                    ${androidSdkConfig(
+                    "com.ejemplo.android",
+                    app = true,
+                )}
                 }
                 kore {
                     androidHost("com.ejemplo.shared")
@@ -126,9 +139,14 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             fixture.resolve("settings.gradle.kts").appendText("\ninclude(\":core:design\")\n")
             val build = runner(fixture, ":consumer:assertNoKsp", "--configure-on-demand", "--no-configuration-cache")
             val result = if (mode == "Strict") build.buildAndFail() else build.build()
-            if (mode == "Off") assertFalse(message in result.output)
-            else assertContains(result.output, message)
-            if (mode != "Strict") assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:assertNoKsp")?.outcome)
+            if (mode == "Off") {
+                assertFalse(message in result.output)
+            } else {
+                assertContains(result.output, message)
+            }
+            if (mode != "Strict") {
+                assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:assertNoKsp")?.outcome)
+            }
         }
     }
 
@@ -142,7 +160,10 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             parentFile.mkdirs()
             writeText("plugins { `java-platform` }")
         }
-        fixture.moduleScript(":core:design").appendText("\ndependencies { implementation(platform(project(\":bom\"))) }\n")
+        fixture
+            .moduleScript(
+                ":core:design",
+            ).appendText("\ndependencies { implementation(platform(project(\":bom\"))) }\n")
         val edges = mapOf(
             ":features:notes:ui" to listOf(":core:design"),
             ":apps:desktop" to listOf(":core:design"),
@@ -162,10 +183,15 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         val fixture = layeredFixture()
         fixture.addDesignModule(":core:design")
         val forbiddenConsumers = listOf(
-            ":features:notes:domain", ":features:notes:data", ":features:notes:fixture", ":core:http",
+            ":features:notes:domain",
+            ":features:notes:data",
+            ":features:notes:fixture",
+            ":core:http",
         )
         val forbiddenTargets = forbiddenConsumers.take(3) + listOf(
-            ":features:notes:ui", ":apps:desktop", ":navigation:routes",
+            ":features:notes:ui",
+            ":apps:desktop",
+            ":navigation:routes",
         )
         forbiddenConsumers.forEach { fixture.addImplementation(it, ":core:design") }
         forbiddenTargets.forEach { fixture.addImplementation(":core:design", it) }
@@ -250,7 +276,8 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             """dependencies { implementation("org.jetbrains.compose.ui:ui:$composeVersion") }""" + "\n",
         )
         fixture.addMainSource(
-            ":core:design", "Theme.kt",
+            ":core:design",
+            "Theme.kt",
             """
             package example.design
             import androidx.compose.ui.graphics.Color
@@ -262,14 +289,19 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         val bad = ":features:about:ui"
         fixture.addImplementation(good, ":core:design")
         fixture.addImplementation(bad, ":core:design")
-        fixture.addMainSource(good, "Screen.kt", "import example.design.DemoTheme\nval ink = DemoTheme.colors.textPrimary")
+        fixture.addMainSource(
+            good,
+            "Screen.kt",
+            "import example.design.DemoTheme\nval ink = DemoTheme.colors.textPrimary",
+        )
         fixture.addMainSource(bad, "Screen.kt", "import androidx.compose.ui.graphics.Color\nval ink = Color.Black")
 
         val notesDomain = ":features:notes:domain"
         val aboutDomain = ":features:about:domain"
         fixture.addMainSource(notesDomain, "Note.kt", "package example.notes\nclass Note")
         fixture.addMainSource(
-            aboutDomain, "About.kt",
+            aboutDomain,
+            "About.kt",
             """
             package example.about
             import example.notes.Note
@@ -277,7 +309,12 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
             """.trimIndent(),
         )
 
-        val valid = runner(fixture, "$good:compileKotlin", "$aboutDomain:compileKotlin", "--no-configuration-cache").build()
+        val valid = runner(
+            fixture,
+            "$good:compileKotlin",
+            "$aboutDomain:compileKotlin",
+            "--no-configuration-cache",
+        ).build()
         assertEquals(TaskOutcome.SUCCESS, valid.task("$good:compileKotlin")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, valid.task("$aboutDomain:compileKotlin")?.outcome)
         val invalid = runner(fixture, "$bad:compileKotlin").buildAndFail()

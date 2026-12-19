@@ -3,11 +3,11 @@ package com.keltam.kore.compiler
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.koin.core.error.DefinitionOverrideException
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
-import org.koin.core.error.DefinitionOverrideException
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -18,7 +18,6 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
 class DiscoveryProcessorTest {
-
     @Test
     fun givenGeneratedApp_whenStartedWithOrWithoutExtraModule_thenResolvesViewModel() {
         val app = compile(
@@ -184,7 +183,10 @@ class DiscoveryProcessorTest {
         val urls = listOf(app.outputDirectory, b.outputDirectory, a.outputDirectory).map { it.toURI().toURL() }
         URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
             val check = loader.loadClass("app.Check")
-            assertEquals("AppService Summary Notes", check.getMethod("run").invoke(check.getField("INSTANCE").get(null)))
+            assertEquals(
+                "AppService Summary Notes",
+                check.getMethod("run").invoke(check.getField("INSTANCE").get(null)),
+            )
         }
     }
 
@@ -254,12 +256,29 @@ class DiscoveryProcessorTest {
                 """,
             ),
         )
-        val b = feature(":summary", empty, classpath = listOf(a.outputDirectory))
+        val b = feature(
+            ":summary",
+            empty,
+            classpath = listOf(a.outputDirectory),
+        )
         val appClasspath = listOf(b.outputDirectory)
-        val app = compile(empty, classpath = appClasspath, options = appOptions)
+        val app = compile(
+            empty,
+            classpath = appClasspath,
+            options = appOptions,
+        )
 
-        assertFailure(app, "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :feature:network)")
-        assertOk(compile(empty, classpath = appClasspath, options = appOptions + ("kore.exclude" to ":summary")))
+        assertFailure(
+            app,
+            "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :feature:network)",
+        )
+        assertOk(
+            compile(
+                empty,
+                classpath = appClasspath,
+                options = appOptions + ("kore.exclude" to ":summary"),
+            ),
+        )
     }
 
     @Test
@@ -278,9 +297,19 @@ class DiscoveryProcessorTest {
                 """,
             ),
         )
-        val b = feature(":summary", empty, classpath = listOf(a.outputDirectory))
+        val b = feature(
+            ":summary",
+            empty,
+            classpath = listOf(a.outputDirectory),
+        )
         val appClasspath = listOf(a.outputDirectory, b.outputDirectory)
-        assertOk(compile(empty, classpath = appClasspath, options = appOptions))
+        assertOk(
+            compile(
+                empty,
+                classpath = appClasspath,
+                options = appOptions,
+            ),
+        )
 
         val duplicate = SourceFile.kotlin(
             "App.kt",
@@ -293,13 +322,20 @@ class DiscoveryProcessorTest {
             @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Solo se valida el registro")
             """,
         )
-        val app = compile(duplicate, classpath = appClasspath, options = appOptions + ("kore.moduleId" to ":app"))
+        val app = compile(
+            duplicate,
+            classpath = appClasspath,
+            options = appOptions + ("kore.moduleId" to ":app"),
+        )
         assertFailure(app, "El HttpClient con nombre \"auth\" se declara más de una vez: app.auth, :network")
     }
 
     @Test
     fun givenUnknownExclusion_whenAppIsCompiled_thenReportsTheId() {
-        val result = compile(empty, options = appOptions + ("kore.exclude" to ":missing"))
+        val result = compile(
+            empty,
+            options = appOptions + ("kore.exclude" to ":missing"),
+        )
 
         assertFailure(result, "kore.exclude lista :missing, pero no se encontró su pista")
     }
@@ -319,12 +355,21 @@ class DiscoveryProcessorTest {
 
     @Test
     fun givenAppWithoutPackage_whenCompiled_thenReportsRequiredOption() {
-        assertFailure(compile(empty, options = mapOf("kore.app" to "true")), "Una app sin @Kore necesita kore.package")
+        assertFailure(
+            compile(
+                empty,
+                options = mapOf("kore.app" to "true"),
+            ),
+            "Una app sin @Kore necesita kore.package",
+        )
     }
 
     @Test
     fun givenStartDisabled_whenAppIsCompiled_thenOnlyModulesAreExported() {
-        val result = compile(empty, options = appOptions + ("kore.start" to "false"))
+        val result = compile(
+            empty,
+            options = appOptions + ("kore.start" to "false"),
+        )
 
         assertOk(result)
         val generated = result.generatedFilesByName().getValue("KoreModules.kt")
@@ -335,7 +380,10 @@ class DiscoveryProcessorTest {
     @Test
     fun givenAnnotatedAppWithPluginStart_whenCompiled_thenKeepsLegacyExtensionAndExportsModules() {
         val source = SourceFile.kotlin("App.kt", "package legacy\n@com.keltam.kore.Kore class AppKore")
-        val result = compile(source, options = appOptions + ("kore.start" to "false"))
+        val result = compile(
+            source,
+            options = appOptions + ("kore.start" to "false"),
+        )
 
         assertOk(result)
         val generated = result.generatedFilesByName()
@@ -346,7 +394,10 @@ class DiscoveryProcessorTest {
 
     @Test
     fun givenInvalidOptions_whenCompiled_thenReportsEachError() {
-        val result = compile(empty, options = mapOf("kore.app" to "yes", "kore.start" to "yes", "kore.moduleId" to " "))
+        val result = compile(
+            empty,
+            options = mapOf("kore.app" to "yes", "kore.start" to "yes", "kore.moduleId" to " "),
+        )
 
         assertFailure(result, "kore.app solo acepta true o false")
         assertContains(result.messages, "[Kore] kore.start solo acepta true o false")
@@ -357,7 +408,13 @@ class DiscoveryProcessorTest {
     fun givenFeatureWithAppOption_whenCompiled_thenReportsConflict() {
         val source = SourceFile.kotlin("Feature.kt", "package feature\n@com.keltam.kore.KoreModule class Feature")
 
-        assertFailure(compile(source, options = appOptions), "kore.app=true no admite un punto de entrada @KoreModule")
+        assertFailure(
+            compile(
+                source,
+                options = appOptions,
+            ),
+            "kore.app=true no admite un punto de entrada @KoreModule",
+        )
     }
 
     @Test
@@ -394,7 +451,11 @@ class DiscoveryProcessorTest {
                 """,
             ),
         ).also(::assertOk)
-        val app = compile(empty, classpath = listOf(hints.outputDirectory), options = appOptions)
+        val app = compile(
+            empty,
+            classpath = listOf(hints.outputDirectory),
+            options = appOptions,
+        )
 
         assertFailure(app, "Varias pistas tienen el mismo id ':shared'")
         assertContains(app.messages, "com.keltam.kore.generated.First")
@@ -452,7 +513,7 @@ class DiscoveryProcessorTest {
     }
 
     @Test
-    fun givenDuplicateLocalHttpClientInstancesInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
+    fun givenDuplicateLocalClientsInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
         val app = compile(
             SourceFile.kotlin(
                 "Instances.kt",
@@ -471,7 +532,10 @@ class DiscoveryProcessorTest {
 
         val diagnostic = """El HttpClient con nombre "auth" se declara más de una vez"""
         assertFailure(app, diagnostic)
-        val errors = app.messages.lineSequence().filter { "[Kore]" in it }.toList()
+        val errors = app.messages
+            .lineSequence()
+            .filter { "[Kore]" in it }
+            .toList()
         assertEquals(2, errors.size, app.messages)
         errors.forEach {
             assertContains(it, diagnostic)
@@ -484,7 +548,13 @@ class DiscoveryProcessorTest {
     fun givenAnnotatedAppWithFalseAppOption_whenCompiled_thenReportsConflict() {
         val app = SourceFile.kotlin("App.kt", "package app\n@com.keltam.kore.Kore class App")
 
-        assertFailure(compile(app, options = mapOf("kore.app" to "false")), "kore.app=false no admite un punto de entrada @Kore")
+        assertFailure(
+            compile(
+                app,
+                options = mapOf("kore.app" to "false"),
+            ),
+            "kore.app=false no admite un punto de entrada @Kore",
+        )
     }
 
     @Test
@@ -507,7 +577,10 @@ class DiscoveryProcessorTest {
                 """,
             ),
         )
-        val summary = explicitFeature("summary", classpath = listOf(network.outputDirectory))
+        val summary = explicitFeature(
+            "summary",
+            classpath = listOf(network.outputDirectory),
+        )
 
         assertFailure(
             explicitApp("summary.SummaryKore::class", summary.outputDirectory),
@@ -517,21 +590,43 @@ class DiscoveryProcessorTest {
 
     @Test
     fun givenExplicitFeatureWithIndirectInstance_whenAppDeclaresItAgain_thenReportsOriginalId() {
-        val network = explicitFeature("network", body = authInstance)
-        val summary = explicitFeature("summary", classpath = listOf(network.outputDirectory))
+        val network = explicitFeature(
+            "network",
+            body = authInstance,
+        )
+        val summary = explicitFeature(
+            "summary",
+            classpath = listOf(network.outputDirectory),
+        )
 
         assertFailure(
-            explicitApp("summary.SummaryKore::class", summary.outputDirectory, body = authInstance),
+            explicitApp(
+                "summary.SummaryKore::class",
+                summary.outputDirectory,
+                body = authInstance,
+            ),
             """El HttpClient con nombre "auth" se declara más de una vez: app.auth, :network""",
         )
     }
 
     @Test
     fun givenExplicitAppListingDirectAndIndirectFeatures_whenCompiled_thenValidatesInstanceOnce() {
-        val network = explicitFeature("network", body = authInstance)
-        val summary = explicitFeature("summary", classpath = listOf(network.outputDirectory))
+        val network = explicitFeature(
+            "network",
+            body = authInstance,
+        )
+        val summary = explicitFeature(
+            "summary",
+            classpath = listOf(network.outputDirectory),
+        )
 
-        assertOk(explicitApp("summary.SummaryKore::class, network.NetworkKore::class", summary.outputDirectory, network.outputDirectory))
+        assertOk(
+            explicitApp(
+                "summary.SummaryKore::class, network.NetworkKore::class",
+                summary.outputDirectory,
+                network.outputDirectory,
+            ),
+        )
     }
 
     private fun explicitFeature(
@@ -552,7 +647,11 @@ class DiscoveryProcessorTest {
         classpath,
     )
 
-    private fun explicitApp(modules: String, vararg classpath: File, body: String = ""): JvmCompilationResult = compile(
+    private fun explicitApp(
+        modules: String,
+        vararg classpath: File,
+        body: String = "",
+    ): JvmCompilationResult = compile(
         SourceFile.kotlin(
             "App.kt",
             """
@@ -616,12 +715,22 @@ class DiscoveryProcessorTest {
         options = appOptions,
     )
 
-    private fun feature(id: String, source: SourceFile, classpath: List<File> = emptyList()): JvmCompilationResult =
-        compile(source, classpath = classpath, options = mapOf("kore.moduleId" to id)).also(::assertOk)
+    private fun feature(
+        id: String,
+        source: SourceFile,
+        classpath: List<File> = emptyList(),
+    ): JvmCompilationResult = compile(
+        source,
+        classpath = classpath,
+        options = mapOf("kore.moduleId" to id),
+    ).also(::assertOk)
 
     private fun assertOk(result: JvmCompilationResult) = assertEquals(ExitCode.OK, result.exitCode, result.messages)
 
-    private fun assertFailure(result: JvmCompilationResult, expected: String) {
+    private fun assertFailure(
+        result: JvmCompilationResult,
+        expected: String,
+    ) {
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "[Kore] $expected")
     }

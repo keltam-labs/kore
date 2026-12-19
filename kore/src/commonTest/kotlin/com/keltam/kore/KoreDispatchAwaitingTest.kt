@@ -22,8 +22,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.INFINITE
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -63,7 +63,9 @@ class KoreDispatchAwaitingTest {
         model.bind { intent ->
             order += intent.value
             Effect(intent.value).send()
-            if (intent.value == 3) third.complete(Unit)
+            if (intent.value == 3) {
+                third.complete(Unit)
+            }
             if (intent.value == 2) {
                 entered.complete(Unit)
                 finish.await()
@@ -93,7 +95,11 @@ class KoreDispatchAwaitingTest {
             model.bind {
                 withContext(Dispatchers.Main) {
                     val navigator = navigatorForAction(
-                        "Model", "open", setOf(Route::class), emptySet(), currentCoroutineContext(),
+                        "Model",
+                        "open",
+                        setOf(Route::class),
+                        emptySet(),
+                        currentCoroutineContext(),
                     )
                     Effect(it.value).send()
                     navigator.navigate(Route)
@@ -136,7 +142,11 @@ class KoreDispatchAwaitingTest {
         model.bind { intent ->
             if (intent.value == 1) {
                 earlier = navigatorForAction(
-                    "Model", "earlier", setOf(Route::class), emptySet(), currentCoroutineContext(),
+                    "Model",
+                    "earlier",
+                    setOf(Route::class),
+                    emptySet(),
+                    currentCoroutineContext(),
                 )
             } else {
                 earlier.navigate(Route)
@@ -277,20 +287,34 @@ class KoreDispatchAwaitingTest {
         }
     }
 
-    private data class State(val value: Int) : UiState
-    private data class Intent(val value: Int) : UiIntent
-    private data class Effect(val value: Int) : UiEffect
+    private data class State(
+        val value: Int,
+    ) : UiState
+
+    private data class Intent(
+        val value: Int,
+    ) : UiIntent
+
+    private data class Effect(
+        val value: Int,
+    ) : UiEffect
+
     private data object Route
 
     private class Model : KoreViewModel<State, Intent, Effect>(SavedStateHandle(), { State(0) }) {
         fun bind(action: suspend Model.(Intent) -> Unit) {
-            bindKoreIntents(KoreIntentDecoder { type, json ->
-                val value = json.toInt()
-                if (value < 0) {
-                    throw KoreIntentValidationException(type, listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")))
-                }
-                Intent(value)
-            }) { action(it) }
+            bindKoreIntents(
+                KoreIntentDecoder { type, json ->
+                    val value = json.toInt()
+                    if (value < 0) {
+                        throw KoreIntentValidationException(
+                            type,
+                            listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
+                        )
+                    }
+                    Intent(value)
+                },
+            ) { action(it) }
         }
     }
 }

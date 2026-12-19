@@ -11,7 +11,11 @@ import com.keltam.kore.UiSubstate
 import com.keltam.kore.handler.disableUiSubstate
 import kotlin.time.Duration.Companion.seconds
 
-data class Task(val id: Int, val title: String)
+data class Task(
+    val id: Int,
+    val title: String,
+)
+
 data class TasksState(
     val ready: Boolean = false,
     val tasks: List<Task> = emptyList(),
@@ -20,24 +24,51 @@ data class TasksState(
 
 sealed interface TasksIntent : UiIntent {
     data object Init : TasksIntent
-    data class Draft(val title: String) : TasksIntent
+
+    data class Draft(
+        val title: String,
+    ) : TasksIntent
+
     data object Add : TasksIntent
-    data class Edit(val task: Task) : TasksIntent
-    data class Save(val id: Int, val title: String) : TasksIntent
-    data class AskDelete(val task: Task) : TasksIntent
-    data class Delete(val id: Int) : TasksIntent
+
+    data class Edit(
+        val task: Task,
+    ) : TasksIntent
+
+    data class Save(
+        val id: Int,
+        val title: String,
+    ) : TasksIntent
+
+    data class AskDelete(
+        val task: Task,
+    ) : TasksIntent
+
+    data class Delete(
+        val id: Int,
+    ) : TasksIntent
 }
 
 sealed interface TasksEffect : UiEffect {
     data object FocusDraft : TasksEffect
 }
 
-data class ConfirmDelete(val task: Task) : UiSubstate
-data class EditTask(val task: Task) : UiSubstate
-data class Notice(val message: String) : UiSubstate
+data class ConfirmDelete(
+    val task: Task,
+) : UiSubstate
+
+data class EditTask(
+    val task: Task,
+) : UiSubstate
+
+data class Notice(
+    val message: String,
+) : UiSubstate
 
 @KoreModel
-class TasksViewModel(handle: SavedStateHandle) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
+class TasksViewModel(
+    handle: SavedStateHandle,
+) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
     savedStateHandle = handle,
     defaultUiState = { TasksState() },
 ) {
@@ -45,7 +76,12 @@ class TasksViewModel(handle: SavedStateHandle) : KoreViewModel<TasksState, Tasks
 
     @Action(TasksIntent.Init::class)
     fun initialize() {
-        setUiState { copy(ready = true, tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))) }
+        setUiState {
+            copy(
+                ready = true,
+                tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas")),
+            )
+        }
     }
 
     @Action(TasksIntent.Draft::class)
@@ -58,7 +94,12 @@ class TasksViewModel(handle: SavedStateHandle) : KoreViewModel<TasksState, Tasks
         val title = uiState.draft.trim()
         if (title.isNotEmpty()) {
             val task = Task(nextId++, title)
-            setUiState { copy(tasks = tasks + task, draft = "") }
+            setUiState {
+                copy(
+                    tasks = tasks + task,
+                    draft = "",
+                )
+            }
             TasksEffect.FocusDraft.send()
             Notice("Tarea agregada").enable(3.seconds)
         }

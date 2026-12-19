@@ -20,12 +20,12 @@ La confirmación de borrado y el aviso tienen su propio slot de `UiSubstate`.
 `AskDelete` abre la confirmación con `enableOrReplace()`. Si el usuario confirma,
 `Delete` quita la tarea, cierra el slot y muestra un aviso que vence en tres segundos.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[82, 92]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[123, 133]} />
 
 `DialogUiSubstate` muestra el diálogo mientras el slot está abierto. Cancelar lo cierra
 con `dismiss()`. La edición usa el mismo patrón en una hoja.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[72, 82]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[92, 104]} />
 
 ## Pruébalo
 

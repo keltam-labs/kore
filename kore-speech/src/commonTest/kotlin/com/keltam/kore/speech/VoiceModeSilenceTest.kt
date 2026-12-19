@@ -121,7 +121,8 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
         runCurrent()
 
         // Act
-        val words = listOf("Crea", "Crea un", "Crea un contacto", "Crea un contacto nuevo", "Crea un contacto nuevo hoy")
+        val words =
+            listOf("Crea", "Crea un", "Crea un contacto", "Crea un contacto nuevo", "Crea un contacto nuevo hoy")
         words.forEach { partial ->
             repeat(15) {
                 recognizer.emit(SpeechEvent.Level(value = 0.03f))
@@ -221,7 +222,6 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
         // Assert
         assertEquals(1, recognizer.stopCount)
     }
-
 
     @Test
     fun givenPreparandoSinEventoListening_whenLlegaUnParcialYHaySilencio_thenCierraLaFrase() = runTest {

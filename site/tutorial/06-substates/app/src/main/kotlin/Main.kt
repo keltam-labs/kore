@@ -10,7 +10,10 @@ fun main() {
     startKore()
     try {
         application {
-            Window(onCloseRequest = ::exitApplication, title = "Tareas · Kore") {
+            Window(
+                onCloseRequest = ::exitApplication,
+                title = "Tareas · Kore",
+            ) {
                 MaterialTheme { TasksApp() }
             }
         }

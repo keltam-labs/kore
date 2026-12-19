@@ -34,9 +34,12 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
         val recognizer = KoreSpeech.recognizer()
         assertTrue(recognizer.endsWithUtterance)
         // Las consultas del navegador resuelven promesas con el reloj real.
-        assertEquals(SpeechAvailability.Available, withContext(Dispatchers.Default) {
-            recognizer.availabilityChanges.first()
-        })
+        assertEquals(
+            SpeechAvailability.Available,
+            withContext(Dispatchers.Default) {
+                recognizer.availabilityChanges.first()
+            },
+        )
         assertEquals(0, browser.deviceListeners())
 
         val events = mutableListOf<SpeechEvent>()
@@ -83,6 +86,7 @@ internal fun testBrowserMicrophone(install: () -> BrowserSpeechFixture) = runTes
     try {
         val recognizer = KoreSpeech.recognizer()
         val absent = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+
         suspend fun availability() = withContext(Dispatchers.Default) { recognizer.checkAvailability() }
 
         browser.configure("", "", "granted")

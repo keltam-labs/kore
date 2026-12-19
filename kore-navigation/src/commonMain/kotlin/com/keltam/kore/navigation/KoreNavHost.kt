@@ -7,26 +7,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.DialogProperties
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.FloatingWindow
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph
@@ -52,8 +52,10 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.mp.KoinPlatform
 
 /** Registra los destinos de [graph] y aplica sus guards en el host de la app. */
-public fun NavGraphBuilder.koreDestinations(graph: KoreGraph, navController: NavController): Unit =
-    koreDestinations(graph, navController, KoinPlatform.getKoin().get())
+public fun NavGraphBuilder.koreDestinations(
+    graph: KoreGraph,
+    navController: NavController,
+): Unit = koreDestinations(graph, navController, KoinPlatform.getKoin().get())
 
 /** Registra los destinos de [graph] desde un registro explícito, con sus guards. */
 public fun NavGraphBuilder.koreDestinations(
@@ -80,8 +82,7 @@ public val LocalKoreNavigation: ProvidableCompositionLocal<(NavCommand) -> Unit>
  * Usa una sola conexión por ViewModel. Los destinos generados ya tienen su propio consumidor.
  */
 @Composable
-public fun KoreViewModel<*, *, *>.NavigateWithKore(): Unit =
-    OnNavigation(LocalKoreNavigation.current)
+public fun KoreViewModel<*, *, *>.NavigateWithKore(): Unit = OnNavigation(LocalKoreNavigation.current)
 
 @PublishedApi
 internal val LocalKoreHostRouter: ProvidableCompositionLocal<KoreHostRouter?> =
@@ -105,7 +106,11 @@ private val LocalMountedHostKeys = staticCompositionLocalOf<Set<KoreHostKey>> { 
 public fun KoreNavigationScope(
     registry: KoreDestinationRegistry = KoinPlatform.getKoin().get(),
     content: @Composable () -> Unit,
-): Unit = KoreNavigationScope(registry, navigation = null, content = content)
+): Unit = KoreNavigationScope(
+    registry,
+    navigation = null,
+    content = content,
+)
 
 /** Conecta un acceso al router que la app también puede usar fuera de la composición. */
 @Composable
@@ -136,7 +141,10 @@ public fun KoreNavigationScope(
 }
 
 @Composable
-private fun ProvideKoreHostRouter(router: KoreHostRouter, content: @Composable () -> Unit) {
+private fun ProvideKoreHostRouter(
+    router: KoreHostRouter,
+    content: @Composable () -> Unit,
+) {
     CompositionLocalProvider(
         LocalKoreHostRouter provides router,
         LocalMountedHostKeys provides emptySet(),
@@ -170,7 +178,14 @@ public fun KoreNavHost(
         }
         router.registry !== registry || host in mountedKeys -> {
             val scope = rememberCoroutineScope()
-            val nestedRouter = remember(registry, router, scope) { KoreHostRouter(registry, scope, isCompact = router.isCompact) }
+            val nestedRouter =
+                remember(registry, router, scope) {
+                    KoreHostRouter(
+                        registry,
+                        scope,
+                        isCompact = router.isCompact,
+                    )
+                }
             ProvideKoreHostRouter(nestedRouter) {
                 MountedKoreNavHost(start, navController, graphs, host, transition, registry)
             }
@@ -245,10 +260,20 @@ private fun MountedKoreNavHost(
             NavHost(
                 navController = navController,
                 startDestination = initial,
-                enterTransition = { with(defaultTransition) { enter() } ?: with(NavigationDefaultTransition) { enter() } },
+                enterTransition = {
+                    with(
+                        defaultTransition,
+                    ) { enter() } ?: with(NavigationDefaultTransition) { enter() }
+                },
                 exitTransition = { with(defaultTransition) { exit() } ?: with(NavigationDefaultTransition) { exit() } },
-                popEnterTransition = { with(defaultTransition) { popEnter() } ?: with(NavigationDefaultTransition) { enter() } },
-                popExitTransition = { with(defaultTransition) { popExit() } ?: with(NavigationDefaultTransition) { exit() } },
+                popEnterTransition = {
+                    with(defaultTransition) { popEnter() }
+                        ?: with(NavigationDefaultTransition) { enter() }
+                },
+                popExitTransition = {
+                    with(defaultTransition) { popExit() }
+                        ?: with(NavigationDefaultTransition) { exit() }
+                },
                 builder = install,
             )
         }
@@ -264,8 +289,11 @@ public fun KoreShellHost(
 ): Unit {
     val stack by navController.currentBackStack.collectAsState()
     val screen = stack.lastOrNull { it.destination !is NavGraph && it.destination !is FloatingWindow }
-    val shell = screen?.destination?.let(registry::destination)
-        ?.takeIf { it.kind == DestinationKind.Screen }?.shell
+    val shell = screen
+        ?.destination
+        ?.let(registry::destination)
+        ?.takeIf { it.kind == DestinationKind.Screen }
+        ?.shell
     val currentContent by rememberUpdatedState(content)
     val movableHost = remember(navController) { movableContentOf { currentContent() } }
     val router = rememberDestinationRouter(navController, registry)
@@ -293,7 +321,10 @@ internal fun rememberDestinationRouter(
         val detach = when {
             parent != null -> parent.observe(controller)
             registry != null -> {
-                val (standalone, release) = registry.attachStandalone(controller, scope.coroutineContext) { compact.value }
+                val (standalone, release) = registry.attachStandalone(
+                    controller,
+                    scope.coroutineContext,
+                ) { compact.value }
                 router = standalone
                 release
             }
@@ -306,8 +337,13 @@ internal fun rememberDestinationRouter(
 
 @PublishedApi
 @Composable
-internal fun KoreHostRouter.authorizes(controller: NavController, entry: NavBackStackEntry): Boolean {
-    if (registry.destination(entry.destination)?.guards.isNullOrEmpty()) return true
+internal fun KoreHostRouter.authorizes(
+    controller: NavController,
+    entry: NavBackStackEntry,
+): Boolean {
+    if (registry.destination(entry.destination)?.guards.isNullOrEmpty()) {
+        return true
+    }
     val active = activation(controller)?.takeIf { it.entry === entry }
     if (active != null) {
         LaunchedEffect(this, controller, active) { approve(controller, active) }
@@ -326,7 +362,10 @@ public inline fun <reified R : Any> KoreViewModel<*, *, *>.route(): R = koreSave
 @MainThread
 public fun NavController.apply(command: NavCommand): Unit = apply(command, null)
 
-internal fun NavController.apply(command: NavCommand, registry: KoreDestinationRegistry?) {
+internal fun NavController.apply(
+    command: NavCommand,
+    registry: KoreDestinationRegistry?,
+) {
     when (command) {
         is NavCommand.Navigate -> navigateKore(command.route, command.options)
         is NavCommand.Back -> {
@@ -342,7 +381,10 @@ internal fun NavController.apply(command: NavCommand, registry: KoreDestinationR
     }
 }
 
-private fun NavController.navigateKore(route: Any, options: NavOptions) {
+private fun NavController.navigateKore(
+    route: Any,
+    options: NavOptions,
+) {
     val pop = options.popUpTo
     if (pop == null && options.restoreStack) {
         navigate(route) {
@@ -354,7 +396,9 @@ private fun NavController.navigateKore(route: Any, options: NavOptions) {
     }
 
     val singleTop = options.singleTop
-    if (singleTop && pop != null) popBackStack(pop.route, pop.inclusive, options.restoreStack)
+    if (singleTop && pop != null) {
+        popBackStack(pop.route, pop.inclusive, options.restoreStack)
+    }
 
     val top = currentBackStackEntry
     val replaceTop = singleTop && top != null && top.destination.hasRoute(route::class) && try {
@@ -406,8 +450,12 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
 ): Unit {
     val content: @Composable (NavBackStackEntry) -> Unit = letContent@{ entry ->
         val router = rememberDestinationRouter(navController, registry)
-        if (router == null && registry != null) return@letContent
-        if (router != null && !router.authorizes(navController, entry)) return@letContent
+        if (router == null && registry != null) {
+            return@letContent
+        }
+        if (router != null && !router.authorizes(navController, entry)) {
+            return@letContent
+        }
         val viewModel = koinViewModel<VM>(
             viewModelStoreOwner = entry,
             extras = entry.defaultViewModelCreationExtras,
@@ -440,10 +488,19 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
         DestinationKind.BottomSheet -> dialog<R>(
             dialogProperties = DialogProperties(usePlatformDefaultWidth = false),
         ) { entry ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                Box(Modifier.fillMaxSize().clickable {
-                    if (navController.currentBackStackEntry == entry) navController.popBackStack()
-                })
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clickable {
+                            if (navController.currentBackStackEntry == entry) {
+                                navController.popBackStack()
+                            }
+                        },
+                )
                 Box(Modifier.pointerInput(Unit) { detectTapGestures(onTap = {}) }) { content(entry) }
             }
         }

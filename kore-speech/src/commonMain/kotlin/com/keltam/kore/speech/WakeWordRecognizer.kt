@@ -21,5 +21,8 @@ public interface WakeWordRecognizer {
      * añade el PCM de los tramos que aportan la orden, sin alterar el audio al reconstruir el texto.
      * Al cancelar se libera la captura.
      */
-    public fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent>
+    public fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent>
 }

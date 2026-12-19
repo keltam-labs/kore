@@ -10,21 +10,29 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCompilerApi::class)
 internal class ThemeProcessorTest {
-    private fun source(declaration: String) = SourceFile.kotlin("Tema.kt", """
+    private fun source(declaration: String) = SourceFile.kotlin(
+        "Tema.kt",
+        """
         package demo
 
         import androidx.compose.runtime.Composable
         import com.keltam.kore.KoreTheme
 
         $declaration
-    """)
+    """,
+    )
 
     @Test
     fun givenPublicThemeWithDefaults_whenCompiled_thenGeneratesNothing() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             @KoreTheme @Composable
             fun Tema(dark: Boolean = false, content: @Composable () -> Unit) { content() }
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertTrue(result.generatedFiles().isEmpty())
     }
@@ -57,10 +65,12 @@ internal class ThemeProcessorTest {
     fun givenThemeWithUnannotatedOverload_whenCompiled_thenRejectsTheme() {
         assertError(
             "@KoreTheme tiene sobrecargas",
-            source("""
+            source(
+                """
                 @KoreTheme @Composable fun Marca(dark: Boolean = false, content: @Composable () -> Unit) {}
                 @Composable fun Marca(color: Int = 0, content: @Composable () -> Unit) {}
-            """),
+            """,
+            ),
         )
     }
 
@@ -87,7 +97,10 @@ internal class ThemeProcessorTest {
             options = mapOf("kore.design" to "true", "kore.layer" to "design", "kore.designCheck" to "off"),
         )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] @KoreTheme requiere content: @Composable () -> Unit como último parámetro")
+        assertContains(
+            result.messages,
+            "[Kore] @KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+        )
     }
 
     @Test
@@ -157,10 +170,12 @@ internal class ThemeProcessorTest {
     @Test
     fun givenTwoThemes_whenCompiledInDesignOnlyMode_thenRejectsDuplicates() {
         val result = compile(
-            source("""
+            source(
+                """
                 @KoreTheme @Composable fun Uno(content: @Composable () -> Unit) {}
                 @KoreTheme @Composable fun Dos(content: @Composable () -> Unit) {}
-            """),
+            """,
+            ),
             options = mapOf("kore.designOnly" to "true"),
         )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)

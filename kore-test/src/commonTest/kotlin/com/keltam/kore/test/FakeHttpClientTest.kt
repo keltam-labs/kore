@@ -19,7 +19,10 @@ class FakeHttpClientTest {
     fun givenJsonResponse_whenRequestingNotes_thenPassesRequestToHandlerAndDecodesJson() = runTest {
         fakeHttpClient { request ->
             assertEquals("/notes", request.url.encodedPath)
-            respond("[1,2]", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            respond(
+                "[1,2]",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
         }.use { client ->
             assertEquals(listOf(1, 2), client.get(url).body<List<Int>>())
         }

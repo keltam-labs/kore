@@ -78,7 +78,10 @@ public class WhisperSpeechRecognizer internal constructor(
         val session = Session()
         active.getAndUpdate { session }?.replaced?.complete(Unit)
         try {
-            val recognition = async(dispatcher, start = CoroutineStart.LAZY) {
+            val recognition = async(
+                dispatcher,
+                start = CoroutineStart.LAZY,
+            ) {
                 recognize(
                     session = session,
                     languageTag = languageTag,
@@ -141,8 +144,13 @@ public class WhisperSpeechRecognizer internal constructor(
         active.value?.stop?.complete(Unit)
     }
 
-    private suspend fun <T : Any> awaitBeforeStop(session: Session, block: suspend () -> T): T? = supervisorScope {
-        if (session.stop.isCompleted) return@supervisorScope null
+    private suspend fun <T : Any> awaitBeforeStop(
+        session: Session,
+        block: suspend () -> T,
+    ): T? = supervisorScope {
+        if (session.stop.isCompleted) {
+            return@supervisorScope null
+        }
         val waiting = async { block() }
         try {
             select {
@@ -167,13 +175,19 @@ public class WhisperSpeechRecognizer internal constructor(
             @Suppress("DEPRECATION") // Permite cancelar la espera sin abrir el micrófono.
             lock.onLock(null) { true }
         }
-        if (!acquired) return@coroutineScope null
+        if (!acquired) {
+            return@coroutineScope null
+        }
         val updating = try {
-            if (session.stop.isCompleted) return@coroutineScope null
+            if (session.stop.isCompleted) {
+                return@coroutineScope null
+            }
             val stream = withContext(NonCancellable) { microphone.open() }
             try {
                 currentCoroutineContext().ensureActive()
-                if (session.stop.isCompleted) return@coroutineScope null
+                if (session.stop.isCompleted) {
+                    return@coroutineScope null
+                }
                 emit(SpeechEvent.Listening)
                 val recording = launch { record(stream, live, emit) }
                 val updating = launch {
@@ -191,7 +205,11 @@ public class WhisperSpeechRecognizer internal constructor(
                             // La ventana queda pendiente para la siguiente pasada o para el final.
                             null
                         }
-                        if (isActive && !session.stop.isCompleted && !text.isNullOrBlank()) emit(SpeechEvent.Partial(text))
+                        if (isActive && !session.stop.isCompleted &&
+                            !text.isNullOrBlank()
+                        ) {
+                            emit(SpeechEvent.Partial(text))
+                        }
                         wait = liveUpdateDelayMs(start.elapsedNow().inWholeMilliseconds)
                     }
                 }

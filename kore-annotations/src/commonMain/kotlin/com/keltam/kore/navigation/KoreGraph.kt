@@ -33,6 +33,9 @@ public object MainHost : KoreHostKey {
 public interface KoreTransitionKey
 
 public object Fade : KoreTransitionKey
+
 public object SlideHorizontal : KoreTransitionKey
+
 public object SlideVertical : KoreTransitionKey
+
 public object None : KoreTransitionKey

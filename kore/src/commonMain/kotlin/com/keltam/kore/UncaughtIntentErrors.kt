@@ -1,11 +1,11 @@
 package com.keltam.kore
 
-import kotlin.concurrent.Volatile
-import kotlin.reflect.KClass
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlin.concurrent.Volatile
+import kotlin.reflect.KClass
 
 /**
  * Los errores de un intent (o de algo lanzado en el `viewModelScope` de un `KoreViewModel`) que nadie atrapó.
@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * llamarse desde cualquier hilo, y desde dos a la vez con dos errores distintos.
  */
 public object UncaughtIntentErrors {
-
     private val errors = Channel<Throwable>(Channel.CONFLATED)
 
     /**
@@ -93,7 +92,9 @@ public object UncaughtIntentErrors {
     private fun record(error: Throwable) {
         val recorder = installedRecorder ?: defaultRecorder
         val fingerprint = error.fingerprint()
-        if (lastRecorded.getAndUpdate { fingerprint } == fingerprint) return
+        if (lastRecorded.getAndUpdate { fingerprint } == fingerprint) {
+            return
+        }
         recorder(error)
     }
 
@@ -107,5 +108,9 @@ public object UncaughtIntentErrors {
         val hash: Int,
     )
 
-    private fun Throwable.fingerprint() = ErrorFingerprint(type = this::class, message = message, hash = hashCode())
+    private fun Throwable.fingerprint() = ErrorFingerprint(
+        type = this::class,
+        message = message,
+        hash = hashCode(),
+    )
 }

@@ -5,12 +5,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
-import java.net.InetAddress
-import java.net.ServerSocket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.net.InetAddress
+import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -40,7 +40,8 @@ class OkHttpConnectivityTest {
                     val result = withTimeout(5_000) {
                         safeApiCall { client.get("http://127.0.0.1:${server.localPort}/") }
                     }
-                    val error = assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
+                    val error =
+                        assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
                     assertEquals(true, error.isTimeout)
                 }
             } finally {

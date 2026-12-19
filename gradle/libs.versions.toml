@@ -6,6 +6,8 @@
 # y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
 # lifecycle, Koin) cambia los requisitos del README.
 kotlin = "2.5.0"
+ktlint = "1.8.0"
+spotless = "8.12.0"
 ksp = "2.3.15"
 agp = "9.5.3"
 android-compileSdk = "37"
@@ -29,6 +31,11 @@ androidx-activity = "1.13.0"
 okio = "3.18.1"
 
 [libraries]
+ktlint-core = { module = "com.pinterest.ktlint:ktlint-rule-engine-core", version.ref = "ktlint" }
+ktlint-provider = { module = "com.pinterest.ktlint:ktlint-cli-ruleset-core", version.ref = "ktlint" }
+ktlint-engine = { module = "com.pinterest.ktlint:ktlint-rule-engine", version.ref = "ktlint" }
+ktlint-standard = { module = "com.pinterest.ktlint:ktlint-ruleset-standard", version.ref = "ktlint" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version = "2.0.17" }
 llamatik-core = { module = "com.llamatik:core", version.ref = "llamatik" }
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
@@ -67,6 +74,7 @@ kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotl
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 
 [plugins]
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

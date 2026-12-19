@@ -41,7 +41,9 @@ class WhisperWakeWordRecognizerTest {
         val engine = TestEngine { samples ->
             val peak = (samples.max() * 32_768).toInt()
             transcribed += peak
-            if (peak == 8_000) release.await()
+            if (peak == 8_000) {
+                release.await()
+            }
             if (peak == 11_000) "Oye Luma, abre la lista" else "Hablamos de Luma ayer"
         }
         val recognizer = recognizer(engine, microphone)

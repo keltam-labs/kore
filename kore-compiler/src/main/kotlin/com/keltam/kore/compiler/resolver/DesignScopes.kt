@@ -21,16 +21,20 @@ internal class DesignScopes(
     private val lambdaParameters = mutableSetOf<Int>()
     private val exemptions = mutableListOf<IntRange>()
     private val fileEnd = syntax.indices.last
-    private val classBodies = declarations.filter { syntax[it.keyword] in setOf("class", "object", "interface") }
-        .map { syntax.pair(it.end) }.toSet()
+    private val classBodies = declarations
+        .filter { syntax[it.keyword] in setOf("class", "object", "interface") }
+        .map { syntax.pair(it.end) }
+        .toSet()
 
     init {
         val symbols = (file.designDeclarations().toList() + annotatedDeclarations).distinct()
         val locations = symbols.groupBy { it.simpleName.asString() to (it.location as? FileLocation)?.lineNumber }
         for (declaration in declarations) {
             val name = syntax[declaration.name]
-            val symbol = (locations[name to syntax.line(declaration.name)].orEmpty() +
-                locations[name to syntax.line(declaration.keyword)].orEmpty()).distinct().singleOrNull {
+            val symbol = (
+                locations[name to syntax.line(declaration.name)].orEmpty() +
+                    locations[name to syntax.line(declaration.keyword)].orEmpty()
+            ).distinct().singleOrNull {
                 it.matches(syntax[declaration.keyword])
             }
             val parent = syntax.parent(declaration.keyword)
@@ -51,15 +55,19 @@ internal class DesignScopes(
             }
         }
         checkLambdaParameters()
-        if (outsideTheme(file, report)) exemptions += syntax.indices
+        if (outsideTheme(file, report)) {
+            exemptions += syntax.indices
+        }
     }
 
     fun isLambdaParameter(index: Int): Boolean = index in lambdaParameters
 
     fun excludes(index: Int): Boolean = exemptions.any { index in it }
 
-    fun binding(name: String, at: Int): DesignBinding? =
-        bindings[name]?.filter { at in it.scope }?.minByOrNull { it.scope.last - it.scope.first }
+    fun binding(
+        name: String,
+        at: Int,
+    ): DesignBinding? = bindings[name]?.filter { at in it.scope }?.minByOrNull { it.scope.last - it.scope.first }
 
     private fun bind(
         name: String,
@@ -73,19 +81,25 @@ internal class DesignScopes(
 
     private fun readDeclaration(index: Int): SourceDeclaration? {
         val keyword = syntax[index]
-        if (keyword !in declarationKeywords || syntax.isDot(index - 1)) return null
+        if (keyword !in declarationKeywords || syntax.isDot(index - 1)) {
+            return null
+        }
         var name = index + 1
         val container = syntax.parent(index)
         val limit = if (container < 0) syntax.indices.last else syntax.pair(container) - 1
         val parameters = mutableListOf<Int>()
         if (keyword == "fun") {
             val open = syntax.direct(name..limit).firstOrNull {
-                syntax[it] in setOf("(", "{", "=", ";") || it > name && syntax[it] in declarationKeywords
+                syntax[it] in setOf("(", "{", "=", ";") || (it > name && syntax[it] in declarationKeywords)
             } ?: return null
-            if (syntax[open] != "(") return null
+            if (syntax[open] != "(") {
+                return null
+            }
             name = open - 1
         }
-        if (!syntax.isName(name) || syntax[name] in declarationKeywords) return null
+        if (!syntax.isName(name) || syntax[name] in declarationKeywords) {
+            return null
+        }
         var type: IntRange? = null
         for (part in syntax.direct(name + 1..limit)) {
             val token = syntax[part]
@@ -96,12 +110,18 @@ internal class DesignScopes(
                 token == "(" && keyword in setOf("class", "fun") -> parameters += part
                 token == "{" -> return SourceDeclaration(index, name, syntax.pair(part), parameters, type)
                 token == "=" && keyword in properties + "fun" -> {
-                    val end = expressionEnd(part + 1, limit, stopAtAccessor = keyword in properties)
+                    val end = expressionEnd(
+                        part + 1,
+                        limit,
+                        stopAtAccessor = keyword in properties,
+                    )
                     val declarationEnd = if (keyword in properties) propertyEnd(end, limit) else end
                     return SourceDeclaration(index, name, declarationEnd, parameters, type, part + 1..end)
                 }
-                part > name && (token in declarationKeywords || token in setOf(";", "@", "}") ||
-                    syntax.line(part) > syntax.line(part - 1) && (keyword in properties || keyword == "typealias")) ->
+                part > name && (
+                    token in declarationKeywords || token in setOf(";", "@", "}") ||
+                        (syntax.line(part) > syntax.line(part - 1) && (keyword in properties || keyword == "typealias"))
+                ) ->
                     return SourceDeclaration(index, name, part - 1, parameters, type)
             }
         }
@@ -112,23 +132,34 @@ internal class DesignScopes(
         var index = start
         while (syntax[index] == "@" && syntax.isName(index + 1)) {
             index = syntax.pathEnd(index + 1) + 1
-            if (syntax[index] == "(") index = syntax.pair(index) + 1
+            if (syntax[index] == "(") {
+                index = syntax.pair(index) + 1
+            }
         }
         return index.takeIf { syntax[it] in setOf("get", "set") && syntax[it + 1] == "(" }
     }
 
-    private fun propertyEnd(initialEnd: Int, limit: Int): Int {
+    private fun propertyEnd(
+        initialEnd: Int,
+        limit: Int,
+    ): Int {
         var end = initialEnd
         while (end < limit) {
             val accessor = accessorAt(end + 1) ?: break
             val parametersEnd = syntax.pair(accessor + 1)
-            if (parametersEnd < 0) break
+            if (parametersEnd < 0) {
+                break
+            }
             val body = syntax.direct(parametersEnd + 1..limit).firstOrNull {
                 syntax[it] in setOf("=", "{", ";", "@") || syntax[it] in declarationKeywords ||
                     accessorAt(it) != null
             } ?: parametersEnd
             end = when (syntax[body]) {
-                "=" -> expressionEnd(body + 1, limit, stopAtAccessor = true)
+                "=" -> expressionEnd(
+                    body + 1,
+                    limit,
+                    stopAtAccessor = true,
+                )
                 "{" -> syntax.pair(body).takeIf { it > parametersEnd } ?: break
                 else -> parametersEnd
             }
@@ -136,31 +167,49 @@ internal class DesignScopes(
         return end
     }
 
-    private fun expressionEnd(start: Int, limit: Int, stopAtAccessor: Boolean = false): Int {
+    private fun expressionEnd(
+        start: Int,
+        limit: Int,
+        stopAtAccessor: Boolean = false,
+    ): Int {
         for (part in syntax.direct(start..limit)) {
-            if (part > start && (stopAtAccessor && accessorAt(part) != null || syntax[part] in setOf(";", ",", "@") ||
-                    syntax.line(part) > syntax.line(part - 1) && !syntax.isDot(part) && !syntax.isDot(part - 1) &&
-                    syntax[part] !in setOf("{", "(", "?:", "else")
-                    && syntax[part - 1] !in setOf("+", "-", "*", "/", "?:", "=", "->")
+            if (part > start && (
+                    (stopAtAccessor && accessorAt(part) != null) || syntax[part] in setOf(";", ",", "@") ||
+                        (
+                            syntax.line(
+                                part,
+                            ) > syntax.line(part - 1) && !syntax.isDot(part) && !syntax.isDot(part - 1) &&
+                                syntax[part] !in setOf("{", "(", "?:", "else") &&
+                                syntax[part - 1] !in setOf("+", "-", "*", "/", "?:", "=", "->")
+                        )
                 )
-            ) return part - 1
+            ) {
+                return part - 1
+            }
         }
         return limit
     }
 
-    private fun typeAt(start: Int): IntRange? =
-        if (syntax.isName(start)) start..syntax.pathEnd(start) else null
+    private fun typeAt(start: Int): IntRange? = if (syntax.isName(start)) start..syntax.pathEnd(start) else null
 
     private fun checkLambdaParameters() {
         for (arrow in syntax.indices.filter { syntax[it] == "->" }) {
             val open = syntax.parent(arrow)
-            if (syntax[open] != "{") continue
+            if (syntax[open] != "{") {
+                continue
+            }
             val before = open - 1
             if (syntax[before] == "when" ||
-                syntax[before] == ")" && syntax[syntax.pair(before) - 1] == "when"
-            ) continue
+                (syntax[before] == ")" && syntax[syntax.pair(before) - 1] == "when")
+            ) {
+                continue
+            }
             val header = syntax.direct(open + 1 until arrow).toList()
-            if (header.isEmpty() || header.any { syntax[it] in setOf("=", ";", "val", "when", "is", "else", "->") }) continue
+            if (header.isEmpty() ||
+                header.any { syntax[it] in setOf("=", ";", "val", "when", "is", "else", "->") }
+            ) {
+                continue
+            }
             for (index in header.filter { it == open + 1 || syntax[it - 1] == "," }) {
                 val parameters = when {
                     syntax.isName(index) -> listOf(index)
@@ -175,7 +224,6 @@ internal class DesignScopes(
             }
         }
     }
-
 }
 
 internal data class DesignBinding(
@@ -204,7 +252,10 @@ private fun KSDeclaration.matches(keyword: String) = when (keyword) {
     else -> this is KSClassDeclaration
 }
 
-private fun outsideTheme(owner: KSAnnotated, report: (Int, String, Boolean) -> Unit): Boolean {
+private fun outsideTheme(
+    owner: KSAnnotated,
+    report: (Int, String, Boolean) -> Unit,
+): Boolean {
     val annotation = owner.findAnnotation(KoreNames.OUTSIDE_THEME) ?: return false
     if ((annotation.argument("reason") as? String).isNullOrBlank()) {
         val line = (annotation.location as? FileLocation)?.lineNumber ?: 1
@@ -217,7 +268,10 @@ private fun outsideTheme(owner: KSAnnotated, report: (Int, String, Boolean) -> U
 private fun KSDeclaration.isPreview(): Boolean = when (this) {
     is KSClassDeclaration -> previewProviders.any(::isOrExtends)
     is KSFunctionDeclaration -> annotations.any {
-        val name = it.annotationType.resolve().declaration.designName()
+        val name = it.annotationType
+            .resolve()
+            .declaration
+            .designName()
         name in previewAnnotations ||
             name?.let { it.startsWith("com.keltam.kore.") && it.endsWith("Preview") } == true
     }

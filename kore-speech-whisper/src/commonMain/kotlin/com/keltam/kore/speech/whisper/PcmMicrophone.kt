@@ -10,7 +10,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  * `SpeechFailures.kt`.
  */
 internal interface PcmMicrophone {
-
     /** Quien lee el microfono, de a uno: una sesion nueva espera a que la anterior lo suelte. */
     val lock: Mutex
 
@@ -38,7 +37,6 @@ internal interface PcmMicrophone {
 
 /** El microfono abierto ([PcmMicrophone.open]). */
 internal interface PcmAudioStream {
-
     /**
      * Espera el siguiente bloque y lo deja en [buffer]. Devuelve cuantos bytes dejo, o -1 si el microfono ya no
      * entrega nada. Suspende: no bloquea a quien llama.
@@ -55,18 +53,25 @@ internal suspend fun PcmAudioStream.readWithTimeout(buffer: ByteArray): Int =
 
 /** Aplica el umbral de Whisper y evita que el silencio digital alimente el detector. */
 internal class WhisperVoiceActivity {
-    private val detector = VoiceActivityDetector(minLevel = WhisperAudio.VOICE_LEVEL, ratio = 2f)
+    private val detector = VoiceActivityDetector(
+        minLevel = WhisperAudio.VOICE_LEVEL,
+        ratio = 2f,
+    )
 
-    fun isVoice(buffer: ByteArray, size: Int, level: Float): Boolean =
-        !SilenceWatch.isDigitalSilence(buffer, size) && detector.isVoice(level)
+    fun isVoice(
+        buffer: ByteArray,
+        size: Int,
+        level: Float,
+    ): Boolean = !SilenceWatch.isDigitalSilence(buffer, size) && detector.isVoice(level)
 }
 
 /**
  * Vigila si el microfono entrega solo silencio digital al empezar ([PcmMicrophone.SILENCE_LIMIT_MS]): en cuanto
  * llega una muestra distinta de cero deja de vigilar.
  */
-internal class SilenceWatch(private val limitMs: Long = PcmMicrophone.SILENCE_LIMIT_MS) {
-
+internal class SilenceWatch(
+    private val limitMs: Long = PcmMicrophone.SILENCE_LIMIT_MS,
+) {
     private var silentBytes = 0L
     private var heardSignal = false
 
@@ -74,8 +79,13 @@ internal class SilenceWatch(private val limitMs: Long = PcmMicrophone.SILENCE_LI
      * Cuenta [length] bytes de [buffer]. Devuelve true si ya se paso el limite sin oir nada (sin
      * permiso del sistema, o el microfono silenciado o sin volumen).
      */
-    fun isSilentTooLong(buffer: ByteArray, length: Int): Boolean {
-        if (heardSignal) return false
+    fun isSilentTooLong(
+        buffer: ByteArray,
+        length: Int,
+    ): Boolean {
+        if (heardSignal) {
+            return false
+        }
         if (!isDigitalSilence(buffer, length)) {
             heardSignal = true
             return false
@@ -86,9 +96,14 @@ internal class SilenceWatch(private val limitMs: Long = PcmMicrophone.SILENCE_LI
 
     companion object {
         /** Si los primeros [length] bytes de [buffer] son todos cero. */
-        fun isDigitalSilence(buffer: ByteArray, length: Int): Boolean {
+        fun isDigitalSilence(
+            buffer: ByteArray,
+            length: Int,
+        ): Boolean {
             for (i in 0 until minOf(length, buffer.size)) {
-                if (buffer[i] != 0.toByte()) return false
+                if (buffer[i] != 0.toByte()) {
+                    return false
+                }
             }
             return true
         }

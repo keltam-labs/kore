@@ -7,8 +7,12 @@ package com.keltam.kore.output
  */
 public sealed interface Output<out T, out E> {
     /** Operación completada con [data]. */
-    public data class Success<out T>(public val data: T) : Output<T, Nothing>
+    public data class Success<out T>(
+        public val data: T,
+    ) : Output<T, Nothing>
 
     /** Operación fallida con [error]. */
-    public data class Failure<out E>(public val error: E) : Output<Nothing, E>
+    public data class Failure<out E>(
+        public val error: E,
+    ) : Output<Nothing, E>
 }

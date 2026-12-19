@@ -27,7 +27,10 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
                 id("com.keltam.kore") version "$koreVersion"
             }
             android {
-                ${androidSdkConfig("com.ejemplo.android", app = true)}
+                ${androidSdkConfig(
+                "com.ejemplo.android",
+                app = true,
+            )}
             }
             kore {
                 packageName.set("com.ejemplo.distinto")
@@ -54,14 +57,23 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
             withKoreBuild = true,
         )
         fixture.resolve("gradle.properties").appendText("android.useAndroidX=true\n")
-        fixture.resolve("kore.json").writeText("""{"basePackage":"com.ejemplo.config","name":"Notas","mcp":{"port":40731}}""")
+        fixture
+            .resolve(
+                "kore.json",
+            ).writeText("""{"basePackage":"com.ejemplo.config","name":"Notas","mcp":{"port":40731}}""")
         val home = fixture.resolve("test-home").apply { mkdir() }
         val token = "ab".repeat(32)
         val tokenDir = home.resolve(".kore/mcp")
         val tokenFile = tokenDir.resolve("token")
         if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) {
-            Files.createDirectories(tokenDir.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-            Files.createFile(tokenFile.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+            Files.createDirectories(
+                tokenDir.toPath(),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")),
+            )
+            Files.createFile(
+                tokenFile.toPath(),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),
+            )
         } else {
             tokenDir.mkdirs()
         }
@@ -75,15 +87,21 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
 
         fixture.resolve("local.properties").appendText("kore.mcp=true\n")
         val enabled = runner(
-            fixture, ":consumer:mcpClasspaths", ":consumer:generateDebugSources",
-            ":consumer:generateKoreStart", homeProperty,
+            fixture,
+            ":consumer:mcpClasspaths",
+            ":consumer:generateDebugSources",
+            ":consumer:generateKoreStart",
+            homeProperty,
         ).build()
         for (kind in listOf("Compile", "Runtime")) {
             assertContains(enabled.output, "debug$kind=[kore-driver, kore-mcp]")
             assertContains(enabled.output, "release$kind=[]")
         }
         assertEquals(TaskOutcome.SUCCESS, enabled.task(":consumer:generateDebugKoreMcp")?.outcome)
-        assertContains(listOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE), enabled.task(":consumer:generateKoreStart")?.outcome)
+        assertContains(
+            listOf(TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE),
+            enabled.task(":consumer:generateKoreStart")?.outcome,
+        )
         val release = runner(fixture, "assembleRelease", homeProperty).buildAndFail()
         assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
         val generated = fixture.resolve("consumer/build/generated/kore")
@@ -101,10 +119,12 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         assertContains(debug, """40731, "$projectId", "$key",""")
         assertFalse(token in debug)
         assertFalse(token in enabled.output)
-        assertFalse(generated.resolve("start/kotlin").walkTopDown().filter(File::isFile).any {
-            val source = it.readText()
-            token in source || "startKoreBridge(" in source
-        })
+        assertFalse(
+            generated.resolve("start/kotlin").walkTopDown().filter(File::isFile).any {
+                val source = it.readText()
+                token in source || "startKoreBridge(" in source
+            },
+        )
         val overridden = runner(fixture, ":consumer:mcpClasspaths", "-Pkore.mcp=false", homeProperty).build()
         assertContains(overridden.output, "debugCompile=[]")
         assertContains(overridden.output, "releaseRuntime=[]")
@@ -142,15 +162,25 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         val home = fixture.resolve("test-home").apply { mkdir() }
         val homeProperty = "-Duser.home=${home.absolutePath}"
         for (name in listOf(
-            "packageDmg", "createDistributable", "proguardReleaseJars",
-            "jsBrowserProductionWebpack", "jsBrowserDistribution", "wasmJsBrowserDistribution", "distZip",
+            "packageDmg",
+            "createDistributable",
+            "proguardReleaseJars",
+            "jsBrowserProductionWebpack",
+            "jsBrowserDistribution",
+            "wasmJsBrowserDistribution",
+            "distZip",
         )) {
             val task = if (name == "distZip") "consumer:$name" else ":consumer:$name"
             val result = runner(fixture, task, "-Pkore.mcp=true", homeProperty, "--dry-run").buildAndFail()
             assertContains(result.output, "desactiva kore.mcp para empaquetar ($name)")
         }
         val build = runner(
-            fixture, ":consumer:build", "-Pkore.mcp=true", "-Pkore.ios=false", homeProperty, "--dry-run",
+            fixture,
+            ":consumer:build",
+            "-Pkore.mcp=true",
+            "-Pkore.ios=false",
+            homeProperty,
+            "--dry-run",
         ).build()
         assertContains(build.output, ":consumer:jsBrowserDistribution SKIPPED")
         val dev = runner(fixture, ":consumer:desarrollo", "-Pkore.mcp=true", homeProperty).build()
@@ -201,8 +231,13 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         }
         val home = fixture.resolve("test-home").apply { mkdir() }
         val result = runner(
-            fixture, ":consumer:build", ":consumer:assemble", ":consumer:releaseAll",
-            "-Pkore.mcp=true", "-Pkore.ios=false", "-Duser.home=${home.absolutePath}",
+            fixture,
+            ":consumer:build",
+            ":consumer:assemble",
+            ":consumer:releaseAll",
+            "-Pkore.mcp=true",
+            "-Pkore.ios=false",
+            "-Duser.home=${home.absolutePath}",
         ).build()
         for (name in listOf("jsBrowserDistribution", "packageDmg")) {
             assertEquals(TaskOutcome.SKIPPED, result.task(":consumer:$name")?.outcome)
@@ -226,7 +261,10 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
                 mavenCentral()
             }
             android {
-                ${androidSdkConfig("com.ejemplo.launcher", app = true)}
+                ${androidSdkConfig(
+                "com.ejemplo.launcher",
+                app = true,
+            )}
             }
             kore { androidHost("com.ejemplo.shared") }
             dependencies { implementation(project(":shared")) }

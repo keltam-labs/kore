@@ -8,11 +8,11 @@ import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import tutorial.recorder.Observer
 import tutorial.recorder.Timeline
 import tutorial.recorder.recordEffects
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -68,11 +68,23 @@ class TasksTest {
     private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
         val observer = Observer(
             viewModel = "TasksViewModel",
-            state = { mapOf("draft" to vm.uiState.draft, "ready" to vm.uiState.ready, "tasks" to vm.uiState.tasks.map(Task::json)) },
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "ready" to vm.uiState.ready,
+                    "tasks" to vm.uiState.tasks.map(Task::json),
+                )
+            },
             effects = recordEffects(vm),
-            effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                }
+            },
             actions = mapOf(
-                "Init" to "initialize", "Draft" to "draft", "Add" to "add",
+                "Init" to "initialize",
+                "Draft" to "draft",
+                "Add" to "add",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {

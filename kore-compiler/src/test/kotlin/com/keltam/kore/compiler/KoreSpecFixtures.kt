@@ -2,8 +2,12 @@ package com.keltam.kore.compiler
 
 import com.tschuchort.compiletesting.SourceFile
 
-internal fun featureSource(pkg: String, description: String = "") =
-    SourceFile.kotlin("Feature.kt", """
+internal fun featureSource(
+    pkg: String,
+    description: String = "",
+) = SourceFile.kotlin(
+    "Feature.kt",
+    """
         package $pkg
         import androidx.lifecycle.SavedStateHandle
         import com.keltam.kore.*
@@ -27,4 +31,5 @@ internal fun featureSource(pkg: String, description: String = "") =
             @Action(Intent.Edit::class)
             fun save() {}
         }
-    """.trimIndent())
+    """.trimIndent(),
+)

@@ -10,7 +10,9 @@ import com.keltam.kore.sync.SharedQueue
 
 /** Las altas y bajas se envían en orden. La pantalla puede consultar mientras se guarda una nota. */
 @Repository
-internal class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
+internal class NotesRepositoryImpl(
+    private val remote: NotesRemoteDS,
+) : NotesRepository {
     @Concurrent
     override suspend fun notes() = remote.notes().mapFailure { it.toNotesError() }
 

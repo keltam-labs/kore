@@ -47,6 +47,9 @@ class AndroidPcmMicrophoneTest {
         val denied = SecurityException()
 
         assertSame(invalid, assertFailsWith<NoMicrophoneException> { createAndroidAudioRecord { throw invalid } }.cause)
-        assertSame(denied, assertFailsWith<MicrophoneDeniedException> { createAndroidAudioRecord { throw denied } }.cause)
+        assertSame(
+            denied,
+            assertFailsWith<MicrophoneDeniedException> { createAndroidAudioRecord { throw denied } }.cause,
+        )
     }
 }

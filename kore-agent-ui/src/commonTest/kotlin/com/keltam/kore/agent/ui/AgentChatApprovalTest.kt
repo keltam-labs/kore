@@ -88,7 +88,12 @@ class AgentChatApprovalTest {
             val denied = uiState.items.filterIsInstance<AgentChatItem.Step>().last()
             assertEquals(KoreAgentToolStatus.Denied, denied.status)
             assertEquals("new_tool", denied.description)
-            val results = llm.requests.last().messages.last().content.filterIsInstance<LlmBlock.ToolResult>()
+            val results = llm.requests
+                .last()
+                .messages
+                .last()
+                .content
+                .filterIsInstance<LlmBlock.ToolResult>()
             assertEquals(3, results.size)
             assertTrue(results.last().isError)
             assertEquals("El usuario no permitió la herramienta", results.last().content)
@@ -106,7 +111,13 @@ class AgentChatApprovalTest {
             execUiIntent(Reject(pending.id))
             awaitCondition { !uiState.running }
             assertEquals(config.systemPrompt, llm.requests.single().system)
-            assertEquals(KoreAgentToolStatus.Denied, uiState.items.filterIsInstance<AgentChatItem.Step>().single().status)
+            assertEquals(
+                KoreAgentToolStatus.Denied,
+                uiState.items
+                    .filterIsInstance<AgentChatItem.Step>()
+                    .single()
+                    .status,
+            )
             assertEquals("El agente alcanzó el límite de pasos (1)", uiState.error)
         }
     }
@@ -122,7 +133,13 @@ class AgentChatApprovalTest {
             awaitIdle(this)
             assertFalse(uiState.running)
             assertNull(uiState.pendingApproval)
-            assertEquals(KoreAgentToolStatus.Cancelled, uiState.items.filterIsInstance<AgentChatItem.Step>().single().status)
+            assertEquals(
+                KoreAgentToolStatus.Cancelled,
+                uiState.items
+                    .filterIsInstance<AgentChatItem.Step>()
+                    .single()
+                    .status,
+            )
             sendText("Segundo")
             awaitCondition { uiState.pendingApproval?.id != first.id && uiState.pendingApproval != null }
             val second = assertNotNull(uiState.pendingApproval)
@@ -154,7 +171,14 @@ class AgentChatApprovalTest {
             execUiIntent(Approve(previous.id))
             awaitIdle(this)
             assertEquals(current, uiState.pendingApproval)
-            assertEquals(listOf(LlmBlock.Text("Segundo")), llm.requests.last().messages.single().content)
+            assertEquals(
+                listOf(LlmBlock.Text("Segundo")),
+                llm.requests
+                    .last()
+                    .messages
+                    .single()
+                    .content,
+            )
             execUiIntent(Reject(current.id))
             awaitCondition { !uiState.running }
             assertFalse(uiState.running)

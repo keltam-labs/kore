@@ -10,12 +10,6 @@ import com.keltam.kore.KoreIntentValidationException
 import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UncaughtIntentErrors
 import com.keltam.kore.sample.notes.NotesViewModel
-import java.io.File
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,10 +19,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.koin.compose.viewmodel.koinViewModel
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AppSpecTest {
-
     @AfterTest
     fun tearDown() = stopApp()
 
@@ -36,30 +35,64 @@ class AppSpecTest {
     fun givenNotesSpec_whenDispatchingSerializedIntents_thenValidatesSchemasAndUpdatesEntry() = runComposeUiTest {
         startApp()
         val spec = Json.parseToJsonElement(koreSpec).jsonObject
-        val notesModel = spec.getValue("modules").jsonArray
+        val notesModel = spec
+            .getValue("modules")
+            .jsonArray
             .flatMap { it.jsonObject.getValue("viewModels").jsonArray }
             .map { it.jsonObject }
             .single { it.getValue("name").jsonPrimitive.content == "com.keltam.kore.sample.notes.NotesViewModel" }
         assertEquals(true, notesModel.getValue("dispatchable").jsonPrimitive.boolean)
-        val stateFields = notesModel.getValue("uiState").jsonObject.getValue("fields").jsonArray
-            .map { it.jsonObject.getValue("name").jsonPrimitive.content }
+        val stateFields = notesModel
+            .getValue("uiState")
+            .jsonObject
+            .getValue("fields")
+            .jsonArray
+            .map {
+                it.jsonObject
+                    .getValue("name")
+                    .jsonPrimitive.content
+            }
         assertTrue("visibleNotes" !in stateFields)
         val intents = notesModel.getValue("intents").jsonArray.map { it.jsonObject }
-        fun intentNamed(name: String) = intents.single { it.getValue("name").jsonPrimitive.content.endsWith(".$name") }
+
+        fun intentNamed(name: String) = intents.single {
+            it
+                .getValue("name")
+                .jsonPrimitive.content
+                .endsWith(".$name")
+        }
+
         fun typeOf(intent: String): String = intentNamed(intent).getValue("type").jsonPrimitive.content
 
         val schema = Json.parseToJsonElement(File(System.getProperty("kore.spec.schema")).readText()).jsonObject
-        val schemaDefinition = schema.getValue("\$defs").jsonObject.getValue("inputSchema").jsonObject
+        val schemaDefinition = schema
+            .getValue("\$defs")
+            .jsonObject
+            .getValue("inputSchema")
+            .jsonObject
         intents.forEach { validateInputSchema(schemaDefinition, it.getValue("inputSchema").jsonObject) }
         val draftSchema = intentNamed("UpdateDraft").getValue("inputSchema").jsonObject
-        val text = draftSchema.getValue("properties").jsonObject.getValue("text").jsonObject
+        val text = draftSchema
+            .getValue("properties")
+            .jsonObject
+            .getValue("text")
+            .jsonObject
         assertEquals(JsonPrimitive("Texto de la nueva nota"), text["description"])
         assertEquals(JsonPrimitive(1), text["minLength"])
         assertEquals(JsonPrimitive(500), text["maxLength"])
         val detailSchema = intentNamed("ShowDetail").getValue("inputSchema").jsonObject
-        val noteRef = detailSchema.getValue("properties").jsonObject.getValue("note").jsonObject
-            .getValue("\$ref").jsonPrimitive.content
-        val note = detailSchema.getValue("\$defs").jsonObject.getValue(noteRef.removePrefix("#/\$defs/")).jsonObject
+        val noteRef = detailSchema
+            .getValue("properties")
+            .jsonObject
+            .getValue("note")
+            .jsonObject
+            .getValue("\$ref")
+            .jsonPrimitive.content
+        val note = detailSchema
+            .getValue("\$defs")
+            .jsonObject
+            .getValue(noteRef.removePrefix("#/\$defs/"))
+            .jsonObject
         val noteFields = note.getValue("properties").jsonObject
         assertEquals(JsonPrimitive("integer"), noteFields.getValue("id").jsonObject["type"])
         assertEquals(JsonPrimitive("string"), noteFields.getValue("text").jsonObject["type"])
@@ -105,7 +138,10 @@ class AppSpecTest {
     }
 
     /** Comprueba la forma de cada inputSchema contra su definición en el esquema del Kore spec. */
-    private fun validateInputSchema(definition: JsonObject, value: JsonObject) {
+    private fun validateInputSchema(
+        definition: JsonObject,
+        value: JsonObject,
+    ) {
         val properties = definition.getValue("properties").jsonObject
         definition.getValue("required").jsonArray.forEach { assertTrue(it.jsonPrimitive.content in value) }
         assertEquals(emptySet(), value.keys - properties.keys)

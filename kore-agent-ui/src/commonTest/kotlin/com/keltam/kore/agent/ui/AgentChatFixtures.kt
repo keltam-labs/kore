@@ -15,16 +15,16 @@ import com.keltam.kore.agent.ui.AgentChatUiIntent.Send
 import com.keltam.kore.agent.ui.AgentChatUiIntent.UpdateInput
 import com.keltam.kore.driver.KoreDriver
 import com.keltam.kore.navigation.KoreNavigation
+import com.keltam.kore.speech.SpeechRecognizer
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
-import com.keltam.kore.speech.SpeechRecognizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -45,8 +45,12 @@ internal fun withChat(
         factory { SavedStateHandle() }
         single { driver }
         single<LlmClient> { llm }
-        if (config != null) single { config }
-        if (speech != null) single<SpeechRecognizer> { speech }
+        if (config != null) {
+            single { config }
+        }
+        if (speech != null) {
+            single<SpeechRecognizer> { speech }
+        }
     }
     val app = koinApplication { modules(AgentChatKore().koinModule, bindings) }
     val previous = KoreDispatchers.provider
@@ -73,7 +77,9 @@ internal suspend fun AgentChatViewModel.sendText(text: String) {
     awaitIdle(this)
 }
 
-internal class ScriptedClient(vararg replies: LlmResponse) : LlmClient {
+internal class ScriptedClient(
+    vararg replies: LlmResponse,
+) : LlmClient {
     private val script = replies.toList()
     val requests = mutableListOf<LlmRequest>()
 

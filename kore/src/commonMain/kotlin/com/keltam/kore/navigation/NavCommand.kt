@@ -59,7 +59,10 @@ public data class NavOptions(
     public val popUpTo: PopUpTo? = null,
 ) {
     /** El destino hasta el que se retira la pila. [inclusive] incluye ese destino. */
-    public data class PopUpTo(public val route: KClass<*>, public val inclusive: Boolean)
+    public data class PopUpTo(
+        public val route: KClass<*>,
+        public val inclusive: Boolean,
+    )
 }
 
 /** Configura una orden [NavCommand.Navigate]. */
@@ -77,7 +80,10 @@ public class NavOptionsBuilder internal constructor() {
     }
 
     /** Retira la pila hasta [route], incluyéndola si [inclusive] es verdadero. */
-    public fun popUpTo(route: KClass<*>, inclusive: Boolean = false): Unit {
+    public fun popUpTo(
+        route: KClass<*>,
+        inclusive: Boolean = false,
+    ): Unit {
         options = options.copy(popUpTo = NavOptions.PopUpTo(route, inclusive))
     }
 

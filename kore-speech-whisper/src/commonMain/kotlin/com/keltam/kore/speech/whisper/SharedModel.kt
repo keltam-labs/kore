@@ -14,8 +14,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 
 internal sealed interface ModelPreparation {
-    data class Downloading(val progress: Float?) : ModelPreparation
-    data class Loading(val downloaded: Boolean) : ModelPreparation
+    data class Downloading(
+        val progress: Float?,
+    ) : ModelPreparation
+
+    data class Loading(
+        val downloaded: Boolean,
+    ) : ModelPreparation
 }
 
 /**
@@ -46,8 +51,11 @@ internal class SharedModel<T : Any>(
         }
         return coroutineScope {
             var reported: ModelPreparation? = null
+
             fun report(stage: ModelPreparation) {
-                if (stage == reported) return
+                if (stage == reported) {
+                    return
+                }
                 // StateFlow puede omitir un avance intermedio. La etapa de carga conserva si hubo descarga.
                 if (stage is ModelPreparation.Loading && stage.downloaded &&
                     reported != ModelPreparation.Downloading(1f)

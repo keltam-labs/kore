@@ -49,37 +49,62 @@ internal class LocalDeclarations(
 /** Descubre los símbolos locales y comprueba sus registros antes de resolver las opciones. */
 internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     val viewModelDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.KORE_MODEL).toList()
-    val screenDeclarations = resolver.getSymbolsWithAnnotation(ScreenResolver.ANNOTATION).toList().preferActualDeclarations()
-    val useCaseDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.USE_CASE).filterIsInstance<KSClassDeclaration>().toList()
-    val repositoryDeclarations = resolver.getSymbolsWithAnnotation(KoreNames.REPOSITORY).filterIsInstance<KSClassDeclaration>().toList()
-    val definitionDeclarations = (resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
-        resolver.getSymbolsWithAnnotation(KoreNames.FACTORY)).filterIsInstance<KSDeclaration>().toList()
+    val screenDeclarations = resolver
+        .getSymbolsWithAnnotation(
+            ScreenResolver.ANNOTATION,
+        ).toList()
+        .preferActualDeclarations()
+    val useCaseDeclarations = resolver
+        .getSymbolsWithAnnotation(
+            KoreNames.USE_CASE,
+        ).filterIsInstance<KSClassDeclaration>()
+        .toList()
+    val repositoryDeclarations = resolver
+        .getSymbolsWithAnnotation(
+            KoreNames.REPOSITORY,
+        ).filterIsInstance<KSClassDeclaration>()
+        .toList()
+    val definitionDeclarations = (
+        resolver.getSymbolsWithAnnotation(KoreNames.SINGLE) +
+            resolver.getSymbolsWithAnnotation(KoreNames.FACTORY)
+    ).filterIsInstance<KSDeclaration>().toList()
 
     val navigationBindings = NavigationBindings.resolve(resolver, logger)
     val localClasses = resolver.sourceClasses().toList()
-    val dataSources = localClasses.mapNotNull { declaration ->
-        DataSourceResolver.validateAnnotation(declaration, logger)
-        val annotations = DataSourceResolver.annotationsOf(declaration)
-        if (annotations.isEmpty()) null else declaration to annotations
-    }.toMap()
+    val dataSources = localClasses
+        .mapNotNull { declaration ->
+            DataSourceResolver.validateAnnotation(declaration, logger)
+            val annotations = DataSourceResolver.annotationsOf(declaration)
+            if (annotations.isEmpty()) null else declaration to annotations
+        }.toMap()
 
-    val annotated = (viewModelDeclarations +
-        resolver.getSymbolsWithAnnotation(KoreNames.HTTP_CLIENT_INSTANCE).toList() +
-        useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys +
-        navigationBindings.filter { it.guard != null }.map { it.implementation }).preferActualDeclarations()
+    val annotated = (
+        viewModelDeclarations +
+            resolver.getSymbolsWithAnnotation(KoreNames.HTTP_CLIENT_INSTANCE).toList() +
+            useCaseDeclarations + repositoryDeclarations + definitionDeclarations + dataSources.keys +
+            navigationBindings.filter { it.guard != null }.map { it.implementation }
+    ).preferActualDeclarations()
     val selected = annotated.toSet()
     annotated.filterIsInstance<KSDeclaration>().forEach { declaration ->
         declaration.reportRegistrationConflicts(declaration.registrationAnnotations(), logger)
     }
 
-    val actionFunctions = resolver.getSymbolsWithAnnotation(KoreNames.ACTION).filterIsInstance<KSFunctionDeclaration>().toList().preferActualDeclarations()
+    val actionFunctions = resolver
+        .getSymbolsWithAnnotation(
+            KoreNames.ACTION,
+        ).filterIsInstance<KSFunctionDeclaration>()
+        .toList()
+        .preferActualDeclarations()
     reportOrphanActions(actionFunctions)
 
     val useCases = useCaseDeclarations.filter { it in selected }.mapNotNull { UseCaseResolver.resolve(it, logger) }
     val queues = RepositoryQueueResolver(resolver, logger).also { it.validatePlacement() }
-    val repositories = repositoryDeclarations.distinct().filter { it in selected }
+    val repositories = repositoryDeclarations
+        .distinct()
+        .filter { it in selected }
         .mapNotNull { RepositoryResolver.resolve(it, queues, logger) }
-    val (remoteContracts, classSources) = dataSources.filterKeys { it in selected }.entries.partition { (declaration, _) ->
+    val (remoteContracts, classSources) = dataSources.filterKeys { it in selected }.entries.partition {
+        (declaration, _) ->
         declaration.classKind == ClassKind.INTERFACE && declaration.findAnnotation(KoreNames.REMOTE_DS) != null
     }
     val remoteResolver = RemoteDataSourceResolver(resolver, logger, DtoMapperResolver.resolve(resolver, logger))
@@ -94,7 +119,14 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     }
     val sourcesOfData = classSources.mapNotNull { (declaration, annotations) ->
         DataSourceResolver.resolve(declaration, annotations, logger)
-    } + remoteSources.map { ResolvedDefinition(it.spec.definition(), it.declaration, setOf(it.spec.contract.canonicalName)) }
+    } +
+        remoteSources.map {
+            ResolvedDefinition(
+                it.spec.definition(),
+                it.declaration,
+                setOf(it.spec.contract.canonicalName),
+            )
+        }
     val definitions = definitionDeclarations.distinct().filter { it in selected }.flatMap { declaration ->
         listOfNotNull(declaration.findAnnotation(KoreNames.SINGLE), declaration.findAnnotation(KoreNames.FACTORY))
             .mapNotNull { DefinitionResolver.resolve(declaration, it, resolver, logger) }
@@ -111,14 +143,21 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
             ViewModelResolver.resolve(declaration, resolver, logger)
         }
     }
-    viewModels.groupBy { it.spec.viewModel.packageName to it.spec.dispatchFileName }
-        .filterValues { it.size > 1 }.forEach { (_, models) ->
+    viewModels
+        .groupBy { it.spec.viewModel.packageName to it.spec.dispatchFileName }
+        .filterValues { it.size > 1 }
+        .forEach { (_, models) ->
             val names = models.map { it.spec.viewModel.canonicalName }.sorted().joinToString()
             val first = models.first()
-            logger.error("Los @KoreModel $names generan el mismo archivo ${first.spec.dispatchFileName}.kt", first.declaration)
+            logger.error(
+                "Los @KoreModel $names generan el mismo archivo ${first.spec.dispatchFileName}.kt",
+                first.declaration,
+            )
         }
     val httpClients = ClientInstanceResolver.resolve(
-        annotated, resolver, logger,
+        annotated,
+        resolver,
+        logger,
     )
     val registrations = (definitions + sourcesOfData + repositories + useCases).flatMap { definition ->
         definition.registeredTypes.map { RegistrationKey(it, definition.spec.name) to definition.declaration }

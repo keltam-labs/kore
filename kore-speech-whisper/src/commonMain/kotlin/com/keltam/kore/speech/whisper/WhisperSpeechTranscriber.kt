@@ -17,7 +17,9 @@ public class WhisperSpeechTranscriber internal constructor(
     ): Result<String> {
         val language = SpeechLocales.whisperLanguage(languageTag)
             ?: return Result.failure(IllegalArgumentException("Whisper no admite el idioma «$languageTag»"))
-        if (samples.isEmpty()) return Result.success("")
+        if (samples.isEmpty()) {
+            return Result.success("")
+        }
         return try {
             try {
                 engine.prepare(onPreparing)
@@ -30,7 +32,9 @@ public class WhisperSpeechTranscriber internal constructor(
                 while (start < samples.size) {
                     val end = start + minOf(samples.size - start, WhisperAudio.WINDOW_SAMPLES)
                     val chunk = samples.copyOfRange(start, end)
-                    if (chunk.any { it != 0f }) add(engine.transcribe(chunk, language, prompt))
+                    if (chunk.any { it != 0f }) {
+                        add(engine.transcribe(chunk, language, prompt))
+                    }
                     start = end
                 }
             }.filter(String::isNotBlank).joinToString(" ")

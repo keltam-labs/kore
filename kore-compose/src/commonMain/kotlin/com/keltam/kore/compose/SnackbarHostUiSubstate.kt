@@ -8,12 +8,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.keltam.kore.UiSubstate
-import kotlin.reflect.KClass
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.reflect.KClass
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** El receptor del contenido de un snackbar ([SnackbarHostUiSubstateScope.SnackbarUiSubstate]). */
 public interface UiSubstateSnackbarScope {
@@ -35,9 +35,13 @@ public fun StatefulScope<*>.SnackbarHostUiSubstate(
     defaultDuration: Duration = 3.seconds,
     content: @Composable SnackbarHostUiSubstateScope.() -> Unit,
 ) {
-    val queue = remember { Channel<QueuedSnackbar>(Channel.UNLIMITED) }
+    val queue = remember {
+        Channel<QueuedSnackbar>(Channel.UNLIMITED)
+    }
     var active by remember { mutableStateOf<ActiveSnackbar?>(null) }
-    val hostScope = remember(this, queue) { SnackbarHostUiSubstateScope(this, queue) }
+    val hostScope = remember(this, queue) {
+        SnackbarHostUiSubstateScope(this, queue)
+    }
     val latestDefaultDuration by rememberUpdatedState(defaultDuration)
     LaunchedEffect(queue) {
         for (snackbar in queue) {
@@ -45,7 +49,9 @@ public fun StatefulScope<*>.SnackbarHostUiSubstate(
             val current = ActiveSnackbar(dismissed, snackbar.content)
             active = current
             withTimeoutOrNull(snackbar.duration ?: latestDefaultDuration) { dismissed.await() }
-            if (active === current) active = null
+            if (active === current) {
+                active = null
+            }
         }
     }
     hostScope.content()
@@ -66,7 +72,6 @@ public class SnackbarHostUiSubstateScope internal constructor(
     private val statefulScope: StatefulScope<*>,
     private val queue: Channel<QueuedSnackbar>,
 ) {
-
     /**
      * Muestra como snackbar cada valor del substate [kClass]: al habilitarse, lo encola con [content] y lo
      * deshabilita. [duration] es su tiempo en pantalla; sin valor, el del host.

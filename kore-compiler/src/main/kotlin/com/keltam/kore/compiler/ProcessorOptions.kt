@@ -63,7 +63,10 @@ internal fun ProcessorRound.resolveProcessorOptions(
 
     val explicitApp = (entry as? EntryPointSpec.App)?.takeIf { it.subModules.isNotEmpty() }
     if (explicitApp != null) {
-        logger.warn("[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features", entryPoint.declaration)
+        logger.warn(
+            "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
+            entryPoint.declaration,
+        )
     } else if (entry is EntryPointSpec.Feature) {
         logger.warn("[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo", entryPoint.declaration)
     }
@@ -81,10 +84,16 @@ internal fun ProcessorRound.resolveProcessorOptions(
         resolver.getKSNameFromString(DestinationGenerator.registry.canonicalName),
     ) != null
     if (!navigationAvailable && screenDeclarations.isNotEmpty()) {
-        logger.warn("[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.", screenDeclarations.first())
+        logger.warn(
+            "[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.",
+            screenDeclarations.first(),
+        )
     }
     if (!navigationAvailable && navigationBindings.isNotEmpty()) {
-        logger.error("Falta kore-navigation para generar el registro de Shells, transiciones y guards", navigationBindings.first().implementation)
+        logger.error(
+            "Falta kore-navigation para generar el registro de Shells, transiciones y guards",
+            navigationBindings.first().implementation,
+        )
     }
     val driverAvailable = resolver.getClassDeclarationByName(
         resolver.getKSNameFromString(KoreNames.KORE_DRIVER.canonicalName),

@@ -41,10 +41,14 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
         val latestOnDismiss by rememberUpdatedState(onDismiss)
         var wasEnabled by remember { mutableStateOf(false) }
         LaunchedEffect(value == null) {
-            if (wasEnabled && value == null) latestOnDismiss()
+            if (wasEnabled && value == null) {
+                latestOnDismiss()
+            }
             wasEnabled = value != null
         }
-        value?.let { content(it) }
+        value?.let {
+            content(it)
+        }
     }
 }
 
@@ -101,8 +105,12 @@ public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
             ),
         ) {
             when {
-                isFullScreen -> Box(Modifier.fillMaxSize()) { dialogScope.content(value) }
-                maxWidth.isSpecified -> WideDialogBox(maxWidth) { dialogScope.content(value) }
+                isFullScreen -> Box(Modifier.fillMaxSize()) {
+                    dialogScope.content(value)
+                }
+                maxWidth.isSpecified -> WideDialogBox(maxWidth) {
+                    dialogScope.content(value)
+                }
                 else -> dialogScope.content(value)
             }
         }
@@ -124,12 +132,19 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
 
 /** El contenido de un diálogo más ancho que el de la plataforma: el ancho de la ventana menos un margen, hasta [maxWidth]. */
 @Composable
-private fun WideDialogBox(maxWidth: Dp, content: @Composable () -> Unit) {
+private fun WideDialogBox(
+    maxWidth: Dp,
+    content: @Composable () -> Unit,
+) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = WIDE_DIALOG_MARGIN),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = WIDE_DIALOG_MARGIN),
     ) {
-        Box(Modifier.widthIn(max = maxWidth)) { content() }
+        Box(Modifier.widthIn(max = maxWidth)) {
+            content()
+        }
     }
 }
 

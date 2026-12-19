@@ -66,7 +66,8 @@ class KorePlugin : Plugin<Project> {
                     "kspCommonMainMetadata",
                     sourceSets.getByName("commonTest").implementationConfigurationName,
                 ).also { project.addKoreDependency(it.processor, "kore-compiler") }
-                val metadataTasks = project.tasks.withType(KspAATask::class.java)
+                val metadataTasks = project.tasks
+                    .withType(KspAATask::class.java)
                     .matching { it.name == KSP_METADATA_TASK }
                 project.tasks.configureEach { task ->
                     if (task.name != KSP_METADATA_TASK &&
@@ -82,7 +83,9 @@ class KorePlugin : Plugin<Project> {
             evaluated.configureOptions(kore, compilation, androidStart)
         }
         project.gradle.projectsEvaluated {
-            if (plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) project.configureJvmBackedKsp()
+            if (plugins.hasPlugin(KOTLIN_MULTIPLATFORM)) {
+                project.configureJvmBackedKsp()
+            }
         }
         project.configureModuleCheck(kore, androidClasspaths)
         project.configureDesignCheck(kore) {
@@ -92,17 +95,22 @@ class KorePlugin : Plugin<Project> {
     }
 
     private fun Project.configureJvmBackedKsp() {
-        val targets = extensions.getByType(KotlinMultiplatformExtension::class.java).targets
+        val targets = extensions
+            .getByType(KotlinMultiplatformExtension::class.java)
+            .targets
             .filter { it.platformType != KotlinPlatformType.common }
         val hasAndroidKmp = pluginManager.hasPlugin("com.android.kotlin.multiplatform.library")
         val (android, others) = targets.partition {
             it.platformType == KotlinPlatformType.androidJvm || (hasAndroidKmp && it.isMultiplatformAndroidTarget())
         }
-        if (android.isEmpty() || others.isEmpty() || others.any { it.platformType != KotlinPlatformType.jvm }) return
+        if (android.isEmpty() || others.isEmpty() || others.any { it.platformType != KotlinPlatformType.jvm }) {
+            return
+        }
 
         // K2 necesita las declaraciones generadas en el fragmento de commonMain.
         val jvm = others.first().compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
         val classpath = jvm.compileDependencyFiles
+
         // Consultar las opciones desde la tarea de compilación introduciría una dependencia circular.
         @Suppress("DEPRECATION")
         val options = jvm.compilerOptions.options as KotlinJvmCompilerOptions
@@ -134,7 +142,9 @@ class KorePlugin : Plugin<Project> {
     ) {
         val plugins = pluginManager
         if (androidStart != null && kore.hostPackage != null) {
-            if (mcpEnabled()) guardMcpDistribution()
+            if (mcpEnabled()) {
+                guardMcpDistribution()
+            }
             androidStart.configure {
                 it.packageName.set(requireNotNull(applicationNamespace()))
                 it.delegatePackage.set(kore.hostPackage)
@@ -172,7 +182,9 @@ class KorePlugin : Plugin<Project> {
         } else {
             addKoreDependency(configurations.runtime, "kore")
         }
-        if (layer != KoreLayer.Navigation) addKoreDependency(configurations.runtime, "kore-output")
+        if (layer != KoreLayer.Navigation) {
+            addKoreDependency(configurations.runtime, "kore-output")
+        }
         addKoreDependency(configurations.runtime, "kore-sync")
         val structured = kore.hasStructuredLayer(path)
         if (kore.withCompose || (structured && (layer == KoreLayer.Ui || layer == KoreLayer.App))) {
@@ -181,11 +193,17 @@ class KorePlugin : Plugin<Project> {
         if (structured && (layer == KoreLayer.Ui || layer == KoreLayer.App)) {
             addKoreDependency(configurations.runtime, "kore-navigation")
         }
-        if (kore.withTesting) addKoreDependency(configurations.test, "kore-test")
-        if (kore.withNetworking) addKoreDependency(configurations.runtime, "kore-networking")
+        if (kore.withTesting) {
+            addKoreDependency(configurations.test, "kore-test")
+        }
+        if (kore.withNetworking) {
+            addKoreDependency(configurations.runtime, "kore-networking")
+        }
 
         val app = layer == KoreLayer.App || (layer == null && hasApplicationPlugin)
-        val packageName = kore.packageName.orNull?.trim()?.takeIf { it.isNotEmpty() }
+        val packageName = kore.packageName.orNull
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
             ?: androidNamespace()?.takeIf { it.isNotBlank() }
             ?: group.toString().trim().takeIf { it.isNotEmpty() }
         if (app && packageName == null) {
@@ -213,25 +231,40 @@ class KorePlugin : Plugin<Project> {
             val start = androidStart ?: registerKotlinStart()
             val appPackage = requireNotNull(packageName)
             start.configure { it.packageName.set(appPackage) }
-            if (mcp) guardMcpDistribution()
+            if (mcp) {
+                guardMcpDistribution()
+            }
             if (androidStart == null && mcp) {
                 val version = versions.getProperty("koreVersion")
                 val kmp = plugins.hasPlugin(KOTLIN_MULTIPLATFORM)
-                start.configure { it.mcp.set(true); it.mcpExpect.set(kmp) }
+                start.configure {
+                    it.mcp.set(true)
+                    it.mcpExpect.set(kmp)
+                }
                 if (kmp) {
                     configureKmpMcp(appPackage, version)
                 } else {
                     addMcpDependencies(configurations.runtime, version)
                     val bridge = registerMcpSource(
-                        "Jvm", providers.provider { appPackage }, version,
-                        hasJvm = providers.provider { true }, actual = false, enabled = true,
+                        "Jvm",
+                        providers.provider { appPackage },
+                        version,
+                        hasJvm = providers.provider { true },
+                        actual = false,
+                        enabled = true,
                     )
-                    extensions.getByType(KotlinJvmProjectExtension::class.java).sourceSets.getByName("main")
-                        .kotlin.srcDir(bridge.flatMap { it.outputDirectory })
+                    extensions
+                        .getByType(KotlinJvmProjectExtension::class.java)
+                        .sourceSets
+                        .getByName("main")
+                        .kotlin
+                        .srcDir(bridge.flatMap { it.outputDirectory })
                     tasks.named("prepareKotlinIdeaImport").configure { it.dependsOn(bridge) }
                 }
             }
-            if (androidStart != null) registerKoreSpecWithoutJvm()
+            if (androidStart != null) {
+                registerKoreSpecWithoutJvm()
+            }
             pluginManager.withPlugin(KOTLIN_JVM) {
                 registerJvmKoreSpec(appPackage)
             }
@@ -269,7 +302,10 @@ class KorePlugin : Plugin<Project> {
         return start
     }
 
-    private fun Project.addKoreDependency(configuration: String, artifact: String) {
+    private fun Project.addKoreDependency(
+        configuration: String,
+        artifact: String,
+    ) {
         dependencies.add(configuration, "com.keltam.kore:$artifact:${versions.getProperty("koreVersion")}")
     }
 
@@ -281,7 +317,11 @@ class KorePlugin : Plugin<Project> {
         else -> null
     }
 
-    private data class Configurations(val runtime: String, val processor: String, val test: String)
+    private data class Configurations(
+        val runtime: String,
+        val processor: String,
+        val test: String,
+    )
 
     private companion object {
         const val MINIMUM_GRADLE = "9.6.0"

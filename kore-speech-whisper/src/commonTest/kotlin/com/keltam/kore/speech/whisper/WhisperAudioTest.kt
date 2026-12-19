@@ -8,7 +8,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WhisperAudioTest {
-
     @Test
     fun givenPCMDe16BitsLittleEndian_whenSeConvierte_thenDaMuestrasNormalizadasEntre1Y1() {
         // Arrange: 0, 16384, -16384, 32767, -32768
@@ -27,7 +26,10 @@ class WhisperAudioTest {
         val pcm = byteArrayOf(0x00, 0x40, 0x00, 0x40, 0x00, 0x40)
 
         // Act
-        val result = WhisperAudio.toFloat(pcm, length = 4)
+        val result = WhisperAudio.toFloat(
+            pcm,
+            length = 4,
+        )
 
         // Assert
         assertContentEquals(floatArrayOf(0.5f, 0.5f), result)
@@ -36,7 +38,10 @@ class WhisperAudioTest {
     @Test
     fun givenUnByteSueltoAlFinal_whenSeConvierte_thenLoIgnora() {
         // Act
-        val result = WhisperAudio.toFloat(byteArrayOf(0x00, 0x40, 0x12), length = 3)
+        val result = WhisperAudio.toFloat(
+            byteArrayOf(0x00, 0x40, 0x12),
+            length = 3,
+        )
 
         // Assert
         assertContentEquals(floatArrayOf(0.5f), result)
@@ -90,7 +95,8 @@ class WhisperAudioTest {
         assertContentEquals(floatArrayOf(32_767f / 32_768f), WhisperAudio.toFloat(wav.copyOfRange(44, wav.size)))
     }
 
-    private fun ByteArray.shortAt(index: Int): Int = (this[index].toInt() and 0xFF) or ((this[index + 1].toInt() and 0xFF) shl 8)
+    private fun ByteArray.shortAt(index: Int): Int =
+        (this[index].toInt() and 0xFF) or ((this[index + 1].toInt() and 0xFF) shl 8)
 
     private fun ByteArray.intAt(index: Int): Int = shortAt(index) or (shortAt(index + 2) shl 16)
 
@@ -102,8 +108,16 @@ class WhisperAudioTest {
         val clipped = FloatArray(1_600) { if (it % 2 == 0) 0.9f else -0.9f }
 
         // Act / Assert
-        assertEquals(0.02f, WhisperAudio.level(noise), absoluteTolerance = 0.0001f)
-        assertEquals(0.2f, WhisperAudio.level(voice), absoluteTolerance = 0.0001f)
+        assertEquals(
+            0.02f,
+            WhisperAudio.level(noise),
+            absoluteTolerance = 0.0001f,
+        )
+        assertEquals(
+            0.2f,
+            WhisperAudio.level(voice),
+            absoluteTolerance = 0.0001f,
+        )
         assertEquals(1f, WhisperAudio.level(clipped))
         assertEquals(0f, WhisperAudio.level(FloatArray(0)))
     }
@@ -111,13 +125,28 @@ class WhisperAudioTest {
     @Test
     fun givenElRuidoDeUnPortatilYLuegoUnaFrase_whenElDictadoDecideQueBloquesTraenVoz_thenSoloCuentaLaFrase() {
         // Arrange: el detector con que lee el microfono el dictado
-        val detector = VoiceActivityDetector(minLevel = WhisperAudio.VOICE_LEVEL, ratio = 2f)
+        val detector = VoiceActivityDetector(
+            minLevel = WhisperAudio.VOICE_LEVEL,
+            ratio = 2f,
+        )
         val noise = FloatArray(1_600) { if (it % 2 == 0) 0.005f else -0.005f }
         val louderNoise = FloatArray(1_600) { if (it % 2 == 0) 0.012f else -0.012f }
         val voice = FloatArray(1_600) { if (it % 2 == 0) 0.05f else -0.05f }
 
         // Act: ruido con un pico suelto de 100 ms, y medio segundo de voz
-        val duringNoise = (1..30).map { block -> detector.isVoice(WhisperAudio.level(if (block == 15) louderNoise else noise)) }
+        val duringNoise = (1..30).map { block ->
+            detector.isVoice(
+                WhisperAudio.level(
+                    if (block ==
+                        15
+                    ) {
+                        louderNoise
+                    } else {
+                        noise
+                    },
+                ),
+            )
+        }
         val duringVoice = (1..5).map { detector.isVoice(WhisperAudio.level(voice)) }
 
         // Assert

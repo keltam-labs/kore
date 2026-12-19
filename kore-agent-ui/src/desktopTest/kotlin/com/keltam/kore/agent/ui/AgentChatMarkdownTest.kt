@@ -57,7 +57,10 @@ class AgentChatMarkdownTest {
     fun dibujaTituloConPesoYSinTamanoDeFuente() = runComposeUiTest {
         var body by mutableStateOf(AgentChatStyle().body)
         setContent {
-            val style = AgentChatStyle(title = TextStyle(fontWeight = FontWeight.Bold), body = body)
+            val style = AgentChatStyle(
+                title = TextStyle(fontWeight = FontWeight.Bold),
+                body = body,
+            )
             AgentChatDefaults.AssistantMessage(AgentChatItem.Assistant("# Título"), style)
         }
         onNodeWithText("Título").assertIsDisplayed()

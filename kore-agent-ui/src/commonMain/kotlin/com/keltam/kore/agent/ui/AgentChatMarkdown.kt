@@ -26,15 +26,29 @@ import androidx.compose.ui.unit.sp
 
 @Immutable
 private sealed interface MarkdownBlock {
-    data class Paragraph(val text: String) : MarkdownBlock
-    data class Heading(val level: Int, val text: String) : MarkdownBlock
-    data class ListItem(val marker: String, val text: String) : MarkdownBlock
-    data class Code(val text: String) : MarkdownBlock
+    data class Paragraph(
+        val text: String,
+    ) : MarkdownBlock
+
+    data class Heading(
+        val level: Int,
+        val text: String,
+    ) : MarkdownBlock
+
+    data class ListItem(
+        val marker: String,
+        val text: String,
+    ) : MarkdownBlock
+
+    data class Code(
+        val text: String,
+    ) : MarkdownBlock
 }
 
 private val headingPattern = Regex("""(#{1,6})\s+(.+)""")
 private val listPattern = Regex("""([-+*]|[0-9]+[.)])\s+(.+)""")
 private val fencePattern = Regex("""(`{3,}|~{3,})(.*)""")
+
 // Un delimitador ocupa toda su secuencia. Así una negrita abierta no se convierte en cursiva.
 private val inlinePattern = Regex(
     """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
@@ -45,8 +59,11 @@ private val inlinePattern = Regex(
 
 private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
     val paragraph = mutableListOf<String>()
+
     fun flush() {
-        if (paragraph.isEmpty()) return
+        if (paragraph.isEmpty()) {
+            return
+        }
         add(MarkdownBlock.Paragraph(paragraph.joinToString(" ")))
         paragraph.clear()
     }
@@ -73,7 +90,9 @@ private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
                     }
                     code += codeLine
                 }
-                if (!closed) code.add(0, original)
+                if (!closed) {
+                    code.add(0, original)
+                }
                 add(MarkdownBlock.Code(code.joinToString("\n")))
             }
             heading != null -> {
@@ -92,7 +111,10 @@ private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
     flush()
 }
 
-internal fun markdownInline(text: String, style: AgentChatStyle) = buildAnnotatedString {
+internal fun markdownInline(
+    text: String,
+    style: AgentChatStyle,
+) = buildAnnotatedString {
     val code = style.code.toSpanStyle().copy(background = style.container)
     val bold = SpanStyle(fontWeight = FontWeight.Bold)
     val italic = SpanStyle(fontStyle = FontStyle.Italic)
@@ -104,8 +126,10 @@ internal fun markdownInline(text: String, style: AgentChatStyle) = buildAnnotate
         val previous = text.getOrNull(start - 1)
         val startsInsideDelimiter = when (text[start]) {
             '*' -> previous == '*'
-            '_' -> previous != null && (previous == '_' || previous in 'a'..'z' ||
-                previous in 'A'..'Z' || previous in '0'..'9')
+            '_' -> previous != null && (
+                previous == '_' || previous in 'a'..'z' ||
+                    previous in 'A'..'Z' || previous in '0'..'9'
+            )
             else -> false
         }
         if (startsInsideDelimiter) {
@@ -127,7 +151,10 @@ internal fun markdownInline(text: String, style: AgentChatStyle) = buildAnnotate
 }
 
 @Composable
-internal fun AgentChatMarkdown(source: String, style: AgentChatStyle) {
+internal fun AgentChatMarkdown(
+    source: String,
+    style: AgentChatStyle,
+) {
     val blocks = remember(source) { markdownBlocks(source) }
     Column(verticalArrangement = Arrangement.spacedBy(style.gap)) {
         for (block in blocks) MarkdownBlockContent(block, style)
@@ -135,31 +162,50 @@ internal fun AgentChatMarkdown(source: String, style: AgentChatStyle) {
 }
 
 @Composable
-private fun MarkdownBlockContent(block: MarkdownBlock, style: AgentChatStyle) {
+private fun MarkdownBlockContent(
+    block: MarkdownBlock,
+    style: AgentChatStyle,
+) {
     val body = style.body.copy(color = style.text)
     when (block) {
-        is MarkdownBlock.Paragraph -> BasicText(rememberInline(block.text, style), style = body)
+        is MarkdownBlock.Paragraph -> BasicText(
+            rememberInline(block.text, style),
+            style = body,
+        )
         is MarkdownBlock.Heading -> BasicText(
             rememberInline(block.text, style),
             Modifier.semantics { heading() },
-            style.title.copy(color = style.text, letterSpacing = 0.sp).let {
-                val size = if (it.fontSize.isSpecified) it.fontSize else body.fontSize
-                if (size.isSpecified) it.copy(fontSize = size * (1f + (6 - block.level) * 0.06f)) else it
-            },
+            style.title
+                .copy(
+                    color = style.text,
+                    letterSpacing = 0.sp,
+                ).let {
+                    val size = if (it.fontSize.isSpecified) it.fontSize else body.fontSize
+                    if (size.isSpecified) it.copy(fontSize = size * (1f + (6 - block.level) * 0.06f)) else it
+                },
         )
         is MarkdownBlock.ListItem -> Row(horizontalArrangement = Arrangement.spacedBy(style.gap)) {
-            BasicText(block.marker, style = body)
+            BasicText(
+                block.marker,
+                style = body,
+            )
             BasicText(rememberInline(block.text, style), Modifier.weight(1f), body)
         }
         is MarkdownBlock.Code -> BasicText(
             block.text,
-            Modifier.fillMaxWidth().clip(style.controlShape).background(style.container)
-                .horizontalScroll(rememberScrollState()).padding(style.gap),
+            Modifier
+                .fillMaxWidth()
+                .clip(style.controlShape)
+                .background(style.container)
+                .horizontalScroll(rememberScrollState())
+                .padding(style.gap),
             style.code.copy(color = style.text),
         )
     }
 }
 
 @Composable
-private fun rememberInline(text: String, style: AgentChatStyle) =
-    remember(text, style.code, style.container) { markdownInline(text, style) }
+private fun rememberInline(
+    text: String,
+    style: AgentChatStyle,
+) = remember(text, style.code, style.container) { markdownInline(text, style) }

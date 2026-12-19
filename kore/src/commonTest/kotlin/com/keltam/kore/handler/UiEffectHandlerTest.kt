@@ -18,10 +18,12 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UiEffectHandlerTest {
-
     private sealed interface Effect : UiEffect {
         data object Close : Effect
-        data class Open(val id: Int) : Effect
+
+        data class Open(
+            val id: Int,
+        ) : Effect
     }
 
     @AfterTest fun tearDown() {

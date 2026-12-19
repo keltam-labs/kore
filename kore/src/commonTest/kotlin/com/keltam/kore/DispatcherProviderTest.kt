@@ -33,7 +33,6 @@ import kotlin.time.Duration.Companion.seconds
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DispatcherProviderTest {
-
     private val previous = KoreDispatchers.provider
     private var viewModel: ProbeViewModel? = null
 
@@ -59,7 +58,10 @@ class DispatcherProviderTest {
         installProvider()
         val viewModel = newViewModel()
 
-        viewModel.enableUiSubstate(Toast, duration = 1.seconds)
+        viewModel.enableUiSubstate(
+            Toast,
+            duration = 1.seconds,
+        )
         runCurrent()
         assertTrue(viewModel.isUiSubstateEnabled<Toast>())
 
@@ -105,7 +107,9 @@ class DispatcherProviderTest {
 
     private fun newViewModel(): ProbeViewModel = ProbeViewModel().also { viewModel = it }
 
-    private data class ProbeState(val value: Int = 0) : UiState
+    private data class ProbeState(
+        val value: Int = 0,
+    ) : UiState
 
     private data object ProbeIntent : UiIntent
 
@@ -113,5 +117,6 @@ class DispatcherProviderTest {
 
     private data object Toast : UiSubstate
 
-    private class ProbeViewModel : KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), { ProbeState() })
+    private class ProbeViewModel :
+        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), { ProbeState() })
 }

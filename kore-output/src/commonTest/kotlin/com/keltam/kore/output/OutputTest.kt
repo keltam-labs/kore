@@ -10,7 +10,10 @@ import kotlin.test.fail
 
 class OutputTest {
     private sealed interface NotesError {
-        data class Missing(val id: Int) : NotesError
+        data class Missing(
+            val id: Int,
+        ) : NotesError
+
         data object Offline : NotesError
     }
 
@@ -39,12 +42,18 @@ class OutputTest {
 
     @Test
     fun givenBothVariants_whenChainingActions_thenOnlyMatchingActionRuns() {
-        assertSame(success, success
-            .onSuccess { assertEquals("nota", it) }
-            .onFailure { fail("Se ejecutó la acción de fallo") })
-        assertSame(failure, failure
-            .onSuccess { fail("Se ejecutó la acción de éxito") }
-            .onFailure { assertEquals(NotesError.Missing(7), it) })
+        assertSame(
+            success,
+            success
+                .onSuccess { assertEquals("nota", it) }
+                .onFailure { fail("Se ejecutó la acción de fallo") },
+        )
+        assertSame(
+            failure,
+            failure
+                .onSuccess { fail("Se ejecutó la acción de éxito") }
+                .onFailure { assertEquals(NotesError.Missing(7), it) },
+        )
         assertSame(failure, failure.onFailure { })
     }
 
@@ -91,10 +100,19 @@ class OutputTest {
 
     @Test
     fun givenBothVariants_whenFolding_thenOnlyMatchingBranchRuns() {
-        assertEquals(4, success.fold(onSuccess = { it.length }, onFailure = { fail("Se plegó como fallo") }))
+        assertEquals(
+            4,
+            success.fold(
+                onSuccess = { it.length },
+                onFailure = { fail("Se plegó como fallo") },
+            ),
+        )
         assertEquals(
             NotesError.Missing(7),
-            failure.fold(onSuccess = { fail("Se plegó como éxito") }, onFailure = { it }),
+            failure.fold(
+                onSuccess = { fail("Se plegó como éxito") },
+                onFailure = { it },
+            ),
         )
     }
 

@@ -5,4 +5,8 @@ import com.keltam.kore.navigation.KoreShellKey
 import com.keltam.kore.navigation.SlideHorizontal
 
 object NotesShell : KoreShellKey
-object NotesGraph : KoreGraph(shell = NotesShell, transition = SlideHorizontal)
+
+object NotesGraph : KoreGraph(
+    shell = NotesShell,
+    transition = SlideHorizontal,
+)

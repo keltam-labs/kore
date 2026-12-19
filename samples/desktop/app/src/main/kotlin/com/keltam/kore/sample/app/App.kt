@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,24 +19,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
-import com.keltam.kore.navigation.NavigateWithKore
-import com.keltam.kore.navigation.Navigator
-import com.keltam.kore.sample.notes.AboutRoute
-import org.koin.compose.viewmodel.koinViewModel
-import androidx.navigation.compose.rememberNavController
 import com.keltam.kore.compose.DialogUiSubstate
 import com.keltam.kore.compose.GlobalUiSubstate
 import com.keltam.kore.navigation.KoreNavHost
 import com.keltam.kore.navigation.KoreShell
-import com.keltam.kore.sample.notes.NotesShell
+import com.keltam.kore.navigation.NavigateWithKore
+import com.keltam.kore.navigation.Navigator
+import com.keltam.kore.sample.notes.AboutRoute
 import com.keltam.kore.sample.notes.ErrorNotice
 import com.keltam.kore.sample.notes.NotesRoute
+import com.keltam.kore.sample.notes.NotesShell
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * La raíz de la UI: el tema, los substates globales (el diálogo de [ErrorNotice], que cualquier pantalla puede
@@ -50,11 +50,25 @@ internal fun App(
     GlobalUiSubstate(
         substates = {
             DialogUiSubstate<ErrorNotice> { notice ->
-                Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("No se pudo", style = MaterialTheme.typography.headlineSmall)
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    tonalElevation = 6.dp,
+                ) {
+                    Column(
+                        Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            "No se pudo",
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
                         Text(notice.message)
-                        TextButton(onClick = ::dismiss, modifier = Modifier.align(Alignment.End)) { Text("Entendido") }
+                        TextButton(
+                            onClick = ::dismiss,
+                            modifier = Modifier.align(Alignment.End),
+                        ) {
+                            Text("Entendido")
+                        }
                     }
                 }
             }
@@ -62,7 +76,10 @@ internal fun App(
     ) {
         Surface {
             Box(Modifier.fillMaxSize()) {
-                KoreNavHost(start = NotesRoute, navController = navController)
+                KoreNavHost(
+                    start = NotesRoute,
+                    navController = navController,
+                )
                 chat()
             }
         }
@@ -77,13 +94,24 @@ internal fun NotesSidebar(
 ) {
     viewModel.NavigateWithKore()
     Row {
-        Surface(Modifier.width(128.dp).fillMaxHeight(), tonalElevation = 3.dp) {
+        Surface(
+            Modifier
+                .width(128.dp)
+                .fillMaxHeight(),
+            tonalElevation = 3.dp,
+        ) {
             Column(Modifier.padding(12.dp)) {
-                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenNotes) }) { Text("Inicio") }
-                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenAbout) }) { Text("Acerca de") }
+                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenNotes) }) {
+                    Text("Inicio")
+                }
+                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenAbout) }) {
+                    Text("Acerca de")
+                }
             }
         }
-        Box(Modifier.weight(1f)) { content() }
+        Box(Modifier.weight(1f)) {
+            content()
+        }
     }
 }
 
@@ -91,20 +119,29 @@ internal data object NotesMenuState : UiState
 
 internal sealed interface NotesMenuIntent : UiIntent {
     data object OpenNotes : NotesMenuIntent
+
     data object OpenAbout : NotesMenuIntent
 }
 
 @KoreModel
-internal class NotesMenuViewModel(handle: SavedStateHandle) : KoreViewModel<NotesMenuState, NotesMenuIntent, UiEffect>(
+internal class NotesMenuViewModel(
+    handle: SavedStateHandle,
+) : KoreViewModel<NotesMenuState, NotesMenuIntent, UiEffect>(
     savedStateHandle = handle,
     defaultUiState = { NotesMenuState },
 ) {
-    @Action(NotesMenuIntent.OpenNotes::class, navigatesTo = [NotesRoute::class])
+    @Action(
+        NotesMenuIntent.OpenNotes::class,
+        navigatesTo = [NotesRoute::class],
+    )
     fun openNotes(nav: Navigator) {
         nav.navigate(NotesRoute) { restoreStack() }
     }
 
-    @Action(NotesMenuIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
+    @Action(
+        NotesMenuIntent.OpenAbout::class,
+        navigatesTo = [AboutRoute::class],
+    )
     fun openAbout(nav: Navigator) {
         nav.navigate(AboutRoute) { restoreStack() }
     }

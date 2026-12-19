@@ -42,6 +42,13 @@ tasks.test {
         val recording = layout.buildDirectory.file("recordings/10-capas.json")
         outputs.file(recording)
         workingDir(projectDir)
-        systemProperty("tutorial.recording", recording.get().asFile.relativeTo(projectDir).invariantSeparatorsPath)
+        systemProperty(
+            "tutorial.recording",
+            recording
+                .get()
+                .asFile
+                .relativeTo(projectDir)
+                .invariantSeparatorsPath,
+        )
     }
 }

@@ -12,19 +12,31 @@ import kotlin.test.assertEquals
 
 internal val phrase = WakeWord("Oye", "Luma")
 
-internal fun commandPcm(amplitude: Short, silence: Short = 1): ShortArray =
-    ShortArray(9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
+internal fun commandPcm(
+    amplitude: Short,
+    silence: Short = 1,
+): ShortArray = ShortArray(9 * 1_600) { if (it < 4 * 1_600) amplitude else silence }
 
 internal fun activationAudioWithPreRoll(): SpeechAudio {
     val samples = ShortArray(10 * 1_600) { if (it in 1_600 until 5 * 1_600) 8_000 else 1 }
     return SpeechAudio(samples, 16_000)
 }
 
-internal fun TestScope.startListening(engine: TestEngine, microphone: TestMicrophone) =
-    async { recognizer(engine, microphone).listen(phrase, "es").toList() }.also { microphone.feed(1) }
+internal fun TestScope.startListening(
+    engine: TestEngine,
+    microphone: TestMicrophone,
+) = async { recognizer(engine, microphone).listen(phrase, "es").toList() }.also { microphone.feed(1) }
 
-internal fun TestScope.recognizer(engine: TestEngine, microphone: TestMicrophone): WhisperWakeWordRecognizer =
-    WhisperWakeWordRecognizer(engine, microphone, { true }, StandardTestDispatcher(testScheduler), testScheduler.timeSource)
+internal fun TestScope.recognizer(
+    engine: TestEngine,
+    microphone: TestMicrophone,
+): WhisperWakeWordRecognizer = WhisperWakeWordRecognizer(
+    engine,
+    microphone,
+    { true },
+    StandardTestDispatcher(testScheduler),
+    testScheduler.timeSource,
+)
 
 internal class TestEngine(
     private val result: suspend (FloatArray) -> String,
@@ -42,14 +54,20 @@ internal class TestEngine(
 
     override suspend fun cancelPreparation() = Unit
 
-    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
+    override suspend fun transcribe(
+        samples: FloatArray,
+        language: String,
+        prompt: String,
+    ): String {
         assertEquals("es", language)
         transcriptions++
         return if (echoPrompt) prompt else result(samples)
     }
 }
 
-internal class TestMicrophone(private val blockBytes: Int = PcmMicrophone.CHUNK_BYTES) : PcmMicrophone {
+internal class TestMicrophone(
+    private val blockBytes: Int = PcmMicrophone.CHUNK_BYTES,
+) : PcmMicrophone {
     override val lock = Mutex()
     val blocks = Channel<Int>(Channel.UNLIMITED)
     var opened = false

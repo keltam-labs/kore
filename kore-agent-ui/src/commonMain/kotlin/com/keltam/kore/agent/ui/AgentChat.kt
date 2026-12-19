@@ -40,8 +40,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -84,16 +84,34 @@ public fun AgentChat(
     when (mode) {
         AgentChatMode.Embedded -> AgentChatScaffold(state, onIntent, modifier, style, strings)
         AgentChatMode.Panel -> Box(
-            modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             contentAlignment = Alignment.CenterEnd,
         ) {
-            AgentChatScaffold(state, onIntent, Modifier.widthIn(max = 520.dp).fillMaxSize(), style, strings)
+            AgentChatScaffold(
+                state,
+                onIntent,
+                Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxSize(),
+                style,
+                strings,
+            )
         }
-        AgentChatMode.Bubble -> ChatBubble(state, onIntent, modifier, style, strings, onHidden = model::onChatHidden)
+        AgentChatMode.Bubble -> ChatBubble(
+            state,
+            onIntent,
+            modifier,
+            style,
+            strings,
+            onHidden = model::onChatHidden,
+        )
     }
 }
 
 private enum class BubbleView { Launcher, Tab, Conversation, Panel }
+
 private enum class DockEdge { Start, End }
 
 @Composable
@@ -111,11 +129,15 @@ internal fun ChatBubble(
     var verticalFraction by rememberSaveable { mutableStateOf(0.8f) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val dockedRight = (edge == DockEdge.End) != rtl
-    val focus = remember { FocusRequester() }
+    val focus = remember {
+        FocusRequester()
+    }
     var restoreFocus by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
-        modifier.fillMaxSize().windowInsetsPadding(insets),
+        modifier
+            .fillMaxSize()
+            .windowInsetsPadding(insets),
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {
         if (view == BubbleView.Launcher || view == BubbleView.Tab) {
@@ -153,7 +175,9 @@ internal fun ChatBubble(
                     .size(width, height)
                     .focusRequester(focus)
                     .onPreviewKeyEvent { event ->
-                        if (!event.isAltPressed || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (!event.isAltPressed || event.type != KeyEventType.KeyDown) {
+                            return@onPreviewKeyEvent false
+                        }
                         when (event.key) {
                             Key.DirectionLeft -> dock(right = false)
                             Key.DirectionRight -> dock(right = true)
@@ -165,10 +189,22 @@ internal fun ChatBubble(
                     }
                     .semantics {
                         customActions = listOf(
-                            CustomAccessibilityAction(strings.dockLeft) { dock(right = false); true },
-                            CustomAccessibilityAction(strings.dockRight) { dock(right = true); true },
-                            CustomAccessibilityAction(strings.moveUp) { moveVertically(-0.1f); true },
-                            CustomAccessibilityAction(strings.moveDown) { moveVertically(0.1f); true },
+                            CustomAccessibilityAction(strings.dockLeft) {
+                                dock(right = false)
+                                true
+                            },
+                            CustomAccessibilityAction(strings.dockRight) {
+                                dock(right = true)
+                                true
+                            },
+                            CustomAccessibilityAction(strings.moveUp) {
+                                moveVertically(-0.1f)
+                                true
+                            },
+                            CustomAccessibilityAction(strings.moveDown) {
+                                moveVertically(0.1f)
+                                true
+                            },
                         )
                     }
                     .pointerInput(travelX, travelY, rtl, isTab) {
@@ -179,8 +215,12 @@ internal fun ChatBubble(
                             },
                             onDragEnd = {
                                 dragPosition?.let {
-                                    if (travelX > 0f) dock(it.x >= travelX / 2f)
-                                    if (travelY > 0f) verticalFraction = it.y / travelY
+                                    if (travelX > 0f) {
+                                        dock(it.x >= travelX / 2f)
+                                    }
+                                    if (travelY > 0f) {
+                                        verticalFraction = it.y / travelY
+                                    }
                                 }
                                 dragPosition = null
                             },
@@ -205,11 +245,18 @@ internal fun ChatBubble(
             val headerStyle = if (compact) style.copy(controlSize = minOf(style.controlSize, 28.dp)) else style
             val alignment = if (edge == DockEdge.End) Alignment.CenterEnd else Alignment.CenterStart
             val dimensions = if (expanded) {
-                Modifier.widthIn(max = 520.dp).fillMaxSize()
+                Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxSize()
             } else {
-                Modifier.widthIn(max = 360.dp).heightIn(max = 480.dp).fillMaxSize()
+                Modifier
+                    .widthIn(max = 360.dp)
+                    .heightIn(max = 480.dp)
+                    .fillMaxSize()
             }
-            val headerFocus = remember { FocusRequester() }
+            val headerFocus = remember {
+                FocusRequester()
+            }
             val header: @Composable () -> Unit = {
                 LaunchedEffect(Unit) {
                     if (restoreFocus) {
@@ -222,7 +269,12 @@ internal fun ChatBubble(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(style.gap),
                     ) {
-                        ChatButton("−", headerStyle, Modifier.focusRequester(headerFocus), description = strings.minimize) {
+                        ChatButton(
+                            "−",
+                            headerStyle,
+                            Modifier.focusRequester(headerFocus),
+                            description = strings.minimize,
+                        ) {
                             onHidden()
                             view = BubbleView.Tab
                             restoreFocus = true
@@ -234,23 +286,38 @@ internal fun ChatBubble(
                         ) {
                             view = if (expanded) BubbleView.Conversation else BubbleView.Panel
                         }
-                        ChatButton("×", headerStyle, description = strings.close) {
+                        ChatButton(
+                            "×",
+                            headerStyle,
+                            description = strings.close,
+                        ) {
                             onHidden()
                             view = BubbleView.Launcher
                             restoreFocus = true
                         }
                     }
-                    if (showTitle) AgentChatDefaults.Header(style, strings)
+                    if (showTitle) {
+                        AgentChatDefaults.Header(style, strings)
+                    }
                 }
             }
-            val chatModifier = Modifier.align(alignment).then(dimensions)
+            val chatModifier = Modifier
+                .align(alignment)
+                .then(dimensions)
             if (compact) {
                 Column(chatModifier.clip(style.shape).background(style.surface)) {
                     header()
                     AgentChatScaffold(state, onIntent, Modifier.fillMaxSize(), style, strings)
                 }
             } else {
-                AgentChatScaffold(state, onIntent, chatModifier, style, strings, header = header)
+                AgentChatScaffold(
+                    state,
+                    onIntent,
+                    chatModifier,
+                    style,
+                    strings,
+                    header = header,
+                )
             }
         }
     }

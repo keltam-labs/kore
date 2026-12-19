@@ -14,7 +14,9 @@ import kotlinx.coroutines.withContext
  * Permiso de grabación de Android. Crea una instancia por Activity en su hilo principal,
  * durante `onCreate` y antes de que empiece el ciclo `STARTED`.
  */
-public class AndroidMicrophonePermission(private val activity: ComponentActivity) : SpeechMicrophonePermission {
+public class AndroidMicrophonePermission(
+    private val activity: ComponentActivity,
+) : SpeechMicrophonePermission {
     private var pending: CompletableDeferred<Boolean>? = null
     private val launcher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pending?.complete(granted)
@@ -24,7 +26,9 @@ public class AndroidMicrophonePermission(private val activity: ComponentActivity
     override suspend fun isGranted(): Boolean = hasMicrophonePermission(activity)
 
     override suspend fun request(): Boolean = withContext(Dispatchers.Main.immediate) {
-        if (isGranted()) return@withContext true
+        if (isGranted()) {
+            return@withContext true
+        }
         pending?.let { return@withContext it.await() }
         val result = CompletableDeferred<Boolean>()
         pending = result

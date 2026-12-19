@@ -18,17 +18,26 @@ internal interface NotesRemoteDS {
     suspend fun notes(): NetworkOutput<List<Note>>
 
     @Post("notes")
-    suspend fun add(@Body note: NewNoteDto): NetworkOutput<Note>
+    suspend fun add(
+        @Body note: NewNoteDto,
+    ): NetworkOutput<Note>
 
     @Delete("notes/{id}")
-    suspend fun delete(@Path id: Int): NetworkOutput<Unit>
+    suspend fun delete(
+        @Path id: Int,
+    ): NetworkOutput<Unit>
 }
 
 @Serializable
-internal data class NoteDto(val id: Int, val text: String)
+internal data class NoteDto(
+    val id: Int,
+    val text: String,
+)
 
 @Serializable
-internal data class NewNoteDto(val text: String)
+internal data class NewNoteDto(
+    val text: String,
+)
 
 @DtoMapper
 internal fun NoteDto.toNote(): Note = Note(id, text)

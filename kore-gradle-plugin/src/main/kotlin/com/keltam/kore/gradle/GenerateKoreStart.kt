@@ -37,15 +37,18 @@ abstract class GenerateKoreStart : DefaultTask() {
         val segments = packageName.get().split('.')
         val kotlinPackage = kotlinPackage(packageName.get())
         val delegate = delegatePackage.orNull
-        val koin = if (delegate == null) """
+        val koin = if (delegate == null) {
+            """
             startKoin {
                 config()
                 modules(koreModules)
             }
-        """.trimIndent() else "${kotlinPackage(delegate, "androidHost")}.startKore(config)"
+            """.trimIndent()
+        } else {
+            "${kotlinPackage(delegate, "androidHost")}.startKore(config)"
+        }
         val start = if (!mcp.get()) koin else "$koin.also { startKoreBridge(it.koin) }"
         val expect = if (mcpExpect.get()) "internal expect fun startKoreBridge(koin: org.koin.core.Koin)" else ""
-
 
         // Quita el archivo del paquete anterior si cambió la configuración.
         val output = outputDirectory.get().asFile

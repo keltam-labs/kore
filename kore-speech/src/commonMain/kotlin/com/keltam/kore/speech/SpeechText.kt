@@ -21,12 +21,22 @@ internal fun joinSpeechParts(parts: List<String>): String =
  * mitad. Si [replaysOverlap] está activo, se quitan las coincidencias de al menos [MIN_OVERLAP_WORDS] palabras
  * o de todo [next]. En los demás motores se conservan las repeticiones.
  */
-internal fun continueSpeech(carried: String, next: String, replaysOverlap: Boolean = false): String {
+internal fun continueSpeech(
+    carried: String,
+    next: String,
+    replaysOverlap: Boolean = false,
+): String {
     val before = carried.trim()
     val after = next.trim()
-    if (before.isEmpty()) return after
-    if (after.isEmpty()) return before
-    if (!replaysOverlap) return "$before $after"
+    if (before.isEmpty()) {
+        return after
+    }
+    if (after.isEmpty()) {
+        return before
+    }
+    if (!replaysOverlap) {
+        return "$before $after"
+    }
     val beforeWords = before.split(SpeechWhitespace)
     val afterWords = after.split(SpeechWhitespace)
     val beforeKeys = beforeWords.map { it.comparisonKey() }
@@ -34,7 +44,9 @@ internal fun continueSpeech(carried: String, next: String, replaysOverlap: Boole
     val overlap = (minOf(beforeKeys.size, afterKeys.size) downTo 1).firstOrNull { size ->
         (size >= MIN_OVERLAP_WORDS || size == afterKeys.size) && beforeKeys.takeLast(size) == afterKeys.take(size)
     } ?: 0
-    if (overlap == afterWords.size) return before
+    if (overlap == afterWords.size) {
+        return before
+    }
     // lo repetido queda como lo escribió la sesión nueva: su puntuación es la que sigue con el resto
     return joinSpeechParts(listOf(beforeWords.dropLast(overlap).joinToString(separator = " "), after))
 }

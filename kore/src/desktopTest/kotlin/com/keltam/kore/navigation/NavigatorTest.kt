@@ -81,7 +81,10 @@ class NavigatorTest {
         val vm = Model()
         val nav = vm.navigatorForAction("Model", "volver", emptySet(), setOf(String::class))
         val received = mutableListOf<NavCommand>()
-        val collector = launch(StandardTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+        val collector = launch(
+            StandardTestDispatcher(testScheduler),
+            start = CoroutineStart.UNDISPATCHED,
+        ) {
             vm.navigationCommands.collect { received += it }
         }
 
@@ -139,8 +142,12 @@ class NavigatorTest {
     }
 
     private object Route
+
     private object OtherRoute
+
     private object Intent : UiIntent
+
     private object State : UiState
+
     private class Model : KoreViewModel<State, Intent, UiEffect>(SavedStateHandle(), { State })
 }

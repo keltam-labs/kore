@@ -21,8 +21,10 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UiSubstateHandlerTest {
+    private data class Dialog(
+        val message: String,
+    ) : UiSubstate
 
-    private data class Dialog(val message: String) : UiSubstate
     private data object Panel : UiSubstate
 
     @Test
@@ -53,7 +55,10 @@ class UiSubstateHandlerTest {
     @Test
     fun givenTimedSubstate_whenTimePasses_thenDisabled() = runTest {
         val handler = uiSubstateHandler(backgroundScope)
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         advanceTimeBy(3_001)
@@ -64,7 +69,10 @@ class UiSubstateHandlerTest {
     @Test
     fun givenTimedSubstate_whenTimeHasNotPassed_thenStillEnabledWithItsValue() = runTest {
         val handler = uiSubstateHandler(backgroundScope)
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         advanceTimeBy(2_000)
@@ -77,7 +85,10 @@ class UiSubstateHandlerTest {
         val ownerJob = Job()
         val handler = uiSubstateHandler(CoroutineScope(StandardTestDispatcher(testScheduler) + ownerJob))
 
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         assertEquals(1, ownerJob.children.count())
@@ -88,7 +99,10 @@ class UiSubstateHandlerTest {
         val ownerJob = Job()
         val owner = CoroutineScope(StandardTestDispatcher(testScheduler) + ownerJob)
         val handler = uiSubstateHandler(owner)
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         owner.cancel()
@@ -102,7 +116,10 @@ class UiSubstateHandlerTest {
     @Test
     fun givenTimedSubstateClosedByHand_whenAnotherEnabledWithoutTime_thenOldTimerDoesNotCloseIt() = runTest {
         val handler = uiSubstateHandler(backgroundScope)
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
         advanceTimeBy(1_000)
         handler.disableUiSubstate<Dialog>()
@@ -117,11 +134,17 @@ class UiSubstateHandlerTest {
     @Test
     fun givenTimedSubstate_whenEnabledWithTimeAgain_thenShowsNewValueAndRestartsTheTimer() = runTest {
         val handler = uiSubstateHandler(backgroundScope)
-        handler.enableUiSubstate(Dialog(message = "Primero"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Primero"),
+            duration = 3.seconds,
+        )
         runCurrent()
         advanceTimeBy(2_000)
 
-        handler.enableUiSubstate(Dialog(message = "Segundo"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Segundo"),
+            duration = 3.seconds,
+        )
         runCurrent()
         advanceTimeBy(2_000)
 
@@ -135,7 +158,10 @@ class UiSubstateHandlerTest {
         val handler = uiSubstateHandler(backgroundScope)
         handler.enableUiSubstate(Dialog(message = "Primero"))
 
-        handler.enableUiSubstate(Dialog(message = "Segundo"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Segundo"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         assertEquals(Dialog(message = "Segundo"), handler.getUiSubstate<Dialog>())
@@ -146,7 +172,10 @@ class UiSubstateHandlerTest {
     @Test
     fun givenTimedSubstate_whenReplaced_thenOldTimerDoesNotCloseIt() = runTest {
         val handler = uiSubstateHandler(backgroundScope)
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
         runCurrent()
 
         handler.replaceUiSubstate(Dialog(message = "Editando"))
@@ -159,8 +188,14 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstates_whenAllDisabled_thenTimersAreCancelled() = runTest {
         val ownerJob = Job()
         val handler = uiSubstateHandler(CoroutineScope(StandardTestDispatcher(testScheduler) + ownerJob))
-        handler.enableUiSubstate(Dialog(message = "Guardado"), duration = 3.seconds)
-        handler.enableUiSubstate(Panel, duration = 3.seconds)
+        handler.enableUiSubstate(
+            Dialog(message = "Guardado"),
+            duration = 3.seconds,
+        )
+        handler.enableUiSubstate(
+            Panel,
+            duration = 3.seconds,
+        )
         runCurrent()
 
         handler.disableAllUiSubstates()

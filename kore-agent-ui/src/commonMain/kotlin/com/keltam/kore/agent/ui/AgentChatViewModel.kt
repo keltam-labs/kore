@@ -54,7 +54,13 @@ public class AgentChatViewModel(
         driver: KoreDriver,
         llm: LlmClient,
         config: AgentChatConfig?,
-    ) : this(savedStateHandle, driver, llm, config, speechRecognizer = null)
+    ) : this(
+        savedStateHandle,
+        driver,
+        llm,
+        config,
+        speechRecognizer = null,
+    )
 
     private val settings = config ?: AgentChatConfig()
     private val sessionMutex = Mutex()
@@ -73,7 +79,9 @@ public class AgentChatViewModel(
     private val recognizer = if (settings.voiceEnabled) speechRecognizer ?: KoreSpeech.recognizer() else null
     private val dictation = recognizer?.let { engine ->
         val onUpdate: (DictationUpdate) -> Unit = update@{ update ->
-            if (dictationGeneration != captureGeneration) return@update
+            if (dictationGeneration != captureGeneration) {
+                return@update
+            }
             val state = update.state
             setUiState {
                 copy(
@@ -91,43 +99,59 @@ public class AgentChatViewModel(
         }
         val finalTimeout = settings.voiceFinalTimeout
         if (finalTimeout == null) {
-            DictationController(engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate)
+            DictationController(
+                engine,
+                viewModelScope,
+                currentText = { uiState.input },
+                onUpdate = onUpdate,
+            )
         } else {
             DictationController(
-                engine, viewModelScope, currentText = { uiState.input }, onUpdate = onUpdate, finalTimeout = finalTimeout,
+                engine,
+                viewModelScope,
+                currentText = { uiState.input },
+                onUpdate = onUpdate,
+                finalTimeout = finalTimeout,
             )
         }
     }
 
     private val voiceMode = recognizer?.let { engine ->
-        VoiceModeController(engine, viewModelScope, onUpdate = { update ->
-            val phase = update.state.phase
-            val failure = when (val end = update.ended) {
-                is VoiceModeEnd.Failed -> end.error
-                VoiceModeEnd.Idle -> SpeechError.NoSpeech
-                null -> update.retryError?.takeUnless {
-                    it == SpeechError.NoSpeech && update.state.heard.isBlank()
+        VoiceModeController(
+            engine,
+            viewModelScope,
+            onUpdate = { update ->
+                val phase = update.state.phase
+                val failure = when (val end = update.ended) {
+                    is VoiceModeEnd.Failed -> end.error
+                    VoiceModeEnd.Idle -> SpeechError.NoSpeech
+                    null -> update.retryError?.takeUnless {
+                        it == SpeechError.NoSpeech && update.state.heard.isBlank()
+                    }
                 }
-            }
-            setUiState {
-                copy(voice = voice.copy(
-                    mode = phase,
-                    listening = phase == VoiceModePhase.Listening,
-                    preparing = phase == VoiceModePhase.Preparing,
-                    transcribing = phase == VoiceModePhase.Transcribing,
-                    partial = update.state.heard,
-                    error = when {
-                        failure != null -> failure
-                        phase == VoiceModePhase.Off || update.retryError == SpeechError.NoSpeech ||
-                            update.state.heard.isNotBlank() || update.utterance != null -> null
-                        else -> voice.error
-                    },
-                ))
-            }
-            if (voiceModeGeneration == captureGeneration) {
-                update.utterance?.let(::sendVoiceUtterance)
-            }
-        }, finalTimeout = settings.voiceFinalTimeout)
+                setUiState {
+                    copy(
+                        voice = voice.copy(
+                            mode = phase,
+                            listening = phase == VoiceModePhase.Listening,
+                            preparing = phase == VoiceModePhase.Preparing,
+                            transcribing = phase == VoiceModePhase.Transcribing,
+                            partial = update.state.heard,
+                            error = when {
+                                failure != null -> failure
+                                phase == VoiceModePhase.Off || update.retryError == SpeechError.NoSpeech ||
+                                    update.state.heard.isNotBlank() || update.utterance != null -> null
+                                else -> voice.error
+                            },
+                        ),
+                    )
+                }
+                if (voiceModeGeneration == captureGeneration) {
+                    update.utterance?.let(::sendVoiceUtterance)
+                }
+            },
+            finalTimeout = settings.voiceFinalTimeout,
+        )
     }
 
     init {
@@ -135,7 +159,9 @@ public class AgentChatViewModel(
             setUiState { copy(voice = voice.copy(availability = engine.availability)) }
             viewModelScope.launch {
                 engine.availabilityChanges.collect { availability ->
-                    if (!availability.isAvailable) stopListening()
+                    if (!availability.isAvailable) {
+                        stopListening()
+                    }
                     setUiState { copy(voice = voice.copy(availability = availability)) }
                 }
             }
@@ -144,7 +170,9 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.StartDictation::class)
     public fun startDictation() {
-        if (!canStartListening() || dictation?.state?.isListening == true) return
+        if (!canStartListening() || dictation?.state?.isListening == true) {
+            return
+        }
         voiceMode?.stop()
         dictationGeneration = captureGeneration
         dictation?.start(settings.voiceLanguageTag)
@@ -158,14 +186,18 @@ public class AgentChatViewModel(
     @Action(AgentChatUiIntent.CancelDictation::class)
     public fun cancelDictation() {
         // Al ocultar el chat, el final puede haberse descartado y la UI seguir mostrando el dictado.
-        if (dictation?.state?.isListening != true && !uiState.voice.dictating) return
+        if (dictation?.state?.isListening != true && !uiState.voice.dictating) {
+            return
+        }
         dictationGeneration = captureGeneration
         dictation?.cancel()
     }
 
     @Action(AgentChatUiIntent.EnableVoiceMode::class)
     public fun enableVoiceMode() {
-        if (!canStartListening() || voiceMode?.state?.isOn == true) return
+        if (!canStartListening() || voiceMode?.state?.isOn == true) {
+            return
+        }
         cancelDictation()
         voiceModeGeneration = captureGeneration
         voiceMode?.start(settings.voiceLanguageTag)
@@ -189,7 +221,9 @@ public class AgentChatViewModel(
     }
 
     private fun canStartListening(): Boolean {
-        if (recognizer == null || clearing || turn?.isCompleted == false) return false
+        if (recognizer == null || clearing || turn?.isCompleted == false) {
+            return false
+        }
         val availability = recognizer.availability
         val failure = when {
             availability is SpeechAvailability.Unavailable -> SpeechError.Unavailable(availability.reason)
@@ -197,30 +231,58 @@ public class AgentChatViewModel(
                 SpeechError.Unavailable(SpeechUnavailableReason.LanguageNotSupported)
             else -> null
         }
-        setUiState { copy(voice = voice.copy(availability = availability, error = failure)) }
+        setUiState {
+            copy(
+                voice = voice.copy(
+                    availability = availability,
+                    error = failure,
+                ),
+            )
+        }
         return failure == null
     }
 
     @Action(AgentChatUiIntent.UpdateInput::class)
     public fun updateInput(intent: AgentChatUiIntent.UpdateInput) {
-        setUiState { copy(input = intent.text, voice = voice.copy(error = null)) }
+        setUiState {
+            copy(
+                input = intent.text,
+                voice = voice.copy(error = null),
+            )
+        }
         dictation?.onUserTyped()
     }
 
     @Action(AgentChatUiIntent.Send::class)
     public fun send() {
         setUiState { copy(voice = voice.copy(error = null)) }
-        startTurn(uiState.input, fromDraft = true)
+        startTurn(
+            uiState.input,
+            fromDraft = true,
+        )
     }
 
     private fun sendVoiceUtterance(text: String) {
-        if (!startTurn(text, fromDraft = false)) voiceMode?.resume()
+        if (!startTurn(
+                text,
+                fromDraft = false,
+            )
+        ) {
+            voiceMode?.resume()
+        }
     }
 
-    private fun startTurn(text: String, fromDraft: Boolean): Boolean {
-        if (!sessionMutex.tryLock()) return false
+    private fun startTurn(
+        text: String,
+        fromDraft: Boolean,
+    ): Boolean {
+        if (!sessionMutex.tryLock()) {
+            return false
+        }
         try {
-            if (turn?.isCompleted == false || text.isBlank()) return false
+            if (turn?.isCompleted == false || text.isBlank()) {
+                return false
+            }
             cancelDictation()
             voiceMode?.pause()
             val session = agent
@@ -228,14 +290,29 @@ public class AgentChatViewModel(
             turnStart = session.messages.value.size
             turn = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 setUiState {
-                    copy(input = if (fromDraft && input == text) "" else input, error = null, running = true, thinking = true)
+                    copy(
+                        input = if (fromDraft &&
+                            input == text
+                        ) {
+                            ""
+                        } else {
+                            input
+                        },
+                        error = null,
+                        running = true,
+                        thinking = true,
+                    )
                 }
                 val observer = launch { session.messages.collect { project(session, it) } }
                 try {
                     session.send(text)
                 } finally {
                     observer.cancel()
-                    project(session, session.messages.value, running = clearing)
+                    project(
+                        session,
+                        session.messages.value,
+                        running = clearing,
+                    )
                     if (!clearing) {
                         turn = null
                         if (viewModelScope.isActive && voiceModeGeneration == captureGeneration) {
@@ -259,12 +336,18 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.Approve::class)
     public fun approve(intent: AgentChatUiIntent.Approve) {
-        resolve(intent.id, allowed = true)
+        resolve(
+            intent.id,
+            allowed = true,
+        )
     }
 
     @Action(AgentChatUiIntent.Reject::class)
     public fun reject(intent: AgentChatUiIntent.Reject) {
-        resolve(intent.id, allowed = false)
+        resolve(
+            intent.id,
+            allowed = false,
+        )
     }
 
     @Action(AgentChatUiIntent.Clear::class)
@@ -289,7 +372,9 @@ public class AgentChatViewModel(
         val index = session.messages.value.lastIndex
         val description = driver.toolDescription(call.name, call.input)
         descriptions[index] = description
-        if (!settings.approvalPolicy.requiresApproval(call)) return true
+        if (!settings.approvalPolicy.requiresApproval(call)) {
+            return true
+        }
 
         val id = AgentChatApprovalId(turnId, index - turnStart)
         val wait = ApprovalWait(id, CompletableDeferred())
@@ -317,20 +402,31 @@ public class AgentChatViewModel(
         }
     }
 
-    private fun resolve(id: AgentChatApprovalId, allowed: Boolean) {
+    private fun resolve(
+        id: AgentChatApprovalId,
+        allowed: Boolean,
+    ) {
         val wait = approval?.takeIf { it.id == id } ?: return
         wait.result.complete(allowed)
     }
 
-    private fun project(session: KoreAgent, messages: List<KoreAgentMessage>, running: Boolean = true) {
-        if (session !== agent) return
+    private fun project(
+        session: KoreAgent,
+        messages: List<KoreAgentMessage>,
+        running: Boolean = true,
+    ) {
+        if (session !== agent) {
+            return
+        }
         val latest = messages.drop(turnStart)
         val items = messages.mapIndexedNotNull { index, message ->
             when (message) {
                 is KoreAgentMessage.User -> AgentChatItem.User(message.text)
                 is KoreAgentMessage.Assistant -> AgentChatItem.Assistant(message.text)
                 is KoreAgentMessage.ToolCall -> AgentChatItem.Step(
-                    message.call, descriptions[index] ?: message.call.name, message.status,
+                    message.call,
+                    descriptions[index] ?: message.call.name,
+                    message.status,
                 )
                 is KoreAgentMessage.ToolResult, is KoreAgentMessage.Error -> null
             }
@@ -345,5 +441,8 @@ public class AgentChatViewModel(
         }
     }
 
-    private data class ApprovalWait(val id: AgentChatApprovalId, val result: CompletableDeferred<Boolean>)
+    private data class ApprovalWait(
+        val id: AgentChatApprovalId,
+        val result: CompletableDeferred<Boolean>,
+    )
 }

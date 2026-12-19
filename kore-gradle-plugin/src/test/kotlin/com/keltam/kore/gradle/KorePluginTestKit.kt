@@ -18,36 +18,55 @@ internal open class KorePluginTestKit {
     protected val agpVersion = System.getProperty("agpVersion")
     protected val composeVersion = System.getProperty("composeVersion")
 
-    protected fun androidSdkConfig(namespace: String, app: Boolean = false): String = """
+    protected fun androidSdkConfig(
+        namespace: String,
+        app: Boolean = false,
+    ): String = """
         namespace = "$namespace"
         compileSdk {
             version = release(${System.getProperty("androidCompileSdk")}) {
                 minorApiLevel = ${System.getProperty("androidCompileSdkMinor")}
             }
         }
-        ${if (app) "defaultConfig { minSdk = " else "minSdk = ("}${System.getProperty("androidMinSdk")}${if (app) " }" else ")"}
-    """.trimIndent()
+        ${if (app) "defaultConfig { minSdk = " else "minSdk = ("}${System.getProperty(
+        "androidMinSdk",
+    )}${if (app) " }" else ")"}
+        """.trimIndent()
 
-    protected fun androidFixture(script: String, withKoreBuild: Boolean = false): File {
+    protected fun androidFixture(
+        script: String,
+        withKoreBuild: Boolean = false,
+    ): File {
         val koreBuild = File(System.getProperty("koreBuild"))
         val localProperties = Properties()
         val localFile = koreBuild.resolve("local.properties")
-        if (localFile.isFile) localFile.inputStream().use { localProperties.load(it) }
+        if (localFile.isFile) {
+            localFile.inputStream().use { localProperties.load(it) }
+        }
         val sdk = sequenceOf(
             System.getenv("ANDROID_HOME"),
             System.getenv("ANDROID_SDK_ROOT"),
             localProperties.getProperty("sdk.dir"),
-        ).filterNotNull().filter { it.isNotBlank() }
-            .map { koreBuild.resolve(it) }.firstOrNull { it.isDirectory }
+        ).filterNotNull()
+            .filter { it.isNotBlank() }
+            .map { koreBuild.resolve(it) }
+            .firstOrNull { it.isDirectory }
         assumeNotNull(sdk)
 
-        return fixture(script, withKoreBuild = withKoreBuild).apply {
+        return fixture(
+            script,
+            withKoreBuild = withKoreBuild,
+        ).apply {
             val properties = Properties().apply { setProperty("sdk.dir", checkNotNull(sdk).absolutePath) }
             resolve("local.properties").outputStream().use { properties.store(it, null) }
         }
     }
 
-    protected fun File.writeJvmSource(module: String, name: String, source: String) {
+    protected fun File.writeJvmSource(
+        module: String,
+        name: String,
+        source: String,
+    ) {
         moduleScript(module).parentFile.resolve("src/main/kotlin/$name").apply {
             parentFile.mkdirs()
             writeText(source.trimIndent())
@@ -72,18 +91,28 @@ internal open class KorePluginTestKit {
         withKoreBuild = withKoreBuild,
     )
 
-    protected fun File.addDesignModule(path: String, declaration: String = "") {
+    protected fun File.addDesignModule(
+        path: String,
+        declaration: String = "",
+    ) {
         resolve("settings.gradle.kts").appendText("\ninclude(\"$path\")\n")
         val script = moduleScript(path)
         script.parentFile.mkdirs()
         script.writeText(moduleScript(":core:http").readText() + "\n$declaration\n")
     }
 
-    protected fun File.addImplementation(from: String, to: String) {
+    protected fun File.addImplementation(
+        from: String,
+        to: String,
+    ) {
         moduleScript(from).appendText("\ndependencies { implementation(project(\"$to\")) }\n")
     }
 
-    protected fun File.addMainSource(module: String, name: String, code: String) {
+    protected fun File.addMainSource(
+        module: String,
+        name: String,
+        code: String,
+    ) {
         moduleScript(module).parentFile.resolve("src/main/kotlin/$name").apply {
             parentFile.mkdirs()
             writeText(code)
@@ -94,7 +123,10 @@ internal open class KorePluginTestKit {
         extra: Map<String, String> = emptyMap(),
         omitDependencies: Set<String> = emptySet(),
         withKoreBuild: Boolean = false,
-    ): File = fixture("", withKoreBuild = withKoreBuild).apply {
+    ): File = fixture(
+        "",
+        withKoreBuild = withKoreBuild,
+    ).apply {
         val modules = linkedMapOf(
             ":features:notes:domain" to emptyList(),
             ":features:about:domain" to listOf(":features:notes:domain"),
@@ -126,7 +158,9 @@ internal open class KorePluginTestKit {
                 """.trimIndent() + "\n",
             )
             if (module !in omitDependencies) {
-                script.appendText(dependencies.joinToString("") { "dependencies { implementation(project(\"$it\")) }\n" })
+                script.appendText(
+                    dependencies.joinToString("") { "dependencies { implementation(project(\"$it\")) }\n" },
+                )
             }
             script.appendText(extra[module].orEmpty().trimIndent() + "\n")
         }
@@ -145,16 +179,15 @@ internal open class KorePluginTestKit {
         withKoreProject: Boolean = false,
         scriptName: String = "build.gradle.kts",
         withKoreBuild: Boolean = false,
-    ): File =
-        temporaryFolder.newFolder().apply {
-            val modules = if (withKoreProject) """include(":kore")""" else ""
-            val repository = System.getProperty("testPluginRepository")
-            // Los fixtures con withKoreBuild compilan Kore y corren KSP en el daemon de TestKit.
-            resolve("gradle.properties").writeText(
-                "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n",
-            )
-            resolve("settings.gradle.kts").writeText(
-                """
+    ): File = temporaryFolder.newFolder().apply {
+        val modules = if (withKoreProject) """include(":kore")""" else ""
+        val repository = System.getProperty("testPluginRepository")
+        // Los fixtures con withKoreBuild compilan Kore y corren KSP en el daemon de TestKit.
+        resolve("gradle.properties").writeText(
+            "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n",
+        )
+        resolve("settings.gradle.kts").writeText(
+            """
                 pluginManagement {
                     repositories {
                         maven {
@@ -173,12 +206,12 @@ internal open class KorePluginTestKit {
                 rootProject.name = "consumer-build"
                 include(":consumer")
                 $modules
-                """.trimIndent(),
-            )
-            if (withKoreBuild) {
-                val koreBuild = File(System.getProperty("koreBuild")).toURI().toASCIIString()
-                resolve("settings.gradle.kts").appendText(
-                    """
+            """.trimIndent(),
+        )
+        if (withKoreBuild) {
+            val koreBuild = File(System.getProperty("koreBuild")).toURI().toASCIIString()
+            resolve("settings.gradle.kts").appendText(
+                """
 
                     includeBuild(uri("$koreBuild")) {
                         dependencySubstitution {
@@ -193,29 +226,40 @@ internal open class KorePluginTestKit {
                             substitute(module("com.keltam.kore:kore-compiler")).using(project(":kore-compiler"))
                         }
                     }
-                    """.trimIndent().let { "\n$it\n" },
-                )
+                """.trimIndent().let {
+                    "\n$it\n"
+                },
+            )
+        }
+        val consumer = resolve("consumer").apply { mkdirs() }
+        consumer.resolve(scriptName).writeText(script.trimIndent())
+        if (withKoreProject) {
+            resolve("kore").mkdirs()
+            consumer.resolve("src/commonMain/kotlin/Sample.kt").apply {
+                parentFile.mkdirs()
+                writeText("class Sample")
             }
-            val consumer = resolve("consumer").apply { mkdirs() }
-            consumer.resolve(scriptName).writeText(script.trimIndent())
-            if (withKoreProject) {
-                resolve("kore").mkdirs()
-                consumer.resolve("src/commonMain/kotlin/Sample.kt").apply {
-                    parentFile.mkdirs()
-                    writeText("class Sample")
-                }
-                consumer.resolve("src/jvmMain/kotlin/Platform.kt").apply {
-                    parentFile.mkdirs()
-                    writeText("class Platform")
-                }
+            consumer.resolve("src/jvmMain/kotlin/Platform.kt").apply {
+                parentFile.mkdirs()
+                writeText("class Platform")
             }
         }
+    }
 
-    protected fun runner(fixture: File, task: String, vararg arguments: String): GradleRunner = GradleRunner.create()
+    protected fun runner(
+        fixture: File,
+        task: String,
+        vararg arguments: String,
+    ): GradleRunner = GradleRunner
+        .create()
         .withProjectDir(fixture)
         .withArguments(listOf(task, "--stacktrace") + arguments.ifEmpty { arrayOf("--no-configuration-cache") })
 
-    protected fun diagnostics(runtime: String, processors: String, tests: String): String = """
+    protected fun diagnostics(
+        runtime: String,
+        processors: String,
+        tests: String,
+    ): String = """
         fun coordinates(configuration: String): String =
             configurations.getByName(configuration).dependencies.map { dependency ->
                 when (dependency) {
@@ -233,5 +277,5 @@ internal open class KorePluginTestKit {
                     .arguments.toSortedMap().forEach { (key, value) -> println("${'$'}key=${'$'}value") }
             }
         }
-    """.trimIndent()
+        """.trimIndent()
 }

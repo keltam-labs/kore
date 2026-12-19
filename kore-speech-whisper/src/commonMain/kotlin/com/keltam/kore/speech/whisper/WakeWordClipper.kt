@@ -20,17 +20,24 @@ internal class WakeWordClipper(
     }
 
     /** Añade un bloque de unos 100 ms y devuelve el tramo si se completa. */
-    fun append(samples: FloatArray, hasVoice: Boolean): FloatArray? {
+    fun append(
+        samples: FloatArray,
+        hasVoice: Boolean,
+    ): FloatArray? {
         silentBlocks = if (hasVoice) 0 else minOf(silentBlocks + 1, pauseBlocks)
         if (isDiscarding) {
-            if (silentBlocks == pauseBlocks) isDiscarding = false
+            if (silentBlocks == pauseBlocks) {
+                isDiscarding = false
+            }
             return null
         }
         blocks.addLast(samples)
         if (hasVoice) {
             recording = true
         } else if (!recording) {
-            if (blocks.size > preRollBlocks) blocks.removeFirst()
+            if (blocks.size > preRollBlocks) {
+                blocks.removeFirst()
+            }
             return null
         }
         return if (silentBlocks >= pauseBlocks || blocks.size >= maxBlocks) finish() else null
@@ -38,11 +45,16 @@ internal class WakeWordClipper(
 
     /** Cierra el último tramo cuando se agota el audio. */
     fun finish(): FloatArray? {
-        if (!recording) return null
+        if (!recording) {
+            return null
+        }
         val clip = FloatArray(blocks.sumOf { it.size })
         var offset = 0
         for (block in blocks) {
-            block.copyInto(clip, destinationOffset = offset)
+            block.copyInto(
+                clip,
+                destinationOffset = offset,
+            )
             offset += block.size
         }
         blocks.clear()

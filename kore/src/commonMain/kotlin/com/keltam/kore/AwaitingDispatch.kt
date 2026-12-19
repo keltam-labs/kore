@@ -8,8 +8,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -24,29 +24,58 @@ internal class AwaitingDispatch<I : UiIntent>(
     private val state: () -> UiState,
 ) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    suspend fun await(timeout: Duration, decode: suspend () -> I): KoreDispatchResult = coroutineScope {
+    suspend fun await(
+        timeout: Duration,
+        decode: suspend () -> I,
+    ): KoreDispatchResult = coroutineScope {
         val capture = MutableStateFlow(DispatchEmissions())
+
         fun snapshot(error: Throwable?): KoreDispatchResult {
             val emissions = capture.value
             return KoreDispatchResult(state(), emissions.effects, emissions.commands, error)
         }
-        if (timeout <= Duration.ZERO) return@coroutineScope snapshot(KoreDispatchTimeoutException(timeout, started = false))
+        if (timeout <=
+            Duration.ZERO
+        ) {
+            return@coroutineScope snapshot(
+                KoreDispatchTimeoutException(
+                    timeout,
+                    started = false,
+                ),
+            )
+        }
         val result = CompletableDeferred<KoreDispatchResult>(scope.coroutineContext[Job])
         // La cola y el temporizador compiten por el turno. Solo quien lo toma puede iniciar el intento.
         val claimed = MutableStateFlow(false)
-        val deadline = if (timeout == Duration.INFINITE) null else launch(start = CoroutineStart.UNDISPATCHED) {
-            delay(timeout)
-            val started = !claimed.compareAndSet(expect = false, update = true)
-            result.complete(snapshot(KoreDispatchTimeoutException(timeout, started)))
+        val deadline = if (timeout == Duration.INFINITE) {
+            null
+        } else {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                delay(timeout)
+                val started = !claimed.compareAndSet(
+                    expect = false,
+                    update = true,
+                )
+                result.complete(snapshot(KoreDispatchTimeoutException(timeout, started)))
+            }
         }
         var received = false
         try {
             intentHandler.enqueueWork { handle ->
-                if (!claimed.compareAndSet(expect = false, update = true)) return@enqueueWork
+                if (!claimed.compareAndSet(
+                        expect = false,
+                        update = true,
+                    )
+                ) {
+                    return@enqueueWork
+                }
                 val actionContext = dispatchCapture.actionContext(capture)
                 coroutineScope {
                     val action = dispatchCapture.withDispatchCapture(capture) {
-                        async(actionContext, start = CoroutineStart.UNDISPATCHED) {
+                        async(
+                            actionContext,
+                            start = CoroutineStart.UNDISPATCHED,
+                        ) {
                             val error = try {
                                 coroutineScope { handle(decode()) }
                                 null
@@ -76,11 +105,16 @@ internal class AwaitingDispatch<I : UiIntent>(
             if (validation == null) completed else completed.copy(error = validation.failure)
         } finally {
             deadline?.cancel()
-            claimed.compareAndSet(expect = false, update = true)
+            claimed.compareAndSet(
+                expect = false,
+                update = true,
+            )
             result.cancel()
             // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
             if (!received && result.isCompleted && !result.isCancelled) {
-                result.getCompleted().error
+                result
+                    .getCompleted()
+                    .error
                     ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
                     ?.let(UncaughtIntentErrors::report)
             }
@@ -88,4 +122,6 @@ internal class AwaitingDispatch<I : UiIntent>(
     }
 }
 
-internal class BeforeActionFailure(val failure: Throwable) : RuntimeException(failure)
+internal class BeforeActionFailure(
+    val failure: Throwable,
+) : RuntimeException(failure)

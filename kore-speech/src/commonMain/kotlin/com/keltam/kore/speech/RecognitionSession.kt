@@ -41,18 +41,24 @@ internal class RecognitionSession(
         session.collection = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 awaitCleanup()
-                if (current !== session) return@launch
+                if (current !== session) {
+                    return@launch
+                }
                 session.collecting = true
                 if (maxDuration != null) {
                     session.timer = launch duration@{
                         delay(maxDuration)
-                        if (current !== session) return@duration
+                        if (current !== session) {
+                            return@duration
+                        }
                         onMaxDuration()
                         requestFinal()
                     }
                 }
                 session.collectSession(languageTag, onEvent)
-                if (current === session) session.finish(null)
+                if (current === session) {
+                    session.finish(null)
+                }
             } finally {
                 session.timer?.cancel()
                 if (current === session) {
@@ -70,13 +76,22 @@ internal class RecognitionSession(
         cleanup = null
     }
 
-    fun requestFinal(restartDeadline: Boolean = false, beforeStop: () -> Unit = {}) {
+    fun requestFinal(
+        restartDeadline: Boolean = false,
+        beforeStop: () -> Unit = {},
+    ) {
         val session = current ?: return
-        if (stopRequested) return
+        if (stopRequested) {
+            return
+        }
         stopRequested = true
         beforeStop()
-        if (current !== session) return
-        if (restartDeadline || !session.captureEnded) session.awaitFinalDeadline()
+        if (current !== session) {
+            return
+        }
+        if (restartDeadline || !session.captureEnded) {
+            session.awaitFinalDeadline()
+        }
         recognizer.stop()
     }
 
@@ -88,17 +103,25 @@ internal class RecognitionSession(
         session.collection.cancel()
     }
 
-    private inner class Listen(val onTerminal: (SpeechEvent?) -> Unit) {
+    private inner class Listen(
+        val onTerminal: (SpeechEvent?) -> Unit,
+    ) {
         lateinit var collection: Job
         var timer: Job? = null
         var collecting = false
         var captureEnded = false
 
-        suspend fun collectSession(languageTag: String, onEvent: (SpeechEvent) -> Unit) {
-            recognizer.listen(languageTag)
+        suspend fun collectSession(
+            languageTag: String,
+            onEvent: (SpeechEvent) -> Unit,
+        ) {
+            recognizer
+                .listen(languageTag)
                 .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                 .takeWhile { event ->
-                    if (current !== this) return@takeWhile false
+                    if (current !== this) {
+                        return@takeWhile false
+                    }
                     if (event is SpeechEvent.Final || event is SpeechEvent.Failure) {
                         finish(event)
                         return@takeWhile false
@@ -117,7 +140,9 @@ internal class RecognitionSession(
             timer?.cancel()
             timer = scope.launch {
                 delay(finalTimeout)
-                if (current === this@Listen) finishTimedOutSession()
+                if (current === this@Listen) {
+                    finishTimedOutSession()
+                }
             }
         }
 

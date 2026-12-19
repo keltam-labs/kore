@@ -20,7 +20,10 @@ public fun interface Guard {
 
 public sealed interface GuardResult {
     public data object Allow : GuardResult
-    public data class Redirect(public val route: Any) : GuardResult
+
+    public data class Redirect(
+        public val route: Any,
+    ) : GuardResult
 }
 
 /** Enlaza una clave con el proveedor generado para su implementación. */

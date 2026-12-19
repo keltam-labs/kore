@@ -63,10 +63,14 @@ internal fun <VM : ViewModel> StatefulContent(
     val preview = screenPreviewData()
     val scope = if (preview != null) {
         val coroutineScope = rememberCoroutineScope()
-        remember(preview) { StatefulScope<VM>(PreviewHandler(preview, coroutineScope)) }
+        remember(preview) {
+            StatefulScope<VM>(PreviewHandler(preview, coroutineScope))
+        }
     } else {
         val model = resolve()
-        remember(model) { StatefulScope<VM>(model) }
+        remember(model) {
+            StatefulScope<VM>(model)
+        }
     }
     globalUiSubstates()?.invoke(scope)
     scope.content()

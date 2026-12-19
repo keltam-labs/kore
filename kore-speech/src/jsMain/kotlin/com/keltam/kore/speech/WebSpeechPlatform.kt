@@ -11,7 +11,9 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
 
     override suspend fun hasMicrophone(): Boolean? = suspendCancellableCoroutine { continuation ->
         probeMicrophone { status ->
-            if (continuation.isActive) continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+            if (continuation.isActive) {
+                continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+            }
         }
     }
 
@@ -20,23 +22,30 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
         return { subscription.dispose() }
     }
 
-    override fun create(languageTag: String, events: WebSpeechEvents): WebSpeechHandle {
+    override fun create(
+        languageTag: String,
+        events: WebSpeechEvents,
+    ): WebSpeechHandle {
         val handle = createBrowserHandle(
             languageTag = languageTag,
             started = events::started,
             speechEnded = events::speechEnded,
             result = { results ->
-                events.result(List(results.length) { index ->
-                    val part = browserPart(results, index)
-                    WebSpeechPart(bestTranscript(part), part.isFinal)
-                })
+                events.result(
+                    List(results.length) { index ->
+                        val part = browserPart(results, index)
+                        WebSpeechPart(bestTranscript(part), part.isFinal)
+                    },
+                )
             },
             failed = events::error,
             ended = events::ended,
         )
         return object : WebSpeechHandle {
             override fun start() = handle.start()
+
             override fun stop() = handle.stop()
+
             override fun dispose() = handle.dispose()
         }
     }
@@ -44,7 +53,9 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
 
 private external interface BrowserHandle {
     fun start()
+
     fun stop()
+
     fun dispose()
 }
 
@@ -62,8 +73,10 @@ private external interface BrowserPart {
 
 private fun browserIsSecure(): Boolean = js("""typeof window === 'undefined' || window.isSecureContext === true""")
 
-private fun browserIsSupported(): Boolean = js("""typeof window !== 'undefined' &&
-        (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""")
+private fun browserIsSupported(): Boolean = js(
+    """typeof window !== 'undefined' &&
+        (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""",
+)
 
 // js() no ve los parámetros de Kotlin por nombre (el compilador los renombra): cada puente devuelve la función JS
 // y Kotlin la llama con sus argumentos.
@@ -71,7 +84,9 @@ private fun probeMicrophone(done: (Int) -> Unit) {
     probeMicrophoneJs(done)
 }
 
-private val probeMicrophoneJs: dynamic = js("""(function (done) {
+private val probeMicrophoneJs: dynamic =
+    js(
+        """(function (done) {
         Promise.resolve().then(function () {
             return navigator.mediaDevices.enumerateDevices();
         }).then(function (list) {
@@ -81,16 +96,20 @@ private val probeMicrophoneJs: dynamic = js("""(function (done) {
                 return permission.state === 'granted' ? 0 : -1;
             });
         }).then(done, function () { done(-1); });
-    })""")
+    })""",
+    )
 
 private fun observeBrowserDevices(changed: () -> Unit): BrowserSubscription =
     observeBrowserDevicesJs(changed).unsafeCast<BrowserSubscription>()
 
-private val observeBrowserDevicesJs: dynamic = js("""(function (changed) {
+private val observeBrowserDevicesJs: dynamic =
+    js(
+        """(function (changed) {
         var devices = typeof navigator === 'undefined' ? null : navigator.mediaDevices;
         if (devices) devices.addEventListener('devicechange', changed);
         return { dispose: function () { if (devices) devices.removeEventListener('devicechange', changed); } };
-    })""")
+    })""",
+    )
 
 private fun createBrowserHandle(
     languageTag: String,
@@ -99,9 +118,12 @@ private fun createBrowserHandle(
     result: (BrowserResults) -> Unit,
     failed: (String) -> Unit,
     ended: () -> Unit,
-): BrowserHandle = createBrowserHandleJs(languageTag, started, speechEnded, result, failed, ended).unsafeCast<BrowserHandle>()
+): BrowserHandle =
+    createBrowserHandleJs(languageTag, started, speechEnded, result, failed, ended).unsafeCast<BrowserHandle>()
 
-private val createBrowserHandleJs: dynamic = js("""(function (languageTag, started, speechEnded, result, failed, ended) {
+private val createBrowserHandleJs: dynamic =
+    js(
+        """(function (languageTag, started, speechEnded, result, failed, ended) {
         var recognition;
         return {
             start: function () {
@@ -134,8 +156,12 @@ private val createBrowserHandleJs: dynamic = js("""(function (languageTag, start
                 try { recognition.abort(); } catch (_) {}
             }
         };
-    })""")
+    })""",
+    )
 
-private fun browserPart(results: BrowserResults, index: Int): BrowserPart = results.asDynamic()[index].unsafeCast<BrowserPart>()
+private fun browserPart(
+    results: BrowserResults,
+    index: Int,
+): BrowserPart = results.asDynamic()[index].unsafeCast<BrowserPart>()
 
 private fun bestTranscript(part: BrowserPart): String = (part.asDynamic()[0]?.transcript as? String) ?: ""

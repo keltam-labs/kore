@@ -19,11 +19,11 @@ import com.keltam.kore.sample.network.NOTES_CHANGED
 import com.keltam.kore.sample.network.StatusRemoteDS
 import com.keltam.kore.sample.notes.ServerInfoRoute
 import com.keltam.kore.successResource
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
 
 /** Consulta el estado del servidor y permite reiniciar las notas. */
 @KoreModel
@@ -39,10 +39,12 @@ class AboutViewModel(
         setUiState { copy(status = loadingResource()) }
         val result = status.status()
         setUiState {
-            copy(status = when (result) {
-                is Output.Success -> successResource(result.data)
-                is Output.Failure -> errorResource(error = "No se pudo consultar el servidor")
-            })
+            copy(
+                status = when (result) {
+                    is Output.Success -> successResource(result.data)
+                    is Output.Failure -> errorResource(error = "No se pudo consultar el servidor")
+                },
+            )
         }
     }
 
@@ -51,7 +53,10 @@ class AboutViewModel(
         navigator.back()
     }
 
-    @Action(AboutUiIntent.OpenServerInfo::class, navigatesTo = [ServerInfoRoute::class])
+    @Action(
+        AboutUiIntent.OpenServerInfo::class,
+        navigatesTo = [ServerInfoRoute::class],
+    )
     fun openServerInfo(nav: Navigator) {
         nav.navigate(ServerInfoRoute)
     }
@@ -65,12 +70,16 @@ class AboutViewModel(
 
     @Action(AboutUiIntent.ResetNotes::class)
     fun resetNotes() {
-        if (resetJob?.isActive == true) return
+        if (resetJob?.isActive == true) {
+            return
+        }
         resetJob = viewModelScope.launch {
             // El usuario puede volver mientras termina el reinicio. Notas recibe la señal incluso al cerrar esta entrada.
             val result = withContext(NonCancellable) {
                 status.reset().also {
-                    if (it is Output.Success) AppSignal.send(NOTES_CHANGED)
+                    if (it is Output.Success) {
+                        AppSignal.send(NOTES_CHANGED)
+                    }
                 }
             }
             when (result) {
@@ -92,13 +101,20 @@ data class AboutUiState(
 
 sealed interface AboutUiIntent : UiIntent {
     data object Initialization : AboutUiIntent
+
     data object ResetNotes : AboutUiIntent
+
     data object Back : AboutUiIntent
+
     data object OpenServerInfo : AboutUiIntent
-    data class ServerInfoRead(val message: String) : AboutUiIntent
+
+    data class ServerInfoRead(
+        val message: String,
+    ) : AboutUiIntent
 }
 
 internal sealed interface AboutUiSubstate : UiSubstate {
     data object ResetDone : AboutUiSubstate
+
     data object ResetFailed : AboutUiSubstate
 }

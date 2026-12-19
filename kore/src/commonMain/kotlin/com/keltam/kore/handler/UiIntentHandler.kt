@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
  * @param I los intents.
  */
 public interface UiIntentHandler<I : UiIntent> {
-
     /** Ejecuta este intent. */
     public fun I.exec()
 
@@ -33,7 +32,10 @@ public interface UiIntentHandler<I : UiIntent> {
      * vez de arrancar otro lector que se reparta los intents con el primero.
      */
     @KoreInternalApi
-    public fun initialize(scope: CoroutineScope, handle: suspend (intent: I) -> Unit)
+    public fun initialize(
+        scope: CoroutineScope,
+        handle: suspend (intent: I) -> Unit,
+    )
 }
 
 /**
@@ -56,9 +58,15 @@ internal class DefaultIntentHandler<I : UiIntent>(
     private val pendingWork: PendingWork?,
     private val dispatchers: DispatcherProvider,
 ) : UiIntentHandler<I> {
-
     /** Un intent que la cola descarta sin entregar (al cancelarse) cierra aquí el `begin` de [execUiIntent]. */
-    private val _intent = Channel<suspend (suspend (I) -> Unit) -> Unit>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
+    private val intentChannel = Channel<
+        suspend (
+            suspend (I) -> Unit,
+        ) -> Unit,
+    >(
+        UNLIMITED,
+        onUndeliveredElement = { pendingWork?.end() },
+    )
 
     /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
     private val started = MutableStateFlow(false)
@@ -71,7 +79,9 @@ internal class DefaultIntentHandler<I : UiIntent>(
         pendingWork?.begin()
         // Sin tope, trySend solo falla con la cola cancelada, y entonces no llama a onUndeliveredElement: la cuenta
         // se cierra aquí.
-        if (_intent.trySend(work).isFailure) pendingWork?.end()
+        if (intentChannel.trySend(work).isFailure) {
+            pendingWork?.end()
+        }
     }
 
     override fun I.exec() {
@@ -79,31 +89,43 @@ internal class DefaultIntentHandler<I : UiIntent>(
     }
 
     @KoreInternalApi
-    override fun initialize(scope: CoroutineScope, handle: suspend (intent: I) -> Unit) {
-        check(started.compareAndSet(expect = false, update = true)) {
+    override fun initialize(
+        scope: CoroutineScope,
+        handle: suspend (intent: I) -> Unit,
+    ) {
+        check(
+            started.compareAndSet(
+                expect = false,
+                update = true,
+            ),
+        ) {
             "Este UiIntentHandler ya atiende intents: initialize se llama una sola vez"
         }
-        scope.launch(dispatchers.main) {
-            for (intent in _intent) {
-                scope.launch(dispatchers.main) {
-                    try {
-                        intent(handle)
-                    } catch (cancellation: CancellationException) {
-                        // Solo se relanza la cancelación de esta corrutina. Si sigue activa, la excepción vino de
-                        // otra parte (un withTimeout que venció, un await sobre un Deferred cancelado): es un error
-                        // de la acción, y relanzarla terminaría el intent como cancelado, sin dejar rastro.
-                        if (!isActive) throw cancellation
-                        UncaughtIntentErrors.report(cancellation)
-                    } catch (error: Throwable) {
-                        UncaughtIntentErrors.report(error)
-                    }
-                }.invokeOnCompletion { pendingWork?.end() }
+        scope
+            .launch(dispatchers.main) {
+                for (intent in intentChannel) {
+                    scope
+                        .launch(dispatchers.main) {
+                            try {
+                                intent(handle)
+                            } catch (cancellation: CancellationException) {
+                                // Solo se relanza la cancelación de esta corrutina. Si sigue activa, la excepción vino de
+                                // otra parte (un withTimeout que venció, un await sobre un Deferred cancelado): es un error
+                                // de la acción, y relanzarla terminaría el intent como cancelado, sin dejar rastro.
+                                if (!isActive) {
+                                    throw cancellation
+                                }
+                                UncaughtIntentErrors.report(cancellation)
+                            } catch (error: Throwable) {
+                                UncaughtIntentErrors.report(error)
+                            }
+                        }.invokeOnCompletion { pendingWork?.end() }
+                }
+            }.invokeOnCompletion {
+                // También si el lector se cancela antes de empezar: los intents que quedan se descartan y cierran su
+                // cuenta.
+                intentChannel.cancel()
             }
-        }.invokeOnCompletion {
-            // También si el lector se cancela antes de empezar: los intents que quedan se descartan y cierran su
-            // cuenta.
-            _intent.cancel()
-        }
     }
 }
 

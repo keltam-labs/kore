@@ -1,9 +1,9 @@
 package com.keltam.kore.fixtures.app
 
 import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.fixtures.notes.Note
 import com.keltam.kore.fixtures.notes.NotesReader
 import com.keltam.kore.fixtures.notes.NotesReads
-import com.keltam.kore.fixtures.notes.Note
 import com.keltam.kore.fixtures.notes.NotesRemoteDS
 import com.keltam.kore.fixtures.notes.NotesUiIntent
 import com.keltam.kore.fixtures.notes.NotesViewModel
@@ -23,22 +23,21 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.koin.core.Koin
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlinx.coroutines.test.runTest
-import org.koin.core.Koin
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 
 /**
  * El registro que genera Kore, en cada target: Koin crea los ViewModels de la app y de la feature con sus
  * dependencias. Cada intent llega a su `@Action` y el registro generado conecta cada fuente con su cliente HTTP.
  */
 class WiringTest {
-
     private fun koin(): Koin = koinApplication {
         // En la app, el SavedStateHandle lo da la pantalla al crear el ViewModel; aquí, uno vacío.
         modules(AppKore().koinModules + appModule + module { factory { SavedStateHandle() } })
@@ -56,18 +55,19 @@ class WiringTest {
     }
 
     @Test
-    fun givenAppKoinModules_whenFeatureViewModelReceivesIntents_thenEachReachesItsActionWithItsDependencies() = runKoreTest {
-        val viewModel = koin().get<NotesViewModel>()
+    fun givenAppKoinModules_whenFeatureViewModelReceivesIntents_thenEachReachesItsActionWithItsDependencies() =
+        runKoreTest {
+            val viewModel = koin().get<NotesViewModel>()
 
-        viewModel.execUiIntent(NotesUiIntent.Add(" first "))
-        viewModel.execUiIntent(NotesUiIntent.Add("second"))
-        awaitIdle(viewModel)
-        assertEquals(listOf("FIRST", "SECOND"), viewModel.uiState.notes)
+            viewModel.execUiIntent(NotesUiIntent.Add(" first "))
+            viewModel.execUiIntent(NotesUiIntent.Add("second"))
+            awaitIdle(viewModel)
+            assertEquals(listOf("FIRST", "SECOND"), viewModel.uiState.notes)
 
-        viewModel.execUiIntent(NotesUiIntent.Clear)
-        awaitIdle(viewModel)
-        assertEquals(emptyList(), viewModel.uiState.notes)
-    }
+            viewModel.execUiIntent(NotesUiIntent.Clear)
+            awaitIdle(viewModel)
+            assertEquals(emptyList(), viewModel.uiState.notes)
+        }
 
     @Test
     fun givenAppKoinModules_whenResolvingLayers_thenUsesTheDefaultHttpClientAndRegistersCustomSources() = runTest {
@@ -75,7 +75,10 @@ class WiringTest {
         val client = fakeHttpClient { request ->
             assertEquals(HttpMethod.Get, request.method)
             assertEquals("/notes", request.url.encodedPath)
-            respond("""{"text":"$response"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            respond(
+                """{"text":"$response"}""",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
         }
         val application = koinApplication {
             modules(AppKore().koinModules + module { single { NotesClientConfig(client) } })
@@ -111,7 +114,10 @@ class WiringTest {
         val client = fakeHttpClient { request ->
             assertEquals(HttpMethod.Get, request.method)
             assertEquals("https://api.example/status", request.url.toString())
-            respond("\"disponible\"", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            respond(
+                "\"disponible\"",
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
         }
         val application = koinApplication {
             modules(AppKore().koinModules + module { single { StatusClientConfig(client) } })

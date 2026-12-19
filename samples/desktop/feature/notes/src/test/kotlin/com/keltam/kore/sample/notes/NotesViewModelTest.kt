@@ -9,32 +9,31 @@ import com.keltam.kore.ResourceState
 import com.keltam.kore.handler.getUiSubstate
 import com.keltam.kore.isError
 import com.keltam.kore.output.Output
-import com.keltam.kore.sample.notes.domain.error.NotesError
 import com.keltam.kore.sample.network.NOTES_CHANGED
 import com.keltam.kore.sample.notes.domain.AddNoteUC
 import com.keltam.kore.sample.notes.domain.Note
 import com.keltam.kore.sample.notes.domain.NoteAddLock
 import com.keltam.kore.sample.notes.domain.NotesRepository
+import com.keltam.kore.sample.notes.domain.error.NotesError
 import com.keltam.kore.successResource
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.collectNavigation
 import com.keltam.kore.test.runKoreTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** El ViewModel con `kore-test`, un repositorio en memoria y el despacho que genera Kore. */
 class NotesViewModelTest {
-
     private fun viewModel(repository: NotesRepository) =
         NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
             viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
@@ -59,7 +58,10 @@ class NotesViewModelTest {
         awaitIdle(viewModel)
 
         assertTrue(viewModel.uiState.notes.isError())
-        assertEquals(NotesUiSubstate.LoadFailed("No se pudieron cargar las notas"), viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>())
+        assertEquals(
+            NotesUiSubstate.LoadFailed("No se pudieron cargar las notas"),
+            viewModel.getUiSubstate<NotesUiSubstate.LoadFailed>(),
+        )
     }
 
     @Test
@@ -156,7 +158,10 @@ class NotesViewModelTest {
 
         assertEquals(Note(3, " Regar las plantas "), (viewModel.uiState.notes as ResourceState.Success).data.last())
         assertEquals("", viewModel.uiState.draft)
-        assertEquals(NotesUiSubstate.NoteAdded(" Regar las plantas "), viewModel.getUiSubstate<NotesUiSubstate.NoteAdded>())
+        assertEquals(
+            NotesUiSubstate.NoteAdded(" Regar las plantas "),
+            viewModel.getUiSubstate<NotesUiSubstate.NoteAdded>(),
+        )
     }
 
     @Test
@@ -215,7 +220,10 @@ class NotesViewModelTest {
         viewModel.execUiIntent(NotesUiIntent.Initialization)
         viewModel.execUiIntent(NotesUiIntent.RequestDelete(Note(1, "Comprar pan")))
         awaitIdle(viewModel)
-        assertEquals(NotesUiSubstate.ConfirmDelete(Note(1, "Comprar pan")), viewModel.getUiSubstate<NotesUiSubstate.ConfirmDelete>())
+        assertEquals(
+            NotesUiSubstate.ConfirmDelete(Note(1, "Comprar pan")),
+            viewModel.getUiSubstate<NotesUiSubstate.ConfirmDelete>(),
+        )
 
         viewModel.execUiIntent(NotesUiIntent.ConfirmDelete(Note(1, "Comprar pan")))
         awaitIdle(viewModel)

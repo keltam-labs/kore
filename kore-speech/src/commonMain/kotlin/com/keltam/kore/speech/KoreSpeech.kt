@@ -9,7 +9,8 @@ public object KoreSpeech {
     public fun recognizer(): SpeechRecognizer = platformSpeechRecognizer()
 
     /** Permite consultar la disponibilidad de activación del módulo base. Android, iOS y Desktop requieren un backend. */
-    public fun wakeWordRecognizer(): WakeWordRecognizer = UnavailableWakeWordRecognizer(platformWakeWordUnavailableReason())
+    public fun wakeWordRecognizer(): WakeWordRecognizer =
+        UnavailableWakeWordRecognizer(platformWakeWordUnavailableReason())
 }
 
 internal expect fun platformSpeechRecognizer(): SpeechRecognizer
@@ -28,10 +29,15 @@ internal object UnavailableSpeechRecognizer : SpeechRecognizer {
     override fun stop() = Unit
 }
 
-private class UnavailableWakeWordRecognizer(reason: SpeechUnavailableReason) : WakeWordRecognizer {
+private class UnavailableWakeWordRecognizer(
+    reason: SpeechUnavailableReason,
+) : WakeWordRecognizer {
     override val availability: SpeechAvailability.Unavailable = SpeechAvailability.Unavailable(reason)
 
-    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> {
+    override fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent> {
         requireLanguageTag(languageTag)
         return flowOf(SpeechEvent.Failure(SpeechError.Unavailable(availability.reason)))
     }
@@ -51,7 +57,7 @@ public fun requireLanguageTag(languageTag: String) {
     }
 }
 
-private const val PrivateUse = "[xX](?:-[A-Za-z0-9]{1,8})+"
+private const val PRIVATE_USE = "[xX](?:-[A-Za-z0-9]{1,8})+"
 
 private val LanguageTagShape = Regex(
     // Anclada: en JS `matches` no ancla y la primera coincidencia de una alternativa puede quedarse corta.
@@ -60,11 +66,34 @@ private val LanguageTagShape = Regex(
         "(?:-(?:[A-Za-z]{2}|[0-9]{3}))?" + // región
         "(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*" + // variantes
         "(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*" + // extensiones
-        "(?:-$PrivateUse)?|$PrivateUse)$",
+        "(?:-$PRIVATE_USE)?|$PRIVATE_USE)$",
 )
 
 private val GrandfatheredLanguageTags = setOf(
-    "art-lojban", "cel-gaulish", "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak",
-    "i-klingon", "i-lux", "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay", "i-tsu", "no-bok", "no-nyn",
-    "sgn-be-fr", "sgn-be-nl", "sgn-ch-de", "zh-guoyu", "zh-hakka", "zh-min", "zh-min-nan", "zh-xiang",
+    "art-lojban",
+    "cel-gaulish",
+    "en-gb-oed",
+    "i-ami",
+    "i-bnn",
+    "i-default",
+    "i-enochian",
+    "i-hak",
+    "i-klingon",
+    "i-lux",
+    "i-mingo",
+    "i-navajo",
+    "i-pwn",
+    "i-tao",
+    "i-tay",
+    "i-tsu",
+    "no-bok",
+    "no-nyn",
+    "sgn-be-fr",
+    "sgn-be-nl",
+    "sgn-ch-de",
+    "zh-guoyu",
+    "zh-hakka",
+    "zh-min",
+    "zh-min-nan",
+    "zh-xiang",
 )

@@ -3,8 +3,8 @@ package com.keltam.kore.navigation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -47,7 +47,10 @@ internal class KoreHostRouter(
 
     internal enum class Approval { Pending, Allowed, Denied, Failed }
 
-    internal class Activation(val entry: NavBackStackEntry, val initial: Boolean) {
+    internal class Activation(
+        val entry: NavBackStackEntry,
+        val initial: Boolean,
+    ) {
         var approval by mutableStateOf(Approval.Pending)
         var checking = false
         var onBrowserRedirect: (() -> Unit)? = null
@@ -64,19 +67,38 @@ internal class KoreHostRouter(
         }
     }
 
-    private class MountedHost(val controller: NavController, val start: Any?)
+    private class MountedHost(
+        val controller: NavController,
+        val start: Any?,
+    )
 
-    private inner class ObservedController(controller: NavController) {
+    private inner class ObservedController(
+        controller: NavController,
+    ) {
         var applyingOrder = false
         var users = 0
-        var active by mutableStateOf(controller.currentBackStackEntry?.let { Activation(it, initial = true) })
+        var active by mutableStateOf(
+            controller.currentBackStackEntry?.let {
+                Activation(
+                    it,
+                    initial = true,
+                )
+            },
+        )
         private var sawEntry = active != null
         val listener = NavController.OnDestinationChangedListener { nav, _, _ ->
             val entry = nav.currentBackStackEntry
             if (active?.entry !== entry) {
                 val previous = active?.entry
-                active = entry?.let { Activation(it, initial = !sawEntry) }
-                if (entry != null) sawEntry = true
+                active = entry?.let {
+                    Activation(
+                        it,
+                        initial = !sawEntry,
+                    )
+                }
+                if (entry != null) {
+                    sawEntry = true
+                }
                 if (previous != null && previous.id != entry?.id && !applyingOrder) {
                     // NavController publica la nueva pila después de avisar a sus listeners.
                     val cause = if (nav.currentBackStack.value.any { it.id == entry?.id }) {
@@ -90,7 +112,9 @@ internal class KoreHostRouter(
         }
     }
 
-    private class GuardChecks(val routes: Set<Any>) : AbstractCoroutineContextElement(Key) {
+    private class GuardChecks(
+        val routes: Set<Any>,
+    ) : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<GuardChecks>
     }
 
@@ -111,15 +135,26 @@ internal class KoreHostRouter(
 
     fun activation(controller: NavController): Activation? = controllers.value[controller]?.active
 
-    fun isAuthorized(controller: NavController, entry: NavBackStackEntry): Boolean {
-        if (registry.destination(entry.destination)?.guards.isNullOrEmpty()) return true
+    fun isAuthorized(
+        controller: NavController,
+        entry: NavBackStackEntry,
+    ): Boolean {
+        if (registry.destination(entry.destination)?.guards.isNullOrEmpty()) {
+            return true
+        }
         val active = activation(controller)?.takeIf { it.entry === entry }
-        if (active?.approval == Approval.Allowed) return true
+        if (active?.approval == Approval.Allowed) {
+            return true
+        }
         return (active == null || active.approval == Approval.Failed) &&
             entry.savedStateHandle.get<Boolean>(KORE_ENTRY_WAS_AUTHORIZED) == true
     }
 
-    fun mount(host: KoreHostKey, controller: NavController, start: Any? = null): () -> Unit {
+    fun mount(
+        host: KoreHostKey,
+        controller: NavController,
+        start: Any? = null,
+    ): () -> Unit {
         require(host !in hosts) { "Ya hay un controlador montado para $host en este ámbito" }
         hosts[host] = MountedHost(controller, start)
         val unobserve = observe(controller)
@@ -133,13 +168,28 @@ internal class KoreHostRouter(
         reportFailures { guarded(route) } ?: route
     }
 
-    internal fun approveStart(controller: NavController, start: Any, route: Any, allowed: Any) {
+    internal fun approveStart(
+        controller: NavController,
+        start: Any,
+        route: Any,
+        allowed: Any,
+    ) {
         val active = activation(controller) ?: return
-        if (!controller.matches(active.entry, route)) return
+        if (!controller.matches(active.entry, route)) {
+            return
+        }
         if (allowed === route) {
-            if (registry.destination(active.entry.destination)?.guards?.isNotEmpty() == true) active.allow()
+            if (registry.destination(active.entry.destination)?.guards?.isNotEmpty() == true) {
+                active.allow()
+            }
             if (start !== allowed) {
-                record(controller, null, active.entry, KoreNavigationCause.GuardRedirect, start = start)
+                record(
+                    controller,
+                    null,
+                    active.entry,
+                    KoreNavigationCause.GuardRedirect,
+                    start = start,
+                )
             }
             return
         }
@@ -149,13 +199,21 @@ internal class KoreHostRouter(
             try {
                 yield()
                 orders.withLock {
-                    if (activation(controller) !== active || controller.currentBackStackEntry !== active.entry) return@withLock
+                    if (activation(controller) !== active ||
+                        controller.currentBackStackEntry !== active.entry
+                    ) {
+                        return@withLock
+                    }
                     val redirected = reportFailures {
                         val target = snapshot().requireTarget(controller, allowed::class, "KoreNavigation.start")
                         redirect(target, controller, allowed)
-                        if (target !== controller) active.deny()
+                        if (target !== controller) {
+                            active.deny()
+                        }
                     }
-                    if (redirected == null) active.allow()
+                    if (redirected == null) {
+                        active.allow()
+                    }
                 }
             } finally {
                 active.checking = false
@@ -163,56 +221,88 @@ internal class KoreHostRouter(
         }
     }
 
-    internal suspend fun approve(controller: NavController, active: Activation) = withContext(uiContext) {
-        checkActivation(controller, active, force = false)
+    internal suspend fun approve(
+        controller: NavController,
+        active: Activation,
+    ) = withContext(uiContext) {
+        checkActivation(
+            controller,
+            active,
+            force = false,
+        )
     }
 
     internal fun requestRevalidation() {
         // Se conserva el contexto de un check síncrono mediante la marca de la activación.
-        val activeChecks = controllers.value.values.mapNotNull { it.active?.takeIf(Activation::checking) }.toSet()
+        val activeChecks = controllers.value.values
+            .mapNotNull { it.active?.takeIf(Activation::checking) }
+            .toSet()
         scope.launch(uiContext) { revalidate(activeChecks) }
     }
 
     @PublishedApi
     @OptIn(KoreInternalApi::class)
-    internal fun dispatch(source: NavController, command: NavCommand) {
+    internal fun dispatch(
+        source: NavController,
+        command: NavCommand,
+    ) {
         val receipt = command.receipt
-        scope.launch(uiContext) {
-            try {
-                val execution = execute(source, command)
-                val status = when {
-                    execution == null -> NavOutcome.Status.Cancelled
-                    execution.redirected -> NavOutcome.Status.Redirected
-                    !execution.applied -> NavOutcome.Status.Rejected
-                    else -> NavOutcome.Status.Applied
+        scope
+            .launch(uiContext) {
+                try {
+                    val execution = execute(source, command)
+                    val status = when {
+                        execution == null -> NavOutcome.Status.Cancelled
+                        execution.redirected -> NavOutcome.Status.Redirected
+                        !execution.applied -> NavOutcome.Status.Rejected
+                        else -> NavOutcome.Status.Applied
+                    }
+                    receipt?.complete(
+                        NavOutcome(
+                            status,
+                            routeType = execution?.routeType,
+                        ),
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    receipt?.complete(NavOutcome(NavOutcome.Status.Rejected, error))
+                    report(error)
                 }
-                receipt?.complete(NavOutcome(status, routeType = execution?.routeType))
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                receipt?.complete(NavOutcome(NavOutcome.Status.Rejected, error))
-                report(error)
+            }.invokeOnCompletion {
+                receipt?.complete(NavOutcome(NavOutcome.Status.Cancelled))
             }
-        }.invokeOnCompletion {
-            receipt?.complete(NavOutcome(NavOutcome.Status.Cancelled))
-        }
     }
 
     fun activeHosts(): List<KoreHostKey> = hosts.keys.toList()
 
     internal suspend fun back(host: KoreHostKey): KoreNavigationResult {
         val controller = checkNotNull(hosts[host]?.controller) { "El host no está montado" }
-        val actual = execute(controller, NavCommand.Back("KoreNavigation", "back", null), describeBack = true)
-        if (actual == null) return KoreNavigationResult.Cancelled
-        if (!actual.applied) return KoreNavigationResult.Failed(IllegalStateException("No hay un destino al que volver"))
+        val actual = execute(
+            controller,
+            NavCommand.Back("KoreNavigation", "back", null),
+            describeBack = true,
+        )
+        if (actual == null) {
+            return KoreNavigationResult.Cancelled
+        }
+        if (!actual.applied) {
+            return KoreNavigationResult.Failed(IllegalStateException("No hay un destino al que volver"))
+        }
         return actual.route?.let { KoreNavigationResult.Navigated(it) } ?: KoreNavigationResult.Applied
     }
 
-    internal suspend fun navigate(type: String, json: String): KoreNavigationResult = withContext(uiContext) {
+    internal suspend fun navigate(
+        type: String,
+        json: String,
+    ): KoreNavigationResult = withContext(uiContext) {
         navigateResolved(registry.resolveRoute(type, json), KoreNavigationCause.Text)
     }
 
-    internal suspend fun open(url: String, waitForHost: Boolean = false): KoreNavigationResult = withContext(uiContext) {
+    internal suspend fun open(
+        url: String,
+        waitForHost: Boolean = false,
+    ): KoreNavigationResult = withContext(uiContext) {
         val resolved = registry.resolveLink(url)
         if (waitForHost && resolved is KoreNavigationResult.Navigated) {
             val mounted = withTimeoutOrNull(DEEP_LINK_HOST_TIMEOUT_MS) {
@@ -220,17 +310,28 @@ internal class KoreHostRouter(
                     hostForRoute(resolved.route::class)?.let(hosts::containsKey) == true
                 }.first { it }
             }
-            if (mounted == null) return@withContext KoreNavigationResult.Failed(
-                IllegalStateException("El host de la ruta ${resolved.route::class} no se montó en ${DEEP_LINK_HOST_TIMEOUT_MS} ms"),
-            )
+            if (mounted == null) {
+                return@withContext KoreNavigationResult.Failed(
+                    IllegalStateException(
+                        "El host de la ruta ${resolved.route::class} no se montó en ${DEEP_LINK_HOST_TIMEOUT_MS} ms",
+                    ),
+                )
+            }
         }
         navigateResolved(resolved, KoreNavigationCause.DeepLink)
     }
 
-    private suspend fun navigateResolved(resolved: KoreNavigationResult, cause: KoreNavigationCause): KoreNavigationResult {
-        if (resolved !is KoreNavigationResult.Navigated) return resolved
+    private suspend fun navigateResolved(
+        resolved: KoreNavigationResult,
+        cause: KoreNavigationCause,
+    ): KoreNavigationResult {
+        if (resolved !is KoreNavigationResult.Navigated) {
+            return resolved
+        }
         val actual = execute(
-            null, NavCommand.Navigate("KoreNavigation", "navigate", resolved.route, NavOptions()), cause,
+            null,
+            NavCommand.Navigate("KoreNavigation", "navigate", resolved.route, NavOptions()),
+            cause,
         )
         return actual?.route?.let { KoreNavigationResult.Navigated(it) } ?: KoreNavigationResult.Cancelled
     }
@@ -238,35 +339,61 @@ internal class KoreHostRouter(
     internal suspend fun revalidate(skip: Set<Activation> = emptySet()) = withContext(uiContext) {
         hosts.values.map { it.controller }.forEach { controller ->
             val active = activation(controller)
-            if (active != null && active !in skip) checkActivation(controller, active, force = true)
+            if (active != null && active !in skip) {
+                checkActivation(
+                    controller,
+                    active,
+                    force = true,
+                )
+            }
         }
     }
 
-    private suspend fun checkActivation(controller: NavController, active: Activation, force: Boolean) {
-        if (activation(controller) !== active || active.checking || (!force && active.approval != Approval.Pending)) return
+    private suspend fun checkActivation(
+        controller: NavController,
+        active: Activation,
+        force: Boolean,
+    ) {
+        if (activation(controller) !== active || active.checking ||
+            (!force && active.approval != Approval.Pending)
+        ) {
+            return
+        }
         val snapshot = snapshot()
         active.checking = true
         try {
             val route = registry.guardedRoute(active.entry) ?: return
-            if (route in coroutineContext[GuardChecks]?.routes.orEmpty()) return
+            if (route in coroutineContext[GuardChecks]?.routes.orEmpty()) {
+                return
+            }
             val allowed = guarded(route)
             orders.withLock {
-                if (!snapshot.isCurrent(controller)) return@withLock
+                if (!snapshot.isCurrent(controller)) {
+                    return@withLock
+                }
                 if (allowed === route) {
                     active.allow()
                 } else {
                     if (!snapshot.hasSameTarget(controller, allowed::class)) {
-                        if (active.approval == Approval.Pending) active.approval = Approval.Failed
+                        if (active.approval == Approval.Pending) {
+                            active.approval = Approval.Failed
+                        }
                         return@withLock
                     }
                     val target = snapshot.requireTarget(controller, allowed::class, "KoreNavigation.revalidate")
                     if (snapshot.isCurrent(target)) {
-                        if (target === controller) active.onBrowserRedirect?.invoke()
+                        if (target === controller) {
+                            active.onBrowserRedirect?.invoke()
+                        }
                         redirect(target, controller, allowed)
-                        if (target !== controller) active.deny()
+                        if (target !== controller) {
+                            active.deny()
+                        }
                     } else {
                         // El host de destino cambió durante el check. Se conserva la autorización anterior.
-                        if (active.approval == Approval.Pending) active.approval = Approval.Failed
+                        if (active.approval == Approval.Pending) {
+                            active.approval = Approval.Failed
+                        }
                     }
                 }
             }
@@ -305,21 +432,33 @@ internal class KoreHostRouter(
                 activations[controller] === activation(controller) &&
                 activations[controller]?.entry === controller.currentBackStackEntry &&
                 mounted.values.singleOrNull { it.controller === controller } ===
-                    hosts.values.singleOrNull { it.controller === controller }
+                hosts.values.singleOrNull { it.controller === controller }
 
-        fun hasSameTarget(source: NavController?, type: KClass<*>?): Boolean =
-            target(source, type) === snapshot().target(source, type)
+        fun hasSameTarget(
+            source: NavController?,
+            type: KClass<*>?,
+        ): Boolean = target(source, type) === snapshot().target(source, type)
 
-        fun requireTarget(source: NavController?, type: KClass<*>?, origin: String): NavController =
-            checkNotNull(target(source, type)) {
-                "$origin: el host ${type?.let(::hostForRoute)} de la ruta $type no está montado"
+        fun requireTarget(
+            source: NavController?,
+            type: KClass<*>?,
+            origin: String,
+        ): NavController = checkNotNull(target(source, type)) {
+            "$origin: el host ${type?.let(::hostForRoute)} de la ruta $type no está montado"
+        }
+
+        private fun target(
+            source: NavController?,
+            type: KClass<*>?,
+        ): NavController? {
+            if (type == null) {
+                return source
             }
-
-        private fun target(source: NavController?, type: KClass<*>?): NavController? {
-            if (type == null) return source
             val host = registry.destination(type)?.graph?.hostFor(compact) ?: return source
             val standalone = source?.takeIf { controller -> mounted.values.none { it.controller === controller } }
-            if (standalone != null && standalone.graph.findNode(type) != null) return standalone
+            if (standalone != null && standalone.graph.findNode(type) != null) {
+                return standalone
+            }
             return mounted[host]?.controller ?: standalone
         }
     }
@@ -367,21 +506,34 @@ internal class KoreHostRouter(
         } catch (error: Throwable) {
             if (!snapshot.isCurrent(target) || !snapshot.hasSameTarget(source, type) ||
                 (source != null && !snapshot.isCurrent(source))
-            ) return null
+            ) {
+                return null
+            }
             throw error
         }
         return orders.withLock {
-            if (!snapshot.isCurrent(target) || (source != null && !snapshot.isCurrent(source))) return@withLock null
-            if (!snapshot.hasSameTarget(source, type)) return@withLock null
+            if (!snapshot.isCurrent(target) || (source != null && !snapshot.isCurrent(source))) {
+                return@withLock null
+            }
+            if (!snapshot.hasSameTarget(source, type)) {
+                return@withLock null
+            }
             val redirectedByGuard = allowed != null && allowed !== route
             val before = target.currentBackStackEntry
             if (redirectedByGuard) {
                 val redirectSource = source ?: target
-                if (!snapshot.hasSameTarget(redirectSource, allowed::class)) return@withLock null
+                if (!snapshot.hasSameTarget(redirectSource, allowed::class)) {
+                    return@withLock null
+                }
                 val redirected = snapshot.requireTarget(redirectSource, allowed::class, origin)
-                if (!snapshot.isCurrent(redirected)) return@withLock null
+                if (!snapshot.isCurrent(redirected)) {
+                    return@withLock null
+                }
                 redirect(
-                    redirected, redirectSource, allowed, command.takeUnless { source == null || describeBack },
+                    redirected,
+                    redirectSource,
+                    allowed,
+                    command.takeUnless { source == null || describeBack },
                     if (cause == KoreNavigationCause.DeepLink) cause else KoreNavigationCause.GuardRedirect,
                 )
                 val result = (command as? NavCommand.Back)?.result
@@ -393,10 +545,14 @@ internal class KoreHostRouter(
                     linkStart?.let { start ->
                         val current = target.currentBackStackEntry
                         val alreadyOnLink = current != null && allowed != null && target.matches(current, allowed)
-                        val directlyAboveStart = target.previousBackStackEntry?.let { target.matches(it, start) } == true
+                        val directlyAboveStart =
+                            target.previousBackStackEntry?.let { target.matches(it, start) } == true
                         if (!alreadyOnLink || !directlyAboveStart) {
                             if (target.containsRoute(start)) {
-                                target.popBackStack(start, inclusive = false)
+                                target.popBackStack(
+                                    start,
+                                    inclusive = false,
+                                )
                             } else if (start != allowed) {
                                 target.navigate(start)
                                 activation(target)?.allow()
@@ -405,10 +561,13 @@ internal class KoreHostRouter(
                     }
                     if (cause != KoreNavigationCause.DeepLink || allowed == null ||
                         target.currentBackStackEntry?.let { target.matches(it, allowed) } != true
-                    ) target.apply(command, registry)
+                    ) {
+                        target.apply(command, registry)
+                    }
                 }
                 val current = activation(target)
-                if (current != null && allowed != null && registry.destination(allowed::class)?.guards?.isNotEmpty() == true &&
+                if (current != null && allowed != null &&
+                    registry.destination(allowed::class)?.guards?.isNotEmpty() == true &&
                     target.matches(current.entry, allowed)
                 ) {
                     current.allow()
@@ -417,25 +576,32 @@ internal class KoreHostRouter(
             val current = target.currentBackStackEntry
             val isBack = command is NavCommand.Back || command is NavCommand.BackTo
             val applied = redirectedByGuard || !isBack || before !== current
-            val finalDestination = if (redirectedByGuard) registry.destination(allowed::class)
-                else current?.destination?.let(registry::destination)
+            val finalDestination = if (redirectedByGuard) {
+                registry.destination(allowed::class)
+            } else {
+                current?.destination?.let(registry::destination)
+            }
             val finalRoute = allowed ?: if (describeBack && applied && current != null && finalDestination != null) {
                 reportFailures { registry.typedRoute(finalDestination, current) }
-            } else null
+            } else {
+                null
+            }
             Execution(finalRoute, redirectedByGuard, applied, finalDestination?.serialName)
         }
     }
 
     private fun NavController.containsRoute(route: Any): Boolean = entryFor(route) != null
 
-    private fun NavController.matches(entry: NavBackStackEntry, route: Any): Boolean = entryFor(route) === entry
+    private fun NavController.matches(
+        entry: NavBackStackEntry,
+        route: Any,
+    ): Boolean = entryFor(route) === entry
 
-    private fun NavController.entryFor(route: Any): NavBackStackEntry? =
-        try {
-            getBackStackEntry(route)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun NavController.entryFor(route: Any): NavBackStackEntry? = try {
+        getBackStackEntry(route)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     private fun redirect(
         target: NavController,
@@ -445,10 +611,14 @@ internal class KoreHostRouter(
         cause: KoreNavigationCause = KoreNavigationCause.GuardRedirect,
     ) {
         applyObserved(target, source, cause, origin) {
-            target.apply(NavCommand.ReplaceAll(origin?.viewModel ?: "KoreNavigation", origin?.action ?: "redirect", route))
+            target.apply(
+                NavCommand.ReplaceAll(origin?.viewModel ?: "KoreNavigation", origin?.action ?: "redirect", route),
+            )
         }
         val current = activation(target)
-        if (current != null && registry.destination(route::class)?.guards?.isNotEmpty() == true) current.allow()
+        if (current != null && registry.destination(route::class)?.guards?.isNotEmpty() == true) {
+            current.allow()
+        }
     }
 
     fun activeEntry(host: KoreHostKey): NavBackStackEntry? {
@@ -482,7 +652,9 @@ internal class KoreHostRouter(
             observed.applyingOrder = false
         }
         val after = observed.active?.entry
-        if (before?.id != after?.id) record(target, from, after, cause, command)
+        if (before?.id != after?.id) {
+            record(target, from, after, cause, command)
+        }
     }
 
     internal fun hostOf(controller: NavController): KoreHostKey? =
@@ -494,14 +666,21 @@ internal class KoreHostRouter(
         val visited = mutableSetOf<Any>()
         while (true) {
             check(route !in nested && visited.add(route)) {
-                "Ciclo de redirects de guards: ${(visited.toList() + route).joinToString(" → ") { it::class.toString() }}"
+                "Ciclo de redirects de guards: ${(visited.toList() + route).joinToString(
+                    " → ",
+                ) { it::class.toString() }}"
             }
             check(visited.size <= 32) { "Se superó el límite de redirects de guards para ${initial::class}" }
             val destination = registry.destination(route::class)
-            check(destination != null || route === initial) { "El destino del redirect ${route::class} no está registrado" }
+            check(
+                destination != null || route === initial,
+            ) { "El destino del redirect ${route::class} no está registrado" }
             val redirect = withContext(GuardChecks(nested + visited)) {
                 destination?.guards.orEmpty().firstNotNullOfOrNull { key ->
-                    registry.guardsByKey.getValue(key).resolve().check(route) as? GuardResult.Redirect
+                    registry.guardsByKey
+                        .getValue(key)
+                        .resolve()
+                        .check(route) as? GuardResult.Redirect
                 }
             } ?: return route
             route = redirect.route

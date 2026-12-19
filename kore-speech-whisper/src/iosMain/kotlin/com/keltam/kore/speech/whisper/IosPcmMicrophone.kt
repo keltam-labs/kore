@@ -7,8 +7,8 @@ import kotlinx.cinterop.pointed
 import kotlinx.cinterop.value
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import platform.AVFAudio.AVAudioConverter
 import platform.AVFAudio.AVAudioConverterInputStatus_HaveData
 import platform.AVFAudio.AVAudioConverterInputStatus_NoDataNow
@@ -26,13 +26,14 @@ import platform.AVFAudio.inputAvailable
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class IosPcmMicrophone : PcmMicrophone {
-
     override val lock: Mutex = Mutex()
 
     override fun isAvailable(): Boolean = AVAudioSession.sharedInstance().inputAvailable
 
     override suspend fun open(): PcmAudioStream = withContext(Dispatchers.Main.immediate) {
-        if (!IosMicrophonePermission.isGranted()) throw MicrophoneDeniedException()
+        if (!IosMicrophonePermission.isGranted()) {
+            throw MicrophoneDeniedException()
+        }
         val stream = Stream(MicrophoneAudio())
         try {
             stream.start()?.let { throw it }
@@ -43,8 +44,9 @@ internal class IosPcmMicrophone : PcmMicrophone {
         }
     }
 
-    private class Stream(private val audio: MicrophoneAudio) : PcmAudioStream {
-
+    private class Stream(
+        private val audio: MicrophoneAudio,
+    ) : PcmAudioStream {
         /** Audio convertido del hilo de captura, con un límite de espera en memoria. */
         private val chunks = Channel<ByteArray>(64)
 
@@ -67,7 +69,13 @@ internal class IosPcmMicrophone : PcmMicrophone {
             while (filled < buffer.size) {
                 val chunk = pending ?: chunks.receiveCatching().getOrNull() ?: break
                 val count = minOf(buffer.size - filled, chunk.size - pendingOffset)
-                chunk.copyInto(buffer, destinationOffset = filled, startIndex = pendingOffset, endIndex = pendingOffset + count)
+                chunk.copyInto(
+                    buffer,
+                    destinationOffset = filled,
+                    startIndex = pendingOffset,
+                    endIndex =
+                        pendingOffset + count,
+                )
                 filled += count
                 pendingOffset += count
                 if (pendingOffset == chunk.size) {
@@ -81,7 +89,9 @@ internal class IosPcmMicrophone : PcmMicrophone {
         }
 
         override suspend fun close() {
-            if (isClosed) return
+            if (isClosed) {
+                return
+            }
             isClosed = true
             try {
                 withContext(Dispatchers.Main.immediate) { audio.release() }
@@ -92,21 +102,28 @@ internal class IosPcmMicrophone : PcmMicrophone {
     }
 
     /** Convierte buffers de [inputFormat] a 16 kHz, mono y PCM de 16 bits. Es de un solo hilo: el de audio. */
-    private class Pcm16Converter(inputFormat: AVAudioFormat) {
-
+    private class Pcm16Converter(
+        inputFormat: AVAudioFormat,
+    ) {
         private val outputFormat = AVAudioFormat(
             commonFormat = AVAudioPCMFormatInt16,
             sampleRate = WhisperAudio.SAMPLE_RATE.toDouble(),
             channels = 1u,
             interleaved = true,
         )
-        private val converter = AVAudioConverter(fromFormat = inputFormat, toFormat = outputFormat)
+        private val converter = AVAudioConverter(
+            fromFormat = inputFormat,
+            toFormat = outputFormat,
+        )
         private val sampleRatio = outputFormat.sampleRate / inputFormat.sampleRate
 
         /** [input] como PCM little endian, o null si no salio audio. */
         fun convert(input: AVAudioPCMBuffer): ByteArray? {
             val capacity = (input.frameLength.toDouble() * sampleRatio).toUInt() + EXTRA_FRAMES
-            val output = AVAudioPCMBuffer(pCMFormat = outputFormat, frameCapacity = capacity)
+            val output = AVAudioPCMBuffer(
+                pCMFormat = outputFormat,
+                frameCapacity = capacity,
+            )
             var supplied = false
             converter.convertToBuffer(output, null) { _, status ->
                 if (supplied) {
@@ -120,7 +137,9 @@ internal class IosPcmMicrophone : PcmMicrophone {
             }
             val frames = output.frameLength.toInt()
             val samples = output.int16ChannelData?.get(0) ?: return null
-            if (frames == 0) return null
+            if (frames == 0) {
+                return null
+            }
             val bytes = ByteArray(frames * 2)
             for (frame in 0 until frames) {
                 val sample = samples[frame].toInt()

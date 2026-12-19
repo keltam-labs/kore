@@ -6,4 +6,6 @@ package com.keltam.kore
  */
 @Target(AnnotationTarget.FILE, AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.SOURCE)
-public annotation class OutsideTheme(public val reason: String)
+public annotation class OutsideTheme(
+    public val reason: String,
+)

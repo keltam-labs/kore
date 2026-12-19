@@ -13,7 +13,6 @@ import kotlin.test.assertTrue
  * marca de inicializado viven en memoria, así que un ViewModel nuevo con el mismo handle empieza de cero.
  */
 class SavedStateHandleTest {
-
     @Test
     fun givenNavigationArgument_whenViewModelCreated_thenDefaultUiStateReadsIt() = runKoreTest {
         val viewModel = DetailViewModel(SavedStateHandle(mapOf(ID_ARGUMENT to "42")))
@@ -23,19 +22,23 @@ class SavedStateHandleTest {
     }
 
     @Test
-    fun givenInitializedViewModelWithChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() =
-        runKoreTest {
-            val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
-            val previous = DetailViewModel(handle)
-            previous.markInitialized()
-            previous.setUiState(DetailState(id = "42", title = "Cargado"))
-            assertTrue(previous.isInitialized)
+    fun givenChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() = runKoreTest {
+        val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
+        val previous = DetailViewModel(handle)
+        previous.markInitialized()
+        previous.setUiState(
+            DetailState(
+                id = "42",
+                title = "Cargado",
+            ),
+        )
+        assertTrue(previous.isInitialized)
 
-            val recreated = DetailViewModel(handle)
+        val recreated = DetailViewModel(handle)
 
-            assertEquals(DetailState(id = "42"), recreated.uiState)
-            assertFalse(recreated.isInitialized)
-        }
+        assertEquals(DetailState(id = "42"), recreated.uiState)
+        assertFalse(recreated.isInitialized)
+    }
 
     @Test
     fun givenMarkInitializedAndStateChange_whenDone_thenNothingIsWrittenToHandle() = runKoreTest {
@@ -43,7 +46,12 @@ class SavedStateHandleTest {
         val viewModel = DetailViewModel(handle)
 
         viewModel.markInitialized()
-        viewModel.setUiState(DetailState(id = "42", title = "Cargado"))
+        viewModel.setUiState(
+            DetailState(
+                id = "42",
+                title = "Cargado",
+            ),
+        )
 
         assertEquals(setOf(ID_ARGUMENT), handle.keys())
     }
@@ -58,7 +66,10 @@ class SavedStateHandleTest {
         assertSame(handle, viewModel.handleForTest())
     }
 
-    private data class DetailState(val id: String?, val title: String? = null) : UiState
+    private data class DetailState(
+        val id: String?,
+        val title: String? = null,
+    ) : UiState
 
     private sealed interface DetailIntent : UiIntent
 

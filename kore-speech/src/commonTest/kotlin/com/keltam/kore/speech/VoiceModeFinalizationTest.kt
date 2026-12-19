@@ -55,7 +55,12 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         advanceTimeBy(200)
         val afterPause = recognizer.stopCount
         val audio = SpeechAudio(shortArrayOf(1, -2), 16_000)
-        recognizer.emit(SpeechEvent.Final(text = "Crea un proceso para hacer pan", audio = audio))
+        recognizer.emit(
+            SpeechEvent.Final(
+                text = "Crea un proceso para hacer pan",
+                audio = audio,
+            ),
+        )
         runCurrent()
 
         // Assert

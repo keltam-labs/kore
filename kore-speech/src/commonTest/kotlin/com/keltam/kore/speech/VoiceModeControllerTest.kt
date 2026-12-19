@@ -16,7 +16,11 @@ internal class VoiceModeControllerTest : VoiceModeFixture() {
     @Test
     fun givenDosControladoresConElMismoReconocedor_whenElSegundoEmpieza_thenElPrimeroSeApaga() = runTest {
         val first = controller()
-        val second = VoiceModeController(recognizer, backgroundScope, onUpdate = {})
+        val second = VoiceModeController(
+            recognizer,
+            backgroundScope,
+            onUpdate = {},
+        )
         first.start("es")
         runCurrent()
         recognizer.emit(SpeechEvent.Listening)
@@ -222,7 +226,6 @@ internal class VoiceModeControllerTest : VoiceModeFixture() {
         assertEquals("", afterPause)
         assertEquals(VoiceModeState(), controller.state)
     }
-
 
     @Test
     fun givenUnIdleCorto_whenLaPreparacionTardaMas_thenLaEsperaEmpiezaAlEscuchar() = runTest {

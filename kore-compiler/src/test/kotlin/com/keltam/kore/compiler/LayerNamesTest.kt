@@ -9,7 +9,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LayerNamesTest {
-
     @Test
     fun givenLayerNames_whenValidated_thenUseTheExpectedSuffixes() {
         assertEquals("SaveAddress", LayerNames.useCaseBase("SaveAddressUC"))
@@ -28,11 +27,27 @@ class LayerNamesTest {
     @Test
     fun givenWrappedReturnTypes_whenSearched_thenFindsClassesFromThePackageAtAnyDepth() {
         val result = UseCaseType("SaveAddressResult", "app.address")
-        val nested = UseCaseType("Error", "app.address", enclosingClasses = listOf("app.address.SaveAddressUC"))
+        val nested = UseCaseType(
+            "Error",
+            "app.address",
+            enclosingClasses = listOf("app.address.SaveAddressUC"),
+        )
         val foreign = UseCaseType("Location", "app.common")
-        val kotlinResult = UseCaseType("Result", "kotlin", arguments = listOf(result))
-        val list = UseCaseType("List", "kotlin.collections", arguments = listOf(result, nested, foreign))
-        val flow = UseCaseType("Flow", "kotlinx.coroutines.flow", arguments = listOf(list))
+        val kotlinResult = UseCaseType(
+            "Result",
+            "kotlin",
+            arguments = listOf(result),
+        )
+        val list = UseCaseType(
+            "List",
+            "kotlin.collections",
+            arguments = listOf(result, nested, foreign),
+        )
+        val flow = UseCaseType(
+            "Flow",
+            "kotlinx.coroutines.flow",
+            arguments = listOf(list),
+        )
 
         assertEquals(setOf("SaveAddressResult"), kotlinResult.ownClasses("app.address", "app.address.SaveAddressUC"))
         assertEquals(setOf("SaveAddressResult"), flow.ownClasses("app.address", "app.address.SaveAddressUC"))

@@ -20,7 +20,9 @@ import kotlinx.serialization.Serializable
 @SerialName("notas")
 data object NotesRoute
 
-data class NotesState(val count: Int = 0) : UiState
+data class NotesState(
+    val count: Int = 0,
+) : UiState
 
 @Serializable
 sealed interface NotesIntent : UiIntent {
@@ -40,8 +42,10 @@ fun interface BeforeAddingNote {
 }
 
 @KoreModel
-class NotesViewModel(handle: SavedStateHandle, private val beforeAdding: BeforeAddingNote?) :
-    KoreViewModel<NotesState, NotesIntent, UiEffect>(handle, { NotesState() }) {
+class NotesViewModel(
+    handle: SavedStateHandle,
+    private val beforeAdding: BeforeAddingNote?,
+) : KoreViewModel<NotesState, NotesIntent, UiEffect>(handle, { NotesState() }) {
     @Action(NotesIntent.Add::class)
     suspend fun add() {
         beforeAdding?.await()
@@ -54,7 +58,10 @@ class NotesViewModel(handle: SavedStateHandle, private val beforeAdding: BeforeA
     }
 }
 
-@KoreScreen(route = NotesRoute::class, deepLink = KoreScreen.NO_LINK)
+@KoreScreen(
+    route = NotesRoute::class,
+    deepLink = KoreScreen.NO_LINK,
+)
 @Composable
 fun NotesScreen() = Stateful<NotesViewModel> {
     val state = uiState()

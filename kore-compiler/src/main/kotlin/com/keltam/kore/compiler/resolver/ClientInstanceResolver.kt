@@ -9,7 +9,10 @@ import com.keltam.kore.compiler.model.ClientInstanceSpec
 import com.squareup.kotlinpoet.MemberName
 
 /** Una función validada que crea un cliente para Koin. */
-internal data class ResolvedClientInstance(val spec: ClientInstanceSpec, val declaration: KSFunctionDeclaration)
+internal data class ResolvedClientInstance(
+    val spec: ClientInstanceSpec,
+    val declaration: KSFunctionDeclaration,
+)
 
 internal object ClientInstanceResolver {
     fun resolve(
@@ -36,15 +39,23 @@ internal object ClientInstanceResolver {
         var valid = function.isValidKoinProvider(label, logger)
         val returnType = function.returnType?.resolve()
         if (returnType == null || returnType.nullability != Nullability.NOT_NULL ||
-            returnType.declaration.expandedDeclaration().qualifiedName?.asString() != KoreNames.HTTP_CLIENT.canonicalName
+            returnType.declaration
+                .expandedDeclaration()
+                .qualifiedName
+                ?.asString() !=
+            KoreNames.HTTP_CLIENT.canonicalName
         ) {
             logger.error("$label debe devolver HttpClient", function)
             valid = false
         }
-        if (!valid || function.reportOverloads(label, resolver, logger)) return null
+        if (!valid || function.reportOverloads(label, resolver, logger)) {
+            return null
+        }
 
         val instanceName = function.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE)?.argument("name") as? String
-        if (instanceName.reportBlankQualifier("@HttpClientInstance", function, logger)) return null
+        if (instanceName.reportBlankQualifier("@HttpClientInstance", function, logger)) {
+            return null
+        }
         val spec = ClientInstanceSpec(
             function = MemberName(function.packageName.asString(), function.simpleName.asString()),
             name = instanceName?.takeIf { it.isNotEmpty() },

@@ -12,7 +12,10 @@ import kotlin.test.assertFalse
 class QueuedRepositoryProcessorTest {
     @Test
     fun givenVarargBeforeRequiredParameters_whenCallingWrapper_thenForwardsAllArguments() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             interface NotesRepository {
                 suspend fun save(vararg ids: Int, force: Boolean, label: String): String
             }
@@ -26,14 +29,20 @@ class QueuedRepositoryProcessorTest {
                     NotesRepositoryQueued(NotesRepositoryImpl(), CallQueues()).save(2, 7, force = true, label = "ok")
                 }
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertEquals("2, 7/true/ok", result.run("notes.Check"))
     }
 
     @Test
     fun givenQueuedRepository_whenProcessed_thenGeneratesSignaturesKeysAndRegistration() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             private object Mutations
             typealias Stream<T> = Flow<T>
             typealias NoteId = String
@@ -77,7 +86,10 @@ class QueuedRepositoryProcessorTest {
                 override suspend fun <T : Stream<Int>> boundedStream(): T = error("Sin flujo")
                 override fun label(): String = "notas"
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val files = result.generatedFilesByName()
         val wrapper = files.getValue("NotesRepositoryQueued.kt")
@@ -95,7 +107,9 @@ class QueuedRepositoryProcessorTest {
         assertContains(wrapper, "#convert(T)<T:kotlin.Number>")
         assertContains(wrapper, "#convert(T)<T:kotlin.CharSequence>")
         assertContains(wrapper, "echo<T>(`value`)")
-        for (direct in listOf("parallel", "stream", "genericStream", "boundedStream", "label")) assertFalse("fun $direct(" in wrapper)
+        for (direct in listOf("parallel", "stream", "genericStream", "boundedStream", "label")) {
+            assertFalse("fun $direct(" in wrapper)
+        }
         val module = files.values.single { "factory<NotesRepository>" in it }
         assertContains(module, "NotesRepositoryQueued(NotesRepositoryImpl(), get())")
         assertContains(module.substringAfter("includes(").substringBefore(")"), "koreSyncModule")
@@ -103,7 +117,10 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenDirectFunctionsOnly_thenRegistersImplementationWithoutWrapper() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             interface NotesRepository { suspend fun sync() }
             @Concurrent @Repository class NotesRepositoryImpl : NotesRepository {
                 override suspend fun sync() {}
@@ -122,7 +139,10 @@ class QueuedRepositoryProcessorTest {
                 override suspend fun stream(): SharedFlow<Int> = MutableSharedFlow()
                 override fun label(): String = "notas"
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val files = result.generatedFilesByName()
         assertFalse(files.keys.any { it.endsWith("RepositoryQueued.kt") })
@@ -204,46 +224,70 @@ class QueuedRepositoryProcessorTest {
             @JvmInline value class Revision(val value: Int)
             class Other
         """
-        assertDiagnostics("""
+        assertDiagnostics(
+            """
             $contracts
             interface NotesRepository { suspend fun save(id: Other?) }
             @Repository class NotesRepositoryImpl : NotesRepository {
                 override suspend fun save(@QueueKey id: Other?) {}
             }
-        """, "@QueueKey notes.NotesRepositoryImpl.save(id) requiere un tipo con igualdad estructural")
-        val result = compile(source("""
+        """,
+            "@QueueKey notes.NotesRepositoryImpl.save(id) requiere un tipo con igualdad estructural",
+        )
+        val result =
+            compile(
+                source(
+                    """
             $contracts
             interface NotesRepository { suspend fun save(id: Id?, all: All, kind: Kind, revision: Revision) }
             @Repository class NotesRepositoryImpl : NotesRepository {
                 override suspend fun save(@QueueKey id: Id?, @QueueKey all: All, @QueueKey kind: Kind,
                     @QueueKey revision: Revision) {}
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
     }
 
     @Test
     fun givenValueClassFromClasspath_thenAcceptsItAsQueueKey() {
-        val library = compile(SourceFile.kotlin("Revision.kt", """
+        val library =
+            compile(
+                SourceFile.kotlin(
+                    "Revision.kt",
+                    """
             package lib
             @JvmInline value class Revision(val value: Int)
-        """.trimIndent()))
+                    """.trimIndent(),
+                ),
+            )
         assertEquals(ExitCode.OK, library.exitCode, library.messages)
 
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             import lib.Revision
             interface NotesRepository { suspend fun save(revision: Revision) }
             @Repository class NotesRepositoryImpl : NotesRepository {
                 override suspend fun save(@QueueKey revision: Revision) {}
             }
-        """), classpath = listOf(library.outputDirectory), options = moduleOptions)
+        """,
+                ),
+                classpath = listOf(library.outputDirectory),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertContains(result.generatedFilesByName().getValue("NotesRepositoryQueued.kt"), ", revision)")
     }
 
     @Test
     fun givenOptInTypesInSignature_thenWrapperOptsIn() {
-        val contract = SourceFile.kotlin("Contract.kt", """
+        val contract = SourceFile.kotlin(
+            "Contract.kt",
+            """
             @file:OptIn(ParameterApi::class, ReturnApi::class, ArgumentApi::class, BoundApi::class)
             package notes
 
@@ -262,15 +306,23 @@ class QueuedRepositoryProcessorTest {
                 suspend fun list(): List<Note>
                 suspend fun <T : Identifier> store(id: T)
             }
-        """.trimIndent())
-        val result = compile(contract, source("""
+            """.trimIndent(),
+        )
+        val result =
+            compile(
+                contract,
+                source(
+                    """
             @OptIn(ParameterApi::class, ReturnApi::class, ArgumentApi::class, BoundApi::class)
             @Repository class NotesRepositoryImpl : NotesRepository {
                 override suspend fun save(draft: Draft): Summary = Summary()
                 override suspend fun list(): List<Note> = emptyList()
                 override suspend fun <T : Identifier> store(id: T) {}
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val wrapper = result.generatedFilesByName().getValue("NotesRepositoryQueued.kt")
@@ -281,7 +333,10 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenOptInMember_thenWrapperOptsIn() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             @RequiresOptIn(level = RequiresOptIn.Level.ERROR) annotation class ExperimentalSync
 
             interface NotesRepository { @ExperimentalSync suspend fun sync() }
@@ -289,7 +344,10 @@ class QueuedRepositoryProcessorTest {
             @Repository class NotesRepositoryImpl : NotesRepository {
                 @ExperimentalSync override suspend fun sync() {}
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertContains(result.generatedFilesByName().getValue("NotesRepositoryQueued.kt"), "ExperimentalSync::class")
@@ -297,7 +355,10 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenDeprecatedMembers_thenWrapperCompilesWithoutDeprecationWarnings() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             interface NotesRepository {
                 @Deprecated("Usa sync", level = DeprecationLevel.ERROR)
                 suspend fun legacy()
@@ -311,9 +372,12 @@ class QueuedRepositoryProcessorTest {
                 @Deprecated("Usa sync", level = DeprecationLevel.WARNING)
                 override suspend fun old() {}
             }
-        """), options = moduleOptions) {
-            allWarningsAsErrors = true
-        }
+        """,
+                ),
+                options = moduleOptions,
+            ) {
+                allWarningsAsErrors = true
+            }
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
     }
@@ -322,7 +386,10 @@ class QueuedRepositoryProcessorTest {
     fun givenSharedQueueWithDifferentKeyShapes_thenRejectsEveryMismatch() {
         for (parameters in listOf("", "id: Int", "id: String, revision: Int")) {
             val keys = parameters.split(", ").filter { it.isNotEmpty() }.joinToString { "@QueueKey $it" }
-            val result = compile(source("""
+            val result =
+                compile(
+                    source(
+                        """
                 object Mutations
                 interface NotesRepository { suspend fun save(id: String) }
                 @Repository class NotesRepositoryImpl : NotesRepository {
@@ -332,7 +399,10 @@ class QueuedRepositoryProcessorTest {
                 @Repository class ArchiveRepositoryImpl : ArchiveRepository {
                     @SharedQueue(Mutations::class) override suspend fun remove($keys) {}
                 }
-            """), options = moduleOptions)
+            """,
+                    ),
+                    options = moduleOptions,
+                )
             assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
             assertContains(result.messages, "comparten cola solo si usan los mismos @QueueKey")
         }
@@ -340,16 +410,25 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenNestedRepository_whenProcessed_thenKeepsNameBoundaries() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             interface NotesRepository { suspend fun sync() }
             object Admin {
                 @Repository class NotesRepositoryImpl : NotesRepository {
                     override suspend fun sync() {}
                 }
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFilesByName().getValue("Admin_NotesRepositoryQueued.kt"), "class Admin_NotesRepositoryQueued")
+        assertContains(
+            result.generatedFilesByName().getValue("Admin_NotesRepositoryQueued.kt"),
+            "class Admin_NotesRepositoryQueued",
+        )
     }
 
     @Test
@@ -366,7 +445,10 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenTwoWrappersWithSameName_thenReportsGeneratedClassCollision() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             object Admin {
                 interface NotesRepository { suspend fun sync() }
                 @Repository class NotesRepositoryImpl : NotesRepository {
@@ -377,7 +459,10 @@ class QueuedRepositoryProcessorTest {
             @Repository class Admin_NotesRepositoryImpl : Admin_NotesRepository {
                 override suspend fun sync() {}
             }
-        """), options = moduleOptions)
+        """,
+                ),
+                options = moduleOptions,
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "no puede generar notes.Admin_NotesRepositoryQueued: es el envoltorio de")
     }
@@ -406,14 +491,17 @@ class QueuedRepositoryProcessorTest {
     @Test
     fun givenMissingKoreSync_thenReportsHowToEnableOrSkipQueues() {
         val result = compile(
-            SourceFile.kotlin("Notes.kt", """
+            SourceFile.kotlin(
+                "Notes.kt",
+                """
                 package notes
                 import com.keltam.kore.Repository
                 interface NotesRepository { suspend fun sync() }
                 @Repository class NotesRepositoryImpl : NotesRepository {
                     override suspend fun sync() {}
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             classpath = listOf(classpathOf(com.keltam.kore.Repository::class.java)),
             inheritClassPath = false,
             options = moduleOptions,
@@ -428,18 +516,25 @@ class QueuedRepositoryProcessorTest {
 
     @Test
     fun givenSharedQueue_whenKoinResolvesFactories_thenSerializesCallsAcrossModules() {
-        val archive = compile(source("""
+        val archive =
+            compile(
+                source(
+                    """
             object Mutations
             interface ArchiveRepository { suspend fun delete(id: Int, block: suspend () -> Unit) }
             @Repository class ArchiveRepositoryImpl : ArchiveRepository {
                 @SharedQueue(Mutations::class)
                 override suspend fun delete(@QueueKey id: Int, block: suspend () -> Unit) = block()
             }
-        """), options = mapOf("kore.moduleId" to ":archive"))
+        """,
+                ),
+                options = mapOf("kore.moduleId" to ":archive"),
+            )
         assertEquals(ExitCode.OK, archive.exitCode, archive.messages)
 
         val notes = compile(
-            source("""
+            source(
+                """
                 import com.keltam.kore.generated.KoreModule__carchive
                 import com.keltam.kore.generated.KoreModule__cnotes
                 import kotlinx.coroutines.*
@@ -501,7 +596,8 @@ class QueuedRepositoryProcessorTest {
                         check(entered.isCompleted)
                     }
                 }
-            """),
+            """,
+            ),
             classpath = listOf(archive.outputDirectory),
             options = moduleOptions,
         )
@@ -509,20 +605,32 @@ class QueuedRepositoryProcessorTest {
         assertEquals("colas compartidas", notes.run("notes.Check"))
     }
 
-    private fun assertDiagnostics(code: String, vararg diagnostics: String) {
-        val result = compile(source(code), options = moduleOptions)
+    private fun assertDiagnostics(
+        code: String,
+        vararg diagnostics: String,
+    ) {
+        val result = compile(
+            source(code),
+            options = moduleOptions,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         diagnostics.forEach { assertContains(result.messages, "[Kore] $it") }
     }
 
-    private fun source(code: String) = SourceFile.kotlin("Notes.kt", """
+    private fun source(code: String) = SourceFile.kotlin(
+        "Notes.kt",
+        """
         package notes
         import com.keltam.kore.Repository
         import com.keltam.kore.sync.*
         import kotlinx.coroutines.flow.*
-    """.trimIndent() + "\n" + code.trimIndent())
+        """.trimIndent() + "\n" + code.trimIndent(),
+    )
 
-    private fun classpathOf(type: Class<*>) = java.io.File(type.protectionDomain.codeSource.location.toURI())
+    private fun classpathOf(type: Class<*>) = java.io.File(
+        type.protectionDomain.codeSource.location
+            .toURI(),
+    )
 
     private val moduleOptions = mapOf("kore.moduleId" to ":notes")
 }

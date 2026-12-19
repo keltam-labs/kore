@@ -35,7 +35,6 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 @OptIn(ExperimentalCoroutinesApi::class, KoreInternalApi::class)
 class KoreTestTest {
-
     /** La respuesta que espera el intent `Wait`. */
     private val answer = CompletableDeferred<Unit>()
 
@@ -88,7 +87,12 @@ class KoreTestTest {
         val viewModel = ClockViewModel()
         viewModel.execUiIntent(ClockIntent.Wait)
 
-        val error = assertFailsWith<AssertionError> { awaitIdle(viewModel, timeout = 50.milliseconds) }
+        val error = assertFailsWith<AssertionError> {
+            awaitIdle(
+                viewModel,
+                timeout = 50.milliseconds,
+            )
+        }
 
         assertEquals(
             "ClockViewModel sigue con intents en curso después de esperar 50ms (¿falta llamar a bindKoreIntents?)",
@@ -115,31 +119,39 @@ class KoreTestTest {
     }
 
     @Test
-    fun givenEffectSentBeforeCollecting_whenCollectUiEffects_thenEachEffectArrivesInOrderWithoutWaiting() = runKoreTest {
-        val viewModel = ClockViewModel()
-        viewModel.execUiIntent(ClockIntent.Notify(id = 1))
+    fun givenEffectSentBeforeCollecting_whenCollectUiEffects_thenEachEffectArrivesInOrderWithoutWaiting() =
+        runKoreTest {
+            val viewModel = ClockViewModel()
+            viewModel.execUiIntent(ClockIntent.Notify(id = 1))
 
-        val effects = collectUiEffects(viewModel)
-        viewModel.execUiIntent(ClockIntent.Notify(id = 2))
+            val effects = collectUiEffects(viewModel)
+            viewModel.execUiIntent(ClockIntent.Notify(id = 2))
 
-        assertEquals(listOf(ClockEffect.Notified(id = 1), ClockEffect.Notified(id = 2)), effects)
-    }
+            assertEquals(listOf(ClockEffect.Notified(id = 1), ClockEffect.Notified(id = 2)), effects)
+        }
 
     private sealed interface ClockIntent : UiIntent {
         data object Tick : ClockIntent
+
         data object Wait : ClockIntent
-        data class Notify(val id: Int) : ClockIntent
+
+        data class Notify(
+            val id: Int,
+        ) : ClockIntent
     }
 
-    private data class ClockState(val ticks: Int = 0) : UiState
+    private data class ClockState(
+        val ticks: Int = 0,
+    ) : UiState
 
     private sealed interface ClockEffect : UiEffect {
-        data class Notified(val id: Int) : ClockEffect
+        data class Notified(
+            val id: Int,
+        ) : ClockEffect
     }
 
     private inner class ClockViewModel :
         KoreViewModel<ClockState, ClockIntent, ClockEffect>(SavedStateHandle(), { ClockState() }) {
-
         init {
             bindKoreIntents { intent ->
                 when (intent) {

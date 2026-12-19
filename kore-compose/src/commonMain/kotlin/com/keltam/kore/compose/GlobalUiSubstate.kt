@@ -24,8 +24,14 @@ public class GlobalUiSubstateStore(
 
 /** Hace que cada [Stateful] de [content] dibuje los substates de [store]. */
 @Composable
-public fun GlobalUiSubstate(store: GlobalUiSubstateStore, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalGlobalUiSubstateStore provides store, content = content)
+public fun GlobalUiSubstate(
+    store: GlobalUiSubstateStore,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalGlobalUiSubstateStore provides store,
+        content = content,
+    )
 }
 
 /**
@@ -40,9 +46,14 @@ public fun GlobalUiSubstate(store: GlobalUiSubstateStore, content: @Composable (
  * ```
  */
 @Composable
-public fun GlobalUiSubstate(substates: @Composable StatefulScope<*>.() -> Unit, content: @Composable () -> Unit) {
+public fun GlobalUiSubstate(
+    substates: @Composable StatefulScope<*>.() -> Unit,
+    content: @Composable () -> Unit,
+) {
     val latestSubstates by rememberUpdatedState(substates)
-    val store = remember { GlobalUiSubstateStore { latestSubstates(this) } }
+    val store = remember {
+        GlobalUiSubstateStore { latestSubstates(this) }
+    }
     GlobalUiSubstate(store, content)
 }
 
@@ -50,4 +61,5 @@ private val LocalGlobalUiSubstateStore = staticCompositionLocalOf<GlobalUiSubsta
 
 /** Los substates globales que dibuja cada [Stateful], si la app declaró alguno. */
 @Composable
-internal fun globalUiSubstates(): (@Composable StatefulScope<*>.() -> Unit)? = LocalGlobalUiSubstateStore.current?.substates
+internal fun globalUiSubstates(): (@Composable StatefulScope<*>.() -> Unit)? =
+    LocalGlobalUiSubstateStore.current?.substates

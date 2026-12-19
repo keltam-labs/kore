@@ -20,7 +20,9 @@ public class KoreNavigation {
 
     internal fun attach(router: KoreHostRouter): () -> Unit {
         mountedRouters.add(router)
-        if (this.router === router) router.history = historyBuffer
+        if (this.router === router) {
+            router.history = historyBuffer
+        }
         return {
             val wasOwner = this.router === router
             mountedRouters.remove(router)
@@ -52,7 +54,11 @@ public class KoreNavigation {
     /** Grafos registrados por nombre serial de ruta. */
     @KoreInternalApi
     public suspend fun routeGraphs(): Map<String, KoreGraph> = withContext(Dispatchers.Main.immediate) {
-        router?.registry?.destinations?.associate { it.serialName to it.graph }.orEmpty()
+        router
+            ?.registry
+            ?.destinations
+            ?.associate { it.serialName to it.graph }
+            .orEmpty()
     }
 
     /** Identifica una ruta registrada sin codificar sus argumentos. */
@@ -77,8 +83,10 @@ public class KoreNavigation {
      * Si otra navegación invalida la orden durante un check, devuelve [KoreNavigationResult.Cancelled].
      * La cancelación de la corrutina se propaga.
      */
-    public suspend fun navigate(type: String, json: String): KoreNavigationResult =
-        withRouter { navigate(type, json) }
+    public suspend fun navigate(
+        type: String,
+        json: String,
+    ): KoreNavigationResult = withRouter { navigate(type, json) }
 
     /**
      * Abre una URL registrada, valida sus argumentos y ejecuta los guards del destino.

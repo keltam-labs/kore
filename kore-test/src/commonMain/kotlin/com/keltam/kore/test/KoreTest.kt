@@ -84,8 +84,13 @@ public fun runKoreTest(testBody: suspend TestScope.() -> Unit): TestResult = run
  * espera, el test queda suspendido y `runTest` avanza el reloj del test, así que un substate temporizado puede vencer
  * entretanto: para comprobarlo antes de que venza, el test lo mira antes de esperar.
  */
-public suspend fun awaitIdle(owner: PendingWorkOwner, timeout: Duration = DEFAULT_AWAIT_TIMEOUT) {
-    if (owner.pendingWork.isIdle) return
+public suspend fun awaitIdle(
+    owner: PendingWorkOwner,
+    timeout: Duration = DEFAULT_AWAIT_TIMEOUT,
+) {
+    if (owner.pendingWork.isIdle) {
+        return
+    }
     val idle = withContext(Dispatchers.Default) {
         withTimeoutOrNull(timeout) { owner.pendingWork.awaitIdle() }
     }
@@ -107,14 +112,21 @@ public suspend fun awaitIdle(owner: PendingWorkOwner, timeout: Duration = DEFAUL
  * como lo que el ViewModel lanza aparte en su `viewModelScope`; para esperar a que terminen los intents, [awaitIdle]
  * dice mejor qué falló.
  */
-public suspend fun awaitCondition(timeout: Duration = DEFAULT_AWAIT_TIMEOUT, condition: () -> Boolean) {
-    if (condition()) return
+public suspend fun awaitCondition(
+    timeout: Duration = DEFAULT_AWAIT_TIMEOUT,
+    condition: () -> Boolean,
+) {
+    if (condition()) {
+        return
+    }
     val met = withContext(Dispatchers.Default) {
         withTimeoutOrNull(timeout) {
             while (!condition()) delay(POLL_INTERVAL)
         }
     }
-    if (met == null) throw AssertionError("La condición de awaitCondition no se cumplió después de esperar $timeout")
+    if (met == null) {
+        throw AssertionError("La condición de awaitCondition no se cumplió después de esperar $timeout")
+    }
 }
 
 /**
@@ -153,7 +165,9 @@ public fun TestScope.collectNavigation(viewModel: KoreViewModel<*, *, *>): Navig
 }
 
 /** Comprueba las órdenes en orden de emisión. Cada acierto consume la primera orden pendiente. */
-public class NavigationAssertions internal constructor(private val pending: ArrayDeque<NavCommand>) {
+public class NavigationAssertions internal constructor(
+    private val pending: ArrayDeque<NavCommand>,
+) {
     /** Comprueba que la siguiente orden abre [route]. */
     public fun assertNavigated(route: Any): Unit =
         assertNext("Navigate($route)") { it is NavCommand.Navigate && it.route == route }
@@ -163,13 +177,16 @@ public class NavigationAssertions internal constructor(private val pending: Arra
         assertNext("Back($result)") { it is NavCommand.Back && it.result == result }
 
     /** Comprueba que la siguiente orden vuelve a [route] con el valor de [inclusive] indicado. */
-    public fun assertBackTo(route: KClass<*>, inclusive: Boolean = false): Unit =
-        assertNext("BackTo(${route.simpleName}, inclusive=$inclusive)") {
-            it is NavCommand.BackTo && it.route == route && it.inclusive == inclusive
-        }
+    public fun assertBackTo(
+        route: KClass<*>,
+        inclusive: Boolean = false,
+    ): Unit = assertNext("BackTo(${route.simpleName}, inclusive=$inclusive)") {
+        it is NavCommand.BackTo && it.route == route && it.inclusive == inclusive
+    }
 
     /** Comprueba que la siguiente orden vuelve a [R] con el valor de [inclusive] indicado. */
-    public inline fun <reified R : Any> assertBackTo(inclusive: Boolean = false): Unit = assertBackTo(R::class, inclusive)
+    public inline fun <reified R : Any> assertBackTo(inclusive: Boolean = false): Unit =
+        assertBackTo(R::class, inclusive)
 
     /** Comprueba que la siguiente orden sustituye la pila por [route]. */
     public fun assertReplacedAll(route: Any): Unit =
@@ -181,14 +198,21 @@ public class NavigationAssertions internal constructor(private val pending: Arra
         throw AssertionError("No se esperaba navegación, pero llegó $actual")
     }
 
-    private fun assertNext(expected: String, matches: (NavCommand) -> Boolean) {
+    private fun assertNext(
+        expected: String,
+        matches: (NavCommand) -> Boolean,
+    ) {
         val actual = pending.firstOrNull() ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
-        if (!matches(actual)) throw AssertionError("Se esperaba $expected, pero llegó $actual")
+        if (!matches(actual)) {
+            throw AssertionError("Se esperaba $expected, pero llegó $actual")
+        }
         pending.removeFirst()
     }
 }
 
-private class TestDispatchers(dispatcher: CoroutineDispatcher) : DispatcherProvider {
+private class TestDispatchers(
+    dispatcher: CoroutineDispatcher,
+) : DispatcherProvider {
     override val main: CoroutineDispatcher = dispatcher
 }
 

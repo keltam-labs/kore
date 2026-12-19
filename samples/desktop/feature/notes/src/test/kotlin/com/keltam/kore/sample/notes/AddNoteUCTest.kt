@@ -6,13 +6,12 @@ import com.keltam.kore.sample.notes.domain.AddNoteResult
 import com.keltam.kore.sample.notes.domain.AddNoteUC
 import com.keltam.kore.sample.notes.domain.Note
 import com.keltam.kore.sample.notes.domain.NoteAddLock
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class AddNoteUCTest {
-
     @Test
     fun givenTextWithDifferentCaseAndSpaces_whenAdd_thenDoesNotWriteIt() = runTest {
         val original = Note(1, " Comprar pan ")

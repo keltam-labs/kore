@@ -22,7 +22,10 @@ internal fun notesHttpClient(engine: HttpClientEngine): HttpClient = client(engi
 @HttpClientInstance(STATUS)
 internal fun statusHttpClient(engine: HttpClientEngine): HttpClient = client(engine, "https://estado.example/")
 
-private fun client(engine: HttpClientEngine, baseUrl: String): HttpClient = HttpClient(engine) {
+private fun client(
+    engine: HttpClientEngine,
+    baseUrl: String,
+): HttpClient = HttpClient(engine) {
     expectSuccess = true
     defaultRequest { url(baseUrl) }
     install(ContentNegotiation) { json() }

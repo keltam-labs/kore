@@ -1,9 +1,9 @@
 package com.keltam.kore.speech
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Abre sesiones de reconocimiento de voz a petición de la app. */
 public interface SpeechRecognizer {

@@ -18,14 +18,15 @@ internal class KoreProcessor(
     logger: KSPLogger,
     private val options: Map<String, String>,
 ) : SymbolProcessor {
-
     private val logger = TrackingLogger(logger)
     private var processed = false
 
     override val apiFeatures = buildApiFeatures { enableContextParameters = true }
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
-        if (processed) return emptyList()
+        if (processed) {
+            return emptyList()
+        }
         processed = true
 
         val designOnly = options["kore.designOnly"] == "true"
@@ -33,20 +34,28 @@ internal class KoreProcessor(
         val entryPointInvalid = logger.hasErrors
         ThemeCheck.validate(resolver, logger)
         DesignCheck.validate(resolver, logger, options)
-        if (designOnly) return emptyList()
+        if (designOnly) {
+            return emptyList()
+        }
 
         val round = ProcessorRound(resolver, logger, options)
         val local = round.resolveLocalDeclarations()
         val config = round.resolveProcessorOptions(entryPoint, entryPointInvalid, local)
         val id = config.id
-        if (logger.hasErrors || id == null) return emptyList()
+        if (logger.hasErrors || id == null) {
+            return emptyList()
+        }
 
         val dependencies = round.resolveModuleDependencies(id, config, local) ?: return emptyList()
-        if (logger.hasErrors) return emptyList()
+        if (logger.hasErrors) {
+            return emptyList()
+        }
 
         val graph = round.validateModuleGraph(id, config, local, dependencies) ?: return emptyList()
         val payloads = local.viewModels.associateWith { KoreSpecResolver.payloads(it, config.constraints) }
-        if (logger.hasErrors) return emptyList()
+        if (logger.hasErrors) {
+            return emptyList()
+        }
 
         round.generateFiles(codeGenerator, config, local, dependencies, graph, payloads)
         return emptyList()

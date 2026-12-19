@@ -29,7 +29,10 @@ internal data class ActionSpec(
     val driver: Boolean = true,
 )
 
-internal data class NavigationRouteSpec(val type: ClassName, val serialName: String)
+internal data class NavigationRouteSpec(
+    val type: ClassName,
+    val serialName: String,
+)
 
 /**
  * Un parámetro que se pide a Koin para un ViewModel, caso de uso, repositorio, fuente de datos o definición con
@@ -49,10 +52,16 @@ internal sealed interface EntryPointSpec {
     val isPublic: Boolean
 
     /** La app: genera `val <Entrada>.koinModules: List<Module>` con el suyo y el de cada `@KoreModule` listado. */
-    data class App(override val entry: ClassName, override val isPublic: Boolean, val subModules: List<ClassName>) : EntryPointSpec
+    data class App(
+        override val entry: ClassName,
+        override val isPublic: Boolean,
+        val subModules: List<ClassName>,
+    ) : EntryPointSpec
 
     /** Una feature: genera `val <Entrada>.koinModule: Module`. Siempre es pública: la app la lee. */
-    data class Feature(override val entry: ClassName) : EntryPointSpec {
+    data class Feature(
+        override val entry: ClassName,
+    ) : EntryPointSpec {
         override val isPublic: Boolean get() = true
     }
 }

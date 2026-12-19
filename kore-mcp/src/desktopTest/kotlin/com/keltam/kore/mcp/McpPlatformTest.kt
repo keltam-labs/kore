@@ -14,8 +14,10 @@ class McpPlatformTest {
             override fun isDispatchNeeded(context: CoroutineContext): Boolean =
                 error("Module with the Main dispatcher is missing")
 
-            override fun dispatch(context: CoroutineContext, block: Runnable) =
-                error("El puente no debería llegar a ejecutarse")
+            override fun dispatch(
+                context: CoroutineContext,
+                block: Runnable,
+            ) = error("El puente no debería llegar a ejecutarse")
         }
 
         assertFalse(checkBridgeMain(missing))

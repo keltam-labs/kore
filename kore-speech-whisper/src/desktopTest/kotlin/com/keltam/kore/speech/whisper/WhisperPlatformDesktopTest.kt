@@ -9,17 +9,51 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WhisperPlatformDesktopTest {
-
     @Test
     fun givenCadaSistemaYProcesador_whenSePreguntaSiHayWhisper_thenSoloDondeLlamatikTraeSuBinario() {
         // Act / Assert
-        assertTrue(isWhisperSupported(osName = "Mac OS X", osArch = "aarch64"))
-        assertTrue(isWhisperSupported(osName = "Windows 11", osArch = "amd64"))
-        assertTrue(isWhisperSupported(osName = "Linux", osArch = "amd64"))
-        assertFalse(isWhisperSupported(osName = "Mac OS X", osArch = "x86_64"))
-        assertFalse(isWhisperSupported(osName = "Windows 11", osArch = "aarch64"))
-        assertFalse(isWhisperSupported(osName = "Linux", osArch = "aarch64"))
-        assertFalse(isWhisperSupported(osName = "FreeBSD", osArch = "amd64"))
+        assertTrue(
+            isWhisperSupported(
+                osName = "Mac OS X",
+                osArch = "aarch64",
+            ),
+        )
+        assertTrue(
+            isWhisperSupported(
+                osName = "Windows 11",
+                osArch = "amd64",
+            ),
+        )
+        assertTrue(
+            isWhisperSupported(
+                osName = "Linux",
+                osArch = "amd64",
+            ),
+        )
+        assertFalse(
+            isWhisperSupported(
+                osName = "Mac OS X",
+                osArch = "x86_64",
+            ),
+        )
+        assertFalse(
+            isWhisperSupported(
+                osName = "Windows 11",
+                osArch = "aarch64",
+            ),
+        )
+        assertFalse(
+            isWhisperSupported(
+                osName = "Linux",
+                osArch = "aarch64",
+            ),
+        )
+        assertFalse(
+            isWhisperSupported(
+                osName = "FreeBSD",
+                osArch = "amd64",
+            ),
+        )
     }
 
     @Test
@@ -36,8 +70,16 @@ class WhisperPlatformDesktopTest {
         assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = emptyList()))
         assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Primary Sound Capture Driver")))
         assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Default Audio Device")))
-        assertTrue(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Default Audio Device", "Micrófono de MacBook Pro")))
-        assertTrue(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Primary Sound Capture Driver", "Micrófono (Realtek Audio)")))
+        assertTrue(
+            DesktopMicrophone.hasCaptureDevice(
+                captureMixers = listOf("Default Audio Device", "Micrófono de MacBook Pro"),
+            ),
+        )
+        assertTrue(
+            DesktopMicrophone.hasCaptureDevice(
+                captureMixers = listOf("Primary Sound Capture Driver", "Micrófono (Realtek Audio)"),
+            ),
+        )
     }
 
     @Test

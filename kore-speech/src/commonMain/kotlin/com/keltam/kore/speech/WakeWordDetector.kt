@@ -34,7 +34,9 @@ public class WakeWordDetector(
     /** Empieza a escuchar. Si ya hay una sesión activa, la conserva. */
     public fun start(languageTag: String) {
         requireLanguageTag(languageTag)
-        if (job?.isActive == true) return
+        if (job?.isActive == true) {
+            return
+        }
         val listening = scope.launch(start = CoroutineStart.LAZY) {
             var match: WakeWordMatch? = null
             var error: SpeechError? = null
@@ -57,7 +59,8 @@ public class WakeWordDetector(
             )
             try {
                 current.value = WakeWordState.Preparing()
-                recognizer.listen(wakeWord, languageTag)
+                recognizer
+                    .listen(wakeWord, languageTag)
                     .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
                     .takeWhile { event ->
                         coroutineContext.ensureActive()
@@ -81,7 +84,9 @@ public class WakeWordDetector(
             match?.let(onDetected)
         }
         job = listening
-        if (!listening.start() && job === listening) job = null
+        if (!listening.start() && job === listening) {
+            job = null
+        }
     }
 
     /** Cancela la escucha. */

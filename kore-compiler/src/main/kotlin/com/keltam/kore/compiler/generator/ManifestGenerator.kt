@@ -19,29 +19,38 @@ import com.squareup.kotlinpoet.TypeSpec
  * es una dependencia y corre Kore.
  */
 internal object ManifestGenerator {
-
     fun generate(manifest: KoreManifestSpec): FileSpec {
-        val type = TypeSpec.classBuilder(manifest.manifestClass)
+        val type = TypeSpec
+            .classBuilder(manifest.manifestClass)
             .addKdoc("Generado por Kore: el manifiesto de [%T], que lee el `@Kore` de la app.", manifest.module)
             .addAnnotation(KoreNames.KORE_MANIFEST_CLASS)
             .apply {
                 if (manifest.httpClients.isNotEmpty() || manifest.remoteClients.isNotEmpty()) {
                     addAnnotation(
-                        AnnotationSpec.builder(KoreNames.HTTP_CLIENT_MANIFEST)
+                        AnnotationSpec
+                            .builder(KoreNames.HTTP_CLIENT_MANIFEST)
                             .addMember("provided = %L", annotationArray(manifest.httpClients.map { it.orEmpty() }))
                             .apply {
                                 if (manifest.remoteClients.isNotEmpty()) {
-                                    addMember("required = %L", annotationArray(manifest.remoteClients.map { it.client.orEmpty() }))
-                                    addMember("requiredBy = %L", annotationArray(manifest.remoteClients.map { it.contract }))
-                                    addMember("requiredIn = %L", annotationArray(manifest.remoteClients.map { it.module }))
+                                    addMember(
+                                        "required = %L",
+                                        annotationArray(manifest.remoteClients.map { it.client.orEmpty() }),
+                                    )
+                                    addMember(
+                                        "requiredBy = %L",
+                                        annotationArray(manifest.remoteClients.map { it.contract }),
+                                    )
+                                    addMember(
+                                        "requiredIn = %L",
+                                        annotationArray(manifest.remoteClients.map { it.module }),
+                                    )
                                 }
-                            }
-                            .build()
+                            }.build(),
                     )
                 }
-            }
-            .build()
-        return FileSpec.builder(manifest.manifestClass)
+            }.build()
+        return FileSpec
+            .builder(manifest.manifestClass)
             .addFileComment(GENERATED_FILE_COMMENT)
             .addAnnotation(internalApiOptIn)
             .addType(type)
@@ -49,9 +58,9 @@ internal object ManifestGenerator {
     }
 }
 
-internal fun annotationArray(values: List<String>): CodeBlock =
-    CodeBlock.builder()
-        .add("[")
-        .apply { values.forEachIndexed { index, value -> add(if (index == 0) "%S" else ", %S", value) } }
-        .add("]")
-        .build()
+internal fun annotationArray(values: List<String>): CodeBlock = CodeBlock
+    .builder()
+    .add("[")
+    .apply { values.forEachIndexed { index, value -> add(if (index == 0) "%S" else ", %S", value) } }
+    .add("]")
+    .build()

@@ -14,15 +14,21 @@ internal suspend fun PcmAudioStream.readBlocks(
     while (true) {
         currentCoroutineContext().ensureActive()
         val read = readWithTimeout(buffer)
-        if (read < 0) return
+        if (read < 0) {
+            return
+        }
         if (read == 0) {
             delay(10)
             continue
         }
-        if (silence.isSilentTooLong(buffer, read)) throw MicrophoneSilentException()
+        if (silence.isSilentTooLong(buffer, read)) {
+            throw MicrophoneSilentException()
+        }
         val samples = WhisperAudio.toFloat(buffer, read)
         val level = WhisperAudio.level(samples)
         val hasVoice = voice.isVoice(buffer, read, level)
-        if (!consume(samples, level, hasVoice)) return
+        if (!consume(samples, level, hasVoice)) {
+            return
+        }
     }
 }

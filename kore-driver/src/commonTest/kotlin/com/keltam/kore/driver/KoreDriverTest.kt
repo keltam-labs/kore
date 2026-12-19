@@ -47,7 +47,14 @@ class KoreDriverTest {
         val tool = Json.encodeToJsonElement(KoreTool.serializer(), tools[1]).jsonObject
         val schema = tool.getValue("inputSchema").jsonObject
         assertEquals(JsonPrimitive(false), schema["additionalProperties"])
-        assertEquals(JsonArray(listOf("type", "json", "screen").map { JsonPrimitive(it) }), schema.getValue("required").jsonArray)
+        assertEquals(
+            JsonArray(
+                listOf("type", "json", "screen").map {
+                    JsonPrimitive(it)
+                },
+            ),
+            schema.getValue("required").jsonArray,
+        )
         val properties = schema.getValue("properties").jsonObject
         val type = properties.getValue("type").jsonObject
         assertEquals(JsonPrimitive("string"), type["type"])
@@ -77,10 +84,23 @@ class KoreDriverTest {
         }
         val tools = driver.tools()
         val navigate = tools.single { it.name == "kore_navigate" }
-        val type = navigate.inputSchema.getValue("properties").jsonObject.getValue("type").jsonObject
-        assertEquals("main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final", type.string("description"))
+        val type = navigate.inputSchema
+            .getValue("properties")
+            .jsonObject
+            .getValue("type")
+            .jsonObject
         assertEquals(
-            listOf(JsonPrimitive("main"), JsonPrimitive("other"), JsonPrimitive("panel"), JsonPrimitive("protected"), JsonPrimitive("target")),
+            "main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final",
+            type.string("description"),
+        )
+        assertEquals(
+            listOf(
+                JsonPrimitive("main"),
+                JsonPrimitive("other"),
+                JsonPrimitive("panel"),
+                JsonPrimitive("protected"),
+                JsonPrimitive("target"),
+            ),
             type.getValue("enum").jsonArray.toList(),
         )
         assertEquals("forbidden", errorCode(driver.call("kore_navigate", """{"type":"hidden","json":{}}""")))
@@ -101,7 +121,11 @@ class KoreDriverTest {
             it !is KoreOperation.Navigate || it.type != "target"
         }
         val schema = driver.tools().single { it.name == "kore_navigate" }.inputSchema
-        val type = schema.getValue("properties").jsonObject.getValue("type").jsonObject
+        val type = schema
+            .getValue("properties")
+            .jsonObject
+            .getValue("type")
+            .jsonObject
         assertEquals("main\nother\npanel: Panel lateral\nprotected: Panel protegido", type.string("description"))
         assertFalse(JsonPrimitive("target") in type.getValue("enum").jsonArray)
     }
@@ -109,8 +133,23 @@ class KoreDriverTest {
     @Test
     fun givenDispatchDeadline_whenItExpires_thenCodeIndicatesWhetherRetryIsSafe() = runTest {
         val driver = KoreDriver(KoreNavigation(), driverSpec)
-        assertEquals("timeout_not_started", driver.dispatch("open", "{}", timeout = Duration.ZERO).error?.driverCode())
-        assertEquals("timeout_running", KoreDispatchTimeoutException(Duration.ZERO, started = true).driverCode())
+        assertEquals(
+            "timeout_not_started",
+            driver
+                .dispatch(
+                    "open",
+                    "{}",
+                    timeout = Duration.ZERO,
+                ).error
+                ?.driverCode(),
+        )
+        assertEquals(
+            "timeout_running",
+            KoreDispatchTimeoutException(
+                Duration.ZERO,
+                started = true,
+            ).driverCode(),
+        )
     }
 
     @Test
@@ -123,13 +162,23 @@ class KoreDriverTest {
         assertEquals("unknown_host", errorCode(driver.call("kore_back", """{"host":"Otro"}""")))
         assertEquals("unknown_route", errorCode(driver.call("kore_navigate", """{"type":"otro","json":{}}""")))
         assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{}}""")))
-        assertEquals("invalid_arguments", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":42}""")))
-        assertEquals("stale", errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":"anterior"}""")))
+        assertEquals(
+            "invalid_arguments",
+            errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":42}""")),
+        )
+        assertEquals(
+            "stale",
+            errorCode(driver.call("kore_dispatch", """{"type":"open","json":{},"screen":"anterior"}""")),
+        )
     }
 }
 
-internal fun errorCode(json: JsonElement): String =
-    (json.jsonObject.getValue("error").jsonObject.getValue("code") as JsonPrimitive).content
+internal fun errorCode(json: JsonElement): String = (
+    json.jsonObject
+        .getValue("error")
+        .jsonObject
+        .getValue("code") as JsonPrimitive
+).content
 
 internal fun assertForbidden(error: Throwable?) {
     val denied = assertIs<KoreDriverException>(error)

@@ -57,7 +57,8 @@ public class ClaudeClient(
     private val effort: String? = null,
     private val fallbacks: Boolean = true,
     httpClient: HttpClient? = null,
-) : LlmClient, AutoCloseable {
+) : LlmClient,
+    AutoCloseable {
     private val ownsClient = httpClient == null
     private val client = httpClient ?: claudeHttpClient()
 
@@ -78,20 +79,31 @@ public class ClaudeClient(
                             append("x-api-key", it)
                             set("anthropic-dangerous-direct-browser-access", "true")
                         }
-                        if (fallbacks) append("anthropic-beta", "server-side-fallback-2026-07-01")
+                        if (fallbacks) {
+                            append("anthropic-beta", "server-side-fallback-2026-07-01")
+                        }
                     }
                     setBody(payload)
                 }
                 val status = response.status.value
                 val body = response.bodyAsText()
-                if (status in 200..299) return decode(body)
-                if (retries == 2 || (status != 429 && status !in 500..599)) throw decodeError(status, body)
+                if (status in 200..299) {
+                    return decode(body)
+                }
+                if (retries == 2 || (status != 429 && status !in 500..599)) {
+                    throw decodeError(status, body)
+                }
 
-                response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
+                response.headers[HttpHeaders.RetryAfter]
+                    ?.trim()
+                    ?.toLongOrNull()
+                    ?.takeIf { it >= 0 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: IOException) {
-                if (retries == 2) throw error
+                if (retries == 2) {
+                    throw error
+                }
                 null
             }
             delay(retryAfter?.seconds ?: (250L shl retries).milliseconds)
@@ -101,29 +113,43 @@ public class ClaudeClient(
 
     /** Cierra el cliente HTTP creado por ClaudeClient. */
     override fun close() {
-        if (ownsClient) client.close()
+        if (ownsClient) {
+            client.close()
+        }
     }
 
     private fun payload(request: LlmRequest): JsonObject = buildJsonObject {
         put("model", model)
         put("max_tokens", maxTokens)
         put("system", request.system)
-        put("tools", JsonArray(request.tools.map { tool ->
-            buildJsonObject {
-                put("name", tool.name)
-                put("description", tool.description)
-                put("input_schema", tool.inputSchema)
-            }
-        }))
-        put("messages", JsonArray(request.messages.map { message ->
-            buildJsonObject {
-                put("role", if (message.role == LlmRole.User) "user" else "assistant")
-                put("content", JsonArray(message.content.map(::encode)))
-            }
-        }))
+        put(
+            "tools",
+            JsonArray(
+                request.tools.map { tool ->
+                    buildJsonObject {
+                        put("name", tool.name)
+                        put("description", tool.description)
+                        put("input_schema", tool.inputSchema)
+                    }
+                },
+            ),
+        )
+        put(
+            "messages",
+            JsonArray(
+                request.messages.map { message ->
+                    buildJsonObject {
+                        put("role", if (message.role == LlmRole.User) "user" else "assistant")
+                        put("content", JsonArray(message.content.map(::encode)))
+                    }
+                },
+            ),
+        )
         effort?.let { put("output_config", buildJsonObject { put("effort", it) }) }
         put("cache_control", buildJsonObject { put("type", "ephemeral") })
-        if (fallbacks) put("fallbacks", "default")
+        if (fallbacks) {
+            put("fallbacks", "default")
+        }
     }
 }
 
@@ -162,9 +188,13 @@ private fun decode(body: String): LlmResponse {
         val block = it.jsonObject
         when (block.string("type")) {
             "text" -> LlmBlock.Text(block.requiredString("text")).apply { originalJson = block }
-            "tool_use" -> LlmBlock.ToolUse(
-                block.requiredString("id"), block.requiredString("name"), block.getValue("input").jsonObject,
-            ).apply { originalJson = block }
+            "tool_use" ->
+                LlmBlock
+                    .ToolUse(
+                        block.requiredString("id"),
+                        block.requiredString("name"),
+                        block.getValue("input").jsonObject,
+                    ).apply { originalJson = block }
             else -> LlmBlock.Opaque(block)
         }
     }
@@ -179,11 +209,15 @@ private fun decode(body: String): LlmResponse {
     return LlmResponse(content, reason)
 }
 
-private fun decodeError(status: Int, body: String): ClaudeApiException {
+private fun decodeError(
+    status: Int,
+    body: String,
+): ClaudeApiException {
     val envelope = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
     val error = envelope?.get("error") as? JsonObject
     return ClaudeApiException(
-        status, error?.string("type") ?: "http_error",
+        status,
+        error?.string("type") ?: "http_error",
         error?.string("message") ?: "Claude devolvió HTTP $status",
     )
 }

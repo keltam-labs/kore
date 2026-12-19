@@ -11,7 +11,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SingleJobHandlerTest {
-
     @Test
     fun givenTwoQuickInvocations_whenDebounceExpires_thenOnlyTheLastRuns() = runTest {
         val handler = SingleJobHandler(coroutineScope = backgroundScope)
@@ -34,7 +33,10 @@ class SingleJobHandlerTest {
         val executed = mutableListOf<String>()
 
         handler(debounce = 350.milliseconds) { executed += "primera" }
-        handler(condition = { false }, debounce = 350.milliseconds) { executed += "segunda" }
+        handler(
+            condition = { false },
+            debounce = 350.milliseconds,
+        ) { executed += "segunda" }
 
         advanceTimeBy(350)
         runCurrent()
@@ -46,7 +48,10 @@ class SingleJobHandlerTest {
         val handler = SingleJobHandler(coroutineScope = backgroundScope)
         val states = mutableListOf<String>()
 
-        handler(debounce = 350.milliseconds, onStart = { states += "loading" }) { states += "loaded" }
+        handler(
+            debounce = 350.milliseconds,
+            onStart = { states += "loading" },
+        ) { states += "loaded" }
 
         assertEquals(listOf("loading"), states)
         advanceTimeBy(350)

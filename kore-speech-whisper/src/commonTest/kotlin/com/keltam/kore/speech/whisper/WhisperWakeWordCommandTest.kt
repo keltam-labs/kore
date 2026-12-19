@@ -18,7 +18,8 @@ class WhisperWakeWordCommandTest {
     @Test
     fun givenNoiseAfterActivation_whenSpeechFollows_thenIgnoresTheNoise() = runTest {
         val microphone = TestMicrophone()
-        val results = listOf("Oye Luma", "[Música]", "Subtítulos realizados por la comunidad de Amara.org", "abre la lista")
+        val results =
+            listOf("Oye Luma", "[Música]", "Subtítulos realizados por la comunidad de Amara.org", "abre la lista")
         var index = 0
         val engine = TestEngine { results[index++] }
         val listening = startListening(engine, microphone)
@@ -132,7 +133,10 @@ class WhisperWakeWordCommandTest {
         runCurrent()
 
         assertTrue(listening.isCompleted)
-        assertEquals("Oye Luma abre la lista de tareas pendientes", (listening.await().last() as SpeechEvent.Final).text)
+        assertEquals(
+            "Oye Luma abre la lista de tareas pendientes",
+            (listening.await().last() as SpeechEvent.Final).text,
+        )
         assertEquals(5, engine.transcriptions)
     }
 

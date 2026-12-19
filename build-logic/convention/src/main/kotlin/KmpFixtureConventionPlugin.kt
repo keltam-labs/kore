@@ -7,7 +7,10 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 /** Mantiene la integración manual de KSP en las fixtures sin aplicar el plugin de Kore ni publicar. */
 class KmpFixtureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
-        configureKmpTargets("com.keltam.kore.fixtures.$name", headless = false)
+        configureKmpTargets(
+            "com.keltam.kore.fixtures.$name",
+            headless = false,
+        )
         extensions.configure<KotlinMultiplatformExtension> {
             sourceSets.getByName("commonMain").kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
         }

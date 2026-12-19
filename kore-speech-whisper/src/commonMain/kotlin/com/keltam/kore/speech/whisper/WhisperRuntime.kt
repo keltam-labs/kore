@@ -14,7 +14,11 @@ import okio.Path.Companion.toPath
 internal object WhisperRuntime {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun engine(config: WhisperConfig, defaultModel: WhisperModel, defaultDirectory: String): WhisperEngine {
+    fun engine(
+        config: WhisperConfig,
+        defaultModel: WhisperModel,
+        defaultDirectory: String,
+    ): WhisperEngine {
         val store = WhisperModelStore(
             model = config.model ?: defaultModel,
             directory = (config.cacheDirectory ?: defaultDirectory).toPath(normalize = true),
@@ -32,7 +36,9 @@ internal object WhisperRuntime {
 }
 
 internal expect fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient
+
 internal expect fun isWhisperSupported(): Boolean
+
 internal expect fun isNativeLoadFailure(error: Throwable): Boolean
 
 internal expect val whisperFileSystem: FileSystem

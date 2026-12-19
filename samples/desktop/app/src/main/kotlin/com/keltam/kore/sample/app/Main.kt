@@ -16,17 +16,30 @@ fun main(args: Array<String>) {
     val apiKey = System.getenv("ANTHROPIC_API_KEY")?.takeIf { it.isNotBlank() }
     val client = apiKey?.let { ClaudeClient(apiKey = it) }
     client.use { llm ->
-        runNotesApp(llm ?: FakeNotesLlm(), voiceEnabled = "--voice" in args, args = args)
+        runNotesApp(
+            llm ?: FakeNotesLlm(),
+            voiceEnabled = "--voice" in args,
+            args = args,
+        )
     }
 }
 
-internal fun notesChatModule(llm: LlmClient, config: AgentChatConfig) = module {
+internal fun notesChatModule(
+    llm: LlmClient,
+    config: AgentChatConfig,
+) = module {
     single<LlmClient> { llm }
     single { config }
-    if (config.voiceEnabled) single<SpeechRecognizer> { KoreSpeechWhisper.recognizer() }
+    if (config.voiceEnabled) {
+        single<SpeechRecognizer> { KoreSpeechWhisper.recognizer() }
+    }
 }
 
-private fun runNotesApp(llm: LlmClient, voiceEnabled: Boolean, args: Array<String>) {
+private fun runNotesApp(
+    llm: LlmClient,
+    voiceEnabled: Boolean,
+    args: Array<String>,
+) {
     val config = AgentChatConfig(
         systemPrompt = "Ayuda al usuario a consultar, añadir y borrar notas. " +
             "Consulta kore_screen para ver el estado y los intents. " +
@@ -42,7 +55,10 @@ private fun runNotesApp(llm: LlmClient, voiceEnabled: Boolean, args: Array<Strin
             Window(
                 onCloseRequest = ::exitApplication,
                 title = "Notas · Kore",
-                state = rememberWindowState(width = 720.dp, height = 640.dp),
+                state = rememberWindowState(
+                    width = 720.dp,
+                    height = 640.dp,
+                ),
             ) {
                 App {
                     when {

@@ -1,8 +1,6 @@
 package com.keltam.kore.driver
 
 import androidx.compose.foundation.layout.Row
-import com.keltam.kore.driver.first.Panel
-import com.keltam.kore.driver.second.Panel as OtherPanel
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -23,6 +21,8 @@ import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
+import com.keltam.kore.driver.first.Panel
+import com.keltam.kore.driver.second.Panel as OtherPanel
 import com.keltam.kore.navigation.Guard
 import com.keltam.kore.navigation.GuardResult
 import com.keltam.kore.navigation.KoreDestination
@@ -31,13 +31,13 @@ import com.keltam.kore.navigation.KoreGraph
 import com.keltam.kore.navigation.KoreGuardEntry
 import com.keltam.kore.navigation.KoreGuardKey
 import com.keltam.kore.navigation.KoreHostKey
-import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.KoreNavHost
 import com.keltam.kore.navigation.KoreNavigation
 import com.keltam.kore.navigation.KoreNavigationCause
 import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.navigation.KoreNavigationScope
 import com.keltam.kore.navigation.Main
+import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.koreDestination
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -91,25 +91,29 @@ class KoreDriverDesktopTest {
                 destination<Target>("target", PanelGraph),
                 destination<Hidden>("hidden"),
             ),
-            guards = listOf(KoreGuardEntry(Access::class) {
-                Guard { redirect?.let { GuardResult.Redirect(it) } ?: GuardResult.Allow }
-            }),
+            guards = listOf(
+                KoreGuardEntry(Access::class) {
+                    Guard { redirect?.let { GuardResult.Redirect(it) } ?: GuardResult.Allow }
+                },
+            ),
         )
         val koin = startKoin {
-            modules(module {
-                viewModel { Model(get()) }
-                single { KoreNavigation() }
-                single<KoreDriverPolicy> {
-                    KoreDriverPolicy {
-                        when (it) {
-                            is KoreOperation.Dispatch -> allowDispatch
-                            is KoreOperation.Screen -> it.type != "target" || allowTarget
-                            else -> true
+            modules(
+                module {
+                    viewModel { Model(get()) }
+                    single { KoreNavigation() }
+                    single<KoreDriverPolicy> {
+                        KoreDriverPolicy {
+                            when (it) {
+                                is KoreOperation.Dispatch -> allowDispatch
+                                is KoreOperation.Screen -> it.type != "target" || allowTarget
+                                else -> true
+                            }
                         }
                     }
-                }
-                single { KoreDriver(get(), driverSpec, getOrNull()) }
-            })
+                    single { KoreDriver(get(), driverSpec, getOrNull()) }
+                },
+            )
         }.koin
         val driver = koin.get<KoreDriver>()
         val navigation = koin.get<KoreNavigation>()
@@ -117,29 +121,60 @@ class KoreDriverDesktopTest {
             KoreNavigationScope(registry) {
                 Row {
                     KoreNavHost(Home)
-                    KoreNavHost(PanelHome, host = Panel)
-                    KoreNavHost(OtherHome, host = OtherPanel)
+                    KoreNavHost(
+                        PanelHome,
+                        host = Panel,
+                    )
+                    KoreNavHost(
+                        OtherHome,
+                        host = OtherPanel,
+                    )
                 }
             }
-            KoreNavHost(Hidden, registry = registry)
+            KoreNavHost(
+                Hidden,
+                registry = registry,
+            )
         }
         onNodeWithText("main").assertIsDisplayed()
         onNodeWithText("panel").assertIsDisplayed()
-        val screens = driver.screens().getValue("screens").jsonArray.associateBy { it.jsonObject["host"] }
+        val screens = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .associateBy { it.jsonObject["host"] }
         val panelName = "com.keltam.kore.driver.first.Panel"
         val otherName = "com.keltam.kore.driver.second.Panel"
         assertEquals(setOf(MainHost.serialName, panelName, otherName).map { JsonPrimitive(it) }.toSet(), screens.keys)
         val panel = screens.getValue(JsonPrimitive(panelName)).jsonObject
-        assertEquals("other", screens.getValue(JsonPrimitive(otherName)).jsonObject.obj("route")?.string("type"))
+        assertEquals(
+            "other",
+            screens
+                .getValue(JsonPrimitive(otherName))
+                .jsonObject
+                .obj("route")
+                ?.string("type"),
+        )
         val otherScreen = screens.getValue(JsonPrimitive(otherName)).jsonObject.getValue("screen")
-        assertEquals("forbidden", errorCode(driver.call("kore_dispatch",
-            """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""")))
+        assertEquals(
+            "forbidden",
+            errorCode(
+                driver.call(
+                    "kore_dispatch",
+                    """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""",
+                ),
+            ),
+        )
         assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"$otherName"}""")))
         val toolsBefore = driver.tools()
         assertEquals(JsonPrimitive("Panel lateral"), panel["description"])
         assertNull(screens.getValue(JsonPrimitive(otherName)).jsonObject["description"])
         assertEquals(JsonPrimitive(true), panel["stateAvailable"])
-        val intent = panel.getValue("intents").jsonArray.single().jsonObject
+        val intent = panel
+            .getValue("intents")
+            .jsonArray
+            .single()
+            .jsonObject
         val destinations = intent.objects("navigatesTo")
         assertEquals(listOf("protected", "target"), destinations.map { it.string("type") })
         val destination = destinations.first()
@@ -149,15 +184,23 @@ class KoreDriverDesktopTest {
         assertEquals(JsonPrimitive("Abre el panel protegido"), intent["description"])
 
         assertForbidden(driver.dispatch("secret", "{}", Panel).error)
-        assertEquals("forbidden", errorCode(driver.call("kore_dispatch",
-            """{"type":"secret","json":{},"host":"$panelName","screen":${panel.getValue("screen")}}""")))
+        assertEquals(
+            "forbidden",
+            errorCode(
+                driver.call(
+                    "kore_dispatch",
+                    """{"type":"secret","json":{},"host":"$panelName","screen":${panel.getValue("screen")}}""",
+                ),
+            ),
+        )
         allowDispatch = false
         assertForbidden(driver.dispatch("open", "{}", Panel).error)
         allowDispatch = true
 
         val decoding = assertIs<KoreIntentDecodingException>(driver.dispatch("open", "{", Panel).error)
         assertEquals("JSON incorrecto (type: open)", decoding.message)
-        val validation = assertIs<KoreIntentValidationException>(driver.dispatch("open", """{"value":0}""", Panel).error)
+        val validation =
+            assertIs<KoreIntentValidationException>(driver.dispatch("open", """{"value":0}""", Panel).error)
         assertEquals("El intent «open» incumple sus restricciones: /value: Debe ser positivo", validation.message)
 
         val execution = assertIs<IllegalStateException>(driver.dispatch("open", """{"fail":true}""", Panel).error)
@@ -170,8 +213,22 @@ class KoreDriverDesktopTest {
         assertEquals(listOf(Changed), dispatch.effects)
         assertEquals(KoreOrderStatus.Redirected, dispatch.navigation.single().status)
         onNodeWithText("target").assertIsDisplayed()
-        assertEquals(KoreNavigationCause.GuardRedirect, driver.history().value.single().cause)
-        assertEquals(Panel, driver.history().value.single().host)
+        assertEquals(
+            KoreNavigationCause.GuardRedirect,
+            driver
+                .history()
+                .value
+                .single()
+                .cause,
+        )
+        assertEquals(
+            Panel,
+            driver
+                .history()
+                .value
+                .single()
+                .host,
+        )
         assertEquals(toolsBefore, driver.tools())
 
         redirect = null
@@ -181,11 +238,25 @@ class KoreDriverDesktopTest {
         onNodeWithText("panel").assertIsDisplayed()
         redirect = Target
         assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
-        assertEquals(KoreNavigationCause.GuardRedirect, driver.history().value.last().cause)
+        assertEquals(
+            KoreNavigationCause.GuardRedirect,
+            driver
+                .history()
+                .value
+                .last()
+                .cause,
+        )
         assertIs<KoreNavigationResult.Navigated>(driver.navigate("panel", "{}").outcome)
         onNodeWithText("panel").assertIsDisplayed()
         assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
-        assertEquals(KoreNavigationCause.Back, driver.history().value.last().cause)
+        assertEquals(
+            KoreNavigationCause.Back,
+            driver
+                .history()
+                .value
+                .last()
+                .cause,
+        )
         assertEquals(JsonPrimitive(4), driver.spec()["schemaVersion"])
 
         // Un intent permitido puede pedir una ruta que la política oculta.
@@ -193,7 +264,12 @@ class KoreDriverDesktopTest {
         driver.navigate("panel", "{}")
         allowTarget = false
         onNodeWithText("panel").assertIsDisplayed()
-        val filtered = driver.call("kore_screen").jsonObject.objects("screens").single { it.string("host") == panelName }
+        val filtered = driver
+            .call(
+                "kore_screen",
+            ).jsonObject
+            .objects("screens")
+            .single { it.string("host") == panelName }
         val targets = filtered.objects("intents").single().objects("navigatesTo")
         assertEquals(listOf(destination), targets)
         val excludedDispatch = driver.dispatch("open", """{"hidden":true,"failAfterNavigation":true}""", panelName)
@@ -224,7 +300,6 @@ class KoreDriverDesktopTest {
         assertTrue(driver.back(panelName).excluded)
         assertExcludedScreen(driver, panelName)
         assertTrue(navigation.activeHosts().contains(Panel))
-
     }
 
     @Test
@@ -246,7 +321,14 @@ class KoreDriverDesktopTest {
             KoreNavigationScope(registry) { KoreNavHost(Home) }
         }
         onNodeWithText("main").assertIsDisplayed()
-        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
+
         suspend fun describe(type: String): String {
             val arguments = Json.parseToJsonElement("""{"type":"$type","json":{},"screen":$screen}""").jsonObject
             return driver.toolDescription("kore_dispatch", arguments)
@@ -268,7 +350,13 @@ class KoreDriverDesktopTest {
             KoreNavigationScope(registry) { KoreNavHost(Home) }
         }
         onNodeWithText("main").assertIsDisplayed()
-        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         val valid = Json.parseToJsonElement("""{"type":"open","json":{},"screen":$screen}""").jsonObject
         assertEquals("Abre el panel protegido", driver.toolDescription("kore_dispatch", valid))
 
@@ -290,33 +378,59 @@ class KoreDriverDesktopTest {
         val queue = TestCoroutineScheduler()
         val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
         val koin = startKoin {
-            modules(module {
-                single { KoreNavigation() }
-                viewModel {
-                    val previous = KoreDispatchers.provider
-                    KoreDispatchers.provider = object : DispatcherProvider {
-                        override val main = StandardTestDispatcher(queue)
+            modules(
+                module {
+                    single { KoreNavigation() }
+                    viewModel {
+                        val previous = KoreDispatchers.provider
+                        KoreDispatchers.provider = object : DispatcherProvider {
+                            override val main = StandardTestDispatcher(queue)
+                        }
+                        try {
+                            Model(get())
+                        } finally {
+                            KoreDispatchers.provider = previous
+                        }
                     }
-                    try {
-                        Model(get())
-                    } finally {
-                        KoreDispatchers.provider = previous
-                    }
-                }
-            })
+                },
+            )
         }.koin
         val navigation = koin.get<KoreNavigation>()
         val driver = KoreDriver(navigation, driverSpec)
-        setContent { KoreNavHost(Home, registry = registry) }
+        setContent {
+            KoreNavHost(
+                Home,
+                registry = registry,
+            )
+        }
         onNodeWithText("main").assertIsDisplayed()
 
-        val first = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val first = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         assertIs<KoreNavigationResult.Navigated>(driver.navigate("main", "{}").outcome)
         onNodeWithText("main").assertIsDisplayed()
-        val second = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val second = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         assertNotEquals(first, second)
-        assertEquals("stale", errorCode(driver.call("kore_dispatch",
-            """{"type":"open","json":{},"screen":$first}""")))
+        assertEquals(
+            "stale",
+            errorCode(
+                driver.call(
+                    "kore_dispatch",
+                    """{"type":"open","json":{},"screen":$first}""",
+                ),
+            ),
+        )
 
         withContext(Dispatchers.Main.immediate) {
             val model = checkNotNull(navigation.activeScreen(MainHost)?.viewModel)
@@ -334,7 +448,15 @@ class KoreDriverDesktopTest {
         val back = driver.call("kore_back").jsonObject
         assertEquals("navigated", back.string("status"))
         assertEquals("main", back.obj("route")?.string("type"))
-        assertEquals(second, driver.screens().getValue("screens").jsonArray.single().jsonObject["screen"])
+        assertEquals(
+            second,
+            driver
+                .screens()
+                .getValue("screens")
+                .jsonArray
+                .single()
+                .jsonObject["screen"],
+        )
     }
 
     @Test
@@ -342,12 +464,29 @@ class KoreDriverDesktopTest {
         val navigation = startNavigation()
         val driver = KoreDriver(navigation, driverSpec)
         val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
-        setContent { KoreNavHost(Home, registry = registry) }
+        setContent {
+            KoreNavHost(
+                Home,
+                registry = registry,
+            )
+        }
         onNodeWithText("main").assertIsDisplayed()
-        val first = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val first = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         assertIs<KoreNavigationResult.Navigated>(driver.navigate("main", "{}").outcome)
         onNodeWithText("main").assertIsDisplayed()
-        val second = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val second = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         assertNotEquals(first, second)
 
         coroutineScope {
@@ -357,7 +496,15 @@ class KoreDriverDesktopTest {
             waitUntil(timeoutMillis = 3_000) { request.isCompleted }
             assertEquals("stale", errorCode(request.await()))
         }
-        assertEquals(first, driver.screens().getValue("screens").jsonArray.single().jsonObject["screen"])
+        assertEquals(
+            first,
+            driver
+                .screens()
+                .getValue("screens")
+                .jsonArray
+                .single()
+                .jsonObject["screen"],
+        )
     }
 
     @Test
@@ -366,7 +513,12 @@ class KoreDriverDesktopTest {
         val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
         val error = assertFailsWith<IllegalStateException> {
             runComposeUiTest {
-                setContent { KoreNavigationScope(registry, navigation = KoreNavigation()) {} }
+                setContent {
+                    KoreNavigationScope(
+                        registry,
+                        navigation = KoreNavigation(),
+                    ) {}
+                }
                 waitForIdle()
             }
         }
@@ -382,9 +534,15 @@ class KoreDriverDesktopTest {
         setContent {
             Row {
                 if (firstMounted.value) {
-                    KoreNavHost(Home, registry = registry)
+                    KoreNavHost(
+                        Home,
+                        registry = registry,
+                    )
                 }
-                KoreNavigationScope(registry, navigation = navigation) {
+                KoreNavigationScope(
+                    registry,
+                    navigation = navigation,
+                ) {
                     KoreNavHost(Hidden)
                 }
             }
@@ -399,7 +557,12 @@ class KoreDriverDesktopTest {
         assertEquals("hidden", navigation.activeScreen(MainHost)?.route?.type)
         assertNotEquals(before, navigation.activeScreenId(MainHost))
         assertIs<KoreNavigationResult.Navigated>(navigation.navigate("main", "{}"))
-        assertEquals("main", navigation.history.value.last().to.type)
+        assertEquals(
+            "main",
+            navigation.history.value
+                .last()
+                .to.type,
+        )
         assertEquals(Hidden, assertIs<KoreNavigationResult.Navigated>(navigation.back()).route)
     }
 
@@ -409,18 +572,27 @@ class KoreDriverDesktopTest {
         val driver = KoreDriver(navigation, driverSpec)
         val unnamed = object : KoreHostKey {}
         val graph = object : KoreGraph(host = unnamed) {}
-        val registry = KoreDestinationRegistry(listOf(destination<Home>("main"), destination<PanelHome>("panel", graph)))
+        val registry =
+            KoreDestinationRegistry(listOf(destination<Home>("main"), destination<PanelHome>("panel", graph)))
         setContent {
             KoreNavigationScope(registry) {
                 Row {
-                    KoreNavHost(PanelHome, host = unnamed)
+                    KoreNavHost(
+                        PanelHome,
+                        host = unnamed,
+                    )
                     KoreNavHost(Home)
                 }
             }
         }
         onNodeWithText("panel").assertIsDisplayed()
         assertTrue(unnamed in navigation.activeHosts())
-        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
         assertEquals(MainHost.serialName, screen.string("host"))
         assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"${MainHost.serialName}"}""")))
         assertEquals("unknown_host", errorCode(driver.call("kore_back", """{"host":"desconocido"}""")))
@@ -432,42 +604,80 @@ class KoreDriverDesktopTest {
         val driver = KoreDriver(navigation, driverSpec)
         val releaseGuard = CompletableDeferred<Unit>()
         val registry = KoreDestinationRegistry(
-            listOf(destination<Home>("main"), destination<Protected>("protected", guarded = true)),
-            guards = listOf(KoreGuardEntry(Access::class) {
-                Guard {
-                    releaseGuard.await()
-                    GuardResult.Allow
-                }
-            }),
+            listOf(
+                destination<Home>("main"),
+                destination<Protected>(
+                    "protected",
+                    guarded = true,
+                ),
+            ),
+            guards = listOf(
+                KoreGuardEntry(Access::class) {
+                    Guard {
+                        releaseGuard.await()
+                        GuardResult.Allow
+                    }
+                },
+            ),
         )
-        setContent { KoreNavHost(Home, registry = registry) }
+        setContent {
+            KoreNavHost(
+                Home,
+                registry = registry,
+            )
+        }
         onNodeWithText("main").assertIsDisplayed()
 
-        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("screen")
         try {
             val result = driver.call("kore_dispatch", """{"type":"open","json":{},"screen":$screen}""").jsonObject
             assertNull(result["error"])
-            val order = result.getValue("navigation").jsonArray.single().jsonObject
+            val order = result
+                .getValue("navigation")
+                .jsonArray
+                .single()
+                .jsonObject
             assertEquals(setOf("status"), order.keys)
             assertEquals("timed_out", order.string("status"))
         } finally {
             releaseGuard.complete(Unit)
         }
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithText("protected", useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            onAllNodesWithText(
+                "protected",
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().size == 1
         }
-        onNodeWithText("protected", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText(
+            "protected",
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
     }
 
     private fun startNavigation(): KoreNavigation = startKoin {
-        modules(module {
-            single { KoreNavigation() }
-            viewModel { Model(get()) }
-        })
+        modules(
+            module {
+                single { KoreNavigation() }
+                viewModel { Model(get()) }
+            },
+        )
     }.koin.get()
 
-    private suspend fun assertExcludedScreen(driver: KoreDriver, host: String) {
-        val screen = driver.screens().getValue("screens").jsonArray.map { it.jsonObject }
+    private suspend fun assertExcludedScreen(
+        driver: KoreDriver,
+        host: String,
+    ) {
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .map { it.jsonObject }
             .single { it["host"] == JsonPrimitive(host) }
         assertEquals(setOf("host", "excluded"), screen.keys)
         assertEquals(JsonPrimitive(true), screen["excluded"])
@@ -495,32 +705,52 @@ class KoreDriverDesktopTest {
     )
 
     @Serializable internal data object Home
+
     @Serializable internal data object OtherHome
+
     @Serializable internal data object PanelHome
+
     @Serializable internal data object Protected
+
     @Serializable internal data object Target
+
     @Serializable internal data object Hidden
+
     private object Access : KoreGuardKey
+
     private object PanelGraph : KoreGraph(host = Panel)
+
     private object OtherGraph : KoreGraph(host = OtherPanel)
+
     private data class Open(
         val fail: Boolean = false,
         val hidden: Boolean = false,
         val failAfterNavigation: Boolean = false,
         val back: Boolean = false,
     ) : UiIntent
-    private data object Changed : UiEffect
-    @Serializable private data class State(val count: Int = 0) : UiState
 
-    private class Model(handle: SavedStateHandle) : KoreViewModel<State, Open, Changed>(handle, { State() }) {
+    private data object Changed : UiEffect
+
+    @Serializable private data class State(
+        val count: Int = 0,
+    ) : UiState
+
+    private class Model(
+        handle: SavedStateHandle,
+    ) : KoreViewModel<State, Open, Changed>(handle, { State() }) {
         init {
             bindDriverState { Json.encodeToString(State.serializer(), it) }
             bindKoreIntents(
                 { type, json ->
-                    if (json == "{") throw KoreIntentDecodingException(type, "JSON incorrecto")
-                    if (json == """{"value":0}""") throw KoreIntentValidationException(
-                        type, listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
-                    )
+                    if (json == "{") {
+                        throw KoreIntentDecodingException(type, "JSON incorrecto")
+                    }
+                    if (json == """{"value":0}""") {
+                        throw KoreIntentValidationException(
+                            type,
+                            listOf(KoreIntentViolation("/value", "min", "Debe ser positivo")),
+                        )
+                    }
                     val arguments = Json.parseToJsonElement(json).jsonObject
                     Open(
                         fail = arguments["fail"] == JsonPrimitive(true),
@@ -535,7 +765,11 @@ class KoreDriverDesktopTest {
                 setUiState { copy(count = count + 1) }
                 sendUiEffect(Changed)
                 val navigator = navigatorForAction(
-                    "Model", "open", setOf(Protected::class, Target::class), emptySet(), currentCoroutineContext(),
+                    "Model",
+                    "open",
+                    setOf(Protected::class, Target::class),
+                    emptySet(),
+                    currentCoroutineContext(),
                 )
                 if (intent.back) {
                     navigator.back()

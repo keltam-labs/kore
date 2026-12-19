@@ -1,12 +1,12 @@
 package com.keltam.kore.sample.notes
 
 import com.keltam.kore.output.Output
-import com.keltam.kore.sample.notes.domain.error.NotesError
 import com.keltam.kore.sample.notes.domain.Note
 import com.keltam.kore.sample.notes.domain.NotesRepository
-import kotlin.time.Duration
+import com.keltam.kore.sample.notes.domain.error.NotesError
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
+import kotlin.time.Duration
 
 internal class FakeNotesRepository(
     var items: List<Note> = listOf(Note(1, "Comprar pan"), Note(2, "Llamar a Ana")),
@@ -17,13 +17,19 @@ internal class FakeNotesRepository(
         private set
     private var nextId = 3
 
-    override suspend fun notes(): Output<List<Note>, NotesError> =
-        if (failLoad) Output.Failure(NotesError(IllegalStateException("sin conexión")))
-        else Output.Success(items)
+    override suspend fun notes(): Output<List<Note>, NotesError> = if (failLoad) {
+        Output.Failure(NotesError(IllegalStateException("sin conexión")))
+    } else {
+        Output.Success(items)
+    }
 
     override suspend fun add(text: String): Output<Note, NotesError> {
         addCalls++
-        if (addDelay > Duration.ZERO) delay(addDelay) else yield()
+        if (addDelay > Duration.ZERO) {
+            delay(addDelay)
+        } else {
+            yield()
+        }
         return Output.Success(Note(nextId++, text).also { items = items + it })
     }
 

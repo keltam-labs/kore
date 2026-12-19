@@ -6,9 +6,9 @@ import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
 import com.tschuchort.compiletesting.configureKsp
 import com.tschuchort.compiletesting.sourcesGeneratedBySymbolProcessor
+import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import java.io.File
 import java.io.OutputStream
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
@@ -23,8 +23,8 @@ internal fun compile(
     inheritClassPath: Boolean = true,
     options: Map<String, String> = emptyMap(),
     configure: KotlinCompilation.() -> Unit = {},
-): JvmCompilationResult =
-    KotlinCompilation().apply {
+): JvmCompilationResult = KotlinCompilation()
+    .apply {
         this.sources = sources.toList()
         this.inheritClassPath = inheritClassPath
         classpaths = classpath
@@ -40,8 +40,15 @@ internal fun compile(
 
 /** Que compilar [sources] falla con el error de Kore [expected]. */
 @OptIn(ExperimentalCompilerApi::class)
-internal fun assertError(expected: String, vararg sources: SourceFile, classpath: List<File> = emptyList()) {
-    val result = compile(*sources, classpath = classpath)
+internal fun assertError(
+    expected: String,
+    vararg sources: SourceFile,
+    classpath: List<File> = emptyList(),
+) {
+    val result = compile(
+        *sources,
+        classpath = classpath,
+    )
 
     assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
     assertContains(result.messages, "[Kore] $expected")

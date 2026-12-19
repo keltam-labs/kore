@@ -20,7 +20,6 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DerivedUiSubstateTest {
-
     @Test
     fun givenDerivedSubstate_whenSetUiStateWithReducer_thenEnabledWithIt() = runKoreTest {
         val viewModel = SheetViewModel()
@@ -198,19 +197,25 @@ class DerivedUiSubstateTest {
         assertNull(viewModel.getUiSubstate(Sheet::class))
     }
 
-    private data class Sheet(val key: String) : UiSubstate
+    private data class Sheet(
+        val key: String,
+    ) : UiSubstate
 
     /** Un substate que se habilita a mano, no derivado del estado. */
     private data object Dialog : UiSubstate
 
-    private data class SheetState(val selected: String? = null) : UiState
+    private data class SheetState(
+        val selected: String? = null,
+    ) : UiState
 
     private sealed interface SheetIntent : UiIntent
 
     private sealed interface SheetEffect : UiEffect
 
-    private class SheetViewModel : KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), { SheetState() }) {
-
+    private class SheetViewModel :
+        KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), {
+            SheetState()
+        }) {
         /** Algo que no es del estado y que la derivación lee (como otro substate abierto). */
         private var held = false
 

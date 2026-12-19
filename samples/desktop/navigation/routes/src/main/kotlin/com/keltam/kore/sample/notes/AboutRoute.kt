@@ -1,8 +1,8 @@
 package com.keltam.kore.sample.notes
 
 import com.keltam.kore.Description
-import kotlinx.serialization.Serializable
 import com.keltam.kore.navigation.KoreGuardKey
+import kotlinx.serialization.Serializable
 
 /** Destino de «Acerca de» que el host de escritorio abre desde Notas. */
 @Serializable

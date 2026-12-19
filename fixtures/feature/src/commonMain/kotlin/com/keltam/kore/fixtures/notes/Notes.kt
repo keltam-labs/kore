@@ -13,10 +13,15 @@ import com.keltam.kore.UiState
 @KoreModule
 public class NotesKore
 
-public data class NotesUiState(val notes: List<String> = emptyList()) : UiState
+public data class NotesUiState(
+    val notes: List<String> = emptyList(),
+) : UiState
 
 public sealed interface NotesUiIntent : UiIntent {
-    public data class Add(val text: String) : NotesUiIntent
+    public data class Add(
+        val text: String,
+    ) : NotesUiIntent
+
     public data object Clear : NotesUiIntent
 }
 
@@ -32,7 +37,6 @@ public class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val formatter: NoteFormatter,
 ) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(savedStateHandle, { NotesUiState() }) {
-
     @Action(NotesUiIntent.Add::class)
     public suspend fun add(intent: NotesUiIntent.Add) {
         setUiState { copy(notes = notes + formatter.format(intent.text)) }

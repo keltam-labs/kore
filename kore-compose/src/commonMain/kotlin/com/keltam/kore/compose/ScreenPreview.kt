@@ -57,10 +57,17 @@ public fun <S : UiState> ScreenPreview(
         ScreenPreviewData(
             uiState = uiState,
             substates = UiSubstatePreviewBuilder().apply(substates).substates.toMap(),
-            intents = UiIntentPreviewBuilder<S>().apply(intents).handlers.toMap() as Map<KClass<*>, PreviewIntentHandler>,
+            intents = UiIntentPreviewBuilder<S>()
+                .apply(
+                    intents,
+                ).handlers
+                .toMap() as Map<KClass<*>, PreviewIntentHandler>,
         )
     }
-    CompositionLocalProvider(LocalScreenPreview provides data, content = content)
+    CompositionLocalProvider(
+        LocalScreenPreview provides data,
+        content = content,
+    )
 }
 
 /** Si se está dibujando dentro de un [ScreenPreview]. */
@@ -72,7 +79,10 @@ public class UiSubstatePreviewBuilder internal constructor() {
     internal val substates = mutableMapOf<KClass<out UiSubstate>, UiSubstate>()
 
     /** Empieza con el substate [kClass] habilitado con [value]. */
-    public fun <E : UiSubstate> enable(kClass: KClass<E>, value: E) {
+    public fun <E : UiSubstate> enable(
+        kClass: KClass<E>,
+        value: E,
+    ) {
         substates[kClass] = value
     }
 
@@ -87,7 +97,10 @@ public class UiIntentPreviewBuilder<S : UiState> internal constructor() {
     internal val handlers = mutableMapOf<KClass<*>, suspend UiIntentScope<S>.(UiIntent) -> Unit>()
 
     /** Cuando llega un intent de la clase [kClass] (la exacta, no un supertipo), corre [handle]. */
-    public fun <I : UiIntent> on(kClass: KClass<I>, handle: suspend UiIntentScope<S>.(I) -> Unit) {
+    public fun <I : UiIntent> on(
+        kClass: KClass<I>,
+        handle: suspend UiIntentScope<S>.(I) -> Unit,
+    ) {
         @Suppress("UNCHECKED_CAST")
         handlers[kClass] = handle as suspend UiIntentScope<S>.(UiIntent) -> Unit
     }
@@ -103,7 +116,6 @@ public class UiIntentScope<S : UiState> internal constructor(
     private val stateHandler: UiStateHandler<S>,
     substateHandler: UiSubstateHandler,
 ) : UiSubstateHandler by substateHandler {
-
     /** El estado actual de la preview. */
     public val uiState: S get() = stateHandler.uiState
 
@@ -116,7 +128,11 @@ public class UiIntentScope<S : UiState> internal constructor(
     public fun UiSubstate.enable(duration: Duration? = null) {
         @Suppress("UNCHECKED_CAST")
         val kClass = this::class as KClass<UiSubstate>
-        if (duration == null) enableUiSubstate(kClass, this) else enableUiSubstate(kClass, this, duration)
+        if (duration == null) {
+            enableUiSubstate(kClass, this)
+        } else {
+            enableUiSubstate(kClass, this, duration)
+        }
     }
 }
 
@@ -148,22 +164,21 @@ internal class PreviewHandler private constructor(
     UiIntentHandler<UiIntent> by intents,
     UiEffectHandler<UiEffect> by uiEffectHandler(),
     LoaderHandler by loaderHandler() {
+        constructor(data: ScreenPreviewData, coroutineScope: CoroutineScope) : this(
+            data = data,
+            coroutineScope = coroutineScope,
+            stateHandler = uiStateHandler(SavedStateHandle()) { data.uiState },
+            substates = uiSubstateHandler(coroutineScope),
+            intents = uiIntentHandler(),
+        )
 
-    constructor(data: ScreenPreviewData, coroutineScope: CoroutineScope) : this(
-        data = data,
-        coroutineScope = coroutineScope,
-        stateHandler = uiStateHandler(SavedStateHandle()) { data.uiState },
-        substates = uiSubstateHandler(coroutineScope),
-        intents = uiIntentHandler(),
-    )
-
-    init {
-        data.substates.forEach { (kClass, value) ->
-            @Suppress("UNCHECKED_CAST")
-            substates.enableUiSubstate(kClass as KClass<UiSubstate>, value)
+        init {
+            data.substates.forEach { (kClass, value) ->
+                @Suppress("UNCHECKED_CAST")
+                substates.enableUiSubstate(kClass as KClass<UiSubstate>, value)
+            }
+            val scope = UiIntentScope(stateHandler, substates)
+            @OptIn(KoreInternalApi::class)
+            intents.initialize(coroutineScope) { intent -> data.intents[intent::class]?.invoke(scope, intent) }
         }
-        val scope = UiIntentScope(stateHandler, substates)
-        @OptIn(KoreInternalApi::class)
-        intents.initialize(coroutineScope) { intent -> data.intents[intent::class]?.invoke(scope, intent) }
     }
-}

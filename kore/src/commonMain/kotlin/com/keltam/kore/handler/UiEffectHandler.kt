@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * @param E los efectos.
  */
 public interface UiEffectHandler<E : UiEffect> {
-
     /** Envía este efecto. */
     public fun E.send()
 
@@ -42,7 +41,6 @@ public interface UiEffectHandler<E : UiEffect> {
  * ViewModel vivo en la pila y su pantalla sin escuchar, al volver se entregarían navegaciones viejas sin tope.
  */
 private class DefaultEffectHandler<E : UiEffect> : UiEffectHandler<E> {
-
     private val uiEffectChannel = Channel<E>(EFFECT_BUFFER_CAPACITY)
 
     override fun sendUiEffect(effect: E) {

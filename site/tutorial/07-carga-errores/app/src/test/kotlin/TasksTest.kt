@@ -12,15 +12,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import tutorial.recorder.Observer
+import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import tutorial.recorder.Observer
-import tutorial.recorder.Timeline
-import tutorial.recorder.recordEffects
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -35,7 +35,10 @@ class TasksTest {
     }
 
     private suspend fun TestScope.editing(timeline: Timeline) {
-        val vm = TasksViewModel(SavedStateHandle(), loadTasks = { it })
+        val vm = TasksViewModel(
+            SavedStateHandle(),
+            loadTasks = { it },
+        )
         val observer = observe(vm)
         try {
             vm.execUiIntent(TasksIntent.Init)
@@ -57,7 +60,12 @@ class TasksTest {
             advanceTimeBy(3_000)
             runCurrent()
             assertNull(vm.getUiSubstate<Notice>())
-            observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
+            observer.capture(
+                "notice-expires",
+                "timer",
+                "enable(3.seconds)",
+                related = "add",
+            )
 
             val beforeEmptyAdd = vm.uiState
             vm.execUiIntent(TasksIntent.Add)
@@ -99,26 +107,38 @@ class TasksTest {
     private suspend fun TestScope.reload(timeline: Timeline) {
         val response = CompletableDeferred<Unit>()
         var attempts = 0
-        val vm = TasksViewModel(SavedStateHandle(), loadTasks = { tasks ->
-            if (++attempts == 1) {
-                response.await()
-                error("Fallo simulado de carga")
-            }
-            tasks
-        })
+        val vm = TasksViewModel(
+            SavedStateHandle(),
+            loadTasks = { tasks ->
+                if (++attempts == 1) {
+                    response.await()
+                    error("Fallo simulado de carga")
+                }
+                tasks
+            },
+        )
         val observer = observe(vm)
         try {
             vm.execUiIntent(TasksIntent.Init)
             runCurrent()
             assertTrue(vm.isLoading)
             assertEquals(emptyList(), vm.uiState.tasks)
-            observer.capture("loading", "initialization", "OnInit", related = "error")
+            observer.capture(
+                "loading",
+                "initialization",
+                "OnInit",
+                related = "error",
+            )
 
             response.complete(Unit)
             awaitIdle(vm)
             assertFalse(vm.isLoading)
             assertNotNull(vm.getUiSubstate<Failure>())
-            observer.capture("error", "ui", related = "loading")
+            observer.capture(
+                "error",
+                "ui",
+                related = "loading",
+            )
 
             vm.execUiIntent(TasksIntent.Reload)
             awaitIdle(vm)
@@ -136,9 +156,19 @@ class TasksTest {
     private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
         val observer = Observer(
             viewModel = "TasksViewModel",
-            state = { mapOf("draft" to vm.uiState.draft, "loading" to vm.isLoading, "tasks" to vm.uiState.tasks.map(Task::json)) },
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "loading" to vm.isLoading,
+                    "tasks" to vm.uiState.tasks.map(Task::json),
+                )
+            },
             effects = recordEffects(vm),
-            effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                }
+            },
             substates = {
                 buildMap {
                     vm.getUiSubstate<ConfirmDelete>()?.let { put("ConfirmDelete", it.task.json()) }
@@ -148,8 +178,14 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "reload", "Reload" to "reload", "Draft" to "draft", "Add" to "add",
-                "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
+                "Init" to "reload",
+                "Reload" to "reload",
+                "Draft" to "draft",
+                "Add" to "add",
+                "Edit" to "edit",
+                "Save" to "save",
+                "AskDelete" to "askDelete",
+                "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {

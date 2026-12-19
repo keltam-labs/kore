@@ -12,10 +12,6 @@ import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
-import kotlin.test.assertSame
 import tutorial.network.TaskResponses
 import tutorial.tasks.RefreshViewModel
 import tutorial.tasks.SaveTaskUC
@@ -25,16 +21,22 @@ import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksRepository
 import tutorial.tasks.TasksViewModel
 import tutorial.tasks.TitlePolicy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 class DiscoveryTest {
     @Test
     fun resolvesLayersAndDispatchesThroughDiscoveredModules() = runKoreTest {
         val engine = TaskResponses().engine()
         val app = startKore {
-            modules(module {
-                single<HttpClientEngine> { engine }
-                single(named("tasks-base-url")) { "https://tareas.example/" }
-            })
+            modules(
+                module {
+                    single<HttpClientEngine> { engine }
+                    single(named("tasks-base-url")) { "https://tareas.example/" }
+                },
+            )
         }
         try {
             val koin = app.koin

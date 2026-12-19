@@ -42,7 +42,11 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
             Triple(":apps:desktop", ":features:notes:fixture", "fixture solo se admite en configuraciones de test"),
             Triple(":core:http", ":features:notes:domain", "core no puede depender de features"),
             Triple(":navigation:routes", ":features:notes:domain", "navigation no puede depender de features"),
-            Triple(":features:notes:fixture", ":features:about:domain", "fixture solo puede depender del domain de su feature"),
+            Triple(
+                ":features:notes:fixture",
+                ":features:about:domain",
+                "fixture solo puede depender del domain de su feature",
+            ),
         )
         val fixture = layeredFixture()
         cases.forEach { (source, target, _) ->
@@ -138,7 +142,10 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         )
         val warnTask = ":features:notes:ui:koreCheckModules"
         val result = runner(
-            fixture, warnTask, ":features:notes:data:koreCheckModules", "--configuration-cache",
+            fixture,
+            warnTask,
+            ":features:notes:data:koreCheckModules",
+            "--configuration-cache",
         ).build()
         assertEquals(TaskOutcome.SUCCESS, result.task(warnTask)?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task(":features:notes:data:koreCheckModules")?.outcome)
@@ -172,21 +179,45 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
             omitDependencies = setOf(":features:about:data"),
         )
         val domain = runner(fixture, ":features:notes:domain:diagnose").build()
-        assertContains(domain.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
+        assertContains(
+            domain.output,
+            "runtime=${coordinate(
+                "kore-annotations",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:",
+        )
         assertFalse(domain.output.lineSequence().any { it.startsWith("runtime=") && coordinate("kore") in it })
         assertContains(domain.output, "processors=${coordinate("kore-compiler")}")
         assertContains(domain.output, "kore.app=false")
 
         val data = runner(fixture, ":features:notes:data:diagnose").build()
-        assertContains(data.output, "runtime=:core:http,:features:notes:domain,${coordinate("kore-networking")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            data.output,
+            "runtime=:core:http,:features:notes:domain,${coordinate(
+                "kore-networking",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertContains(data.output, "processors=${coordinate("kore-compiler")}")
 
         val ui = runner(fixture, ":features:notes:ui:diagnose").build()
-        assertContains(ui.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            ui.output,
+            "${coordinate(
+                "kore-compose",
+            )},${coordinate(
+                "kore-navigation",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertContains(ui.output, "kore.app=false")
 
         val app = runner(fixture, ":apps:desktop:diagnose", ":apps:desktop:generateKoreStart").build()
-        assertContains(app.output, "${coordinate("kore-compose")},${coordinate("kore-navigation")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            app.output,
+            "${coordinate(
+                "kore-compose",
+            )},${coordinate(
+                "kore-navigation",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertContains(app.output, "kore.app=true")
         assertContains(app.output, "kore.start=false")
         assertEquals(TaskOutcome.SUCCESS, app.task(":apps:desktop:generateKoreStart")?.outcome)
@@ -197,18 +228,36 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
             ":features:notes:fixture:diagnose",
             ":features:notes:fixture:koreCheckModules",
         ).build()
-        assertContains(override.output, "runtime=${coordinate("kore-annotations")},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
-        assertContains(override.output, "runtime=:features:about:data,:features:notes:domain,${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            override.output,
+            "runtime=${coordinate(
+                "kore-annotations",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},io.insert-koin:koin-core:",
+        )
+        assertContains(
+            override.output,
+            "runtime=:features:about:data,:features:notes:domain,${coordinate(
+                "kore-output",
+            )},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertEquals(TaskOutcome.SUCCESS, override.task(":features:notes:fixture:koreCheckModules")?.outcome)
 
         val navigation = runner(fixture, ":navigation:routes:diagnose").build()
-        assertContains(navigation.output, "${coordinate("kore-annotations")},${coordinate("kore-sync")},io.insert-koin:koin-core:")
+        assertContains(
+            navigation.output,
+            "${coordinate("kore-annotations")},${coordinate("kore-sync")},io.insert-koin:koin-core:",
+        )
         val navigationRuntime = navigation.output.lineSequence().single { it.startsWith("runtime=") }
         assertFalse(coordinate("kore") in navigationRuntime)
         assertFalse(coordinate("kore-output") in navigationRuntime)
 
         val core = runner(fixture, ":core:http:diagnose").build()
-        assertContains(core.output, "runtime=${coordinate("kore-compose")},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}")
+        assertContains(
+            core.output,
+            "runtime=${coordinate(
+                "kore-compose",
+            )},${coordinate("kore-output")},${coordinate("kore-sync")},${coordinate("kore")}",
+        )
         assertContains(core.output, "tests=${coordinate("kore-test")}")
     }
 

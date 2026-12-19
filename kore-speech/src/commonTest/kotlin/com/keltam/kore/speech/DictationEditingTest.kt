@@ -21,7 +21,7 @@ internal class DictationEditingTest : DictationFixture() {
             scope = backgroundScope,
             currentText = { text },
             corrections = SpeechCorrections { it.replace("Mundo", "mundo") },
-        onUpdate = { update ->
+            onUpdate = { update ->
                 updates += update
                 update.text?.let { text = it }
             },
@@ -53,8 +53,18 @@ internal class DictationEditingTest : DictationFixture() {
         recognizer.emit(SpeechEvent.Partial(text = "amaso"))
         val partialAudio = SpeechAudio(shortArrayOf(10), 16_000)
         val finalAudio = SpeechAudio(shortArrayOf(10, -20), 16_000)
-        recognizer.emit(SpeechEvent.Partial(text = "amaso 20 minutos", audio = partialAudio))
-        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos y horneo", audio = finalAudio))
+        recognizer.emit(
+            SpeechEvent.Partial(
+                text = "amaso 20 minutos",
+                audio = partialAudio,
+            ),
+        )
+        recognizer.emit(
+            SpeechEvent.Final(
+                text = "amaso 20 minutos y horneo",
+                audio = finalAudio,
+            ),
+        )
         runCurrent()
 
         // Assert
@@ -157,7 +167,7 @@ internal class DictationEditingTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoEnCurso_whenLleganParcialesYElNivel_thenLoOidoLlegaAlEstadoSinLoQueHabiaEnElCampoNiPerderElNivel() = runTest {
+    fun givenDictadoEnCurso_whenLleganParcialesYNivel_thenReemplazaElTextoYConservaElNivel() = runTest {
         // Arrange
         field = "Saco harina,"
         val controller = controller()
@@ -175,8 +185,22 @@ internal class DictationEditingTest : DictationFixture() {
         runCurrent()
 
         // Assert
-        assertEquals(DictationState(isListening = true, level = LEVEL, heard = "amaso 20 minutos"), afterPartials)
-        assertEquals(DictationState(isListening = true, level = LEVEL / 2, heard = "amaso 20 minutos"), controller.state)
+        assertEquals(
+            DictationState(
+                isListening = true,
+                level = LEVEL,
+                heard = "amaso 20 minutos",
+            ),
+            afterPartials,
+        )
+        assertEquals(
+            DictationState(
+                isListening = true,
+                level = LEVEL / 2,
+                heard = "amaso 20 minutos",
+            ),
+            controller.state,
+        )
         assertEquals("Saco harina, amaso 20 minutos", field)
     }
 

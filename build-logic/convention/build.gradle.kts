@@ -13,9 +13,18 @@ fun Provider<PluginDependency>.asDependency(): Provider<String> =
 
 // compileOnly: los plugins los carga el build principal (`apply false` en su build.gradle.kts raíz).
 dependencies {
-    compileOnly(libs.plugins.kotlin.multiplatform.asDependency())
-    compileOnly(libs.plugins.kotlin.jvm.asDependency())
-    compileOnly(libs.plugins.android.kotlin.multiplatform.library.asDependency())
+    compileOnly(
+        libs.plugins.kotlin.multiplatform
+            .asDependency(),
+    )
+    compileOnly(
+        libs.plugins.kotlin.jvm
+            .asDependency(),
+    )
+    compileOnly(
+        libs.plugins.android.kotlin.multiplatform.library
+            .asDependency(),
+    )
 }
 
 gradlePlugin {

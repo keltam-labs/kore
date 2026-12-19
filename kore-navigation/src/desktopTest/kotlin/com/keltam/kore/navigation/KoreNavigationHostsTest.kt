@@ -21,9 +21,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.NavHost
@@ -44,10 +44,10 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotSame
-import kotlin.test.assertSame
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -231,12 +231,26 @@ class KoreNavigationHostsTest {
             nav.apply(abrir(Seccion))
             nav.apply(abrir(Ficha(3), NavOptions(popUpTo = NavOptions.PopUpTo(Ficha::class, true))))
             assertTrue(nav.previousBackStackEntry?.destination?.hasRoute<Inicio>() == true)
-            nav.apply(NavCommand.BackTo("Modelo", "volver", Inicio::class, inclusive = false))
+            nav.apply(
+                NavCommand.BackTo(
+                    "Modelo",
+                    "volver",
+                    Inicio::class,
+                    inclusive = false,
+                ),
+            )
             assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
 
             nav.apply(abrir(Seccion))
             nav.apply(abrir(Ficha(4)))
-            nav.apply(NavCommand.BackTo("Modelo", "volver", Seccion::class, inclusive = true))
+            nav.apply(
+                NavCommand.BackTo(
+                    "Modelo",
+                    "volver",
+                    Seccion::class,
+                    inclusive = true,
+                ),
+            )
             assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
             nav.apply(abrir(Seccion))
             nav.apply(NavCommand.ReplaceAll("Modelo", "reemplazar", Ficha(5)))
@@ -283,8 +297,15 @@ class KoreNavigationHostsTest {
             panel = rememberNavController()
             KoreNavigationScope {
                 Row {
-                    KoreNavHost(start = Inicio, navController = main)
-                    KoreNavHost(host = Panel, start = PanelInicio, navController = panel)
+                    KoreNavHost(
+                        start = Inicio,
+                        navController = main,
+                    )
+                    KoreNavHost(
+                        host = Panel,
+                        start = PanelInicio,
+                        navController = panel,
+                    )
                 }
             }
         }
@@ -321,7 +342,11 @@ class KoreNavigationHostsTest {
                 KoreNavigationScope {
                     Row {
                         KoreNavHost(Inicio, main)
-                        KoreNavHost(PanelInicio, panel, host = Panel)
+                        KoreNavHost(
+                            PanelInicio,
+                            panel,
+                            host = Panel,
+                        )
                     }
                 }
             }
@@ -350,7 +375,13 @@ class KoreNavigationHostsTest {
         lateinit var first: NavHostController
         lateinit var second: NavHostController
         lateinit var model: Modelo
-        iniciarKoin(registro(onFicha = { if (it.route<Ficha>().id == 1) model = it }))
+        iniciarKoin(
+            registro(onFicha = {
+                if (it.route<Ficha>().id == 1) {
+                    model = it
+                }
+            }),
+        )
         setContent {
             first = rememberNavController()
             second = rememberNavController()
@@ -373,21 +404,37 @@ class KoreNavigationHostsTest {
         val navigation = KoreNavigation()
         var historyBound = false
         lateinit var panel: NavHostController
-        val registry = KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio", deepLink = "inicio") { BasicText("Inicio") },
-            destino<PanelInicio>("panel", graph = GrafoPanel, guards = listOf(Pantalla::class)) {
-                BasicText("Inicio del panel")
-            },
-            destino<DetallePanel>("detalle-panel", graph = GrafoPanel, deepLink = "detalle-panel") {
-                BasicText("Detalle del panel")
-            },
-        ), guards = listOf(KoreGuardEntry(Pantalla::class) {
-            Guard {
-                checkingStart.complete(Unit)
-                allowStart.await()
-                GuardResult.Allow
-            }
-        }))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>(
+                    "inicio",
+                    deepLink = "inicio",
+                ) { BasicText("Inicio") },
+                destino<PanelInicio>(
+                    "panel",
+                    graph = GrafoPanel,
+                    guards = listOf(Pantalla::class),
+                ) {
+                    BasicText("Inicio del panel")
+                },
+                destino<DetallePanel>(
+                    "detalle-panel",
+                    graph = GrafoPanel,
+                    deepLink = "detalle-panel",
+                ) {
+                    BasicText("Detalle del panel")
+                },
+            ),
+            guards = listOf(
+                KoreGuardEntry(Pantalla::class) {
+                    Guard {
+                        checkingStart.complete(Unit)
+                        allowStart.await()
+                        GuardResult.Allow
+                    }
+                },
+            ),
+        )
         iniciarKoin(registry)
         setContent {
             CompositionLocalProvider(
@@ -398,7 +445,11 @@ class KoreNavigationHostsTest {
                     Row {
                         KoreNavHost(Inicio)
                         panel = rememberNavController()
-                        KoreNavHost(PanelInicio, panel, host = Panel)
+                        KoreNavHost(
+                            PanelInicio,
+                            panel,
+                            host = Panel,
+                        )
                     }
                 }
             }
@@ -417,7 +468,12 @@ class KoreNavigationHostsTest {
         runOnIdle {
             assertEquals(DetallePanel, panel.currentBackStackEntry?.toRoute<DetallePanel>())
             assertEquals(PanelInicio, panel.previousBackStackEntry?.toRoute<PanelInicio>())
-            assertEquals(Panel, navigation.history.value.single { it.cause == KoreNavigationCause.DeepLink }.host)
+            assertEquals(
+                Panel,
+                navigation.history.value
+                    .single { it.cause == KoreNavigationCause.DeepLink }
+                    .host,
+            )
             assertTrue(historyBound)
         }
     }
@@ -433,11 +489,20 @@ class KoreNavigationHostsTest {
             urlReads++
             "/detalle-panel"
         }
-        val registry = KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio") { BasicText("Inicio") },
-            destino<Salida>("salida", deepLink = "salida") { BasicText("Salida") },
-            destino<DetallePanel>("detalle-panel", graph = GrafoPanel, deepLink = "detalle-panel") {},
-        ))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio") { BasicText("Inicio") },
+                destino<Salida>(
+                    "salida",
+                    deepLink = "salida",
+                ) { BasicText("Salida") },
+                destino<DetallePanel>(
+                    "detalle-panel",
+                    graph = GrafoPanel,
+                    deepLink = "detalle-panel",
+                ) {},
+            ),
+        )
         iniciarKoin(registry)
         val bindHistory: suspend (NavController, KoreHostRouter) -> Unit = { _, _ -> bindings++ }
         setContent {
@@ -445,7 +510,12 @@ class KoreNavigationHostsTest {
                 LocalKoreBrowserHistoryBinder provides bindHistory,
                 LocalKoreDeepLinkQueue provides deepLinks,
             ) {
-                if (mounted.value) KoreNavHost(Inicio, registry = registry)
+                if (mounted.value) {
+                    KoreNavHost(
+                        Inicio,
+                        registry = registry,
+                    )
+                }
             }
         }
 
@@ -468,7 +538,13 @@ class KoreNavigationHostsTest {
         runOnIdle {
             assertEquals(2, bindings)
             assertEquals(1, urlReads)
-            assertTrue(errors.single().message.orEmpty().contains("no se montó"))
+            assertTrue(
+                errors
+                    .single()
+                    .message
+                    .orEmpty()
+                    .contains("no se montó"),
+            )
         }
     }
 
@@ -487,15 +563,20 @@ class KoreNavigationHostsTest {
         }
         lateinit var outer: NavHostController
         lateinit var inner: NavHostController
-        val registry = KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio") { BasicText("Inicio") },
-            destino<Ficha>("ficha", deepLink = "fichas/{id}") {
-                inner = rememberNavController()
-                KoreNavHost(Seccion, inner)
-            },
-            destino<Seccion>("seccion") { BasicText("Host anidado") },
-            destino<Salida>("salida") { BasicText("Salida anidada") },
-        ))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio") { BasicText("Inicio") },
+                destino<Ficha>(
+                    "ficha",
+                    deepLink = "fichas/{id}",
+                ) {
+                    inner = rememberNavController()
+                    KoreNavHost(Seccion, inner)
+                },
+                destino<Seccion>("seccion") { BasicText("Host anidado") },
+                destino<Salida>("salida") { BasicText("Salida anidada") },
+            ),
+        )
         iniciarKoin(registry)
         setContent {
             CompositionLocalProvider(
@@ -504,7 +585,11 @@ class KoreNavigationHostsTest {
             ) {
                 if (mounted.value) {
                     outer = rememberNavController()
-                    KoreNavHost(Inicio, outer, registry = registry)
+                    KoreNavHost(
+                        Inicio,
+                        outer,
+                        registry = registry,
+                    )
                 }
             }
         }
@@ -574,7 +659,13 @@ class KoreNavigationHostsTest {
         setContent { KoreNavHost(start = Inicio) }
         runOnIdle { model.abrir(DetallePanel) }
         runOnIdle {
-            assertTrue(errors.single().message.orEmpty().contains("no está montado"))
+            assertTrue(
+                errors
+                    .single()
+                    .message
+                    .orEmpty()
+                    .contains("no está montado"),
+            )
             model.abrir(Seccion)
         }
         onNodeWithText("Sección").assertIsDisplayed()
@@ -585,7 +676,12 @@ class KoreNavigationHostsTest {
         iniciarKoin(registroHosts {})
         val error = assertFailsWith<IllegalArgumentException> {
             runComposeUiTest {
-                setContent { KoreNavHost(start = Inicio, host = Panel) }
+                setContent {
+                    KoreNavHost(
+                        start = Inicio,
+                        host = Panel,
+                    )
+                }
                 waitForIdle()
             }
         }
@@ -594,20 +690,38 @@ class KoreNavigationHostsTest {
 
     @Test
     fun givenShellViewModel_whenChangingMenuEntry_thenRestoresStack() = runComposeUiTest {
-        iniciarKoin(KoreDestinationRegistry(
-            listOf(
-                destino<Inicio>("inicio", graph = ConMarco) { BasicText("Inicio") },
-                destino<Seccion>("seccion", graph = ConMarco) { BasicText("Sección") },
+        iniciarKoin(
+            KoreDestinationRegistry(
+                listOf(
+                    destino<Inicio>(
+                        "inicio",
+                        graph = ConMarco,
+                    ) { BasicText("Inicio") },
+                    destino<Seccion>(
+                        "seccion",
+                        graph = ConMarco,
+                    ) { BasicText("Sección") },
+                ),
+                shells = listOf(
+                    KoreShellEntry(Marco::class) { content ->
+                        val menu = koinViewModel<Modelo>()
+                        menu.NavigateWithKore()
+                        Row {
+                            BasicText(
+                                "Abrir sección",
+                                Modifier.clickable {
+                                    menu.abrir(
+                                        Seccion,
+                                        restaurarPila = true,
+                                    )
+                                },
+                            )
+                            content()
+                        }
+                    },
+                ),
             ),
-            shells = listOf(KoreShellEntry(Marco::class) { content ->
-                val menu = koinViewModel<Modelo>()
-                menu.NavigateWithKore()
-                Row {
-                    BasicText("Abrir sección", Modifier.clickable { menu.abrir(Seccion, restaurarPila = true) })
-                    content()
-                }
-            }),
-        ))
+        )
         setContent { KoreNavHost(Inicio) }
 
         onNodeWithText("Inicio").assertIsDisplayed()
@@ -624,14 +738,29 @@ class KoreNavigationHostsTest {
         var hosts = 0
         val registry = KoreDestinationRegistry(
             listOf(
-                destino<Inicio>("inicio", graph = ConMarco) { BasicText("Inicio") },
-                destino<Seccion>("seccion", graph = ConMarco) { BasicText("Sección") },
-                destino<Manual>("fuera", graph = ConMarco, shell = null) { BasicText("Fuera") },
+                destino<Inicio>(
+                    "inicio",
+                    graph = ConMarco,
+                ) { BasicText("Inicio") },
+                destino<Seccion>(
+                    "seccion",
+                    graph = ConMarco,
+                ) { BasicText("Sección") },
+                destino<Manual>(
+                    "fuera",
+                    graph = ConMarco,
+                    shell = null,
+                ) { BasicText("Fuera") },
             ),
-            shells = listOf(KoreShellEntry(Marco::class) { content ->
-                val instance = remember { ++shells }
-                Row { BasicText("Shell $instance"); content() }
-            }),
+            shells = listOf(
+                KoreShellEntry(Marco::class) { content ->
+                    val instance = remember { ++shells }
+                    Row {
+                        BasicText("Shell $instance")
+                        content()
+                    }
+                },
+            ),
         )
         iniciarKoin(registry)
         setContent {
@@ -663,14 +792,22 @@ class KoreNavigationHostsTest {
         var shells = 0
         val registry = KoreDestinationRegistry(
             listOf(
-                destino<Inicio>("inicio", graph = ConMarco) { BasicText("Inicio") },
+                destino<Inicio>(
+                    "inicio",
+                    graph = ConMarco,
+                ) { BasicText("Inicio") },
                 destino<Aviso>("aviso", DestinationKind.Dialog, ConTransicion) { BasicText("Aviso") },
                 destino<Hoja>("hoja", DestinationKind.BottomSheet, ConTransicion) { BasicText("Hoja") },
             ),
-            shells = listOf(KoreShellEntry(Marco::class) { content ->
-                val instance = remember { ++shells }
-                Row { BasicText("Shell $instance"); content() }
-            }),
+            shells = listOf(
+                KoreShellEntry(Marco::class) { content ->
+                    val instance = remember { ++shells }
+                    Row {
+                        BasicText("Shell $instance")
+                        content()
+                    }
+                },
+            ),
         )
         assertNull(registry.transition(registry.destinations[1]))
         assertNull(registry.transition(registry.destinations[2]))
@@ -697,31 +834,53 @@ class KoreNavigationHostsTest {
     @Test
     fun givenMultipleTransitions_whenNavigating_thenPrefersScreenOverGraphAndHost() = runComposeUiTest {
         val events = mutableSetOf<String>()
+
         fun transition(label: String) = object : NavTransition {
             override fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition {
                 events += label
                 return EnterTransition.None
             }
         }
-        iniciarKoin(KoreDestinationRegistry(
-            listOf(
-                destino<Inicio>("inicio") { BasicText("Inicio") },
-                destino<Seccion>("seccion", graph = ConTransicion) { BasicText("Sección") },
-                destino<Manual>("pantalla", graph = ConTransicion, transition = AnimacionPantalla::class) { BasicText("Pantalla") },
-                destino<Ficha>("ficha") { BasicText("Ficha") },
+        iniciarKoin(
+            KoreDestinationRegistry(
+                listOf(
+                    destino<Inicio>("inicio") { BasicText("Inicio") },
+                    destino<Seccion>(
+                        "seccion",
+                        graph = ConTransicion,
+                    ) { BasicText("Sección") },
+                    destino<Manual>(
+                        "pantalla",
+                        graph = ConTransicion,
+                        transition = AnimacionPantalla::class,
+                    ) { BasicText("Pantalla") },
+                    destino<Ficha>("ficha") { BasicText("Ficha") },
+                ),
+                transitions = listOf(
+                    KoreTransitionEntry(AnimacionGrafo::class, transition("grafo")),
+                    KoreTransitionEntry(AnimacionPantalla::class, transition("pantalla")),
+                ),
             ),
-            transitions = listOf(
-                KoreTransitionEntry(AnimacionGrafo::class, transition("grafo")),
-                KoreTransitionEntry(AnimacionPantalla::class, transition("pantalla")),
-            ),
-        ))
+        )
         lateinit var nav: NavHostController
         setContent {
             nav = rememberNavController()
-            KoreNavHost(start = Inicio, navController = nav, transition = transition("host"))
+            KoreNavHost(
+                start = Inicio,
+                navController = nav,
+                transition = transition("host"),
+            )
         }
-        fun comprobar(route: Any, text: String, expected: String) {
-            runOnIdle { events.clear(); nav.apply(abrir(route)) }
+
+        fun comprobar(
+            route: Any,
+            text: String,
+            expected: String,
+        ) {
+            runOnIdle {
+                events.clear()
+                nav.apply(abrir(route))
+            }
             onNodeWithText(text).assertIsDisplayed()
             runOnIdle { assertEquals(setOf(expected), events) }
         }
@@ -732,16 +891,31 @@ class KoreNavigationHostsTest {
 
     private fun registroHosts(onInicio: (Modelo) -> Unit) = KoreDestinationRegistry(
         listOf(
-            destino<Inicio>("inicio") { onInicio(modeloDeEntrada()); BasicText("Inicio") },
-            destino<Ficha>("ficha") { onInicio(modeloDeEntrada()); BasicText("Ficha") },
+            destino<Inicio>("inicio") {
+                onInicio(modeloDeEntrada())
+                BasicText("Inicio")
+            },
+            destino<Ficha>("ficha") {
+                onInicio(modeloDeEntrada())
+                BasicText("Ficha")
+            },
             destino<Seccion>("seccion") { BasicText("Sección") },
-            destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
-            destino<DetallePanel>("detalle-panel", graph = GrafoPanel) { BasicText("Detalle del panel") },
+            destino<PanelInicio>(
+                "panel",
+                graph = GrafoPanel,
+            ) { BasicText("Panel") },
+            destino<DetallePanel>(
+                "detalle-panel",
+                graph = GrafoPanel,
+            ) { BasicText("Detalle del panel") },
         ),
     )
 
     @Serializable internal data object Manual
+
     private object AnimacionGrafo : KoreTransitionKey
+
     private object AnimacionPantalla : KoreTransitionKey
+
     private object ConTransicion : KoreGraph(transition = AnimacionGrafo)
 }

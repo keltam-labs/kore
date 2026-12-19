@@ -9,7 +9,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
@@ -18,10 +17,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -95,7 +95,8 @@ class WhisperWakeWordAudioTest {
 
         val event = assertIs<SpeechEvent.Final>(listening.await().last())
         assertEquals("Oye Luma abre la lista de tareas", event.text)
-        val pcm = activationAudioWithPreRoll().toShortArray() + commandPcm(9_000) + commandPcm(10_000) + commandPcm(11_000)
+        val pcm =
+            activationAudioWithPreRoll().toShortArray() + commandPcm(9_000) + commandPcm(10_000) + commandPcm(11_000)
         assertEquals(SpeechAudio(pcm, 16_000), event.audio)
     }
 
@@ -210,7 +211,9 @@ class WhisperWakeWordAudioTest {
             onClose = { unblock.complete(Unit) }
         }
         val engine = TestEngine { samples ->
-            if (samples.max() < 0.3f) "Oye Luma" else {
+            if (samples.max() < 0.3f) {
+                "Oye Luma"
+            } else {
                 reading.await()
                 throw CommandAudioOverflowException()
             }
@@ -280,16 +283,22 @@ class WhisperWakeWordAudioTest {
         val release = CompletableDeferred<Unit>()
         var inferringCommand = false
         val engine = TestEngine { samples ->
-            if (samples.max() < 0.3f) "Oye Luma"
-            else withContext(NonCancellable) {
-                inferringCommand = true
-                release.await()
-                inferringCommand = false
-                "resultado tardío"
+            if (samples.max() < 0.3f) {
+                "Oye Luma"
+            } else {
+                withContext(NonCancellable) {
+                    inferringCommand = true
+                    release.await()
+                    inferringCommand = false
+                    "resultado tardío"
+                }
             }
         }
         val speech = WhisperSpeechRecognizer(
-            engine, microphone, prompt = "", dispatcher = StandardTestDispatcher(testScheduler),
+            engine,
+            microphone,
+            prompt = "",
+            dispatcher = StandardTestDispatcher(testScheduler),
         )
         val listening = async { speech.wakeWordRecognizer().listen(phrase, "es").toList() }
         try {
@@ -355,7 +364,10 @@ class WhisperWakeWordAudioTest {
         val event = listening.await().last() as SpeechEvent.Final
         assertEquals("Oye Luma Abre la lista", event.text)
         assertEquals(WakeWordMatch("Abre la lista"), WakeWordMatcher(phrase).find(event.text))
-        val commandPcm = commandPcm(12_000, silence = 0)
+        val commandPcm = commandPcm(
+            12_000,
+            silence = 0,
+        )
         assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm, 16_000), event.audio)
         assertEquals(2, engine.transcriptions)
         assertTrue(microphone.closed)
@@ -426,19 +438,32 @@ class WhisperWakeWordAudioTest {
     @Test
     fun givenBlockedActivation_whenBufferedCommandAudioExceedsBudget_thenFailsAndReleasesMicrophone() = runTest {
         // El segundo tramo ya está completo al reconocer la activación.
-        checkBufferedOverflow(TestMicrophone(), pendingLimit = 22, stillRecording = false)
+        checkBufferedOverflow(
+            TestMicrophone(),
+            pendingLimit = 22,
+            stillRecording = false,
+        )
     }
 
     @Test
-    fun givenBlockedActivation_whenClipInProgressExceedsBudgetAfterCompletion_thenFailsAndReleasesMicrophone() = runTest {
-        checkBufferedOverflow(TestMicrophone(), pendingLimit = 22, stillRecording = true)
-    }
+    fun givenBlockedActivation_whenClipInProgressExceedsBudgetAfterCompletion_thenFailsAndReleasesMicrophone() =
+        runTest {
+            checkBufferedOverflow(
+                TestMicrophone(),
+                pendingLimit = 22,
+                stillRecording = true,
+            )
+        }
 
     @Test
     fun givenShortPendingClips_whenQueueExceeds32Clips_thenFailsAndReleasesMicrophone() = runTest {
         // Incluso 33 tramos de nueve bloques de 50 ms suman solo 14,85 s de PCM.
         val microphone = TestMicrophone(blockBytes = PcmMicrophone.CHUNK_BYTES / 2)
-        checkBufferedOverflow(microphone, pendingLimit = 32, stillRecording = false)
+        checkBufferedOverflow(
+            microphone,
+            pendingLimit = 32,
+            stillRecording = false,
+        )
     }
 
     private suspend fun TestScope.checkBufferedOverflow(
@@ -448,7 +473,9 @@ class WhisperWakeWordAudioTest {
     ) {
         val releaseActivation = CompletableDeferred<Unit>()
         val engine = TestEngine { samples ->
-            if (samples.max() >= 0.3f) awaitCancellation()
+            if (samples.max() >= 0.3f) {
+                awaitCancellation()
+            }
             releaseActivation.await()
             "Oye Luma"
         }
@@ -461,14 +488,18 @@ class WhisperWakeWordAudioTest {
             // El primero pasa a inferencia y el segundo queda pendiente al cambiar de fase.
             microphone.utterance(12_000)
             repeat(4) { microphone.feed(12_000) }
-            if (!stillRecording) repeat(5) { microphone.feed(1) }
+            if (!stillRecording) {
+                repeat(5) { microphone.feed(1) }
+            }
             runCurrent()
             assertEquals(1, engine.transcriptions)
             releaseActivation.complete(Unit)
             runCurrent()
             assertEquals(2, engine.transcriptions)
 
-            if (stillRecording) repeat(5) { microphone.feed(1) }
+            if (stillRecording) {
+                repeat(5) { microphone.feed(1) }
+            }
             repeat(pendingLimit - 1) { microphone.utterance(12_000) }
             runCurrent()
             assertFalse(listening.isCompleted)

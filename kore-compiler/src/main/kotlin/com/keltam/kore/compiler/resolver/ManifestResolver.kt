@@ -9,7 +9,9 @@ import com.squareup.kotlinpoet.ClassName
 
 /** Lo que la app lee del manifiesto de una feature. */
 internal sealed interface ManifestLookup {
-    data class Found(val manifest: KoreManifestSpec) : ManifestLookup
+    data class Found(
+        val manifest: KoreManifestSpec,
+    ) : ManifestLookup
 
     /** No está: su módulo Gradle no es una dependencia de la app, no corre Kore, o la clase no es un `@KoreModule`. */
     data object Missing : ManifestLookup
@@ -20,8 +22,10 @@ internal sealed interface ManifestLookup {
 
 /** Lee del classpath el manifiesto de un `@KoreModule` que lista la app. */
 internal object ManifestResolver {
-
-    fun resolve(resolver: Resolver, module: ClassName): ManifestLookup {
+    fun resolve(
+        resolver: Resolver,
+        module: ClassName,
+    ): ManifestLookup {
         val manifestClass = KoreManifestSpec.manifestClassOf(module)
         val declaration = resolver.getClassDeclarationByName(resolver.getKSNameFromString(manifestClass.canonicalName))
             ?: return ManifestLookup.Missing
@@ -40,10 +44,16 @@ internal object ManifestResolver {
         }
 
         val remoteClientModules = httpAnnotation?.strings("requiredIn").orEmpty()
-        val remoteClients = httpAnnotation?.strings("required").orEmpty()
+        val remoteClients = httpAnnotation
+            ?.strings("required")
+            .orEmpty()
             .zip(httpAnnotation?.strings("requiredBy").orEmpty())
             .mapIndexed { index, (name, contract) ->
-                RemoteClientRequirement(name.ifEmpty { null }, contract, remoteClientModules.getOrElse(index) { module.canonicalName })
+                RemoteClientRequirement(
+                    name.ifEmpty { null },
+                    contract,
+                    remoteClientModules.getOrElse(index) { module.canonicalName },
+                )
             }
         return ManifestLookup.Found(KoreManifestSpec(module, httpClients, remoteClients))
     }

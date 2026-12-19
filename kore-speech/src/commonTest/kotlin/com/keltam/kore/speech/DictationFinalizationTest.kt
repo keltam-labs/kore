@@ -35,7 +35,12 @@ internal class DictationFinalizationTest : DictationFixture() {
     @Test
     fun givenUnDictadoQueEsperaElFinal_whenOtraSesionLoReemplaza_thenSeApagaConElMotivo() = runTest {
         val first = controller(maxDuration = 1.seconds)
-        val second = DictationController(recognizer, backgroundScope, currentText = { "" }, onUpdate = {})
+        val second = DictationController(
+            recognizer,
+            backgroundScope,
+            currentText = { "" },
+            onUpdate = {},
+        )
         first.start("es")
         runCurrent()
         recognizer.emit(SpeechEvent.Partial("Hola"))
@@ -123,7 +128,10 @@ internal class DictationFinalizationTest : DictationFixture() {
             delay(1999)
             emit(SpeechEvent.Final("Hola"))
         }
-        val controller = controller(finalTimeout = 2.seconds, engine = engine)
+        val controller = controller(
+            finalTimeout = 2.seconds,
+            engine = engine,
+        )
         controller.start(languageTag = "es")
 
         try {
@@ -155,7 +163,10 @@ internal class DictationFinalizationTest : DictationFixture() {
             emit(SpeechEvent.Transcribing)
             awaitCancellation()
         }
-        val controller = controller(finalTimeout = 2.seconds, engine = engine)
+        val controller = controller(
+            finalTimeout = 2.seconds,
+            engine = engine,
+        )
         controller.start(languageTag = "es")
         runCurrent()
 
@@ -189,7 +200,10 @@ internal class DictationFinalizationTest : DictationFixture() {
 
     @Test
     fun givenUnDictadoEnElTope_whenElFinalLlegaDuranteLaEspera_thenPublicaEseFinalUnaSolaVez() = runTest {
-        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        val controller = controller(
+            maxDuration = 1.seconds,
+            finalTimeout = 1.seconds,
+        )
         controller.start(languageTag = "es")
         runCurrent()
         recognizer.emit(SpeechEvent.Partial(text = "Hola"))
@@ -208,7 +222,10 @@ internal class DictationFinalizationTest : DictationFixture() {
 
     @Test
     fun givenUnDictadoConUnParcial_whenElMotorNoEnviaElFinalAlVencerElTope_thenFinalizaConElUltimoParcial() = runTest {
-        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        val controller = controller(
+            maxDuration = 1.seconds,
+            finalTimeout = 1.seconds,
+        )
         controller.start(languageTag = "es")
         runCurrent()
         recognizer.emit(SpeechEvent.Partial(text = "Hola Mundo"))
@@ -251,7 +268,10 @@ internal class DictationFinalizationTest : DictationFixture() {
     @Test
     fun givenUnDictadoSinParciales_whenVenceElTopeYNoLlegaElFinal_thenPublicaUnFinalSinRevision() = runTest {
         field = "Texto existente"
-        val controller = controller(maxDuration = 1.seconds, finalTimeout = 1.seconds)
+        val controller = controller(
+            maxDuration = 1.seconds,
+            finalTimeout = 1.seconds,
+        )
         controller.start(languageTag = "es")
         runCurrent()
 
