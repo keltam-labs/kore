@@ -111,7 +111,8 @@ En `build-logic` habría que arrancar con el checker ya compilado y coordinar la
 #### Migrar argumentos con E3
 
 Desde la raíz, usa Python 3 y los [requisitos de desarrollo](../README.md#desarrollo). En macOS deja iOS activo
-para cubrir sus fuentes. Parte de un informe vacío y no edites las fuentes entre la compilación y el script.
+para cubrir sus fuentes. El informe debe tener extensión `.tsv`. Empieza con un archivo vacío y no edites las fuentes
+entre la compilación y el script. Cada compilación valida las filas de E3 antes de agregar las suyas.
 
 ```bash
 ./gradlew :build-logic:named-arguments:test

@@ -32,9 +32,9 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
         return project.providers
             .gradleProperty("kore.namedArgumentsFix")
             .map { path ->
-                require(path.isNotBlank()) { "kore.namedArgumentsFix requiere una ruta" }
                 val file = File(path)
                 val output = if (file.isAbsolute) file else root.resolve(file)
+                require(output.extension == "tsv") { "kore.namedArgumentsFix requiere un archivo .tsv" }
                 listOf(SubpluginOption("fixOutput", output.absolutePath))
             }.orElse(emptyList())
     }

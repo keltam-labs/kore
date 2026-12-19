@@ -16,29 +16,40 @@ plugins {
 }
 
 val kotlinExclusions = arrayOf(
-    "**/build/**",
     "**/.gradle/**",
     "**/.kotlin/**",
     "**/node_modules/**",
-    "**/generated/ksp/**",
     "site/src/data/generated/**",
     "cli/**",
 )
+
+fun kotlinFiles(pattern: String): FileTree {
+    val sourceRoot = Regex("""(?:^|/)src/[^/]+/(?:kotlin|java)/""")
+    return fileTree(projectDir) {
+        include(pattern)
+        exclude(*kotlinExclusions)
+        // Dentro de src/ también puede haber paquetes llamados build o generated.ksp.
+        exclude {
+            it.isDirectory &&
+                (it.name == "build" || it.path.endsWith("/generated/ksp") || it.path == "generated/ksp") &&
+                !sourceRoot.containsMatchIn(it.path)
+        }
+    }
+}
+
 val koreRules = listOf("com.keltam.kore.buildlogic:ktlint-rules:local")
 val ktlintVersion = libs.versions.ktlint
     .get()
 
 spotless {
     kotlin {
-        target("**/*.kt")
-        targetExclude(*kotlinExclusions)
+        target(kotlinFiles("**/*.kt"))
         ktlint(ktlintVersion)
             .customRuleSets(koreRules)
             .setEditorConfigPath(".editorconfig")
     }
     kotlinGradle {
-        target("**/*.kts")
-        targetExclude(*kotlinExclusions)
+        target(kotlinFiles("**/*.kts"))
         ktlint(ktlintVersion)
             .customRuleSets(koreRules)
             .setEditorConfigPath(".editorconfig")

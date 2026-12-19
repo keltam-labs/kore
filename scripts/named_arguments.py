@@ -1,9 +1,11 @@
 """Aplica el TSV de E3 a las fuentes Kotlin del checkout. Ver doc/estilo.md."""
 
 import argparse
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_ROOT = re.compile(r"(?:^|/)src/[^/]+/(?:kotlin|java)/")
 
 
 def apply_fixes(report: Path) -> None:
@@ -12,7 +14,8 @@ def apply_fixes(report: Path) -> None:
         source, position, text = line.split("\t")
         path = (ROOT / source).resolve(strict=True)
         relative = path.relative_to(ROOT)
-        if "build" in relative.parts or path.suffix != ".kt" or not text.endswith(" = "):
+        generated = "build" in relative.parts and not SOURCE_ROOT.search(relative.as_posix())
+        if generated or path.suffix != ".kt" or not text.endswith(" = "):
             raise ValueError(f"Inserción inválida: {line}")
         offset = int(position)
         by_offset = edits.setdefault(path, {})

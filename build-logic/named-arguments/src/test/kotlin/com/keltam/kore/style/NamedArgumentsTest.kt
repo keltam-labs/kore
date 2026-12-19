@@ -13,6 +13,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class NamedArgumentsTest {
     // El directorio temporal de Gradle puede estar bajo build/, que E3 ignora.
@@ -351,6 +352,45 @@ class NamedArgumentsTest {
             "value",
             directory = "src/commonMain/kotlin/com/x/build/generated",
         )
+    }
+
+    @Test
+    fun givenSourceDestination_whenFixRuns_thenRejectsItBeforeWriting() {
+        for (extension in listOf("kt", "kts", "java", "txt")) {
+            val file = root.resolve("Example.$extension")
+            file.writeText("")
+            assertFailsWith<IllegalArgumentException> {
+                val fixes = Fixes(file)
+                fixes.add("Example.kt", 2, "item")
+                fixes.flush()
+            }
+            assertEquals("", file.readText())
+        }
+    }
+
+    @Test
+    fun givenInvalidReport_whenFixRuns_thenLeavesItIntact() {
+        val file = root.resolve("e3.tsv")
+        for (row in listOf("fun test() {}", "A.kt\t-1\tx = ", "A.kt\t1\tx", "A.kt\t1\t\tx = ", "A.java\t1\tx = ")) {
+            val original = "A.kt\t2\titem = \n$row\n"
+            file.writeText(original)
+            assertFailsWith<IllegalArgumentException> {
+                val fixes = Fixes(file)
+                fixes.add("B.kt", 2, "item")
+                fixes.flush()
+            }
+            assertEquals(original, file.readText())
+        }
+    }
+
+    @Test
+    fun givenReportWithoutFinalNewline_whenFixRuns_thenSeparatesRows() {
+        val file = root.resolve("e3.tsv")
+        file.writeText("A.kt\t2\t`when` = ")
+        val fixes = Fixes(file)
+        fixes.add("B.kt", 2, "item")
+        fixes.flush()
+        assertEquals("A.kt\t2\t`when` = \nB.kt\t2\titem = \n", file.readText())
     }
 
     @Test
