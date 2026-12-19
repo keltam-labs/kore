@@ -85,6 +85,69 @@
 			"anchor": "kore-4a9ce94887ce"
 		},
 		{
+			"message": "[Kore] @KoreTheme requiere una función @Composable",
+			"correction": "Agregar `@Composable` a la función.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-dc44983620fc"
+		},
+		{
+			"message": "[Kore] @KoreTheme requiere una función de nivel superior",
+			"correction": "Declarar la función fuera de clases y objetos.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-efb58a389b09"
+		},
+		{
+			"message": "[Kore] @KoreTheme requiere una función pública",
+			"correction": "Hacer pública la función para que otros módulos puedan llamarla.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-f1146ab7b26a"
+		},
+		{
+			"message": "[Kore] @KoreTheme no admite receptor",
+			"correction": "Quitar el receptor de extensión.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-141119db06fd"
+		},
+		{
+			"message": "[Kore] @KoreTheme no admite parámetros de tipo",
+			"correction": "Quitar los parámetros de tipo del tema.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-4432852b89a1"
+		},
+		{
+			"message": "[Kore] @KoreTheme no admite parámetros de contexto",
+			"correction": "Quitar los parámetros de contexto del tema.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-be7d54fa5faf"
+		},
+		{
+			"message": "[Kore] @KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+			"correction": "Terminar la firma con `content: @Composable () -> Unit`.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-d1c1a0232a34"
+		},
+		{
+			"message": "[Kore] @KoreTheme requiere valores por defecto antes de content",
+			"correction": "Dar un valor por defecto a cada parámetro anterior a `content`.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-a411d4aeb40b"
+		},
+		{
+			"message": "[Kore] Solo se admite un @KoreTheme por módulo",
+			"correction": "Conservar la anotación solo en el tema de la app.",
+			"group": "Design system",
+			"severity": "error",
+			"anchor": "kore-44e6fb228970"
+		},
+		{
 			"message": "[Kore] `<archivo>`:N La lectura directa de `MaterialTheme.colorScheme` usa el tema de Material. Lee los colores del objeto del tema del design system.",
 			"correction": "Leer `colors` del tema de marca.",
 			"group": "Design system",

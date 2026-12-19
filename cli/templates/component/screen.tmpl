@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 {{if .Example}}import androidx.compose.material3.OutlinedTextField
 {{end}}import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +24,8 @@ import com.keltam.kore.compose.uiState
 {{$imports := .NavigationImports "screen" -}}
 {{$imports.Fixed}}{{$imports.Add .Graph "Graph"}}
 {{if .Shell}}{{$imports.Add .Shell "Shell"}}
-{{end}}
+{{end}}{{$imports.Add .Theme "Theme"}}
+
 @KoreScreen(
     route = {{.Name}}Route::class,
     graph = {{or ($imports.Alias .Graph) (shortName .Graph)}}::class,
@@ -53,7 +53,6 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
     ) {
         {{if .Example}}Text(
             text = "Notas",
-            style = MaterialTheme.typography.headlineSmall,
         )
         OutlinedTextField(
             value = state.draft,
@@ -108,7 +107,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
 @Preview
 @Composable
 private fun {{.Name}}Preview() {
-    MaterialTheme {
+    {{or ($imports.Alias .Theme) (shortName .Theme)}} {
         ScreenPreview(
             uiState = {{.Name}}UiState({{if .Example}}
                 notes = listOf("Comprar pan"),

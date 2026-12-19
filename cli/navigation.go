@@ -36,6 +36,8 @@ func (m model) NavigationImports(kind string) (*navigationImports, error) {
 		for _, suffix := range []string{"Screen", "Preview", "ViewModel", "UiIntent", "UiState"} {
 			imports.used[m.Name+suffix] = true
 		}
+	} else if kind == "app" {
+		imports.used["App"] = true
 	} else {
 		imports.used[m.Name] = true
 	}
@@ -79,7 +81,7 @@ func (g *generator) shell(name string) {
 var kotlinNonCode = regexp.MustCompile(`(?s)//[^\r\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'`)
 var kotlinScope = regexp.MustCompile(`\b(object|class|interface)[ 	]+([A-Za-z_]\w*)|[{}]`)
 var kotlinSupertype = regexp.MustCompile(`^\s*:\s*(?:com\.keltam\.kore\.navigation\.)?(KoreGraph|KoreShellKey|KoreHostKey)\b`)
-var kotlinImport = regexp.MustCompile(`(?m)^\s*import[ 	]+([\w.]+\*?)(?:[ 	]+as[ 	]+(\w+))?[ 	]*;?[ 	]*$`)
+var kotlinImport = regexp.MustCompile(`(?m)^\s*import[ 	]+([\w.]+\*?)(?:[ 	]+as[ 	]+(\w+))?[ 	]*;?[ 	]*\r?$`)
 var screenAnnotation = regexp.MustCompile(`@(?:com\.keltam\.kore\.)?KoreScreen\s*\(`)
 var graphArgument = regexp.MustCompile(`^\s*(?:(\w+)\s*=\s*)?(\w+(?:\s*\.\s*\w+)*)\s*::\s*class\s*$`)
 
@@ -100,7 +102,7 @@ type routeObject struct {
 
 func (g *generator) routeObjects() []routeObject {
 	var objects []routeObject
-	g.scanKotlin(routes+"/src/commonMain/kotlin", func(body string) {
+	g.scanCommonMainKotlin(routes+"/src/commonMain/kotlin", func(_ string, body string) {
 		body = kotlinCode(body)
 		pkg := kotlinPackage.FindStringSubmatch(body)
 		if pkg == nil {
@@ -188,7 +190,7 @@ func (g *generator) checkNavigationName(name, kind string) error {
 	return g.err
 }
 
-func (g *generator) scanKotlin(dir string, visit func(string)) {
+func (g *generator) scanCommonMainKotlin(dir string, visit func(file, body string)) {
 	if g.err != nil {
 		return
 	}
@@ -200,14 +202,25 @@ func (g *generator) scanKotlin(dir string, visit func(string)) {
 		if err != nil {
 			return err
 		}
+		if file != root && entry.IsDir() && (entry.Name() == "build" || strings.HasPrefix(entry.Name(), ".")) {
+			return fs.SkipDir
+		}
 		if !entry.Type().IsRegular() || filepath.Ext(file) != ".kt" {
+			return nil
+		}
+		relative, err := filepath.Rel(g.root, file)
+		if err != nil {
+			return err
+		}
+		relative = filepath.ToSlash(relative)
+		if !strings.Contains("/"+relative, "/src/commonMain/kotlin/") {
 			return nil
 		}
 		body, err := os.ReadFile(file)
 		if err != nil {
 			return err
 		}
-		visit(string(body))
+		visit(relative, string(body))
 		return nil
 	})
 }
@@ -292,15 +305,18 @@ func screenGraphName(args string) string {
 	return positional
 }
 
+func importedName(imp []string) string {
+	if imp[2] != "" {
+		return imp[2]
+	}
+	return shortName(imp[1])
+}
+
 func screenGraphRef(objects []routeObject, body, name string) (string, error) {
 	head, _, _ := strings.Cut(name, ".")
 	imports := kotlinImport.FindAllStringSubmatch(body, -1)
 	for _, imp := range imports {
-		imported := imp[2]
-		if imported == "" {
-			imported = shortName(imp[1])
-		}
-		if imported == head {
+		if importedName(imp) == head {
 			return resolveNavigationRef(objects, imp[1]+name[len(head):], "KoreGraph")
 		}
 	}
@@ -331,7 +347,7 @@ func (g *generator) featureGraph(feature string) string {
 	const main = navigationPackage + ".Main"
 	graphs := make(map[string]bool)
 	var resolveErr error
-	g.scanKotlin("features/"+feature+"/ui/src/commonMain/kotlin", func(body string) {
+	g.scanCommonMainKotlin("features/"+feature+"/ui/src/commonMain/kotlin", func(_ string, body string) {
 		body = kotlinCode(body)
 		for _, match := range screenAnnotation.FindAllStringIndex(body, -1) {
 			graph := main

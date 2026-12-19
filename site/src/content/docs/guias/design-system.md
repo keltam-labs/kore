@@ -18,7 +18,11 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   Declara un composable `<Prefijo>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
   `.colors`, `.typography`, `.shapes` e `.isDark`. El composable traduce los roles a
   `ColorScheme`, `Typography` y `Shapes` de Material para que sus componentes hereden la marca.
-  Aplica el composable en la raíz de la app y en las previews. Las pantallas leen el objeto.
+  Marca el composable con `@KoreTheme` de `com.keltam.kore`. Es una función pública de nivel superior,
+  sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
+  y los demás tienen valor por defecto. La CLI aplica el tema en la raíz de la app y en las previews
+  que genera. Si el tema vive en otro módulo, la CLI agrega la dependencia a ese módulo en
+  `commonMain`. Las pantallas leen el objeto.
 - **Colores.** Usa un nombre por color según su uso. Para fondos, `background` y `surface`. Para
   texto, `textPrimary` y `textSecondary`. Para bordes, `outline` y `divider`. Usa `brand` en
   rellenos, `accent` en texto, iconos y controles, y `accentContainer` como su fondo suave.
@@ -52,8 +56,12 @@ object DemoTheme {
     val isDark @Composable get() = LocalDemoTokens.current.isDark
 }
 
+@KoreTheme
 @Composable
-fun DemoTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun DemoTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
     val tokens = demoTokens(dark)
     val colors = tokens.colors
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
@@ -138,6 +146,8 @@ que devuelva ese tipo. Solo `<X>` puede recibir esos colores entre los composabl
 El tema puede recibir su paleta general, por ejemplo `DemoTheme` puede aceptar `DemoColors`
 sin los requisitos de colores de componente. La selección de roles, el contraste y el lugar
 donde se aplica el tema forman parte de la revisión visual.
+
+La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
 
 El ajuste `kore { designCheck = KoreModuleCheck.Strict }` es el predeterminado.
 `KoreModuleCheck.Warn` informa advertencias y `KoreModuleCheck.Off` omite esta validación en el

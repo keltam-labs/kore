@@ -30,6 +30,8 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 | `kore.design` | Habilita las reglas del [design system](guia.md#el-design-system). | `true` si el build contiene un módulo `design`. |
 | `kore.designCheck` | Gravedad de los diagnósticos del design system. | `strict`, `warn` u `off`. Por defecto, `strict`. |
 
+La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+
 ## Lo que genera
 
 Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
@@ -201,6 +203,15 @@ certeza.» y se emiten como advertencias. Consulta el [contrato del detector](gu
 
 | Mensaje | Qué hacer |
 |---|---|
+| @KoreTheme requiere una función @Composable | Agregar `@Composable` a la función. |
+| @KoreTheme requiere una función de nivel superior | Declarar la función fuera de clases y objetos. |
+| @KoreTheme requiere una función pública | Hacer pública la función para que otros módulos puedan llamarla. |
+| @KoreTheme no admite receptor | Quitar el receptor de extensión. |
+| @KoreTheme no admite parámetros de tipo | Quitar los parámetros de tipo del tema. |
+| @KoreTheme no admite parámetros de contexto | Quitar los parámetros de contexto del tema. |
+| @KoreTheme requiere content: @Composable () -> Unit como último parámetro | Terminar la firma con `content: @Composable () -> Unit`. |
+| @KoreTheme requiere valores por defecto antes de content | Dar un valor por defecto a cada parámetro anterior a `content`. |
+| Solo se admite un @KoreTheme por módulo | Conservar la anotación solo en el tema de la app. |
 | `<archivo>`:N La lectura directa de `MaterialTheme.colorScheme` usa el tema de Material. Lee los colores del objeto del tema del design system. | Leer `colors` del tema de marca. |
 | `<archivo>`:N La lectura directa de `MaterialTheme.typography` usa el tema de Material. Lee la tipografía del objeto del tema del design system. | Leer `typography` del tema de marca. |
 | `<archivo>`:N La lectura directa de `MaterialTheme.shapes` usa el tema de Material. Lee las formas del objeto del tema del design system. | Leer `shapes` del tema de marca. |

@@ -29,6 +29,8 @@ kore {
 | `exclude(vararg ids)` | Acumula ids únicos que se excluyen del descubrimiento. | `kore.exclude` con los ids separados por comas, o una cadena vacía. |
 | Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
+La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+
 ## Capas y comprobación de módulos
 
 Kore infiere la feature y la capa de `:features:<nombre>:domain`, `:features:<nombre>:data`,

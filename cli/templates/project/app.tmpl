@@ -1,13 +1,15 @@
 package {{.BasePackage}}
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
+{{define "app-imports"}}import androidx.compose.runtime.Composable
 import com.keltam.kore.navigation.KoreNavHost
 import {{.BasePackage}}.navigation.routes.notes.NotesRoute
+{{end -}}
+{{$imports := .NavigationImports "app" -}}
+{{$imports.Fixed}}{{$imports.Add .Theme "Theme"}}
 
 @Composable
 fun App() {
-    MaterialTheme {
+    {{or ($imports.Alias .Theme) (shortName .Theme)}} {
         KoreNavHost(
             start = NotesRoute,
         )
