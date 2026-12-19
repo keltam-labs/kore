@@ -23,7 +23,7 @@ expone `kore-annotations` mediante `api` y contiene `@KoreModel` y el runtime MV
 | `@RemoteDS` | `CLASS` | `BINARY` | Registra una fuente remota como factory. En interfaces genera la implementación HTTP y `client` selecciona el cliente. En clases registra el constructor. |
 | `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
 | `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
-| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. En `@Named`, `@Single` y `@Factory`, los nombres vacíos o solo con espacios equivalen a no indicar nombre. |
+| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. En `@Named`, `@Single` y `@Factory`, la cadena vacía equivale a omitir el nombre. Kore rechaza los nombres formados solo por espacios. |
 
 ## Navegación
 
@@ -76,7 +76,7 @@ Importa estas anotaciones desde `com.keltam.kore.networking` y `@RemoteDS` desde
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@HttpClientInstance` | `FUNCTION` | `SOURCE` | Registra la función que devuelve `HttpClient`. `name` vacío o solo con espacios selecciona el cliente por defecto. La función no admite parámetros de contexto. |
+| `@HttpClientInstance` | `FUNCTION` | `SOURCE` | Registra la función que devuelve `HttpClient`. Con `name` vacío se usa el cliente por defecto. Kore rechaza los nombres formados solo por espacios. La función no admite parámetros de contexto. |
 | `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | `FUNCTION` | `BINARY` | Declaran el método HTTP y una ruta relativa sin `/` inicial. La ruta queda vacía al usar `@Url`. |
 | `@Path` | `VALUE_PARAMETER` | `BINARY` | Sustituye un marcador de ruta con un segmento codificado. |
 | `@Query` | `VALUE_PARAMETER` | `BINARY` | Agrega un parámetro de consulta, lo repite para cada elemento de un `Iterable` y omite valores nulos. |

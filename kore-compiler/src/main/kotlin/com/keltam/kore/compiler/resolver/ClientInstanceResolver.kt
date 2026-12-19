@@ -44,10 +44,11 @@ internal object ClientInstanceResolver {
         if (!valid || function.reportOverloads(label, resolver, logger)) return null
 
         val instanceName = function.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE)?.argument("name") as? String
+        if (instanceName.reportBlankQualifier("@HttpClientInstance", function, logger)) return null
         val spec = ClientInstanceSpec(
             function = MemberName(function.packageName.asString(), function.simpleName.asString()),
-            name = instanceName?.takeIf { it.isNotBlank() },
-            params = function.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
+            name = instanceName?.takeIf { it.isNotEmpty() },
+            params = function.parameters.injectedParams(logger) ?: return null,
         )
         return ResolvedClientInstance(spec, function)
     }

@@ -26,16 +26,16 @@ class LayersProcessorTest {
     }
 
     @Test
-    fun givenEmptyBlankAndNamedQualifiers_whenInjecting_thenMatchesKoinRegistrations() {
+    fun givenEmptyAndNamedQualifiers_whenInjecting_thenMatchesKoinRegistrations() {
         val result = compile(feature("""
-            @Single(name = " ") fun text(): String = "base"
-            @Factory(name = "  ") fun count(): Int = 4
+            @Single(name = "") fun text(): String = "base"
+            @Factory(name = "") fun count(): Int = 4
             @Factory(name = "") fun flag(): Boolean = true
             @Single(name = "other") fun other(): String = "extra"
             @Factory class Values(
-                @Named("") val text: String,
-                @Named(" ") val count: Int,
-                @Named("  ") val flag: Boolean,
+                val text: String,
+                @Named("") val count: Int,
+                val flag: Boolean,
                 @Named("other") val other: String,
             )
             object Check {
@@ -51,6 +51,26 @@ class LayersProcessorTest {
         """))
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertEquals("base4trueextra", result.run("app.products.Check"))
+    }
+
+    @Test
+    fun givenBlankQualifiers_whenRegistering_thenRejectsEachAnnotation() {
+        val result = compile(feature("""
+            @Single(name = " ") class Service
+            @Factory(name = "  ") fun count(): Int = 4
+            @Factory class Values(@Named(" ") val text: String)
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        for (annotation in listOf("@Single", "@Factory", "@Named")) {
+            assertContains(result.messages, "[Kore] $annotation: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre")
+        }
+    }
+
+    @Test
+    fun givenBlankNamedDefault_whenRegisteringFunction_thenReportsInvalidQualifier() {
+        assertError("@Named: el nombre no puede quedar en blanco", feature("""
+            @Single fun count(@Named(" ") text: String = ""): Int = text.length
+        """))
     }
 
     @Test

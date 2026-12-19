@@ -45,7 +45,7 @@ internal fun KSClassDeclaration.primaryConstructorParams(annotation: String, log
         logger.error("El constructor de $label debe ser público o internal: lo llama el módulo de Koin generado", constructor)
         return null
     }
-    return constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf)
+    return constructor.parameters.injectedParams(logger)
 }
 
 /** Una clase de capa se crea cada vez que alguien la pide. */

@@ -41,6 +41,13 @@ test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () 
 	}
 });
 
+test('givenBlankQualifierErrors_whenSearching_thenFindsOneCorrectionPerAnnotation', () => {
+	for (const annotation of ['@Single', '@Factory', '@HttpClientInstance', '@Named']) {
+		const query = `[Kore] ${annotation}: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre`;
+		assert.deepEqual(find(query).map(({ message }) => message), [query]);
+	}
+});
+
 test('givenDispatchAndContextErrors_whenSearching_thenFindsOneCorrectionPerMessage', () => {
 	for (const message of [
 		'Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor generan el mismo archivo NotesEditorDispatch.kt',

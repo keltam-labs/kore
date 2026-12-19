@@ -31,6 +31,9 @@ import kotlin.reflect.KClass
 public annotation class Factory(
     /** Los supertipos por los que también se registra la clase. */
     val binds: Array<KClass<*>> = [],
-    /** El nombre del registro en Koin. Si está en blanco, se registra sin nombre. */
+    /**
+     * El nombre del registro en Koin. La cadena vacía indica un registro sin nombre.
+     * Kore rechaza los nombres formados solo por espacios.
+     */
     val name: String = "",
 )

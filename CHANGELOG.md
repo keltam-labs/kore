@@ -39,7 +39,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Las llamadas generadas para repositorios en cola nombran los argumentos que siguen a un `vararg`.
 - KSP rechaza parámetros de contexto en funciones `@Single`, `@Factory`, `@HttpClientInstance`,
   `@Action`, `@KoreScreen` y `@KoreShell`.
-- `@Single` y `@Factory` registran sin calificador los nombres formados solo por espacios, igual que `@Named`.
+- KSP rechaza los nombres formados solo por espacios en `@Single`, `@Factory`, `@HttpClientInstance`
+  y `@Named`. La cadena vacía sigue indicando un registro sin calificador.
 
 ## [0.2.0] - 2026-12-13
 

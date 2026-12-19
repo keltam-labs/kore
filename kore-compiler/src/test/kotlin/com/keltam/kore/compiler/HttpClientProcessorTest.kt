@@ -19,6 +19,17 @@ class HttpClientProcessorTest {
     }
 
     @Test
+    fun givenBlankClientName_whenRegistering_thenReportsInvalidQualifier() {
+        assertError(
+            "@HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+            source("notes", """
+                @KoreModule class NotesKore
+                @HttpClientInstance(" ") fun client(): HttpClient = error("sin cliente")
+            """),
+        )
+    }
+
+    @Test
     fun givenDefaultAndNamedClients_whenLoadedInKoin_thenRegistersBothAndInjectsParameters() {
         val result = compile(
             source("notes", """
@@ -27,7 +38,7 @@ class HttpClientProcessorTest {
                 typealias Api = HttpClient
 
                 class Config(val engine: MockEngine)
-                @HttpClientInstance
+                @HttpClientInstance("")
                 fun publicClient(): Api = HttpClient(MockEngine { respond("público") })
 
                 @HttpClientInstance("auth")

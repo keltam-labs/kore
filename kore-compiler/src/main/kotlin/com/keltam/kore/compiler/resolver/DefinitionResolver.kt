@@ -34,7 +34,8 @@ internal object DefinitionResolver {
             DefinitionSpec.Kind.FACTORY
         }
         val label = "@${annotation.shortName.asString()}"
-        val name = (annotation.argument("name") as? String)?.takeIf { it.isNotBlank() }
+        val name = (annotation.argument("name") as? String)?.takeIf { it.isNotEmpty() }
+        if (name.reportBlankQualifier(label, declaration, logger)) return null
         val binds = (annotation.argument("binds") as? List<*>).orEmpty().filterIsInstance<KSType>()
 
         return when (declaration) {
@@ -104,7 +105,7 @@ internal object DefinitionResolver {
                 kind = kind,
                 type = returnType.toTypeName(),
                 creation = DefinitionSpec.Creation.Function(member),
-                params = function.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
+                params = function.parameters.injectedParams(logger) ?: return null,
                 name = name,
             ),
             function,

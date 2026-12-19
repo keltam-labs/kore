@@ -1217,6 +1217,34 @@
 			"anchor": "kore-e1261437302b"
 		},
 		{
+			"message": "[Kore] @Single: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-2fc1e9b32c04"
+		},
+		{
+			"message": "[Kore] @Factory: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-0a59e68c6af2"
+		},
+		{
+			"message": "[Kore] @HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Omitir `name` para el cliente por defecto o indicar un nombre válido.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-eb20cd82e2da"
+		},
+		{
+			"message": "[Kore] @Named: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+			"correction": "Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro.",
+			"group": "Calificadores de Koin",
+			"severity": "error",
+			"anchor": "kore-02781de5c618"
+		},
+		{
 			"message": "[Kore] `<registro>`: `<tipo>` en binds debe ser un supertipo de la clase",
 			"correction": "Dejar solo supertipos de la clase en `binds`",
 			"group": "@Single y @Factory",

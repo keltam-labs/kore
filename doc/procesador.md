@@ -91,12 +91,12 @@ single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
 Los constructores y las funciones registradas reciben sus argumentos por nombre. Kore emite `get()` o
 `getOrNull()` según si el parámetro admite null. Con `@Named("x")` de Kore, emite `get(named("x"))` o
 `getOrNull(named("x"))`. Kore también reconoce la primera anotación de nombre corto `Named`, toma su argumento
-`value` o el primero disponible y usa el valor si es un texto que contiene algún carácter distinto de un espacio
-en blanco. Los parámetros con valor por defecto se omiten. Las funciones se llaman por su nombre y deben carecer
-de sobrecargas de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
+`value` o el primero disponible y usa el valor si es una cadena de texto. Los parámetros con valor por defecto
+se omiten en la llamada. Las funciones se llaman por su nombre y deben carecer de sobrecargas
+de primer nivel en su paquete, incluidas las visibles para KSP desde las dependencias.
 
-Los nombres vacíos o solo con espacios se tratan como ausencia de calificador en `@Single`, `@Factory`,
-`@HttpClientInstance` y `@Named`. Los demás nombres se conservan completos.
+En `@Single`, `@Factory`, `@HttpClientInstance` y `@Named`, la cadena vacía (`""`) indica que el registro
+no tiene calificador. Kore rechaza los nombres formados solo por espacios y conserva los demás sin recortarlos.
 
 El código generado declara el opt-in a `KoreInternalApi` para usar `KoreModuleHint`, `KoreManifest`,
 `KoreIntentDecoder`, `koreGraphSpec` y `koreAppSpec`. El plugin hace lo mismo para `startKoreMcp`.
@@ -317,9 +317,9 @@ Activa `networking()` en el módulo que declara funciones `@HttpClientInstance`.
 debe ser de primer nivel, pública o `internal`, sin sobrecargas, receptor, parámetros de tipo
 ni suspensión, y devolver un `io.ktor.client.HttpClient` no nulo. Kore resuelve los parámetros
 obligatorios en Koin, respeta `@Named` y deja que Kotlin aplique los valores por defecto.
-El nombre vacío o compuesto solo de espacios registra el cliente sin calificador. Un nombre
-explícito usa `named(name)`. La app comprueba que cada nombre y el cliente por defecto
-aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature
+El nombre vacío registra el cliente sin calificador. Un nombre formado solo por espacios produce
+un error de compilación. Un nombre válido no vacío usa `named(name)`. La app comprueba que cada nombre
+y el cliente por defecto aparezcan una sola vez en el conjunto que carga. Las pistas y el manifiesto de la feature
 guardan los registros para esa comprobación.
 
 | Diagnóstico | Cómo resolverlo |
@@ -496,6 +496,15 @@ El módulo que registra una fuente de datos necesita un id. La anotación propia
 | La anotación @DataSource `<X>` debe terminar en DS | Darle a la anotación el sufijo `DS` |
 | `<X>` lleva más de una anotación de fuente de datos: `<anotaciones>` | Dejar una |
 | La fuente de datos `<X>` debe terminar en `<sufijo>` | Terminar el nombre de la clase con el nombre de la anotación |
+
+### Calificadores de Koin
+
+| Mensaje | Qué hacer |
+|---|---|
+| @Single: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio. |
+| @Factory: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio. |
+| @HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Omitir `name` para el cliente por defecto o indicar un nombre válido. |
+| @Named: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre | Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro. |
 
 ### `@Single` y `@Factory`
 
