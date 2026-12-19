@@ -29,12 +29,12 @@ KSP registra los composables anotados con `@KoreScreen`. Cada destino de tipo
 Para `RefreshScreen`, KSP busca `RefreshViewModel` con `@KoreModel` en el mismo paquete.
 La pantalla llama a `Stateful<RefreshViewModel>` sin recibir parámetros.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[117, 124]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[161, 178]} />
 
 El botón Abrir sincronización envía `OpenRefresh`. Su acción declara la ruta en
 `navigatesTo` y usa el `Navigator` que recibe del despacho.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.OpenRefresh', through: '    }' }} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[103, 109]} />
 
 En Sincronización, Volver a tareas envía `RefreshIntent.Back`. La acción llama a
 `nav.back()` y el host vuelve a la entrada de Tareas.
