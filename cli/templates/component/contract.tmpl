@@ -1,5 +1,6 @@
 package {{.Package}}
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -16,14 +17,18 @@ data class {{.Name}}UiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface {{.Name}}UiIntent : UiIntent {
     {{if .Example}}@Serializable
+    @Description("Carga las notas guardadas")
     data object Load : {{.Name}}UiIntent
 
     @Serializable
+    @Description("Actualiza el texto del borrador")
     data class Edit(val text: String) : {{.Name}}UiIntent
 
     @Serializable
+    @Description("Guarda el borrador y actualiza la lista")
     data object Add : {{.Name}}UiIntent
     {{else}}@Serializable
+    @Description("Incrementa el contador")
     data object Increment : {{.Name}}UiIntent
     {{end}}
 }

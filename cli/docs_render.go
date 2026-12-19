@@ -286,9 +286,6 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 					fmt.Fprintf(&out, "- Tipo serializado: %s\n", mdCode(intent.Type))
 				}
 				fmt.Fprintf(&out, "- Acción: %s\n", md(intent.Action.Name))
-				if intent.Action.Description != "" {
-					fmt.Fprintf(&out, "- Descripción de la acción: %s\n", md(intent.Action.Description))
-				}
 				fmt.Fprintf(&out, "- Destinos declarados: %s\n- Resultados: %s\n\n", listedNames(targets), listed(intent.Action.ReturnsResult))
 				renderInputTable(&out, intent.InputSchema)
 				out.WriteByte('\n')

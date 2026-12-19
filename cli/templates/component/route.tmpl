@@ -1,9 +1,11 @@
 package {{.Package}}
 
-import kotlinx.serialization.Serializable
+{{if .Description}}import com.keltam.kore.Description
+{{end}}import kotlinx.serialization.Serializable
 
 @Serializable
-{{if .LinkFields}}data class {{.Name}}Route(
+{{if .Description}}@Description({{quote .Description}})
+{{end}}{{if .LinkFields}}data class {{.Name}}Route(
 {{range .LinkFields}}    {{if .SerialName}}@kotlinx.serialization.SerialName({{quote .SerialName}}) {{end}}val {{.Name}}: String,
 {{end}})
 {{else}}data object {{.Name}}Route

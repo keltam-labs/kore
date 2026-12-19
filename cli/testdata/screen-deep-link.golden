@@ -3,6 +3,7 @@ Modificados: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleContract.kt ===
 package com.ejemplo.notas.features.notes.ui.detalle
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -14,6 +15,7 @@ data class DetalleUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface DetalleUiIntent : UiIntent {
     @Serializable
+    @Description("Incrementa el contador")
     data object Increment : DetalleUiIntent
 }
 
@@ -40,7 +42,7 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.DetalleRoute
 
-@KoreScreen(route = DetalleRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Actualiza la pantalla Detalle", deepLink = "notes/detalle/{id}/{note-title}/{class}")
+@KoreScreen(route = DetalleRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, deepLink = "notes/detalle/{id}/{note-title}/{class}")
 @Composable
 fun DetalleScreen(viewModel: DetalleViewModel) = DetalleContent { viewModel }
 
@@ -78,7 +80,7 @@ class DetalleViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { DetalleUiState() },
 ) {
-    @Action(DetalleUiIntent.Increment::class, description = "Incrementa el contador")
+    @Action(DetalleUiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }
@@ -108,9 +110,11 @@ class DetalleViewModelTest {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/DetalleRoute.kt ===
 package com.ejemplo.notas.navigation.routes.notes
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Actualiza la pantalla Detalle")
 data class DetalleRoute(
     val id: String,
     @kotlinx.serialization.SerialName("note-title") val _arg2: String,

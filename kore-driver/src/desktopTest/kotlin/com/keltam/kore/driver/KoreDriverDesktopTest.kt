@@ -136,8 +136,15 @@ class KoreDriverDesktopTest {
             """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""")))
         assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"$otherName"}""")))
         val toolsBefore = driver.tools()
+        assertEquals(JsonPrimitive("Panel lateral"), panel["description"])
+        assertNull(screens.getValue(JsonPrimitive(otherName)).jsonObject["description"])
         assertEquals(JsonPrimitive(true), panel["stateAvailable"])
         val intent = panel.getValue("intents").jsonArray.single().jsonObject
+        val destinations = intent.objects("navigatesTo")
+        assertEquals(listOf("protected", "target"), destinations.map { it.string("type") })
+        val destination = destinations.first()
+        assertEquals("protected", destination.string("type"))
+        assertEquals("Panel protegido", destination.string("description"))
         assertEquals(JsonPrimitive("open"), intent["type"])
         assertEquals(JsonPrimitive("Abre el panel protegido"), intent["description"])
 
@@ -179,13 +186,16 @@ class KoreDriverDesktopTest {
         onNodeWithText("panel").assertIsDisplayed()
         assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
         assertEquals(KoreNavigationCause.Back, driver.history().value.last().cause)
-        assertEquals(JsonPrimitive(2), driver.spec()["schemaVersion"])
+        assertEquals(JsonPrimitive(4), driver.spec()["schemaVersion"])
 
         // Un intent permitido puede pedir una ruta que la política oculta.
         redirect = null
         driver.navigate("panel", "{}")
         allowTarget = false
         onNodeWithText("panel").assertIsDisplayed()
+        val filtered = driver.call("kore_screen").jsonObject.objects("screens").single { it.string("host") == panelName }
+        val targets = filtered.objects("intents").single().objects("navigatesTo")
+        assertEquals(listOf(destination), targets)
         val excludedDispatch = driver.dispatch("open", """{"hidden":true,"failAfterNavigation":true}""", panelName)
         assertNull(excludedDispatch.state)
         assertNull(excludedDispatch.stateShape)
@@ -215,6 +225,38 @@ class KoreDriverDesktopTest {
         assertExcludedScreen(driver, panelName)
         assertTrue(navigation.activeHosts().contains(Panel))
 
+    }
+
+    @Test
+    fun givenUndescribedIntents_whenDescribingDispatch_thenNamesOnlyVisibleIntents() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
+        val navigation = startNavigation()
+        val spec = """
+            {"schemaVersion":3,"modules":[{
+                "screens":[{"route":{"type":"main"},"viewModel":"Model"}],
+                "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+                    {"type":"open","action":{"description":"Anterior"}},
+                    {"type":"close","description":"  ","action":{}},
+                    {"type":"secret","action":{"driver":false}}
+                ]}]
+            }]}
+        """.trimIndent()
+        val driver = KoreDriver(navigation, spec)
+        setContent {
+            KoreNavigationScope(registry) { KoreNavHost(Home) }
+        }
+        onNodeWithText("main").assertIsDisplayed()
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        suspend fun describe(type: String): String {
+            val arguments = Json.parseToJsonElement("""{"type":"$type","json":{},"screen":$screen}""").jsonObject
+            return driver.toolDescription("kore_dispatch", arguments)
+        }
+
+        assertEquals("Ejecuta el intent `open`.", describe("open"))
+        assertEquals("Ejecuta el intent `close`.", describe("close"))
+        val generic = driver.tools().single { it.name == "kore_dispatch" }.description
+        assertEquals(generic, describe("secret"))
+        assertEquals(generic, describe("unknown"))
     }
 
     @Test

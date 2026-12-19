@@ -5,14 +5,18 @@ description: 'Consulta el inventario que genera Kore y los esquemas de entrada d
 
 ## Qué describe
 
-El parámetro `description` de `@KoreScreen` describe un destino. `@Action(Intent::class, description = "…")`
-describe la acción que atiende un intent. Para un ViewModel con varias pantallas descritas, la app
-usa la primera descripción no vacía en orden por nombre calificado de ruta. `@Description("…")`
-documenta variantes y campos de intents, objetos anidados y propiedades del estado.
+Usa `@Description("…")` en la clase de la ruta para describir la pantalla y en cada clase
+concreta de intent para describir lo que pide. El texto se publica en `description` y en el
+`inputSchema` correspondiente. La misma anotación documenta propiedades y objetos anidados.
+El ViewModel usa la primera descripción no vacía en orden por nombre calificado de ruta.
+Sin descripción, `screens[].description` y `viewModels[].description` valen `""`.
 
 KSP genera un spec por módulo. La app reúne los specs descubiertos, incluidos los módulos
 indirectos, y expone `koreSpec` y `koreSpecToJson()` en su paquete. Ambos devuelven el mismo JSON.
-El Kore spec usa `schemaVersion: 3`. La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
+El Kore spec usa `schemaVersion: 4`. La CLI también lee v2 y v3. Al migrar esas versiones, descarta
+`action.description` y conserva la descripción del intent. En v2 también cambia `ktorfit` por `client`.
+
+La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
 repositorios, fuentes de datos, APIs y substates.
 
 ## Fuentes remotas
@@ -46,10 +50,11 @@ de `kore init Notas --package com.ejemplo.notas`:
 {
   "name": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
   "type": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
-  "description": "",
+  "description": "Actualiza el texto del borrador",
   "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
+    "description": "Actualiza el texto del borrador",
     "properties": { "text": { "type": "string" } },
     "required": ["text"],
     "additionalProperties": false
@@ -57,7 +62,6 @@ de `kore init Notas --package com.ejemplo.notas`:
   "fields": [{ "name": "text", "type": "kotlin.String", "required": true }],
   "action": {
     "name": "edit",
-    "description": "Actualiza el texto del borrador",
     "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
     "navigatesTo": [],
     "returnsResult": []

@@ -78,7 +78,7 @@ del ViewModel para que la cola MVI siga atendiendo cancelación y confirmaciones
 La proyección de mensajes omite `ToolResult` en `items` y conserva esos bloques en la
 conversación con el modelo. Los pasos muestran su estado y usan la descripción del intent
 publicada por el catálogo del driver para `kore_dispatch` (host, pantalla, tipo de intent).
-Reutilizar la precedencia de `@Description` de `screens()`. Usar la descripción de la
+El driver lee `@Description` del intent y usa la descripción de la
 herramienta o su nombre como respaldo si falta el dato o cambió la pantalla. La conversación
 vive en memoria mientras viva el ViewModel. `Clear` cancela y espera el turno, limpia la
 aprobación y reinicia la sesión, incluido el historial del modelo. Una vez iniciada una

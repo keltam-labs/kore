@@ -355,14 +355,18 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (b *appBridge) setAppCatalog(app *bridgeApp, msg *bridgeMessage) {
+	// La captura conserva msg.Spec en la versión que envió la app.
+	var normalized json.RawMessage
 	if msg.Error == nil {
-		if _, err := readSpec(msg.Spec); err != nil {
+		if doc, err := readSpec(msg.Spec); err != nil {
 			msg.Error = &bridgeError{"invalid_spec", "spec inválido: " + err.Error()}
 			b.log("MCP: la app envió un spec inválido")
+		} else {
+			normalized = doc.raw
 		}
 	}
 	app.mu.Lock()
-	app.spec = msg.Spec
+	app.spec = normalized
 	app.specErr = msg.Error
 	app.tools = msg.Tools
 	app.mu.Unlock()

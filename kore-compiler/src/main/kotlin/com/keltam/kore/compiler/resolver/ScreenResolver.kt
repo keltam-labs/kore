@@ -17,7 +17,6 @@ internal data class ResolvedScreen(
     val route: KSClassDeclaration,
     val graph: KSClassDeclaration,
     val kind: String,
-    val description: String,
     val payload: IntentPayload,
     val deepLink: String?,
     val shell: KSClassDeclaration?,
@@ -25,7 +24,9 @@ internal data class ResolvedScreen(
     val transition: KSClassDeclaration?,
     val guards: List<KSClassDeclaration>,
     val driver: Boolean,
-)
+) {
+    val description: String get() = payload.root.description
+}
 
 /** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
 internal object ScreenResolver {
@@ -131,7 +132,7 @@ internal object ScreenResolver {
         }
         return ResolvedScreen(
             function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
-            (annotation.argument("description") as? String).orEmpty(), payload, deepLink,
+            payload, deepLink,
             shell, noShell, transition, guards, annotation.argument("driver") != false,
         )
     }

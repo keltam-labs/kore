@@ -32,6 +32,12 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 
 ## Lo que genera
 
+KSP lee `@Description` en la clase de la ruta y publica el texto en `screens[].description`
+y en el `inputSchema` del destino. Para `viewModels[].description` usa la primera ruta con
+descripción en orden por nombre calificado. Sin descripción, los campos de pantalla y ViewModel
+valen `""`. La anotación de cada variante concreta de intent alimenta `intents[].description`
+y su `inputSchema`. Las propiedades anotadas describen los campos correspondientes.
+
 Cada archivo empieza con `// Generado por Kore (kore-compiler). No editar.`
 
 | Archivo | Qué declara | Paquete y visibilidad |
@@ -384,7 +390,7 @@ Kore envuelve la petición en `safeApiCall` con el `NetworkErrorMapper` opcional
 Comprueba el estado antes de decodificar la respuesta. Para `NetworkOutput<Unit>`, omite la
 decodificación.
 
-El Kore spec v3 publica el nombre del cliente en `apis[].client`.
+El Kore spec v4 publica el nombre del cliente en `apis[].client`. La CLI también lee v2 y v3.
 
 `@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo
 que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que

@@ -79,6 +79,8 @@ go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0
 kore init Notas --package com.ejemplo.notas
 ```
 
+Usa `@Description` en la clase de la ruta para describir la pantalla, en la clase del intent
+para indicar qué solicita y en sus propiedades para explicar los argumentos.
 `kore docs` genera documentación y diagramas desde el Kore spec. `kore docs --check` comprueba
 la salida en CI. `kore mcp` sirve el spec y el índice a un cliente MCP y se conecta a la app
 depurable si habilitas el puente.

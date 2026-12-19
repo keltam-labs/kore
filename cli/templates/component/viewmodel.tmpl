@@ -19,25 +19,25 @@ class {{.Name}}ViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { {{.Name}}UiState() },
 ) {
-    {{if .Example}}@Action({{.Name}}UiIntent.Load::class, description = "Carga las notas guardadas")
+    {{if .Example}}@Action({{.Name}}UiIntent.Load::class)
     fun load() {
         val notes = repository.list()
         setUiState { copy(notes = notes) }
     }
 
-    @Action({{.Name}}UiIntent.Edit::class, description = "Actualiza el texto del borrador")
+    @Action({{.Name}}UiIntent.Edit::class)
     fun edit(intent: {{.Name}}UiIntent.Edit) {
         setUiState { copy(draft = intent.text) }
     }
 
-    @Action({{.Name}}UiIntent.Add::class, description = "Guarda el borrador y actualiza la lista")
+    @Action({{.Name}}UiIntent.Add::class)
     fun add() {
         val text = addNote(AddNoteUC.Params(uiState.draft)).text ?: return
         repository.add(text)
         val notes = repository.list()
         setUiState { copy(notes = notes, draft = "") }
     }
-    {{else}}@Action({{.Name}}UiIntent.Increment::class, description = "Incrementa el contador")
+    {{else}}@Action({{.Name}}UiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }

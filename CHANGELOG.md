@@ -5,8 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## Sin publicar
 
-### Añadido
+### Agregado
 
+- `kore_screen` incluye la descripción de cada pantalla visible y de los destinos de
+  `intents[].navigatesTo`. El esquema de `type` de `kore_navigate` describe los destinos navegables.
 - Palabra de activación configurable en `kore-speech`, con saludos y nombres de varias palabras.
 - El detector de activación pasa a `AwaitingCommand` al reconocer la frase sola y abrir la espera
   de la orden.
@@ -24,6 +26,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- **Rompe compatibilidad.** Se elimina `description` de `@Action` y `@KoreScreen`.
+  Mueve el texto a `@Description` en la clase del intent y en la clase de la ruta, respectivamente.
+- El Kore spec pasa a `schemaVersion: 4` y conserva `intents[].description` sin `action.description`.
 - La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
   libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
@@ -43,6 +48,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El ensamblado elimina `action.description` de módulos anteriores y la aprobación de `kore_dispatch` identifica por tipo los intents sin descripción.
 - El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
 - Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.

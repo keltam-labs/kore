@@ -1,7 +1,7 @@
 [
   {
     "name": "kore_screen",
-    "description": "Consulta las pantallas activas y sus intents.",
+    "description": "Consulta las pantallas activas, sus descripciones, intents y destinos.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -42,7 +42,7 @@
   },
   {
     "name": "kore_navigate",
-    "description": "Abre un destino por nombre serial y argumentos.",
+    "description": "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -55,7 +55,8 @@
             "panel",
             "protected",
             "target"
-          ]
+          ],
+          "description": "main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final"
         },
         "json": {
           "type": "object"

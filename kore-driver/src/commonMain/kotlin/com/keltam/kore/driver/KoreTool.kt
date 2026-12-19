@@ -32,15 +32,19 @@ private val screenSchema = buildJsonObject {
 }
 private val jsonSchema = buildJsonObject { put("type", "object") }
 
-private fun typeSchema(types: List<String>) = buildJsonObject {
+private fun typeSchema(routes: Map<String, String?>) = buildJsonObject {
     put("type", "string")
-    put("enum", JsonArray(types.sorted().map { JsonPrimitive(it) }))
+    val types = routes.keys.sorted()
+    put("enum", JsonArray(types.map { JsonPrimitive(it) }))
+    put("description", types.joinToString("\n") { type ->
+        routes[type]?.let { "$type: " + it.lines().joinToString(" ") } ?: type
+    })
 }
 
 private class ToolInputs(vararg fields: Pair<String, JsonObject>, val host: Boolean = false) {
     val required = fields.toMap()
 
-    fun schema(routes: List<String> = emptyList()): JsonObject = buildJsonObject {
+    fun schema(routes: Map<String, String?> = emptyMap()): JsonObject = buildJsonObject {
         put("\$schema", "https://json-schema.org/draft/2020-12/schema")
         put("type", "object")
         put("properties", buildJsonObject {
@@ -64,18 +68,18 @@ private fun unknownTool(name: String) = KoreDriverException("unknown_tool", "La 
 internal fun driverTools(
     screens: Boolean,
     dispatch: Boolean,
-    navigate: List<String>,
+    navigate: Map<String, String?>,
     back: Boolean,
     history: Boolean,
     spec: Boolean,
 ): List<KoreTool> = buildList {
-    if (screens) add(KoreTool("kore_screen", "Consulta las pantallas activas y sus intents.", noInputs.schema()))
+    if (screens) add(KoreTool("kore_screen", "Consulta las pantallas activas, sus descripciones, intents y destinos.", noInputs.schema()))
     if (dispatch) add(KoreTool(
         "kore_dispatch", "Ejecuta un intent de la pantalla activa del host.",
         dispatchInputs.schema(),
     ))
     if (navigate.isNotEmpty()) add(KoreTool(
-        "kore_navigate", "Abre un destino por nombre serial y argumentos.",
+        "kore_navigate", "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
         navigateInputs.schema(navigate),
     ))
     if (back) add(KoreTool("kore_back", "Retrocede en el host indicado.", backInputs.schema()))

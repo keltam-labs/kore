@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "schemaVersion": {
-      "const": 3
+      "const": 4
     },
     "modules": {
       "type": "array",
@@ -252,9 +252,6 @@
         "name": {
           "type": "string"
         },
-        "description": {
-          "type": "string"
-        },
         "navigatesTo": {
           "type": "array",
           "items": {
@@ -282,7 +279,6 @@
       },
       "required": [
         "name",
-        "description",
         "handles",
         "navigatesTo",
         "returnsResult"

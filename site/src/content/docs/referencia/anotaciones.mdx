@@ -14,8 +14,8 @@ expone `kore-annotations` mediante `api` y contiene `@KoreModel` y el runtime MV
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `BINARY` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa el parámetro `description` de `@KoreScreen`. |
-| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. La función no admite parámetros de contexto. |
+| `@KoreModel` | `CLASS` | `BINARY` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `@Description` en cada clase de intent explica qué solicita. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. La función no admite parámetros de contexto. |
 | `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
 | `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
 | `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
@@ -32,7 +32,7 @@ esta tabla se importan desde `com.keltam.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. La función no admite parámetros de contexto. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`) y `kind` (`Screen`, `Dialog` o `BottomSheet`). Describe la pantalla con `@Description` en la clase de la ruta. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. La función no admite parámetros de contexto. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |
@@ -47,7 +47,7 @@ Consulta [Navegación](/kore/guias/navegacion/) y [Navegación avanzada](/kore/g
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@Description` | `CLASS`, `PROPERTY` | `BINARY` | Describe variantes y campos de intents y propiedades del estado. |
+| `@Description` | `CLASS`, `PROPERTY` | `BINARY` | Describe rutas, variantes de intents, objetos anidados y propiedades de entrada o del estado. |
 | `@Min`, `@Max` | `PROPERTY` | `BINARY` | Límites inclusivos para enteros con signo. |
 | `@DecimalMin`, `@DecimalMax` | `PROPERTY` | `BINARY` | Límites inclusivos y finitos para `Float` y `Double`. |
 | `@Length` | `PROPERTY` | `BINARY` | Longitud de un `String` en puntos de código Unicode. |

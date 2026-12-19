@@ -118,10 +118,10 @@ var stringInput = map[string]any{"type": "string"}
 var objectInput = map[string]any{"type": "object"}
 
 var appTools = []mcpTool{
-	{"kore_screen", "Consulta las pantallas activas y sus intents.", nil, nil},
+	{"kore_screen", "Consulta las pantallas activas, sus descripciones, intents y destinos.", nil, nil},
 	{"kore_dispatch", "Ejecuta un intent de la pantalla activa del host.",
 		map[string]any{"type": stringInput, "json": objectInput, "screen": stringInput, "host": stringInput}, []string{"type", "json", "screen"}},
-	{"kore_navigate", "Abre un destino por nombre serial y argumentos.",
+	{"kore_navigate", "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
 		map[string]any{"type": stringInput, "json": objectInput}, []string{"type", "json"}},
 	{"kore_back", "Retrocede en el host indicado.", map[string]any{"host": stringInput}, nil},
 	{"kore_history", "Consulta las últimas navegaciones del ámbito.", nil, nil},

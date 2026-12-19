@@ -15,6 +15,7 @@ internal fun featureSource(pkg: String, description: String = "") =
         }
         sealed interface Intent : UiIntent {
             sealed interface Edit : Intent
+            @Description("$description")
             data class Save(val title: String, val tags: List<String?>) : Edit
         }
         sealed interface Effect : UiEffect { data object Saved : Effect }
@@ -23,7 +24,7 @@ internal fun featureSource(pkg: String, description: String = "") =
         class NotesViewModel(handle: SavedStateHandle) :
             KoreViewModel<State, Intent, Effect>(handle, { State() }) {
             data object Confirm : UiSubstate
-            @Action(Intent.Edit::class$description)
+            @Action(Intent.Edit::class)
             fun save() {}
         }
     """.trimIndent())

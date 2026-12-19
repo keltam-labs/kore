@@ -51,7 +51,7 @@ import kotlin.time.Duration.Companion.seconds
  * estado, los intents, los efectos, la carga y los substates (el diálogo de borrar, el detalle, el snackbar y el aviso
  * de error de carga).
  */
-@KoreScreen(route = NotesRoute::class, deepLink = "notes", graph = NotesGraph::class, description = "Consulta y edita las notas.")
+@KoreScreen(route = NotesRoute::class, deepLink = "notes", graph = NotesGraph::class)
 @Composable
 public fun NotesScreen(viewModel: NotesViewModel): Unit = NotesContent { viewModel }
 

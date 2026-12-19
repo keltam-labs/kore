@@ -28,6 +28,7 @@ sealed interface NotesUiIntent : UiIntent {
     data object Initialization : NotesUiIntent
     data object Reload : NotesUiIntent
     data class UpdateDraft(val text: String) : NotesUiIntent
+    @Description("Agrega el borrador a la lista de notas.")
     data object Add : NotesUiIntent
     data object OpenAbout : NotesUiIntent
 }
@@ -38,6 +39,8 @@ sealed interface NotesUiSubstate : UiSubstate {
     data class ConfirmDelete(val note: Note) : NotesUiSubstate
 }
 ```
+
+Usa `com.keltam.kore.Description` en la clase de cada intent, en la ruta de cada pantalla y en las propiedades que quieras documentar.
 
 Algunas reglas que conviene seguir desde el principio:
 
@@ -72,6 +75,16 @@ class NotesViewModel(
     @Action(NotesUiIntent.UpdateDraft::class)
     fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
         setUiState { copy(draft = intent.text) }
+    }
+
+    @Action(NotesUiIntent.Add::class)
+    suspend fun add() {
+        val text = uiState.draft
+        if (text.isBlank()) return
+        if (addNote(text) is Output.Success) {
+            setUiState { if (draft == text) copy(draft = "") else this }
+            NotesUiIntent.Reload.exec()
+        }
     }
 
     @Action(NotesUiIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
@@ -118,7 +131,7 @@ lo pasa a `Stateful` mediante `handlerFactory`. Dentro están los interactores.
 Los composables con `@KoreScreen` o `@KoreShell` no admiten parámetros de contexto.
 
 ```kotlin
-@KoreScreen(route = NotesRoute::class, deepLink = "notes", description = "Consulta y edita las notas.")
+@KoreScreen(route = NotesRoute::class, deepLink = "notes")
 @Composable
 fun NotesScreen(viewModel: NotesViewModel) = NotesBody { viewModel }
 
@@ -140,7 +153,7 @@ private fun NotesBody(viewModel: @Composable () -> NotesViewModel) = Stateful(ha
         )
     }
 
-    NotesContent(state, loading, onAdd = { execUiIntent(NotesUiIntent.Add(state.draft)) })
+    NotesContent(state, loading, onAdd = { execUiIntent(NotesUiIntent.Add) })
 }
 ```
 
@@ -175,12 +188,14 @@ patrones, el literal gana en el primer segmento que difiere entre literal y marc
 
 ```kotlin
 @Serializable
+@Description("Consulta y edita las notas.")
 data object NotesRoute
 
 @Serializable
+@Description("Muestra información sobre la app.")
 data object AboutRoute
 
-@KoreScreen(route = AboutRoute::class, deepLink = "notes/about", description = "Muestra información sobre la app.")
+@KoreScreen(route = AboutRoute::class, deepLink = "notes/about")
 @Composable
 fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
     Text("Acerca de Notas")

@@ -23,7 +23,6 @@ internal data class ActionSpec(
     val intent: ClassName,
     val functionName: String,
     val takesIntent: Boolean,
-    val description: String = "",
     val takesNavigator: Boolean = false,
     val navigatesTo: List<NavigationRouteSpec> = emptyList(),
     val returnsResult: List<ClassName> = emptyList(),

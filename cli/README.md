@@ -35,7 +35,7 @@ La prueba de escritorio de la app comprueba que se muestra Notas al iniciar y co
 `new screen` agrega una ruta tipada, un composable con `@KoreScreen` y su ViewModel. Sin `--graph`, usa el
 grafo común de las pantallas de la feature. Una pantalla que omite el grafo cuenta como el `Main` de Kore.
 Si la feature está vacía o mezcla grafos, usa el `Main` de Kore. `--shell` permite
-sobrescribir la Shell del grafo en una pantalla y `--description` documenta el destino.
+sobrescribir la Shell del grafo en una pantalla y `--description` genera `@Description` en la clase de la ruta.
 
 `new graph` declara un grafo en `navigation/routes`. Sus opciones `--shell` y `--host` reciben claves existentes
 en ese módulo. Para objetos anidados, indica el nombre con sus objetos contenedores, como `Graphs.Cuenta`.
@@ -77,8 +77,9 @@ kore docs --observed=navegaciones.jsonl
 kore docs --spec kore-spec.json --out docs/kore
 ```
 
-`kore docs` valida el spec v2 o v3 y genera `index.md`, una página por feature, diagramas Mermaid,
-`llms.txt` e `index.jsonl`. Ejecuta la tarea incremental `koreSpec` del módulo de la app
+`kore docs` valida el Kore spec v4 y genera `index.md`, una página por feature, diagramas Mermaid,
+`llms.txt` e `index.jsonl`. La CLI también lee v2 y v3.
+Ejecuta la tarea incremental `koreSpec` del módulo de la app
 (`apps/main` en un proyecto creado con `kore init`) y lee la ruta que Gradle informa.
 `--spec` permite trabajar desde un archivo sin invocar Gradle.
 
