@@ -28,7 +28,7 @@ class SharedModelTest {
             scope = appScope,
             prepare = { onProgress ->
                 downloads++
-                onProgress(ModelPreparation.Downloading(0.4f))
+                onProgress(ModelPreparation.Downloading(progress = 0.4f))
                 downloaded.await()
                 MODEL
             },
@@ -40,14 +40,23 @@ class SharedModelTest {
         runCurrent()
         session.cancel()
         runCurrent()
-        downloaded.complete(Unit)
+        downloaded.complete(value = Unit)
         runCurrent()
-        val model = shared.get(onPreparing = { fail("El modelo ya estaba listo: no se prepara de nuevo") })
+        val model = shared.get(onPreparing = { fail(message = "El modelo ya estaba listo: no se prepara de nuevo") })
 
         // Assert
-        assertEquals(MODEL, model)
-        assertEquals(1, downloads)
-        assertEquals(ModelPreparation.Downloading(0.4f), progress.last())
+        assertEquals(
+            expected = MODEL,
+            actual = model,
+        )
+        assertEquals(
+            expected = 1,
+            actual = downloads,
+        )
+        assertEquals(
+            expected = ModelPreparation.Downloading(progress = 0.4f),
+            actual = progress.last(),
+        )
         appScope.cancel()
     }
 
@@ -61,7 +70,7 @@ class SharedModelTest {
             scope = appScope,
             prepare = { onProgress ->
                 downloads++
-                onProgress(ModelPreparation.Downloading(0.4f))
+                onProgress(ModelPreparation.Downloading(progress = 0.4f))
                 downloaded.await()
                 MODEL
             },
@@ -73,13 +82,25 @@ class SharedModelTest {
         runCurrent()
         val second = async { shared.get(onPreparing = { value -> secondProgress += value }) }
         runCurrent()
-        downloaded.complete(Unit)
+        downloaded.complete(value = Unit)
 
         // Assert
-        assertEquals(MODEL, first.await())
-        assertEquals(MODEL, second.await())
-        assertEquals(1, downloads)
-        assertEquals(listOf<ModelPreparation>(ModelPreparation.Downloading(0.4f)), secondProgress)
+        assertEquals(
+            expected = MODEL,
+            actual = first.await(),
+        )
+        assertEquals(
+            expected = MODEL,
+            actual = second.await(),
+        )
+        assertEquals(
+            expected = 1,
+            actual = downloads,
+        )
+        assertEquals(
+            expected = listOf<ModelPreparation>(element = ModelPreparation.Downloading(progress = 0.4f)),
+            actual = secondProgress,
+        )
         appScope.cancel()
     }
 
@@ -104,9 +125,15 @@ class SharedModelTest {
         val model = shared.get(onPreparing = {})
 
         // Assert
-        assertTrue(failure.message.orEmpty().contains("se corto"))
-        assertEquals(MODEL, model)
-        assertEquals(2, attempts)
+        assertTrue(actual = failure.message.orEmpty().contains(other = "se corto"))
+        assertEquals(
+            expected = MODEL,
+            actual = model,
+        )
+        assertEquals(
+            expected = 2,
+            actual = attempts,
+        )
         appScope.cancel()
     }
 
@@ -114,8 +141,8 @@ class SharedModelTest {
     fun givenDescargaYCargaSinPausa_whenSeObserva_thenEntregaElFinDeDescargaAntesDeCarga() = runTest {
         val appScope = appScope()
         val load = CompletableDeferred<Unit>()
-        val shared = SharedModel(appScope) { report ->
-            report(ModelPreparation.Downloading(1f))
+        val shared = SharedModel(scope = appScope) { report ->
+            report(ModelPreparation.Downloading(progress = 1f))
             report(ModelPreparation.Loading(downloaded = true))
             load.await()
             MODEL
@@ -126,19 +153,31 @@ class SharedModelTest {
         runCurrent()
         val joinedWhileLoading = async { shared.get { second += it } }
         runCurrent()
-        load.complete(Unit)
+        load.complete(value = Unit)
 
-        assertEquals(MODEL, waiting.await())
-        assertEquals(MODEL, joinedWhileLoading.await())
-        val completed = listOf(ModelPreparation.Downloading(1f), ModelPreparation.Loading(downloaded = true))
-        assertEquals(completed, first.takeLast(2))
-        assertEquals(completed, second)
+        assertEquals(
+            expected = MODEL,
+            actual = waiting.await(),
+        )
+        assertEquals(
+            expected = MODEL,
+            actual = joinedWhileLoading.await(),
+        )
+        val completed = listOf(ModelPreparation.Downloading(progress = 1f), ModelPreparation.Loading(downloaded = true))
+        assertEquals(
+            expected = completed,
+            actual = first.takeLast(n = 2),
+        )
+        assertEquals(
+            expected = completed,
+            actual = second,
+        )
         appScope.cancel()
     }
 
     /** El scope de la app, en el reloj de la prueba. */
     private fun TestScope.appScope(): CoroutineScope =
-        CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        CoroutineScope(context = SupervisorJob() + StandardTestDispatcher(scheduler = testScheduler))
 
     private companion object {
         const val MODEL = "modelo"

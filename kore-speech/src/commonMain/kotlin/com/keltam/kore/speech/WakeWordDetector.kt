@@ -24,8 +24,8 @@ public class WakeWordDetector(
     private val scope: CoroutineScope,
     private val onDetected: (WakeWordMatch) -> Unit,
 ) {
-    private val matcher = WakeWordMatcher(wakeWord)
-    private val current = MutableStateFlow<WakeWordState>(WakeWordState.Off())
+    private val matcher = WakeWordMatcher(wakeWord = wakeWord)
+    private val current = MutableStateFlow<WakeWordState>(value = WakeWordState.Off())
     private var job: Job? = null
 
     /** Estado observable de la escucha. */
@@ -33,7 +33,7 @@ public class WakeWordDetector(
 
     /** Empieza a escuchar. Si ya hay una sesión activa, la conserva. */
     public fun start(languageTag: String) {
-        requireLanguageTag(languageTag)
+        requireLanguageTag(languageTag = languageTag)
         if (job?.isActive == true) {
             return
         }
@@ -43,14 +43,17 @@ public class WakeWordDetector(
             val session = SpeechSession(
                 emit = { event ->
                     when (event) {
-                        is SpeechEvent.Preparing -> current.value = WakeWordState.Preparing(event.progress)
+                        is SpeechEvent.Preparing -> current.value = WakeWordState.Preparing(progress = event.progress)
                         SpeechEvent.Listening -> current.value = WakeWordState.Listening
                         is SpeechEvent.Partial -> {
-                            if (matcher.find(event.text) == WakeWordMatch()) {
-                                current.value = WakeWordState.AwaitingCommand(event.text, event.audio)
+                            if (matcher.find(text = event.text) == WakeWordMatch()) {
+                                current.value = WakeWordState.AwaitingCommand(
+                                    text = event.text,
+                                    audio = event.audio,
+                                )
                             }
                         }
-                        is SpeechEvent.Final -> match = matcher.find(event.text)?.copy(audio = event.audio)
+                        is SpeechEvent.Final -> match = matcher.find(text = event.text)?.copy(audio = event.audio)
                         is SpeechEvent.Failure -> error = event.error
                         else -> Unit
                     }
@@ -60,16 +63,24 @@ public class WakeWordDetector(
             try {
                 current.value = WakeWordState.Preparing()
                 recognizer
-                    .listen(wakeWord, languageTag)
-                    .catch { emit(SpeechEvent.Failure(SpeechError.Failed(it))) }
+                    .listen(
+                        wakeWord = wakeWord,
+                        languageTag = languageTag,
+                    ).catch { emit(value = SpeechEvent.Failure(error = SpeechError.Failed(cause = it))) }
                     .takeWhile { event ->
                         coroutineContext.ensureActive()
                         when (event) {
-                            is SpeechEvent.Preparing -> session.preparing(event.progress)
+                            is SpeechEvent.Preparing -> session.preparing(progress = event.progress)
                             SpeechEvent.Listening -> session.ready()
-                            is SpeechEvent.Partial -> session.partial(event.text, event.audio)
-                            is SpeechEvent.Final -> session.final(event.text, event.audio)
-                            is SpeechEvent.Failure -> session.fail(event.error)
+                            is SpeechEvent.Partial -> session.partial(
+                                text = event.text,
+                                audio = event.audio,
+                            )
+                            is SpeechEvent.Final -> session.final(
+                                text = event.text,
+                                audio = event.audio,
+                            )
+                            is SpeechEvent.Failure -> session.fail(error = event.error)
                             else -> Unit
                         }
                         !session.isFinished
@@ -77,11 +88,11 @@ public class WakeWordDetector(
             } finally {
                 if (job === coroutineContext[Job]) {
                     job = null
-                    current.value = WakeWordState.Off(error)
+                    current.value = WakeWordState.Off(error = error)
                 }
             }
             coroutineContext.ensureActive()
-            match?.let(onDetected)
+            match?.let(block = onDetected)
         }
         job = listening
         if (!listening.start() && job === listening) {

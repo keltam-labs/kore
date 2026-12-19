@@ -14,38 +14,69 @@ internal object ThemeCheck {
     ) {
         val themes = resolver
             .getSymbolsWithAnnotation(
-                KoreNames.KORE_THEME,
+                annotationName = KoreNames.KORE_THEME,
                 inDepth = true,
             ).filterIsInstance<KSFunctionDeclaration>()
             .toList()
         for (theme in themes) {
             if (themes.size > 1) {
-                logger.error("Solo se admite un @KoreTheme por módulo", theme)
+                logger.error(
+                    message = "Solo se admite un @KoreTheme por módulo",
+                    symbol = theme,
+                )
             }
-            if (theme.findAnnotation(COMPOSABLE) == null) {
-                logger.error("@KoreTheme requiere una función @Composable", theme)
+            if (theme.findAnnotation(fqn = COMPOSABLE) == null) {
+                logger.error(
+                    message = "@KoreTheme requiere una función @Composable",
+                    symbol = theme,
+                )
             }
             if (theme.parentDeclaration != null) {
-                logger.error("@KoreTheme requiere una función de nivel superior", theme)
+                logger.error(
+                    message = "@KoreTheme requiere una función de nivel superior",
+                    symbol = theme,
+                )
             }
             if (theme.getVisibility() != Visibility.PUBLIC) {
-                logger.error("@KoreTheme requiere una función pública", theme)
+                logger.error(
+                    message = "@KoreTheme requiere una función pública",
+                    symbol = theme,
+                )
             }
             if (theme.extensionReceiver != null) {
-                logger.error("@KoreTheme no admite receptor", theme)
+                logger.error(
+                    message = "@KoreTheme no admite receptor",
+                    symbol = theme,
+                )
             }
             if (theme.typeParameters.isNotEmpty()) {
-                logger.error("@KoreTheme no admite parámetros de tipo", theme)
+                logger.error(
+                    message = "@KoreTheme no admite parámetros de tipo",
+                    symbol = theme,
+                )
             }
-            theme.reportOverloads("@KoreTheme", resolver, logger)
-            theme.reportContextParameters("@KoreTheme", logger)
+            theme.reportOverloads(
+                label = "@KoreTheme",
+                resolver = resolver,
+                logger = logger,
+            )
+            theme.reportContextParameters(
+                label = "@KoreTheme",
+                logger = logger,
+            )
             val content = theme.parameters.lastOrNull()
             if (content == null || content.name?.asString() != "content" || !content.isComposableContent()) {
-                logger.error("@KoreTheme requiere content: @Composable () -> Unit como último parámetro", theme)
+                logger.error(
+                    message = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+                    symbol = theme,
+                )
             }
-            for (parameter in theme.parameters.dropLast(1)) {
+            for (parameter in theme.parameters.dropLast(n = 1)) {
                 if (!parameter.hasDefault) {
-                    logger.error("@KoreTheme requiere valores por defecto antes de content", parameter)
+                    logger.error(
+                        message = "@KoreTheme requiere valores por defecto antes de content",
+                        symbol = parameter,
+                    )
                 }
             }
         }

@@ -43,7 +43,10 @@ internal class FakeServer(
     )
 
     private val mutex = Mutex()
-    private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
+    private val jsonHeaders = headersOf(
+        name = HttpHeaders.ContentType,
+        value = "application/json",
+    )
     private val initial = listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")
     private var notes = mutableListOf<Note>()
     private var nextId = 1
@@ -53,15 +56,21 @@ internal class FakeServer(
     }
 
     val engine = MockEngine { request ->
-        delay(latency)
+        delay(duration = latency)
         if (request.url.host == "estado.example" && request.method == HttpMethod.Post) {
             beforeReset()
         }
-        mutex.withLock { handle(request) }
+        mutex.withLock { handle(request = request) }
     }
 
     private fun reset() {
-        notes = initial.mapIndexed { index, text -> Note(index + 1, text) }.toMutableList()
+        notes = initial
+            .mapIndexed { index, text ->
+                Note(
+                    id = index + 1,
+                    text = text,
+                )
+            }.toMutableList()
         nextId = notes.size + 1
     }
 
@@ -69,33 +78,52 @@ internal class FakeServer(
         val path = request.url.encodedPath.trim('/')
         return when (request.url.host to request.method) {
             "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
-                respond("Error de prueba", HttpStatusCode.InternalServerError)
+                respond(
+                    content = "Error de prueba",
+                    status = HttpStatusCode.InternalServerError,
+                )
             } else {
                 respond(
-                    Json.encodeToString(notes),
+                    content = Json.encodeToString(value = notes),
                     headers = jsonHeaders,
                 )
             }
             "notas.example" to HttpMethod.Post -> {
                 val body = request.body.toByteArray().decodeToString()
-                val text = Json.decodeFromString<NewNote>(body).text
-                val note = Note(nextId++, text)
+                val text = Json.decodeFromString<NewNote>(string = body).text
+                val note = Note(
+                    id = nextId++,
+                    text = text,
+                )
                 notes += note
-                respond(Json.encodeToString(note), HttpStatusCode.Created, jsonHeaders)
+                respond(
+                    content = Json.encodeToString(value = note),
+                    status = HttpStatusCode.Created,
+                    headers = jsonHeaders,
+                )
             }
             "notas.example" to HttpMethod.Delete -> {
-                notes.removeAll { it.id == path.substringAfter('/').toInt() }
-                respond("", HttpStatusCode.NoContent)
+                notes.removeAll { it.id == path.substringAfter(delimiter = '/').toInt() }
+                respond(
+                    content = "",
+                    status = HttpStatusCode.NoContent,
+                )
             }
             "estado.example" to HttpMethod.Get -> respond(
-                Json.encodeToString("Servidor de prueba · ${notes.size} notas"),
+                content = Json.encodeToString(value = "Servidor de prueba · ${notes.size} notas"),
                 headers = jsonHeaders,
             )
             "estado.example" to HttpMethod.Post -> {
                 reset()
-                respond("", HttpStatusCode.NoContent)
+                respond(
+                    content = "",
+                    status = HttpStatusCode.NoContent,
+                )
             }
-            else -> respond("No existe ${request.method.value} ${request.url}", HttpStatusCode.NotFound)
+            else -> respond(
+                content = "No existe ${request.method.value} ${request.url}",
+                status = HttpStatusCode.NotFound,
+            )
         }
     }
 }

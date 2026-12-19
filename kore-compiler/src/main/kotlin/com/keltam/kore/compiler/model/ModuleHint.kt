@@ -19,12 +19,15 @@ internal data class ModuleHint(
     val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {
     val specType: ClassName get() = ClassName(
-        type.packageName,
-        "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"),
+        packageName = type.packageName,
+        "KoreSpec_" + type.simpleName.removePrefix(prefix = "KoreModule_"),
     )
 
     val destinationType: ClassName
-        get() = ClassName(type.packageName, "KoreDestinations_" + type.simpleName.removePrefix("KoreModule_"))
+        get() = ClassName(
+            packageName = type.packageName,
+            "KoreDestinations_" + type.simpleName.removePrefix(prefix = "KoreModule_"),
+        )
 
     companion object {
         /**
@@ -32,7 +35,7 @@ internal data class ModuleHint(
          * `:` y `_x` seguido de cuatro dígitos hexadecimales para las demás. Cada escape empieza con `_`.
          */
         fun typeOf(id: String): ClassName = ClassName(
-            KoreNames.GENERATED_PACKAGE,
+            packageName = KoreNames.GENERATED_PACKAGE,
             buildString {
                 append("KoreModule_")
                 id.forEach { char ->
@@ -40,7 +43,12 @@ internal data class ModuleHint(
                         in 'a'..'z', in 'A'..'Z', in '0'..'9' -> append(char)
                         '_' -> append("__")
                         ':' -> append("_c")
-                        else -> append("_x").append(char.code.toString(16).padStart(4, '0'))
+                        else -> append("_x").append(
+                            char.code.toString(radix = 16).padStart(
+                                length = 4,
+                                padChar = '0',
+                            ),
+                        )
                     }
                 }
             },

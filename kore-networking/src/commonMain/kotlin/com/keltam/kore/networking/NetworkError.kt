@@ -35,7 +35,7 @@ public sealed interface NetworkError {
 
 /** Lee el cuerpo JSON del error con [json] y devuelve `null` si la conversión falla. */
 public inline fun <reified T> NetworkError.Http.decodeBody(json: Json = Json): T? = try {
-    json.decodeFromString<T>(body)
+    json.decodeFromString<T>(string = body)
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (_: Exception) {

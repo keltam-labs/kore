@@ -21,12 +21,12 @@ class KoreSpecProcessorTest {
     fun givenDescribedFeature_whenCompiled_thenItsJsonDescribesTheContract() {
         val feature = compile(
             featureSource(
-                "notes",
+                pkg = "notes",
                 description = "Guarda la nota",
             ),
             SourceFile.kotlin(
-                "Layers.kt",
-                """
+                name = "Layers.kt",
+                contents = """
                 package notes
                 import com.keltam.kore.*
                 import com.keltam.kore.networking.Get
@@ -54,112 +54,185 @@ class KoreSpecProcessorTest {
                 }
                 """.trimIndent(),
             ),
-            options = mapOf("kore.moduleId" to "notes"),
+            options = mapOf(pair = "kore.moduleId" to "notes"),
         )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val module = modules(feature.run("notes.Check")).single()
-        val vm = module.objects("viewModels").single()
-        assertEquals("notes.NotesViewModel", vm.string("name"))
-        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
-        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
-        assertEquals("", vm.string("description"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        val module = modules(json = feature.run(className = "notes.Check")).single()
+        val vm = module.objects(key = "viewModels").single()
+        assertEquals(
+            expected = "notes.NotesViewModel",
+            actual = vm.string(key = "name"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = false),
+            actual = vm.getValue(key = "dispatchable"),
+        )
+        assertFalse(actual = feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
+        assertEquals(
+            expected = "",
+            actual = vm.string(key = "description"),
+        )
         val stateField = vm
-            .getValue("uiState")
+            .getValue(key = "uiState")
             .jsonObject
-            .objects("fields")
+            .objects(key = "fields")
             .single()
-        assertEquals("title", stateField.string("name"))
-        assertEquals("kotlin.String", stateField.string("type"))
-        val intent = vm.objects("intents").single { it.string("name").endsWith(".Save") }
         assertEquals(
-            listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
-            intent.objects("fields").map { it.string("name") to it.string("type") },
+            expected = "title",
+            actual = stateField.string(key = "name"),
         )
-        assertEquals("notes.Intent.Save", intent.string("type"))
-        val action = intent.getValue("action").jsonObject
-        assertEquals("save", action.string("name"))
-        assertEquals("Guarda la nota", intent.string("description"))
-        assertEquals(intent["description"], intent.getValue("inputSchema").jsonObject["description"])
-        assertFalse("description" in action)
-        assertEquals("notes.Intent.Edit", action.string("handles"))
-        assertEquals("notes.Effect.Saved", vm.objects("effects").single().string("name"))
-        assertEquals("notes.NotesViewModel.Confirm", module.objects("substates").single().string("name"))
         assertEquals(
-            "notes.ReadParams",
-            module
-                .objects("useCases")
+            expected = "kotlin.String",
+            actual = stateField.string(key = "type"),
+        )
+        val intent = vm.objects(key = "intents").single { it.string(key = "name").endsWith(suffix = ".Save") }
+        assertEquals(
+            expected = listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
+            actual = intent.objects(key = "fields").map { it.string(key = "name") to it.string(key = "type") },
+        )
+        assertEquals(
+            expected = "notes.Intent.Save",
+            actual = intent.string(key = "type"),
+        )
+        val action = intent.getValue(key = "action").jsonObject
+        assertEquals(
+            expected = "save",
+            actual = action.string(key = "name"),
+        )
+        assertEquals(
+            expected = "Guarda la nota",
+            actual = intent.string(key = "description"),
+        )
+        assertEquals(
+            expected = intent["description"],
+            actual = intent.getValue(key = "inputSchema").jsonObject["description"],
+        )
+        assertFalse(actual = "description" in action)
+        assertEquals(
+            expected = "notes.Intent.Edit",
+            actual = action.string(key = "handles"),
+        )
+        assertEquals(
+            expected = "notes.Effect.Saved",
+            actual = vm.objects(key = "effects").single().string(key = "name"),
+        )
+        assertEquals(
+            expected = "notes.NotesViewModel.Confirm",
+            actual = module.objects(key = "substates").single().string(key = "name"),
+        )
+        assertEquals(
+            expected = "notes.ReadParams",
+            actual = module
+                .objects(key = "useCases")
                 .single()
-                .objects("params")
+                .objects(key = "params")
                 .single()
-                .string("type"),
+                .string(key = "type"),
         )
-        assertEquals("notes.ReadResult", module.objects("useCases").single().string("result"))
-        assertEquals("notes.NoteRepositoryImpl", module.objects("repositories").single().string("name"))
         assertEquals(
-            listOf("notes.DefaultRemoteDS", "notes.MemoryLocalDS", "notes.NotesRemoteDS"),
-            module.objects("dataSources").map { it.string("name") },
+            expected = "notes.ReadResult",
+            actual = module.objects(key = "useCases").single().string(key = "result"),
         )
-        val apis = module.objects("apis")
-        assertFalse("client" in apis.single { it.string("name") == "notes.DefaultRemoteDS" })
-        val api = apis.single { it.string("name") == "notes.NotesRemoteDS" }
-        assertEquals("notes", api.string("client"))
-        val endpoint = api.objects("endpoints").single()
-        assertEquals("GET", endpoint.string("method"))
-        assertEquals("notes", endpoint.string("path"))
-        assertEquals("kotlin.Int?", endpoint.objects("params").single().string("type"))
         assertEquals(
-            "com.keltam.kore.networking.NetworkOutput<kotlin.collections.List<kotlin.String>>",
-            endpoint.string("result"),
+            expected = "notes.NoteRepositoryImpl",
+            actual = module.objects(key = "repositories").single().string(key = "name"),
+        )
+        assertEquals(
+            expected = listOf("notes.DefaultRemoteDS", "notes.MemoryLocalDS", "notes.NotesRemoteDS"),
+            actual = module.objects(key = "dataSources").map { it.string(key = "name") },
+        )
+        val apis = module.objects(key = "apis")
+        assertFalse(actual = "client" in apis.single { it.string(key = "name") == "notes.DefaultRemoteDS" })
+        val api = apis.single { it.string(key = "name") == "notes.NotesRemoteDS" }
+        assertEquals(
+            expected = "notes",
+            actual = api.string(key = "client"),
+        )
+        val endpoint = api.objects(key = "endpoints").single()
+        assertEquals(
+            expected = "GET",
+            actual = endpoint.string(key = "method"),
+        )
+        assertEquals(
+            expected = "notes",
+            actual = endpoint.string(key = "path"),
+        )
+        assertEquals(
+            expected = "kotlin.Int?",
+            actual = endpoint.objects(key = "params").single().string(key = "type"),
+        )
+        assertEquals(
+            expected = "com.keltam.kore.networking.NetworkOutput<kotlin.collections.List<kotlin.String>>",
+            actual = endpoint.string(key = "result"),
         )
     }
 
     @Test
     fun givenLongLocalSpec_whenCompiled_thenReadsItsEntireDescription() {
-        val description = "Nota de prueba ".repeat(600)
+        val description = "Nota de prueba ".repeat(n = 600)
         val feature = compile(
             featureSource(
-                "notes",
+                pkg = "notes",
                 description = description,
             ),
             SourceFile.kotlin(
-                "Check.kt",
-                """
+                name = "Check.kt",
+                contents = """
                 package notes
                 object Check {
                     fun run(): String = com.keltam.kore.generated.KoreSpec_notes.json
                 }
                 """.trimIndent(),
             ),
-            options = mapOf("kore.moduleId" to "notes"),
+            options = mapOf(pair = "kore.moduleId" to "notes"),
         )
 
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val intent = modules(feature.run("notes.Check"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        val intent = modules(json = feature.run(className = "notes.Check"))
             .single()
-            .objects("viewModels")
+            .objects(key = "viewModels")
             .single()
-            .objects("intents")
+            .objects(key = "intents")
             .single()
-        assertEquals(description, intent.string("description"))
+        assertEquals(
+            expected = description,
+            actual = intent.string(key = "description"),
+        )
     }
 
     @Test
     fun givenTwoFeatures_whenAppCompilesWithoutStart_thenSpecIncludesBothWithEmptyDescriptions() {
         val notes = compile(
-            featureSource("notes"),
-            options = mapOf("kore.moduleId" to "notes"),
+            featureSource(pkg = "notes"),
+            options = mapOf(pair = "kore.moduleId" to "notes"),
         )
-        assertEquals(ExitCode.OK, notes.exitCode, notes.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = notes.exitCode,
+            message = notes.messages,
+        )
         val profile = compile(
-            featureSource("profile"),
-            classpath = listOf(notes.outputDirectory),
-            options = mapOf("kore.moduleId" to "profile"),
+            featureSource(pkg = "profile"),
+            classpath = listOf(element = notes.outputDirectory),
+            options = mapOf(pair = "kore.moduleId" to "profile"),
         )
-        assertEquals(ExitCode.OK, profile.exitCode, profile.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = profile.exitCode,
+            message = profile.messages,
+        )
         val app = compile(
             SourceFile.kotlin(
-                "App.kt",
-                """
+                name = "App.kt",
+                contents = """
                 package app
                 object Check {
                     fun run(): String {
@@ -169,25 +242,41 @@ class KoreSpecProcessorTest {
                 }
                 """.trimIndent(),
             ),
-            classpath = listOf(profile.outputDirectory),
+            classpath = listOf(element = profile.outputDirectory),
             options = mapOf("kore.app" to "true", "kore.package" to "app", "kore.start" to "false"),
         )
-        assertEquals(ExitCode.OK, app.exitCode, app.messages)
-        assertFalse(app.generatedFiles().values.any { "fun startKore" in it })
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = app.exitCode,
+            message = app.messages,
+        )
+        assertFalse(actual = app.generatedFiles().values.any { "fun startKore" in it })
         val urls = listOf(app, profile, notes).map { it.outputDirectory.toURI().toURL() }
         val json = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
             val check = loader.loadClass("app.Check")
             check.getMethod("run").invoke(check.getField("INSTANCE").get(null)) as String
         }
-        assertEquals(JsonPrimitive(4), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
-        val modules = modules(json)
-        assertEquals(listOf("app", "notes", "profile"), modules.map { it.string("id") })
-        modules.drop(1).forEach { module ->
-            val vm = module.objects("viewModels").single()
-            assertEquals("", vm.string("description"))
-            vm.objects("intents").forEach {
-                assertEquals("", it.string("description"))
-                assertFalse("description" in it.getValue("action").jsonObject)
+        assertEquals(
+            expected = JsonPrimitive(value = 4),
+            actual = Json.parseToJsonElement(string = json).jsonObject.getValue(key = "schemaVersion"),
+        )
+        val modules = modules(json = json)
+        assertEquals(
+            expected = listOf("app", "notes", "profile"),
+            actual = modules.map { it.string(key = "id") },
+        )
+        modules.drop(n = 1).forEach { module ->
+            val vm = module.objects(key = "viewModels").single()
+            assertEquals(
+                expected = "",
+                actual = vm.string(key = "description"),
+            )
+            vm.objects(key = "intents").forEach {
+                assertEquals(
+                    expected = "",
+                    actual = it.string(key = "description"),
+                )
+                assertFalse(actual = "description" in it.getValue(key = "action").jsonObject)
             }
         }
     }
@@ -202,8 +291,8 @@ class KoreSpecProcessorTest {
         }
         val domain = compile(
             SourceFile.kotlin(
-                "Domain.kt",
-                """
+                name = "Domain.kt",
+                contents = """
                 package domain
                 import com.keltam.kore.UseCase
 
@@ -216,11 +305,18 @@ class KoreSpecProcessorTest {
             ),
             classpath = classpath,
             inheritClassPath = false,
-            options = mapOf("kore.moduleId" to "domain"),
+            options = mapOf(pair = "kore.moduleId" to "domain"),
         )
-        assertEquals(ExitCode.OK, domain.exitCode, domain.messages)
-        val module = modules(domain.run("domain.Check")).single()
-        assertEquals("domain.CountUC", module.objects("useCases").single().string("name"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = domain.exitCode,
+            message = domain.messages,
+        )
+        val module = modules(json = domain.run(className = "domain.Check")).single()
+        assertEquals(
+            expected = "domain.CountUC",
+            actual = module.objects(key = "useCases").single().string(key = "name"),
+        )
     }
 
     @Test
@@ -228,8 +324,8 @@ class KoreSpecProcessorTest {
         val result =
             compile(
                 SourceFile.kotlin(
-                    "Navigation.kt",
-                    """
+                    name = "Navigation.kt",
+                    contents = """
             package nav
             import androidx.lifecycle.SavedStateHandle
             import com.keltam.kore.*
@@ -257,26 +353,48 @@ class KoreSpecProcessorTest {
             }
                     """.trimIndent(),
                 ),
-                options = mapOf("kore.moduleId" to "nav"),
+                options = mapOf(pair = "kore.moduleId" to "nav"),
             )
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val json = result.run("nav.Check")
-        assertEquals(JsonPrimitive(4), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
-        val intents = modules(json)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        val json = result.run(className = "nav.Check")
+        assertEquals(
+            expected = JsonPrimitive(value = 4),
+            actual = Json.parseToJsonElement(string = json).jsonObject.getValue(key = "schemaVersion"),
+        )
+        val intents = modules(json = json)
             .single()
-            .objects("viewModels")
+            .objects(key = "viewModels")
             .single()
-            .objects("intents")
-        val actions = intents.associate { it.string("name") to it.getValue("action").jsonObject }
-        val open = actions.getValue("nav.Intent.Open")
-        val route = open.objects("navigatesTo").single()
-        assertEquals("nav.About", route.string("name"))
-        assertEquals("about", route.string("type"))
-        assertEquals(JsonArray(listOf(JsonPrimitive("kotlin.String"))), open.getValue("returnsResult"))
-        assertEquals(JsonPrimitive(true), open.getValue("navigates"))
-        val other = actions.getValue("nav.Intent.Other")
-        assertEquals(listOf(route), other.objects("navigatesTo"))
-        assertFalse("navigates" in other)
+            .objects(key = "intents")
+        val actions = intents.associate { it.string(key = "name") to it.getValue(key = "action").jsonObject }
+        val open = actions.getValue(key = "nav.Intent.Open")
+        val route = open.objects(key = "navigatesTo").single()
+        assertEquals(
+            expected = "nav.About",
+            actual = route.string(key = "name"),
+        )
+        assertEquals(
+            expected = "about",
+            actual = route.string(key = "type"),
+        )
+        assertEquals(
+            expected = JsonArray(content = listOf(element = JsonPrimitive(value = "kotlin.String"))),
+            actual = open.getValue(key = "returnsResult"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = true),
+            actual = open.getValue(key = "navigates"),
+        )
+        val other = actions.getValue(key = "nav.Intent.Other")
+        assertEquals(
+            expected = listOf(element = route),
+            actual = other.objects(key = "navigatesTo"),
+        )
+        assertFalse(actual = "navigates" in other)
     }
 }

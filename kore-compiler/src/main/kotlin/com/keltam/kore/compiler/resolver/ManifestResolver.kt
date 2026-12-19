@@ -26,10 +26,11 @@ internal object ManifestResolver {
         resolver: Resolver,
         module: ClassName,
     ): ManifestLookup {
-        val manifestClass = KoreManifestSpec.manifestClassOf(module)
-        val declaration = resolver.getClassDeclarationByName(resolver.getKSNameFromString(manifestClass.canonicalName))
-            ?: return ManifestLookup.Missing
-        declaration.findAnnotation(KoreNames.KORE_MANIFEST) ?: return ManifestLookup.Missing
+        val manifestClass = KoreManifestSpec.manifestClassOf(module = module)
+        val declaration =
+            resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name = manifestClass.canonicalName))
+                ?: return ManifestLookup.Missing
+        declaration.findAnnotation(fqn = KoreNames.KORE_MANIFEST) ?: return ManifestLookup.Missing
 
         val httpManifest = KoreNames.HTTP_CLIENT_MANIFEST
         val httpAnnotation = declaration.annotations.firstOrNull { it.shortName.asString() == httpManifest.simpleName }
@@ -40,24 +41,30 @@ internal object ManifestResolver {
             if (type.isError || type.declaration.qualifiedName?.asString() != httpManifest.canonicalName) {
                 return ManifestLookup.HttpClientUnreadable
             }
-            httpAnnotation.strings("provided").map { it.ifEmpty { null } }
+            httpAnnotation.strings(name = "provided").map { it.ifEmpty { null } }
         }
 
-        val remoteClientModules = httpAnnotation?.strings("requiredIn").orEmpty()
+        val remoteClientModules = httpAnnotation?.strings(name = "requiredIn").orEmpty()
         val remoteClients = httpAnnotation
-            ?.strings("required")
+            ?.strings(name = "required")
             .orEmpty()
-            .zip(httpAnnotation?.strings("requiredBy").orEmpty())
+            .zip(other = httpAnnotation?.strings(name = "requiredBy").orEmpty())
             .mapIndexed { index, (name, contract) ->
                 RemoteClientRequirement(
-                    name.ifEmpty { null },
-                    contract,
-                    remoteClientModules.getOrElse(index) { module.canonicalName },
+                    client = name.ifEmpty { null },
+                    contract = contract,
+                    module = remoteClientModules.getOrElse(index = index) { module.canonicalName },
                 )
             }
-        return ManifestLookup.Found(KoreManifestSpec(module, httpClients, remoteClients))
+        return ManifestLookup.Found(
+            manifest = KoreManifestSpec(
+                module = module,
+                httpClients = httpClients,
+                remoteClients = remoteClients,
+            ),
+        )
     }
 }
 
 internal fun KSAnnotation.strings(name: String): List<String> =
-    (argument(name) as? List<*>).orEmpty().filterIsInstance<String>()
+    (argument(name = name) as? List<*>).orEmpty().filterIsInstance<String>()

@@ -18,23 +18,46 @@ class FakeHttpClientTest {
     @Test
     fun givenJsonResponse_whenRequestingNotes_thenPassesRequestToHandlerAndDecodesJson() = runTest {
         fakeHttpClient { request ->
-            assertEquals("/notes", request.url.encodedPath)
+            assertEquals(
+                expected = "/notes",
+                actual = request.url.encodedPath,
+            )
             respond(
-                "[1,2]",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                content = "[1,2]",
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }.use { client ->
-            assertEquals(listOf(1, 2), client.get(url).body<List<Int>>())
+            assertEquals(
+                expected = listOf(1, 2),
+                actual = client.get(urlString = url).body<List<Int>>(),
+            )
         }
     }
 
     @Test
     fun givenErrorStatus_whenChangingExpectSuccess_thenControlsKtorValidation() = runTest {
-        fakeHttpClient { respond("", HttpStatusCode.BadRequest) }.use { client ->
-            assertFailsWith<ClientRequestException> { client.get(url) }
+        fakeHttpClient {
+            respond(
+                content = "",
+                status = HttpStatusCode.BadRequest,
+            )
+        }.use { client ->
+            assertFailsWith<ClientRequestException> { client.get(urlString = url) }
         }
-        fakeHttpClient(expectSuccess = false) { respond("", HttpStatusCode.BadRequest) }.use { client ->
-            assertEquals(HttpStatusCode.BadRequest, client.get(url).status)
+        fakeHttpClient(expectSuccess = false) {
+            respond(
+                content = "",
+                status = HttpStatusCode.BadRequest,
+            )
+        }.use {
+            client ->
+            assertEquals(
+                expected = HttpStatusCode.BadRequest,
+                actual = client.get(urlString = url).status,
+            )
         }
     }
 }

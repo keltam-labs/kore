@@ -12,6 +12,6 @@ package com.keltam.kore
     message = "Es parte del funcionamiento interno de Kore: lo usan el código generado, kore-compose y los tests.",
     level = RequiresOptIn.Level.ERROR,
 )
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 public annotation class KoreInternalApi

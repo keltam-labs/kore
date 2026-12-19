@@ -22,52 +22,73 @@ class WhisperWakeWordCommandTest {
             listOf("Oye Luma", "[Música]", "Subtítulos realizados por la comunidad de Amara.org", "abre la lista")
         var index = 0
         val engine = TestEngine { results[index++] }
-        val listening = startListening(engine, microphone)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
 
-        repeat(results.size) {
-            microphone.utterance(8_000)
+        repeat(times = results.size) {
+            microphone.utterance(amplitude = 8_000)
             runCurrent()
-            assertFalse(listening.isCompleted)
+            assertFalse(actual = listening.isCompleted)
         }
         microphone.blocks.close()
 
-        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
-        assertEquals(results.size, engine.transcriptions)
+        assertEquals(
+            expected = "Oye Luma abre la lista",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
+        )
+        assertEquals(
+            expected = results.size,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
     fun givenRepeatedActivation_whenStillWithoutCommand_thenRestartsTheWindowOnlyOnce() = runTest {
         val microphone = TestMicrophone()
-        val listening = startListening(TestEngine { "Oye Luma" }, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = TestEngine { "Oye Luma" },
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
 
-        advanceTimeBy(2_000)
-        microphone.utterance(8_000)
+        advanceTimeBy(delayTimeMillis = 2_000)
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        advanceTimeBy(2_000)
-        assertFalse(listening.isCompleted)
-        microphone.utterance(8_000)
+        advanceTimeBy(delayTimeMillis = 2_000)
+        assertFalse(actual = listening.isCompleted)
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        assertFalse(listening.isCompleted)
+        assertFalse(actual = listening.isCompleted)
 
-        advanceTimeBy(1_000)
+        advanceTimeBy(delayTimeMillis = 1_000)
         runCurrent()
-        assertTrue(listening.isCompleted)
-        assertEquals("Oye Luma", (listening.await().last() as SpeechEvent.Final).text)
+        assertTrue(actual = listening.isCompleted)
+        assertEquals(
+            expected = "Oye Luma",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
+        )
     }
 
     @Test
     fun givenRepeatedActivationWithCommand_whenListening_thenKeepsOnlyTheCommand() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { if (it.max() < 0.3f) "Oye Luma" else "Oye Luma, abre la lista" }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        microphone.utterance(12_000)
+        microphone.utterance(amplitude = 12_000)
         microphone.blocks.close()
 
-        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
+        assertEquals(
+            expected = "Oye Luma abre la lista",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
+        )
     }
 
     @Test
@@ -84,21 +105,30 @@ class WhisperWakeWordCommandTest {
                 else -> "de pendientes"
             }
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        microphone.utterance(10_000)
-        runCurrent()
-
-        advanceTimeBy(1_000)
-        microphone.utterance(12_000)
-        runCurrent()
-        release.complete(Unit)
+        microphone.utterance(amplitude = 10_000)
         runCurrent()
 
-        assertTrue(listening.isCompleted)
-        assertEquals("Oye Luma abre la lista", (listening.await().last() as SpeechEvent.Final).text)
-        assertEquals(2, engine.transcriptions)
+        advanceTimeBy(delayTimeMillis = 1_000)
+        microphone.utterance(amplitude = 12_000)
+        runCurrent()
+        release.complete(value = Unit)
+        runCurrent()
+
+        assertTrue(actual = listening.isCompleted)
+        assertEquals(
+            expected = "Oye Luma abre la lista",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
+        )
+        assertEquals(
+            expected = 2,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
@@ -117,27 +147,33 @@ class WhisperWakeWordCommandTest {
                 else -> "pendientes"
             }
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        microphone.utterance(9_000)
+        microphone.utterance(amplitude = 9_000)
         runCurrent()
 
         for (amplitude in listOf(10_000, 11_000, 12_000)) {
-            advanceTimeBy(600)
-            microphone.utterance(amplitude)
+            advanceTimeBy(delayTimeMillis = 600)
+            microphone.utterance(amplitude = amplitude)
             runCurrent()
         }
-        advanceTimeBy(1_000)
-        release.complete(Unit)
+        advanceTimeBy(delayTimeMillis = 1_000)
+        release.complete(value = Unit)
         runCurrent()
 
-        assertTrue(listening.isCompleted)
+        assertTrue(actual = listening.isCompleted)
         assertEquals(
-            "Oye Luma abre la lista de tareas pendientes",
-            (listening.await().last() as SpeechEvent.Final).text,
+            expected = "Oye Luma abre la lista de tareas pendientes",
+            actual = (listening.await().last() as SpeechEvent.Final).text,
         )
-        assertEquals(5, engine.transcriptions)
+        assertEquals(
+            expected = 5,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
@@ -150,19 +186,35 @@ class WhisperWakeWordCommandTest {
                 else -> "Oye Luma, cierra la lista"
             }
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        microphone.utterance(10_000)
+        microphone.utterance(amplitude = 10_000)
         runCurrent()
-        advanceTimeBy(800)
-        microphone.utterance(12_000)
+        advanceTimeBy(delayTimeMillis = 800)
+        microphone.utterance(amplitude = 12_000)
         microphone.blocks.close()
 
         val event = listening.await().last() as SpeechEvent.Final
-        assertEquals("Oye Luma cierra la lista", event.text)
-        assertEquals(SpeechAudio(activationAudioWithPreRoll().toShortArray() + commandPcm(12_000), 16_000), event.audio)
-        assertEquals(3, engine.transcriptions)
+        assertEquals(
+            expected = "Oye Luma cierra la lista",
+            actual = event.text,
+        )
+        assertEquals(
+            expected = SpeechAudio(
+                samples =
+                    activationAudioWithPreRoll().toShortArray() + commandPcm(amplitude = 12_000),
+                sampleRate = 16_000,
+            ),
+            actual = event.audio,
+        )
+        assertEquals(
+            expected = 3,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
@@ -175,58 +227,76 @@ class WhisperWakeWordCommandTest {
                 else -> "parte"
             }
         }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
 
-        advanceTimeBy(2_800)
-        microphone.utterance(10_000)
+        advanceTimeBy(delayTimeMillis = 2_800)
+        microphone.utterance(amplitude = 10_000)
         runCurrent()
-        repeat(10) {
-            advanceTimeBy(900)
-            microphone.utterance(10_000)
+        repeat(times = 10) {
+            advanceTimeBy(delayTimeMillis = 900)
+            microphone.utterance(amplitude = 10_000)
             runCurrent()
-            assertFalse(listening.isCompleted)
+            assertFalse(actual = listening.isCompleted)
         }
-        advanceTimeBy(900)
-        repeat(4) { microphone.feed(12_000) }
+        advanceTimeBy(delayTimeMillis = 900)
+        repeat(times = 4) { microphone.feed(amplitude = 12_000) }
         runCurrent()
-        advanceTimeBy(300)
-        repeat(4) { microphone.feed(12_000) }
+        advanceTimeBy(delayTimeMillis = 300)
+        repeat(times = 4) { microphone.feed(amplitude = 12_000) }
         runCurrent()
-        assertFalse(listening.isCompleted)
-        repeat(5) { microphone.feed(1) }
+        assertFalse(actual = listening.isCompleted)
+        repeat(times = 5) { microphone.feed(amplitude = 1) }
         runCurrent()
 
-        assertTrue(listening.isCompleted)
+        assertTrue(actual = listening.isCompleted)
         val event = listening.await().last() as SpeechEvent.Final
-        assertEquals("parte ".repeat(11) + "hasta el final", WakeWordMatcher(phrase).find(event.text)?.command)
-        assertEquals(13, engine.transcriptions)
+        assertEquals(
+            expected = "parte ".repeat(n = 11) + "hasta el final",
+            actual = WakeWordMatcher(wakeWord = phrase).find(text = event.text)?.command,
+        )
+        assertEquals(
+            expected = 13,
+            actual = engine.transcriptions,
+        )
     }
 
     @Test
     fun givenContinuousCommandClips_whenAnotherStartsAtTheLimit_thenDeliversWithoutIt() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { if (it.max() < 0.3f) "Oye Luma" else "parte" }
-        val listening = startListening(engine, microphone)
-        microphone.utterance(8_000)
+        val listening = startListening(
+            engine = engine,
+            microphone = microphone,
+        )
+        microphone.utterance(amplitude = 8_000)
         runCurrent()
-        microphone.utterance(10_000)
+        microphone.utterance(amplitude = 10_000)
         runCurrent()
 
-        repeat(11) {
-            advanceTimeBy(900)
-            microphone.utterance(10_000)
+        repeat(times = 11) {
+            advanceTimeBy(delayTimeMillis = 900)
+            microphone.utterance(amplitude = 10_000)
             runCurrent()
-            assertFalse(listening.isCompleted)
+            assertFalse(actual = listening.isCompleted)
         }
-        advanceTimeBy(100)
-        repeat(4) { microphone.feed(12_000) }
+        advanceTimeBy(delayTimeMillis = 100)
+        repeat(times = 4) { microphone.feed(amplitude = 12_000) }
         runCurrent()
 
-        assertTrue(listening.isCompleted)
+        assertTrue(actual = listening.isCompleted)
         val event = listening.await().last() as SpeechEvent.Final
-        assertEquals(List(12) { "parte" }.joinToString(" "), WakeWordMatcher(phrase).find(event.text)?.command)
-        assertEquals(13, engine.transcriptions)
+        assertEquals(
+            expected = List(size = 12) { "parte" }.joinToString(separator = " "),
+            actual = WakeWordMatcher(wakeWord = phrase).find(text = event.text)?.command,
+        )
+        assertEquals(
+            expected = 13,
+            actual = engine.transcriptions,
+        )
     }
 }

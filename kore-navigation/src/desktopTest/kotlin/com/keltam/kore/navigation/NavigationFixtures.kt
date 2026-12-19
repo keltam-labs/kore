@@ -24,7 +24,12 @@ import kotlin.reflect.KClass
 internal fun abrir(
     route: Any,
     options: NavOptions = NavOptions(),
-) = NavCommand.Navigate("Modelo", "abrir", route, options)
+) = NavCommand.Navigate(
+    viewModel = "Modelo",
+    action = "abrir",
+    route = route,
+    options = options,
+)
 
 internal fun iniciarKoin(
     registry: KoreDestinationRegistry = registro(),
@@ -32,35 +37,41 @@ internal fun iniciarKoin(
 ) {
     startKoin {
         modules(
-            module {
+            modules = module {
                 single { registry }
-                viewModel { Modelo(get()).also(bind) }
+                viewModel { Modelo(handle = get()).also(block = bind) }
             },
         )
     }
 }
 
 internal fun registro(onFicha: @Composable (Modelo) -> Unit = {}) = KoreDestinationRegistry(
-    listOf(
-        destino<Inicio>("inicio") { BasicText("Inicio") },
+    destinations = listOf(
+        destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
         destino<Ficha>(
-            "ficha",
+            serialName = "ficha",
             deepLink = "fichas/{id}",
         ) {
             val model = modeloDeEntrada()
             onFicha(model)
             val ficha = model.route<Ficha>()
-            BasicText("${ficha.id}: ${ficha.titulo}")
+            BasicText(text = "${ficha.id}: ${ficha.titulo}")
         },
-        destino<Seccion>("seccion") { BasicText("Sección") },
-        destino<Aviso>("aviso", DestinationKind.Dialog) { BasicText("Aviso") },
-        destino<Hoja>("hoja", DestinationKind.BottomSheet) { BasicText("Hoja") },
+        destino<Seccion>(serialName = "seccion") { BasicText(text = "Sección") },
+        destino<Aviso>(
+            serialName = "aviso",
+            kind = DestinationKind.Dialog,
+        ) { BasicText(text = "Aviso") },
+        destino<Hoja>(
+            serialName = "hoja",
+            kind = DestinationKind.BottomSheet,
+        ) { BasicText(text = "Hoja") },
     ),
 )
 
 @OptIn(KoreInternalApi::class)
 @Composable
-internal fun modeloDeEntrada(): Modelo = checkNotNull(LocalEntryViewModel.current).model as Modelo
+internal fun modeloDeEntrada(): Modelo = checkNotNull(value = LocalEntryViewModel.current).model as Modelo
 
 @OptIn(KoreInternalApi::class)
 internal inline fun <reified R : Any> destino(
@@ -74,21 +85,39 @@ internal inline fun <reified R : Any> destino(
     noinline screen: @Composable () -> Unit,
 ): KoreDestination = KoreDestination(
     route = R::class,
-    name = requireNotNull(R::class.qualifiedName),
+    name = requireNotNull(value = R::class.qualifiedName),
     serialName = serialName,
     graph = graph,
     kind = kind,
     description = "",
     viewModel = Modelo::class,
-    decode = { KoreNavigationResult.Navigated(Json.decodeFromString<R>(it)) },
-    install = { nav, resolved, registry -> koreDestination<R, Modelo>(kind, nav, resolved, registry, screen) },
+    decode = { KoreNavigationResult.Navigated(route = Json.decodeFromString<R>(string = it)) },
+    install = {
+        nav,
+        resolved,
+        registry,
+        ->
+        koreDestination<R, Modelo>(
+            kind = kind,
+            navController = nav,
+            transition = resolved,
+            registry = registry,
+            screen = screen,
+        )
+    },
     shell = shell,
     transition = transition,
     screenGuards = guards,
     deepLink = deepLink,
     routeDescriptor = kotlinx.serialization.serializer<R>().descriptor,
     readRoute = { it.toRoute<R>() },
-    encodeRoute = { Json.encodeToJsonElement(kotlinx.serialization.serializer<R>(), it as R).jsonObject },
+    encodeRoute = {
+        Json
+            .encodeToJsonElement(
+                serializer = kotlinx.serialization.serializer<R>(),
+                value = it as R,
+            ).jsonObject
+    },
 )
 
 @Serializable internal data object Inicio
@@ -98,7 +127,7 @@ internal inline fun <reified R : Any> destino(
     val titulo: String = "Nueva",
 ) {
     init {
-        check(id >= 0) { "El id debe ser positivo o cero" }
+        check(value = id >= 0) { "El id debe ser positivo o cero" }
     }
 }
 
@@ -131,7 +160,7 @@ internal object Grafo : KoreGuardKey
 
 internal object Pantalla : KoreGuardKey
 
-internal object Protegido : KoreGraph(guards = listOf(Grafo))
+internal object Protegido : KoreGraph(guards = listOf(element = Grafo))
 
 internal sealed interface Intent : UiIntent {
     data object Recibido : Intent
@@ -141,15 +170,23 @@ internal sealed interface Intent : UiIntent {
 
 internal class Modelo(
     handle: SavedStateHandle,
-) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado }) {
+) : KoreViewModel<Estado, Intent, UiEffect>(
+    savedStateHandle = handle,
+    defaultUiState = { Estado },
+) {
     @OptIn(KoreInternalApi::class)
     fun volver() {
-        navigatorForAction("Modelo", "volver", emptySet(), emptySet()).back()
+        navigatorForAction(
+            viewModel = "Modelo",
+            action = "volver",
+            navigatesTo = emptySet(),
+            returnsResult = emptySet(),
+        ).back()
     }
 
     @OptIn(KoreInternalApi::class)
     fun abrirAviso() {
-        abrir(Aviso)
+        abrir(route = Aviso)
     }
 
     @OptIn(KoreInternalApi::class)
@@ -158,11 +195,11 @@ internal class Modelo(
         restaurarPila: Boolean = false,
     ) {
         navigatorForAction(
-            "Modelo",
-            "abrir",
-            setOf(Aviso::class, DetallePanel::class, Seccion::class),
-            emptySet(),
-        ).navigate(route) {
+            viewModel = "Modelo",
+            action = "abrir",
+            navigatesTo = setOf(Aviso::class, DetallePanel::class, Seccion::class),
+            returnsResult = emptySet(),
+        ).navigate(route = route) {
             if (restaurarPila) {
                 restoreStack()
             }

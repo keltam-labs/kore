@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** Destino inicial de la app de escritorio. */
 @Serializable
-@Description("Consulta y edita las notas.")
+@Description(value = "Consulta y edita las notas.")
 public data object NotesRoute
 
 /** Guía de la sección Notas. */

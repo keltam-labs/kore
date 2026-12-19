@@ -18,8 +18,14 @@ class SetUiStateTest {
 
         viewModel.append(entry = "a")
 
-        assertEquals(listOf("a"), viewModel.uiState.log)
-        assertEquals(listOf(emptyList()), viewModel.reducedFrom)
+        assertEquals(
+            expected = listOf(element = "a"),
+            actual = viewModel.uiState.log,
+        )
+        assertEquals(
+            expected = listOf(element = emptyList()),
+            actual = viewModel.reducedFrom,
+        )
     }
 
     @Test
@@ -31,8 +37,14 @@ class SetUiStateTest {
             concurrent = "otro",
         )
 
-        assertEquals(listOf("otro", "a"), viewModel.uiState.log)
-        assertEquals(listOf(emptyList(), listOf("otro")), viewModel.reducedFrom)
+        assertEquals(
+            expected = listOf("otro", "a"),
+            actual = viewModel.uiState.log,
+        )
+        assertEquals(
+            expected = listOf(emptyList(), listOf(element = "otro")),
+            actual = viewModel.reducedFrom,
+        )
     }
 
     @Test
@@ -41,8 +53,11 @@ class SetUiStateTest {
 
         viewModel.append(entry = "a")
 
-        assertEquals(listOf("a"), viewModel.uiStateFlow.value.log)
-        assertFalse(viewModel.uiStateFlow is MutableStateFlow<*>)
+        assertEquals(
+            expected = listOf(element = "a"),
+            actual = viewModel.uiStateFlow.value.log,
+        )
+        assertFalse(actual = viewModel.uiStateFlow is MutableStateFlow<*>)
     }
 
     private data class LogState(
@@ -53,7 +68,11 @@ class SetUiStateTest {
 
     private sealed interface LogEffect : UiEffect
 
-    private class LogViewModel : KoreViewModel<LogState, LogIntent, LogEffect>(SavedStateHandle(), { LogState() }) {
+    private class LogViewModel :
+        KoreViewModel<LogState, LogIntent, LogEffect>(
+            savedStateHandle = SavedStateHandle(),
+            defaultUiState = { LogState() },
+        ) {
         /** El estado sobre el que corrió el reductor, en cada vuelta. */
         val reducedFrom = mutableListOf<List<String>>()
 
@@ -71,7 +90,7 @@ class SetUiStateTest {
         ) = setUiState {
             reducedFrom += log
             if (concurrent != null && reducedFrom.size == 1) {
-                setUiState(LogState(log = log + concurrent))
+                setUiState(uiState = LogState(log = log + concurrent))
             }
             copy(log = log + entry)
         }

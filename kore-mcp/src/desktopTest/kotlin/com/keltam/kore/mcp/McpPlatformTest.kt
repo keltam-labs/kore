@@ -12,15 +12,15 @@ class McpPlatformTest {
     fun rejectsMissingMainDispatcher() {
         val missing = object : CoroutineDispatcher() {
             override fun isDispatchNeeded(context: CoroutineContext): Boolean =
-                error("Module with the Main dispatcher is missing")
+                error(message = "Module with the Main dispatcher is missing")
 
             override fun dispatch(
                 context: CoroutineContext,
                 block: Runnable,
-            ) = error("El puente no debería llegar a ejecutarse")
+            ) = error(message = "El puente no debería llegar a ejecutarse")
         }
 
-        assertFalse(checkBridgeMain(missing))
-        assertTrue(checkBridgeMain(Dispatchers.Default))
+        assertFalse(actual = checkBridgeMain(dispatcher = missing))
+        assertTrue(actual = checkBridgeMain(dispatcher = Dispatchers.Default))
     }
 }

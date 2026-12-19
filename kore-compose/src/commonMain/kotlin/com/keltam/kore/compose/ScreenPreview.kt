@@ -52,20 +52,20 @@ public fun <S : UiState> ScreenPreview(
     intents: UiIntentPreviewBuilder<S>.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    val data = remember(uiState) {
+    val data = remember(key1 = uiState) {
         @Suppress("UNCHECKED_CAST")
         ScreenPreviewData(
             uiState = uiState,
-            substates = UiSubstatePreviewBuilder().apply(substates).substates.toMap(),
+            substates = UiSubstatePreviewBuilder().apply(block = substates).substates.toMap(),
             intents = UiIntentPreviewBuilder<S>()
                 .apply(
-                    intents,
+                    block = intents,
                 ).handlers
                 .toMap() as Map<KClass<*>, PreviewIntentHandler>,
         )
     }
     CompositionLocalProvider(
-        LocalScreenPreview provides data,
+        value = LocalScreenPreview provides data,
         content = content,
     )
 }
@@ -107,7 +107,10 @@ public class UiIntentPreviewBuilder<S : UiState> internal constructor() {
 
     /** Cuando llega un intent de la clase [I] (la exacta, no un supertipo), corre [handle]. */
     public inline fun <reified I : UiIntent> on(noinline handle: suspend UiIntentScope<S>.(I) -> Unit) {
-        on(I::class, handle)
+        on(
+            kClass = I::class,
+            handle = handle,
+        )
     }
 }
 
@@ -121,7 +124,7 @@ public class UiIntentScope<S : UiState> internal constructor(
 
     /** Cambia el estado de la preview. */
     public fun setUiState(reduce: S.() -> S) {
-        stateHandler.updateUiState(reduce)
+        stateHandler.updateUiState(reducer = reduce)
     }
 
     /** Habilita este substate en el slot de su clase; con [duration], se cierra solo al pasar ese tiempo. */
@@ -129,9 +132,16 @@ public class UiIntentScope<S : UiState> internal constructor(
         @Suppress("UNCHECKED_CAST")
         val kClass = this::class as KClass<UiSubstate>
         if (duration == null) {
-            enableUiSubstate(kClass, this)
+            enableUiSubstate(
+                kClass = kClass,
+                value = this,
+            )
         } else {
-            enableUiSubstate(kClass, this, duration)
+            enableUiSubstate(
+                kClass = kClass,
+                value = this,
+                duration = duration,
+            )
         }
     }
 }
@@ -167,18 +177,24 @@ internal class PreviewHandler private constructor(
         constructor(data: ScreenPreviewData, coroutineScope: CoroutineScope) : this(
             data = data,
             coroutineScope = coroutineScope,
-            stateHandler = uiStateHandler(SavedStateHandle()) { data.uiState },
-            substates = uiSubstateHandler(coroutineScope),
+            stateHandler = uiStateHandler(savedStateHandle = SavedStateHandle()) { data.uiState },
+            substates = uiSubstateHandler(coroutineScope = coroutineScope),
             intents = uiIntentHandler(),
         )
 
         init {
             data.substates.forEach { (kClass, value) ->
                 @Suppress("UNCHECKED_CAST")
-                substates.enableUiSubstate(kClass as KClass<UiSubstate>, value)
+                substates.enableUiSubstate(
+                    kClass = kClass as KClass<UiSubstate>,
+                    value = value,
+                )
             }
-            val scope = UiIntentScope(stateHandler, substates)
+            val scope = UiIntentScope(
+                stateHandler = stateHandler,
+                substateHandler = substates,
+            )
             @OptIn(KoreInternalApi::class)
-            intents.initialize(coroutineScope) { intent -> data.intents[intent::class]?.invoke(scope, intent) }
+            intents.initialize(scope = coroutineScope) { intent -> data.intents[intent::class]?.invoke(scope, intent) }
         }
     }

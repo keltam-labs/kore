@@ -64,12 +64,12 @@ internal class DefaultIntentHandler<I : UiIntent>(
             suspend (I) -> Unit,
         ) -> Unit,
     >(
-        UNLIMITED,
+        capacity = UNLIMITED,
         onUndeliveredElement = { pendingWork?.end() },
     )
 
     /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
-    private val started = MutableStateFlow(false)
+    private val started = MutableStateFlow(value = false)
 
     override fun execUiIntent(intent: I) = enqueue { intent }
 
@@ -79,13 +79,13 @@ internal class DefaultIntentHandler<I : UiIntent>(
         pendingWork?.begin()
         // Sin tope, trySend solo falla con la cola cancelada, y entonces no llama a onUndeliveredElement: la cuenta
         // se cierra aquí.
-        if (intentChannel.trySend(work).isFailure) {
+        if (intentChannel.trySend(element = work).isFailure) {
             pendingWork?.end()
         }
     }
 
     override fun I.exec() {
-        execUiIntent(this)
+        execUiIntent(intent = this)
     }
 
     @KoreInternalApi
@@ -94,7 +94,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
         handle: suspend (intent: I) -> Unit,
     ) {
         check(
-            started.compareAndSet(
+            value = started.compareAndSet(
                 expect = false,
                 update = true,
             ),
@@ -102,10 +102,10 @@ internal class DefaultIntentHandler<I : UiIntent>(
             "Este UiIntentHandler ya atiende intents: initialize se llama una sola vez"
         }
         scope
-            .launch(dispatchers.main) {
+            .launch(context = dispatchers.main) {
                 for (intent in intentChannel) {
                     scope
-                        .launch(dispatchers.main) {
+                        .launch(context = dispatchers.main) {
                             try {
                                 intent(handle)
                             } catch (cancellation: CancellationException) {
@@ -115,9 +115,9 @@ internal class DefaultIntentHandler<I : UiIntent>(
                                 if (!isActive) {
                                     throw cancellation
                                 }
-                                UncaughtIntentErrors.report(cancellation)
+                                UncaughtIntentErrors.report(error = cancellation)
                             } catch (error: Throwable) {
-                                UncaughtIntentErrors.report(error)
+                                UncaughtIntentErrors.report(error = error)
                             }
                         }.invokeOnCompletion { pendingWork?.end() }
                 }
@@ -140,4 +140,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
 public fun <I : UiIntent> uiIntentHandler(
     pendingWork: PendingWork? = null,
     dispatchers: DispatcherProvider = KoreDispatchers.provider,
-): UiIntentHandler<I> = DefaultIntentHandler(pendingWork, dispatchers)
+): UiIntentHandler<I> = DefaultIntentHandler(
+    pendingWork = pendingWork,
+    dispatchers = dispatchers,
+)

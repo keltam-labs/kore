@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.filterNotNull
 internal class MicrophonePresence(
     private val probe: () -> Boolean,
 ) {
-    private val present = MutableStateFlow<Boolean?>(null)
+    private val present = MutableStateFlow<Boolean?>(value = null)
 
     val lastKnown: Boolean? get() = present.value
     val changes = present.filterNotNull()

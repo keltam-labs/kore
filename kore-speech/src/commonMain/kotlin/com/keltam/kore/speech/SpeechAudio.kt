@@ -14,8 +14,8 @@ public class SpeechAudio internal constructor(
     private val pcm = if (takeOwnership) samples else samples.copyOf()
 
     public constructor(samples: ShortArray, sampleRate: Int) : this(
-        samples,
-        sampleRate,
+        samples = samples,
+        sampleRate = sampleRate,
         takeOwnership = false,
     )
 
@@ -32,14 +32,14 @@ public class SpeechAudio internal constructor(
             samples: ShortArray,
             sampleRate: Int,
         ): SpeechAudio = SpeechAudio(
-            samples,
-            sampleRate,
+            samples = samples,
+            sampleRate = sampleRate,
             takeOwnership = true,
         )
     }
 
     override fun equals(other: Any?): Boolean =
-        other is SpeechAudio && sampleRate == other.sampleRate && pcm.contentEquals(other.pcm)
+        other is SpeechAudio && sampleRate == other.sampleRate && pcm.contentEquals(other = other.pcm)
 
     override fun hashCode(): Int = 31 * sampleRate + pcm.contentHashCode()
 }

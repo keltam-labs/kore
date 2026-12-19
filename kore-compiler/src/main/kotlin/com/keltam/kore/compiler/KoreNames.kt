@@ -13,15 +13,27 @@ internal object KoreNames {
 
     private const val DRIVER_PACKAGE = "$KORE_PACKAGE.driver"
     const val SERIALIZABLE = "kotlinx.serialization.Serializable"
-    val KORE_NAVIGATION = ClassName("$KORE_PACKAGE.navigation", "KoreNavigation")
-    val KORE_DRIVER = ClassName(DRIVER_PACKAGE, "KoreDriver")
-    val KORE_DRIVER_POLICY = ClassName(DRIVER_PACKAGE, "KoreDriverPolicy")
+    val KORE_NAVIGATION = ClassName(
+        packageName = "$KORE_PACKAGE.navigation",
+        "KoreNavigation",
+    )
+    val KORE_DRIVER = ClassName(
+        packageName = DRIVER_PACKAGE,
+        "KoreDriver",
+    )
+    val KORE_DRIVER_POLICY = ClassName(
+        packageName = DRIVER_PACKAGE,
+        "KoreDriverPolicy",
+    )
 
     const val KORE_THEME = "$KORE_PACKAGE.KoreTheme"
     const val OUTSIDE_THEME = "$KORE_PACKAGE.OutsideTheme"
     const val KORE = "$KORE_PACKAGE.Kore"
     const val GENERATED_PACKAGE = "$KORE_PACKAGE.generated"
-    val MODULE_HINT = ClassName(KORE_PACKAGE, "KoreModuleHint")
+    val MODULE_HINT = ClassName(
+        packageName = KORE_PACKAGE,
+        "KoreModuleHint",
+    )
 
     const val KORE_MODULE = "$KORE_PACKAGE.KoreModule"
     const val KORE_MODEL = "$KORE_PACKAGE.KoreModel"
@@ -34,8 +46,14 @@ internal object KoreNames {
     const val CONCURRENT = "$SYNC_PACKAGE.Concurrent"
     const val QUEUE_KEY = "$SYNC_PACKAGE.QueueKey"
     const val SHARED_QUEUE = "$SYNC_PACKAGE.SharedQueue"
-    val CALL_QUEUES = ClassName(SYNC_PACKAGE, "CallQueues")
-    val SYNC_MODULE = MemberName(SYNC_PACKAGE, "koreSyncModule")
+    val CALL_QUEUES = ClassName(
+        packageName = SYNC_PACKAGE,
+        "CallQueues",
+    )
+    val SYNC_MODULE = MemberName(
+        packageName = SYNC_PACKAGE,
+        simpleName = "koreSyncModule",
+    )
     const val DATA_SOURCE = "$KORE_PACKAGE.DataSource"
     const val REMOTE_DS = "$KORE_PACKAGE.RemoteDS"
     const val SINGLE = "$KORE_PACKAGE.Single"
@@ -50,24 +68,60 @@ internal object KoreNames {
     /** El método de `KoreViewModel` que conecta el `when` generado. */
     const val BIND_KORE_INTENTS = "bindKoreIntents"
 
-    val KORE_MANIFEST_CLASS = ClassName(KORE_PACKAGE, "KoreManifest")
+    val KORE_MANIFEST_CLASS = ClassName(
+        packageName = KORE_PACKAGE,
+        "KoreManifest",
+    )
 
     /** Opt-in de nivel `ERROR` para los contratos que consume el código generado. */
-    val KORE_INTERNAL_API = ClassName(KORE_PACKAGE, "KoreInternalApi")
+    val KORE_INTERNAL_API = ClassName(
+        packageName = KORE_PACKAGE,
+        "KoreInternalApi",
+    )
 
     /** Admite `@Named` de Kore, de Koin Annotations y otras anotaciones con el mismo nombre corto. */
     const val NAMED_SHORT_NAME = "Named"
 
-    val OPT_IN = ClassName("kotlin", "OptIn")
-    val KOIN_APPLICATION = ClassName("org.koin.core", "KoinApplication")
-    val KOIN_APP_DECLARATION = ClassName("org.koin.dsl", "KoinAppDeclaration")
-    val KOIN_START = MemberName("org.koin.core.context", "startKoin")
-    val KOIN_MODULE = ClassName("org.koin.core.module", "Module")
-    val KOIN_MODULE_DSL = MemberName("org.koin.dsl", "module")
-    val KOIN_VIEW_MODEL_DSL = MemberName("org.koin.core.module.dsl", "viewModel")
-    val KOIN_ON_CLOSE = MemberName("org.koin.dsl", "onClose")
-    val KOIN_BIND = MemberName("org.koin.dsl", "bind")
-    val KOIN_NAMED = MemberName("org.koin.core.qualifier", "named")
+    val OPT_IN = ClassName(
+        packageName = "kotlin",
+        "OptIn",
+    )
+    val KOIN_APPLICATION = ClassName(
+        packageName = "org.koin.core",
+        "KoinApplication",
+    )
+    val KOIN_APP_DECLARATION = ClassName(
+        packageName = "org.koin.dsl",
+        "KoinAppDeclaration",
+    )
+    val KOIN_START = MemberName(
+        packageName = "org.koin.core.context",
+        simpleName = "startKoin",
+    )
+    val KOIN_MODULE = ClassName(
+        packageName = "org.koin.core.module",
+        "Module",
+    )
+    val KOIN_MODULE_DSL = MemberName(
+        packageName = "org.koin.dsl",
+        simpleName = "module",
+    )
+    val KOIN_VIEW_MODEL_DSL = MemberName(
+        packageName = "org.koin.core.module.dsl",
+        simpleName = "viewModel",
+    )
+    val KOIN_ON_CLOSE = MemberName(
+        packageName = "org.koin.dsl",
+        simpleName = "onClose",
+    )
+    val KOIN_BIND = MemberName(
+        packageName = "org.koin.dsl",
+        simpleName = "bind",
+    )
+    val KOIN_NAMED = MemberName(
+        packageName = "org.koin.core.qualifier",
+        simpleName = "named",
+    )
     private const val NETWORKING_PACKAGE = "$KORE_PACKAGE.networking"
     const val DTO_MAPPER = "$NETWORKING_PACKAGE.DtoMapper"
     const val HTTP_HEADERS = "$NETWORKING_PACKAGE.Headers"
@@ -78,20 +132,59 @@ internal object KoreNames {
     const val HTTP_HEADER = "$NETWORKING_PACKAGE.Header"
     const val HTTP_BODY = "$NETWORKING_PACKAGE.Body"
     const val HTTP_URL = "$NETWORKING_PACKAGE.Url"
-    val NETWORK_OUTPUT = ClassName(NETWORKING_PACKAGE, "NetworkOutput")
+    val NETWORK_OUTPUT = ClassName(
+        packageName = NETWORKING_PACKAGE,
+        "NetworkOutput",
+    )
 
     // NetworkOutput se expande a Output<T, NetworkError> en KSP.
-    val OUTPUT = ClassName("$KORE_PACKAGE.output", "Output")
-    val NETWORK_ERROR = ClassName(NETWORKING_PACKAGE, "NetworkError")
-    val NETWORK_ERROR_MAPPER = ClassName(NETWORKING_PACKAGE, "NetworkErrorMapper")
-    val SAFE_API_CALL = MemberName(NETWORKING_PACKAGE, "safeApiCall")
-    val REQUIRE_SUCCESS = MemberName(NETWORKING_PACKAGE, "requireSuccess")
-    val MAP_NETWORK_DTO = MemberName(NETWORKING_PACKAGE, "mapNetworkDto")
-    val ENCODE_NETWORK_SCALAR = MemberName(NETWORKING_PACKAGE, "encodeNetworkScalar")
-    val DECODE_NETWORK_SCALAR = MemberName(NETWORKING_PACKAGE, "decodeNetworkScalar")
-    val JSON_ELEMENT = ClassName("kotlinx.serialization.json", "JsonElement")
-    val JSON_NULL = ClassName("kotlinx.serialization.json", "JsonNull")
-    val HTTP_CLIENT_MANIFEST = ClassName(NETWORKING_PACKAGE, "HttpClientManifest")
+    val OUTPUT = ClassName(
+        packageName = "$KORE_PACKAGE.output",
+        "Output",
+    )
+    val NETWORK_ERROR = ClassName(
+        packageName = NETWORKING_PACKAGE,
+        "NetworkError",
+    )
+    val NETWORK_ERROR_MAPPER = ClassName(
+        packageName = NETWORKING_PACKAGE,
+        "NetworkErrorMapper",
+    )
+    val SAFE_API_CALL = MemberName(
+        packageName = NETWORKING_PACKAGE,
+        simpleName = "safeApiCall",
+    )
+    val REQUIRE_SUCCESS = MemberName(
+        packageName = NETWORKING_PACKAGE,
+        simpleName = "requireSuccess",
+    )
+    val MAP_NETWORK_DTO = MemberName(
+        packageName = NETWORKING_PACKAGE,
+        simpleName = "mapNetworkDto",
+    )
+    val ENCODE_NETWORK_SCALAR = MemberName(
+        packageName = NETWORKING_PACKAGE,
+        simpleName = "encodeNetworkScalar",
+    )
+    val DECODE_NETWORK_SCALAR = MemberName(
+        packageName = NETWORKING_PACKAGE,
+        simpleName = "decodeNetworkScalar",
+    )
+    val JSON_ELEMENT = ClassName(
+        packageName = "kotlinx.serialization.json",
+        "JsonElement",
+    )
+    val JSON_NULL = ClassName(
+        packageName = "kotlinx.serialization.json",
+        "JsonNull",
+    )
+    val HTTP_CLIENT_MANIFEST = ClassName(
+        packageName = NETWORKING_PACKAGE,
+        "HttpClientManifest",
+    )
     const val HTTP_CLIENT_INSTANCE = "$NETWORKING_PACKAGE.HttpClientInstance"
-    val HTTP_CLIENT = ClassName("io.ktor.client", "HttpClient")
+    val HTTP_CLIENT = ClassName(
+        packageName = "io.ktor.client",
+        "HttpClient",
+    )
 }

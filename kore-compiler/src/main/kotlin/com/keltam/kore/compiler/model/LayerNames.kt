@@ -2,16 +2,22 @@ package com.keltam.kore.compiler.model
 
 /** Las convenciones de nombre de las capas, independientes de KSP. */
 internal object LayerNames {
-    fun useCaseBase(name: String): String? = baseBefore(name, "UC")
+    fun useCaseBase(name: String): String? = baseBefore(
+        name = name,
+        suffix = "UC",
+    )
 
-    fun repositoryInterface(name: String): String? = baseBefore(name, "RepositoryImpl")?.plus("Repository")
+    fun repositoryInterface(name: String): String? = baseBefore(
+        name = name,
+        suffix = "RepositoryImpl",
+    )?.plus(other = "Repository")
 
-    fun isDataSourceAnnotation(name: String): Boolean = name.endsWith("DS")
+    fun isDataSourceAnnotation(name: String): Boolean = name.endsWith(suffix = "DS")
 
     fun matchesDataSource(
         name: String,
         annotation: String,
-    ): Boolean = name.endsWith(annotation)
+    ): Boolean = name.endsWith(suffix = annotation)
 
     fun params(base: String): String = "${base}Params"
 
@@ -20,7 +26,12 @@ internal object LayerNames {
     private fun baseBefore(
         name: String,
         suffix: String,
-    ): String? = name.takeIf { it.endsWith(suffix) && it.length > suffix.length }?.removeSuffix(suffix)
+    ): String? = name
+        .takeIf {
+            it.endsWith(
+                suffix = suffix,
+            ) && it.length > suffix.length
+        }?.removeSuffix(suffix = suffix)
 }
 
 /** Un tipo y sus argumentos. [className] falta si el tipo no representa una clase. */
@@ -40,7 +51,17 @@ internal data class UseCaseType(
         packageName: String,
         useCase: String,
     ): Set<String> = (
-        listOfNotNull(ownClass(packageName, useCase)) +
-            arguments.flatMap { it.ownClasses(packageName, useCase) }
+        listOfNotNull(
+            element = ownClass(
+                packageName = packageName,
+                useCase = useCase,
+            ),
+        ) +
+            arguments.flatMap {
+                it.ownClasses(
+                    packageName = packageName,
+                    useCase = useCase,
+                )
+            }
     ).toSet()
 }

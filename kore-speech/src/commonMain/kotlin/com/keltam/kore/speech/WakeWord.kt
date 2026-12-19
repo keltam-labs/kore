@@ -10,10 +10,12 @@ public data class WakeWord(
     val name: String,
     val greetings: Set<String> = emptySet(),
     val nameVariants: Set<String> = emptySet(),
-    val wholePhrases: Set<String> = setOf(name),
+    val wholePhrases: Set<String> = setOf(element = name),
 ) {
     init {
-        require(greeting.any(Char::isLetterOrDigit) && name.any(Char::isLetterOrDigit)) {
+        require(
+            value = greeting.any(predicate = Char::isLetterOrDigit) && name.any(predicate = Char::isLetterOrDigit),
+        ) {
             "La frase de activación requiere un saludo y un nombre"
         }
     }

@@ -17,15 +17,34 @@ class NotesRemoteDSTest {
     @Test
     fun givenJsonResponse_whenReadingNotes_thenMapsDtosToDomain() = runTest {
         val client = fakeHttpClient { request ->
-            assertEquals("/notes", request.url.encodedPath)
+            assertEquals(
+                expected = "/notes",
+                actual = request.url.encodedPath,
+            )
             respond(
                 content = """[{"id":1,"text":"Comprar pan"}]""",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }
         try {
-            val remote: NotesRemoteDS = NotesRemoteDSImpl(client, null)
-            assertEquals(Output.Success(listOf(Note(1, "Comprar pan"))), remote.notes())
+            val remote: NotesRemoteDS = NotesRemoteDSImpl(
+                client = client,
+                errorMapper = null,
+            )
+            assertEquals(
+                expected = Output.Success(
+                    data = listOf(
+                        element = Note(
+                            id = 1,
+                            text = "Comprar pan",
+                        ),
+                    ),
+                ),
+                actual = remote.notes(),
+            )
         } finally {
             client.close()
         }

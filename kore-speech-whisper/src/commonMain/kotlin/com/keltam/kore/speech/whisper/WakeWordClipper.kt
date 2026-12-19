@@ -24,14 +24,21 @@ internal class WakeWordClipper(
         samples: FloatArray,
         hasVoice: Boolean,
     ): FloatArray? {
-        silentBlocks = if (hasVoice) 0 else minOf(silentBlocks + 1, pauseBlocks)
+        silentBlocks = if (hasVoice) {
+            0
+        } else {
+            minOf(
+                a = silentBlocks + 1,
+                b = pauseBlocks,
+            )
+        }
         if (isDiscarding) {
             if (silentBlocks == pauseBlocks) {
                 isDiscarding = false
             }
             return null
         }
-        blocks.addLast(samples)
+        blocks.addLast(element = samples)
         if (hasVoice) {
             recording = true
         } else if (!recording) {
@@ -48,11 +55,11 @@ internal class WakeWordClipper(
         if (!recording) {
             return null
         }
-        val clip = FloatArray(blocks.sumOf { it.size })
+        val clip = FloatArray(size = blocks.sumOf { it.size })
         var offset = 0
         for (block in blocks) {
             block.copyInto(
-                clip,
+                destination = clip,
                 destinationOffset = offset,
             )
             offset += block.size

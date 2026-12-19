@@ -22,8 +22,8 @@ public fun fakeHttpClient(
     expectSuccess: Boolean = true,
     json: Json = Json,
     handler: MockRequestHandler,
-): HttpClient = HttpClient(MockEngine) {
-    engine { addHandler(handler) }
+): HttpClient = HttpClient(engineFactory = MockEngine) {
+    engine { addHandler(handler = handler) }
     this.expectSuccess = expectSuccess
-    install(ContentNegotiation) { json(json) }
+    install(plugin = ContentNegotiation) { json(json = json) }
 }

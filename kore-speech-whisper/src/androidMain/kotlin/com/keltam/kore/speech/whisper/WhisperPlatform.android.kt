@@ -17,10 +17,14 @@ public object KoreSpeechWhisper {
     ): WhisperSpeechRecognizer {
         val app = context.applicationContext
         return WhisperSpeechRecognizer(
-            engine = WhisperRuntime.engine(config, smallModel, app.cacheDir.resolve("kore-speech/whisper").path),
-            microphone = AndroidPcmMicrophone(app),
+            engine = WhisperRuntime.engine(
+                config = config,
+                defaultModel = smallModel,
+                defaultDirectory = app.cacheDir.resolve(relative = "kore-speech/whisper").path,
+            ),
+            microphone = AndroidPcmMicrophone(context = app),
             prompt = config.prompt,
-            permissionGranted = { hasMicrophonePermission(app) },
+            permissionGranted = { hasMicrophonePermission(context = app) },
         )
     }
 
@@ -28,13 +32,18 @@ public object KoreSpeechWhisper {
     public fun wakeWordRecognizer(
         context: Context,
         config: WhisperConfig = WhisperConfig(),
-    ): WakeWordRecognizer = recognizer(context, config).wakeWordRecognizer()
+    ): WakeWordRecognizer = recognizer(
+        context = context,
+        config = config,
+    ).wakeWordRecognizer()
 }
 
-internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
-    HttpClient(OkHttp, configure)
+internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(
+    engineFactory = OkHttp,
+    block = configure,
+)
 
-internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(Build.SUPPORTED_ABIS)
+internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(abis = Build.SUPPORTED_ABIS)
 
 // Los directorios jni/ del AAR de Llamatik 2.1.0 que contienen libwhisper.so.
 internal fun isWhisperSupported(abis: Array<out String>): Boolean = abis.any { it in whisperAbis }

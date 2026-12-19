@@ -13,43 +13,43 @@ class WhisperPlatformDesktopTest {
     fun givenCadaSistemaYProcesador_whenSePreguntaSiHayWhisper_thenSoloDondeLlamatikTraeSuBinario() {
         // Act / Assert
         assertTrue(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Mac OS X",
                 osArch = "aarch64",
             ),
         )
         assertTrue(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Windows 11",
                 osArch = "amd64",
             ),
         )
         assertTrue(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Linux",
                 osArch = "amd64",
             ),
         )
         assertFalse(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Mac OS X",
                 osArch = "x86_64",
             ),
         )
         assertFalse(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Windows 11",
                 osArch = "aarch64",
             ),
         )
         assertFalse(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "Linux",
                 osArch = "aarch64",
             ),
         )
         assertFalse(
-            isWhisperSupported(
+            actual = isWhisperSupported(
                 osName = "FreeBSD",
                 osArch = "amd64",
             ),
@@ -59,24 +59,30 @@ class WhisperPlatformDesktopTest {
     @Test
     fun givenQueLaLibreriaNativaNoCarga_whenSePregunta_thenEsUnFalloDeCarga() {
         // Act / Assert
-        assertTrue(isNativeLoadFailure(UnsatisfiedLinkError("libllama_jni")))
-        assertTrue(isNativeLoadFailure(ExceptionInInitializerError()))
-        assertFalse(isNativeLoadFailure(IllegalStateException()))
+        assertTrue(actual = isNativeLoadFailure(error = UnsatisfiedLinkError("libllama_jni")))
+        assertTrue(actual = isNativeLoadFailure(error = ExceptionInInitializerError()))
+        assertFalse(actual = isNativeLoadFailure(error = IllegalStateException()))
     }
 
     @Test
     fun givenLosMezcladoresQueGraban_whenSoloEstaElDePorDefecto_thenNoHayMicrofono() {
         // Act / Assert
-        assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = emptyList()))
-        assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Primary Sound Capture Driver")))
-        assertFalse(DesktopMicrophone.hasCaptureDevice(captureMixers = listOf("Default Audio Device")))
+        assertFalse(actual = DesktopMicrophone.hasCaptureDevice(captureMixers = emptyList()))
+        assertFalse(
+            actual = DesktopMicrophone.hasCaptureDevice(
+                captureMixers = listOf(element = "Primary Sound Capture Driver"),
+            ),
+        )
+        assertFalse(
+            actual = DesktopMicrophone.hasCaptureDevice(captureMixers = listOf(element = "Default Audio Device")),
+        )
         assertTrue(
-            DesktopMicrophone.hasCaptureDevice(
+            actual = DesktopMicrophone.hasCaptureDevice(
                 captureMixers = listOf("Default Audio Device", "Micrófono de MacBook Pro"),
             ),
         )
         assertTrue(
-            DesktopMicrophone.hasCaptureDevice(
+            actual = DesktopMicrophone.hasCaptureDevice(
                 captureMixers = listOf("Primary Sound Capture Driver", "Micrófono (Realtek Audio)"),
             ),
         )
@@ -85,9 +91,11 @@ class WhisperPlatformDesktopTest {
     @Test
     fun givenLoQueFallaAlAbrirLaEntrada_whenSeTraduce_thenDiceQuePasoConElMicrofono() {
         // Act / Assert
-        assertIs<MicrophoneBusyException>(DesktopMicrophone.failure(LineUnavailableException()))
-        assertIs<MicrophoneDeniedException>(DesktopMicrophone.failure(SecurityException()))
-        assertIs<NoMicrophoneException>(DesktopMicrophone.failure(IllegalArgumentException("Line not supported")))
+        assertIs<MicrophoneBusyException>(value = DesktopMicrophone.failure(error = LineUnavailableException()))
+        assertIs<MicrophoneDeniedException>(value = DesktopMicrophone.failure(error = SecurityException()))
+        assertIs<NoMicrophoneException>(
+            value = DesktopMicrophone.failure(error = IllegalArgumentException("Line not supported")),
+        )
     }
 
     @Test
@@ -96,8 +104,11 @@ class WhisperPlatformDesktopTest {
         val error = assertFailsWith<MicrophoneDeniedException> {
             DesktopMicrophone.checkCapture { throw denied }
         }
-        assertSame(denied, error.cause)
-        assertFalse(DesktopMicrophone.checkCapture { throw IllegalArgumentException() })
+        assertSame(
+            expected = denied,
+            actual = error.cause,
+        )
+        assertFalse(actual = DesktopMicrophone.checkCapture { throw IllegalArgumentException() })
     }
 
     @Test
@@ -106,6 +117,9 @@ class WhisperPlatformDesktopTest {
         val error = IllegalStateException("inesperado")
 
         // Act / Assert
-        assertSame(error, DesktopMicrophone.failure(error))
+        assertSame(
+            expected = error,
+            actual = DesktopMicrophone.failure(error = error),
+        )
     }
 }

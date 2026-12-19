@@ -18,18 +18,18 @@ internal fun KoreDestinationRegistry.routeToGuard(
 ): Any? = when (command) {
     is NavCommand.Navigate -> command.route
     is NavCommand.ReplaceAll -> command.route
-    is NavCommand.Back -> target.previousBackStackEntry?.let(this::guardedRoute)
+    is NavCommand.Back -> target.previousBackStackEntry?.let(block = this::guardedRoute)
     is NavCommand.BackTo -> {
         val stack = target.currentBackStack.value.filter { it.destination !is NavGraph }
-        val index = stack.indexOfLast { destination(it.destination)?.route == command.route }
-        stack.getOrNull(if (command.inclusive) index - 1 else index)?.let(this::guardedRoute)
+        val index = stack.indexOfLast { destination(route = it.destination)?.route == command.route }
+        stack.getOrNull(index = if (command.inclusive) index - 1 else index)?.let(block = this::guardedRoute)
     }
 }
 
 internal fun KoreDestinationRegistry.guardedRoute(entry: NavBackStackEntry): Any? {
-    val destination = destination(entry.destination) ?: return null
+    val destination = destination(route = entry.destination) ?: return null
     if (destination.guards.isEmpty()) {
         return null
     }
-    return checkNotNull(destination.readRoute) { "Falta el lector de la ruta ${destination.name}" }(entry)
+    return checkNotNull(value = destination.readRoute) { "Falta el lector de la ruta ${destination.name}" }(entry)
 }

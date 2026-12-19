@@ -20,132 +20,230 @@ class IntentConstraintsProcessorTest {
             compile(
                 constrainedSource(),
                 constraintDispatchCheck(),
-                options = mapOf("kore.moduleId" to "limits"),
+                options = mapOf(pair = "kore.moduleId" to "limits"),
             ) {
-                compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
+                compilerPluginRegistrars = listOf(element = SerializationComponentRegistrar())
             }
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val vm = modules(feature.run("limits.Check")).single().objects("viewModels").single()
         assertEquals(
-            "Acciones recibidas",
-            vm
-                .getValue("uiState")
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        val vm = modules(json = feature.run(className = "limits.Check")).single().objects(key = "viewModels").single()
+        assertEquals(
+            expected = "Acciones recibidas",
+            actual = vm
+                .getValue(key = "uiState")
                 .jsonObject
-                .objects("fields")
+                .objects(key = "fields")
                 .single()
-                .string("description"),
+                .string(key = "description"),
         )
-        val intent = vm.objects("intents").single()
-        assertEquals("Guarda el formulario", intent.string("description"))
-        val schema = intent.getValue("inputSchema").jsonObject
-        assertEquals("https://json-schema.org/draft/2020-12/schema", schema.string("\$schema"))
-        assertEquals(JsonPrimitive(false), schema.getValue("additionalProperties"))
+        val intent = vm.objects(key = "intents").single()
         assertEquals(
-            listOf("id", "rating", "title", "labels", "parts", "lookup", "mode", "enabled", "odd"),
-            schema.getValue("required").jsonArray.map { it.jsonPrimitive.content },
+            expected = "Guarda el formulario",
+            actual = intent.string(key = "description"),
         )
-        val properties = schema.getValue("properties").jsonObject
-        assertFalse("ignored" in properties)
-        assertFalse("legacyTitle" in properties)
+        val schema = intent.getValue(key = "inputSchema").jsonObject
+        assertEquals(
+            expected = "https://json-schema.org/draft/2020-12/schema",
+            actual = schema.string(key = "\$schema"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = false),
+            actual = schema.getValue(key = "additionalProperties"),
+        )
+        assertEquals(
+            expected = listOf("id", "rating", "title", "labels", "parts", "lookup", "mode", "enabled", "odd"),
+            actual = schema.getValue(key = "required").jsonArray.map { it.jsonPrimitive.content },
+        )
+        val properties = schema.getValue(key = "properties").jsonObject
+        assertFalse(actual = "ignored" in properties)
+        assertFalse(actual = "legacyTitle" in properties)
 
-        fun property(name: String) = properties.getValue(name).jsonObject
-        assertEquals(JsonPrimitive(9_007_199_254_740_993L), property("id").getValue("minimum"))
-        assertEquals(JsonPrimitive(9_007_199_254_740_994L), property("id").getValue("maximum"))
-        assertEquals(JsonPrimitive(-1.5), property("rating").getValue("minimum"))
-        assertEquals(JsonPrimitive(2.5), property("rating").getValue("maximum"))
-        assertEquals("Título visible", property("title").string("description"))
-        assertEquals(JsonPrimitive(1), property("title").getValue("minLength"))
-        assertEquals(JsonPrimitive(3), property("title").getValue("maxLength"))
-        assertEquals("X", property("title").objects("allOf").first().string("pattern"))
-        assertEquals(JsonPrimitive(1), property("labels").getValue("minItems"))
-        assertEquals(JsonPrimitive(2), property("labels").getValue("maxItems"))
-        assertEquals("string", property("labels").getValue("items").jsonObject.string("type"))
+        fun property(name: String) = properties.getValue(key = name).jsonObject
         assertEquals(
-            listOf("number", "null"),
-            property("ratio").getValue("type").jsonArray.map { it.jsonPrimitive.content },
+            expected = JsonPrimitive(value = 9_007_199_254_740_993L),
+            actual = property(name = "id").getValue(key = "minimum"),
         )
         assertEquals(
-            listOf("quick", "SLOW"),
-            property("mode").getValue("enum").jsonArray.map { it.jsonPrimitive.content },
+            expected = JsonPrimitive(value = 9_007_199_254_740_994L),
+            actual = property(name = "id").getValue(key = "maximum"),
         )
-        assertEquals("boolean", property("enabled").string("type"))
-        assertContains(property("odd").string("description"), "limits.Odd")
-        assertFalse("type" in property("odd"))
-        val itemTypes = property("parts").getValue("items").jsonObject.objects("anyOf")
-        assertEquals("#/\$defs/limits.Part", itemTypes.first().string("\$ref"))
-        assertEquals("null", itemTypes.last().string("type"))
         assertEquals(
-            "#/\$defs/limits.Part",
-            property("lookup").getValue("additionalProperties").jsonObject.string("\$ref"),
+            expected = JsonPrimitive(value = -1.5),
+            actual = property(name = "rating").getValue(key = "minimum"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 2.5),
+            actual = property(name = "rating").getValue(key = "maximum"),
+        )
+        assertEquals(
+            expected = "Título visible",
+            actual = property(name = "title").string(key = "description"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 1),
+            actual = property(name = "title").getValue(key = "minLength"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 3),
+            actual = property(name = "title").getValue(key = "maxLength"),
+        )
+        assertEquals(
+            expected = "X",
+            actual = property(name = "title").objects(key = "allOf").first().string(key = "pattern"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 1),
+            actual = property(name = "labels").getValue(key = "minItems"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 2),
+            actual = property(name = "labels").getValue(key = "maxItems"),
+        )
+        assertEquals(
+            expected = "string",
+            actual = property(name = "labels").getValue(key = "items").jsonObject.string(key = "type"),
+        )
+        assertEquals(
+            expected = listOf("number", "null"),
+            actual = property(name = "ratio").getValue(key = "type").jsonArray.map { it.jsonPrimitive.content },
+        )
+        assertEquals(
+            expected = listOf("quick", "SLOW"),
+            actual = property(name = "mode").getValue(key = "enum").jsonArray.map { it.jsonPrimitive.content },
+        )
+        assertEquals(
+            expected = "boolean",
+            actual = property(name = "enabled").string(key = "type"),
+        )
+        assertContains(
+            charSequence = property(name = "odd").string(key = "description"),
+            other = "limits.Odd",
+        )
+        assertFalse(actual = "type" in property(name = "odd"))
+        val itemTypes = property(name = "parts").getValue(key = "items").jsonObject.objects(key = "anyOf")
+        assertEquals(
+            expected = "#/\$defs/limits.Part",
+            actual = itemTypes.first().string(key = "\$ref"),
+        )
+        assertEquals(
+            expected = "null",
+            actual = itemTypes.last().string(key = "type"),
+        )
+        assertEquals(
+            expected = "#/\$defs/limits.Part",
+            actual = property(name = "lookup").getValue(key = "additionalProperties").jsonObject.string(key = "\$ref"),
         )
         val part = schema
-            .getValue("\$defs")
+            .getValue(key = "\$defs")
             .jsonObject
-            .getValue("limits.Part")
+            .getValue(key = "limits.Part")
             .jsonObject
-        assertEquals("Parte del formulario", part.string("description"))
         assertEquals(
-            JsonPrimitive(3),
-            part
-                .getValue("properties")
-                .jsonObject
-                .getValue("part~/name")
-                .jsonObject
-                .getValue("minLength"),
+            expected = "Parte del formulario",
+            actual = part.string(key = "description"),
         )
-        val variants = property("details").objects("oneOf")
-        assertEquals(3, variants.size)
+        assertEquals(
+            expected = JsonPrimitive(value = 3),
+            actual = part
+                .getValue(key = "properties")
+                .jsonObject
+                .getValue(key = "part~/name")
+                .jsonObject
+                .getValue(key = "minLength"),
+        )
+        val variants = property(name = "details").objects(key = "oneOf")
+        assertEquals(
+            expected = 3,
+            actual = variants.size,
+        )
         val textVariant = variants.single {
             it["prefixItems"]
                 ?.jsonArray
                 ?.first()
                 ?.jsonObject
-                ?.get("const") == JsonPrimitive("text")
+                ?.get(key = "const") == JsonPrimitive(value = "text")
         }
-        assertEquals("array", textVariant.string("type"))
-        assertEquals(JsonPrimitive(2), textVariant.getValue("minItems"))
-        assertEquals(JsonPrimitive(2), textVariant.getValue("maxItems"))
-        assertEquals("#/\$defs/limits.Details.Text", textVariant.objects("prefixItems")[1].string("\$ref"))
+        assertEquals(
+            expected = "array",
+            actual = textVariant.string(key = "type"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 2),
+            actual = textVariant.getValue(key = "minItems"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = 2),
+            actual = textVariant.getValue(key = "maxItems"),
+        )
+        assertEquals(
+            expected = "#/\$defs/limits.Details.Text",
+            actual = textVariant.objects(key = "prefixItems")[1].string(key = "\$ref"),
+        )
         val emptyVariant = variants.single {
             it["prefixItems"]
                 ?.jsonArray
                 ?.first()
                 ?.jsonObject
-                ?.get("const") ==
-                JsonPrimitive("limits.Details.Options.Empty")
+                ?.get(key = "const") ==
+                JsonPrimitive(value = "limits.Details.Options.Empty")
         }
-        assertEquals("#/\$defs/limits.Details.Options.Empty", emptyVariant.objects("prefixItems")[1].string("\$ref"))
-        assertEquals("null", variants.last().string("type"))
-        val textFields = schema
-            .getValue("\$defs")
-            .jsonObject
-            .getValue("limits.Details.Text")
-            .jsonObject
-            .getValue("properties")
-            .jsonObject
-        val whitespace = Regex(textFields.getValue("space").jsonObject.string("pattern"))
-        val notBlank = Regex(property("title").objects("allOf").last().string("pattern"))
-        for (char in Char.MIN_VALUE..Char.MAX_VALUE) {
-            assertEquals(char.isWhitespace(), whitespace.containsMatchIn(char.toString()))
-            assertEquals(!char.isWhitespace(), notBlank.containsMatchIn(char.toString()))
-        }
-        assertFalse("oneOf" in property("extension"))
-        assertContains(
-            feature.messages,
-            "[Kore] El polimorfismo abierto de limits.Extension no valida las restricciones",
+        assertEquals(
+            expected = "#/\$defs/limits.Details.Options.Empty",
+            actual = emptyVariant.objects(key = "prefixItems")[1].string(key = "\$ref"),
         )
-        val generated = feature.generatedFilesByName().getValue("FormViewModelDispatch.kt")
-        assertEquals(1, Regex("""= Regex\("X"\)""").findAll(generated).count())
-        assertEquals("ok", feature.run("limits.DispatchCheck"))
+        assertEquals(
+            expected = "null",
+            actual = variants.last().string(key = "type"),
+        )
+        val textFields = schema
+            .getValue(key = "\$defs")
+            .jsonObject
+            .getValue(key = "limits.Details.Text")
+            .jsonObject
+            .getValue(key = "properties")
+            .jsonObject
+        val whitespace = Regex(pattern = textFields.getValue(key = "space").jsonObject.string(key = "pattern"))
+        val notBlank = Regex(pattern = property(name = "title").objects(key = "allOf").last().string(key = "pattern"))
+        for (char in Char.MIN_VALUE..Char.MAX_VALUE) {
+            assertEquals(
+                expected = char.isWhitespace(),
+                actual = whitespace.containsMatchIn(input = char.toString()),
+            )
+            assertEquals(
+                expected = !char.isWhitespace(),
+                actual = notBlank.containsMatchIn(input = char.toString()),
+            )
+        }
+        assertFalse(actual = "oneOf" in property(name = "extension"))
+        assertContains(
+            charSequence = feature.messages,
+            other = "[Kore] El polimorfismo abierto de limits.Extension no valida las restricciones",
+        )
+        val generated = feature.generatedFilesByName().getValue(key = "FormViewModelDispatch.kt")
+        assertEquals(
+            expected = 1,
+            actual = Regex(pattern = """= Regex\("X"\)""").findAll(input = generated).count(),
+        )
+        assertEquals(
+            expected = "ok",
+            actual = feature.run(className = "limits.DispatchCheck"),
+        )
     }
 
     @Test
     fun givenInvalidConstraints_whenCompiled_thenKspReportsEachInvalidAnnotation() {
         val feature = compile(
             constrainedSource(invalid = true),
-            options = mapOf("kore.moduleId" to "limits"),
+            options = mapOf(pair = "kore.moduleId" to "limits"),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
         listOf(
             "[Kore] id: @Length requiere un String",
             "[Kore] id: @Min debe ser menor o igual que @Max",
@@ -153,7 +251,12 @@ class IntentConstraintsProcessorTest {
             "[Kore] title: @Pattern contiene una regex inválida",
             "[Kore] labels: @Size requiere límites no negativos",
             "[Kore] name: @Pattern contiene una regex inválida",
-        ).forEach { assertContains(feature.messages, it) }
+        ).forEach {
+            assertContains(
+                charSequence = feature.messages,
+                other = it,
+            )
+        }
     }
 
     @Test
@@ -161,7 +264,7 @@ class IntentConstraintsProcessorTest {
         val result =
             compile(
                 patternSource(
-                    """
+                    fields = """
             @Length(max = 100) @Pattern("(a+)+") val nested: String,
             @Length(max = 100) @Pattern("(\\w*)*") val escapedClass: String,
             @Length(max = 100) @Pattern("(a|aa)+") val overlapping: String,
@@ -171,12 +274,16 @@ class IntentConstraintsProcessorTest {
                     """.trimIndent(),
                 ),
             )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         listOf("nested", "escapedClass", "overlapping", "nestedBounded", "nestedAlternatives", "ambiguousClass")
             .forEach {
                 assertContains(
-                    result.messages,
-                    "[Kore] $it: @Pattern contiene una regex con riesgo de backtracking catastrófico",
+                    charSequence = result.messages,
+                    other = "[Kore] $it: @Pattern contiene una regex con riesgo de backtracking catastrófico",
                 )
             }
     }
@@ -186,7 +293,7 @@ class IntentConstraintsProcessorTest {
         val result =
             compile(
                 patternSource(
-                    """
+                    fields = """
             @Length(max = 100) @Pattern("^\\d+(\\.\\d{1,2})?$") val decimal: String,
             @Length(max = 100) @Pattern("(\\d{3}-)?\\d{4}") val phone: String,
             @Length(max = 100) @Pattern("(a+){0,1}") val optional: String,
@@ -200,7 +307,11 @@ class IntentConstraintsProcessorTest {
                     """.trimIndent(),
                 ),
             )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
     }
 
     @Test
@@ -208,22 +319,36 @@ class IntentConstraintsProcessorTest {
         val result =
             compile(
                 patternSource(
-                    """
+                    fields = """
             @Pattern("a+") val missing: String,
             @Length(min = 1) @Pattern("a+") val unbounded: String,
                     """.trimIndent(),
                 ),
             )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         listOf("missing", "unbounded").forEach {
-            assertContains(result.messages, "[Kore] $it: @Pattern requiere @Length(max = …)")
+            assertContains(
+                charSequence = result.messages,
+                other = "[Kore] $it: @Pattern requiere @Length(max = …)",
+            )
         }
     }
 
     @Test
     fun givenUnresolvedConstrainedType_whenCompiled_thenKspReportsTheField() {
-        val result = compile(patternSource("@Length(max = 3) val unresolved: Missing"))
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] unresolved: no se puede resolver el tipo del campo con restricciones")
+        val result = compile(patternSource(fields = "@Length(max = 3) val unresolved: Missing"))
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] unresolved: no se puede resolver el tipo del campo con restricciones",
+        )
     }
 }

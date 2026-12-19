@@ -84,11 +84,19 @@ public class NavOptionsBuilder internal constructor() {
         route: KClass<*>,
         inclusive: Boolean = false,
     ): Unit {
-        options = options.copy(popUpTo = NavOptions.PopUpTo(route, inclusive))
+        options = options.copy(
+            popUpTo = NavOptions.PopUpTo(
+                route = route,
+                inclusive = inclusive,
+            ),
+        )
     }
 
     /** Retira la pila hasta [R], incluyéndola si [inclusive] es verdadero. */
-    public inline fun <reified R : Any> popUpTo(inclusive: Boolean = false): Unit = popUpTo(R::class, inclusive)
+    public inline fun <reified R : Any> popUpTo(inclusive: Boolean = false): Unit = popUpTo(
+        route = R::class,
+        inclusive = inclusive,
+    )
 
     internal fun build(): NavOptions = options
 }

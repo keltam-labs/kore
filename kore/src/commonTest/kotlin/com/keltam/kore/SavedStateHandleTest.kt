@@ -15,55 +15,77 @@ import kotlin.test.assertTrue
 class SavedStateHandleTest {
     @Test
     fun givenNavigationArgument_whenViewModelCreated_thenDefaultUiStateReadsIt() = runKoreTest {
-        val viewModel = DetailViewModel(SavedStateHandle(mapOf(ID_ARGUMENT to "42")))
+        val viewModel = DetailViewModel(
+            savedStateHandle = SavedStateHandle(
+                initialState = mapOf(
+                    pair =
+                        ID_ARGUMENT to "42",
+                ),
+            ),
+        )
 
-        assertEquals(DetailState(id = "42"), viewModel.uiState)
-        assertFalse(viewModel.isInitialized)
+        assertEquals(
+            expected = DetailState(id = "42"),
+            actual = viewModel.uiState,
+        )
+        assertFalse(actual = viewModel.isInitialized)
     }
 
     @Test
     fun givenChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() = runKoreTest {
-        val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
-        val previous = DetailViewModel(handle)
+        val handle = SavedStateHandle(initialState = mapOf(pair = ID_ARGUMENT to "42"))
+        val previous = DetailViewModel(savedStateHandle = handle)
         previous.markInitialized()
         previous.setUiState(
-            DetailState(
+            uiState = DetailState(
                 id = "42",
                 title = "Cargado",
             ),
         )
-        assertTrue(previous.isInitialized)
+        assertTrue(actual = previous.isInitialized)
 
-        val recreated = DetailViewModel(handle)
+        val recreated = DetailViewModel(savedStateHandle = handle)
 
-        assertEquals(DetailState(id = "42"), recreated.uiState)
-        assertFalse(recreated.isInitialized)
+        assertEquals(
+            expected = DetailState(id = "42"),
+            actual = recreated.uiState,
+        )
+        assertFalse(actual = recreated.isInitialized)
     }
 
     @Test
     fun givenMarkInitializedAndStateChange_whenDone_thenNothingIsWrittenToHandle() = runKoreTest {
-        val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
-        val viewModel = DetailViewModel(handle)
+        val handle = SavedStateHandle(initialState = mapOf(pair = ID_ARGUMENT to "42"))
+        val viewModel = DetailViewModel(savedStateHandle = handle)
 
         viewModel.markInitialized()
         viewModel.setUiState(
-            DetailState(
+            uiState = DetailState(
                 id = "42",
                 title = "Cargado",
             ),
         )
 
-        assertEquals(setOf(ID_ARGUMENT), handle.keys())
+        assertEquals(
+            expected = setOf(element = ID_ARGUMENT),
+            actual = handle.keys(),
+        )
     }
 
     @OptIn(KoreInternalApi::class)
     @Test
     fun givenSubclassWithPrivateSavedStateHandle_whenCreated_thenKoreUsesTheSameHandle() = runKoreTest {
         val handle = SavedStateHandle()
-        val viewModel = DetailViewModel(handle)
+        val viewModel = DetailViewModel(savedStateHandle = handle)
 
-        assertSame(handle, viewModel.koreSavedStateHandle)
-        assertSame(handle, viewModel.handleForTest())
+        assertSame(
+            expected = handle,
+            actual = viewModel.koreSavedStateHandle,
+        )
+        assertSame(
+            expected = handle,
+            actual = viewModel.handleForTest(),
+        )
     }
 
     private data class DetailState(
@@ -79,7 +101,7 @@ class SavedStateHandleTest {
         private val savedStateHandle: SavedStateHandle,
     ) : KoreViewModel<DetailState, DetailIntent, DetailEffect>(
         savedStateHandle = savedStateHandle,
-        defaultUiState = { DetailState(id = get<String>(ID_ARGUMENT)) },
+        defaultUiState = { DetailState(id = get<String>(key = ID_ARGUMENT)) },
     ) {
         init {
             bindKoreIntents { }

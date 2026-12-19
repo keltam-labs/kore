@@ -12,12 +12,18 @@ internal class WhisperRecognitionPolicy(
     microphone: PcmMicrophone,
     private val permissionGranted: suspend () -> Boolean,
 ) {
-    private val presence = MicrophonePresence(microphone::isAvailable)
+    private val presence = MicrophonePresence(probe = microphone::isAvailable)
 
-    val availability: SpeechAvailability get() = availabilityFor(presence.lastKnown)
+    val availability: SpeechAvailability get() = availabilityFor(present = presence.lastKnown)
 
     val availabilityChanges: Flow<SpeechAvailability>
-        get() = if (engine.isSupported) presence.changes.map(::availabilityFor) else flowOf(availability)
+        get() = if (engine.isSupported) {
+            presence.changes.map(
+                transform = ::availabilityFor,
+            )
+        } else {
+            flowOf(value = availability)
+        }
 
     fun checkAvailability(): SpeechAvailability {
         if (engine.isSupported) {
@@ -37,8 +43,8 @@ internal class WhisperRecognitionPolicy(
     }
 
     private fun availabilityFor(present: Boolean?): SpeechAvailability = when {
-        !engine.isSupported -> SpeechAvailability.Unavailable(SpeechUnavailableReason.PlatformNotSupported)
-        present == false -> SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+        !engine.isSupported -> SpeechAvailability.Unavailable(reason = SpeechUnavailableReason.PlatformNotSupported)
+        present == false -> SpeechAvailability.Unavailable(reason = SpeechUnavailableReason.NoMicrophone)
         else -> SpeechAvailability.Available
     }
 }

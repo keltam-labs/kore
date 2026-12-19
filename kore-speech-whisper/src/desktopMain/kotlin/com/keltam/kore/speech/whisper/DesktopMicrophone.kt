@@ -35,7 +35,7 @@ internal object DesktopMicrophone : PcmMicrophone {
     internal fun checkCapture(probe: () -> Boolean): Boolean = try {
         probe()
     } catch (denied: SecurityException) {
-        throw MicrophoneDeniedException(denied)
+        throw MicrophoneDeniedException(cause = denied)
     } catch (_: Exception) {
         false
     }
@@ -64,44 +64,44 @@ internal object DesktopMicrophone : PcmMicrophone {
         "Default Audio Device",
     )
 
-    override suspend fun open(): PcmAudioStream = withContext(Dispatchers.IO) {
+    override suspend fun open(): PcmAudioStream = withContext(context = Dispatchers.IO) {
         try {
             val line = AudioSystem.getLine(lineInfo) as TargetDataLine
             try {
                 line.open(format, PcmMicrophone.CHUNK_BYTES * 4)
                 line.start()
-                Stream(line)
+                Stream(line = line)
             } catch (error: Exception) {
                 line.close()
                 throw error
             }
         } catch (e: Exception) {
-            throw failure(e)
+            throw failure(error = e)
         }
     }
 
     /** Lo que significa [error] al abrir la entrada. */
     fun failure(error: Exception): Exception = when (error) {
         // El sistema le nego el microfono a la app.
-        is SecurityException -> MicrophoneDeniedException(error)
+        is SecurityException -> MicrophoneDeniedException(cause = error)
         // Otra app tiene la entrada de audio: es pasajero.
-        is LineUnavailableException -> MicrophoneBusyException(error)
+        is LineUnavailableException -> MicrophoneBusyException(cause = error)
         // No hay una entrada de audio con el formato que se graba (16 kHz, mono, 16 bits).
-        is IllegalArgumentException -> NoMicrophoneException(error)
+        is IllegalArgumentException -> NoMicrophoneException(cause = error)
         else -> error
     }
 
     private class Stream(
         private val line: TargetDataLine,
     ) : PcmAudioStream {
-        override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
+        override suspend fun read(buffer: ByteArray): Int = withContext(context = Dispatchers.IO) {
             // Leer solo el bloque disponible permite cancelar aunque el dispositivo deje de entregar audio.
-            while (line.isOpen && line.available() < buffer.size) delay(10)
+            while (line.isOpen && line.available() < buffer.size) delay(timeMillis = 10)
             if (line.isOpen) line.read(buffer, 0, buffer.size) else -1
         }
 
         override suspend fun close() {
-            withContext(Dispatchers.IO) {
+            withContext(context = Dispatchers.IO) {
                 try {
                     line.stop()
                 } finally {

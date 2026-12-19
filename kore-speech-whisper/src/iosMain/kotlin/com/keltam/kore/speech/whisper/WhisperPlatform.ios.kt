@@ -20,9 +20,17 @@ public object KoreSpeechWhisper {
      */
     @OptIn(ExperimentalForeignApi::class)
     public fun recognizer(config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer {
-        val cache = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String
+        val cache = NSSearchPathForDirectoriesInDomains(
+            directory = NSCachesDirectory,
+            domainMask = NSUserDomainMask,
+            expandTilde = true,
+        ).first() as String
         return WhisperSpeechRecognizer(
-            engine = WhisperRuntime.engine(config, smallModel, "$cache/kore-speech/whisper"),
+            engine = WhisperRuntime.engine(
+                config = config,
+                defaultModel = smallModel,
+                defaultDirectory = "$cache/kore-speech/whisper",
+            ),
             microphone = iosMicrophone,
             prompt = config.prompt,
             permissionGranted = { IosMicrophonePermission.isGranted() },
@@ -31,13 +39,15 @@ public object KoreSpeechWhisper {
 
     /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
     public fun wakeWordRecognizer(config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
-        recognizer(config).wakeWordRecognizer()
+        recognizer(config = config).wakeWordRecognizer()
 }
 
 private val iosMicrophone = IosPcmMicrophone()
 
-internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
-    HttpClient(Darwin, configure)
+internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(
+    engineFactory = Darwin,
+    block = configure,
+)
 
 internal actual fun isWhisperSupported(): Boolean = true
 

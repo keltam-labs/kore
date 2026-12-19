@@ -33,72 +33,112 @@ internal fun ProcessorRound.resolveProcessorOptions(
     val koreDeclaration = local.koreDeclaration
     val startOption = options["kore.start"]
     if (startOption != null && startOption != "true" && startOption != "false") {
-        logger.error("kore.start solo acepta true o false", entryPoint?.declaration)
+        logger.error(
+            message = "kore.start solo acepta true o false",
+            symbol = entryPoint?.declaration,
+        )
     }
     val appOption = options["kore.app"]
     if (appOption != null && appOption != "true" && appOption != "false") {
-        logger.error("kore.app solo acepta true o false", entryPoint?.declaration)
+        logger.error(
+            message = "kore.app solo acepta true o false",
+            symbol = entryPoint?.declaration,
+        )
     }
     if (appOption == "false" && entry is EntryPointSpec.App) {
-        logger.error("kore.app=false no admite un punto de entrada @Kore", entryPoint.declaration)
+        logger.error(
+            message = "kore.app=false no admite un punto de entrada @Kore",
+            symbol = entryPoint.declaration,
+        )
     }
     val isApp = entry is EntryPointSpec.App || appOption == "true"
     if (isApp && entry is EntryPointSpec.Feature) {
-        logger.error("kore.app=true no admite un punto de entrada @KoreModule", entryPoint.declaration)
+        logger.error(
+            message = "kore.app=true no admite un punto de entrada @KoreModule",
+            symbol = entryPoint.declaration,
+        )
     }
     val appPackage = options["kore.package"]?.takeIf { it.isNotBlank() }
     if (!entryPointInvalid && isApp && entry == null && appPackage == null) {
-        logger.error("Una app sin @Kore necesita kore.package para generar koreModules", null)
+        logger.error(
+            message = "Una app sin @Kore necesita kore.package para generar koreModules",
+            symbol = null,
+        )
     }
     val id = options["kore.moduleId"] ?: entry?.entry?.canonicalName ?: appPackage?.takeIf { isApp }
     if (id == null && !entryPointInvalid && !isApp && koreDeclaration != null) {
         logger.error(
-            "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
+            message = "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
                 "(lo hace el plugin com.keltam.kore) o declara @KoreModule",
-            koreDeclaration,
+            symbol = koreDeclaration,
         )
     } else if (id?.isBlank() == true) {
-        logger.error("kore.moduleId no puede estar vacío", entryPoint?.declaration)
+        logger.error(
+            message = "kore.moduleId no puede estar vacío",
+            symbol = entryPoint?.declaration,
+        )
     }
 
     val explicitApp = (entry as? EntryPointSpec.App)?.takeIf { it.subModules.isNotEmpty() }
     if (explicitApp != null) {
         logger.warn(
-            "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
-            entryPoint.declaration,
+            message = "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
+            symbol = entryPoint.declaration,
         )
     } else if (entry is EntryPointSpec.Feature) {
-        logger.warn("[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo", entryPoint.declaration)
+        logger.warn(
+            message = "[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo",
+            symbol = entryPoint.declaration,
+        )
     }
 
     val httpClients = local.httpClients
     val screenDeclarations = local.screenDeclarations
     val navigationBindings = local.navigationBindings
-    val providedHttp = httpClients.map { ProvidedInstance(it.spec.name, it.spec.function.canonicalName) }
+    val providedHttp = httpClients.map {
+        ProvidedInstance(
+            name = it.spec.name,
+            origin = it.spec.function.canonicalName,
+        )
+    }
     val node = entryPoint?.declaration
     if (!isApp) {
-        reportHttpClientDuplicates(providedHttp, node, httpClients)
+        reportHttpClientDuplicates(
+            provided = providedHttp,
+            entryPoint = node,
+            instances = httpClients,
+        )
     }
-    val constraints = IntentConstraints(logger, resolver).also { it.validateLocal(resolver) }
+    val constraints = IntentConstraints(
+        logger = logger,
+        resolver = resolver,
+    ).also { it.validateLocal(resolver = resolver) }
     val navigationAvailable = resolver.getClassDeclarationByName(
-        resolver.getKSNameFromString(DestinationGenerator.registry.canonicalName),
+        name = resolver.getKSNameFromString(name = DestinationGenerator.registry.canonicalName),
     ) != null
     if (!navigationAvailable && screenDeclarations.isNotEmpty()) {
         logger.warn(
-            "[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.",
-            screenDeclarations.first(),
+            message = "[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.",
+            symbol = screenDeclarations.first(),
         )
     }
     if (!navigationAvailable && navigationBindings.isNotEmpty()) {
         logger.error(
-            "Falta kore-navigation para generar el registro de Shells, transiciones y guards",
-            navigationBindings.first().implementation,
+            message = "Falta kore-navigation para generar el registro de Shells, transiciones y guards",
+            symbol = navigationBindings.first().implementation,
         )
     }
     val driverAvailable = resolver.getClassDeclarationByName(
-        resolver.getKSNameFromString(KoreNames.KORE_DRIVER.canonicalName),
+        name = resolver.getKSNameFromString(name = KoreNames.KORE_DRIVER.canonicalName),
     ) != null
-    val screens = screenDeclarations.mapNotNull { ScreenResolver.resolve(it, resolver, constraints, logger) }
+    val screens = screenDeclarations.mapNotNull {
+        ScreenResolver.resolve(
+            symbol = it,
+            resolver = resolver,
+            constraints = constraints,
+            logger = logger,
+        )
+    }
     return ProcessorOptions(
         entryPoint = entryPoint,
         id = id,

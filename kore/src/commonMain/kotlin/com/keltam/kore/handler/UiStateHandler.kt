@@ -67,7 +67,7 @@ public interface UiStateHandler<S : UiState> {
      * efectos). Si el resultado es igual al estado actual, no emite.
      */
     public fun updateUiState(reducer: S.() -> S) {
-        updateAtomically(reducer)
+        updateAtomically(reducer = reducer)
     }
 
     /**
@@ -96,7 +96,7 @@ private class DefaultUiStateHandler<S : UiState>(
 
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
-    private val mutableState = MutableStateFlow(savedStateHandle.defaultUiState())
+    private val mutableState = MutableStateFlow(value = savedStateHandle.defaultUiState())
     override val uiStateFlow: StateFlow<S> = mutableState.asStateFlow()
     override val uiState get() = mutableState.value
 
@@ -104,13 +104,16 @@ private class DefaultUiStateHandler<S : UiState>(
         if (uiState == mutableState.value) {
             return
         }
-        mutableState.tryEmit(uiState)
+        mutableState.tryEmit(value = uiState)
     }
 
     override fun compareAndSetUiState(
         expect: S,
         update: S,
-    ): Boolean = mutableState.compareAndSet(expect, update)
+    ): Boolean = mutableState.compareAndSet(
+        expect = expect,
+        update = update,
+    )
 
     @KoreInternalApi
     override fun markInitialized() {
@@ -127,13 +130,20 @@ private class DefaultUiStateHandler<S : UiState>(
 public fun <S : UiState> uiStateHandler(
     savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
-): UiStateHandler<S> = DefaultUiStateHandler(savedStateHandle, defaultUiState)
+): UiStateHandler<S> = DefaultUiStateHandler(
+    savedStateHandle = savedStateHandle,
+    defaultUiState = defaultUiState,
+)
 
 /** Reintenta sobre el receptor para respetar su implementación de [UiStateHandler.compareAndSetUiState]. */
 internal fun <S : UiState> UiStateHandler<S>.updateAtomically(reducer: S.() -> S) {
     while (true) {
         val current = uiState
-        if (compareAndSetUiState(current, current.reducer())) {
+        if (compareAndSetUiState(
+                expect = current,
+                update = current.reducer(),
+            )
+        ) {
             return
         }
     }

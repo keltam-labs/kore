@@ -10,18 +10,24 @@ import okio.FileSystem
 public object KoreSpeechWhisper {
     /** Crea un reconocedor con la entrada de audio de Java Sound. */
     public fun recognizer(config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer = WhisperSpeechRecognizer(
-        engine = WhisperRuntime.engine(config, turboModel, SpeechModelFiles.defaultDirectory()),
+        engine = WhisperRuntime.engine(
+            config = config,
+            defaultModel = turboModel,
+            defaultDirectory = SpeechModelFiles.defaultDirectory(),
+        ),
         microphone = DesktopMicrophone,
         prompt = config.prompt,
     )
 
     /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
     public fun wakeWordRecognizer(config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
-        recognizer(config).wakeWordRecognizer()
+        recognizer(config = config).wakeWordRecognizer()
 }
 
-internal actual fun isWhisperSupported(): Boolean =
-    isWhisperSupported(System.getProperty("os.name").orEmpty(), System.getProperty("os.arch").orEmpty())
+internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(
+    osName = System.getProperty("os.name").orEmpty(),
+    osArch = System.getProperty("os.arch").orEmpty(),
+)
 
 /** Plataformas Desktop para las que Llamatik incluye un binario nativo. */
 internal fun isWhisperSupported(
@@ -32,14 +38,16 @@ internal fun isWhisperSupported(
     val arch = osArch.lowercase()
     val isX64 = arch == "amd64" || arch == "x86_64"
     return when {
-        os.contains("mac") -> arch == "aarch64" || arch == "arm64"
-        os.contains("windows") || os.contains("linux") -> isX64
+        os.contains(other = "mac") -> arch == "aarch64" || arch == "arm64"
+        os.contains(other = "windows") || os.contains(other = "linux") -> isX64
         else -> false
     }
 }
 
-internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
-    HttpClient(OkHttp, configure)
+internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(
+    engineFactory = OkHttp,
+    block = configure,
+)
 
 internal actual fun isNativeLoadFailure(error: Throwable): Boolean = error is LinkageError
 

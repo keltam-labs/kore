@@ -1,7 +1,7 @@
 # Estilo de código Kotlin
 
-Reglas de formato del código de Kore y del que genera la CLI. El formateador (ktlint con `.editorconfig`, conectado
-por Spotless) las aplica y las comprueba; las que no puede configurar se indican como «manual».
+Reglas del código de Kore y del que genera la CLI. Spotless aplica el formato con ktlint y `.editorconfig`.
+El compilador comprueba E3 en Kore. Las reglas que requieren revisión se indican como «manual».
 
 ## Reglas
 
@@ -60,11 +60,81 @@ ScreenPreview(uiState = NotesUiState()) {
 ErrorNotice(message = "No se pudo borrar la nota").enable()
 ```
 
-Solo quedan sin nombre: la lambda final fuera de los paréntesis (`Column(…) { }`, `setUiState { }`), los argumentos
-de un `vararg` (`listOf("a", "b")`, `@Action(A::class, B::class)`) y lo que Kotlin no permite nombrar (funciones de
-Java). Todo lo demás se nombra, también la biblioteca estándar: `error(message = "…")`, `require(value = …)`.
+Quedan exentos la lambda final fuera de los paréntesis (`Column(…) { }`), los argumentos de un
+parámetro `vararg` (`listOf("a", "b")`) y lo que Kotlin no permite nombrar. Esto incluye las funciones de Java,
+las firmas sin nombres de parámetro estables y las llamadas a valores de tipo función como `onDelete(note)`.
+Si hay un `vararg`, los demás parámetros siguen la regla. Importa la sobrecarga elegida. Por ejemplo,
+`listOf(element = 1)` recibe un parámetro ordinario y `listOf(1, 2)` recibe un `vararg`. Una lambda dentro de
+los paréntesis también se nombra.
 
-Formateador: manual hasta que el compilador compruebe los nombres y las excepciones de E3.
+En los source sets comunes (`commonMain`, `commonTest` y los intermedios compartidos), E3 y el modo fix
+eximen las llamadas a declaraciones `expect` o `actual` y a constructores y miembros de clases `expect` o
+`actual`. FIR identifica el módulo del archivo que hace la llamada. Los nombres pueden cambiar entre targets
+y un `actual typealias` puede apuntar a Java en JVM. Por ejemplo, usa `IllegalStateException("falló")` y
+`append(char)` en un `StringBuilder`. Si la biblioteca compilada pierde la marca `actual`, el checker reconoce
+por nombre completo los alias a Java enumerados en `platformAliases`. En fuentes de plataforma se mantiene E3.
+
+Se comprueban las demás llamadas a la biblioteca estándar (`error(message = "…")`, `require(value = …)`), los
+constructores, las anotaciones (`@Description(value = "…")`), los argumentos del supertipo, las delegaciones
+`this(…)` y `super(…)` y las entradas de enum. El checker FIR de Kotlin 2.5.0 usa el parámetro resuelto por K2.
+Cada infracción falla la compilación con un error como este.
+
+```text
+[Kore] E3: nombra el argumento: `message = …`
+```
+
+Si FIR no conserva la marca y el nombre no es portable, suprime E3 solo en esa llamada y explica la
+diferencia entre plataformas. Por ejemplo, en `commonMain`:
+
+```kotlin
+// Navigation llama al parámetro destinationId en Android y route en los demás targets.
+@Suppress("KORE_POSITIONAL_ARGUMENT")
+controller.popBackStack(
+    controller.graph.id,
+    inclusive = true,
+)
+```
+
+La convención interna `kore.named-arguments` se aplica a las compilaciones de producción y de test de las
+librerías, `kore-compiler`, las fixtures y el sample de escritorio. Se omiten las fuentes bajo el directorio
+`build/` del módulo, incluidas las de KSP. Un paquete llamado `build` dentro de `src/` sí se comprueba.
+Los fragmentos de Kotlin dentro de cadenas de texto no son llamadas del módulo.
+
+El JAR de [named-arguments](../build-logic/named-arguments) vive separado de las convenciones para que el
+compilador aporte las clases de FIR. Gradle lo resuelve por sustitución del build incluido. No se publica.
+Los tutoriales quedan fuera incluso con `-Pkore.tutorial=true`. Para activarlo en sus builds independientes
+habría que incluir `build-logic` para resolver tanto la convención como el JAR y aplicar la convención en cada
+módulo. En `kore-gradle-plugin` faltaría incluirlo también para sustituir el JAR y aplicar la convención.
+En `build-logic` habría que arrancar con el checker ya compilado y coordinar la versión de Kotlin de
+`kotlin-dsl` con la de FIR para evitar que el plugin dependa de su propia compilación.
+
+#### Migrar argumentos con E3
+
+Desde la raíz, usa Python 3 y los [requisitos de desarrollo](../README.md#desarrollo). En macOS deja iOS activo
+para cubrir sus fuentes. El informe debe tener extensión `.tsv`. Empieza con un archivo vacío y no edites las fuentes
+entre la compilación y el script. Cada compilación valida las filas de E3 antes de agregar las suyas.
+
+```bash
+./gradlew :build-logic:named-arguments:test
+mkdir -p build
+: > build/e3.tsv
+./gradlew compileNamedArguments -Pkore.namedArgumentsFix=build/e3.tsv --rerun-tasks --no-build-cache
+python3 scripts/named_arguments.py build/e3.tsv
+./gradlew spotlessApply
+./gradlew build spotlessCheck
+```
+
+`compileNamedArguments` reúne las tareas de compilación Kotlin de cada módulo. Se fuerza su ejecución porque
+restaurar clases de la caché no vuelve a generar el informe. La propiedad se resuelve desde la raíz y pasa al
+compilador como `-P plugin:com.keltam.kore.named-arguments:fixOutput=<ruta>`. En este modo E3 registra las
+inserciones sin emitir errores. Los demás errores de compilación siguen activos. Si falla, descarta el informe
+y vuelve a generarlo.
+
+Cada fila del TSV contiene ruta, offset UTF-16 y texto que insertar (`nombre = `). El checker elimina duplicados
+entre targets. El [script](../scripts/named_arguments.py) se ejecuta por separado para que compilar nunca edite
+las fuentes. Valida los offsets, rechaza nombres incompatibles en una misma posición y aplica los cambios de
+atrás hacia adelante por archivo. Solo se usa una vez por informe. Spotless aplica E1 después. Revisa el diff
+y corrige cualquier aviso pendiente antes de dar por terminada la migración.
 
 ### E5 · Constructores de clase: siempre un parámetro por línea
 
@@ -259,7 +329,8 @@ Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo
   de la declaración y el paréntesis de cierre se alinea con ella.
   Viven en [build-logic/ktlint-rules](../build-logic/ktlint-rules), junto a los plugins del build. Gradle sustituye
   la dependencia de Spotless por el JAR local. No hace falta publicarlo ni instalar ktlint.
-- **Revisión manual** para E3, los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la
+- **El compilador** comprueba E3 en los módulos indicados [arriba](#migrar-argumentos-con-e3).
+- **Revisión manual** para los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la
   API explícita en los módulos KMP publicados. Revisa el resto a mano. En E6 revisa también las
   anotaciones sin argumentos que ktlint permite dejar junto a la declaración. En E8 el formateador conserva el
   último `if` con `else` de una lambda porque puede devolver un valor.

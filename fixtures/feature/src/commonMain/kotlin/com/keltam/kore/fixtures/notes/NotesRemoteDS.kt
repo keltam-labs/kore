@@ -7,6 +7,6 @@ import com.keltam.kore.networking.NetworkOutput
 /** Usa el cliente HTTP por defecto que registra la app. */
 @RemoteDS
 public interface NotesRemoteDS {
-    @Get("notes")
+    @Get(path = "notes")
     public suspend fun notes(): NetworkOutput<Note>
 }

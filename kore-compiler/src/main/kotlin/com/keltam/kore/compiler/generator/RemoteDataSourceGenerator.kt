@@ -20,69 +20,117 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.joinToCode
 
 internal object RemoteDataSourceGenerator {
-    private val request = MemberName("io.ktor.client.request", "request")
-    private val httpMethod = ClassName("io.ktor.http", "HttpMethod")
-    private val contentType = ClassName("io.ktor.http", "ContentType")
-    private val setContentType = MemberName("io.ktor.http", "contentType")
-    private val setBody = MemberName("io.ktor.client.request", "setBody")
-    private val readBody = MemberName("io.ktor.client.call", "body")
+    private val request = MemberName(
+        packageName = "io.ktor.client.request",
+        simpleName = "request",
+    )
+    private val httpMethod = ClassName(
+        packageName = "io.ktor.http",
+        "HttpMethod",
+    )
+    private val contentType = ClassName(
+        packageName = "io.ktor.http",
+        "ContentType",
+    )
+    private val setContentType = MemberName(
+        packageName = "io.ktor.http",
+        simpleName = "contentType",
+    )
+    private val setBody = MemberName(
+        packageName = "io.ktor.client.request",
+        simpleName = "setBody",
+    )
+    private val readBody = MemberName(
+        packageName = "io.ktor.client.call",
+        simpleName = "body",
+    )
 
     // Codifica también un % que parezca un escape y un : en el primer segmento.
-    private val encodePath = MemberName("io.ktor.http", "encodeURLParameter")
+    private val encodePath = MemberName(
+        packageName = "io.ktor.http",
+        simpleName = "encodeURLParameter",
+    )
 
     fun generate(spec: RemoteDataSourceSpec): FileSpec {
         val names = NameAllocator()
         spec.functions
-            .flatMap { function -> listOf(function.name) + function.parameters.map { it.parameter.name } }
+            .flatMap { function -> listOf(element = function.name) + function.parameters.map { it.parameter.name } }
             .distinct()
-            .forEach { names.newName(it) }
-        val client = names.newName("httpClient")
-        val errorMapper = names.newName("networkErrorMapper")
+            .forEach { names.newName(suggestion = it) }
+        val client = names.newName(suggestion = "httpClient")
+        val errorMapper = names.newName(suggestion = "networkErrorMapper")
         val imports = spec.functions
             .flatMap { listOfNotNull(it.bodyMapper, it.response?.mapper) }
             .distinct()
-            .associateWith { names.newName("map${it.simpleName.removePrefix("to")}") }
+            .associateWith { names.newName(suggestion = "map${it.simpleName.removePrefix(prefix = "to")}") }
         val implementation = TypeSpec
-            .classBuilder(spec.implementation)
+            .classBuilder(className = spec.implementation)
             .addModifiers(KModifier.INTERNAL)
-            .addSuperinterface(spec.contract)
+            .addSuperinterface(superinterface = spec.contract)
             .primaryConstructor(
-                FunSpec
+                primaryConstructor = FunSpec
                     .constructorBuilder()
-                    .addParameter("client", KoreNames.HTTP_CLIENT)
-                    .addParameter("errorMapper", KoreNames.NETWORK_ERROR_MAPPER.copy(nullable = true))
+                    .addParameter(
+                        name = "client",
+                        type = KoreNames.HTTP_CLIENT,
+                    ).addParameter(
+                        name = "errorMapper",
+                        type = KoreNames.NETWORK_ERROR_MAPPER.copy(nullable = true),
+                    ).build(),
+            ).addProperty(
+                propertySpec = PropertySpec
+                    .builder(
+                        name = client,
+                        type = KoreNames.HTTP_CLIENT,
+                        KModifier.PRIVATE,
+                    ).initializer(format = "client")
                     .build(),
             ).addProperty(
-                PropertySpec.builder(client, KoreNames.HTTP_CLIENT, KModifier.PRIVATE).initializer("client").build(),
-            ).addProperty(
-                PropertySpec
+                propertySpec = PropertySpec
                     .builder(
-                        errorMapper,
-                        KoreNames.NETWORK_ERROR_MAPPER.copy(
+                        name = errorMapper,
+                        type = KoreNames.NETWORK_ERROR_MAPPER.copy(
                             nullable = true,
                         ),
                         KModifier.PRIVATE,
-                    ).initializer("errorMapper")
+                    ).initializer(format = "errorMapper")
                     .build(),
-            ).addFunctions(spec.functions.map { function(it, client, errorMapper, imports, names.copy()) })
+            ).addFunctions(
+                funSpecs = spec.functions.map {
+                    function(
+                        spec = it,
+                        client = client,
+                        errorMapper = errorMapper,
+                        imports = imports,
+                        names = names.copy(),
+                    )
+                },
+            )
         return FileSpec
-            .builder(spec.implementation)
-            .addFileComment(GENERATED_FILE_COMMENT)
+            .builder(className = spec.implementation)
+            .addFileComment(format = GENERATED_FILE_COMMENT)
             .apply {
-                imports.forEach { (member, alias) -> addAliasedImport(member, alias) }
+                imports.forEach { (member, alias) ->
+                    addAliasedImport(
+                        memberName = member,
+                        `as` = alias,
+                    )
+                }
                 if (imports.isNotEmpty() || spec.functions.any {
                         it.bodyWireType.usesJsonTree() || it.response?.wireType.usesJsonTree()
                     }
                 ) {
                     addAnnotation(
-                        AnnotationSpec
-                            .builder(KoreNames.OPT_IN)
-                            .useSiteTarget(AnnotationSpec.UseSiteTarget.FILE)
-                            .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                            .build(),
+                        annotationSpec = AnnotationSpec
+                            .builder(type = KoreNames.OPT_IN)
+                            .useSiteTarget(useSiteTarget = AnnotationSpec.UseSiteTarget.FILE)
+                            .addMember(
+                                format = "%T::class",
+                                KoreNames.KORE_INTERNAL_API,
+                            ).build(),
                     )
                 }
-            }.addType(implementation.build())
+            }.addType(typeSpec = implementation.build())
             .build()
     }
 
@@ -94,45 +142,86 @@ internal object RemoteDataSourceGenerator {
         names: NameAllocator,
     ): FunSpec {
         val response = spec.response
-        val reply = names.newName("response")
-        val wire = names.newName("decoded")
-        val element = names.newName("element")
-        val mappedBody = spec.bodyMapper?.let { names.newName("encoded") }
+        val reply = names.newName(suggestion = "response")
+        val wire = names.newName(suggestion = "decoded")
+        val element = names.newName(suggestion = "element")
+        val mappedBody = spec.bodyMapper?.let { names.newName(suggestion = "encoded") }
         val code = CodeBlock
             .builder()
-            .beginControlFlow("return %M(%N)", KoreNames.SAFE_API_CALL, errorMapper)
+            .beginControlFlow(
+                controlFlow = "return %M(%N)",
+                KoreNames.SAFE_API_CALL,
+                errorMapper,
+            )
         if (mappedBody != null) {
-            val mapper = imports.getValue(requireNotNull(spec.bodyMapper))
+            val mapper = imports.getValue(key = requireNotNull(value = spec.bodyMapper))
             val body = spec.parameters.single { it.kind == Kind.BODY }
             code.addStatement(
-                "val %N = %M { %L }",
+                format = "val %N = %M { %L }",
                 mappedBody,
                 KoreNames.MAP_NETWORK_DTO,
-                mapping(body.parameter.name, element, mapper, body.nullable),
+                mapping(
+                    value = body.parameter.name,
+                    element = element,
+                    mapper = mapper,
+                    nullable = body.nullable,
+                ),
             )
         }
         if (response != null) {
-            code.add("val %N = ", reply)
+            code.add(
+                format = "val %N = ",
+                reply,
+            )
         }
         code
-            .beginControlFlow("%N.%M(%L)", client, request, url(spec))
-            .addStatement("this.method = %T.%L", httpMethod, spec.method)
-        spec.headers.forEach { (name, value) -> code.addStatement("this.headers.append(%S, %S)", name, value) }
+            .beginControlFlow(
+                controlFlow = "%N.%M(%L)",
+                client,
+                request,
+                url(spec = spec),
+            ).addStatement(
+                format = "this.method = %T.%L",
+                httpMethod,
+                spec.method,
+            )
+        spec.headers.forEach { (name, value) ->
+            code.addStatement(
+                format = "this.headers.append(%S, %S)",
+                name,
+                value,
+            )
+        }
         spec.parameters.forEach { (parameter, kind, name, repeated, nullable) ->
             when (kind) {
                 Kind.QUERY -> {
                     if (repeated) {
                         val access = if (nullable) "?." else "."
                         code
-                            .add("%N%LfilterNotNull()%LforEach { %N ->\n", parameter, access, access, element)
-                            .indent()
-                            .addStatement("this.url.parameters.append(%S, %N.toString())", name, element)
-                            .endControlFlow()
+                            .add(
+                                format = "%N%LfilterNotNull()%LforEach { %N ->\n",
+                                parameter,
+                                access,
+                                access,
+                                element,
+                            ).indent()
+                            .addStatement(
+                                format = "this.url.parameters.append(%S, %N.toString())",
+                                name,
+                                element,
+                            ).endControlFlow()
                     } else {
                         if (nullable) {
-                            code.beginControlFlow("if (%N != null)", parameter)
+                            code.beginControlFlow(
+                                controlFlow = "if (%N != null)",
+                                parameter,
+                            )
                         }
-                        code.addStatement("this.url.parameters.append(%S, %N.toString())", name, parameter)
+                        code.addStatement(
+                            format = "this.url.parameters.append(%S, %N.toString())",
+                            name,
+                            parameter,
+                        )
                         if (nullable) {
                             code.endControlFlow()
                         }
@@ -140,20 +229,31 @@ internal object RemoteDataSourceGenerator {
                 }
                 Kind.HEADER -> {
                     if (nullable) {
-                        code.beginControlFlow("if (%N != null)", parameter)
+                        code.beginControlFlow(
+                            controlFlow = "if (%N != null)",
+                            parameter,
+                        )
                     }
-                    code.addStatement("this.headers.append(%S, %N.toString())", name, parameter)
+                    code.addStatement(
+                        format = "this.headers.append(%S, %N.toString())",
+                        name,
+                        parameter,
+                    )
                     if (nullable) {
                         code.endControlFlow()
                     }
                 }
                 Kind.BODY -> {
-                    code.addStatement("this.%M(%T.Application.Json)", setContentType, contentType)
+                    code.addStatement(
+                        format = "this.%M(%T.Application.Json)",
+                        setContentType,
+                        contentType,
+                    )
                     val value = mappedBody ?: parameter.name
-                    val type = requireNotNull(spec.bodyWireType)
+                    val type = requireNotNull(value = spec.bodyWireType)
                     when {
                         type.usesJsonTree() -> code.addStatement(
-                            "this.%M(%M<%T>(%N))",
+                            format = "this.%M(%M<%T>(%N))",
                             setBody,
                             KoreNames.ENCODE_NETWORK_SCALAR,
                             type,
@@ -161,24 +261,40 @@ internal object RemoteDataSourceGenerator {
                         )
                         type.isNullable ->
                             code
-                                .beginControlFlow("if (%N == null)", value)
-                                .addStatement("this.%M<%T>(%T)", setBody, KoreNames.JSON_ELEMENT, KoreNames.JSON_NULL)
-                                .nextControlFlow("else")
-                                .addStatement("this.%M(%N)", setBody, value)
-                                .endControlFlow()
-                        else -> code.addStatement("this.%M(%N)", setBody, value)
+                                .beginControlFlow(
+                                    controlFlow = "if (%N == null)",
+                                    value,
+                                ).addStatement(
+                                    format = "this.%M<%T>(%T)",
+                                    setBody,
+                                    KoreNames.JSON_ELEMENT,
+                                    KoreNames.JSON_NULL,
+                                ).nextControlFlow(controlFlow = "else")
+                                .addStatement(
+                                    format = "this.%M(%N)",
+                                    setBody,
+                                    value,
+                                ).endControlFlow()
+                        else -> code.addStatement(
+                            format = "this.%M(%N)",
+                            setBody,
+                            value,
+                        )
                     }
                 }
                 Kind.PATH, Kind.URL -> Unit
             }
         }
-        code.unindent().add("}.%M()\n", KoreNames.REQUIRE_SUCCESS)
+        code.unindent().add(
+            format = "}.%M()\n",
+            KoreNames.REQUIRE_SUCCESS,
+        )
         if (response == null) {
-            code.addStatement("Unit")
+            code.addStatement(format = "Unit")
         } else {
             val decoded = if (response.wireType.usesJsonTree()) {
                 CodeBlock.of(
-                    "%M<%T>(%N.%M<%T>())",
+                    format = "%M<%T>(%N.%M<%T>())",
                     KoreNames.DECODE_NETWORK_SCALAR,
                     response.wireType,
                     reply,
@@ -186,17 +302,35 @@ internal object RemoteDataSourceGenerator {
                     KoreNames.JSON_ELEMENT,
                 )
             } else {
-                CodeBlock.of("%N.%M<%T>()", reply, readBody, response.wireType)
+                CodeBlock.of(
+                    format = "%N.%M<%T>()",
+                    reply,
+                    readBody,
+                    response.wireType,
+                )
             }
             if (response.mapper == null) {
-                code.addStatement("%L", decoded)
+                code.addStatement(
+                    format = "%L",
+                    decoded,
+                )
             } else {
-                code.addStatement("val %N = %L", wire, decoded)
-                val mapper = imports.getValue(response.mapper)
+                code.addStatement(
+                    format = "val %N = %L",
+                    wire,
+                    decoded,
+                )
+                val mapper = imports.getValue(key = response.mapper)
                 if (response.mapElements) {
-                    val call = mapping(element, names.newName("item"), mapper, response.nullableElements)
+                    val call =
+                        mapping(
+                            value = element,
+                            element = names.newName(suggestion = "item"),
+                            mapper = mapper,
+                            nullable = response.nullableElements,
+                        )
                     code.addStatement(
-                        "%M { %N%L.map { %N -> %L } }",
+                        format = "%M { %N%L.map { %N -> %L } }",
                         KoreNames.MAP_NETWORK_DTO,
                         wire,
                         if (response.nullablePayload) "?" else "",
@@ -205,19 +339,24 @@ internal object RemoteDataSourceGenerator {
                     )
                 } else {
                     code.addStatement(
-                        "%M { %L }",
+                        format = "%M { %L }",
                         KoreNames.MAP_NETWORK_DTO,
-                        mapping(wire, element, mapper, response.nullablePayload),
+                        mapping(
+                            value = wire,
+                            element = element,
+                            mapper = mapper,
+                            nullable = response.nullablePayload,
+                        ),
                     )
                 }
             }
         }
         return FunSpec
-            .builder(spec.name)
+            .builder(name = spec.name)
             .addModifiers(KModifier.OVERRIDE, KModifier.SUSPEND)
-            .addParameters(spec.parameters.map { it.parameter })
-            .returns(spec.returnType)
-            .addCode(code.endControlFlow().build())
+            .addParameters(parameterSpecs = spec.parameters.map { it.parameter })
+            .returns(returnType = spec.returnType)
+            .addCode(codeBlock = code.endControlFlow().build())
             .build()
     }
 
@@ -227,9 +366,19 @@ internal object RemoteDataSourceGenerator {
         mapper: String,
         nullable: Boolean,
     ): CodeBlock = if (nullable) {
-        CodeBlock.of("%N?.let { %N -> %N.%N() }", value, element, element, mapper)
+        CodeBlock.of(
+            format = "%N?.let { %N -> %N.%N() }",
+            value,
+            element,
+            element,
+            mapper,
+        )
     } else {
-        CodeBlock.of("%N.%N()", value, mapper)
+        CodeBlock.of(
+            format = "%N.%N()",
+            value,
+            mapper,
+        )
     }
 
     private fun TypeName?.usesJsonTree(): Boolean =
@@ -238,26 +387,42 @@ internal object RemoteDataSourceGenerator {
     private fun url(spec: RemoteFunctionSpec): CodeBlock {
         val dynamic = spec.parameters.singleOrNull { it.kind == Kind.URL }
         if (dynamic != null) {
-            return CodeBlock.of("%N", dynamic.parameter)
+            return CodeBlock.of(
+                format = "%N",
+                dynamic.parameter,
+            )
         }
 
         val paths = spec.parameters.filter { it.kind == Kind.PATH }.associateBy { it.name }
         val parts = mutableListOf<CodeBlock>()
         var start = 0
-        remotePlaceholder.findAll(spec.path).forEach { placeholder ->
+        remotePlaceholder.findAll(input = spec.path).forEach { placeholder ->
             if (start <
                 placeholder.range.first
             ) {
                 parts +=
-                    CodeBlock.of("%S", spec.path.substring(start, placeholder.range.first))
+                    CodeBlock.of(
+                        format = "%S",
+                        spec.path.substring(
+                            startIndex = start,
+                            endIndex = placeholder.range.first,
+                        ),
+                    )
             }
-            val parameter = paths.getValue(placeholder.groupValues[1]).parameter
-            parts += CodeBlock.of("%N.toString().%M()", parameter, encodePath)
+            val parameter = paths.getValue(key = placeholder.groupValues[1]).parameter
+            parts += CodeBlock.of(
+                format = "%N.toString().%M()",
+                parameter,
+                encodePath,
+            )
             start = placeholder.range.last + 1
         }
         if (start < spec.path.length) {
-            parts += CodeBlock.of("%S", spec.path.substring(start))
+            parts += CodeBlock.of(
+                format = "%S",
+                spec.path.substring(startIndex = start),
+            )
         }
-        return parts.joinToCode(" + ")
+        return parts.joinToCode(separator = " + ")
     }
 }

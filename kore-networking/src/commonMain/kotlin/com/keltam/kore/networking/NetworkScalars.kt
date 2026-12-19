@@ -8,8 +8,8 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 /** Convierte un escalar incorporado al árbol JSON que procesa ContentNegotiation. */
 @KoreInternalApi
-public inline fun <reified T> encodeNetworkScalar(value: T): JsonElement = Json.encodeToJsonElement(value)
+public inline fun <reified T> encodeNetworkScalar(value: T): JsonElement = Json.encodeToJsonElement(value = value)
 
 /** Lee un escalar incorporado del árbol JSON que decodifica ContentNegotiation. */
 @KoreInternalApi
-public inline fun <reified T> decodeNetworkScalar(value: JsonElement): T = Json.decodeFromJsonElement(value)
+public inline fun <reified T> decodeNetworkScalar(value: JsonElement): T = Json.decodeFromJsonElement(json = value)

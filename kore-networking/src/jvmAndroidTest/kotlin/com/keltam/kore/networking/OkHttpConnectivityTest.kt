@@ -21,10 +21,17 @@ class OkHttpConnectivityTest {
     @Test
     fun givenClosedPort_whenOkHttpConnects_thenReturnsConnectivity() = runBlocking {
         val port = ServerSocket(0, 1, loopback).use { it.localPort }
-        HttpClient(OkHttp).use { client ->
-            val result = withTimeout(5_000) { safeApiCall { client.get("http://127.0.0.1:$port/") } }
-            val error = assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
-            assertEquals(false, error.isTimeout)
+        HttpClient(engineFactory = OkHttp).use { client ->
+            val result =
+                withTimeout(timeMillis = 5_000) { safeApiCall { client.get(urlString = "http://127.0.0.1:$port/") } }
+            val error =
+                assertIs<NetworkError.Connectivity>(
+                    value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                )
+            assertEquals(
+                expected = false,
+                actual = error.isTimeout,
+            )
         }
     }
 
@@ -32,17 +39,22 @@ class OkHttpConnectivityTest {
     fun givenSilentServer_whenRequestTimesOut_thenReturnsConnectivityTimeout() = runBlocking {
         ServerSocket(0, 1, loopback).use { server ->
             server.soTimeout = 5_000
-            val accepted = async(Dispatchers.IO) { server.accept() }
+            val accepted = async(context = Dispatchers.IO) { server.accept() }
             try {
-                HttpClient(OkHttp) {
-                    install(HttpTimeout) { requestTimeoutMillis = 1_000 }
+                HttpClient(engineFactory = OkHttp) {
+                    install(plugin = HttpTimeout) { requestTimeoutMillis = 1_000 }
                 }.use { client ->
-                    val result = withTimeout(5_000) {
-                        safeApiCall { client.get("http://127.0.0.1:${server.localPort}/") }
+                    val result = withTimeout(timeMillis = 5_000) {
+                        safeApiCall { client.get(urlString = "http://127.0.0.1:${server.localPort}/") }
                     }
                     val error =
-                        assertIs<NetworkError.Connectivity>(assertIs<Output.Failure<NetworkError>>(result).error)
-                    assertEquals(true, error.isTimeout)
+                        assertIs<NetworkError.Connectivity>(
+                            value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+                        )
+                    assertEquals(
+                        expected = true,
+                        actual = error.isTimeout,
+                    )
                 }
             } finally {
                 accepted.await().close()

@@ -22,24 +22,30 @@ class CallQueuesTest {
         val release = CompletableDeferred<Unit>()
         val order = mutableListOf<Int>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") {
-                order.add(1)
+            queues.run(key = "notas") {
+                order.add(element = 1)
                 release.await()
             }
         }
         val second = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { order.add(2) }
+            queues.run(key = "notas") { order.add(element = 2) }
         }
         val third = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { order.add(3) }
+            queues.run(key = "notas") { order.add(element = 3) }
         }
 
-        assertEquals(listOf(1), order)
-        release.complete(Unit)
+        assertEquals(
+            expected = listOf(element = 1),
+            actual = order,
+        )
+        release.complete(value = Unit)
         first.join()
         second.join()
         third.join()
-        assertEquals(listOf(1, 2, 3), order)
+        assertEquals(
+            expected = listOf(1, 2, 3),
+            actual = order,
+        )
     }
 
     @Test
@@ -47,15 +53,18 @@ class CallQueuesTest {
         val queues = CallQueues()
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { release.await() }
+            queues.run(key = "notas") { release.await() }
         }
         val second = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("tareas") { 2 }
+            queues.run(key = "tareas") { 2 }
         }
 
-        assertEquals(2, second.await())
-        assertFalse(first.isCompleted)
-        release.complete(Unit)
+        assertEquals(
+            expected = 2,
+            actual = second.await(),
+        )
+        assertFalse(actual = first.isCompleted)
+        release.complete(value = Unit)
         first.join()
     }
 
@@ -64,23 +73,29 @@ class CallQueuesTest {
         val queues = CallQueues()
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { release.await() }
+            queues.run(key = "notas") { release.await() }
         }
         var cancelledBlockRuns = false
         val cancelled = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { cancelledBlockRuns = true }
+            queues.run(key = "notas") { cancelledBlockRuns = true }
         }
         val next = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { 3 }
+            queues.run(key = "notas") { 3 }
         }
 
         cancelled.cancelAndJoin()
-        assertFalse(next.isCompleted)
-        release.complete(Unit)
+        assertFalse(actual = next.isCompleted)
+        release.complete(value = Unit)
         first.join()
-        assertEquals(3, next.await())
-        assertFalse(cancelledBlockRuns)
-        assertEquals(0, queues.entryCount())
+        assertEquals(
+            expected = 3,
+            actual = next.await(),
+        )
+        assertFalse(actual = cancelledBlockRuns)
+        assertEquals(
+            expected = 0,
+            actual = queues.entryCount(),
+        )
     }
 
     @Test
@@ -90,22 +105,31 @@ class CallQueuesTest {
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
             val caught = assertFailsWith<IllegalStateException> {
-                queues.run("notas") {
+                queues.run(key = "notas") {
                     release.await()
                     throw failure
                 }
             }
-            assertSame(failure, caught)
+            assertSame(
+                expected = failure,
+                actual = caught,
+            )
         }
         val next = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run("notas") { 2 }
+            queues.run(key = "notas") { 2 }
         }
 
-        assertFalse(next.isCompleted)
-        release.complete(Unit)
+        assertFalse(actual = next.isCompleted)
+        release.complete(value = Unit)
         first.join()
-        assertEquals(2, next.await())
-        assertEquals(0, queues.entryCount())
+        assertEquals(
+            expected = 2,
+            actual = next.await(),
+        )
+        assertEquals(
+            expected = 0,
+            actual = queues.entryCount(),
+        )
     }
 
     @Test
@@ -113,17 +137,23 @@ class CallQueuesTest {
         val queues = CallQueues()
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(listOf("a", 1)) { release.await() }
+            queues.run(key = listOf("a", 1)) { release.await() }
         }
         val second = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(listOf("a", 1)) { 2 }
+            queues.run(key = listOf("a", 1)) { 2 }
         }
 
-        assertFalse(second.isCompleted)
-        assertEquals(1, queues.entryCount())
-        release.complete(Unit)
+        assertFalse(actual = second.isCompleted)
+        assertEquals(
+            expected = 1,
+            actual = queues.entryCount(),
+        )
+        release.complete(value = Unit)
         first.join()
-        assertEquals(2, second.await())
+        assertEquals(
+            expected = 2,
+            actual = second.await(),
+        )
     }
 
     @Test
@@ -132,30 +162,50 @@ class CallQueuesTest {
         val releaseFirst = CompletableDeferred<Unit>()
         val releaseLast = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(1) { releaseFirst.await() }
+            queues.run(key = 1) { releaseFirst.await() }
         }
         val last = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(1) { releaseLast.await() }
+            queues.run(key = 1) { releaseLast.await() }
         }
 
-        assertEquals(1, queues.entryCount())
-        releaseFirst.complete(Unit)
+        assertEquals(
+            expected = 1,
+            actual = queues.entryCount(),
+        )
+        releaseFirst.complete(value = Unit)
         first.join()
-        assertEquals(1, queues.entryCount())
-        queues.run(2) { assertEquals(2, queues.entryCount()) }
-        assertEquals(1, queues.entryCount())
-        releaseLast.complete(Unit)
+        assertEquals(
+            expected = 1,
+            actual = queues.entryCount(),
+        )
+        queues.run(key = 2) {
+            assertEquals(
+                expected = 2,
+                actual = queues.entryCount(),
+            )
+        }
+        assertEquals(
+            expected = 1,
+            actual = queues.entryCount(),
+        )
+        releaseLast.complete(value = Unit)
         last.join()
-        assertEquals(0, queues.entryCount())
+        assertEquals(
+            expected = 0,
+            actual = queues.entryCount(),
+        )
     }
 
     @Test
     fun givenKoreSyncModule_whenLoadedTwice_thenKoinReturnsTheSameInstance() {
-        val application = koinApplication { modules(koreSyncModule) }
+        val application = koinApplication { modules(modules = koreSyncModule) }
         try {
             val first = application.koin.get<CallQueues>()
-            application.modules(koreSyncModule)
-            assertSame(first, application.koin.get<CallQueues>())
+            application.modules(modules = koreSyncModule)
+            assertSame(
+                expected = first,
+                actual = application.koin.get<CallQueues>(),
+            )
         } finally {
             application.close()
         }

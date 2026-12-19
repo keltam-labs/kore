@@ -17,7 +17,10 @@ internal fun HomeScreen() = Stateful<HomeViewModel> {
     val state by uiState()
     val loading by isLoading()
     Column {
-        Text(if (loading) "Cargando" else "Visitas: ${state.visits}")
-        Text("Visitar", Modifier.clickable { execUiIntent(HomeUiIntent.Visit) })
+        Text(text = if (loading) "Cargando" else "Visitas: ${state.visits}")
+        Text(
+            text = "Visitar",
+            modifier = Modifier.clickable { execUiIntent(intent = HomeUiIntent.Visit) },
+        )
     }
 }

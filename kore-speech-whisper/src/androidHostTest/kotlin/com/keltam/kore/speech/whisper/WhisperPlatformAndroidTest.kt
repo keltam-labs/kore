@@ -11,19 +11,19 @@ class WhisperPlatformAndroidTest {
     @Test
     fun givenSupportedAbis_whenCheckingWhisper_thenRequiresAnAbiFromTheAar() {
         for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
-            assertTrue(isWhisperSupported(arrayOf("riscv64", abi)))
+            assertTrue(actual = isWhisperSupported(abis = arrayOf("riscv64", abi)))
         }
-        assertFalse(isWhisperSupported(arrayOf("riscv64", "armeabi")))
-        assertFalse(isWhisperSupported(emptyArray()))
+        assertFalse(actual = isWhisperSupported(abis = arrayOf("riscv64", "armeabi")))
+        assertFalse(actual = isWhisperSupported(abis = emptyArray()))
     }
 
     @Test
     fun givenUnaAbiSinBiblioteca_whenFallaElEnlace_thenWhisperInformaBackendIndisponible() {
         val failure = UnsatisfiedLinkError()
-        assertTrue(isNativeLoadFailure(failure))
+        assertTrue(actual = isNativeLoadFailure(error = failure))
         assertEquals(
-            SpeechError.Unavailable(SpeechUnavailableReason.PlatformNotSupported),
-            WhisperSpeechErrors.fromModel(WhisperUnsupportedException(failure)),
+            expected = SpeechError.Unavailable(reason = SpeechUnavailableReason.PlatformNotSupported),
+            actual = WhisperSpeechErrors.fromModel(error = WhisperUnsupportedException(cause = failure)),
         )
     }
 }

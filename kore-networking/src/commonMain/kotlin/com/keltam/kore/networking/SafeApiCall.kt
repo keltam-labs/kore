@@ -35,7 +35,7 @@ public suspend fun <T> safeApiCall(
     block: suspend () -> T,
 ): NetworkOutput<T> {
     val error = try {
-        return Output.Success(block())
+        return Output.Success(data = block())
     } catch (failure: Throwable) {
         currentCoroutineContext().ensureActive()
         if (failure is CancellationException) {
@@ -43,32 +43,35 @@ public suspend fun <T> safeApiCall(
         }
         val causes = failure.checkedCauses()
         when {
-            failure is DtoMappingException -> NetworkError.Serialization(failure.failure)
+            failure is DtoMappingException -> NetworkError.Serialization(cause = failure.failure)
             failure is HttpStatusException -> failure.response.toNetworkError()
             failure is ResponseException -> failure.response.toNetworkError()
             causes.any {
                 it is HttpRequestTimeoutException || it is ConnectTimeoutException ||
-                    it is SocketTimeoutException || platformConnectivity(it) == true
+                    it is SocketTimeoutException || platformConnectivity(failure = it) == true
             } ->
                 NetworkError.Connectivity(
-                    failure,
+                    cause = failure,
                     isTimeout = true,
                 )
             causes.any {
                 it is SerializationException || it is JsonConvertException ||
                     it is NoTransformationFoundException
             } ->
-                NetworkError.Serialization(failure)
-            causes.any { isPlatformFetchFailure(it) || it is IOException || platformConnectivity(it) == false } ->
+                NetworkError.Serialization(cause = failure)
+            causes.any {
+                isPlatformFetchFailure(failure = it) || it is IOException ||
+                    platformConnectivity(failure = it) == false
+            } ->
                 NetworkError.Connectivity(
-                    failure,
+                    cause = failure,
                     isTimeout = false,
                 )
-            failure is Exception -> NetworkError.Unexpected(failure)
+            failure is Exception -> NetworkError.Unexpected(cause = failure)
             else -> throw failure
         }
     }
-    return Output.Failure(mapper?.map(error) ?: error)
+    return Output.Failure(error = mapper?.map(error = error) ?: error)
 }
 
 /**
@@ -77,7 +80,7 @@ public suspend fun <T> safeApiCall(
  */
 public fun HttpResponse.requireSuccess(): HttpResponse {
     if (!status.isSuccess()) {
-        throw HttpStatusException(this)
+        throw HttpStatusException(response = this)
     }
     return this
 }
@@ -90,7 +93,7 @@ public fun <T> mapNetworkDto(block: () -> T): T = try {
     throw failure
 } catch (failure: Exception) {
     failure.checkedCauses()
-    throw DtoMappingException(failure)
+    throw DtoMappingException(failure = failure)
 }
 
 private class DtoMappingException(
@@ -112,7 +115,14 @@ private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
         failure.checkedCauses()
         ""
     }
-    return NetworkError.Http(status.value, body, headers.entries().associate { it.key to it.value.toList() })
+    return NetworkError.Http(
+        code = status.value,
+        body = body,
+        headers = headers.entries().associate {
+            it.key to
+                it.value.toList()
+        },
+    )
 }
 
 /** Propaga el fallo original si contiene un [Error] ajeno al envoltorio de fetch. */
@@ -123,10 +133,10 @@ private fun Throwable.checkedCauses(): List<Throwable> = buildList {
         if (any { it === cause }) {
             break
         }
-        if (cause is Error && !isPlatformFetchFailure(cause)) {
+        if (cause is Error && !isPlatformFetchFailure(failure = cause)) {
             throw this@checkedCauses
         }
-        add(cause)
+        add(element = cause)
         current = cause.cause
     }
 }

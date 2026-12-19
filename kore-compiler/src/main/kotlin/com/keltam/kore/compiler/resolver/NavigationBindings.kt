@@ -19,7 +19,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 internal const val NAVIGATION_PACKAGE = "com.keltam.kore.navigation"
 
 internal fun KSAnnotation.navigationKey(): KSClassDeclaration? =
-    (argument("key") as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration
+    (argument(name = "key") as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration
 
 internal fun KSClassDeclaration.isAccessibleNavigationKey(): Boolean =
     classKind == ClassKind.OBJECT && qualifiedName != null &&
@@ -30,7 +30,11 @@ internal data class ResolvedNavigationBinding(
     val implementation: KSDeclaration,
     val guard: DefinitionSpec? = null,
 ) {
-    fun hint(module: String) = NavigationBindingHint(key.displayName(), implementation.displayName(), module)
+    fun hint(module: String) = NavigationBindingHint(
+        key = key.displayName(),
+        implementation = implementation.displayName(),
+        module = module,
+    )
 }
 
 internal object NavigationBindings {
@@ -41,42 +45,58 @@ internal object NavigationBindings {
         logger: TrackingLogger,
     ): List<ResolvedNavigationBinding> = listOf("KoreShell", "KoreTransition", "KoreGuard").flatMap { annotation ->
         val name = "$NAVIGATION_PACKAGE.$annotation"
-        resolver.getSymbolsWithAnnotation(name).toList().preferActualDeclarations().mapNotNull { symbol ->
+        resolver.getSymbolsWithAnnotation(annotationName = name).toList().preferActualDeclarations().mapNotNull {
+            symbol ->
             val declaration = symbol as? KSDeclaration ?: return@mapNotNull null
-            val key = declaration.findAnnotation(name)?.navigationKey()
+            val key = declaration.findAnnotation(fqn = name)?.navigationKey()
             if (key == null || !key.isAccessibleNavigationKey()) {
                 logger.error(
-                    "@$annotation necesita una clave de navegación accesible declarada como objeto",
-                    symbol,
+                    message = "@$annotation necesita una clave de navegación accesible declarada como objeto",
+                    symbol = symbol,
                 )
                 return@mapNotNull null
             }
             if (annotation == "KoreGuard") {
                 val guard = declaration as? KSClassDeclaration
-                if (guard == null || !guard.isOrExtends("$NAVIGATION_PACKAGE.Guard")) {
-                    logger.error("@KoreGuard requiere una clase que implemente Guard", symbol)
+                if (guard == null || !guard.isOrExtends(qualifiedName = "$NAVIGATION_PACKAGE.Guard")) {
+                    logger.error(
+                        message = "@KoreGuard requiere una clase que implemente Guard",
+                        symbol = symbol,
+                    )
                     return@mapNotNull null
                 }
-                val params = guard.constructorParams("@KoreGuard", logger) ?: return@mapNotNull null
+                val params =
+                    guard.constructorParams(
+                        annotation = "@KoreGuard",
+                        logger = logger,
+                    ) ?: return@mapNotNull null
                 val type = guard.toClassName()
                 val definition =
                     DefinitionSpec(
-                        DefinitionSpec.Kind.SINGLE,
-                        type,
-                        DefinitionSpec.Creation.Constructor(type),
-                        params,
+                        kind = DefinitionSpec.Kind.SINGLE,
+                        type = type,
+                        creation = DefinitionSpec.Creation.Constructor(type = type),
+                        params = params,
                     )
-                return@mapNotNull ResolvedNavigationBinding(key, guard, definition)
+                return@mapNotNull ResolvedNavigationBinding(
+                    key = key,
+                    implementation = guard,
+                    guard = definition,
+                )
             }
             val valid = if (annotation == "KoreShell") {
                 val function = declaration as? KSFunctionDeclaration
-                if (function?.reportContextParameters("@KoreShell", logger) == true) {
+                if (function?.reportContextParameters(
+                        label = "@KoreShell",
+                        logger = logger,
+                    ) == true
+                ) {
                     return@mapNotNull null
                 }
-                function != null && validShell(function)
+                function != null && validShell(function = function)
             } else {
                 declaration is KSClassDeclaration && declaration.classKind == ClassKind.OBJECT &&
-                    declaration.isOrExtends("$NAVIGATION_PACKAGE.NavTransition") &&
+                    declaration.isOrExtends(qualifiedName = "$NAVIGATION_PACKAGE.NavTransition") &&
                     declaration.isAccessibleInModule()
             }
             if (!valid) {
@@ -85,16 +105,22 @@ internal object NavigationBindings {
                 } else {
                     "un objeto accesible que implemente NavTransition"
                 }
-                logger.error("@$annotation requiere $signature", symbol)
+                logger.error(
+                    message = "@$annotation requiere $signature",
+                    symbol = symbol,
+                )
                 return@mapNotNull null
             }
-            ResolvedNavigationBinding(key, declaration)
+            ResolvedNavigationBinding(
+                key = key,
+                implementation = declaration,
+            )
         }
     }
 
     fun isKey(declaration: KSClassDeclaration): Boolean = declaration.isAccessibleNavigationKey() &&
         listOf("KoreGuardKey", "KoreShellKey", "KoreHostKey", "KoreTransitionKey").any {
-            declaration.isOrExtends("$NAVIGATION_PACKAGE.$it")
+            declaration.isOrExtends(qualifiedName = "$NAVIGATION_PACKAGE.$it")
         }
 
     /** Las claves de un módulo de rutas pueden existir sin que ese módulo ejecute KSP. */
@@ -104,10 +130,10 @@ internal object NavigationBindings {
         screens: List<ResolvedScreen>,
     ): List<KSClassDeclaration> = screens.map { it.graph.packageName.asString() }.distinct().flatMap { packageName ->
         resolver
-            .getDeclarationsFromPackage(packageName)
+            .getDeclarationsFromPackage(packageName = packageName)
             .filterIsInstance<KSClassDeclaration>()
-            .flatMap(::publicClasses)
-            .filter(::isKey)
+            .flatMap(transform = ::publicClasses)
+            .filter(predicate = ::isKey)
             .toList()
     }
 
@@ -118,14 +144,14 @@ internal object NavigationBindings {
         ) {
             emptySequence()
         } else {
-            sequenceOf(declaration) +
-                declaration.declarations.filterIsInstance<KSClassDeclaration>().flatMap(::publicClasses)
+            sequenceOf(element = declaration) +
+                declaration.declarations.filterIsInstance<KSClassDeclaration>().flatMap(transform = ::publicClasses)
         }
 
     private fun validShell(function: KSFunctionDeclaration): Boolean {
         if (!function.isVisibleInModule() || function.parentDeclaration != null || function.extensionReceiver != null ||
             function.typeParameters.isNotEmpty() || Modifier.SUSPEND in function.modifiers ||
-            function.findAnnotation(COMPOSABLE) == null ||
+            function.findAnnotation(fqn = COMPOSABLE) == null ||
             function.returnType
                 ?.resolve()
                 ?.declaration
@@ -148,13 +174,16 @@ internal object NavigationBindings {
         val byKey = bindings.groupBy { it.key }
         byKey.filter { (key, entries) -> entries.size > 1 || key in builtins }.forEach { (key, entries) ->
             logger.error(
-                "La clave de navegación $key tiene más de una implementación: " +
+                message = "La clave de navegación $key tiene más de una implementación: " +
                     entries.joinToString { "${it.implementation} (${it.module})" },
-                node,
+                symbol = node,
             )
         }
         required.distinct().filter { it !in byKey && it !in builtins }.forEach {
-            logger.error("Falta la implementación de la clave de navegación $it", node)
+            logger.error(
+                message = "Falta la implementación de la clave de navegación $it",
+                symbol = node,
+            )
         }
     }
 }

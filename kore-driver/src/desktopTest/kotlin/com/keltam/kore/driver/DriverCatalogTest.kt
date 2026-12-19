@@ -10,9 +10,23 @@ import kotlin.test.assertEquals
 class DriverCatalogTest {
     @Test
     fun givenDriverSpec_whenPublishingTools_thenMatchesCliFixture() {
-        val driver = KoreDriver(KoreNavigation(), driverSpec)
-        val catalog = JsonArray(driver.tools().map { Json.encodeToJsonElement(KoreTool.serializer(), it) })
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = driverSpec,
+        )
+        val catalog =
+            JsonArray(
+                content = driver.tools().map {
+                    Json.encodeToJsonElement(
+                        serializer = KoreTool.serializer(),
+                        value = it,
+                    )
+                },
+            )
         val fixture = File("../cli/testdata/driver-tools.json")
-        assertEquals(Json.parseToJsonElement(fixture.readText()), catalog)
+        assertEquals(
+            expected = Json.parseToJsonElement(string = fixture.readText()),
+            actual = catalog,
+        )
     }
 }

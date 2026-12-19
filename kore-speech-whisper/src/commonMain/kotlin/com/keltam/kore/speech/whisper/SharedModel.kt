@@ -58,22 +58,22 @@ internal class SharedModel<T : Any>(
                 }
                 // StateFlow puede omitir un avance intermedio. La etapa de carga conserva si hubo descarga.
                 if (stage is ModelPreparation.Loading && stage.downloaded &&
-                    reported != ModelPreparation.Downloading(1f)
+                    reported != ModelPreparation.Downloading(progress = 1f)
                 ) {
-                    onPreparing(ModelPreparation.Downloading(1f))
+                    onPreparing(ModelPreparation.Downloading(progress = 1f))
                 }
                 reported = stage
                 onPreparing(stage)
             }
 
-            val watch = launch(start = CoroutineStart.UNDISPATCHED) { attempt.progress.collect(::report) }
+            val watch = launch(start = CoroutineStart.UNDISPATCHED) { attempt.progress.collect(collector = ::report) }
             try {
                 attempt.result.await()
             } finally {
                 watch.cancelAndJoin()
                 // Una carga rápida puede terminar antes de que el observador vuelva a ejecutarse.
                 ensureActive()
-                report(attempt.progress.value)
+                report(stage = attempt.progress.value)
             }
         }
     }
@@ -87,10 +87,13 @@ internal class SharedModel<T : Any>(
 
     /** Empieza una preparación con su propio estado. Se llama con [lock]. */
     private fun start(): Attempt<T> {
-        val progress = MutableStateFlow<ModelPreparation>(ModelPreparation.Downloading(null))
+        val progress = MutableStateFlow<ModelPreparation>(value = ModelPreparation.Downloading(progress = null))
         val result = scope.async {
             prepare { stage -> progress.value = stage }.also { ready = it }
         }
-        return Attempt(progress, result).also { preparing = it }
+        return Attempt(
+            progress = progress,
+            result = result,
+        ).also { preparing = it }
     }
 }

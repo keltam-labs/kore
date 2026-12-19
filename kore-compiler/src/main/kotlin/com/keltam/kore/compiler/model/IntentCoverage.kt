@@ -9,7 +9,7 @@ internal data class IntentNode(
     val children: List<IntentNode> = emptyList(),
 ) {
     /** Este intent y los de debajo, cada sealed antes que sus subtipos: el orden de las ramas del `when` generado. */
-    fun preOrder(): List<String> = listOf(name) + children.flatMap { it.preOrder() }
+    fun preOrder(): List<String> = listOf(element = name) + children.flatMap { it.preOrder() }
 }
 
 /**
@@ -59,11 +59,16 @@ internal data class IntentCoverage(
                     }
                     return
                 }
-                node.children.forEach { visit(it, covered) }
+                node.children.forEach {
+                    visit(
+                        node = it,
+                        coveredByAncestor = covered,
+                    )
+                }
             }
 
             visit(
-                root,
+                node = root,
                 coveredByAncestor = false,
             )
             return IntentCoverage(

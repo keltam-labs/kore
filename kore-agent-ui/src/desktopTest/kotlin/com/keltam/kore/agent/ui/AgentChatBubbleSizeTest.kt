@@ -29,29 +29,39 @@ class AgentChatBubbleSizeTest {
     @Test
     fun conservaLosControlesAlReducirElChatAbiertoPorDebajoDe160Dp() = runComposeUiTest {
         val strings = AgentChatStrings()
-        var height by mutableStateOf(280.dp)
+        var height by mutableStateOf(value = 280.dp)
         setContent {
-            Box(Modifier.size(320.dp, height)) {
+            Box(
+                modifier = Modifier.size(
+                    width = 320.dp,
+                    height = height,
+                ),
+            ) {
                 ChatBubble(
-                    AgentChatUiState(),
-                    {},
-                    Modifier,
-                    AgentChatStyle(),
-                    strings,
-                    insets = WindowInsets(0, 0, 0, 0),
+                    state = AgentChatUiState(),
+                    onIntent = {},
+                    modifier = Modifier,
+                    style = AgentChatStyle(),
+                    strings = strings,
+                    insets = WindowInsets(
+                        left = 0,
+                        top = 0,
+                        right = 0,
+                        bottom = 0,
+                    ),
                 )
             }
         }
 
-        val launcher = onNodeWithContentDescription(strings.open)
+        val launcher = onNodeWithContentDescription(label = strings.open)
         launcher.performClick()
         runOnIdle { height = 120.dp }
-        onNodeWithContentDescription(strings.expand).assertIsDisplayed().performClick()
-        onNodeWithContentDescription(strings.collapse).assertIsDisplayed().performClick()
-        onNodeWithContentDescription(strings.minimize).assertIsDisplayed().performClick()
-        onNodeWithContentDescription(strings.restore).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.expand).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.collapse).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.minimize).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.restore).assertIsDisplayed().performClick()
         launcher.performClick()
-        onNodeWithContentDescription(strings.close).assertIsDisplayed().performClick()
+        onNodeWithContentDescription(label = strings.close).assertIsDisplayed().performClick()
         launcher.assertIsDisplayed()
     }
 
@@ -59,18 +69,38 @@ class AgentChatBubbleSizeTest {
     fun mueveLaBurbujaSoloConAltYFlechas() = runComposeUiTest {
         val strings = AgentChatStrings()
         setContent {
-            Box(Modifier.size(320.dp, 280.dp)) {
-                ChatBubble(AgentChatUiState(), {}, Modifier, AgentChatStyle(), strings, WindowInsets(0, 0, 0, 0))
+            Box(
+                modifier = Modifier.size(
+                    width = 320.dp,
+                    height = 280.dp,
+                ),
+            ) {
+                ChatBubble(
+                    state = AgentChatUiState(),
+                    onIntent = {},
+                    modifier = Modifier,
+                    style = AgentChatStyle(),
+                    strings = strings,
+                    insets = WindowInsets(
+                        left = 0,
+                        top = 0,
+                        right = 0,
+                        bottom = 0,
+                    ),
+                )
             }
         }
-        val launcher = onNodeWithContentDescription(strings.open)
+        val launcher = onNodeWithContentDescription(label = strings.open)
         launcher.performClick()
-        onNodeWithContentDescription(strings.close).performClick()
+        onNodeWithContentDescription(label = strings.close).performClick()
         val initial = launcher.fetchSemanticsNode().boundsInRoot
-        launcher.performKeyInput { pressKey(Key.DirectionLeft) }
-        assertEquals(initial, launcher.fetchSemanticsNode().boundsInRoot)
-        launcher.performKeyInput { withKeyDown(Key.AltLeft) { pressKey(Key.DirectionLeft) } }
-        assertTrue(launcher.fetchSemanticsNode().boundsInRoot.left < initial.left)
+        launcher.performKeyInput { pressKey(key = Key.DirectionLeft) }
+        assertEquals(
+            expected = initial,
+            actual = launcher.fetchSemanticsNode().boundsInRoot,
+        )
+        launcher.performKeyInput { withKeyDown(key = Key.AltLeft) { pressKey(key = Key.DirectionLeft) } }
+        assertTrue(actual = launcher.fetchSemanticsNode().boundsInRoot.left < initial.left)
     }
 
     @Test
@@ -80,25 +110,33 @@ class AgentChatBubbleSizeTest {
         val top = 13
         val right = 17
         val bottom = 19
-        var width by mutableStateOf(320.dp)
-        var height by mutableStateOf(280.dp)
+        var width by mutableStateOf(value = 320.dp)
+        var height by mutableStateOf(value = 280.dp)
         setContent {
             Box(
-                Modifier
-                    .size(width, height)
-                    .testTag("zona"),
+                modifier = Modifier
+                    .size(
+                        width = width,
+                        height = height,
+                    )
+                    .testTag(tag = "zona"),
             ) {
                 ChatBubble(
-                    AgentChatUiState(),
-                    {},
-                    Modifier,
-                    AgentChatStyle(),
-                    strings,
-                    insets = WindowInsets(left, top, right, bottom),
+                    state = AgentChatUiState(),
+                    onIntent = {},
+                    modifier = Modifier,
+                    style = AgentChatStyle(),
+                    strings = strings,
+                    insets = WindowInsets(
+                        left = left,
+                        top = top,
+                        right = right,
+                        bottom = bottom,
+                    ),
                 )
             }
         }
-        val launcher = onNodeWithContentDescription(strings.open)
+        val launcher = onNodeWithContentDescription(label = strings.open)
 
         fun assertPosition(
             dockedRight: Boolean,
@@ -106,19 +144,19 @@ class AgentChatBubbleSizeTest {
         ) {
             launcher.assertIsDisplayed()
             val bounds = launcher.fetchSemanticsNode().boundsInRoot
-            val zone = onNodeWithTag("zona").fetchSemanticsNode().boundsInRoot
+            val zone = onNodeWithTag(testTag = "zona").fetchSemanticsNode().boundsInRoot
             assertEquals(
-                if (dockedRight) zone.right - right else zone.left + left,
-                if (dockedRight) bounds.right else bounds.left,
+                expected = if (dockedRight) zone.right - right else zone.left + left,
+                actual = if (dockedRight) bounds.right else bounds.left,
                 absoluteTolerance = 1f,
             )
             val travel = zone.height - top - bottom - bounds.height
             assertEquals(
-                zone.top + top + travel * fraction,
-                bounds.top,
+                expected = zone.top + top + travel * fraction,
+                actual = bounds.top,
                 absoluteTolerance = 1f,
             )
-            assertTrue(bounds.bottom <= zone.bottom - bottom)
+            assertTrue(actual = bounds.bottom <= zone.bottom - bottom)
         }
 
         assertPosition(
@@ -130,7 +168,7 @@ class AgentChatBubbleSizeTest {
             dockedRight = true,
             fraction = 0.8f,
         )
-        launcher.performCustomAccessibilityActionWithLabel(strings.dockLeft)
+        launcher.performCustomAccessibilityActionWithLabel(label = strings.dockLeft)
         assertPosition(
             dockedRight = false,
             fraction = 0.8f,
@@ -140,13 +178,13 @@ class AgentChatBubbleSizeTest {
             dockedRight = false,
             fraction = 0.8f,
         )
-        launcher.performCustomAccessibilityActionWithLabel(strings.moveUp)
+        launcher.performCustomAccessibilityActionWithLabel(label = strings.moveUp)
         assertPosition(
             dockedRight = false,
             fraction = 0.7f,
         )
-        launcher.performCustomAccessibilityActionWithLabel(strings.moveDown)
-        launcher.performCustomAccessibilityActionWithLabel(strings.dockRight)
+        launcher.performCustomAccessibilityActionWithLabel(label = strings.moveDown)
+        launcher.performCustomAccessibilityActionWithLabel(label = strings.dockRight)
         assertPosition(
             dockedRight = true,
             fraction = 0.8f,

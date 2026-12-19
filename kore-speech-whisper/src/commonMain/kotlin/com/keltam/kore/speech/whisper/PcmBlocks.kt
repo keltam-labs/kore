@@ -10,23 +10,34 @@ internal suspend fun PcmAudioStream.readBlocks(
 ) {
     val silence = SilenceWatch()
     val voice = WhisperVoiceActivity()
-    val buffer = ByteArray(PcmMicrophone.CHUNK_BYTES)
+    val buffer = ByteArray(size = PcmMicrophone.CHUNK_BYTES)
     while (true) {
         currentCoroutineContext().ensureActive()
-        val read = readWithTimeout(buffer)
+        val read = readWithTimeout(buffer = buffer)
         if (read < 0) {
             return
         }
         if (read == 0) {
-            delay(10)
+            delay(timeMillis = 10)
             continue
         }
-        if (silence.isSilentTooLong(buffer, read)) {
+        if (silence.isSilentTooLong(
+                buffer = buffer,
+                length = read,
+            )
+        ) {
             throw MicrophoneSilentException()
         }
-        val samples = WhisperAudio.toFloat(buffer, read)
-        val level = WhisperAudio.level(samples)
-        val hasVoice = voice.isVoice(buffer, read, level)
+        val samples = WhisperAudio.toFloat(
+            pcm = buffer,
+            length = read,
+        )
+        val level = WhisperAudio.level(samples = samples)
+        val hasVoice = voice.isVoice(
+            buffer = buffer,
+            size = read,
+            level = level,
+        )
         if (!consume(samples, level, hasVoice)) {
             return
         }

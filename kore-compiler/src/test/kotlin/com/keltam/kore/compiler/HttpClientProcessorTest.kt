@@ -12,10 +12,10 @@ class HttpClientProcessorTest {
     @Test
     fun givenContextClient_whenRegistering_thenReportsMissingContext() {
         assertError(
-            "@HttpClientInstance notes.client no admite parámetros de contexto",
+            expected = "@HttpClientInstance notes.client no admite parámetros de contexto",
             source(
-                "notes",
-                """
+                pkg = "notes",
+                body = """
             @KoreModule class NotesKore
             context(label: String)
             @HttpClientInstance fun client(): HttpClient = error(label)
@@ -27,10 +27,10 @@ class HttpClientProcessorTest {
     @Test
     fun givenBlankClientName_whenRegistering_thenReportsInvalidQualifier() {
         assertError(
-            "@HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+            expected = "@HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
             source(
-                "notes",
-                """
+                pkg = "notes",
+                body = """
                 @KoreModule class NotesKore
                 @HttpClientInstance(" ") fun client(): HttpClient = error("sin cliente")
             """,
@@ -42,8 +42,8 @@ class HttpClientProcessorTest {
     fun givenDefaultAndNamedClients_whenLoadedInKoin_thenRegistersBothAndInjectsParameters() {
         val result = compile(
             source(
-                "notes",
-                """
+                pkg = "notes",
+                body = """
                 @KoreModule class NotesKore
 
                 typealias Api = HttpClient
@@ -82,15 +82,42 @@ class HttpClientProcessorTest {
             """,
             ),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val generated = result.generatedFiles().values.joinToString("\n")
-        assertContains(generated, "single<HttpClient> { publicClient() }")
-        assertContains(generated, "single<HttpClient>(named(\"auth\")) { authClient(")
-        assertContains(generated, "httpClients = [\"\", \"auth\"]")
-        assertContains(generated, "httpClientsBy =")
-        assertContains(generated, "@HttpClientManifest(provided = [\"\", \"auth\"])")
-        assertEquals(2, Regex(Regex.escape("onClose { it?.close() }")).findAll(generated).count())
-        assertEquals("público privado", result.run("notes.Check"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        val generated = result.generatedFiles().values.joinToString(separator = "\n")
+        assertContains(
+            charSequence = generated,
+            other = "single<HttpClient> { publicClient() }",
+        )
+        assertContains(
+            charSequence = generated,
+            other = "single<HttpClient>(named(\"auth\")) { authClient(",
+        )
+        assertContains(
+            charSequence = generated,
+            other = "httpClients = [\"\", \"auth\"]",
+        )
+        assertContains(
+            charSequence = generated,
+            other = "httpClientsBy =",
+        )
+        assertContains(
+            charSequence = generated,
+            other = "@HttpClientManifest(provided = [\"\", \"auth\"])",
+        )
+        assertEquals(
+            expected = 2,
+            actual = Regex(
+                pattern = Regex.escape(literal = "onClose { it?.close() }"),
+            ).findAll(input = generated).count(),
+        )
+        assertEquals(
+            expected = "público privado",
+            actual = result.run(className = "notes.Check"),
+        )
     }
 
     @Test
@@ -98,8 +125,8 @@ class HttpClientProcessorTest {
         val result =
             compile(
                 source(
-                    "notes",
-                    """
+                    pkg = "notes",
+                    body = """
             @KoreModule class NotesKore
             object Clients {
                 @HttpClientInstance fun nested(): HttpClient = error("sin cliente")
@@ -115,7 +142,11 @@ class HttpClientProcessorTest {
         """,
                 ),
             )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         for ((name, message) in mapOf(
             "Clients.nested" to "debe ser una función de primer nivel",
             "hidden" to "debe ser pública o internal",
@@ -126,7 +157,10 @@ class HttpClientProcessorTest {
             "wrong" to "debe devolver HttpClient",
             "suspending" to "no puede ser suspend",
         )) {
-            assertContains(result.messages, "[Kore] @HttpClientInstance notes.$name $message")
+            assertContains(
+                charSequence = result.messages,
+                other = "[Kore] @HttpClientInstance notes.$name $message",
+            )
         }
     }
 
@@ -134,20 +168,39 @@ class HttpClientProcessorTest {
     fun givenTwoFeaturesWithSameClients_whenAppDiscoversThem_thenReportsBothDuplicates() {
         val features = listOf("notes", "status").map { feature ->
             compile(
-                source(feature, clients()),
-                options = mapOf("kore.moduleId" to ":$feature"),
-            ).also { assertEquals(ExitCode.OK, it.exitCode, it.messages) }
+                source(
+                    pkg = feature,
+                    body = clients(),
+                ),
+                options = mapOf(pair = "kore.moduleId" to ":$feature"),
+            ).also {
+                assertEquals(
+                    expected = ExitCode.OK,
+                    actual = it.exitCode,
+                    message = it.messages,
+                )
+            }
         }
         val result = compile(
-            source("app", ""),
+            source(
+                pkg = "app",
+                body = "",
+            ),
             classpath = features.map { it.outputDirectory },
             options = mapOf("kore.app" to "true", "kore.package" to "app"),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] El HttpClient por defecto se declara más de una vez: :notes, :status")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         assertContains(
-            result.messages,
-            "[Kore] El HttpClient con nombre \"auth\" se declara más de una vez: :notes, :status",
+            charSequence = result.messages,
+            other = "[Kore] El HttpClient por defecto se declara más de una vez: :notes, :status",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] El HttpClient con nombre \"auth\" se declara más de una vez: :notes, :status",
         )
     }
 
@@ -156,8 +209,8 @@ class HttpClientProcessorTest {
         val feature =
             compile(
                 source(
-                    "notes",
-                    """
+                    pkg = "notes",
+                    body = """
             class NotesKore
             val NotesKore.koinModule get() = module {}
             @OptIn(KoreInternalApi::class)
@@ -167,18 +220,22 @@ class HttpClientProcessorTest {
         """,
                 ),
             )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
 
         assertError(
-            "El HttpClient con nombre \"auth\" se declara más de una vez: app.authClient, notes.NotesKore",
+            expected = "El HttpClient con nombre \"auth\" se declara más de una vez: app.authClient, notes.NotesKore",
             source(
-                "app",
-                """
+                pkg = "app",
+                body = """
                 @Kore(modules = [notes.NotesKore::class]) class AppKore
                 ${clients()}
             """,
             ),
-            classpath = listOf(feature.outputDirectory),
+            classpath = listOf(element = feature.outputDirectory),
         )
     }
 
@@ -191,8 +248,8 @@ class HttpClientProcessorTest {
         pkg: String,
         body: String,
     ): SourceFile = SourceFile.kotlin(
-        "$pkg.kt",
-        """
+        name = "$pkg.kt",
+        contents = """
         package $pkg
 
         import com.keltam.kore.*

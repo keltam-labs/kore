@@ -23,7 +23,7 @@ import kotlin.reflect.KClass
  * sealed que lo contiene) y que ninguna quede sin alcanzarse.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class Action(
     /** Los intents que atiende la función. Los lee el procesador de Kore (kore-compiler). */
     vararg val intents: KClass<out UiIntent>,

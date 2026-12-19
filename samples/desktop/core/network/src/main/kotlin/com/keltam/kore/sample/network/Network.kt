@@ -17,26 +17,32 @@ internal const val STATUS = "status"
 const val NOTES_CHANGED = "notes.changed"
 
 @HttpClientInstance
-internal fun notesHttpClient(engine: HttpClientEngine): HttpClient = client(engine, "https://notas.example/")
+internal fun notesHttpClient(engine: HttpClientEngine): HttpClient = client(
+    engine = engine,
+    baseUrl = "https://notas.example/",
+)
 
-@HttpClientInstance(STATUS)
-internal fun statusHttpClient(engine: HttpClientEngine): HttpClient = client(engine, "https://estado.example/")
+@HttpClientInstance(name = STATUS)
+internal fun statusHttpClient(engine: HttpClientEngine): HttpClient = client(
+    engine = engine,
+    baseUrl = "https://estado.example/",
+)
 
 private fun client(
     engine: HttpClientEngine,
     baseUrl: String,
-): HttpClient = HttpClient(engine) {
+): HttpClient = HttpClient(engine = engine) {
     expectSuccess = true
-    defaultRequest { url(baseUrl) }
-    install(ContentNegotiation) { json() }
+    defaultRequest { url(urlString = baseUrl) }
+    install(plugin = ContentNegotiation) { json() }
 }
 
 @RemoteDS(client = STATUS)
 interface StatusRemoteDS {
-    @Get("status")
+    @Get(path = "status")
     suspend fun status(): NetworkOutput<String>
 
     /** Vuelve las notas del servidor a las de fábrica. */
-    @Post("reset")
+    @Post(path = "reset")
     suspend fun reset(): NetworkOutput<Unit>
 }

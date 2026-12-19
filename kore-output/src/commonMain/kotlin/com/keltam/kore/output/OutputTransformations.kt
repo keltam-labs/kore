@@ -2,19 +2,19 @@ package com.keltam.kore.output
 
 /** Transforma el dato de un éxito con [transform] y conserva el fallo original. */
 public inline fun <T, E, R> Output<T, E>.map(transform: (T) -> R): Output<R, E> = when (this) {
-    is Output.Success -> Output.Success(transform(data))
+    is Output.Success -> Output.Success(data = transform(data))
     is Output.Failure -> this
 }
 
 /** Transforma el error de un fallo con [transform] y conserva el éxito original. */
 public inline fun <T, E, F> Output<T, E>.mapFailure(transform: (E) -> F): Output<T, F> = when (this) {
     is Output.Success -> this
-    is Output.Failure -> Output.Failure(transform(error))
+    is Output.Failure -> Output.Failure(error = transform(error))
 }
 
 /** Transforma con [transform] cada elemento de la lista de un éxito y conserva el fallo original. */
 public inline fun <T, E, R> Output<List<T>, E>.mapEach(transform: (T) -> R): Output<List<R>, E> =
-    map { it.map(transform) }
+    map { it.map(transform = transform) }
 
 /** Continúa un éxito con la operación [transform] y propaga el fallo original. */
 public inline fun <T, E, R> Output<T, E>.flatMap(transform: (T) -> Output<R, E>): Output<R, E> = when (this) {

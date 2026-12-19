@@ -42,8 +42,8 @@ internal class RemoteDataSourceResolver(
         KoreNames.HTTP_BODY to Kind.BODY,
         KoreNames.HTTP_URL to Kind.URL,
     )
-    private val headerName = Regex("[!#\$%&'*+.^_`|~0-9A-Za-z-]+")
-    private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+    private val headerName = Regex(pattern = "[!#\$%&'*+.^_`|~0-9A-Za-z-]+")
+    private val scheme = Regex(pattern = "^[A-Za-z][A-Za-z0-9+.-]*:")
     private val scalarTypes = setOf(
         "Boolean",
         "Byte",
@@ -81,41 +81,74 @@ internal class RemoteDataSourceResolver(
         client: String,
     ): ResolvedRemoteDataSource? {
         val label = "@RemoteDS ${declaration.displayName()}"
-        if (classNamed(KoreNames.NETWORK_ERROR.canonicalName) == null) {
-            logger.error("$label necesita kore-networking. Activa networking() en el plugin de Kore", declaration)
+        if (classNamed(name = KoreNames.NETWORK_ERROR.canonicalName) == null) {
+            logger.error(
+                message = "$label necesita kore-networking. Activa networking() en el plugin de Kore",
+                symbol = declaration,
+            )
             return null
         }
-        if (!LayerNames.matchesDataSource(declaration.simpleName.asString(), "RemoteDS")) {
-            logger.error("$label debe llamarse <Base>RemoteDS", declaration)
+        if (!LayerNames.matchesDataSource(
+                name = declaration.simpleName.asString(),
+                annotation = "RemoteDS",
+            )
+        ) {
+            logger.error(
+                message = "$label debe llamarse <Base>RemoteDS",
+                symbol = declaration,
+            )
             return null
         }
         val accessible = declaration.isAccessibleInModule()
         if (!accessible || declaration.typeParameters.isNotEmpty()) {
-            logger.error("$label requiere una interfaz pública o internal accesible y sin genéricos", declaration)
+            logger.error(
+                message = "$label requiere una interfaz pública o internal accesible y sin genéricos",
+                symbol = declaration,
+            )
             return null
         }
         if (declaration.getAllProperties().any()) {
-            logger.error("$label no admite propiedades", declaration)
+            logger.error(
+                message = "$label no admite propiedades",
+                symbol = declaration,
+            )
             return null
         }
 
         val contract = declaration.toClassName()
-        val implementation = ClassName(contract.packageName, contract.simpleNames.joinToString("_") + "Impl")
+        val implementation = ClassName(
+            packageName = contract.packageName,
+            contract.simpleNames.joinToString(separator = "_") + "Impl",
+        )
         val members = declaration
             .getAllFunctions()
             .filter { it.isAbstract && it.parentDeclaration?.displayName() != "kotlin.Any" }
             .toList()
-        val resolved = members.mapNotNull { member -> function(member, declaration)?.let { member to it } }
+        val resolved = members.mapNotNull {
+            member ->
+            function(
+                function = member,
+                contract = declaration,
+            )?.let {
+                member to
+                    it
+            }
+        }
         val functions = resolved.map { it.second }
         val usedMappers = functions.flatMap { listOfNotNull(it.bodyMapper, it.response?.mapper) }.toSet()
         val files =
-            listOfNotNull(declaration.containingFile) + members.mapNotNull { it.containingFile } +
+            listOfNotNull(element = declaration.containingFile) + members.mapNotNull { it.containingFile } +
                 mappers.filter { it.member in usedMappers }.mapNotNull { it.declaration.containingFile }
         return ResolvedRemoteDataSource(
-            RemoteDataSourceSpec(contract, implementation, client.takeIf { it.isNotBlank() }, functions),
-            declaration,
-            files.distinct(),
-            resolved.map { it.first },
+            spec = RemoteDataSourceSpec(
+                contract = contract,
+                implementation = implementation,
+                client = client.takeIf { it.isNotBlank() },
+                functions = functions,
+            ),
+            declaration = declaration,
+            files = files.distinct(),
+            functionDeclarations = resolved.map { it.first },
         )
     }
 
@@ -126,153 +159,198 @@ internal class RemoteDataSourceResolver(
         val label = "@RemoteDS ${contract.displayName()}.${function.simpleName.asString()}"
 
         fun invalid(message: String): RemoteFunctionSpec? {
-            logger.error("$label $message", function)
+            logger.error(
+                message = "$label $message",
+                symbol = function,
+            )
             return null
         }
         if (Modifier.SUSPEND !in function.modifiers) {
-            return invalid("debe ser suspend")
+            return invalid(message = "debe ser suspend")
         }
         if (function.extensionReceiver != null || function.typeParameters.isNotEmpty() ||
             function.contextParameters.isNotEmpty() || !function.isVisibleInModule()
         ) {
-            return invalid("requiere una función accesible, sin receptor, genéricos ni parámetros de contexto")
+            return invalid(
+                message = "requiere una función accesible, sin receptor, genéricos ni parámetros de contexto",
+            )
         }
 
         val http = KoreNames.HTTP_METHOD_ANNOTATIONS.mapNotNull { (name, qualifiedName) ->
-            function.findAnnotation(qualifiedName)?.let { name to it }
+            function.findAnnotation(fqn = qualifiedName)?.let { name to it }
         }
         val (method, annotation) = http.singleOrNull()
-            ?: return invalid("requiere exactamente una anotación de método HTTP")
-        val path = annotation.argument("path") as? String ?: ""
+            ?: return invalid(message = "requiere exactamente una anotación de método HTTP")
+        val path = annotation.argument(name = "path") as? String ?: ""
 
-        val signature = function.asMemberOf(contract.asStarProjectedType())
+        val signature = function.asMemberOf(containing = contract.asStarProjectedType())
         val result = signature.returnType?.expandedType() as? ParameterizedTypeName
         if (result == null || result.isNullable || result.rawType != KoreNames.OUTPUT ||
             result.typeArguments.size != 2 ||
             result.typeArguments[1] != KoreNames.NETWORK_ERROR
         ) {
-            return invalid("debe devolver ${KoreNames.NETWORK_OUTPUT.simpleName}<T>")
+            return invalid(message = "debe devolver ${KoreNames.NETWORK_OUTPUT.simpleName}<T>")
         }
         val payload = result.typeArguments.first()
 
         val args = function.parameters.mapIndexed { index, parameter ->
-            val name = parameter.name?.asString() ?: return invalid("requiere parámetros con nombre")
+            val name = parameter.name?.asString() ?: return invalid(message = "requiere parámetros con nombre")
             val matching = parameterAnnotations.mapNotNull { (qualifiedName, kind) ->
-                parameter.findAnnotation(qualifiedName)?.let { kind to it }
+                parameter.findAnnotation(fqn = qualifiedName)?.let { kind to it }
             }
             val (kind, binding) = matching.singleOrNull()
-                ?: return invalid("el parámetro $name requiere exactamente una anotación HTTP de parámetro")
+                ?: return invalid(message = "el parámetro $name requiere exactamente una anotación HTTP de parámetro")
             val type = signature.parameterTypes[index]?.expandedType()
-                ?: return invalid("no puede resolver el tipo de $name")
+                ?: return invalid(message = "no puede resolver el tipo de $name")
             if (parameter.isVararg) {
-                return invalid("el parámetro $name no admite vararg")
+                return invalid(message = "el parámetro $name no admite vararg")
             }
             if (kind == Kind.PATH && type.isNullable) {
-                return invalid("@Path requiere un parámetro no nulo")
+                return invalid(message = "@Path requiere un parámetro no nulo")
             }
             if (kind == Kind.URL &&
                 (type.isNullable || type.rawClass()?.canonicalName !in setOf("kotlin.String", "io.ktor.http.Url"))
             ) {
-                return invalid("@Url requiere un String o Url no nulo")
+                return invalid(message = "@Url requiere un String o Url no nulo")
             }
-            val httpName = (binding.argument("name") as? String).orEmpty().ifEmpty { name }
+            val httpName = (binding.argument(name = "name") as? String).orEmpty().ifEmpty { name }
             if (kind == Kind.HEADER &&
-                !headerName.matches(httpName)
+                !headerName.matches(input = httpName)
             ) {
-                return invalid("@Header tiene un nombre inválido: $httpName")
+                return invalid(message = "@Header tiene un nombre inválido: $httpName")
             }
             val repeated = kind == Kind.QUERY &&
-                type.rawClass()?.canonicalName?.let { classNamed(it)?.isOrExtends("kotlin.collections.Iterable") } ==
+                type.rawClass()?.canonicalName?.let {
+                    classNamed(
+                        name = it,
+                    )?.isOrExtends(qualifiedName = "kotlin.collections.Iterable")
+                } ==
                 true
-            RemoteParameterSpec(ParameterSpec.builder(name, type).build(), kind, httpName, repeated, type.isNullable)
+            RemoteParameterSpec(
+                parameter = ParameterSpec
+                    .builder(
+                        name = name,
+                        type = type,
+                    ).build(),
+                kind = kind,
+                name = httpName,
+                repeated = repeated,
+                nullable = type.isNullable,
+            )
         }
 
         val urls = args.count { it.kind == Kind.URL }
         if (urls > 1) {
-            return invalid("admite un solo @Url")
+            return invalid(message = "admite un solo @Url")
         }
         if (urls == 1 && path.isNotEmpty()) {
-            return invalid("@Url requiere una ruta vacía")
+            return invalid(message = "@Url requiere una ruta vacía")
         }
         if (urls == 0 && path.isEmpty()) {
-            return invalid("una ruta vacía requiere @Url")
+            return invalid(message = "una ruta vacía requiere @Url")
         }
-        if (path.startsWith('/')) {
-            return invalid("requiere una ruta relativa a la URL base, sin / inicial")
+        if (path.startsWith(char = '/')) {
+            return invalid(message = "requiere una ruta relativa a la URL base, sin / inicial")
         }
-        if (scheme.containsMatchIn(path) || '?' in path || '#' in path ||
-            remotePlaceholder.replace(path, "").any { it == '{' || it == '}' }
+        if (scheme.containsMatchIn(input = path) || '?' in path || '#' in path ||
+            remotePlaceholder
+                .replace(
+                    input = path,
+                    replacement = "",
+                ).any { it == '{' || it == '}' }
         ) {
-            return invalid("requiere una ruta HTTP relativa con marcadores {nombre}")
+            return invalid(message = "requiere una ruta HTTP relativa con marcadores {nombre}")
         }
 
-        val placeholders = remotePlaceholder.findAll(path).map { it.groupValues[1] }.toSet()
+        val placeholders = remotePlaceholder.findAll(input = path).map { it.groupValues[1] }.toSet()
         val paths = args.filter { it.kind == Kind.PATH }
         if (paths.distinctBy { it.name }.size != paths.size) {
-            return invalid("repite un nombre de @Path")
+            return invalid(message = "repite un nombre de @Path")
         }
         val missing = placeholders - paths.map { it.name }.toSet()
         if (missing.isNotEmpty()) {
-            return invalid("tiene marcadores sin @Path: ${missing.joinToString()}")
+            return invalid(message = "tiene marcadores sin @Path: ${missing.joinToString()}")
         }
         val extra = paths.map { it.name }.toSet() - placeholders
         if (extra.isNotEmpty()) {
-            return invalid("tiene @Path sin marcador: ${extra.joinToString()}")
+            return invalid(message = "tiene @Path sin marcador: ${extra.joinToString()}")
         }
 
         val bodies = args.filter { it.kind == Kind.BODY }
         if (bodies.size > 1) {
-            return invalid("admite un solo @Body")
+            return invalid(message = "admite un solo @Body")
         }
         if (bodies.isNotEmpty() && (method == "Get" || method == "Delete")) {
-            return invalid("@$method no admite @Body")
+            return invalid(message = "@$method no admite @Body")
         }
 
-        val headers = function.findAnnotation(KoreNames.HTTP_HEADERS)?.strings("value").orEmpty().map { header ->
-            val name = header.substringBefore(':')
-            val value = header.substringAfter(':', "").trim(' ', '\t')
-            if (':' !in header || !headerName.matches(name) ||
-                value.any { (it < ' ' && it != '\t') || it == '\u007f' }
-            ) {
-                return invalid("tiene un @Headers mal formado: $header. Usa \"Nombre: valor\"")
+        val headers = function
+            .findAnnotation(
+                fqn = KoreNames.HTTP_HEADERS,
+            )?.strings(name = "value")
+            .orEmpty()
+            .map { header ->
+                val name = header.substringBefore(delimiter = ':')
+                val value = header
+                    .substringAfter(
+                        delimiter = ':',
+                        missingDelimiterValue = "",
+                    ).trim(' ', '\t')
+                if (':' !in header || !headerName.matches(input = name) ||
+                    value.any { (it < ' ' && it != '\t') || it == '\u007f' }
+                ) {
+                    return invalid(message = "tiene un @Headers mal formado: $header. Usa \"Nombre: valor\"")
+                }
+                name to value
             }
-            name to value
-        }
 
         val body = bodies.singleOrNull()?.parameter?.type
         val matchingBody = if (body == null) {
             emptyList()
         } else {
-            mappers.filter { it.receiver == body.copy(nullable = false) && isSerializable(it.result) }
+            mappers.filter { it.receiver == body.copy(nullable = false) && isSerializable(type = it.result) }
         }
         if (matchingBody.size >
             1
         ) {
-            return invalid("tiene un @DtoMapper de cuerpo ambiguo: ${matchingBody.joinToString { it.signature }}")
+            return invalid(
+                message = "tiene un @DtoMapper de cuerpo ambiguo: ${matchingBody.joinToString { it.signature }}",
+            )
         }
         val bodyMapper = matchingBody.singleOrNull()
-        if (body != null && bodyMapper == null && !isSerializable(body)) {
+        if (body != null && bodyMapper == null && !isSerializable(type = body)) {
             val type = body.rawClass()?.simpleName ?: "Cuerpo"
             val dto = "${type}Dto"
             val receiver = body.copy(nullable = false)
             return invalid(
-                "requiere un @Body serializable. Declara @DtoMapper fun $receiver.to$dto(): $dto con retorno serializable",
+                message = "requiere un @Body serializable. " +
+                    "Declara @DtoMapper fun $receiver.to$dto(): $dto con retorno serializable",
             )
         }
 
-        val response = if (payload == UNIT) null else response(payload, label, function) ?: return null
+        val response = if (payload ==
+            UNIT
+        ) {
+            null
+        } else {
+            response(
+                payload = payload,
+                label = label,
+                function = function,
+            ) ?: return null
+        }
         val bodyWireType =
             bodyMapper?.result?.let { it.copy(nullable = it.isNullable || body?.isNullable == true) } ?: body
         return RemoteFunctionSpec(
-            function.simpleName.asString(),
-            result,
-            method,
-            path,
-            headers,
-            args,
-            bodyMapper?.member,
-            bodyWireType,
-            response,
+            name = function.simpleName.asString(),
+            returnType = result,
+            method = method,
+            path = path,
+            headers = headers,
+            parameters = args,
+            bodyMapper = bodyMapper?.member,
+            bodyWireType = bodyWireType,
+            response = response,
         )
     }
 
@@ -284,16 +362,16 @@ internal class RemoteDataSourceResolver(
         val element = (payload as? ParameterizedTypeName)?.takeIf { it.rawType == LIST }?.typeArguments?.singleOrNull()
 
         fun matching(target: TypeName) = mappers.filter {
-            it.result == target.copy(nullable = false) && isSerializable(it.receiver)
+            it.result == target.copy(nullable = false) && isSerializable(type = it.receiver)
         }
-        val exact = matching(payload)
-        val elementMatches = if (exact.isEmpty() && element != null) matching(element) else emptyList()
+        val exact = matching(target = payload)
+        val elementMatches = if (exact.isEmpty() && element != null) matching(target = element) else emptyList()
         val matches = exact.ifEmpty { elementMatches }
         val mapElements = elementMatches.isNotEmpty()
         if (matches.size > 1) {
             logger.error(
-                "$label tiene un @DtoMapper de respuesta ambiguo: ${matches.joinToString { it.signature }}",
-                function,
+                message = "$label tiene un @DtoMapper de respuesta ambiguo: ${matches.joinToString { it.signature }}",
+                symbol = function,
             )
             return null
         }
@@ -305,29 +383,32 @@ internal class RemoteDataSourceResolver(
                     .parameterizedBy(
                         mapper.receiver.copy(
                             nullable =
-                                requireNotNull(element).isNullable || mapper.receiver.isNullable,
+                                requireNotNull(value = element).isNullable || mapper.receiver.isNullable,
                         ),
                     ).copy(nullable = payload.isNullable)
             else -> mapper.receiver.copy(nullable = payload.isNullable || mapper.receiver.isNullable)
         }
-        if (!isSerializable(wireType)) {
+        if (!isSerializable(type = wireType)) {
             val target = element ?: payload
             val name = target.rawClass()?.simpleName ?: "Respuesta"
-            val dto = ClassName("", "${name}Dto")
+            val dto = ClassName(
+                packageName = "",
+                "${name}Dto",
+            )
+            val returnType = target.copy(nullable = false)
             logger.error(
-                "$label requiere una respuesta serializable. Declara @DtoMapper fun $dto.to$name(): ${target.copy(
-                    nullable = false,
-                )} con receptor serializable",
-                function,
+                message = "$label requiere una respuesta serializable. " +
+                    "Declara @DtoMapper fun $dto.to$name(): $returnType con receptor serializable",
+                symbol = function,
             )
             return null
         }
         return RemoteResponseSpec(
-            wireType,
-            mapper?.member,
-            mapElements,
-            element?.isNullable == true,
-            payload.isNullable,
+            wireType = wireType,
+            mapper = mapper?.member,
+            mapElements = mapElements,
+            nullableElements = element?.isNullable == true,
+            nullablePayload = payload.isNullable,
         )
     }
 
@@ -337,13 +418,13 @@ internal class RemoteDataSourceResolver(
             return true
         }
         val arguments = (type as? ParameterizedTypeName)?.typeArguments.orEmpty()
-        val declaration = classNamed(name)
+        val declaration = classNamed(name = name)
         return (
             name in collectionTypes || declaration?.classKind == ClassKind.ENUM_CLASS ||
-                declaration?.findAnnotation(KoreNames.SERIALIZABLE) != null
-        ) && arguments.all(::isSerializable)
+                declaration?.findAnnotation(fqn = KoreNames.SERIALIZABLE) != null
+        ) && arguments.all(predicate = ::isSerializable)
     }
 
     private fun classNamed(name: String): KSClassDeclaration? =
-        resolver.getClassDeclarationByName(resolver.getKSNameFromString(name))
+        resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name = name))
 }

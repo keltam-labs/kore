@@ -10,7 +10,7 @@ internal data class ViewModelSpec(
     val constructorParams: List<InjectedParamSpec>,
     val dispatchable: Boolean = false,
 ) {
-    private val baseName = viewModel.simpleNames.joinToString("")
+    private val baseName = viewModel.simpleNames.joinToString(separator = "")
     val dispatchFileName: String get() = "${baseName}Dispatch"
     val decoderName: String get() = "decode${baseName}Intent"
 
@@ -74,11 +74,13 @@ internal data class KoreManifestSpec(
     val httpClients: List<String?> = emptyList(),
     val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {
-    val manifestClass: ClassName get() = manifestClassOf(module)
+    val manifestClass: ClassName get() = manifestClassOf(module = module)
 
     companion object {
         /** `<Entrada>Manifest`, en el paquete del `@KoreModule`. */
-        fun manifestClassOf(module: ClassName): ClassName =
-            ClassName(module.packageName, module.simpleNames.joinToString("") + "Manifest")
+        fun manifestClassOf(module: ClassName): ClassName = ClassName(
+            packageName = module.packageName,
+            module.simpleNames.joinToString(separator = "") + "Manifest",
+        )
     }
 }

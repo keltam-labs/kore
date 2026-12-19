@@ -6,5 +6,5 @@ package com.keltam.kore
  * reemplaza `MaterialTheme` a mano en `App.kt`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreTheme

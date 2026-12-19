@@ -12,10 +12,16 @@ internal object RepositoryResolver {
         logger: TrackingLogger,
     ): ResolvedDefinition? {
         val name = declaration.displayName()
-        val params = declaration.constructorParams("@Repository", logger)
-        val expected = LayerNames.repositoryInterface(declaration.simpleName.asString())
+        val params = declaration.constructorParams(
+            annotation = "@Repository",
+            logger = logger,
+        )
+        val expected = LayerNames.repositoryInterface(name = declaration.simpleName.asString())
         if (expected == null) {
-            logger.error("@Repository $name debe llamarse <Base>RepositoryImpl", declaration)
+            logger.error(
+                message = "@Repository $name debe llamarse <Base>RepositoryImpl",
+                symbol = declaration,
+            )
             return null
         }
 
@@ -27,15 +33,24 @@ internal object RepositoryResolver {
                 } == true
             }.toList()
         if (matches.size != 1) {
-            logger.error("@Repository $name debe implementar directamente una única interfaz $expected", declaration)
+            logger.error(
+                message = "@Repository $name debe implementar directamente una única interfaz $expected",
+                symbol = declaration,
+            )
             return null
         }
         if (params == null) {
             return null
         }
         val contract = matches.single()
-        val definition = declaration.factoryDefinition(params, contract)
-        val queued = queues.resolve(declaration, contract)
+        val definition = declaration.factoryDefinition(
+            params = params,
+            registeredType = contract,
+        )
+        val queued = queues.resolve(
+            implementation = declaration,
+            contract = contract,
+        )
         return definition.copy(spec = definition.spec.copy(queued = queued))
     }
 }

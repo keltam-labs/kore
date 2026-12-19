@@ -14,31 +14,67 @@ import kotlin.test.assertEquals
 class AddNoteUCTest {
     @Test
     fun givenTextWithDifferentCaseAndSpaces_whenAdd_thenDoesNotWriteIt() = runTest {
-        val original = Note(1, " Comprar pan ")
-        val repository = FakeNotesRepository(listOf(original))
-        val addNote = AddNoteUC(repository, NoteAddLock())
+        val original = Note(
+            id = 1,
+            text = " Comprar pan ",
+        )
+        val repository = FakeNotesRepository(items = listOf(element = original))
+        val addNote = AddNoteUC(
+            repository = repository,
+            lock = NoteAddLock(),
+        )
 
-        val result = addNote(AddNoteParams("  COMPRAR pan  "))
+        val result = addNote(params = AddNoteParams(text = "  COMPRAR pan  "))
 
-        assertEquals(Output.Success(AddNoteResult.Duplicate("COMPRAR pan")), result)
-        assertEquals(listOf(original), repository.items)
-        assertEquals(0, repository.addCalls)
+        assertEquals(
+            expected = Output.Success(data = AddNoteResult.Duplicate(text = "COMPRAR pan")),
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = original),
+            actual = repository.items,
+        )
+        assertEquals(
+            expected = 0,
+            actual = repository.addCalls,
+        )
     }
 
     @Test
     fun givenTwoConcurrentAdds_whenTextsMatch_thenOnlyOneIsWritten() = runTest {
-        val repository = FakeNotesRepository(emptyList())
+        val repository = FakeNotesRepository(items = emptyList())
         val lock = NoteAddLock()
-        val addNote = AddNoteUC(repository, lock)
-        val addOtherNote = AddNoteUC(repository, lock)
+        val addNote = AddNoteUC(
+            repository = repository,
+            lock = lock,
+        )
+        val addOtherNote = AddNoteUC(
+            repository = repository,
+            lock = lock,
+        )
 
-        val first = async { addNote(AddNoteParams(" Comprar pan ")) }
-        val second = async { addOtherNote(AddNoteParams("comprar pan")) }
+        val first = async { addNote(params = AddNoteParams(text = " Comprar pan ")) }
+        val second = async { addOtherNote(params = AddNoteParams(text = "comprar pan")) }
 
-        val note = Note(3, " Comprar pan ")
-        assertEquals(Output.Success(AddNoteResult.Added(note)), first.await())
-        assertEquals(Output.Success(AddNoteResult.Duplicate("comprar pan")), second.await())
-        assertEquals(listOf(note), repository.items)
-        assertEquals(1, repository.addCalls)
+        val note = Note(
+            id = 3,
+            text = " Comprar pan ",
+        )
+        assertEquals(
+            expected = Output.Success(data = AddNoteResult.Added(note = note)),
+            actual = first.await(),
+        )
+        assertEquals(
+            expected = Output.Success(data = AddNoteResult.Duplicate(text = "comprar pan")),
+            actual = second.await(),
+        )
+        assertEquals(
+            expected = listOf(element = note),
+            actual = repository.items,
+        )
+        assertEquals(
+            expected = 1,
+            actual = repository.addCalls,
+        )
     }
 }

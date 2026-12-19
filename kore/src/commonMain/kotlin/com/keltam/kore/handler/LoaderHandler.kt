@@ -22,7 +22,7 @@ public interface LoaderHandler {
 
 /** La implementación por defecto de [LoaderHandler]. */
 private class DefaultLoaderHandler : LoaderHandler {
-    private val loading = MutableStateFlow(false)
+    private val loading = MutableStateFlow(value = false)
 
     override val isLoadingFlow: StateFlow<Boolean> = loading.asStateFlow()
 

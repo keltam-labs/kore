@@ -14,56 +14,98 @@ class IntentCoverageTest {
     // │   └── Delete
     // └── Retry
     private val tree = IntentNode(
-        "Intent",
-        listOf(
-            IntentNode("Load"),
-            IntentNode("Item", listOf(IntentNode("Open"), IntentNode("Delete"))),
-            IntentNode("Retry"),
+        name = "Intent",
+        children = listOf(
+            IntentNode(name = "Load"),
+            IntentNode(
+                name = "Item",
+                children = listOf(IntentNode(name = "Open"), IntentNode(name = "Delete")),
+            ),
+            IntentNode(name = "Retry"),
         ),
     )
 
     @Test
     fun givenOneActionPerLeaf_whenChecked_thenComplete() {
-        val coverage = IntentCoverage.of(tree, setOf("Load", "Open", "Delete", "Retry"))
+        val coverage = IntentCoverage.of(
+            root = tree,
+            handled = setOf("Load", "Open", "Delete", "Retry"),
+        )
 
-        assertTrue(coverage.isComplete)
+        assertTrue(actual = coverage.isComplete)
     }
 
     @Test
     fun givenActionOnIntermediateSealed_whenChecked_thenCoversItsSubtypes() {
-        val coverage = IntentCoverage.of(tree, setOf("Load", "Item", "Retry"))
+        val coverage = IntentCoverage.of(
+            root = tree,
+            handled = setOf("Load", "Item", "Retry"),
+        )
 
-        assertTrue(coverage.isComplete)
+        assertTrue(actual = coverage.isComplete)
     }
 
     @Test
     fun givenActionOnRoot_whenChecked_thenCoversEverything() {
-        assertTrue(IntentCoverage.of(tree, setOf("Intent")).isComplete)
+        assertTrue(
+            actual = IntentCoverage
+                .of(
+                    root = tree,
+                    handled = setOf(element = "Intent"),
+                ).isComplete,
+        )
     }
 
     @Test
     fun givenLeavesWithoutAction_whenChecked_thenReportsEachOneInOrder() {
-        val coverage = IntentCoverage.of(tree, setOf("Open"))
+        val coverage = IntentCoverage.of(
+            root = tree,
+            handled = setOf(element = "Open"),
+        )
 
-        assertEquals(listOf("Load", "Delete", "Retry"), coverage.uncovered)
-        assertEquals(emptyList(), coverage.redundant)
+        assertEquals(
+            expected = listOf("Load", "Delete", "Retry"),
+            actual = coverage.uncovered,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = coverage.redundant,
+        )
     }
 
     @Test
     fun givenActionOnSubtypeOfCoveredSealed_whenChecked_thenReportsItAsRedundant() {
-        val coverage = IntentCoverage.of(tree, setOf("Load", "Item", "Delete", "Retry"))
+        val coverage = IntentCoverage.of(
+            root = tree,
+            handled = setOf("Load", "Item", "Delete", "Retry"),
+        )
 
-        assertEquals(emptyList(), coverage.uncovered)
-        assertEquals(listOf("Delete"), coverage.redundant)
+        assertEquals(
+            expected = emptyList(),
+            actual = coverage.uncovered,
+        )
+        assertEquals(
+            expected = listOf(element = "Delete"),
+            actual = coverage.redundant,
+        )
     }
 
     @Test
     fun givenRootWithoutSubtypes_whenChecked_thenNeedsNoAction() {
-        assertTrue(IntentCoverage.of(IntentNode("Intent"), emptySet()).isComplete)
+        assertTrue(
+            actual = IntentCoverage
+                .of(
+                    root = IntentNode(name = "Intent"),
+                    handled = emptySet(),
+                ).isComplete,
+        )
     }
 
     @Test
     fun givenTree_whenPreOrder_thenEachSealedComesBeforeItsSubtypes() {
-        assertEquals(listOf("Intent", "Load", "Item", "Open", "Delete", "Retry"), tree.preOrder())
+        assertEquals(
+            expected = listOf("Intent", "Load", "Item", "Open", "Delete", "Retry"),
+            actual = tree.preOrder(),
+        )
     }
 }

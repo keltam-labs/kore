@@ -27,7 +27,7 @@ internal fun ProcessorRound.generateFiles(
     modules: ModuleDependencies,
     graph: ModuleGraph,
     payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
-): Unit = with(declarations) {
+): Unit = with(receiver = declarations) {
     val entryPoint = config.entryPoint
     val entry = entryPoint?.spec
     val isApp = config.isApp
@@ -40,13 +40,15 @@ internal fun ProcessorRound.generateFiles(
     val hasLocalDestinations = graph.hasLocalDestinations
 
     viewModels.forEach { resolved ->
-        val intents = payloads.getValue(resolved).values
+        val intents = payloads.getValue(key = resolved).values
         val files = (resolved.files + intents.flatMap { it.files }).distinct().toTypedArray()
         DispatchGenerator
-            .generate(resolved.spec, intents)
-            .writeTo(
-                codeGenerator,
-                Dependencies(
+            .generate(
+                spec = resolved.spec,
+                payloads = intents,
+            ).writeTo(
+                codeGenerator = codeGenerator,
+                dependencies = Dependencies(
                     aggregating = false,
                     *files,
                 ),
@@ -60,14 +62,15 @@ internal fun ProcessorRound.generateFiles(
             val local = modelsByName[model.qualifiedName?.asString()]
             if (local == null && model.containingFile == null) {
                 logger.warn(
-                    "[Kore] El ViewModel de la pantalla está en otro módulo. Ese módulo necesita kore-driver para publicar el estado.",
-                    screen.function,
+                    message = "[Kore] El ViewModel de la pantalla está en otro módulo. " +
+                        "Ese módulo necesita kore-driver para publicar el estado.",
+                    symbol = screen.function,
                 )
             }
-            if (!(local?.serializableState ?: ViewModelResolver.hasSerializableState(model))) {
+            if (!(local?.serializableState ?: ViewModelResolver.hasSerializableState(declaration = model))) {
                 logger.warn(
-                    "[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.",
-                    screen.function,
+                    message = "[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.",
+                    symbol = screen.function,
                 )
             }
         }
@@ -75,9 +78,9 @@ internal fun ProcessorRound.generateFiles(
     } else {
         emptySet()
     }
-    val substates = KoreSpecResolver.substates(localClasses)
+    val substates = KoreSpecResolver.substates(declarations = localClasses)
     val sources: List<KSFile> = (
-        listOfNotNull(entryPoint?.declaration?.containingFile) +
+        listOfNotNull(element = entryPoint?.declaration?.containingFile) +
             viewModels.flatMap { it.files } +
             screens.mapNotNull { it.function.containingFile } +
             navigationBindings.mapNotNull { it.implementation.containingFile } +
@@ -89,15 +92,21 @@ internal fun ProcessorRound.generateFiles(
         *sources.toTypedArray(),
     )
     repositories.mapNotNull { it.spec.queued }.forEach { queued ->
-        QueuedRepositoryGenerator.generate(queued).writeTo(codeGenerator, dependencies)
+        QueuedRepositoryGenerator
+            .generate(
+                spec = queued,
+            ).writeTo(
+                codeGenerator = codeGenerator,
+                dependencies = dependencies,
+            )
     }
     remoteSources.forEach { source ->
         // También depende de la incorporación de un mapper que antes no existía.
         RemoteDataSourceGenerator
-            .generate(source.spec)
+            .generate(spec = source.spec)
             .writeTo(
-                codeGenerator,
-                Dependencies(
+                codeGenerator = codeGenerator,
+                dependencies = Dependencies(
                     aggregating = true,
                     *source.files.toTypedArray(),
                 ),
@@ -116,54 +125,72 @@ internal fun ProcessorRound.generateFiles(
             dataSources = sourcesOfData.map { it.spec },
             repositories = repositories.map { it.spec },
             useCases = useCases.map { it.spec },
-        ).writeTo(codeGenerator, dependencies)
+        ).writeTo(
+            codeGenerator = codeGenerator,
+            dependencies = dependencies,
+        )
     KoreSpecGenerator
         .generate(
-            hint,
-            KoreSpecResolver.module(
-                hint.id,
-                viewModels,
-                useCases,
-                repositories,
-                sourcesOfData,
-                remoteSources,
-                substates,
-                payloads,
-                screens,
-                navigationBindings,
+            hint = hint,
+            local = KoreSpecResolver.module(
+                id = hint.id,
+                viewModels = viewModels,
+                useCases = useCases,
+                repositories = repositories,
+                dataSources = sourcesOfData,
+                remoteSources = remoteSources,
+                substates = substates,
+                payloads = payloads,
+                screens = screens,
+                navigationBindings = navigationBindings,
             ),
-            graph.dependenciesWithSpec,
-            if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
-            graph.localKeys + graph.bindingKeys + if (screens.isNotEmpty() && navigationAvailable) {
-                NavigationBindings.publicKeysInGraphPackages(resolver, screens) +
+            included = graph.dependenciesWithSpec,
+            graphs = if (hasLocalDestinations) screens.map { it.graph }.distinct() else emptyList(),
+            navigationKeys = graph.localKeys + graph.bindingKeys + if (screens.isNotEmpty() && navigationAvailable) {
+                NavigationBindings.publicKeysInGraphPackages(
+                    resolver = resolver,
+                    screens = screens,
+                ) +
                     screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards } +
                     graph.dependencyKeys.mapNotNull {
                         resolver.getClassDeclarationByName(
-                            resolver.getKSNameFromString(it),
+                            name = resolver.getKSNameFromString(name = it),
                         )
                     }
             } else {
                 emptyList()
             },
-            hasLocalDestinations,
-            screens.filter { it.noShell }.map { it.route.qualifiedName!!.asString() },
-        ).writeTo(codeGenerator, Dependencies.ALL_FILES)
+            hasLocalDestinations = hasLocalDestinations,
+            noShellRoutes = screens.filter { it.noShell }.map { it.route.qualifiedName!!.asString() },
+        ).writeTo(
+            codeGenerator = codeGenerator,
+            dependencies = Dependencies.ALL_FILES,
+        )
     if (hasLocalDestinations) {
         DestinationGenerator
-            .generate(hint, screens, navigationBindings)
-            .writeTo(codeGenerator, Dependencies.ALL_FILES)
+            .generate(
+                hint = hint,
+                screens = screens,
+                bindings = navigationBindings,
+            ).writeTo(
+                codeGenerator = codeGenerator,
+                dependencies = Dependencies.ALL_FILES,
+            )
     }
     if (entry != null || isApp) {
         KoinModuleGenerator
             .export(
-                entry,
-                appPackage,
-                hint,
-                included,
+                entryPoint = entry,
+                appPackage = appPackage,
+                hint = hint,
+                included = included,
                 generateStart = config.startOption != "false",
                 navigationAvailable = navigationAvailable,
                 driverAvailable = navigationAvailable && driverAvailable,
-            ).writeTo(codeGenerator, dependencies)
+            ).writeTo(
+                codeGenerator = codeGenerator,
+                dependencies = dependencies,
+            )
     }
     if (entry is EntryPointSpec.App && config.appOption == "true" && config.startOption == "false" &&
         appPackage != null
@@ -171,25 +198,28 @@ internal fun ProcessorRound.generateFiles(
         // La entrada anotada conserva su extensión y comparte la lista con el arranque del plugin.
         KoinModuleGenerator
             .export(
-                null,
-                appPackage,
-                hint,
-                included,
+                entryPoint = null,
+                appPackage = appPackage,
+                hint = hint,
+                included = included,
                 generateStart = false,
                 navigationAvailable = navigationAvailable,
                 legacyApp = entry,
                 driverAvailable = navigationAvailable && driverAvailable,
-            ).writeTo(codeGenerator, dependencies)
+            ).writeTo(
+                codeGenerator = codeGenerator,
+                dependencies = dependencies,
+            )
     }
     modules.manifest?.let {
-        val manifestSources = listOfNotNull(entryPoint?.declaration?.containingFile) +
+        val manifestSources = listOfNotNull(element = entryPoint?.declaration?.containingFile) +
             httpClients.mapNotNull { it.declaration.containingFile } +
             remoteSources.mapNotNull { it.declaration.containingFile }
         ManifestGenerator
-            .generate(it)
+            .generate(manifest = it)
             .writeTo(
-                codeGenerator,
-                Dependencies(
+                codeGenerator = codeGenerator,
+                dependencies = Dependencies(
                     aggregating = true,
                     *manifestSources.distinct().toTypedArray(),
                 ),

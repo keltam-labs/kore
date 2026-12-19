@@ -40,18 +40,21 @@ import kotlin.test.assertSame
 class WiringTest {
     private fun koin(): Koin = koinApplication {
         // En la app, el SavedStateHandle lo da la pantalla al crear el ViewModel; aquí, uno vacío.
-        modules(AppKore().koinModules + appModule + module { factory { SavedStateHandle() } })
+        modules(modules = AppKore().koinModules + appModule + module { factory { SavedStateHandle() } })
     }.koin
 
     @Test
     fun givenAppKoinModules_whenAppViewModelReceivesIntent_thenItsActionRuns() = runKoreTest {
         val viewModel = koin().get<HomeViewModel>()
 
-        viewModel.execUiIntent(HomeUiIntent.Visit)
-        viewModel.execUiIntent(HomeUiIntent.Visit)
-        awaitIdle(viewModel)
+        viewModel.execUiIntent(intent = HomeUiIntent.Visit)
+        viewModel.execUiIntent(intent = HomeUiIntent.Visit)
+        awaitIdle(owner = viewModel)
 
-        assertEquals(2, viewModel.uiState.visits)
+        assertEquals(
+            expected = 2,
+            actual = viewModel.uiState.visits,
+        )
     }
 
     @Test
@@ -59,50 +62,98 @@ class WiringTest {
         runKoreTest {
             val viewModel = koin().get<NotesViewModel>()
 
-            viewModel.execUiIntent(NotesUiIntent.Add(" first "))
-            viewModel.execUiIntent(NotesUiIntent.Add("second"))
-            awaitIdle(viewModel)
-            assertEquals(listOf("FIRST", "SECOND"), viewModel.uiState.notes)
+            viewModel.execUiIntent(intent = NotesUiIntent.Add(text = " first "))
+            viewModel.execUiIntent(intent = NotesUiIntent.Add(text = "second"))
+            awaitIdle(owner = viewModel)
+            assertEquals(
+                expected = listOf("FIRST", "SECOND"),
+                actual = viewModel.uiState.notes,
+            )
 
-            viewModel.execUiIntent(NotesUiIntent.Clear)
-            awaitIdle(viewModel)
-            assertEquals(emptyList(), viewModel.uiState.notes)
+            viewModel.execUiIntent(intent = NotesUiIntent.Clear)
+            awaitIdle(owner = viewModel)
+            assertEquals(
+                expected = emptyList(),
+                actual = viewModel.uiState.notes,
+            )
         }
 
     @Test
     fun givenAppKoinModules_whenResolvingLayers_thenUsesTheDefaultHttpClientAndRegistersCustomSources() = runTest {
         val response = "Notas remotas"
         val client = fakeHttpClient { request ->
-            assertEquals(HttpMethod.Get, request.method)
-            assertEquals("/notes", request.url.encodedPath)
+            assertEquals(
+                expected = HttpMethod.Get,
+                actual = request.method,
+            )
+            assertEquals(
+                expected = "/notes",
+                actual = request.url.encodedPath,
+            )
             respond(
-                """{"text":"$response"}""",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                content = """{"text":"$response"}""",
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }
         val application = koinApplication {
-            modules(AppKore().koinModules + module { single { NotesClientConfig(client) } })
+            modules(modules = AppKore().koinModules + module { single { NotesClientConfig(client = client) } })
         }
         val koin = application.koin
         try {
-            assertEquals(Output.Success(Note(response)), koin.get<NotesRemoteDS>().notes())
+            assertEquals(
+                expected = Output.Success(data = Note(text = response)),
+                actual = koin.get<NotesRemoteDS>().notes(),
+            )
             val repository = koin.get<NotesRepository>()
-            assertEquals(response, repository.notes())
-            assertEquals("Notas", repository.cachedNotes())
-            assertNotSame(repository, koin.get<NotesRepository>())
-            assertNull(koin.getOrNull<NotesRepositoryImpl>())
-            assertEquals(ReadNotesResult("Notas: $response"), koin.get<ReadNotesUC>()(ReadNotesParams("Notas: ")))
-            assertNotSame(koin.get<NotesMemoryDS>(), koin.get<NotesMemoryDS>())
-            assertNotSame(koin.get<AppMemoryDS>(), koin.get<AppMemoryDS>())
+            assertEquals(
+                expected = response,
+                actual = repository.notes(),
+            )
+            assertEquals(
+                expected = "Notas",
+                actual = repository.cachedNotes(),
+            )
+            assertNotSame(
+                illegal = repository,
+                actual = koin.get<NotesRepository>(),
+            )
+            assertNull(actual = koin.getOrNull<NotesRepositoryImpl>())
+            assertEquals(
+                expected = ReadNotesResult(text = "Notas: $response"),
+                actual = koin.get<ReadNotesUC>()(params = ReadNotesParams(prefix = "Notas: ")),
+            )
+            assertNotSame(
+                illegal = koin.get<NotesMemoryDS>(),
+                actual = koin.get<NotesMemoryDS>(),
+            )
+            assertNotSame(
+                illegal = koin.get<AppMemoryDS>(),
+                actual = koin.get<AppMemoryDS>(),
+            )
 
             val reads = koin.get<NotesReads>()
             reads.refresh()
-            assertSame(reads, koin.get<NotesReads>())
+            assertSame(
+                expected = reads,
+                actual = koin.get<NotesReads>(),
+            )
 
             val reader = koin.get<NotesReader>()
-            assertNotSame(reader, koin.get<NotesReader>())
-            assertSame(reads, reader.reads)
-            assertEquals(response, reader.reads.lastRead)
+            assertNotSame(
+                illegal = reader,
+                actual = koin.get<NotesReader>(),
+            )
+            assertSame(
+                expected = reads,
+                actual = reader.reads,
+            )
+            assertEquals(
+                expected = response,
+                actual = reader.reads.lastRead,
+            )
         } finally {
             application.close()
             client.close()
@@ -112,19 +163,31 @@ class WiringTest {
     @Test
     fun givenGeneratedRemoteContract_whenTheAppCallsIt_thenUsesTheNamedClient() = runTest {
         val client = fakeHttpClient { request ->
-            assertEquals(HttpMethod.Get, request.method)
-            assertEquals("https://api.example/status", request.url.toString())
+            assertEquals(
+                expected = HttpMethod.Get,
+                actual = request.method,
+            )
+            assertEquals(
+                expected = "https://api.example/status",
+                actual = request.url.toString(),
+            )
             respond(
-                "\"disponible\"",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                content = "\"disponible\"",
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }
         val application = koinApplication {
-            modules(AppKore().koinModules + module { single { StatusClientConfig(client) } })
+            modules(modules = AppKore().koinModules + module { single { StatusClientConfig(client = client) } })
         }
         try {
             val remote = application.koin.get<StatusRemoteDS>()
-            assertEquals(Output.Success("disponible"), remote.status("https://api.example/status"))
+            assertEquals(
+                expected = Output.Success(data = "disponible"),
+                actual = remote.status(endpoint = "https://api.example/status"),
+            )
         } finally {
             application.close()
             client.close()

@@ -22,8 +22,8 @@ public fun <H : UiStateHandler<*>> StatefulScope<H>.OnInit(block: suspend Corout
         return
     }
     val stateHandler = handler as UiStateHandler<*>
-    val latestBlock by rememberUpdatedState(block)
-    LaunchedEffect(stateHandler) {
+    val latestBlock by rememberUpdatedState(newValue = block)
+    LaunchedEffect(key1 = stateHandler) {
         if (!stateHandler.isInitialized) {
             latestBlock()
             stateHandler.markInitialized()

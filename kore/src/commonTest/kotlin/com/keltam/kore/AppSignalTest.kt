@@ -35,25 +35,43 @@ class AppSignalTest {
 
     @Test
     fun givenTwoListenersOnSameKey_whenSignalSent_thenBothReceiveIt() = runKoreTest {
-        val first = listener("dos-oyentes")
-        val second = listener("dos-oyentes")
+        val first = listener(key = "dos-oyentes")
+        val second = listener(key = "dos-oyentes")
 
-        AppSignal.send("dos-oyentes", "guardado")
+        AppSignal.send(
+            key = "dos-oyentes",
+            data = "guardado",
+        )
 
         awaitCondition { first.received.isNotEmpty() && second.received.isNotEmpty() }
-        assertEquals(listOf("guardado"), first.received)
-        assertEquals(listOf("guardado"), second.received)
+        assertEquals(
+            expected = listOf(element = "guardado"),
+            actual = first.received,
+        )
+        assertEquals(
+            expected = listOf(element = "guardado"),
+            actual = second.received,
+        )
     }
 
     @Test
     fun givenSignalSentWithoutListeners_whenListenerSubscribesLater_thenItIsNotDelivered() = runKoreTest {
-        AppSignal.send("sin-oyentes", "viejo")
-        val late = listener("sin-oyentes")
+        AppSignal.send(
+            key = "sin-oyentes",
+            data = "viejo",
+        )
+        val late = listener(key = "sin-oyentes")
 
-        AppSignal.send("sin-oyentes", "nuevo")
+        AppSignal.send(
+            key = "sin-oyentes",
+            data = "nuevo",
+        )
 
         awaitCondition { late.received.isNotEmpty() }
-        assertEquals(listOf("nuevo"), late.received)
+        assertEquals(
+            expected = listOf(element = "nuevo"),
+            actual = late.received,
+        )
     }
 
     @Test
@@ -61,18 +79,27 @@ class AppSignalTest {
         runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
-            val listener = listener("error") {
+            val listener = listener(key = "error") {
                 if (it == "falla") {
-                    error("falló")
+                    error(message = "falló")
                 }
             }
 
-            AppSignal.send("error", "falla")
-            AppSignal.send("error", "sigue")
+            AppSignal.send(
+                key = "error",
+                data = "falla",
+            )
+            AppSignal.send(
+                key = "error",
+                data = "sigue",
+            )
 
             awaitCondition { "sigue" in listener.received }
-            assertIs<IllegalStateException>(recorded.single())
-            assertEquals(listOf("falla", "sigue"), listener.received)
+            assertIs<IllegalStateException>(value = recorded.single())
+            assertEquals(
+                expected = listOf("falla", "sigue"),
+                actual = listener.received,
+            )
         }
 
     @Test
@@ -80,18 +107,27 @@ class AppSignalTest {
         runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
-            val listener = listener("timeout") {
+            val listener = listener(key = "timeout") {
                 if (it == "vence") {
-                    withTimeout(10) { awaitCancellation() }
+                    withTimeout(timeMillis = 10) { awaitCancellation() }
                 }
             }
 
-            AppSignal.send("timeout", "vence")
-            AppSignal.send("timeout", "sigue")
+            AppSignal.send(
+                key = "timeout",
+                data = "vence",
+            )
+            AppSignal.send(
+                key = "timeout",
+                data = "sigue",
+            )
 
             awaitCondition { "sigue" in listener.received }
-            assertIs<TimeoutCancellationException>(recorded.single())
-            assertEquals(listOf("vence", "sigue"), listener.received)
+            assertIs<TimeoutCancellationException>(value = recorded.single())
+            assertEquals(
+                expected = listOf("vence", "sigue"),
+                actual = listener.received,
+            )
         }
 
     @Test
@@ -100,34 +136,55 @@ class AppSignalTest {
         UncaughtIntentErrors.install { recorded += it }
         val finished = CompletableDeferred<Unit>()
         val store = ViewModelStore()
-        val listener = listener("limpiar-en-curso", store) {
+        val listener = listener(
+            key = "limpiar-en-curso",
+            store = store,
+        ) {
             try {
                 awaitCancellation()
             } finally {
-                finished.complete(Unit)
+                finished.complete(value = Unit)
             }
         }
-        AppSignal.send("limpiar-en-curso", "espera")
+        AppSignal.send(
+            key = "limpiar-en-curso",
+            data = "espera",
+        )
         awaitCondition { listener.received.isNotEmpty() }
 
         store.clear()
 
         finished.await()
-        assertTrue(recorded.isEmpty(), "Registrado: $recorded")
+        assertTrue(
+            actual = recorded.isEmpty(),
+            message = "Registrado: $recorded",
+        )
     }
 
     @Test
     fun givenListeningViewModel_whenCleared_thenStopsListening() = runKoreTest {
         val store = ViewModelStore()
-        val cleared = listener("limpiar", store)
-        val control = listener("limpiar")
+        val cleared = listener(
+            key = "limpiar",
+            store = store,
+        )
+        val control = listener(key = "limpiar")
 
         store.clear()
-        AppSignal.send("limpiar", "después")
+        AppSignal.send(
+            key = "limpiar",
+            data = "después",
+        )
 
         awaitCondition { control.received.isNotEmpty() }
-        assertEquals(listOf("después"), control.received)
-        assertEquals(emptyList(), cleared.received)
+        assertEquals(
+            expected = listOf(element = "después"),
+            actual = control.received,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = cleared.received,
+        )
     }
 
     /** Un ViewModel que escucha [key] desde que se crea, guardado en [store] como lo haría una pantalla. */
@@ -136,8 +193,18 @@ class AppSignalTest {
         store: ViewModelStore = ViewModelStore().also { stores += it },
         onReceive: suspend (String) -> Unit = {},
     ): ListenerViewModel {
-        val factory = viewModelFactory { initializer { ListenerViewModel(key, onReceive) } }
-        return ViewModelProvider.create(store, factory)[ListenerViewModel::class]
+        val factory = viewModelFactory {
+            initializer {
+                ListenerViewModel(
+                    key = key,
+                    onReceive = onReceive,
+                )
+            }
+        }
+        return ViewModelProvider.create(
+            store = store,
+            factory = factory,
+        )[ListenerViewModel::class]
     }
 
     /**
@@ -147,11 +214,11 @@ class AppSignalTest {
     private class ListenerViewModel(
         key: String,
         onReceive: suspend (String) -> Unit,
-    ) : ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {
+    ) : ViewModel(viewModelScope = CoroutineScope(context = SupervisorJob() + KoreDispatchers.provider.main)) {
         val received = mutableListOf<String>()
 
         init {
-            onSignal<String>(key) { data ->
+            onSignal<String>(key = key) { data ->
                 received += data
                 onReceive(data)
             }

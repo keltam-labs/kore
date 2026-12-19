@@ -47,9 +47,9 @@ class AppTest {
     fun givenDiscoveredRegistries_whenStartingApp_thenLoadsFeaturesAndNetwork() = runComposeUiTest {
         val koin = startApp()
         runOnUiThread {
-            assertNotNull(koin.getOrNull<HttpClient>())
-            assertNotNull(koin.getOrNull<NotesRepository>())
-            assertNotNull(koin.getOrNull<AddNoteUC>())
+            assertNotNull(actual = koin.getOrNull<HttpClient>())
+            assertNotNull(actual = koin.getOrNull<NotesRepository>())
+            assertNotNull(actual = koin.getOrNull<AddNoteUC>())
 
             // Compose entrega este parámetro al crear un ViewModel. Aquí lo damos al pedirlo directamente.
             koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }.viewModelScope.cancel()
@@ -61,49 +61,61 @@ class AppTest {
     fun givenNotesScreen_whenQueriedAndOperatedThroughDriver_thenExposesIntentsAndAddsNote() = runComposeUiTest {
         val koin = startApp()
         setContent { App() }
-        awaitText("Comprar pan")
+        awaitText(text = "Comprar pan")
 
         val driver = koin.get<KoreDriver>()
         val screen = driver
             .screens()
-            .getValue("screens")
+            .getValue(key = "screens")
             .jsonArray
             .single()
             .jsonObject
-        assertEquals(JsonPrimitive("com.keltam.kore.navigation.MainHost"), screen["host"])
-        assertEquals(JsonPrimitive(true), screen["stateAvailable"])
-        val notes = screen
-            .getValue("state")
-            .jsonObject
-            .getValue("notes")
-            .jsonObject
-        assertEquals(JsonPrimitive("success"), notes["variant"])
         assertEquals(
-            JsonPrimitive("Comprar pan"),
-            notes
-                .getValue("data")
+            expected = JsonPrimitive(value = "com.keltam.kore.navigation.MainHost"),
+            actual = screen["host"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = true),
+            actual = screen["stateAvailable"],
+        )
+        val notes = screen
+            .getValue(key = "state")
+            .jsonObject
+            .getValue(key = "notes")
+            .jsonObject
+        assertEquals(
+            expected = JsonPrimitive(value = "success"),
+            actual = notes["variant"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = "Comprar pan"),
+            actual = notes
+                .getValue(key = "data")
                 .jsonArray
                 .first()
                 .jsonObject["text"],
         )
-        assertTrue(screen.containsKey("stateShape"))
+        assertTrue(actual = screen.containsKey(key = "stateShape"))
         assertTrue(
-            screen.getValue("intents").jsonArray.any {
-                it.jsonObject["type"] == JsonPrimitive("update-draft")
+            actual = screen.getValue(key = "intents").jsonArray.any {
+                it.jsonObject["type"] == JsonPrimitive(value = "update-draft")
             },
         )
-        val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
-        assertNull(edit.error)
-        awaitText("Nota vía driver")
+        val edit = driver.dispatch(
+            type = "update-draft",
+            json = """{"text":"Nota vía driver"}""",
+        )
+        assertNull(actual = edit.error)
+        awaitText(text = "Nota vía driver")
         val added = driver
             .call(
-                "kore_dispatch",
-                """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue(
-                    "screen",
+                name = "kore_dispatch",
+                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue(
+                    key = "screen",
                 )}}""",
             ).jsonObject
-        assertNull(added["error"])
-        awaitText("Nota agregada: Nota vía driver")
+        assertNull(actual = added["error"])
+        awaitText(text = "Nota agregada: Nota vía driver")
     }
 
     @Test
@@ -112,38 +124,40 @@ class AppTest {
         setContent { App() }
 
         // Carga: OnInit envía la inicialización y la lista llega del servidor.
-        awaitText("Comprar pan")
-        awaitText("Pagar la luz")
+        awaitText(text = "Comprar pan")
+        awaitText(text = "Pagar la luz")
 
         // Agregar: la nota aparece y el snackbar avisa.
-        onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("Regar las plantas")
-        onNodeWithText("Agregar").performClick()
-        awaitText("Nota agregada: Regar las plantas")
-        awaitText("Regar las plantas")
+        onNode(
+            matcher = hasSetTextAction() and hasText(text = "Nueva nota"),
+        ).performTextInput(text = "Regar las plantas")
+        onNodeWithText(text = "Agregar").performClick()
+        awaitText(text = "Nota agregada: Regar las plantas")
+        awaitText(text = "Regar las plantas")
 
         // Repetida: el diálogo global muestra el aviso del caso de uso.
-        onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("  comprar pan  ")
-        onNodeWithText("Agregar").performClick()
-        awaitText("Ya hay una nota «comprar pan»")
-        onNodeWithText("Entendido").performClick()
-        awaitGone("Ya hay una nota «comprar pan»")
+        onNode(matcher = hasSetTextAction() and hasText(text = "Nueva nota")).performTextInput(text = "  comprar pan  ")
+        onNodeWithText(text = "Agregar").performClick()
+        awaitText(text = "Ya hay una nota «comprar pan»")
+        onNodeWithText(text = "Entendido").performClick()
+        awaitGone(text = "Ya hay una nota «comprar pan»")
 
         // Borrar: pide confirmación en un diálogo.
-        onAllNodesWithText("Borrar")[0].performClick()
-        awaitText("¿Borrar la nota?")
+        onAllNodesWithText(text = "Borrar")[0].performClick()
+        awaitText(text = "¿Borrar la nota?")
         // El botón del diálogo es el último «Borrar»: los de las tarjetas siguen debajo.
-        onAllNodesWithText("Borrar").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
-        awaitGone("¿Borrar la nota?")
-        awaitGone("Comprar pan")
+        onAllNodesWithText(text = "Borrar").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        awaitGone(text = "¿Borrar la nota?")
+        awaitGone(text = "Comprar pan")
 
         // Acerca de: el Navigator abre el destino y reiniciar avisa a la pantalla de notas.
-        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Servidor de prueba · 3 notas")
-        onNodeWithText("Reiniciar las notas").performClick()
-        awaitText("Notas reiniciadas")
-        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Comprar pan")
-        awaitGone("Regar las plantas")
+        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Servidor de prueba · 3 notas")
+        onNodeWithText(text = "Reiniciar las notas").performClick()
+        awaitText(text = "Notas reiniciadas")
+        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Comprar pan")
+        awaitGone(text = "Regar las plantas")
     }
 
     @Test
@@ -151,30 +165,32 @@ class AppTest {
         val resetRequested = CompletableDeferred<Unit>()
         val allowReset = CompletableDeferred<Unit>()
         val server = FakeServer(latency = Duration.ZERO) {
-            resetRequested.complete(Unit)
+            resetRequested.complete(value = Unit)
             allowReset.await()
         }
-        startApp(server)
+        startApp(server = server)
         try {
             setContent { App() }
-            awaitText("Comprar pan")
-            onNode(hasSetTextAction() and hasText("Nueva nota")).performTextInput("Regar las plantas")
-            onNodeWithText("Agregar").performClick()
-            awaitText("Regar las plantas")
+            awaitText(text = "Comprar pan")
+            onNode(
+                matcher = hasSetTextAction() and hasText(text = "Nueva nota"),
+            ).performTextInput(text = "Regar las plantas")
+            onNodeWithText(text = "Agregar").performClick()
+            awaitText(text = "Regar las plantas")
 
-            onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
-            awaitText("Servidor de prueba · 4 notas")
-            onNodeWithText("Reiniciar las notas").performClick()
+            onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+            awaitText(text = "Servidor de prueba · 4 notas")
+            onNodeWithText(text = "Reiniciar las notas").performClick()
             waitUntil(timeoutMillis = 5_000) { resetRequested.isCompleted }
-            onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
-            awaitGone("Reiniciar las notas")
-            awaitText("Regar las plantas")
+            onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+            awaitGone(text = "Reiniciar las notas")
+            awaitText(text = "Regar las plantas")
 
-            allowReset.complete(Unit)
-            awaitGone("Regar las plantas")
-            awaitText("Comprar pan")
+            allowReset.complete(value = Unit)
+            awaitGone(text = "Regar las plantas")
+            awaitText(text = "Comprar pan")
         } finally {
-            allowReset.complete(Unit)
+            allowReset.complete(value = Unit)
         }
     }
 
@@ -183,35 +199,35 @@ class AppTest {
         startApp()
         setContent { App() }
 
-        onNodeWithText("Ayuda").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Ayuda de notas")
-        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
-        onNodeWithText("Detalles del servidor").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Servidor del ejemplo")
+        onNodeWithText(text = "Ayuda").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Ayuda de notas")
+        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithText(text = "Detalles del servidor").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Servidor del ejemplo")
 
-        onNodeWithText("Inicio").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Ayuda de notas")
-        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Servidor del ejemplo")
-        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Detalles del servidor")
-        onNodeWithText("← Volver").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Ayuda")
+        onNodeWithText(text = "Inicio").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Ayuda de notas")
+        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Servidor del ejemplo")
+        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Detalles del servidor")
+        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Ayuda")
     }
 
     @Test
     fun givenAboutDetail_whenMarkingAsRead_thenReturnsResultToAbout() = runComposeUiTest {
         startApp()
         setContent { App() }
-        awaitText("Acerca de")
-        onNodeWithText("Acerca de").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Detalles del servidor")
-        onNodeWithText("Detalles del servidor").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Marcar como leído")
-        onNodeWithText("Marcar como leído").performSemanticsAction(SemanticsActions.OnClick)
-        awaitText("Detalles del servidor leídos")
+        awaitText(text = "Acerca de")
+        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Detalles del servidor")
+        onNodeWithText(text = "Detalles del servidor").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Marcar como leído")
+        onNodeWithText(text = "Marcar como leído").performSemanticsAction(key = SemanticsActions.OnClick)
+        awaitText(text = "Detalles del servidor leídos")
     }
 
     private fun ComposeUiTest.awaitGone(text: String) =
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text = text).fetchSemanticsNodes().isEmpty() }
 }

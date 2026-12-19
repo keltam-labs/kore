@@ -8,21 +8,36 @@ internal fun KSFunctionDeclaration.isValidKoinProvider(
     label: String,
     logger: TrackingLogger,
 ): Boolean {
-    var valid = !reportContextParameters(label, logger)
+    var valid = !reportContextParameters(
+        label = label,
+        logger = logger,
+    )
     if (parentDeclaration != null || qualifiedName == null) {
-        logger.error("$label debe ser una función de primer nivel", this)
+        logger.error(
+            message = "$label debe ser una función de primer nivel",
+            symbol = this,
+        )
         valid = false
     }
     if (!isVisibleInModule()) {
-        logger.error("$label debe ser pública o internal: la llama el módulo de Koin generado", this)
+        logger.error(
+            message = "$label debe ser pública o internal: la llama el módulo de Koin generado",
+            symbol = this,
+        )
         valid = false
     }
     if (extensionReceiver != null || typeParameters.isNotEmpty()) {
-        logger.error("$label no puede ser de extensión ni genérica", this)
+        logger.error(
+            message = "$label no puede ser de extensión ni genérica",
+            symbol = this,
+        )
         valid = false
     }
     if (Modifier.SUSPEND in modifiers) {
-        logger.error("$label no puede ser suspend: Koin la llama desde un bloque sin suspensión", this)
+        logger.error(
+            message = "$label no puede ser suspend: Koin la llama desde un bloque sin suspensión",
+            symbol = this,
+        )
         valid = false
     }
     return valid

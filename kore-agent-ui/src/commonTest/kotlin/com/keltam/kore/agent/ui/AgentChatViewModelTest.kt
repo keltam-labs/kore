@@ -33,62 +33,83 @@ class AgentChatViewModelTest {
         val response = CompletableDeferred<LlmResponse>()
         var requests = 0
         return withChat(
-            LlmClient {
+            llm = LlmClient {
                 requests++
                 response.await()
             },
         ) {
-            sendText("Hola")
+            sendText(text = "Hola")
             awaitCondition { uiState.items.isNotEmpty() }
-            assertTrue(uiState.running)
-            assertTrue(uiState.thinking)
-            assertEquals(listOf(AgentChatItem.User("Hola")), uiState.items)
-            sendText("Siguiente")
-            response.complete(reply("Respuesta"))
+            assertTrue(actual = uiState.running)
+            assertTrue(actual = uiState.thinking)
+            assertEquals(
+                expected = listOf(element = AgentChatItem.User(text = "Hola")),
+                actual = uiState.items,
+            )
+            sendText(text = "Siguiente")
+            response.complete(value = reply(text = "Respuesta"))
             awaitCondition { !uiState.running }
-            assertEquals(1, requests)
-            assertEquals("Siguiente", uiState.input)
-            assertEquals(AgentChatItem.Assistant("Respuesta"), uiState.items.last())
-            assertFalse(uiState.running)
-            assertFalse(uiState.thinking)
+            assertEquals(
+                expected = 1,
+                actual = requests,
+            )
+            assertEquals(
+                expected = "Siguiente",
+                actual = uiState.input,
+            )
+            assertEquals(
+                expected = AgentChatItem.Assistant(text = "Respuesta"),
+                actual = uiState.items.last(),
+            )
+            assertFalse(actual = uiState.running)
+            assertFalse(actual = uiState.thinking)
         }
     }
 
     @Test
     fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdleAndKeepsTheInput(): TestResult {
-        val llm = ScriptedClient(reply("No debe llegar"))
+        val llm = ScriptedClient(reply(text = "No debe llegar"))
         return withChat(
-            llm,
+            llm = llm,
             queueActions = true,
         ) {
-            execUiIntent(UpdateInput("Hola"))
-            execUiIntent(Send)
-            execUiIntent(Cancel)
-            awaitIdle(this)
-            assertFalse(uiState.running)
-            assertFalse(uiState.thinking)
-            assertTrue(uiState.items.isEmpty())
-            assertTrue(llm.requests.isEmpty())
-            assertEquals("Hola", uiState.input)
+            execUiIntent(intent = UpdateInput(text = "Hola"))
+            execUiIntent(intent = Send)
+            execUiIntent(intent = Cancel)
+            awaitIdle(owner = this)
+            assertFalse(actual = uiState.running)
+            assertFalse(actual = uiState.thinking)
+            assertTrue(actual = uiState.items.isEmpty())
+            assertTrue(actual = llm.requests.isEmpty())
+            assertEquals(
+                expected = "Hola",
+                actual = uiState.input,
+            )
         }
     }
 
     @Test
     fun givenDriverCatalog_whenSending_thenModelReceivesTheDriverToolNames(): TestResult {
-        val driver = KoreDriver(KoreNavigation(), """{"modules":[]}""")
-        val llm = ScriptedClient(reply("Listo"))
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = """{"modules":[]}""",
+        )
+        val llm = ScriptedClient(reply(text = "Listo"))
         return withChat(
-            llm,
+            llm = llm,
             driver = driver,
         ) {
-            sendText("Consulta")
-            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant("Listo") }
+            sendText(text = "Consulta")
+            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant(text = "Listo") }
             val names = llm.requests
                 .single()
                 .tools
                 .map { it.name }
-            assertTrue(names.isNotEmpty())
-            assertEquals(driver.tools().map { it.name }, names)
+            assertTrue(actual = names.isNotEmpty())
+            assertEquals(
+                expected = driver.tools().map { it.name },
+                actual = names,
+            )
         }
     }
 
@@ -103,54 +124,72 @@ class AgentChatViewModelTest {
                 try {
                     awaitCancellation()
                 } finally {
-                    withContext(NonCancellable) {
-                        cleaning.complete(Unit)
+                    withContext(context = NonCancellable) {
+                        cleaning.complete(value = Unit)
                         release.await()
                     }
                 }
             }
-            reply("Nueva sesión")
+            reply(text = "Nueva sesión")
         }
-        return withChat(llm) {
-            val scope = assertNotNull(viewModelScope.coroutineContext[Job])
+        return withChat(llm = llm) {
+            val scope = assertNotNull(actual = viewModelScope.coroutineContext[Job])
             val existingJobs = scope.children.toSet()
-            sendText("Antes")
+            sendText(text = "Antes")
             awaitCondition { uiState.items.isNotEmpty() }
             val activeTurn = scope.children.single { it !in existingJobs }
             var inputAtCompletion: String? = null
             // Corre al completar el turno, antes de que se reanude el join de Clear.
             activeTurn.invokeOnCompletion {
-                updateInput(UpdateInput("Al terminar"))
+                updateInput(intent = UpdateInput(text = "Al terminar"))
                 send()
                 inputAtCompletion = uiState.input
             }
-            execUiIntent(Clear)
+            execUiIntent(intent = Clear)
             try {
                 cleaning.await()
-                assertTrue(uiState.running)
-                assertEquals(listOf(AgentChatItem.User("Antes")), uiState.items)
-                execUiIntent(UpdateInput("Durante"))
-                execUiIntent(Send)
+                assertTrue(actual = uiState.running)
+                assertEquals(
+                    expected = listOf(element = AgentChatItem.User(text = "Antes")),
+                    actual = uiState.items,
+                )
+                execUiIntent(intent = UpdateInput(text = "Durante"))
+                execUiIntent(intent = Send)
                 awaitCondition { uiState.input == "Durante" }
-                assertEquals(1, requests.size)
+                assertEquals(
+                    expected = 1,
+                    actual = requests.size,
+                )
             } finally {
-                release.complete(Unit)
+                release.complete(value = Unit)
             }
-            awaitIdle(this)
-            assertEquals("Al terminar", inputAtCompletion)
-            assertEquals(AgentChatUiState(), uiState.copy(voice = AgentChatVoiceState()))
-            assertEquals(1, requests.size)
-            sendText("Después")
+            awaitIdle(owner = this)
+            assertEquals(
+                expected = "Al terminar",
+                actual = inputAtCompletion,
+            )
+            assertEquals(
+                expected = AgentChatUiState(),
+                actual = uiState.copy(voice = AgentChatVoiceState()),
+            )
+            assertEquals(
+                expected = 1,
+                actual = requests.size,
+            )
+            sendText(text = "Después")
             awaitCondition { !uiState.running }
             assertEquals(
-                listOf(LlmBlock.Text("Después")),
-                requests
+                expected = listOf(element = LlmBlock.Text(text = "Después")),
+                actual = requests
                     .last()
                     .messages
                     .single()
                     .content,
             )
-            assertEquals(listOf(AgentChatItem.User("Después"), AgentChatItem.Assistant("Nueva sesión")), uiState.items)
+            assertEquals(
+                expected = listOf(AgentChatItem.User(text = "Después"), AgentChatItem.Assistant(text = "Nueva sesión")),
+                actual = uiState.items,
+            )
         }
     }
 }

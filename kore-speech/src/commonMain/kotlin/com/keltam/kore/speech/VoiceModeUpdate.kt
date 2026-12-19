@@ -14,7 +14,7 @@ public data class VoiceModeUpdate(
     val audio: SpeechAudio? = null,
 ) {
     @Deprecated(
-        "Firma de compatibilidad binaria",
+        message = "Firma de compatibilidad binaria",
         level = DeprecationLevel.HIDDEN,
     )
     public constructor(
@@ -22,10 +22,16 @@ public data class VoiceModeUpdate(
         utterance: String? = null,
         ended: VoiceModeEnd? = null,
         retryError: SpeechError? = null,
-    ) : this(state, utterance, ended, retryError, null)
+    ) : this(
+        state = state,
+        utterance = utterance,
+        ended = ended,
+        retryError = retryError,
+        audio = null,
+    )
 
     @Deprecated(
-        "Firma de compatibilidad binaria",
+        message = "Firma de compatibilidad binaria",
         level = DeprecationLevel.HIDDEN,
     )
     public fun copy(
@@ -33,7 +39,13 @@ public data class VoiceModeUpdate(
         utterance: String? = this.utterance,
         ended: VoiceModeEnd? = this.ended,
         retryError: SpeechError? = this.retryError,
-    ): VoiceModeUpdate = VoiceModeUpdate(state, utterance, ended, retryError, audio)
+    ): VoiceModeUpdate = VoiceModeUpdate(
+        state = state,
+        utterance = utterance,
+        ended = ended,
+        retryError = retryError,
+        audio = audio,
+    )
 }
 
 /** Por qué se apagó solo el modo voz. */

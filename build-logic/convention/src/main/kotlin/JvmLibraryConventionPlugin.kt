@@ -13,6 +13,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("org.jetbrains.kotlin.jvm")
         pluginManager.apply("kore.publish")
+        pluginManager.apply("kore.named-arguments")
 
         extensions.configure<KotlinJvmProjectExtension> {
             jvmToolchain(KORE_JVM_TOOLCHAIN)

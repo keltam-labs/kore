@@ -33,7 +33,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @OptIn(KoreInternalApi::class)
 @Composable
 public inline fun <reified VM : ViewModel> Stateful(noinline content: @Composable StatefulScope<VM>.() -> Unit) {
-    StatefulContent<VM>(content) {
+    StatefulContent<VM>(content = content) {
         val entry = LocalEntryViewModel.current
         if (entry != null && entry.owner === LocalViewModelStoreOwner.current && entry.model::class == VM::class) {
             entry.model as VM
@@ -63,13 +63,18 @@ internal fun <VM : ViewModel> StatefulContent(
     val preview = screenPreviewData()
     val scope = if (preview != null) {
         val coroutineScope = rememberCoroutineScope()
-        remember(preview) {
-            StatefulScope<VM>(PreviewHandler(preview, coroutineScope))
+        remember(key1 = preview) {
+            StatefulScope<VM>(
+                handler = PreviewHandler(
+                    data = preview,
+                    coroutineScope = coroutineScope,
+                ),
+            )
         }
     } else {
         val model = resolve()
-        remember(model) {
-            StatefulScope<VM>(model)
+        remember(key1 = model) {
+            StatefulScope<VM>(handler = model)
         }
     }
     globalUiSubstates()?.invoke(scope)

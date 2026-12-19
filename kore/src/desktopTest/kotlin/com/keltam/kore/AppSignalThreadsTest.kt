@@ -23,28 +23,31 @@ class AppSignalThreadsTest {
 
     @Test
     fun givenListenersSubscribingToNewKeyFromSeveralThreadsAtOnce_whenSignalSent_thenAllReceiveIt() = runBlocking {
-        repeat(ROUNDS) { round ->
+        repeat(times = ROUNDS) { round ->
             val key = "hilos-$round"
             val received = AtomicIntegerArray(LISTENERS)
             val start = CompletableDeferred<Unit>()
-            val listeners = List(LISTENERS) { index ->
-                launch(Dispatchers.Default) {
+            val listeners = List(size = LISTENERS) { index ->
+                launch(context = Dispatchers.Default) {
                     start.await()
-                    AppSignal.receive<Unit>(key) { received.set(index, 1) }
+                    AppSignal.receive<Unit>(key = key) { received.set(index, 1) }
                 }
             }
 
-            start.complete(Unit)
+            start.complete(value = Unit)
             // Se envía hasta que lleguen todos: no hay forma de saber desde fuera cuándo terminó cada suscripción.
-            val allReceived = withTimeoutOrNull(TIMEOUT_MS) {
+            val allReceived = withTimeoutOrNull(timeMillis = TIMEOUT_MS) {
                 while ((0 until LISTENERS).any { received.get(it) == 0 }) {
-                    AppSignal.send(key)
-                    delay(1)
+                    AppSignal.send(key = key)
+                    delay(timeMillis = 1)
                 }
             }
             listeners.forEach { it.cancelAndJoin() }
 
-            assertNotNull(allReceived, "en la vuelta $round algún oyente no recibió la señal: $received")
+            assertNotNull(
+                actual = allReceived,
+                message = "en la vuelta $round algún oyente no recibió la señal: $received",
+            )
         }
     }
 

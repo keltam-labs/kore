@@ -36,19 +36,28 @@ public fun StatefulScope<*>.SnackbarHostUiSubstate(
     content: @Composable SnackbarHostUiSubstateScope.() -> Unit,
 ) {
     val queue = remember {
-        Channel<QueuedSnackbar>(Channel.UNLIMITED)
+        Channel<QueuedSnackbar>(capacity = Channel.UNLIMITED)
     }
-    var active by remember { mutableStateOf<ActiveSnackbar?>(null) }
-    val hostScope = remember(this, queue) {
-        SnackbarHostUiSubstateScope(this, queue)
+    var active by remember { mutableStateOf<ActiveSnackbar?>(value = null) }
+    val hostScope = remember(
+        key1 = this,
+        key2 = queue,
+    ) {
+        SnackbarHostUiSubstateScope(
+            statefulScope = this,
+            queue = queue,
+        )
     }
-    val latestDefaultDuration by rememberUpdatedState(defaultDuration)
-    LaunchedEffect(queue) {
+    val latestDefaultDuration by rememberUpdatedState(newValue = defaultDuration)
+    LaunchedEffect(key1 = queue) {
         for (snackbar in queue) {
             val dismissed = CompletableDeferred<Unit>()
-            val current = ActiveSnackbar(dismissed, snackbar.content)
+            val current = ActiveSnackbar(
+                dismissed = dismissed,
+                content = snackbar.content,
+            )
             active = current
-            withTimeoutOrNull(snackbar.duration ?: latestDefaultDuration) { dismissed.await() }
+            withTimeoutOrNull(timeout = snackbar.duration ?: latestDefaultDuration) { dismissed.await() }
             if (active === current) {
                 active = null
             }
@@ -56,10 +65,10 @@ public fun StatefulScope<*>.SnackbarHostUiSubstate(
     }
     hostScope.content()
     active?.let { snackbar ->
-        val snackbarScope = remember(snackbar) {
+        val snackbarScope = remember(key1 = snackbar) {
             object : UiSubstateSnackbarScope {
                 override fun dismiss() {
-                    snackbar.dismissed.complete(Unit)
+                    snackbar.dismissed.complete(value = Unit)
                 }
             }
         }
@@ -82,14 +91,17 @@ public class SnackbarHostUiSubstateScope internal constructor(
         duration: Duration? = null,
         content: @Composable UiSubstateSnackbarScope.(E) -> Unit,
     ) {
-        val latestDuration by rememberUpdatedState(duration)
-        val latestContent by rememberUpdatedState(content)
+        val latestDuration by rememberUpdatedState(newValue = duration)
+        val latestContent by rememberUpdatedState(newValue = content)
         val substates = statefulScope.substateHandler
-        LaunchedEffect(substates, kClass) {
-            substates.observeUiSubstate(kClass).collect { value ->
+        LaunchedEffect(
+            key1 = substates,
+            key2 = kClass,
+        ) {
+            substates.observeUiSubstate(kClass = kClass).collect { value ->
                 if (value != null) {
-                    queue.send(QueuedSnackbar(latestDuration) { latestContent(value) })
-                    substates.disableUiSubstate(kClass)
+                    queue.send(element = QueuedSnackbar(duration = latestDuration) { latestContent(value) })
+                    substates.disableUiSubstate(kClass = kClass)
                 }
             }
         }
@@ -101,7 +113,11 @@ public class SnackbarHostUiSubstateScope internal constructor(
         duration: Duration? = null,
         noinline content: @Composable UiSubstateSnackbarScope.(E) -> Unit,
     ) {
-        SnackbarUiSubstate(E::class, duration, content)
+        SnackbarUiSubstate(
+            kClass = E::class,
+            duration = duration,
+            content = content,
+        )
     }
 }
 

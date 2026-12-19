@@ -8,11 +8,14 @@ internal object SpeechModelFiles {
         val home = File(System.getProperty("user.home"))
         val os = System.getProperty("os.name").lowercase()
         val root = when {
-            os.contains("mac") -> home.resolve("Library/Caches")
-            os.contains("windows") -> System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let(::File)
-                ?: home.resolve("AppData/Local")
-            else -> System.getenv("XDG_CACHE_HOME")?.let(::File)?.takeIf(File::isAbsolute) ?: home.resolve(".cache")
+            os.contains(other = "mac") -> home.resolve(relative = "Library/Caches")
+            os.contains(
+                other = "windows",
+            ) -> System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let(block = ::File)
+                ?: home.resolve(relative = "AppData/Local")
+            else -> System.getenv("XDG_CACHE_HOME")?.let(block = ::File)?.takeIf(predicate = File::isAbsolute)
+                ?: home.resolve(relative = ".cache")
         }
-        return root.resolve("kore-speech/whisper").path
+        return root.resolve(relative = "kore-speech/whisper").path
     }
 }

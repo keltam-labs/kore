@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     alias(libs.plugins.kotlin.jvm)
+    id("kore.named-arguments")
     alias(libs.plugins.kotlin.serialization)
 }
 

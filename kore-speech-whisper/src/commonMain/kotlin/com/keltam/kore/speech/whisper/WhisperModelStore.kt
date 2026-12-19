@@ -28,45 +28,54 @@ internal class WhisperModelStore(
     suspend fun prepare(onProgress: (Float?) -> Unit) {
         val context = currentCoroutineContext()
         try {
-            if (isValid(modelPath)) {
+            if (isValid(path = modelPath)) {
                 return
             }
-            val parent = checkNotNull(modelPath.parent)
-            files.createDirectories(parent)
+            val parent = checkNotNull(value = modelPath.parent)
+            files.createDirectories(dir = parent)
             val partial = parent / "${modelPath.name}.${Random.nextLong().toULong()}.part"
             try {
                 onProgress(0f)
-                download(partial, onProgress)
-                if (!isValid(partial)) {
-                    throw ModelDownloadException("El modelo no coincide con su tamaño o SHA-256")
+                download(
+                    partial = partial,
+                    onProgress = onProgress,
+                )
+                if (!isValid(path = partial)) {
+                    throw ModelDownloadException(message = "El modelo no coincide con su tamaño o SHA-256")
                 }
                 context.ensureActive()
-                files.atomicMove(partial, modelPath)
+                files.atomicMove(
+                    source = partial,
+                    target = modelPath,
+                )
                 onProgress(1f)
             } finally {
                 try {
-                    files.delete(partial)
+                    files.delete(path = partial)
                 } catch (_: IOException) {
                     // Un temporal residual no se toma como un modelo instalado.
                 }
             }
         } catch (error: IOException) {
             context.ensureActive()
-            throw ModelDownloadException("No se pudo guardar o verificar el modelo de Whisper", error)
+            throw ModelDownloadException(
+                message = "No se pudo guardar o verificar el modelo de Whisper",
+                cause = error,
+            )
         }
     }
 
     private suspend fun isValid(path: Path): Boolean {
-        if (files.metadataOrNull(path)?.size != model.sizeBytes) {
+        if (files.metadataOrNull(path = path)?.size != model.sizeBytes) {
             return false
         }
         val context = currentCoroutineContext()
-        val hash = HashingSource.sha256(files.source(path))
+        val hash = HashingSource.sha256(source = files.source(file = path))
         hash.buffer().use { source ->
-            val buffer = ByteArray(BUFFER_SIZE)
-            while (source.read(buffer) != -1) context.ensureActive()
+            val buffer = ByteArray(size = BUFFER_SIZE)
+            while (source.read(sink = buffer) != -1) context.ensureActive()
             return hash.hash.hex().equals(
-                model.sha256,
+                other = model.sha256,
                 ignoreCase = true,
             )
         }
@@ -79,25 +88,31 @@ internal class WhisperModelStore(
         val client = newClient()
         var receivedResponse = false
         try {
-            client.prepareGet(model.url).execute { response ->
+            client.prepareGet(urlString = model.url).execute { response ->
                 receivedResponse = true
                 if (!response.status.isSuccess()) {
-                    throw ModelDownloadException("La descarga del modelo respondió HTTP ${response.status.value}")
+                    throw ModelDownloadException(
+                        message = "La descarga del modelo respondió HTTP ${response.status.value}",
+                    )
                 }
                 val channel = response.bodyAsChannel()
                 val context = currentCoroutineContext()
-                val buffer = ByteArray(BUFFER_SIZE)
+                val buffer = ByteArray(size = BUFFER_SIZE)
                 var copied = 0L
                 var reported = 0
                 files
                     .sink(
-                        partial,
+                        file = partial,
                         mustCreate = true,
                     ).buffer()
                     .use { sink ->
                         while (true) {
                             context.ensureActive()
-                            val read = channel.readAvailable(buffer, 0, buffer.size)
+                            val read = channel.readAvailable(
+                                buffer = buffer,
+                                offset = 0,
+                                length = buffer.size,
+                            )
                             if (read < 0) {
                                 break
                             }
@@ -105,11 +120,17 @@ internal class WhisperModelStore(
                                 continue
                             }
                             if (read.toLong() > model.sizeBytes - copied) {
-                                throw ModelDownloadException("La descarga supera el tamaño esperado del modelo")
+                                throw ModelDownloadException(
+                                    message = "La descarga supera el tamaño esperado del modelo",
+                                )
                             }
-                            sink.write(buffer, 0, read)
+                            sink.write(
+                                source = buffer,
+                                offset = 0,
+                                byteCount = read,
+                            )
                             copied += read
-                            val percent = (100.0 * copied / model.sizeBytes).toInt().coerceAtMost(99)
+                            val percent = (100.0 * copied / model.sizeBytes).toInt().coerceAtMost(maximumValue = 99)
                             if (percent != reported) {
                                 reported = percent
                                 onProgress(percent / 100f)
@@ -122,9 +143,12 @@ internal class WhisperModelStore(
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (!receivedResponse) {
-                throw ModelNetworkException(error)
+                throw ModelNetworkException(cause = error)
             }
-            throw ModelDownloadException("No se pudo completar la descarga del modelo", error)
+            throw ModelDownloadException(
+                message = "No se pudo completar la descarga del modelo",
+                cause = error,
+            )
         } finally {
             client.close()
         }

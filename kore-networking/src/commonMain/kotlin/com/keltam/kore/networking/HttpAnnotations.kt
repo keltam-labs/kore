@@ -5,7 +5,7 @@ package com.keltam.kore.networking
  * La ruta queda vacía solo con [Url]. Por ejemplo, `@Get("notes/{id}")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Get(
     val path: String = "",
 )
@@ -15,7 +15,7 @@ public annotation class Get(
  * La ruta queda vacía solo con [Url]. Por ejemplo, `@Post("notes/{id}")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Post(
     val path: String = "",
 )
@@ -25,7 +25,7 @@ public annotation class Post(
  * La ruta queda vacía solo con [Url]. Por ejemplo, `@Put("notes/{id}")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Put(
     val path: String = "",
 )
@@ -35,7 +35,7 @@ public annotation class Put(
  * La ruta queda vacía solo con [Url]. Por ejemplo, `@Patch("notes/{id}")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Patch(
     val path: String = "",
 )
@@ -45,7 +45,7 @@ public annotation class Patch(
  * La ruta queda vacía solo con [Url]. Por ejemplo, `@Delete("notes/{id}")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Delete(
     val path: String = "",
 )
@@ -55,7 +55,7 @@ public annotation class Delete(
  * Si [name] está vacío, usa el nombre del parámetro.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Path(
     val name: String = "",
 )
@@ -66,7 +66,7 @@ public annotation class Path(
  * Si [name] está vacío, usa el nombre del parámetro.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Query(
     val name: String = "",
 )
@@ -76,7 +76,7 @@ public annotation class Query(
  * Si [name] está vacío, usa el nombre del parámetro.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Header(
     val name: String = "",
 )
@@ -85,21 +85,21 @@ public annotation class Header(
  * Envía el parámetro como JSON mediante ContentNegotiation. Por ejemplo, `@Body note: NewNote`.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Body
 
 /**
  * Usa una URL completa con un método HTTP sin ruta. Por ejemplo, `@Url endpoint: String`.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Url
 
 /**
  * Agrega las cabeceras fijas de [value]. Por ejemplo, `@Headers("Accept: application/json")`.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Headers(
     vararg val value: String,
 )

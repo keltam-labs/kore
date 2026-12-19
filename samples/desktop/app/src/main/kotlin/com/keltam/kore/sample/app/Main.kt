@@ -17,7 +17,7 @@ fun main(args: Array<String>) {
     val client = apiKey?.let { ClaudeClient(apiKey = it) }
     client.use { llm ->
         runNotesApp(
-            llm ?: FakeNotesLlm(),
+            llm = llm ?: FakeNotesLlm(),
             voiceEnabled = "--voice" in args,
             args = args,
         )
@@ -49,7 +49,15 @@ private fun runNotesApp(
         voiceEnabled = voiceEnabled,
         voiceLanguageTag = "es-PE",
     )
-    startKore { modules(serverModule(FakeServer()), notesChatModule(llm, config)) }
+    startKore {
+        modules(
+            serverModule(server = FakeServer()),
+            notesChatModule(
+                llm = llm,
+                config = config,
+            ),
+        )
+    }
     try {
         application(exitProcessOnExit = false) {
             Window(
@@ -64,7 +72,7 @@ private fun runNotesApp(
                     when {
                         "--styled-chat" in args -> StyledNotesChat()
                         "--custom-chat" in args -> CustomNotesChat()
-                        else -> NotesChat(config)
+                        else -> NotesChat(config = config)
                     }
                 }
             }

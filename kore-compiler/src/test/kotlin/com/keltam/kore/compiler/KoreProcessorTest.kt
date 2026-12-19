@@ -33,8 +33,8 @@ class KoreProcessorTest {
         )
         val sources = uses.map { (name, declaration) ->
             SourceFile.kotlin(
-                "$name.kt",
-                """
+                name = "$name.kt",
+                contents = """
                 package contracts
                 import com.keltam.kore.*
                 import com.keltam.kore.navigation.*
@@ -44,18 +44,22 @@ class KoreProcessorTest {
         }
         val result = compile(
             *sources.toTypedArray(),
-            classpath = listOf(File(System.getProperty("kore.mcp.fixture"))),
+            classpath = listOf(element = File(System.getProperty("kore.mcp.fixture"))),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         for (name in uses.keys) {
             assertTrue(
-                result.messages.lineSequence().any {
+                actual = result.messages.lineSequence().any {
                     "$name.kt" in it && it.contains(
-                        "parte del funcionamiento interno de Kore",
+                        other = "parte del funcionamiento interno de Kore",
                         ignoreCase = true,
                     )
                 },
-                result.messages,
+                message = result.messages,
             )
         }
     }
@@ -63,7 +67,7 @@ class KoreProcessorTest {
     @Test
     fun givenPrivateContainer_whenResolvingModel_thenReportsInaccessibleModel() {
         assertError(
-            "@KoreModel app.f.Hidden.Vm debe ser pública o internal",
+            expected = "@KoreModel app.f.Hidden.Vm debe ser pública o internal",
             feature(
                 viewModel = """
             private class Hidden {
@@ -93,18 +97,23 @@ class KoreProcessorTest {
         """,
                 ),
             )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(
-            result.messages,
-            "[Kore] Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor generan el mismo archivo NotesEditorDispatch.kt",
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
         )
-        assertTrue(result.generatedFiles().isEmpty())
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor " +
+                "generan el mismo archivo NotesEditorDispatch.kt",
+        )
+        assertTrue(actual = result.generatedFiles().isEmpty())
     }
 
     @Test
     fun givenContextAction_whenResolvingModel_thenReportsMissingContext() {
         assertError(
-            "La @Action all no admite parámetros de contexto",
+            expected = "La @Action all no admite parámetros de contexto",
             feature(
                 actions = """
             context(label: String)
@@ -115,20 +124,24 @@ class KoreProcessorTest {
     }
 
     @Test
-    fun givenSameModelNameInTwoPackages_whenReadingDispatches_thenKeepsBothPaths() =
-        assertDispatchPaths("notes", "tasks")
+    fun givenSameModelNameInTwoPackages_whenReadingDispatches_thenKeepsBothPaths() = assertDispatchPaths(
+        first = "notes",
+        second = "tasks",
+    )
 
     @Test
-    fun givenKotlinInPackageNames_whenReadingDispatches_thenKeepsBothPaths() =
-        assertDispatchPaths("a.kotlin.notes", "b.kotlin.notes")
+    fun givenKotlinInPackageNames_whenReadingDispatches_thenKeepsBothPaths() = assertDispatchPaths(
+        first = "a.kotlin.notes",
+        second = "b.kotlin.notes",
+    )
 
     private fun assertDispatchPaths(
         first: String,
         second: String,
     ) {
         fun model(pkg: String) = SourceFile.kotlin(
-            "$pkg.kt",
-            """
+            name = "$pkg.kt",
+            contents = """
             package $pkg
             import androidx.lifecycle.SavedStateHandle
             import com.keltam.kore.*
@@ -138,60 +151,96 @@ class KoreProcessorTest {
         """,
         )
         val result = compile(
-            model(first),
-            model(second),
-            options = mapOf("kore.moduleId" to "editors"),
+            model(pkg = first),
+            model(pkg = second),
+            options = mapOf(pair = "kore.moduleId" to "editors"),
         )
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         val files = result.generatedFiles()
         for (pkg in listOf(first, second)) {
-            assertContains(files.getValue("${pkg.replace('.', '/')}/EditorDispatch.kt"), "package $pkg")
+            assertContains(
+                charSequence = files.getValue(
+                    key = "${pkg.replace(
+                        oldChar = '.',
+                        newChar = '/',
+                    )}/EditorDispatch.kt",
+                ),
+                other = "package $pkg",
+            )
         }
         val error = kotlin.test.assertFailsWith<IllegalStateException> { result.generatedFilesByName() }
-        assertContains(error.message.orEmpty(), "EditorDispatch.kt")
+        assertContains(
+            charSequence = error.message.orEmpty(),
+            other = "EditorDispatch.kt",
+        )
     }
 
     @Test
     fun givenFeature_whenProcessed_thenGeneratesDispatchKoinModuleAndManifest() {
         val result = compile(sessionsFeature, sessionsCheck)
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         val generated = result.generatedFilesByName()
         assertEquals(
-            setOf(
+            expected = setOf(
                 "SessionViewModelDispatch.kt",
                 "SessionsKoreKoin.kt",
                 "SessionsKoreManifest.kt",
                 "KoreModule_app_x002esessions_x002eSessionsKore.kt",
                 "KoreSpec_app_x002esessions_x002eSessionsKore.kt",
             ),
-            generated.keys,
+            actual = generated.keys,
         )
         assertContains(
-            generated.getValue("SessionViewModelDispatch.kt"),
-            "internal suspend fun dispatchSessionViewModelIntent(",
+            charSequence = generated.getValue(key = "SessionViewModelDispatch.kt"),
+            other = "internal suspend fun dispatchSessionViewModelIntent(",
         )
-        assertContains(generated.getValue("SessionsKoreKoin.kt"), "public val SessionsKore.koinModule: Module")
-        assertContains(generated.getValue("SessionsKoreManifest.kt"), "public class SessionsKoreManifest")
+        assertContains(
+            charSequence = generated.getValue(key = "SessionsKoreKoin.kt"),
+            other = "public val SessionsKore.koinModule: Module",
+        )
+        assertContains(
+            charSequence = generated.getValue(key = "SessionsKoreManifest.kt"),
+            other = "public class SessionsKoreManifest",
+        )
     }
 
     @Test
     fun givenFeature_whenKoinCreatesViewModel_thenEachIntentReachesItsAction() {
         val result = compile(sessionsFeature, sessionsCheck)
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertEquals("SessionUiState(loads=2, removed=[a, b])", result.run("app.sessions.SessionsCheck"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertEquals(
+            expected = "SessionUiState(loads=2, removed=[a, b])",
+            actual = result.run(className = "app.sessions.SessionsCheck"),
+        )
     }
 
     @Test
     fun givenAppListingFeature_whenProcessed_thenKoinModulesIncludeFeatureModule() {
         val feature = compile(sessionsFeature)
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
 
         val app = compile(
             SourceFile.kotlin(
-                "App.kt",
-                """
+                name = "App.kt",
+                contents = """
                 package app
 
                 import app.sessions.SessionViewModel
@@ -213,18 +262,28 @@ class KoreProcessorTest {
                 }
                 """,
             ),
-            classpath = listOf(feature.outputDirectory),
+            classpath = listOf(element = feature.outputDirectory),
         )
 
-        assertEquals(ExitCode.OK, app.exitCode, app.messages)
-        assertContains(
-            app.generatedFilesByName().getValue("AppKoreKoin.kt"),
-            "internal val AppKore.koinModules: List<Module>",
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = app.exitCode,
+            message = app.messages,
         )
-        assertFalse("KoreModules.kt" in app.generatedFilesByName())
-        assertFalse("startKore" in app.generatedFilesByName().getValue("AppKoreKoin.kt"))
-        assertContains(app.messages, "modules y @KoreModule están obsoletos")
-        assertEquals("2 SessionViewModel", app.run("app.AppCheck"))
+        assertContains(
+            charSequence = app.generatedFilesByName().getValue(key = "AppKoreKoin.kt"),
+            other = "internal val AppKore.koinModules: List<Module>",
+        )
+        assertFalse(actual = "KoreModules.kt" in app.generatedFilesByName())
+        assertFalse(actual = "startKore" in app.generatedFilesByName().getValue(key = "AppKoreKoin.kt"))
+        assertContains(
+            charSequence = app.messages,
+            other = "modules y @KoreModule están obsoletos",
+        )
+        assertEquals(
+            expected = "2 SessionViewModel",
+            actual = app.run(className = "app.AppCheck"),
+        )
     }
 
     @Test
@@ -244,25 +303,54 @@ class KoreProcessorTest {
             ),
         )
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val koin = result.generatedFilesByName().getValue("KoreModule_app_x002ef_x002eFKore.kt")
-        assertContains(koin, "handle = get(),")
-        assertContains(koin, "baseUrl = get(named(\"baseUrl\")),")
-        assertContains(koin, "analytics = getOrNull(),")
-        assertFalse("seam" in koin, koin)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        val koin = result.generatedFilesByName().getValue(key = "KoreModule_app_x002ef_x002eFKore.kt")
+        assertContains(
+            charSequence = koin,
+            other = "handle = get(),",
+        )
+        assertContains(
+            charSequence = koin,
+            other = "baseUrl = get(named(\"baseUrl\")),",
+        )
+        assertContains(
+            charSequence = koin,
+            other = "analytics = getOrNull(),",
+        )
+        assertFalse(
+            actual = "seam" in koin,
+            message = koin,
+        )
     }
 
     @Test
     fun givenPlainModuleWithId_whenProcessed_thenGeneratesEmptyModule() {
         val result = compile(
-            SourceFile.kotlin("Plain.kt", "package app\n\nclass Plain"),
-            options = mapOf("kore.moduleId" to ":plain"),
+            SourceFile.kotlin(
+                name = "Plain.kt",
+                contents = "package app\n\nclass Plain",
+            ),
+            options = mapOf(pair = "kore.moduleId" to ":plain"),
         )
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val module = result.generatedFilesByName().getValue("KoreModule__cplain.kt")
-        assertContains(module, "@file:OptIn(KoreInternalApi::class)")
-        assertContains(module, "public val module: Module = module {}")
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        val module = result.generatedFilesByName().getValue(key = "KoreModule__cplain.kt")
+        assertContains(
+            charSequence = module,
+            other = "@file:OptIn(KoreInternalApi::class)",
+        )
+        assertContains(
+            charSequence = module,
+            other = "public val module: Module = module {}",
+        )
     }
 
     @Test
@@ -278,15 +366,25 @@ class KoreProcessorTest {
                 ),
             )
 
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] El constructor de @KoreModel app.f.Vm debe ser público o internal")
-        assertContains(result.messages, "[Kore] Falta la @Action del intent app.f.I.B en app.f.Vm")
-        assertTrue(result.generatedFiles().isEmpty())
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] El constructor de @KoreModel app.f.Vm debe ser público o internal",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] Falta la @Action del intent app.f.I.B en app.f.Vm",
+        )
+        assertTrue(actual = result.generatedFiles().isEmpty())
     }
 
     @Test
     fun givenIntentWithoutAction_whenProcessed_thenReportsIt() = assertError(
-        "Falta la @Action del intent app.f.I.B en app.f.Vm",
+        expected = "Falta la @Action del intent app.f.I.B en app.f.Vm",
         feature(
             actions = "@Action(I.A::class, I.G::class) fun a() {}",
         ),
@@ -294,29 +392,31 @@ class KoreProcessorTest {
 
     @Test
     fun givenActionCoveredBySealedAction_whenProcessed_thenReportsItAsUnreachable() = assertError(
-        "La @Action de app.f.I.C nunca se llamaría",
+        expected = "La @Action de app.f.I.C nunca se llamaría",
         feature(actions = "$FULL_COVERAGE\n@Action(I.C::class) fun c() {}"),
     )
 
     @Test
     fun givenIntentWithTwoActions_whenProcessed_thenReportsIt() = assertError(
-        "El intent app.f.I.A tiene más de una @Action en app.f.Vm",
+        expected = "El intent app.f.I.A tiene más de una @Action en app.f.Vm",
         feature(actions = "$FULL_COVERAGE\n@Action(I.A::class) fun again() {}"),
     )
 
     @Test
-    fun givenInternalAction_whenProcessed_thenReportsIt() =
-        assertError("La @Action all debe ser pública", feature(actions = "@Action(I::class) internal fun all() {}"))
+    fun givenInternalAction_whenProcessed_thenReportsIt() = assertError(
+        expected = "La @Action all debe ser pública",
+        feature(actions = "@Action(I::class) internal fun all() {}"),
+    )
 
     @Test
     fun givenParameterNotCommonToItsIntents_whenProcessed_thenReportsIt() = assertError(
-        "El parámetro de la @Action ab debe ser un supertipo común de A, B",
+        expected = "El parámetro de la @Action ab debe ser un supertipo común de A, B",
         feature(actions = "@Action(I.A::class, I.B::class) fun ab(intent: I.A) {}\n@Action(I.G::class) fun g() {}"),
     )
 
     @Test
     fun givenActionOfAnotherIntent_whenProcessed_thenReportsIt() = assertError(
-        "app.f.Other.X en la @Action x no es un intent de app.f.I",
+        expected = "app.f.Other.X en la @Action x no es un intent de app.f.I",
         feature(
             actions = "$FULL_COVERAGE\n@Action(Other.X::class) fun x() {}",
             extra = "sealed interface Other : UiIntent { data object X : Other }",
@@ -325,7 +425,7 @@ class KoreProcessorTest {
 
     @Test
     fun givenIntentNotSealed_whenProcessed_thenReportsIt() = assertError(
-        "El intent app.f.Plain de app.f.Vm debe ser sealed",
+        expected = "El intent app.f.Plain de app.f.Vm debe ser sealed",
         feature(
             viewModel = "@KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, Plain, E>(h, { S() })",
             extra = "interface Plain : UiIntent",
@@ -333,22 +433,27 @@ class KoreProcessorTest {
     )
 
     @Test
-    fun givenModelNotExtendingKoreViewModel_whenProcessed_thenReportsIt() =
-        assertError("@KoreModel app.f.Vm debe extender KoreViewModel", feature(viewModel = "@KoreModel class Vm"))
+    fun givenModelNotExtendingKoreViewModel_whenProcessed_thenReportsIt() = assertError(
+        expected = "@KoreModel app.f.Vm debe extender KoreViewModel",
+        feature(viewModel = "@KoreModel class Vm"),
+    )
 
     @Test
     fun givenModelAlsoAnnotatedForKoinAnnotations_whenProcessed_thenReportsIt() = assertError(
-        "app.f.Vm tiene @KoreModel y @KoinViewModel",
+        expected = "app.f.Vm tiene @KoreModel y @KoinViewModel",
         feature(
             viewModel = "@org.koin.core.annotation.KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : " +
                 "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
         ),
-        SourceFile.kotlin("KoinViewModel.kt", "package org.koin.core.annotation\nannotation class KoinViewModel"),
+        SourceFile.kotlin(
+            name = "KoinViewModel.kt",
+            contents = "package org.koin.core.annotation\nannotation class KoinViewModel",
+        ),
     )
 
     @Test
     fun givenUnresolvedKoinViewModelAnnotation_thenReportsDoubleRegistration() = assertError(
-        "app.f.Vm tiene @KoreModel y @KoinViewModel",
+        expected = "app.f.Vm tiene @KoreModel y @KoinViewModel",
         feature(
             viewModel = "@KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : " +
                 "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
@@ -360,18 +465,28 @@ class KoreProcessorTest {
         val result = compile(
             feature(viewModel = "@org.koin.android.annotation.KoinViewModel @KoreModel class Vm"),
             SourceFile.kotlin(
-                "KoinViewModel.kt",
-                "package org.koin.android.annotation\nannotation class KoinViewModel",
+                name = "KoinViewModel.kt",
+                contents = "package org.koin.android.annotation\nannotation class KoinViewModel",
             ),
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "[Kore] app.f.Vm tiene @KoreModel y @KoinViewModel")
-        assertFalse("debe extender KoreViewModel" in result.messages, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "[Kore] app.f.Vm tiene @KoreModel y @KoinViewModel",
+        )
+        assertFalse(
+            actual = "debe extender KoreViewModel" in result.messages,
+            message = result.messages,
+        )
     }
 
     @Test
     fun givenPrivateModelConstructor_whenProcessed_thenReportsIt() = assertError(
-        "El constructor de @KoreModel app.f.Vm debe ser público o internal",
+        expected = "El constructor de @KoreModel app.f.Vm debe ser público o internal",
         feature(
             viewModel = "@KoreModel class Vm private constructor(h: SavedStateHandle) : " +
                 "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
@@ -380,29 +495,33 @@ class KoreProcessorTest {
 
     @Test
     fun givenActionOutsideKoreModel_whenProcessed_thenReportsIt() = assertError(
-        "La @Action help no está en una clase con @KoreModel",
+        expected = "La @Action help no está en una clase con @KoreModel",
         feature(extra = "class Helper { @Action(I.A::class) fun help() {} }"),
     )
 
     @Test
-    fun givenModelWithoutEntryPoint_whenProcessed_thenReportsIt() =
-        assertError("Este módulo Gradle usa Kore pero no tiene punto de entrada", feature(entry = ""))
+    fun givenModelWithoutEntryPoint_whenProcessed_thenReportsIt() = assertError(
+        expected = "Este módulo Gradle usa Kore pero no tiene punto de entrada",
+        feature(entry = ""),
+    )
 
     @Test
     fun givenTwoEntryPoints_whenProcessed_thenReportsIt() = assertError(
-        "Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay 2",
+        expected = "Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay 2",
         feature(
             extra = "@Kore class AppKore",
         ),
     )
 
     @Test
-    fun givenInternalFeatureEntry_whenProcessed_thenReportsIt() =
-        assertError("@KoreModule FKore debe ser pública", feature(entry = "@KoreModule internal class FKore"))
+    fun givenInternalFeatureEntry_whenProcessed_thenReportsIt() = assertError(
+        expected = "@KoreModule FKore debe ser pública",
+        feature(entry = "@KoreModule internal class FKore"),
+    )
 
     @Test
     fun givenEntryWithConstructorParameters_whenProcessed_thenReportsIt() = assertError(
-        "@KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros",
+        expected = "@KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros",
         feature(
             entry = "@KoreModule class FKore(val id: Int)",
         ),
@@ -410,7 +529,7 @@ class KoreProcessorTest {
 
     @Test
     fun givenAppListingClassWithoutManifest_whenProcessed_thenReportsIt() = assertError(
-        "@Kore lista app.f.NotAFeature, pero no se encuentra su manifiesto (app.f.NotAFeatureManifest)",
+        expected = "@Kore lista app.f.NotAFeature, pero no se encuentra su manifiesto (app.f.NotAFeatureManifest)",
         feature(
             entry = "@Kore(modules = [NotAFeature::class]) class AppKore",
             extra = "class NotAFeature",
@@ -431,23 +550,46 @@ class KoreProcessorTest {
                 ),
             )
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val dispatch = result.generatedFilesByName().getValue("VmDispatch.kt").replace(Regex("\\s+"), "")
-        assertContains(dispatch, "isI.A->viewModel.ab(intent,viewModel.navigatorForAction(")
-        assertContains(dispatch, "isI.B->viewModel.ab(intent,viewModel.navigatorForAction(")
-        assertContains(dispatch, "isI.G->viewModel.g(viewModel.navigatorForAction(")
-        assertEquals(3, Regex(",coroutineContext,?\\)").findAll(dispatch).count())
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        val dispatch = result
+            .generatedFilesByName()
+            .getValue(
+                key = "VmDispatch.kt",
+            ).replace(
+                regex = Regex(pattern = "\\s+"),
+                replacement = "",
+            )
+        assertContains(
+            charSequence = dispatch,
+            other = "isI.A->viewModel.ab(intent,viewModel.navigatorForAction(",
+        )
+        assertContains(
+            charSequence = dispatch,
+            other = "isI.B->viewModel.ab(intent,viewModel.navigatorForAction(",
+        )
+        assertContains(
+            charSequence = dispatch,
+            other = "isI.G->viewModel.g(viewModel.navigatorForAction(",
+        )
+        assertEquals(
+            expected = 3,
+            actual = Regex(pattern = ",coroutineContext,?\\)").findAll(input = dispatch).count(),
+        )
     }
 
     @Test
     fun `rechaza un Navigator anulable`() = assertError(
-        "El Navigator de la @Action all no puede ser anulable",
+        expected = "El Navigator de la @Action all no puede ser anulable",
         feature(actions = "@Action(I::class) fun all(nav: com.keltam.kore.navigation.Navigator?) {}"),
     )
 
     @Test
     fun `rechaza dos parámetros Navigator`() = assertError(
-        "La @Action all admite un solo Navigator",
+        expected = "La @Action all admite un solo Navigator",
         feature(
             actions = """
             @Action(I::class)
@@ -458,7 +600,7 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza un Navigator antes del intent`() = assertError(
-        "El Navigator de la @Action all debe ir después del intent",
+        expected = "El Navigator de la @Action all debe ir después del intent",
         feature(
             actions = """
             @Action(I::class)
@@ -469,7 +611,7 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza una ruta declarada sin Serializable`() = assertError(
-        "La ruta app.f.Route de navigatesTo en la @Action all debe ser @Serializable",
+        expected = "La ruta app.f.Route de navigatesTo en la @Action all debe ser @Serializable",
         feature(
             actions = "@Action(I::class, navigatesTo = [Route::class]) fun all() {}",
             extra = "class Route",
@@ -478,7 +620,7 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza una ruta privada de archivo`() = assertError(
-        "El tipo app.f.Route de navigatesTo en la @Action all debe ser accesible desde el despacho generado",
+        expected = "El tipo app.f.Route de navigatesTo en la @Action all debe ser accesible desde el despacho generado",
         feature(
             actions = "@Action(I::class, navigatesTo = [Route::class]) fun all() {}",
             extra = "@kotlinx.serialization.Serializable private class Route",
@@ -487,7 +629,8 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza un resultado privado de archivo`() = assertError(
-        "El tipo app.f.Result de returnsResult en la @Action all debe ser accesible desde el despacho generado",
+        expected = "El tipo app.f.Result de returnsResult en la @Action all " +
+            "debe ser accesible desde el despacho generado",
         feature(
             actions = "@Action(I::class, returnsResult = [Result::class]) fun all() {}",
             extra = "private class Result",
@@ -496,7 +639,8 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza una ruta pública dentro de una declaración privada`() = assertError(
-        "El tipo app.f.Routes.Route de navigatesTo en la @Action all debe ser accesible desde el despacho generado",
+        expected = "El tipo app.f.Routes.Route de navigatesTo en la @Action all " +
+            "debe ser accesible desde el despacho generado",
         feature(
             actions = "@Action(I::class, navigatesTo = [Routes.Route::class]) fun all() {}",
             extra = "private object Routes { @kotlinx.serialization.Serializable class Route }",
@@ -505,7 +649,8 @@ class KoreProcessorTest {
 
     @Test
     fun `rechaza un resultado público dentro de una declaración protegida`() = assertError(
-        "El tipo app.f.Vm.Results.Result de returnsResult en la @Action all debe ser accesible desde el despacho generado",
+        expected = "El tipo app.f.Vm.Results.Result de returnsResult en la @Action all " +
+            "debe ser accesible desde el despacho generado",
         feature(
             actions = """
                 protected class Results { class Result }
@@ -530,8 +675,8 @@ class KoreProcessorTest {
             entry: String = "@KoreModule class FKore",
             extra: String = "",
         ): SourceFile = SourceFile.kotlin(
-            "Feature.kt",
-            """
+            name = "Feature.kt",
+            contents = """
             package app.f
 
             import androidx.lifecycle.SavedStateHandle
@@ -557,8 +702,8 @@ class KoreProcessorTest {
         )
 
         val sessionsFeature = SourceFile.kotlin(
-            "Sessions.kt",
-            """
+            name = "Sessions.kt",
+            contents = """
             package app.sessions
 
             import androidx.lifecycle.SavedStateHandle
@@ -581,7 +726,10 @@ class KoreProcessorTest {
 
             @KoreModel
             class SessionViewModel(savedStateHandle: SavedStateHandle) :
-                KoreViewModel<SessionUiState, SessionUiIntent, SessionUiEffect>(savedStateHandle, { SessionUiState() }) {
+                KoreViewModel<SessionUiState, SessionUiIntent, SessionUiEffect>(
+                    savedStateHandle,
+                    { SessionUiState() },
+                ) {
 
                 @Action(SessionUiIntent.Load::class, SessionUiIntent.Retry::class)
                 suspend fun load() {
@@ -598,8 +746,8 @@ class KoreProcessorTest {
 
         /** Crea el ViewModel con el módulo de Koin generado, le manda un intent de cada tipo y devuelve su estado. */
         val sessionsCheck = SourceFile.kotlin(
-            "SessionsCheck.kt",
-            """
+            name = "SessionsCheck.kt",
+            contents = """
             package app.sessions
 
             import androidx.lifecycle.SavedStateHandle

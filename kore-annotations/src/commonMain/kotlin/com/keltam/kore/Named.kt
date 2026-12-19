@@ -16,7 +16,7 @@ package com.keltam.kore
  * ```
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Named(
     /** El nombre de la dependencia que se pide a Koin. */
     val value: String,

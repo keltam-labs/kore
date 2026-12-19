@@ -9,4 +9,4 @@ internal data class NoteDto(
 )
 
 @DtoMapper
-internal fun NoteDto.toNote(): Note = Note(text)
+internal fun NoteDto.toNote(): Note = Note(text = text)

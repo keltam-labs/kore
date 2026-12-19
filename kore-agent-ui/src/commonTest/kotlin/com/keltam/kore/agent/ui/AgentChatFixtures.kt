@@ -36,11 +36,14 @@ internal fun withChat(
     llm: LlmClient,
     config: AgentChatConfig? = null,
     queueActions: Boolean = false,
-    driver: KoreDriver = KoreDriver(KoreNavigation(), """{"modules":[]}"""),
+    driver: KoreDriver = KoreDriver(
+        navigation = KoreNavigation(),
+        specJson = """{"modules":[]}""",
+    ),
     speech: SpeechRecognizer? = null,
     test: suspend AgentChatViewModel.(TestScope) -> Unit,
 ): TestResult = runKoreTest {
-    Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+    Dispatchers.setMain(dispatcher = UnconfinedTestDispatcher(scheduler = testScheduler))
     val bindings = module {
         factory { SavedStateHandle() }
         single { driver }
@@ -56,7 +59,7 @@ internal fun withChat(
     val previous = KoreDispatchers.provider
     if (queueActions) {
         KoreDispatchers.provider = object : DispatcherProvider {
-            override val main = StandardTestDispatcher(testScheduler)
+            override val main = StandardTestDispatcher(scheduler = testScheduler)
         }
     }
     val vm = app.koin.get<AgentChatViewModel>()
@@ -72,9 +75,9 @@ internal fun withChat(
 }
 
 internal suspend fun AgentChatViewModel.sendText(text: String) {
-    execUiIntent(UpdateInput(text))
-    execUiIntent(Send)
-    awaitIdle(this)
+    execUiIntent(intent = UpdateInput(text = text))
+    execUiIntent(intent = Send)
+    awaitIdle(owner = this)
 }
 
 internal class ScriptedClient(
@@ -89,11 +92,20 @@ internal class ScriptedClient(
     }
 }
 
-internal val emptyArgs = JsonObject(emptyMap())
+internal val emptyArgs = JsonObject(content = emptyMap())
 
-internal fun reply(text: String) = LlmResponse(listOf(LlmBlock.Text(text)), LlmStopReason.EndTurn)
+internal fun reply(text: String) = LlmResponse(
+    content = listOf(element = LlmBlock.Text(text = text)),
+    stopReason = LlmStopReason.EndTurn,
+)
 
 internal fun calls(vararg names: String) = LlmResponse(
-    names.mapIndexed { index, name -> LlmBlock.ToolUse("call-$index", name, emptyArgs) },
-    LlmStopReason.ToolUse,
+    content = names.mapIndexed { index, name ->
+        LlmBlock.ToolUse(
+            id = "call-$index",
+            name = name,
+            input = emptyArgs,
+        )
+    },
+    stopReason = LlmStopReason.ToolUse,
 )

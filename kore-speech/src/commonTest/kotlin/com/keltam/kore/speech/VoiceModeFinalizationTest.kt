@@ -18,22 +18,31 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Transcribing)
+        recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
-        advanceTimeBy(2_900)
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial("Crea un proceso"))
-        runCurrent()
-
-        advanceTimeBy(2_000)
-        runCurrent()
-        assertEquals(1, recognizer.stopCount)
-        advanceTimeBy(4_999)
-        recognizer.emit(SpeechEvent.Final("Crea un proceso nuevo"))
+        advanceTimeBy(delayTimeMillis = 2_900)
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un proceso"))
         runCurrent()
 
-        assertEquals(listOf("Crea un proceso nuevo"), updates.mapNotNull { it.utterance })
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
+        advanceTimeBy(delayTimeMillis = 2_000)
+        runCurrent()
+        assertEquals(
+            expected = 1,
+            actual = recognizer.stopCount,
+        )
+        advanceTimeBy(delayTimeMillis = 4_999)
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un proceso nuevo"))
+        runCurrent()
+
+        assertEquals(
+            expected = listOf(element = "Crea un proceso nuevo"),
+            actual = updates.mapNotNull { it.utterance },
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
     }
 
     @Test
@@ -42,21 +51,24 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea"))
         runCurrent()
-        advanceTimeBy(1_000)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un proceso"))
+        advanceTimeBy(delayTimeMillis = 1_000)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un proceso"))
         runCurrent()
 
         // Act
-        advanceTimeBy(1_900)
+        advanceTimeBy(delayTimeMillis = 1_900)
         val beforePause = recognizer.stopCount
-        advanceTimeBy(200)
+        advanceTimeBy(delayTimeMillis = 200)
         val afterPause = recognizer.stopCount
-        val audio = SpeechAudio(shortArrayOf(1, -2), 16_000)
+        val audio = SpeechAudio(
+            samples = shortArrayOf(1, -2),
+            sampleRate = 16_000,
+        )
         recognizer.emit(
-            SpeechEvent.Final(
+            event = SpeechEvent.Final(
                 text = "Crea un proceso para hacer pan",
                 audio = audio,
             ),
@@ -64,14 +76,34 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         runCurrent()
 
         // Assert
-        assertEquals(0, beforePause, "1,9 s desde el último parcial: todavía no es una pausa")
-        assertEquals(1, afterPause)
+        assertEquals(
+            expected = 0,
+            actual = beforePause,
+            message = "1,9 s desde el último parcial: todavía no es una pausa",
+        )
+        assertEquals(
+            expected = 1,
+            actual = afterPause,
+        )
         val delivered = updates.single { it.utterance != null }
-        assertEquals("Crea un proceso para hacer pan", delivered.utterance)
-        assertEquals(audio, delivered.audio)
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
-        assertTrue(controller.state.isOn)
-        assertEquals(1, recognizer.listenCount, "en pausa no vuelve a escuchar hasta que termine la respuesta")
+        assertEquals(
+            expected = "Crea un proceso para hacer pan",
+            actual = delivered.utterance,
+        )
+        assertEquals(
+            expected = audio,
+            actual = delivered.audio,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
+        assertTrue(actual = controller.state.isOn)
+        assertEquals(
+            expected = 1,
+            actual = recognizer.listenCount,
+            message = "en pausa no vuelve a escuchar hasta que termine la respuesta",
+        )
     }
 
     @Test
@@ -80,111 +112,166 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Crea un proceso"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un proceso"))
         runCurrent()
 
         // Act
-        advanceTimeBy(2_100)
+        advanceTimeBy(delayTimeMillis = 2_100)
         val closing = controller.state
-        recognizer.emit(SpeechEvent.Final(text = "Crea un proceso para hacer pan"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Crea un proceso para hacer pan"))
         runCurrent()
 
         // Assert
-        assertEquals(VoiceModePhase.Transcribing, closing.phase)
-        assertEquals("Crea un proceso", closing.heard)
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
-        assertEquals("", controller.state.heard, "la frase ya salió por utterance: no se repite")
-        assertEquals("Crea un proceso para hacer pan", updates.mapNotNull { it.utterance }.single())
+        assertEquals(
+            expected = VoiceModePhase.Transcribing,
+            actual = closing.phase,
+        )
+        assertEquals(
+            expected = "Crea un proceso",
+            actual = closing.heard,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+            message = "la frase ya salió por utterance: no se repite",
+        )
+        assertEquals(
+            expected = "Crea un proceso para hacer pan",
+            actual = updates.mapNotNull { it.utterance }.single(),
+        )
     }
 
     @Test
     fun givenUnMotorChunked_whenElFinalLlegaTrasVeinteSegundosDeTranscripcion_thenEntregaUnSoloTurno() = runTest {
         val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
-        val controller = controller(chunked)
+        val controller = controller(recognizer = chunked)
         controller.start(languageTag = "es")
         runCurrent()
-        chunked.emit(SpeechEvent.Listening)
-        chunked.emit(SpeechEvent.SpeechEnded)
+        chunked.emit(event = SpeechEvent.Listening)
+        chunked.emit(event = SpeechEvent.SpeechEnded)
         runCurrent()
 
-        assertEquals(1, chunked.stopCount)
-        chunked.emit(SpeechEvent.Transcribing)
+        assertEquals(
+            expected = 1,
+            actual = chunked.stopCount,
+        )
+        chunked.emit(event = SpeechEvent.Transcribing)
         runCurrent()
-        advanceTimeBy(20_000)
-        chunked.emit(SpeechEvent.Final("Crea un contacto"))
+        advanceTimeBy(delayTimeMillis = 20_000)
+        chunked.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
         runCurrent()
 
-        assertEquals(listOf("Crea un contacto"), updates.mapNotNull { it.utterance })
-        assertEquals(VoiceModePhase.Paused, controller.state.phase)
-        assertEquals(1, chunked.listenCount)
+        assertEquals(
+            expected = listOf(element = "Crea un contacto"),
+            actual = updates.mapNotNull { it.utterance },
+        )
+        assertEquals(
+            expected = VoiceModePhase.Paused,
+            actual = controller.state.phase,
+        )
+        assertEquals(
+            expected = 1,
+            actual = chunked.listenCount,
+        )
     }
 
     @Test
     fun givenUnFinalDentroDelPlazo_whenLaLimpiezaTarda_thenAceptaElTextoYEsperaParaReabrir() = runTest {
-        val engine = ControlledCleanupRecognizer(recognizer) {
-            emit(SpeechEvent.Listening)
-            emit(SpeechEvent.SpeechEnded)
-            emit(SpeechEvent.Transcribing)
-            delay(4999)
-            emit(SpeechEvent.Final("Hola"))
+        val engine = ControlledCleanupRecognizer(recognizer = recognizer) {
+            emit(value = SpeechEvent.Listening)
+            emit(value = SpeechEvent.SpeechEnded)
+            emit(value = SpeechEvent.Transcribing)
+            delay(timeMillis = 4999)
+            emit(value = SpeechEvent.Final(text = "Hola"))
         }
-        val controller = controller(engine)
+        val controller = controller(recognizer = engine)
         controller.start(languageTag = "es")
 
         try {
             runCurrent()
-            advanceTimeBy(5000)
+            advanceTimeBy(delayTimeMillis = 5000)
             runCurrent()
-            assertEquals(listOf("Hola"), updates.mapNotNull { it.utterance })
-            assertEquals(VoiceModePhase.Paused, controller.state.phase)
+            assertEquals(
+                expected = listOf(element = "Hola"),
+                actual = updates.mapNotNull { it.utterance },
+            )
+            assertEquals(
+                expected = VoiceModePhase.Paused,
+                actual = controller.state.phase,
+            )
 
             controller.resume()
             runCurrent()
-            advanceTimeBy(5001)
+            advanceTimeBy(delayTimeMillis = 5001)
             runCurrent()
-            assertEquals(1, engine.listenCount)
-            assertTrue(updates.none { it.retryError == SpeechError.FinalTimeout })
+            assertEquals(
+                expected = 1,
+                actual = engine.listenCount,
+            )
+            assertTrue(actual = updates.none { it.retryError == SpeechError.FinalTimeout })
         } finally {
-            engine.finishCleanup.complete(Unit)
+            engine.finishCleanup.complete(value = Unit)
         }
 
         runCurrent()
-        assertEquals(2, engine.listenCount)
+        assertEquals(
+            expected = 2,
+            actual = engine.listenCount,
+        )
     }
 
     @Test
     fun givenUnaSesionVencida_whenLaCancelacionTarda_thenReabreAlTerminarLaCancelacion() = runTest {
-        val engine = ControlledCleanupRecognizer(recognizer) {
-            emit(SpeechEvent.Listening)
-            emit(SpeechEvent.Transcribing)
+        val engine = ControlledCleanupRecognizer(recognizer = recognizer) {
+            emit(value = SpeechEvent.Listening)
+            emit(value = SpeechEvent.Transcribing)
             awaitCancellation()
         }
-        val controller = controller(engine)
+        val controller = controller(recognizer = engine)
         controller.start(languageTag = "es")
         runCurrent()
 
         try {
-            advanceTimeBy(4_999)
+            advanceTimeBy(delayTimeMillis = 4_999)
             runCurrent()
-            assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
-            assertFalse(engine.cleaningUp.isCompleted)
+            assertEquals(
+                expected = VoiceModePhase.Transcribing,
+                actual = controller.state.phase,
+            )
+            assertFalse(actual = engine.cleaningUp.isCompleted)
 
-            advanceTimeBy(1)
+            advanceTimeBy(delayTimeMillis = 1)
             runCurrent()
-            assertTrue(engine.cleaningUp.isCompleted)
-            assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
-            assertEquals(VoiceModePhase.Listening, controller.state.phase)
-            advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+            assertTrue(actual = engine.cleaningUp.isCompleted)
+            assertEquals(
+                expected = SpeechError.FinalTimeout,
+                actual = updates.last().retryError,
+            )
+            assertEquals(
+                expected = VoiceModePhase.Listening,
+                actual = controller.state.phase,
+            )
+            advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
             runCurrent()
-            assertEquals(1, engine.listenCount)
+            assertEquals(
+                expected = 1,
+                actual = engine.listenCount,
+            )
         } finally {
-            engine.finishCleanup.complete(Unit)
+            engine.finishCleanup.complete(value = Unit)
         }
 
         runCurrent()
-        assertEquals(2, engine.listenCount)
-        assertTrue(updates.none { it.utterance != null })
+        assertEquals(
+            expected = 2,
+            actual = engine.listenCount,
+        )
+        assertTrue(actual = updates.none { it.utterance != null })
     }
 
     @Test
@@ -192,29 +279,44 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial("Crea un contacto"))
-        recognizer.emit(SpeechEvent.SpeechEnded)
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.SpeechEnded)
         runCurrent()
-        advanceTimeBy(4_000)
-        recognizer.emit(SpeechEvent.Transcribing)
-        runCurrent()
-
-        advanceTimeBy(4_999)
-        recognizer.emit(SpeechEvent.Transcribing)
-        runCurrent()
-        assertEquals(VoiceModePhase.Transcribing, controller.state.phase)
-
-        advanceTimeBy(1)
-        runCurrent()
-        assertEquals(SpeechError.FinalTimeout, updates.last().retryError)
-        advanceTimeBy(VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        advanceTimeBy(delayTimeMillis = 4_000)
+        recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
 
-        assertTrue(updates.none { it.utterance != null })
-        assertEquals("", controller.state.heard)
-        assertEquals(VoiceModePhase.Listening, controller.state.phase)
-        assertEquals(2, recognizer.listenCount)
+        advanceTimeBy(delayTimeMillis = 4_999)
+        recognizer.emit(event = SpeechEvent.Transcribing)
+        runCurrent()
+        assertEquals(
+            expected = VoiceModePhase.Transcribing,
+            actual = controller.state.phase,
+        )
+
+        advanceTimeBy(delayTimeMillis = 1)
+        runCurrent()
+        assertEquals(
+            expected = SpeechError.FinalTimeout,
+            actual = updates.last().retryError,
+        )
+        advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+
+        assertTrue(actual = updates.none { it.utterance != null })
+        assertEquals(
+            expected = "",
+            actual = controller.state.heard,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Listening,
+            actual = controller.state.phase,
+        )
+        assertEquals(
+            expected = 2,
+            actual = recognizer.listenCount,
+        )
     }
 
     @Test
@@ -223,19 +325,25 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Hola"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hola"))
         runCurrent()
-        advanceTimeBy(2_001)
-        recognizer.emit(SpeechEvent.Final(text = "Hola"))
+        advanceTimeBy(delayTimeMillis = 2_001)
+        recognizer.emit(event = SpeechEvent.Final(text = "Hola"))
         runCurrent()
 
         // Act
-        advanceTimeBy(30_000)
+        advanceTimeBy(delayTimeMillis = 30_000)
 
         // Assert
-        assertEquals(1, updates.count { it.utterance != null })
-        assertEquals(1, recognizer.stopCount)
+        assertEquals(
+            expected = 1,
+            actual = updates.count { it.utterance != null },
+        )
+        assertEquals(
+            expected = 1,
+            actual = recognizer.stopCount,
+        )
     }
 
     @Test
@@ -244,40 +352,52 @@ internal class VoiceModeFinalizationTest : VoiceModeFixture() {
         val controller = controller()
         controller.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Partial(text = "Hola Mundo"))
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hola Mundo"))
         runCurrent()
         val heard = controller.state.heard
 
         // Act
-        advanceTimeBy(2_001)
-        recognizer.emit(SpeechEvent.Final(text = "Hola Mundo"))
+        advanceTimeBy(delayTimeMillis = 2_001)
+        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo"))
         runCurrent()
 
         // Assert
-        assertEquals("Hola mundo", heard)
-        assertEquals("Hola mundo", updates.mapNotNull { it.utterance }.single())
+        assertEquals(
+            expected = "Hola mundo",
+            actual = heard,
+        )
+        assertEquals(
+            expected = "Hola mundo",
+            actual = updates.mapNotNull { it.utterance }.single(),
+        )
     }
 
     @Test
     fun givenUnFalloDentroDelPlazo_whenLaLimpiezaTarda_thenSeApagaConElFalloOriginal() = runTest {
-        val engine = ControlledCleanupRecognizer(recognizer) {
-            emit(SpeechEvent.Listening)
-            emit(SpeechEvent.Transcribing)
-            delay(4999)
-            emit(SpeechEvent.Failure(SpeechError.PermissionDenied))
+        val engine = ControlledCleanupRecognizer(recognizer = recognizer) {
+            emit(value = SpeechEvent.Listening)
+            emit(value = SpeechEvent.Transcribing)
+            delay(timeMillis = 4999)
+            emit(value = SpeechEvent.Failure(error = SpeechError.PermissionDenied))
         }
-        val controller = controller(engine)
+        val controller = controller(recognizer = engine)
         controller.start(languageTag = "es")
 
         try {
             runCurrent()
-            advanceTimeBy(10_001)
-            assertEquals(listOf(VoiceModeEnd.Failed(SpeechError.PermissionDenied)), updates.mapNotNull { it.ended })
-            assertEquals(VoiceModePhase.Off, controller.state.phase)
-            assertTrue(updates.none { it.retryError == SpeechError.FinalTimeout })
+            advanceTimeBy(delayTimeMillis = 10_001)
+            assertEquals(
+                expected = listOf(element = VoiceModeEnd.Failed(error = SpeechError.PermissionDenied)),
+                actual = updates.mapNotNull { it.ended },
+            )
+            assertEquals(
+                expected = VoiceModePhase.Off,
+                actual = controller.state.phase,
+            )
+            assertTrue(actual = updates.none { it.retryError == SpeechError.FinalTimeout })
         } finally {
-            engine.finishCleanup.complete(Unit)
+            engine.finishCleanup.complete(value = Unit)
         }
         runCurrent()
     }

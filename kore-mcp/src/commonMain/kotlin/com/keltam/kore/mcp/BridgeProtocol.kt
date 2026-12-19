@@ -58,7 +58,7 @@ private fun requireHandshake(
     reason: String,
 ) {
     if (!condition) {
-        throw BridgeHandshakeException(reason)
+        throw BridgeHandshakeException(reason = reason)
     }
 }
 
@@ -69,31 +69,37 @@ internal suspend fun authenticateBridge(
     send: suspend (BridgeMessage) -> Unit,
 ) {
     val challenge = receive()
-    requireHandshake(challenge.type == "challenge" && challenge.protocol == BRIDGE_PROTOCOL, "challenge incompatible")
+    requireHandshake(
+        condition = challenge.type == "challenge" && challenge.protocol == BRIDGE_PROTOCOL,
+        reason = "challenge incompatible",
+    )
     val nonceCli = challenge.nonce.orEmpty()
     requireHandshake(
-        nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" },
-        "nonce de la CLI inválido",
+        condition = nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" },
+        reason = "nonce de la CLI inválido",
     )
-    val nonceApp = CryptographyRandom.nextBytes(32).toHexString()
+    val nonceApp = CryptographyRandom.nextBytes(size = 32).toHexString()
     requireHandshake(
-        !nonceApp.equals(
-            nonceCli,
+        condition = !nonceApp.equals(
+            other = nonceCli,
             ignoreCase = true,
         ),
-        "nonce repetido",
+        reason = "nonce repetido",
     )
     send(
         hello.copy(
             nonce = nonceApp,
-            proof = bridgeProof(projectKey, "app|$nonceCli|$nonceApp"),
+            proof = bridgeProof(
+                projectKey = projectKey,
+                transcript = "app|$nonceCli|$nonceApp",
+            ),
         ),
     )
 
     val response = receive()
     if (response.type == "hello_error") {
         throw BridgeHandshakeException(
-            when (response.error?.code) {
+            reason = when (response.error?.code) {
                 "unsupported_protocol" -> "la CLI rechazó la versión del protocolo"
                 "wrong_project" -> "la CLI está conectada a otro proyecto"
                 "unauthorized" -> "la CLI rechazó la prueba de la app"
@@ -103,48 +109,66 @@ internal suspend fun authenticateBridge(
         )
     }
     requireHandshake(
-        response.type == "hello_ok" && response.protocol == BRIDGE_PROTOCOL && !response.id.isNullOrEmpty(),
-        "hello_ok inválido",
+        condition = response.type == "hello_ok" && response.protocol == BRIDGE_PROTOCOL && !response.id.isNullOrEmpty(),
+        reason = "hello_ok inválido",
     )
-    val expected = bridgeProof(projectKey, "cli|$nonceApp|$nonceCli")
+    val expected = bridgeProof(
+        projectKey = projectKey,
+        transcript = "cli|$nonceApp|$nonceCli",
+    )
     val proof = response.proof.orEmpty()
-    requireHandshake(proof.length == expected.length, "prueba de la CLI inválida")
+    requireHandshake(
+        condition = proof.length == expected.length,
+        reason = "prueba de la CLI inválida",
+    )
     var mismatch = 0
     for (i in expected.indices) {
         mismatch = mismatch or (expected[i].code xor proof[i].code)
     }
-    requireHandshake(mismatch == 0, "prueba de la CLI inválida")
+    requireHandshake(
+        condition = mismatch == 0,
+        reason = "prueba de la CLI inválida",
+    )
 }
 
 internal suspend fun bridgeProof(
     projectKey: ByteArray,
     transcript: String,
 ): String = CryptographyProvider.Default
-    .get(HMAC)
-    .keyDecoder(SHA256)
-    .decodeFromByteArray(HMAC.Key.Format.RAW, projectKey)
-    .signatureGenerator()
-    .generateSignature(transcript.encodeToByteArray())
+    .get(identifier = HMAC)
+    .keyDecoder(digest = SHA256)
+    .decodeFromByteArray(
+        format = HMAC.Key.Format.RAW,
+        bytes = projectKey,
+    ).signatureGenerator()
+    .generateSignature(data = transcript.encodeToByteArray())
     .toHexString()
 
 internal suspend fun handleBridgeCall(
     request: BridgeMessage,
     call: suspend (String, JsonElement) -> JsonElement,
 ): BridgeMessage {
-    val id = requireNotNull(request.id)
+    val id = requireNotNull(value = request.id)
     val name = request.name ?: return BridgeMessage(
         id = id,
-        error = BridgeError("invalid_call", "Falta name"),
+        error = BridgeError(
+            code = "invalid_call",
+            message = "Falta name",
+        ),
     )
     return try {
-        val result = withTimeout(30_000) { call(name, request.arguments ?: JsonObject(emptyMap())) }
-        val details = (result as? JsonObject)?.takeIf { it.size == 1 }?.get("error") as? JsonObject
-        val code = (details?.get("code") as? JsonPrimitive)?.contentOrNull
-        val message = (details?.get("message") as? JsonPrimitive)?.contentOrNull
+        val result =
+            withTimeout(timeMillis = 30_000) { call(name, request.arguments ?: JsonObject(content = emptyMap())) }
+        val details = (result as? JsonObject)?.takeIf { it.size == 1 }?.get(key = "error") as? JsonObject
+        val code = (details?.get(key = "code") as? JsonPrimitive)?.contentOrNull
+        val message = (details?.get(key = "message") as? JsonPrimitive)?.contentOrNull
         if (code != null && message != null) {
             BridgeMessage(
                 id = id,
-                error = BridgeError(code, message),
+                error = BridgeError(
+                    code = code,
+                    message = message,
+                ),
             )
         } else {
             BridgeMessage(
@@ -155,14 +179,20 @@ internal suspend fun handleBridgeCall(
     } catch (_: TimeoutCancellationException) {
         BridgeMessage(
             id = id,
-            error = BridgeError("timed_out", "Venció el plazo de la herramienta"),
+            error = BridgeError(
+                code = "timed_out",
+                message = "Venció el plazo de la herramienta",
+            ),
         )
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         BridgeMessage(
             id = id,
-            error = BridgeError("tool_failed", "Falló la herramienta"),
+            error = BridgeError(
+                code = "tool_failed",
+                message = "Falló la herramienta",
+            ),
         )
     }
 }
@@ -177,9 +207,9 @@ internal fun bridgeFailureReason(error: Throwable): String = when (error) {
     is BridgeReplyTimeout -> "venció el plazo de envío de una respuesta"
     is BridgeEventTimeout -> "venció el plazo de envío de un evento de navegación"
     is TimeoutCancellationException -> "venció el plazo"
-    else -> generateSequence(error) { it.cause }
-        .take(5)
-        .joinToString(" / ") { it::class.simpleName ?: "error" }
+    else -> generateSequence(seed = error) { it.cause }
+        .take(n = 5)
+        .joinToString(separator = " / ") { it::class.simpleName ?: "error" }
 }
 
 internal suspend fun retryBridge(
@@ -197,7 +227,7 @@ internal suspend fun retryBridge(
         } catch (error: Exception) {
             // Una cancelación del motor permite reintentar. La del dueño del puente termina el bucle.
             currentCoroutineContext().ensureActive()
-            bridgeFailureReason(error)
+            bridgeFailureReason(error = error)
         }
         val failure = stage() to reason
         failures = if (failure == previousFailure) failures + 1 else 1
@@ -205,7 +235,7 @@ internal suspend fun retryBridge(
         if (failures == 1 || failures % 10 == 0) {
             onFailure(reason, failures)
         }
-        delay(backoff)
-        backoff = (backoff * 2).coerceAtMost(8_000L)
+        delay(timeMillis = backoff)
+        backoff = (backoff * 2).coerceAtMost(maximumValue = 8_000L)
     }
 }

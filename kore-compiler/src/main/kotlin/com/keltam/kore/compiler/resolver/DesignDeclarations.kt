@@ -28,22 +28,22 @@ internal object DesignDeclarations {
         }
 
         val components = declarations.filterIsInstance<KSFunctionDeclaration>().filter { function ->
-            function.findAnnotation("androidx.compose.runtime.Composable") != null &&
-                generateSequence<KSDeclaration>(function) { it.parentDeclaration }.all {
+            function.findAnnotation(fqn = "androidx.compose.runtime.Composable") != null &&
+                generateSequence<KSDeclaration>(seed = function) { it.parentDeclaration }.all {
                     it.getVisibility() ==
                         Visibility.PUBLIC
                 }
         }
         val componentNames = components.map { it.simpleName.asString() }.toSet()
         val colorsClasses = classes.filter {
-            it.isColorsDataClass() && it.simpleName.asString().removeSuffix("Colors") in componentNames
+            it.isColorsDataClass() && it.simpleName.asString().removeSuffix(suffix = "Colors") in componentNames
         }
 
         for (colors in colorsClasses) {
             val name = colors.simpleName.asString()
-            val expected = name.removeSuffix("Colors") + "Defaults"
-            if (colors.findAnnotation("androidx.compose.runtime.Immutable") == null) {
-                colors.report("$name requiere @Immutable. Anota la clase de colores del componente.")
+            val expected = name.removeSuffix(suffix = "Colors") + "Defaults"
+            if (colors.findAnnotation(fqn = "androidx.compose.runtime.Immutable") == null) {
+                colors.report(message = "$name requiere @Immutable. Anota la clase de colores del componente.")
             }
             val scope = colors.parentDeclaration?.qualifiedName?.asString() ?: colors.packageName.asString()
             val objectDefaults = defaults[scope].orEmpty().filter { it.simpleName.asString() == expected }
@@ -58,7 +58,8 @@ internal object DesignDeclarations {
                 }
             if (!factory) {
                 colors.report(
-                    "$name requiere object $expected con fun colors que devuelva $name. Declara la fábrica de colores del componente.",
+                    message = "$name requiere object $expected con fun colors que devuelva $name. " +
+                        "Declara la fábrica de colores del componente.",
                 )
             }
         }
@@ -78,8 +79,10 @@ internal object DesignDeclarations {
                 }.distinct()
             for (colors in colorsTypes) {
                 val type = colors.simpleName.asString()
-                if (type.removeSuffix("Colors") != name) {
-                    component.report("$name recibe $type. Usa los colores propios del componente, ${name}Colors.")
+                if (type.removeSuffix(suffix = "Colors") != name) {
+                    component.report(
+                        message = "$name recibe $type. Usa los colores propios del componente, ${name}Colors.",
+                    )
                 }
             }
         }
@@ -88,8 +91,8 @@ internal object DesignDeclarations {
 
 internal fun KSDeclarationContainer.designDeclarations(): Sequence<KSDeclaration> =
     declarations.flatMap { declaration ->
-        sequenceOf(declaration) + (declaration as? KSDeclarationContainer)?.designDeclarations().orEmpty()
+        sequenceOf(element = declaration) + (declaration as? KSDeclarationContainer)?.designDeclarations().orEmpty()
     }
 
-private fun KSClassDeclaration.isColorsDataClass(): Boolean =
-    Modifier.DATA in modifiers && simpleName.asString().let { it.length > "Colors".length && it.endsWith("Colors") }
+private fun KSClassDeclaration.isColorsDataClass(): Boolean = Modifier.DATA in modifiers &&
+    simpleName.asString().let { it.length > "Colors".length && it.endsWith(suffix = "Colors") }

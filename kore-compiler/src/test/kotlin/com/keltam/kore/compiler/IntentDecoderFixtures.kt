@@ -3,8 +3,8 @@ package com.keltam.kore.compiler
 import com.tschuchort.compiletesting.SourceFile
 
 internal fun serializableSource(saveAnnotation: String = "@Serializable") = SourceFile.kotlin(
-    "SerializableFeature.kt",
-    """
+    name = "SerializableFeature.kt",
+    contents = """
         package serial
         import androidx.lifecycle.SavedStateHandle
         import com.keltam.kore.*
@@ -50,8 +50,8 @@ internal fun serializableSource(saveAnnotation: String = "@Serializable") = Sour
 )
 
 internal fun dispatchCheck() = SourceFile.kotlin(
-    "DispatchCheck.kt",
-    """
+    name = "DispatchCheck.kt",
+    contents = """
     package serial
 
     import androidx.lifecycle.SavedStateHandle

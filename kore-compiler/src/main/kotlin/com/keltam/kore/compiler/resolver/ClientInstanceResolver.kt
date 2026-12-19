@@ -20,11 +20,18 @@ internal object ClientInstanceResolver {
         resolver: Resolver,
         logger: TrackingLogger,
     ): List<ResolvedClientInstance> =
-        symbols.filter { it.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE) != null }.mapNotNull { symbol ->
+        symbols.filter { it.findAnnotation(fqn = KoreNames.HTTP_CLIENT_INSTANCE) != null }.mapNotNull { symbol ->
             if (symbol is KSFunctionDeclaration) {
-                instance(symbol, resolver, logger)
+                instance(
+                    function = symbol,
+                    resolver = resolver,
+                    logger = logger,
+                )
             } else {
-                logger.error("@HttpClientInstance va sobre una función que devuelve HttpClient", symbol)
+                logger.error(
+                    message = "@HttpClientInstance va sobre una función que devuelve HttpClient",
+                    symbol = symbol,
+                )
                 null
             }
         }
@@ -36,7 +43,10 @@ internal object ClientInstanceResolver {
     ): ResolvedClientInstance? {
         val name = function.qualifiedName?.asString() ?: function.simpleName.asString()
         val label = "@HttpClientInstance $name"
-        var valid = function.isValidKoinProvider(label, logger)
+        var valid = function.isValidKoinProvider(
+            label = label,
+            logger = logger,
+        )
         val returnType = function.returnType?.resolve()
         if (returnType == null || returnType.nullability != Nullability.NOT_NULL ||
             returnType.declaration
@@ -45,22 +55,44 @@ internal object ClientInstanceResolver {
                 ?.asString() !=
             KoreNames.HTTP_CLIENT.canonicalName
         ) {
-            logger.error("$label debe devolver HttpClient", function)
+            logger.error(
+                message = "$label debe devolver HttpClient",
+                symbol = function,
+            )
             valid = false
         }
-        if (!valid || function.reportOverloads(label, resolver, logger)) {
+        if (!valid || function.reportOverloads(
+                label = label,
+                resolver = resolver,
+                logger = logger,
+            )
+        ) {
             return null
         }
 
-        val instanceName = function.findAnnotation(KoreNames.HTTP_CLIENT_INSTANCE)?.argument("name") as? String
-        if (instanceName.reportBlankQualifier("@HttpClientInstance", function, logger)) {
+        val instanceName = function
+            .findAnnotation(
+                fqn = KoreNames.HTTP_CLIENT_INSTANCE,
+            )?.argument(name = "name") as? String
+        if (instanceName.reportBlankQualifier(
+                label = "@HttpClientInstance",
+                symbol = function,
+                logger = logger,
+            )
+        ) {
             return null
         }
         val spec = ClientInstanceSpec(
-            function = MemberName(function.packageName.asString(), function.simpleName.asString()),
+            function = MemberName(
+                packageName = function.packageName.asString(),
+                simpleName = function.simpleName.asString(),
+            ),
             name = instanceName?.takeIf { it.isNotEmpty() },
-            params = function.parameters.injectedParams(logger) ?: return null,
+            params = function.parameters.injectedParams(logger = logger) ?: return null,
         )
-        return ResolvedClientInstance(spec, function)
+        return ResolvedClientInstance(
+            spec = spec,
+            declaration = function,
+        )
     }
 }

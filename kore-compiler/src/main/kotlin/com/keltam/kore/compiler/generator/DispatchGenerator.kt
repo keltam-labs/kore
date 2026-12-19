@@ -32,7 +32,16 @@ internal object DispatchGenerator {
         payloads: Collection<IntentPayload> = emptyList(),
     ): FileSpec {
         val validators = if (spec.dispatchable) {
-            payloads.mapIndexed { index, payload -> IntentValidationGenerator(payload, index) }.filter { it.needed }
+            payloads
+                .mapIndexed {
+                    index,
+                    payload,
+                    ->
+                    IntentValidationGenerator(
+                        payload = payload,
+                        index = index,
+                    )
+                }.filter { it.needed }
         } else {
             emptyList()
         }
@@ -42,78 +51,113 @@ internal object DispatchGenerator {
             .withIndex()
             .associate { (index, pattern) -> pattern to "intentRegex$index" }
         val function = FunSpec
-            .builder(spec.dispatchFunctionName)
+            .builder(name = spec.dispatchFunctionName)
             .addModifiers(KModifier.INTERNAL, KModifier.SUSPEND)
-            .addKdoc("Generado por Kore: despacha cada intent de [%T] a su `@Action`.", spec.viewModel)
-            .addParameter("viewModel", spec.viewModel)
-            .addParameter("intent", spec.intent)
-            .apply {
+            .addKdoc(
+                format = "Generado por Kore: despacha cada intent de [%T] a su `@Action`.",
+                spec.viewModel,
+            ).addParameter(
+                name = "viewModel",
+                type = spec.viewModel,
+            ).addParameter(
+                name = "intent",
+                type = spec.intent,
+            ).apply {
                 // Un intent sin subtipos no tiene nada que despachar, y un `when` vacío sobre un sealed no sería
                 // exhaustivo.
                 if (spec.actions.isEmpty()) {
-                    addComment("%T no tiene subtipos: no hay intents que despachar.", spec.intent)
+                    addComment(
+                        format = "%T no tiene subtipos: no hay intents que despachar.",
+                        spec.intent,
+                    )
                     return@apply
                 }
-                beginControlFlow("when (intent)")
+                beginControlFlow(controlFlow = "when (intent)")
                 spec.actions.forEach { action ->
                     val arguments = buildList {
                         if (action.takesIntent) {
-                            add(CodeBlock.of("intent"))
+                            add(element = CodeBlock.of(format = "intent"))
                         }
                         if (action.takesNavigator) {
                             add(
-                                CodeBlock.of(
-                                    "viewModel.navigatorForAction(%S, %S, %L, %L, %M)",
+                                element = CodeBlock.of(
+                                    format = "viewModel.navigatorForAction(%S, %S, %L, %L, %M)",
                                     spec.viewModel.canonicalName,
                                     action.functionName,
-                                    classSet(action.navigatesTo.map { it.type }),
-                                    classSet(action.returnsResult),
-                                    MemberName("kotlin.coroutines", "coroutineContext"),
+                                    classSet(types = action.navigatesTo.map { it.type }),
+                                    classSet(types = action.returnsResult),
+                                    MemberName(
+                                        packageName = "kotlin.coroutines",
+                                        simpleName = "coroutineContext",
+                                    ),
                                 ),
                             )
                         }
                     }
                     addStatement(
-                        "is %T -> viewModel.%N(%L)",
+                        format = "is %T -> viewModel.%N(%L)",
                         action.intent,
                         action.functionName,
-                        joinArguments(arguments),
+                        joinArguments(arguments = arguments),
                     )
                 }
                 endControlFlow()
             }.build()
 
         return FileSpec
-            .builder(spec.viewModel.packageName, spec.dispatchFileName)
-            .addFileComment(GENERATED_FILE_COMMENT)
+            .builder(
+                packageName = spec.viewModel.packageName,
+                fileName = spec.dispatchFileName,
+            ).addFileComment(format = GENERATED_FILE_COMMENT)
             .apply {
                 if (spec.dispatchable || spec.actions.any { it.takesNavigator }) {
-                    addAnnotation(internalApiOptIn)
+                    addAnnotation(annotationSpec = internalApiOptIn)
                 }
-            }.addFunction(function)
+            }.addFunction(funSpec = function)
             .apply {
                 if (spec.dispatchable) {
-                    addProperty(decoder(spec, validators))
+                    addProperty(
+                        propertySpec = decoder(
+                            spec = spec,
+                            validators = validators,
+                        ),
+                    )
                 }
                 if (validators.any { it.needsLength }) {
-                    addFunction(IntentValidationGenerator.lengthFunction)
+                    addFunction(funSpec = IntentValidationGenerator.lengthFunction)
                 }
                 regexNames.forEach { (pattern, name) ->
                     addProperty(
-                        PropertySpec
-                            .builder(name, Regex::class, KModifier.PRIVATE)
-                            .initializer("%T(%S)", Regex::class, pattern)
-                            .build(),
+                        propertySpec = PropertySpec
+                            .builder(
+                                name = name,
+                                type = Regex::class,
+                                KModifier.PRIVATE,
+                            ).initializer(
+                                format = "%T(%S)",
+                                Regex::class,
+                                pattern,
+                            ).build(),
                     )
                 }
-                validators.flatMap { it.functions(regexNames) }.forEach { addFunction(it) }
+                validators.flatMap { it.functions(regexNames = regexNames) }.forEach { addFunction(funSpec = it) }
             }.build()
     }
 
     private fun classSet(types: List<ClassName>): CodeBlock = if (types.isEmpty()) {
-        CodeBlock.of("emptySet()")
+        CodeBlock.of(format = "emptySet()")
     } else {
-        CodeBlock.of("setOf(%L)", joinArguments(types.map { CodeBlock.of("%T::class", it) }))
+        CodeBlock.of(
+            format = "setOf(%L)",
+            joinArguments(
+                arguments = types.map {
+                    CodeBlock.of(
+                        format = "%T::class",
+                        it,
+                    )
+                },
+            ),
+        )
     }
 
     private fun joinArguments(arguments: List<CodeBlock>): CodeBlock = CodeBlock
@@ -121,9 +165,9 @@ internal object DispatchGenerator {
         .apply {
             arguments.forEachIndexed { index, argument ->
                 if (index > 0) {
-                    add(", ")
+                    add(format = ", ")
                 }
-                add(argument)
+                add(codeBlock = argument)
             }
         }.build()
 
@@ -131,47 +175,88 @@ internal object DispatchGenerator {
         spec: ViewModelSpec,
         validators: List<IntentValidationGenerator>,
     ): PropertySpec {
-        val decoder = ClassName("com.keltam.kore", "KoreIntentDecoder")
-        val validationException = ClassName("com.keltam.kore", "KoreIntentValidationException")
-        val json = ClassName("kotlinx.serialization.json", "Json")
-        val jsonArray = ClassName("kotlinx.serialization.json", "JsonArray")
-        val jsonPrimitive = MemberName("kotlinx.serialization.json", "JsonPrimitive")
-        val jsonObject = MemberName("kotlinx.serialization.json", "jsonObject")
-        val serializer = MemberName("kotlinx.serialization", "serializer")
+        val decoder = ClassName(
+            packageName = "com.keltam.kore",
+            "KoreIntentDecoder",
+        )
+        val validationException = ClassName(
+            packageName = "com.keltam.kore",
+            "KoreIntentValidationException",
+        )
+        val json = ClassName(
+            packageName = "kotlinx.serialization.json",
+            "Json",
+        )
+        val jsonArray = ClassName(
+            packageName = "kotlinx.serialization.json",
+            "JsonArray",
+        )
+        val jsonPrimitive = MemberName(
+            packageName = "kotlinx.serialization.json",
+            simpleName = "JsonPrimitive",
+        )
+        val jsonObject = MemberName(
+            packageName = "kotlinx.serialization.json",
+            simpleName = "jsonObject",
+        )
+        val serializer = MemberName(
+            packageName = "kotlinx.serialization",
+            simpleName = "serializer",
+        )
         // La representación polimórfica con array mantiene el nombre serial fuera de los campos del intent.
         return PropertySpec
-            .builder(spec.decoderName, decoder.parameterizedBy(spec.intent), KModifier.INTERNAL)
-            .initializer(
-                CodeBlock
+            .builder(
+                name = spec.decoderName,
+                type = decoder.parameterizedBy(spec.intent),
+                KModifier.INTERNAL,
+            ).initializer(
+                codeBlock = CodeBlock
                     .builder()
                     .add(
-                        "%T { useArrayPolymorphism = true; useAlternativeNames = false }.let { format ->\n",
+                        format = "%T { useArrayPolymorphism = true; useAlternativeNames = false }.let { format ->\n",
                         json,
                     ).indent()
-                    .add("%T { type, payload ->\n", decoder)
-                    .indent()
-                    .addStatement("val intentSerializer = %M<%T>()", serializer, spec.intent)
-                    .addStatement("val fields = format.parseToJsonElement(payload).%M", jsonObject)
+                    .add(
+                        format = "%T { type, payload ->\n",
+                        decoder,
+                    ).indent()
                     .addStatement(
-                        "val intent = format.decodeFromJsonElement(intentSerializer, %T(listOf(%M(type), fields)))",
+                        format = "val intentSerializer = %M<%T>()",
+                        serializer,
+                        spec.intent,
+                    ).addStatement(
+                        format = "val fields = format.parseToJsonElement(payload).%M",
+                        jsonObject,
+                    ).addStatement(
+                        format = "val intent = format.decodeFromJsonElement(intentSerializer, " +
+                            "%T(listOf(%M(type), fields)))",
                         jsonArray,
                         jsonPrimitive,
                     ).apply {
                         if (validators.isNotEmpty()) {
-                            addStatement("val validate = when (type) {").indent()
-                            validators.forEach { addStatement("%S -> ::%N", it.serialName, it.functionName) }
-                            addStatement("else -> null")
-                            unindent().addStatement("}")
-                            beginControlFlow("if (validate != null)")
-                            addStatement("val violations = validate(fields)")
-                            addStatement("if (violations.isNotEmpty()) throw %T(type, violations)", validationException)
+                            addStatement(format = "val validate = when (type) {").indent()
+                            validators.forEach {
+                                addStatement(
+                                    format = "%S -> ::%N",
+                                    it.serialName,
+                                    it.functionName,
+                                )
+                            }
+                            addStatement(format = "else -> null")
+                            unindent().addStatement(format = "}")
+                            beginControlFlow(controlFlow = "if (validate != null)")
+                            addStatement(format = "val violations = validate(fields)")
+                            addStatement(
+                                format = "if (violations.isNotEmpty()) throw %T(type, violations)",
+                                validationException,
+                            )
                             endControlFlow()
                         }
-                    }.addStatement("intent")
+                    }.addStatement(format = "intent")
                     .unindent()
-                    .add("}\n")
+                    .add(format = "}\n")
                     .unindent()
-                    .add("}")
+                    .add(format = "}")
                     .build(),
             ).build()
     }

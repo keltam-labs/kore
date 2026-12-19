@@ -33,59 +33,77 @@ class UiEffectHandlerTest {
     @Test
     fun givenEffectsSentBeforeListening_whenListening_thenEachOneArrivesOnceInOrder() = runKoreTest {
         val handler = uiEffectHandler<Effect>()
-        with(handler) {
+        with(receiver = handler) {
             Effect.Open(id = 1).send()
             Effect.Close.send()
         }
 
-        val seen = collectUiEffects(handler)
+        val seen = collectUiEffects(handler = handler)
 
-        assertEquals(listOf(Effect.Open(id = 1), Effect.Close), seen)
+        assertEquals(
+            expected = listOf(Effect.Open(id = 1), Effect.Close),
+            actual = seen,
+        )
     }
 
     @Test
     fun givenEffectAlreadyReceived_whenAnotherListenerStarts_thenItDoesNotArriveAgain() = runKoreTest {
         val handler = uiEffectHandler<Effect>()
-        handler.sendUiEffect(Effect.Close)
+        handler.sendUiEffect(effect = Effect.Close)
         val first = mutableListOf<Effect>()
-        val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        val job = backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.collectUiEffects { first += it }
         }
         job.cancel()
 
-        val second = collectUiEffects(handler)
+        val second = collectUiEffects(handler = handler)
 
-        assertEquals(listOf<Effect>(Effect.Close), first)
-        assertEquals(emptyList(), second)
+        assertEquals(
+            expected = listOf<Effect>(element = Effect.Close),
+            actual = first,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = second,
+        )
     }
 
     @Test
     fun givenHandlerStillRunning_whenAnotherEffectArrives_thenWaitsAndBothFinishInOrder() = runKoreTest {
         val handler = uiEffectHandler<Effect>()
         val steps = mutableListOf<String>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.collectUiEffects { effect ->
                 val id = (effect as Effect.Open).id
                 steps += "empieza $id"
-                delay(HANDLE_MILLIS)
+                delay(timeMillis = HANDLE_MILLIS)
                 steps += "termina $id"
             }
         }
 
-        handler.sendUiEffect(Effect.Open(id = 1))
-        handler.sendUiEffect(Effect.Open(id = 2))
-        advanceTimeBy(HANDLE_MILLIS / 2)
+        handler.sendUiEffect(effect = Effect.Open(id = 1))
+        handler.sendUiEffect(effect = Effect.Open(id = 2))
+        advanceTimeBy(delayTimeMillis = HANDLE_MILLIS / 2)
 
-        assertEquals(listOf("empieza 1"), steps)
+        assertEquals(
+            expected = listOf(element = "empieza 1"),
+            actual = steps,
+        )
 
-        advanceTimeBy(HANDLE_MILLIS)
+        advanceTimeBy(delayTimeMillis = HANDLE_MILLIS)
 
-        assertEquals(listOf("empieza 1", "termina 1", "empieza 2"), steps)
+        assertEquals(
+            expected = listOf("empieza 1", "termina 1", "empieza 2"),
+            actual = steps,
+        )
 
-        advanceTimeBy(HANDLE_MILLIS)
+        advanceTimeBy(delayTimeMillis = HANDLE_MILLIS)
         runCurrent()
 
-        assertEquals(listOf("empieza 1", "termina 1", "empieza 2", "termina 2"), steps)
+        assertEquals(
+            expected = listOf("empieza 1", "termina 1", "empieza 2", "termina 2"),
+            actual = steps,
+        )
     }
 
     @Test
@@ -94,13 +112,21 @@ class UiEffectHandlerTest {
         UncaughtIntentErrors.install { recorded += it }
         val handler = uiEffectHandler<Effect>()
 
-        repeat(BUFFER_CAPACITY + 1) { handler.sendUiEffect(Effect.Open(id = it)) }
+        repeat(times = BUFFER_CAPACITY + 1) { handler.sendUiEffect(effect = Effect.Open(id = it)) }
         val seen = mutableListOf<Effect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { seen += it } }
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
+            handler.collectUiEffects {
+                seen +=
+                    it
+            }
+        }
 
-        assertEquals(List<Effect>(BUFFER_CAPACITY) { Effect.Open(id = it) }, seen)
-        val error = assertIs<IllegalStateException>(recorded.single())
-        assertTrue(error.message.orEmpty().contains("Open"))
+        assertEquals(
+            expected = List<Effect>(size = BUFFER_CAPACITY) { Effect.Open(id = it) },
+            actual = seen,
+        )
+        val error = assertIs<IllegalStateException>(value = recorded.single())
+        assertTrue(actual = error.message.orEmpty().contains(other = "Open"))
     }
 
     @Test
@@ -108,15 +134,26 @@ class UiEffectHandlerTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val handler = uiEffectHandler<Effect>()
-        repeat(BUFFER_CAPACITY) { handler.sendUiEffect(Effect.Open(id = it)) }
+        repeat(times = BUFFER_CAPACITY) { handler.sendUiEffect(effect = Effect.Open(id = it)) }
         val seen = mutableListOf<Effect>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { handler.collectUiEffects { seen += it } }
+        backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
+            handler.collectUiEffects {
+                seen +=
+                    it
+            }
+        }
 
-        handler.sendUiEffect(Effect.Close)
+        handler.sendUiEffect(effect = Effect.Close)
 
-        assertEquals<Effect>(Effect.Close, seen.last())
-        assertEquals(BUFFER_CAPACITY + 1, seen.size)
-        assertTrue(recorded.isEmpty())
+        assertEquals<Effect>(
+            expected = Effect.Close,
+            actual = seen.last(),
+        )
+        assertEquals(
+            expected = BUFFER_CAPACITY + 1,
+            actual = seen.size,
+        )
+        assertTrue(actual = recorded.isEmpty())
     }
 
     private companion object {

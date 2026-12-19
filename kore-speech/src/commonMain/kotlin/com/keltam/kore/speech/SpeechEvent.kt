@@ -26,7 +26,10 @@ public sealed interface SpeechEvent {
         val text: String,
         val audio: SpeechAudio?,
     ) : SpeechEvent {
-        public constructor(text: String) : this(text, null)
+        public constructor(text: String) : this(
+            text = text,
+            audio = null,
+        )
     }
 
     /** Transcripción definitiva. Termina la sesión. [audio] contiene el tramo si el motor lo ofrece. */
@@ -34,7 +37,10 @@ public sealed interface SpeechEvent {
         val text: String,
         val audio: SpeechAudio?,
     ) : SpeechEvent {
-        public constructor(text: String) : this(text, null)
+        public constructor(text: String) : this(
+            text = text,
+            audio = null,
+        )
     }
 
     /** Fallo terminal de la sesión. */

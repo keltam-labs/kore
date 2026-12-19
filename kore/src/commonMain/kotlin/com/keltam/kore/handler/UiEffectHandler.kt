@@ -41,21 +41,22 @@ public interface UiEffectHandler<E : UiEffect> {
  * ViewModel vivo en la pila y su pantalla sin escuchar, al volver se entregarían navegaciones viejas sin tope.
  */
 private class DefaultEffectHandler<E : UiEffect> : UiEffectHandler<E> {
-    private val uiEffectChannel = Channel<E>(EFFECT_BUFFER_CAPACITY)
+    private val uiEffectChannel = Channel<E>(capacity = EFFECT_BUFFER_CAPACITY)
 
     override fun sendUiEffect(effect: E) {
         // El canal nunca se cierra: trySend solo falla con el búfer lleno.
-        if (uiEffectChannel.trySend(effect).isFailure) {
+        if (uiEffectChannel.trySend(element = effect).isFailure) {
             UncaughtIntentErrors.report(
-                IllegalStateException(
-                    "Efecto ${effect::class.simpleName} descartado: hay $EFFECT_BUFFER_CAPACITY pendientes sin recibir",
+                error = IllegalStateException(
+                    "Efecto ${effect::class.simpleName} descartado: " +
+                        "hay $EFFECT_BUFFER_CAPACITY pendientes sin recibir",
                 ),
             )
         }
     }
 
     override fun E.send() {
-        sendUiEffect(this)
+        sendUiEffect(effect = this)
     }
 
     override suspend fun collectUiEffects(handle: suspend (E) -> Unit) {

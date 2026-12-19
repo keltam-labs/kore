@@ -49,7 +49,8 @@ internal interface PcmAudioStream {
 
 /** Limita la espera de un bloque si el micrófono deja de entregar audio. */
 internal suspend fun PcmAudioStream.readWithTimeout(buffer: ByteArray): Int =
-    withTimeoutOrNull(PcmMicrophone.SILENCE_LIMIT_MS) { read(buffer) } ?: throw MicrophoneSilentException()
+    withTimeoutOrNull(timeMillis = PcmMicrophone.SILENCE_LIMIT_MS) { read(buffer = buffer) }
+        ?: throw MicrophoneSilentException()
 
 /** Aplica el umbral de Whisper y evita que el silencio digital alimente el detector. */
 internal class WhisperVoiceActivity {
@@ -62,7 +63,10 @@ internal class WhisperVoiceActivity {
         buffer: ByteArray,
         size: Int,
         level: Float,
-    ): Boolean = !SilenceWatch.isDigitalSilence(buffer, size) && detector.isVoice(level)
+    ): Boolean = !SilenceWatch.isDigitalSilence(
+        buffer = buffer,
+        length = size,
+    ) && detector.isVoice(level = level)
 }
 
 /**
@@ -86,12 +90,16 @@ internal class SilenceWatch(
         if (heardSignal) {
             return false
         }
-        if (!isDigitalSilence(buffer, length)) {
+        if (!isDigitalSilence(
+                buffer = buffer,
+                length = length,
+            )
+        ) {
             heardSignal = true
             return false
         }
         silentBytes += length
-        return PcmMicrophone.durationMs(silentBytes) >= limitMs
+        return PcmMicrophone.durationMs(bytes = silentBytes) >= limitMs
     }
 
     companion object {
@@ -100,7 +108,10 @@ internal class SilenceWatch(
             buffer: ByteArray,
             length: Int,
         ): Boolean {
-            for (i in 0 until minOf(length, buffer.size)) {
+            for (i in 0 until minOf(
+                a = length,
+                b = buffer.size,
+            )) {
                 if (buffer[i] != 0.toByte()) {
                     return false
                 }

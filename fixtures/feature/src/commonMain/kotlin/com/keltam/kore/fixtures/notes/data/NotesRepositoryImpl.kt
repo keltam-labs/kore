@@ -10,7 +10,7 @@ import com.keltam.kore.sync.Concurrent
 public class NotesRepositoryImpl(
     private val remote: NotesRemoteDS,
 ) : NotesRepository {
-    override suspend fun notes(): String = requireNotNull(remote.notes().getOrNull()).text
+    override suspend fun notes(): String = requireNotNull(value = remote.notes().getOrNull()).text
 
     @Concurrent
     override suspend fun cachedNotes(): String = "Notas"

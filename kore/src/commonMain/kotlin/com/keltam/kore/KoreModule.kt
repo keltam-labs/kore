@@ -13,5 +13,5 @@ package com.keltam.kore
  * `SessionsKoreManifest` ([KoreManifest]), que la app lee para comprobar que este módulo corre Kore.
  */
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreModule

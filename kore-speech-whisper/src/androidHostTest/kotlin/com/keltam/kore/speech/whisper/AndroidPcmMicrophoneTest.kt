@@ -21,23 +21,39 @@ class AndroidPcmMicrophoneTest {
                     AudioRecord.ERROR_DEAD_OBJECT
                 }
             },
-            stop = { error("El AudioRecord desconectado ya no se puede detener") },
+            stop = { error(message = "El AudioRecord desconectado ya no se puede detener") },
             release = { releases++ },
         )
-        val buffer = ByteArray(4)
+        val buffer = ByteArray(size = 4)
 
-        assertEquals(2, stream.read(buffer))
-        assertEquals(16.toByte(), buffer[0])
-        assertEquals(-1, stream.read(buffer))
+        assertEquals(
+            expected = 2,
+            actual = stream.read(buffer = buffer),
+        )
+        assertEquals(
+            expected = 16.toByte(),
+            actual = buffer[0],
+        )
+        assertEquals(
+            expected = -1,
+            actual = stream.read(buffer = buffer),
+        )
         stream.close()
-        assertEquals(1, releases)
+        assertEquals(
+            expected = 1,
+            actual = releases,
+        )
     }
 
     @Test
     fun givenOtherReadErrors_whenReading_thenReportsBusy() = runTest {
         for (code in listOf(AudioRecord.ERROR_INVALID_OPERATION, AudioRecord.ERROR_BAD_VALUE, AudioRecord.ERROR)) {
-            val stream = AndroidPcmStream({ _, _, _ -> code }, {}, {})
-            assertFailsWith<MicrophoneBusyException> { stream.read(ByteArray(4)) }
+            val stream = AndroidPcmStream(
+                readPcm = { _, _, _ -> code },
+                stop = {},
+                release = {},
+            )
+            assertFailsWith<MicrophoneBusyException> { stream.read(buffer = ByteArray(size = 4)) }
         }
     }
 
@@ -46,10 +62,13 @@ class AndroidPcmMicrophoneTest {
         val invalid = IllegalArgumentException()
         val denied = SecurityException()
 
-        assertSame(invalid, assertFailsWith<NoMicrophoneException> { createAndroidAudioRecord { throw invalid } }.cause)
         assertSame(
-            denied,
-            assertFailsWith<MicrophoneDeniedException> { createAndroidAudioRecord { throw denied } }.cause,
+            expected = invalid,
+            actual = assertFailsWith<NoMicrophoneException> { createAndroidAudioRecord { throw invalid } }.cause,
+        )
+        assertSame(
+            expected = denied,
+            actual = assertFailsWith<MicrophoneDeniedException> { createAndroidAudioRecord { throw denied } }.cause,
         )
     }
 }

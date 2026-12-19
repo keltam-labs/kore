@@ -16,5 +16,5 @@ internal class StatusClientConfig(
     val client: HttpClient,
 )
 
-@HttpClientInstance(STATUS_CLIENT)
+@HttpClientInstance(name = STATUS_CLIENT)
 internal fun statusHttpClient(config: StatusClientConfig): HttpClient = config.client

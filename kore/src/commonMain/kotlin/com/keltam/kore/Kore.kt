@@ -23,7 +23,7 @@ import kotlin.reflect.KClass
  * Cada módulo Gradle tiene un solo punto de entrada: [Kore] o [KoreModule], nunca los dos.
  */
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class Kore(
     /** Los [KoreModule] de los módulos Gradle de feature que la app suma a su lista de módulos de Koin. */
     val modules: Array<KClass<*>> = [],

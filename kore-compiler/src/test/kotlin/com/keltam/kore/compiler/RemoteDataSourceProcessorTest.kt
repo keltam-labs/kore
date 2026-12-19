@@ -15,7 +15,7 @@ class RemoteDataSourceProcessorTest {
     fun givenHttpContractAndMappers_whenResolvedFromKoin_thenSendsRequestsAndMapsResults() {
         val result = compile(
             source(
-                """
+                body = """
                 @KoreModule class NotesModule
 
                 @HttpClientInstance("notes")
@@ -182,7 +182,7 @@ class RemoteDataSourceProcessorTest {
             """,
             ),
             source(
-                """
+                body = """
                 @Serializable data class Note(val text: String)
                 data class Draft(val text: String)
                 data class Other(val id: Int)
@@ -210,16 +210,35 @@ class RemoteDataSourceProcessorTest {
             """,
                 file = "Mappers.kt",
             ),
-            configure = { compilerPluginRegistrars = listOf(SerializationComponentRegistrar()) },
+            configure = { compilerPluginRegistrars = listOf(element = SerializationComponentRegistrar()) },
         )
 
-        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         val generated = result.generatedFilesByName()
-        assertContains(generated.getValue("NotesRemoteDSImpl.kt"), "internal class NotesRemoteDSImpl")
-        assertContains(generated.getValue("Nested_NotesRemoteDSImpl.kt"), "internal class Nested_NotesRemoteDSImpl")
-        assertContains(generated.values.joinToString("\n"), "factory<NotesRemoteDS>")
-        assertContains(generated.values.joinToString("\n"), "client = get(named(\"notes\"))")
-        assertEquals("ok", result.run("notes.Check"))
+        assertContains(
+            charSequence = generated.getValue(key = "NotesRemoteDSImpl.kt"),
+            other = "internal class NotesRemoteDSImpl",
+        )
+        assertContains(
+            charSequence = generated.getValue(key = "Nested_NotesRemoteDSImpl.kt"),
+            other = "internal class Nested_NotesRemoteDSImpl",
+        )
+        assertContains(
+            charSequence = generated.values.joinToString(separator = "\n"),
+            other = "factory<NotesRemoteDS>",
+        )
+        assertContains(
+            charSequence = generated.values.joinToString(separator = "\n"),
+            other = "client = get(named(\"notes\"))",
+        )
+        assertEquals(
+            expected = "ok",
+            actual = result.run(className = "notes.Check"),
+        )
     }
 
     @Test
@@ -227,7 +246,7 @@ class RemoteDataSourceProcessorTest {
         val result =
             compile(
                 source(
-                    """
+                    body = """
             @RemoteDS interface Invalid {
                 @Get("x") suspend fun get(): NetworkOutput<Unit>
             }
@@ -266,7 +285,11 @@ class RemoteDataSourceProcessorTest {
                 options = featureOptions,
             )
 
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
         for ((function, message) in mapOf(
             "sync" to "debe ser suspend",
             "missing" to "requiere exactamente una anotación de método HTTP",
@@ -293,14 +316,35 @@ class RemoteDataSourceProcessorTest {
             "unserializable" to "requiere una respuesta serializable",
             "unserializableBody" to "requiere un @Body serializable",
         )) {
-            assertContains(result.messages, "[Kore] @RemoteDS notes.BrokenRemoteDS.$function $message")
+            assertContains(
+                charSequence = result.messages,
+                other = "[Kore] @RemoteDS notes.BrokenRemoteDS.$function $message",
+            )
         }
-        assertContains(result.messages, "@RemoteDS notes.Invalid debe llamarse <Base>RemoteDS")
-        assertContains(result.messages, "@RemoteDS notes.FieldsRemoteDS no admite propiedades")
-        assertContains(result.messages, "@RemoteDS notes.ClassRemoteDS solo admite client en una interfaz")
-        assertContains(result.messages, "@RemoteDS notes.ExplicitDefaultRemoteDS solo admite client en una interfaz")
-        assertContains(result.messages, "fun PlainDto.toPlain(): notes.Plain")
-        assertContains(result.messages, "fun notes.Plain.toPlainDto(): PlainDto")
+        assertContains(
+            charSequence = result.messages,
+            other = "@RemoteDS notes.Invalid debe llamarse <Base>RemoteDS",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "@RemoteDS notes.FieldsRemoteDS no admite propiedades",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "@RemoteDS notes.ClassRemoteDS solo admite client en una interfaz",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "@RemoteDS notes.ExplicitDefaultRemoteDS solo admite client en una interfaz",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "fun PlainDto.toPlain(): notes.Plain",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "fun notes.Plain.toPlainDto(): PlainDto",
+        )
     }
 
     @Test
@@ -308,7 +352,7 @@ class RemoteDataSourceProcessorTest {
         val result =
             compile(
                 source(
-                    """
+                    body = """
             class Note
             @Serializable class BodyData
             @Serializable class First
@@ -334,16 +378,41 @@ class RemoteDataSourceProcessorTest {
                 options = featureOptions,
             )
 
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "@DtoMapper notes.wrong debe llamarse toBodyData")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "@DtoMapper notes.wrong debe llamarse toBodyData",
+        )
         for (name in listOf("missingReceiver", "toInt", "toLong", "toBoolean", "toString", "Container.toChar")) {
-            assertContains(result.messages, "@DtoMapper notes.$name debe ser una extensión de primer nivel")
+            assertContains(
+                charSequence = result.messages,
+                other = "@DtoMapper notes.$name debe ser una extensión de primer nivel",
+            )
         }
-        assertContains(result.messages, "@DtoMapper toByte debe ser una extensión de primer nivel")
-        assertContains(result.messages, "read tiene un @DtoMapper de respuesta ambiguo: ")
-        assertContains(result.messages, "notes.toNote (notes.First): notes.Note")
-        assertContains(result.messages, "notes.toNote (notes.Second): notes.Note")
-        assertContains(result.messages, "write tiene un @DtoMapper de cuerpo ambiguo")
+        assertContains(
+            charSequence = result.messages,
+            other = "@DtoMapper toByte debe ser una extensión de primer nivel",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "read tiene un @DtoMapper de respuesta ambiguo: ",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "notes.toNote (notes.First): notes.Note",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "notes.toNote (notes.Second): notes.Note",
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "write tiene un @DtoMapper de cuerpo ambiguo",
+        )
     }
 
     @Test
@@ -351,7 +420,7 @@ class RemoteDataSourceProcessorTest {
         val feature =
             compile(
                 source(
-                    """
+                    body = """
             @RemoteDS(client = "notes")
             interface NotesRemoteDS { @Get("notes") suspend fun notes(): NetworkOutput<List<Int>> }
             @RemoteDS
@@ -360,34 +429,52 @@ class RemoteDataSourceProcessorTest {
                 ),
                 options = featureOptions,
             )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
 
         val options = mapOf("kore.app" to "true", "kore.package" to "app")
         val missing = compile(
             source(
-                "",
+                body = "",
                 pkg = "app",
             ),
-            classpath = listOf(feature.outputDirectory),
+            classpath = listOf(element = feature.outputDirectory),
             options = options,
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, missing.exitCode, missing.messages)
-        assertContains(missing.messages, "@RemoteDS notes.NotesRemoteDS pide el HttpClient con nombre \"notes\"")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = missing.exitCode,
+            message = missing.messages,
+        )
+        assertContains(
+            charSequence = missing.messages,
+            other = "@RemoteDS notes.NotesRemoteDS pide el HttpClient con nombre \"notes\"",
+        )
 
-        assertContains(missing.messages, "@RemoteDS notes.DefaultRemoteDS pide el HttpClient por defecto")
+        assertContains(
+            charSequence = missing.messages,
+            other = "@RemoteDS notes.DefaultRemoteDS pide el HttpClient por defecto",
+        )
 
         val available = compile(
             source(
-                """
+                body = """
                 @HttpClientInstance("notes") fun client(): HttpClient = error("sin cliente")
                 @HttpClientInstance fun defaultClient(): HttpClient = error("sin cliente")
             """,
                 pkg = "app",
             ),
-            classpath = listOf(feature.outputDirectory),
+            classpath = listOf(element = feature.outputDirectory),
             options = options,
         )
-        assertEquals(ExitCode.OK, available.exitCode, available.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = available.exitCode,
+            message = available.messages,
+        )
     }
 
     @Test
@@ -395,7 +482,7 @@ class RemoteDataSourceProcessorTest {
         val feature =
             compile(
                 source(
-                    """
+                    body = """
             class NotesModule
             val NotesModule.koinModule get() = module {}
             @OptIn(KoreInternalApi::class)
@@ -405,14 +492,18 @@ class RemoteDataSourceProcessorTest {
         """,
                 ),
             )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
         assertError(
-            "@RemoteDS notes.NotesRemoteDS pide el HttpClient por defecto",
+            expected = "@RemoteDS notes.NotesRemoteDS pide el HttpClient por defecto",
             source(
-                "@Kore(modules = [notes.NotesModule::class]) class App",
+                body = "@Kore(modules = [notes.NotesModule::class]) class App",
                 pkg = "app",
             ),
-            classpath = listOf(feature.outputDirectory),
+            classpath = listOf(element = feature.outputDirectory),
         )
     }
 
@@ -422,11 +513,11 @@ class RemoteDataSourceProcessorTest {
             .getProperty("java.class.path")
             .split(File.pathSeparator)
             .filterNot { "kore-networking" in it }
-            .map(::File)
+            .map(transform = ::File)
         val result = compile(
             SourceFile.kotlin(
-                "Contract.kt",
-                """
+                name = "Contract.kt",
+                contents = """
                 package notes
                 import com.keltam.kore.RemoteDS
                 @RemoteDS interface NotesRemoteDS { suspend fun notes(): Unit }
@@ -436,19 +527,26 @@ class RemoteDataSourceProcessorTest {
             inheritClassPath = false,
             options = featureOptions,
         )
-        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        assertContains(result.messages, "@RemoteDS notes.NotesRemoteDS necesita kore-networking. Activa networking()")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = result.exitCode,
+            message = result.messages,
+        )
+        assertContains(
+            charSequence = result.messages,
+            other = "@RemoteDS notes.NotesRemoteDS necesita kore-networking. Activa networking()",
+        )
     }
 
-    private val featureOptions = mapOf("kore.moduleId" to ":notes")
+    private val featureOptions = mapOf(pair = "kore.moduleId" to ":notes")
 
     private fun source(
         body: String,
         file: String = "Notes.kt",
         pkg: String = "notes",
     ): SourceFile = SourceFile.kotlin(
-        file,
-        """
+        name = file,
+        contents = """
             package $pkg
 
             import com.keltam.kore.*

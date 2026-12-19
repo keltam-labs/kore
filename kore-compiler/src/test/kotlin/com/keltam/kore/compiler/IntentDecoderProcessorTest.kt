@@ -21,29 +21,59 @@ class IntentDecoderProcessorTest {
         val feature = compile(
             serializableSource(),
             dispatchCheck(),
-            options = mapOf("kore.moduleId" to "serial"),
+            options = mapOf(pair = "kore.moduleId" to "serial"),
         ) {
-            compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
-        }
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
-
-        assertEquals(JsonPrimitive(true), vm.getValue("dispatchable"))
-        val intents = vm.objects("intents").associateBy { it.string("type") }
-        assertEquals(setOf("serial.Intent.Ping", "save-note"), intents.keys)
-        assertEquals(emptyList(), intents.getValue("serial.Intent.Ping").objects("fields"))
-        intents.values.forEach {
-            assertEquals("serial.Intent.Edit", it.getValue("action").jsonObject.string("handles"))
+            compilerPluginRegistrars = listOf(element = SerializationComponentRegistrar())
         }
         assertEquals(
-            mapOf("note_title" to JsonPrimitive(true), "category" to JsonPrimitive(false)),
-            intents.getValue("save-note").objects("fields").associate { it.string("name") to it.getValue("required") },
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
         )
-        assertEquals("ping,Nota:general", feature.run("serial.DispatchCheck"))
-        val dispatch = feature.generatedFilesByName().getValue("SerialViewModelDispatch.kt")
-        assertContains(dispatch, "@file:OptIn(KoreInternalApi::class)")
-        assertContains(dispatch, "serializer<Intent>()")
-        assertTrue(feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent," in it })
+        val vm = modules(json = feature.run(className = "serial.Check")).single().objects(key = "viewModels").single()
+
+        assertEquals(
+            expected = JsonPrimitive(value = true),
+            actual = vm.getValue(key = "dispatchable"),
+        )
+        val intents = vm.objects(key = "intents").associateBy { it.string(key = "type") }
+        assertEquals(
+            expected = setOf("serial.Intent.Ping", "save-note"),
+            actual = intents.keys,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = intents.getValue(key = "serial.Intent.Ping").objects(key = "fields"),
+        )
+        intents.values.forEach {
+            assertEquals(
+                expected = "serial.Intent.Edit",
+                actual = it.getValue(key = "action").jsonObject.string(key = "handles"),
+            )
+        }
+        assertEquals(
+            expected = mapOf("note_title" to JsonPrimitive(value = true), "category" to JsonPrimitive(value = false)),
+            actual = intents.getValue(key = "save-note").objects(key = "fields").associate {
+                it.string(key = "name") to
+                    it.getValue(key = "required")
+            },
+        )
+        assertEquals(
+            expected = "ping,Nota:general",
+            actual = feature.run(className = "serial.DispatchCheck"),
+        )
+        val dispatch = feature.generatedFilesByName().getValue(key = "SerialViewModelDispatch.kt")
+        assertContains(
+            charSequence = dispatch,
+            other = "@file:OptIn(KoreInternalApi::class)",
+        )
+        assertContains(
+            charSequence = dispatch,
+            other = "serializer<Intent>()",
+        )
+        assertTrue(
+            actual = feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent," in it },
+        )
     }
 
     @Test
@@ -61,13 +91,23 @@ class IntentDecoderProcessorTest {
             serializableSource(),
             classpath = classpath,
             inheritClassPath = false,
-            options = mapOf("kore.moduleId" to "serial"),
+            options = mapOf(pair = "kore.moduleId" to "serial"),
         )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        assertContains(feature.messages, "Falta kotlinx-serialization-json")
-        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
-        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
-        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        assertContains(
+            charSequence = feature.messages,
+            other = "Falta kotlinx-serialization-json",
+        )
+        assertFalse(actual = feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
+        val vm = modules(json = feature.run(className = "serial.Check")).single().objects(key = "viewModels").single()
+        assertEquals(
+            expected = JsonPrimitive(value = false),
+            actual = vm.getValue(key = "dispatchable"),
+        )
     }
 
     @Test
@@ -75,8 +115,8 @@ class IntentDecoderProcessorTest {
         val feature = compile(
             serializableSource(),
             SourceFile.kotlin(
-                "MissingPluginCheck.kt",
-                """
+                name = "MissingPluginCheck.kt",
+                contents = """
                 package serial
                 import androidx.lifecycle.SavedStateHandle
                 import androidx.lifecycle.viewModelScope
@@ -123,10 +163,17 @@ class IntentDecoderProcessorTest {
                 }
                 """.trimIndent(),
             ),
-            options = mapOf("kore.moduleId" to "serial"),
+            options = mapOf(pair = "kore.moduleId" to "serial"),
         )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        assertEquals("ping", feature.run("serial.MissingPluginCheck"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        assertEquals(
+            expected = "ping",
+            actual = feature.run(className = "serial.MissingPluginCheck"),
+        )
     }
 
     @Test
@@ -134,8 +181,8 @@ class IntentDecoderProcessorTest {
         val feature =
             compile(
                 SourceFile.kotlin(
-                    "Override.kt",
-                    """
+                    name = "Override.kt",
+                    contents = """
             import androidx.lifecycle.SavedStateHandle
             import com.keltam.kore.*
 
@@ -147,16 +194,23 @@ class IntentDecoderProcessorTest {
                     """.trimIndent(),
                 ),
             )
-        assertEquals(ExitCode.COMPILATION_ERROR, feature.exitCode, feature.messages)
-        assertContains(feature.messages, "cannot be overridden")
+        assertEquals(
+            expected = ExitCode.COMPILATION_ERROR,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        assertContains(
+            charSequence = feature.messages,
+            other = "cannot be overridden",
+        )
     }
 
     @Test
     fun givenIntentWithTwoSealedParents_whenSpecIsGenerated_thenItListsTheActionThatRuns() {
         val feature = compile(
             SourceFile.kotlin(
-                "Diamond.kt",
-                """
+                name = "Diamond.kt",
+                contents = """
                 package diamond
                 import androidx.lifecycle.SavedStateHandle
                 import androidx.lifecycle.viewModelScope
@@ -204,30 +258,53 @@ class IntentDecoderProcessorTest {
                 }
                 """.trimIndent(),
             ),
-            options = mapOf("kore.moduleId" to "diamond"),
+            options = mapOf(pair = "kore.moduleId" to "diamond"),
         )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
         val intent = modules(
-            feature.run("diamond.Check"),
-        ).single().objects("viewModels").single().objects("intents").single()
-        assertEquals("diamond.Intent.Shared", intent.string("name"))
-        val action = intent.getValue("action").jsonObject
-        val executed = feature.run("diamond.DispatchCheck")
-        assertEquals(executed, action.string("name"))
+            json = feature.run(className = "diamond.Check"),
+        ).single().objects(key = "viewModels").single().objects(key = "intents").single()
+        assertEquals(
+            expected = "diamond.Intent.Shared",
+            actual = intent.string(key = "name"),
+        )
+        val action = intent.getValue(key = "action").jsonObject
+        val executed = feature.run(className = "diamond.DispatchCheck")
+        assertEquals(
+            expected = executed,
+            actual = action.string(key = "name"),
+        )
         val parent = if (executed == "first") "First" else "Second"
-        assertEquals("diamond.Intent.$parent", action.string("handles"))
+        assertEquals(
+            expected = "diamond.Intent.$parent",
+            actual = action.string(key = "handles"),
+        )
     }
 
     @Test
     fun givenPartiallySerializableHierarchy_whenCompiled_thenWarnsAndOmitsDecoder() {
         val feature = compile(
             serializableSource(saveAnnotation = ""),
-            options = mapOf("kore.moduleId" to "serial"),
+            options = mapOf(pair = "kore.moduleId" to "serial"),
         )
-        assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        assertContains(feature.messages, "Falta @Serializable en serial.Intent.Save")
-        assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
-        val vm = modules(feature.run("serial.Check")).single().objects("viewModels").single()
-        assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
+        assertEquals(
+            expected = ExitCode.OK,
+            actual = feature.exitCode,
+            message = feature.messages,
+        )
+        assertContains(
+            charSequence = feature.messages,
+            other = "Falta @Serializable en serial.Intent.Save",
+        )
+        assertFalse(actual = feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
+        val vm = modules(json = feature.run(className = "serial.Check")).single().objects(key = "viewModels").single()
+        assertEquals(
+            expected = JsonPrimitive(value = false),
+            actual = vm.getValue(key = "dispatchable"),
+        )
     }
 }

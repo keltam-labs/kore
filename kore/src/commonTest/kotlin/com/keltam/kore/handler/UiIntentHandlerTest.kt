@@ -42,41 +42,58 @@ class UiIntentHandlerTest {
 
     @Test
     fun givenOwnMainDispatcher_whenIntentSent_thenRunsOnMain() = runTest {
-        val dispatchers = TestDispatchers(testScheduler)
+        val dispatchers = TestDispatchers(scheduler = testScheduler)
         val handler = uiIntentHandler<Intent>(dispatchers = dispatchers)
         var interceptor: ContinuationInterceptor? = null
-        handler.initialize(backgroundScope) { interceptor = currentCoroutineContext()[ContinuationInterceptor] }
+        handler.initialize(scope = backgroundScope) { interceptor = currentCoroutineContext()[ContinuationInterceptor] }
 
-        handler.execUiIntent(Intent.Say("uno"))
+        handler.execUiIntent(intent = Intent.Say(text = "uno"))
         runCurrent()
 
-        assertSame(dispatchers.main, interceptor)
+        assertSame(
+            expected = dispatchers.main,
+            actual = interceptor,
+        )
     }
 
     @Test
     fun givenReaderNotStarted_whenBurstLargerThanChannelBufferSent_thenAllRunInOrderAndPendingWorkIdle() = runTest {
         val pendingWork = PendingWork()
-        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
+        val handler =
+            uiIntentHandler<Intent>(
+                pendingWork = pendingWork,
+                dispatchers = TestDispatchers(scheduler = testScheduler),
+            )
         val ran = mutableListOf<Intent>()
-        handler.initialize(backgroundScope) { ran += it }
+        handler.initialize(scope = backgroundScope) { ran += it }
         // Más que los 64 del búfer por defecto de un Channel, todos antes de que el lector arranque.
-        val burst = List(BURST_SIZE) { Intent.Say("intent $it") }
+        val burst = List(size = BURST_SIZE) { Intent.Say(text = "intent $it") }
 
-        burst.forEach(handler::execUiIntent)
-        assertFalse(pendingWork.isIdle, "Los intents siguen en la cola")
+        burst.forEach(action = handler::execUiIntent)
+        assertFalse(
+            actual = pendingWork.isIdle,
+            message = "Los intents siguen en la cola",
+        )
         runCurrent()
 
-        assertEquals<List<Intent>>(burst, ran)
-        assertTrue(pendingWork.isIdle)
+        assertEquals<List<Intent>>(
+            expected = burst,
+            actual = ran,
+        )
+        assertTrue(actual = pendingWork.isIdle)
     }
 
     @Test
     fun givenFirstIntentSuspended_whenSecondIntentSent_thenNeitherIsCancelledAndBothFinish() = runTest {
         val pendingWork = PendingWork()
-        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
+        val handler =
+            uiIntentHandler<Intent>(
+                pendingWork = pendingWork,
+                dispatchers = TestDispatchers(scheduler = testScheduler),
+            )
         val gate = CompletableDeferred<Unit>()
         val events = mutableListOf<String>()
-        handler.initialize(backgroundScope) { intent ->
+        handler.initialize(scope = backgroundScope) { intent ->
             val text = (intent as Intent.Say).text
             events += "empieza $text"
             if (text == "uno") {
@@ -85,98 +102,137 @@ class UiIntentHandlerTest {
             events += "termina $text"
         }
 
-        handler.execUiIntent(Intent.Say("uno"))
+        handler.execUiIntent(intent = Intent.Say(text = "uno"))
         runCurrent()
-        handler.execUiIntent(Intent.Say("dos"))
-        runCurrent()
-
-        assertEquals(listOf("empieza uno", "empieza dos", "termina dos"), events)
-        assertFalse(pendingWork.isIdle, "El primer intent sigue en curso")
-
-        gate.complete(Unit)
+        handler.execUiIntent(intent = Intent.Say(text = "dos"))
         runCurrent()
 
-        assertEquals(listOf("empieza uno", "empieza dos", "termina dos", "termina uno"), events)
-        assertTrue(pendingWork.isIdle)
+        assertEquals(
+            expected = listOf("empieza uno", "empieza dos", "termina dos"),
+            actual = events,
+        )
+        assertFalse(
+            actual = pendingWork.isIdle,
+            message = "El primer intent sigue en curso",
+        )
+
+        gate.complete(value = Unit)
+        runCurrent()
+
+        assertEquals(
+            expected = listOf("empieza uno", "empieza dos", "termina dos", "termina uno"),
+            actual = events,
+        )
+        assertTrue(actual = pendingWork.isIdle)
     }
 
     @Test
     fun givenIntentInProgress_whenScopeCancelled_thenPendingWorkIdle() = runTest {
         val pendingWork = PendingWork()
-        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
-        val scope = CoroutineScope(Job())
-        handler.initialize(scope) { awaitCancellation() }
-        handler.execUiIntent(Intent.Say("uno"))
+        val handler =
+            uiIntentHandler<Intent>(
+                pendingWork = pendingWork,
+                dispatchers = TestDispatchers(scheduler = testScheduler),
+            )
+        val scope = CoroutineScope(context = Job())
+        handler.initialize(scope = scope) { awaitCancellation() }
+        handler.execUiIntent(intent = Intent.Say(text = "uno"))
         runCurrent()
-        assertFalse(pendingWork.isIdle, "El intent sigue en curso")
+        assertFalse(
+            actual = pendingWork.isIdle,
+            message = "El intent sigue en curso",
+        )
 
         scope.cancel()
         runCurrent()
 
-        assertTrue(pendingWork.isIdle)
+        assertTrue(actual = pendingWork.isIdle)
     }
 
     @Test
     fun givenIntentsStillQueued_whenScopeCancelled_thenNotRunAndPendingWorkIdle() = runTest {
         val pendingWork = PendingWork()
-        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
-        val scope = CoroutineScope(Job())
+        val handler =
+            uiIntentHandler<Intent>(
+                pendingWork = pendingWork,
+                dispatchers = TestDispatchers(scheduler = testScheduler),
+            )
+        val scope = CoroutineScope(context = Job())
         val ran = mutableListOf<Intent>()
-        handler.initialize(scope) { ran += it }
+        handler.initialize(scope = scope) { ran += it }
         runCurrent() // El lector ya espera en la cola.
 
-        handler.execUiIntent(Intent.Say("uno"))
-        handler.execUiIntent(Intent.Say("dos"))
-        handler.execUiIntent(Intent.Say("tres"))
+        handler.execUiIntent(intent = Intent.Say(text = "uno"))
+        handler.execUiIntent(intent = Intent.Say(text = "dos"))
+        handler.execUiIntent(intent = Intent.Say(text = "tres"))
         scope.cancel()
         runCurrent()
 
-        assertEquals(emptyList(), ran)
-        assertTrue(pendingWork.isIdle)
+        assertEquals(
+            expected = emptyList(),
+            actual = ran,
+        )
+        assertTrue(actual = pendingWork.isIdle)
     }
 
     @Test
     fun givenScopeCancelledBeforeReaderStarts_whenIntentsSent_thenNotRunAndPendingWorkIdle() = runTest {
         val pendingWork = PendingWork()
-        val handler = uiIntentHandler<Intent>(pendingWork, TestDispatchers(testScheduler))
-        val scope = CoroutineScope(Job())
+        val handler =
+            uiIntentHandler<Intent>(
+                pendingWork = pendingWork,
+                dispatchers = TestDispatchers(scheduler = testScheduler),
+            )
+        val scope = CoroutineScope(context = Job())
         val ran = mutableListOf<Intent>()
-        handler.initialize(scope) { ran += it }
+        handler.initialize(scope = scope) { ran += it }
 
-        handler.execUiIntent(Intent.Say("antes"))
+        handler.execUiIntent(intent = Intent.Say(text = "antes"))
         scope.cancel()
         runCurrent()
-        handler.execUiIntent(Intent.Say("después"))
+        handler.execUiIntent(intent = Intent.Say(text = "después"))
         runCurrent()
 
-        assertEquals(emptyList(), ran)
-        assertTrue(pendingWork.isIdle)
+        assertEquals(
+            expected = emptyList(),
+            actual = ran,
+        )
+        assertTrue(actual = pendingWork.isIdle)
     }
 
     @Test
     fun givenInitializedHandler_whenInitializedAgain_thenFailsWithClearMessage() = runTest {
-        val handler = uiIntentHandler<Intent>(dispatchers = TestDispatchers(testScheduler))
-        handler.initialize(backgroundScope) { }
+        val handler = uiIntentHandler<Intent>(dispatchers = TestDispatchers(scheduler = testScheduler))
+        handler.initialize(scope = backgroundScope) { }
 
-        val error = assertFailsWith<IllegalStateException> { handler.initialize(backgroundScope) { } }
+        val error = assertFailsWith<IllegalStateException> { handler.initialize(scope = backgroundScope) { } }
 
-        assertTrue("una sola vez" in error.message.orEmpty(), "Mensaje: ${error.message}")
+        assertTrue(
+            actual = "una sola vez" in error.message.orEmpty(),
+            message = "Mensaje: ${error.message}",
+        )
     }
 
     @Test
     fun givenSecondInitializeRejected_whenIntentsSent_thenAllReachTheFirstReader() = runTest {
-        val handler = uiIntentHandler<Intent>(dispatchers = TestDispatchers(testScheduler))
+        val handler = uiIntentHandler<Intent>(dispatchers = TestDispatchers(scheduler = testScheduler))
         val first = mutableListOf<Intent>()
         val second = mutableListOf<Intent>()
-        handler.initialize(backgroundScope) { first += it }
-        runCatching { handler.initialize(backgroundScope) { second += it } }
+        handler.initialize(scope = backgroundScope) { first += it }
+        runCatching { handler.initialize(scope = backgroundScope) { second += it } }
 
-        handler.execUiIntent(Intent.Say("uno"))
-        handler.execUiIntent(Intent.Say("dos"))
+        handler.execUiIntent(intent = Intent.Say(text = "uno"))
+        handler.execUiIntent(intent = Intent.Say(text = "dos"))
         runCurrent()
 
-        assertEquals(listOf<Intent>(Intent.Say("uno"), Intent.Say("dos")), first)
-        assertEquals(emptyList(), second)
+        assertEquals(
+            expected = listOf<Intent>(Intent.Say(text = "uno"), Intent.Say(text = "dos")),
+            actual = first,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = second,
+        )
     }
 
     /** Un `main` propio y con nombre, sobre el reloj del test: nada corre hasta `runCurrent()`. */
@@ -184,7 +240,7 @@ class UiIntentHandlerTest {
         scheduler: TestCoroutineScheduler,
     ) : DispatcherProvider {
         override val main: CoroutineDispatcher = StandardTestDispatcher(
-            scheduler,
+            scheduler = scheduler,
             name = "main",
         )
     }

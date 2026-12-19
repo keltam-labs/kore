@@ -24,8 +24,8 @@ internal class AndroidPcmMicrophone(
     override fun isAvailable(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
     @SuppressLint("MissingPermission") // se revisa aqui mismo
-    override suspend fun open(): PcmAudioStream = withContext(Dispatchers.IO) {
-        if (!hasMicrophonePermission(context)) {
+    override suspend fun open(): PcmAudioStream = withContext(context = Dispatchers.IO) {
+        if (!hasMicrophonePermission(context = context)) {
             throw MicrophoneDeniedException()
         }
         val minBuffer = AudioRecord.getMinBufferSize(WhisperAudio.SAMPLE_RATE, CHANNEL, ENCODING)
@@ -38,7 +38,10 @@ internal class AndroidPcmMicrophone(
                 WhisperAudio.SAMPLE_RATE,
                 CHANNEL,
                 ENCODING,
-                maxOf(minBuffer, PcmMicrophone.CHUNK_BYTES * 4),
+                maxOf(
+                    a = minBuffer,
+                    b = PcmMicrophone.CHUNK_BYTES * 4,
+                ),
             )
         }
         try {
@@ -57,7 +60,7 @@ internal class AndroidPcmMicrophone(
         } catch (error: Exception) {
             record.release()
             if (error is SecurityException) {
-                throw MicrophoneDeniedException(error)
+                throw MicrophoneDeniedException(cause = error)
             }
             throw error
         }
@@ -73,9 +76,9 @@ internal class AndroidPcmMicrophone(
 internal inline fun <T> createAndroidAudioRecord(create: () -> T): T = try {
     create()
 } catch (error: IllegalArgumentException) {
-    throw NoMicrophoneException(error)
+    throw NoMicrophoneException(cause = error)
 } catch (error: SecurityException) {
-    throw MicrophoneDeniedException(error)
+    throw MicrophoneDeniedException(cause = error)
 }
 
 internal class AndroidPcmStream(
@@ -86,7 +89,7 @@ internal class AndroidPcmStream(
     private var isClosed = false
     private var reachedEnd = false
 
-    override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
+    override suspend fun read(buffer: ByteArray): Int = withContext(context = Dispatchers.IO) {
         if (reachedEnd) {
             return@withContext -1
         }
@@ -98,8 +101,10 @@ internal class AndroidPcmStream(
                     reachedEnd = true
                     return@withContext if (filled == 0) -1 else filled
                 }
-                read < 0 -> throw MicrophoneBusyException(IllegalStateException("AudioRecord.read devolvió $read"))
-                read == 0 -> delay(10)
+                read < 0 -> throw MicrophoneBusyException(
+                    cause = IllegalStateException("AudioRecord.read devolvió $read"),
+                )
+                read == 0 -> delay(timeMillis = 10)
                 else -> filled += read
             }
         }
@@ -111,7 +116,7 @@ internal class AndroidPcmStream(
             return
         }
         isClosed = true
-        withContext(Dispatchers.IO) {
+        withContext(context = Dispatchers.IO) {
             try {
                 if (!reachedEnd) {
                     stop()

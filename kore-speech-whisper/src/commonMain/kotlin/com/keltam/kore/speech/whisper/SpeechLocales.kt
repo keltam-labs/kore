@@ -13,11 +13,11 @@ internal object SpeechLocales {
 
     fun whisperLanguage(tag: String): String? {
         try {
-            requireLanguageTag(tag)
+            requireLanguageTag(languageTag = tag)
         } catch (_: IllegalArgumentException) {
             return null
         }
-        val language = tag.substringBefore('-').lowercase()
+        val language = tag.substringBefore(delimiter = '-').lowercase()
         return when (language) {
             "nb" -> "no"
             "iw" -> "he"
@@ -25,7 +25,7 @@ internal object SpeechLocales {
             "ji" -> "yi"
             "jv" -> "jw"
             "fil" -> "tl"
-            else -> language.takeIf(languages::contains)
+            else -> language.takeIf(predicate = languages::contains)
         }
     }
 }

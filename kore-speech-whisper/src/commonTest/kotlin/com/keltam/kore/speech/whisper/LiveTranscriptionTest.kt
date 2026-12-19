@@ -26,286 +26,367 @@ class LiveTranscriptionTest {
     fun givenSoloSilencio_whenTocaUnaPasada_thenNoTranscribe() = runTest {
         // Arrange
         live.append(
-            FloatArray(4),
+            samples = FloatArray(size = 4),
             hasVoice = false,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertNull(result)
-        assertEquals(emptyList<Int>(), calls)
+        assertNull(actual = result)
+        assertEquals(
+            expected = emptyList<Int>(),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenVozNueva_whenTocaUnaPasada_thenTranscribeLaVentanaYDaElTextoCompleto() = runTest {
         // Arrange
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertEquals("a4", result)
-        assertEquals(listOf(4), calls)
+        assertEquals(
+            expected = "a4",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = 4),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenQueNoLlegoVozDesdeLaPasadaAnterior_whenTocaOtra_thenNoVuelveATranscribir() = runTest {
         // Arrange
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            FloatArray(2),
+            samples = FloatArray(size = 2),
             hasVoice = false,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertNull(result)
-        assertEquals(listOf(4), calls)
+        assertNull(actual = result)
+        assertEquals(
+            expected = listOf(element = 4),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenMasVoz_whenTocaOtraPasada_thenTranscribeTodoElAudioDeLaVentana() = runTest {
         // Arrange
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            voice(3),
+            samples = voice(size = 3),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertEquals("a7", result)
-        assertEquals(listOf(4, 7), calls)
+        assertEquals(
+            expected = "a7",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(4, 7),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenQueLaVozPasaLaVentana_whenTocaUnaPasada_thenFijaElTextoDeLaVentanaLlenaYSigueConOtra() = runTest {
         // Arrange
         live.append(
-            voice(6),
+            samples = voice(size = 6),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            voice(6),
+            samples = voice(size = 6),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert: la ventana llena (10) queda fija y la nueva (2) va despues
-        assertEquals("a10 a2", result)
-        assertEquals(listOf(6, 10, 2), calls)
+        assertEquals(
+            expected = "a10 a2",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(6, 10, 2),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenMultipleWindowsAndSilence_whenFinishing_thenReturnsOnlyTheLastTranscribedWindow() = runTest {
         live.append(
-            FloatArray(6) { 0.25f },
+            samples = FloatArray(size = 6) { 0.25f },
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            FloatArray(4) { -0.5f },
+            samples = FloatArray(size = 4) { -0.5f },
             hasVoice = true,
         )
         live.append(
-            FloatArray(10),
+            samples = FloatArray(size = 10),
             hasVoice = false,
         )
         live.append(
-            FloatArray(2) { 0.125f },
+            samples = FloatArray(size = 2) { 0.125f },
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            FloatArray(8) { 0.125f },
+            samples = FloatArray(size = 8) { 0.125f },
             hasVoice = true,
         )
         live.append(
-            FloatArray(10),
+            samples = FloatArray(size = 10),
             hasVoice = false,
         )
 
-        val text = live.finish(transcribe)
+        val text = live.finish(transcribe = transcribe)
 
-        val expected = ShortArray(10) { 4_096 }
-        assertEquals("a10 a10", text)
-        assertEquals(listOf(6, 10, 2, 10), calls)
-        assertEquals(SpeechAudio(expected, 16_000), live.finalEvent(text).audio)
+        val expected = ShortArray(size = 10) { 4_096 }
+        assertEquals(
+            expected = "a10 a10",
+            actual = text,
+        )
+        assertEquals(
+            expected = listOf(6, 10, 2, 10),
+            actual = calls,
+        )
+        assertEquals(
+            expected = SpeechAudio(
+                samples = expected,
+                sampleRate = 16_000,
+            ),
+            actual = live.finalEvent(text = text).audio,
+        )
     }
 
     @Test
     fun givenVentanasFijadas_whenLlegaMasVoz_thenElTextoFijoNoSeVuelveATranscribir() = runTest {
         // Arrange
         live.append(
-            voice(12),
+            samples = voice(size = 12),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            voice(3),
+            samples = voice(size = 3),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertEquals("a10 a5", result)
-        assertEquals(listOf(10, 2, 5), calls)
+        assertEquals(
+            expected = "a10 a5",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(10, 2, 5),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenUnaPausaDespuesDelCorteEnPausa_whenLlega_thenCierraLaVentanaAntesDeLos30S() = runTest {
         // Arrange
         live.append(
-            voice(8),
+            samples = voice(size = 8),
             hasVoice = true,
         )
         live.append(
-            FloatArray(1),
+            samples = FloatArray(size = 1),
             hasVoice = false,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert: la ventana se cerro en 8; la nueva solo tiene silencio y no se transcribe
-        assertEquals("a8", result)
-        assertEquals(listOf(8), calls)
+        assertEquals(
+            expected = "a8",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = 8),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenUnaPausaAntesDelCorteEnPausa_whenLlega_thenLaVentanaSigueAbierta() = runTest {
         // Arrange
         live.append(
-            voice(5),
+            samples = voice(size = 5),
             hasVoice = true,
         )
         live.append(
-            FloatArray(1),
+            samples = FloatArray(size = 1),
             hasVoice = false,
         )
         live.append(
-            voice(1),
+            samples = voice(size = 1),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertEquals("a7", result)
+        assertEquals(
+            expected = "a7",
+            actual = result,
+        )
     }
 
     @Test
     fun givenUnaVentanaLlenaSinVoz_whenSeFija_thenNoSeTranscribe() = runTest {
         // Arrange
         live.append(
-            FloatArray(10),
+            samples = FloatArray(size = 10),
             hasVoice = false,
         )
         live.append(
-            voice(3),
+            samples = voice(size = 3),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
+        val result = live.update(transcribe = transcribe)
 
         // Assert
-        assertEquals("a3", result)
-        assertEquals(listOf(3), calls)
+        assertEquals(
+            expected = "a3",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = 3),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenAudioNuevoSinVozDespuesDeLaUltimaPasada_whenSePara_thenTranscribeLaVentanaCompleta() = runTest {
         // Arrange: el final de una palabra puede quedar bajo el umbral de voz
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
         live.append(
-            FloatArray(2),
+            samples = FloatArray(size = 2),
             hasVoice = false,
         )
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a6", result)
-        assertEquals(listOf(4, 6), calls)
+        assertEquals(
+            expected = "a6",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(4, 6),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenQueNoLlegoAudioDesdeLaUltimaPasada_whenSePara_thenDaElTextoSinTranscribirOtraVez() = runTest {
         // Arrange
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
-        live.update(transcribe)
+        live.update(transcribe = transcribe)
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a4", result)
-        assertEquals(listOf(4), calls)
+        assertEquals(
+            expected = "a4",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = 4),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenQueNuncaHuboVoz_whenSePara_thenElTextoQuedaVacioSinTranscribir() = runTest {
         // Arrange
         live.append(
-            FloatArray(4),
+            samples = FloatArray(size = 4),
             hasVoice = false,
         )
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("", result)
-        assertEquals(emptyList<Int>(), calls)
+        assertEquals(
+            expected = "",
+            actual = result,
+        )
+        assertEquals(
+            expected = emptyList<Int>(),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenVentanasPendientes_whenSePara_thenFijaTodasYTranscribeLaUltima() = runTest {
         // Arrange
         live.append(
-            voice(23),
+            samples = voice(size = 23),
             hasVoice = true,
         )
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a10 a10 a3", result)
-        assertEquals(listOf(10, 10, 3), calls)
+        assertEquals(
+            expected = "a10 a10 a3",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(10, 10, 3),
+            actual = calls,
+        )
     }
 
     @Test
@@ -313,50 +394,69 @@ class LiveTranscriptionTest {
         // Arrange
         val silentWhisper: (FloatArray) -> String = { audio -> if (audio.size == 10) "" else "a${audio.size}" }
         live.append(
-            voice(13),
+            samples = voice(size = 13),
             hasVoice = true,
         )
 
         // Act
-        val result = live.finish(silentWhisper)
+        val result = live.finish(transcribe = silentWhisper)
 
         // Assert
-        assertEquals("a3", result)
+        assertEquals(
+            expected = "a3",
+            actual = result,
+        )
     }
 
     @Test
     fun givenUnaPasadaEnVivo_whenHayVentanasPorFijar_thenFijaLaCerradaYSigueConLaAbierta() = runTest {
         // Arrange
         live.append(
-            voice(13),
+            samples = voice(size = 13),
             hasVoice = true,
         )
 
         // Act
-        val result = live.update(transcribe)
-        val final = live.finish(transcribe)
+        val result = live.update(transcribe = transcribe)
+        val final = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a10 a3", result)
-        assertEquals(listOf(10, 3), calls)
-        assertEquals("a10 a3", final, "sin audio nuevo no repite la pasada")
+        assertEquals(
+            expected = "a10 a3",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(10, 3),
+            actual = calls,
+        )
+        assertEquals(
+            expected = "a10 a3",
+            actual = final,
+            message = "sin audio nuevo no repite la pasada",
+        )
     }
 
     @Test
     fun givenUnaPasadaEnVivoQueFalla_whenSePara_thenEseAudioSeTranscribe() = runTest {
         // Arrange
         live.append(
-            voice(4),
+            samples = voice(size = 4),
             hasVoice = true,
         )
-        assertFailsWith<IllegalStateException> { live.update { error("whisper") } }
+        assertFailsWith<IllegalStateException> { live.update { error(message = "whisper") } }
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a4", result)
-        assertEquals(listOf(4), calls)
+        assertEquals(
+            expected = "a4",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(element = 4),
+            actual = calls,
+        )
     }
 
     @Test
@@ -364,44 +464,62 @@ class LiveTranscriptionTest {
         // Arrange
         var passes = 0
         live.append(
-            voice(23),
+            samples = voice(size = 23),
             hasVoice = true,
         )
         assertFailsWith<IllegalStateException> {
-            live.update { audio -> if (++passes == 2) error("whisper") else transcribe(audio) }
+            live.update { audio -> if (++passes == 2) error(message = "whisper") else transcribe(audio) }
         }
 
         // Act
-        val result = live.finish(transcribe)
+        val result = live.finish(transcribe = transcribe)
 
         // Assert
-        assertEquals("a10 a10 a3", result)
-        assertEquals(listOf(10, 10, 3), calls)
+        assertEquals(
+            expected = "a10 a10 a3",
+            actual = result,
+        )
+        assertEquals(
+            expected = listOf(10, 10, 3),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenTresVentanasCerradasPendientes_whenSeLlenaOtra_thenFallaAlCerrar() = runTest {
         live.append(
-            voice(30),
+            samples = voice(size = 30),
             hasVoice = true,
         )
 
         assertFailsWith<LiveTranscriptionFailure> {
             live.append(
-                voice(10),
+                samples = voice(size = 10),
                 hasVoice = true,
             )
         }
-        assertEquals(emptyList<Int>(), calls)
+        assertEquals(
+            expected = emptyList<Int>(),
+            actual = calls,
+        )
     }
 
     @Test
     fun givenLoQueTardoLaPasada_whenSeCalculaLaEspera_thenEsIgualAEllaDentroDeSusLimites() {
         // Assert
-        assertEquals(MIN_LIVE_UPDATE_MS, liveUpdateDelayMs(lastPassMs = 0))
-        assertEquals(1_200, liveUpdateDelayMs(lastPassMs = 1_200))
-        assertEquals(MAX_LIVE_UPDATE_MS, liveUpdateDelayMs(lastPassMs = 9_000))
+        assertEquals(
+            expected = MIN_LIVE_UPDATE_MS,
+            actual = liveUpdateDelayMs(lastPassMs = 0),
+        )
+        assertEquals(
+            expected = 1_200,
+            actual = liveUpdateDelayMs(lastPassMs = 1_200),
+        )
+        assertEquals(
+            expected = MAX_LIVE_UPDATE_MS,
+            actual = liveUpdateDelayMs(lastPassMs = 9_000),
+        )
     }
 
-    private fun voice(size: Int) = FloatArray(size) { 0.1f }
+    private fun voice(size: Int) = FloatArray(size = size) { 0.1f }
 }

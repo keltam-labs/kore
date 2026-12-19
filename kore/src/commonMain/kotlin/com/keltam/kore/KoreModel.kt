@@ -17,5 +17,5 @@ package com.keltam.kore
  * Si algo no cumple estas reglas, la compilación falla con un error `[Kore]` sobre el símbolo que lo causa.
  */
 @Target(AnnotationTarget.CLASS)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class KoreModel

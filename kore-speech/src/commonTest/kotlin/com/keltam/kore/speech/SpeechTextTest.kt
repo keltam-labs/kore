@@ -10,7 +10,10 @@ class SpeechTextTest {
         val text = "".withDictation(spoken = " amaso veinte minutos ")
 
         // Assert
-        assertEquals("amaso veinte minutos", text)
+        assertEquals(
+            expected = "amaso veinte minutos",
+            actual = text,
+        )
     }
 
     @Test
@@ -19,14 +22,26 @@ class SpeechTextTest {
         val text = "Saco harina del almacen".withDictation(spoken = "y amaso")
 
         // Assert
-        assertEquals("Saco harina del almacen y amaso", text)
+        assertEquals(
+            expected = "Saco harina del almacen y amaso",
+            actual = text,
+        )
     }
 
     @Test
     fun givenUnCampoQueTerminaEnBlanco_whenSeDicta_thenConservaLosEspaciosYElSaltoDeLinea() {
-        assertEquals("Ingredientes  harina", "Ingredientes  ".withDictation(spoken = "harina"))
-        assertEquals("Ingredientes\nharina", "Ingredientes\n".withDictation(spoken = "harina"))
-        assertEquals("\nharina", "\n".withDictation(spoken = "harina"))
+        assertEquals(
+            expected = "Ingredientes  harina",
+            actual = "Ingredientes  ".withDictation(spoken = "harina"),
+        )
+        assertEquals(
+            expected = "Ingredientes\nharina",
+            actual = "Ingredientes\n".withDictation(spoken = "harina"),
+        )
+        assertEquals(
+            expected = "\nharina",
+            actual = "\n".withDictation(spoken = "harina"),
+        )
     }
 
     @Test
@@ -35,7 +50,10 @@ class SpeechTextTest {
         val text = "Horneo a 180 grados ".withDictation(spoken = "  ")
 
         // Assert
-        assertEquals("Horneo a 180 grados ", text)
+        assertEquals(
+            expected = "Horneo a 180 grados ",
+            actual = text,
+        )
     }
 
     @Test
@@ -44,58 +62,94 @@ class SpeechTextTest {
         val text = joinSpeechParts(parts = listOf("saco harina", " y levadura", "", "  amaso "))
 
         // Assert
-        assertEquals("saco harina y levadura amaso", text)
+        assertEquals(
+            expected = "saco harina y levadura amaso",
+            actual = text,
+        )
     }
 
     @Test
     fun givenLoOidoYUnaSesionNueva_whenSeContinua_thenSeConcatena() {
         // Act / Assert
-        assertEquals("Crea un contacto para mi empresa", continueSpeech("Crea un contacto", "para mi empresa"))
-        assertEquals("Crea un contacto", continueSpeech("", " Crea un contacto "))
-        assertEquals("Crea un contacto", continueSpeech("Crea un contacto", ""))
+        assertEquals(
+            expected = "Crea un contacto para mi empresa",
+            actual = continueSpeech(
+                carried = "Crea un contacto",
+                next = "para mi empresa",
+            ),
+        )
+        assertEquals(
+            expected = "Crea un contacto",
+            actual = continueSpeech(
+                carried = "",
+                next = " Crea un contacto ",
+            ),
+        )
+        assertEquals(
+            expected = "Crea un contacto",
+            actual = continueSpeech(
+                carried = "Crea un contacto",
+                next = "",
+            ),
+        )
     }
 
     @Test
     fun givenUnReconocedorSinSolapamiento_whenSeRepiteTexto_thenSeConservaLaRepeticion() {
-        assertEquals("muy muy", continueSpeech("muy", "muy"))
         assertEquals(
-            "Crea un contacto un contacto para hoy",
-            continueSpeech("Crea un contacto", "un contacto para hoy"),
+            expected = "muy muy",
+            actual = continueSpeech(
+                carried = "muy",
+                next = "muy",
+            ),
         )
-        assertEquals("Crea el contacto el lunes", continueSpeech("Crea el contacto", "el lunes"))
+        assertEquals(
+            expected = "Crea un contacto un contacto para hoy",
+            actual = continueSpeech(
+                carried = "Crea un contacto",
+                next = "un contacto para hoy",
+            ),
+        )
+        assertEquals(
+            expected = "Crea el contacto el lunes",
+            actual = continueSpeech(
+                carried = "Crea el contacto",
+                next = "el lunes",
+            ),
+        )
     }
 
     @Test
     fun givenUnReconocedorConSolapamiento_whenSeRepiteTexto_thenSeQuitaLaCoincidencia() {
         assertEquals(
-            "muy",
-            continueSpeech(
-                "muy",
-                "muy",
+            expected = "muy",
+            actual = continueSpeech(
+                carried = "muy",
+                next = "muy",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            "Crea un contacto para hoy",
-            continueSpeech(
-                "Crea un contacto.",
-                "un contacto para hoy",
+            expected = "Crea un contacto para hoy",
+            actual = continueSpeech(
+                carried = "Crea un contacto.",
+                next = "un contacto para hoy",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            "Crea un contacto",
-            continueSpeech(
-                "Crea un contacto",
-                "crea un contacto.",
+            expected = "Crea un contacto",
+            actual = continueSpeech(
+                carried = "Crea un contacto",
+                next = "crea un contacto.",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            "Crea el contacto el lunes",
-            continueSpeech(
-                "Crea el contacto",
-                "el lunes",
+            expected = "Crea el contacto el lunes",
+            actual = continueSpeech(
+                carried = "Crea el contacto",
+                next = "el lunes",
                 replaysOverlap = true,
             ),
         )

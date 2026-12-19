@@ -20,7 +20,7 @@ internal data class DispatchEmissions(
 private class NavigationCapture(
     val owner: KoreViewModel<*, *, *>,
     val emissions: MutableStateFlow<DispatchEmissions>,
-) : AbstractCoroutineContextElement(Key) {
+) : AbstractCoroutineContextElement(key = Key) {
     companion object Key : CoroutineContext.Key<NavigationCapture>
 }
 
@@ -40,9 +40,12 @@ internal class DispatchCapture(
             context: CoroutineContext,
             block: Runnable,
         ) {
-            val wrapped = Runnable { withDispatchCapture(capture) { block.run() } }
-            if (main.isDispatchNeeded(context)) {
-                main.dispatch(context, wrapped)
+            val wrapped = Runnable { withDispatchCapture(capture = capture) { block.run() } }
+            if (main.isDispatchNeeded(context = context)) {
+                main.dispatch(
+                    context = context,
+                    block = wrapped,
+                )
             } else {
                 wrapped.run()
             }
@@ -68,7 +71,10 @@ internal class DispatchCapture(
         main: CoroutineDispatcher,
         delay: Delay,
         capture: MutableStateFlow<DispatchEmissions>,
-    ) : CapturingDispatcher(main, capture),
+    ) : CapturingDispatcher(
+        main = main,
+        capture = capture,
+    ),
         Delay by delay
 
     fun record(effect: UiEffect) {
@@ -81,10 +87,20 @@ internal class DispatchCapture(
     suspend fun actionContext(capture: MutableStateFlow<DispatchEmissions>): CoroutineContext {
         val main = currentCoroutineContext()[ContinuationInterceptor] as CoroutineDispatcher
         val dispatcher = if (main is Delay) {
-            CapturingDelayDispatcher(main, main, capture)
+            CapturingDelayDispatcher(
+                main = main,
+                delay = main,
+                capture = capture,
+            )
         } else {
-            CapturingDispatcher(main, capture)
+            CapturingDispatcher(
+                main = main,
+                capture = capture,
+            )
         }
-        return dispatcher + NavigationCapture(owner, capture)
+        return dispatcher + NavigationCapture(
+            owner = owner,
+            emissions = capture,
+        )
     }
 }

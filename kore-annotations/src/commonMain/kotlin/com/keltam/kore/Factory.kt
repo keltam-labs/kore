@@ -27,7 +27,7 @@ import kotlin.reflect.KClass
  * ```
  */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.BINARY)
+@Retention(value = AnnotationRetention.BINARY)
 public annotation class Factory(
     /** Los supertipos por los que también se registra la clase. */
     val binds: Array<KClass<*>> = [],

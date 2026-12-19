@@ -17,8 +17,8 @@ internal data class DefinitionSpec(
     enum class Kind(
         val dsl: String,
     ) {
-        SINGLE("single"),
-        FACTORY("factory"),
+        SINGLE(dsl = "single"),
+        FACTORY(dsl = "factory"),
     }
 
     sealed interface Creation {

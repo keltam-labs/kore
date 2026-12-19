@@ -52,25 +52,28 @@ class StatefulTest {
     @Test
     fun givenStateful_whenIntentChangesState_thenScreenShowsNewState() = runComposeUiTest {
         val viewModel = CounterViewModel()
-        startCounterKoin(viewModel)
+        startCounterKoin(model = viewModel)
         setContent {
             Stateful<CounterViewModel> {
                 val state by uiState()
-                Text("count=${state.count}", Modifier.clickable { execUiIntent(CounterUiIntent.Increment) })
+                Text(
+                    text = "count=${state.count}",
+                    modifier = Modifier.clickable { execUiIntent(intent = CounterUiIntent.Increment) },
+                )
             }
         }
 
-        onNodeWithText("count=0").performClick()
-        onNodeWithText("count=1").performClick()
+        onNodeWithText(text = "count=0").performClick()
+        onNodeWithText(text = "count=1").performClick()
 
-        onNodeWithText("count=2").assertExists()
+        onNodeWithText(text = "count=2").assertExists()
     }
 
     @Test
     fun givenOnUiEffect_whenViewModelSendsEffects_thenReceivesEachOnceInOrder() = runComposeUiTest {
         val viewModel = CounterViewModel()
         val received = mutableStateListOf<CounterUiEffect>()
-        startCounterKoin(viewModel)
+        startCounterKoin(model = viewModel)
         setContent {
             Stateful<CounterViewModel> {
                 OnUiEffect { received += it }
@@ -78,23 +81,26 @@ class StatefulTest {
         }
         waitForIdle()
 
-        viewModel.execUiIntent(CounterUiIntent.Notify)
-        viewModel.execUiIntent(CounterUiIntent.Increment)
-        viewModel.execUiIntent(CounterUiIntent.Notify)
+        viewModel.execUiIntent(intent = CounterUiIntent.Notify)
+        viewModel.execUiIntent(intent = CounterUiIntent.Increment)
+        viewModel.execUiIntent(intent = CounterUiIntent.Notify)
         waitForIdle()
 
-        assertEquals(listOf(CounterUiEffect.Notified(0), CounterUiEffect.Notified(1)), received.toList())
+        assertEquals(
+            expected = listOf(CounterUiEffect.Notified(count = 0), CounterUiEffect.Notified(count = 1)),
+            actual = received.toList(),
+        )
     }
 
     @Test
     fun givenOnInit_whenScreenLeavesAndComesBack_thenRunsOncePerViewModel() = runComposeUiTest {
         val viewModel = CounterViewModel()
-        var shown by mutableStateOf(true)
-        startCounterKoin(viewModel)
+        var shown by mutableStateOf(value = true)
+        startCounterKoin(model = viewModel)
         setContent {
             if (shown) {
                 Stateful<CounterViewModel> {
-                    OnInit { execUiIntent(CounterUiIntent.Load) }
+                    OnInit { execUiIntent(intent = CounterUiIntent.Load) }
                 }
             }
         }
@@ -104,63 +110,83 @@ class StatefulTest {
         shown = true
         waitForIdle()
 
-        assertEquals(1, viewModel.loads)
+        assertEquals(
+            expected = 1,
+            actual = viewModel.loads,
+        )
     }
 
     @Test
     fun givenLoader_whenViewModelStartsAndStopsLoading_thenScreenFollows() = runComposeUiTest {
         val viewModel = CounterViewModel()
-        startCounterKoin(viewModel)
+        startCounterKoin(model = viewModel)
         setContent {
             Stateful<CounterViewModel> {
                 val loading by isLoading()
-                Text(if (loading) "cargando" else "listo")
+                Text(text = if (loading) "cargando" else "listo")
             }
         }
-        onNodeWithText("listo").assertExists()
+        onNodeWithText(text = "listo").assertExists()
 
         viewModel.isLoading = true
-        onNodeWithText("cargando").assertExists()
+        onNodeWithText(text = "cargando").assertExists()
 
         viewModel.isLoading = false
-        onNodeWithText("listo").assertExists()
+        onNodeWithText(text = "listo").assertExists()
     }
 
     @Test
     fun givenSubstateInteractors_whenScreenEnablesAndDisables_thenViewModelAndScreenAgree() = runComposeUiTest {
         val viewModel = CounterViewModel()
-        startCounterKoin(viewModel)
+        startCounterKoin(model = viewModel)
         setContent {
             Stateful<CounterViewModel> {
                 val enabled by uiSubstateIsEnabled<Confirm>()
                 Column {
-                    Text(if (enabled) "abierto" else "cerrado")
-                    UiSubstateIsEnabled<Confirm> { Text("texto=${it.text}") }
-                    Text("abrir", Modifier.clickable { enableUiSubstate(Confirm("hola")) })
-                    Text("cerrar", Modifier.clickable { disableUiSubstate<Confirm>() })
+                    Text(text = if (enabled) "abierto" else "cerrado")
+                    UiSubstateIsEnabled<Confirm> { Text(text = "texto=${it.text}") }
+                    Text(
+                        text = "abrir",
+                        modifier = Modifier.clickable { enableUiSubstate(value = Confirm(text = "hola")) },
+                    )
+                    Text(
+                        text = "cerrar",
+                        modifier = Modifier.clickable { disableUiSubstate<Confirm>() },
+                    )
                 }
             }
         }
 
-        onNodeWithText("abrir").performClick()
-        onNodeWithText("abierto").assertExists()
-        onNodeWithText("texto=hola").assertExists()
-        assertEquals(Confirm("hola"), viewModel.getUiSubstate(Confirm::class))
+        onNodeWithText(text = "abrir").performClick()
+        onNodeWithText(text = "abierto").assertExists()
+        onNodeWithText(text = "texto=hola").assertExists()
+        assertEquals(
+            expected = Confirm(text = "hola"),
+            actual = viewModel.getUiSubstate(kClass = Confirm::class),
+        )
 
-        onNodeWithText("cerrar").performClick()
-        onNodeWithText("cerrado").assertExists()
-        onNodeWithText("texto=hola").assertDoesNotExist()
+        onNodeWithText(text = "cerrar").performClick()
+        onNodeWithText(text = "cerrado").assertExists()
+        onNodeWithText(text = "texto=hola").assertDoesNotExist()
 
-        viewModel.enableUiSubstate(Confirm("desde el ViewModel"))
-        onNodeWithText("texto=desde el ViewModel").assertExists()
+        viewModel.enableUiSubstate(value = Confirm(text = "desde el ViewModel"))
+        onNodeWithText(text = "texto=desde el ViewModel").assertExists()
     }
 
     @Test
     fun givenEntryWithoutKoin_whenComposing_thenUsesSameInstance() = runComposeUiTest {
         val model = CounterViewModel()
         setContent {
-            TestEntry("Contador", model) {
-                Stateful<CounterViewModel> { assertSame(model, handler) }
+            TestEntry(
+                route = "Contador",
+                model = model,
+            ) {
+                Stateful<CounterViewModel> {
+                    assertSame(
+                        expected = model,
+                        actual = handler,
+                    )
+                }
             }
         }
         waitForIdle()
@@ -170,14 +196,28 @@ class StatefulTest {
     fun givenEntry_whenNestingAnotherStateful_thenPanelUsesKoin() = runComposeUiTest {
         val screen = CounterViewModel()
         val panel = OtherViewModel()
-        startKoin { modules(module { viewModel { panel } }) }
+        startKoin { modules(modules = module { viewModel { panel } }) }
         setContent {
-            TestEntry("Contador", screen) {
+            TestEntry(
+                route = "Contador",
+                model = screen,
+            ) {
                 Stateful<CounterViewModel> {
-                    assertSame(screen, handler)
+                    assertSame(
+                        expected = screen,
+                        actual = handler,
+                    )
                     Stateful<OtherViewModel> {
-                        assertSame(panel, handler)
-                        Stateful<CounterViewModel> { assertSame(screen, handler) }
+                        assertSame(
+                            expected = panel,
+                            actual = handler,
+                        )
+                        Stateful<CounterViewModel> {
+                            assertSame(
+                                expected = screen,
+                                actual = handler,
+                            )
+                        }
                     }
                 }
             }
@@ -189,46 +229,68 @@ class StatefulTest {
     fun givenSiblingStatefuls_whenRecomposingAndRemovingPanel_thenEachUsesItsOwnModel() = runComposeUiTest {
         val screen = CounterViewModel()
         val panel = OtherViewModel()
-        startKoin { modules(module { viewModel { panel } }) }
-        var revision by mutableStateOf(0)
-        var showPanel by mutableStateOf(true)
+        startKoin { modules(modules = module { viewModel { panel } }) }
+        var revision by mutableStateOf(value = 0)
+        var showPanel by mutableStateOf(value = true)
         setContent {
-            TestEntry("Contador", screen) {
+            TestEntry(
+                route = "Contador",
+                model = screen,
+            ) {
                 Stateful<CounterViewModel> {
-                    assertSame(screen, handler)
-                    Text("Pantalla $revision")
+                    assertSame(
+                        expected = screen,
+                        actual = handler,
+                    )
+                    Text(text = "Pantalla $revision")
                 }
                 if (showPanel) {
                     Stateful<OtherViewModel> {
-                        assertSame(panel, handler)
-                        Text("Panel $revision")
+                        assertSame(
+                            expected = panel,
+                            actual = handler,
+                        )
+                        Text(text = "Panel $revision")
                     }
                 }
             }
         }
-        onNodeWithText("Pantalla 0").assertExists()
-        onNodeWithText("Panel 0").assertExists()
+        onNodeWithText(text = "Pantalla 0").assertExists()
+        onNodeWithText(text = "Panel 0").assertExists()
         runOnIdle { revision++ }
-        onNodeWithText("Pantalla 1").assertExists()
-        onNodeWithText("Panel 1").assertExists()
+        onNodeWithText(text = "Pantalla 1").assertExists()
+        onNodeWithText(text = "Panel 1").assertExists()
         runOnIdle {
             showPanel = false
             revision++
         }
-        onNodeWithText("Pantalla 2").assertExists()
-        onNodeWithText("Panel 1").assertDoesNotExist()
-        onNodeWithText("Panel 2").assertDoesNotExist()
+        onNodeWithText(text = "Pantalla 2").assertExists()
+        onNodeWithText(text = "Panel 1").assertDoesNotExist()
+        onNodeWithText(text = "Panel 2").assertDoesNotExist()
     }
 
     @Test
     fun givenDerivedEntryModel_whenPanelAsksForBaseClass_thenPanelUsesKoin() = runComposeUiTest {
         val screen = DerivedViewModel()
         val panel = BaseViewModel()
-        startKoin { modules(module { viewModel { panel } }) }
+        startKoin { modules(modules = module { viewModel { panel } }) }
         setContent {
-            TestEntry("Derivada", screen) {
-                Stateful<DerivedViewModel> { assertSame(screen, handler) }
-                Stateful<BaseViewModel> { assertSame(panel, handler) }
+            TestEntry(
+                route = "Derivada",
+                model = screen,
+            ) {
+                Stateful<DerivedViewModel> {
+                    assertSame(
+                        expected = screen,
+                        actual = handler,
+                    )
+                }
+                Stateful<BaseViewModel> {
+                    assertSame(
+                        expected = panel,
+                        actual = handler,
+                    )
+                }
             }
         }
         waitForIdle()
@@ -238,13 +300,16 @@ class StatefulTest {
     fun givenPreviewInsideEntry_whenComposing_thenIgnoresEntryAndKoin() = runComposeUiTest {
         val model = OtherViewModel()
         setContent {
-            TestEntry("Otra", model) {
-                ScreenPreview(CounterUiState(count = 7)) {
-                    Stateful<CounterViewModel> { Text("count=${uiState().value.count}") }
+            TestEntry(
+                route = "Otra",
+                model = model,
+            ) {
+                ScreenPreview(uiState = CounterUiState(count = 7)) {
+                    Stateful<CounterViewModel> { Text(text = "count=${uiState().value.count}") }
                 }
             }
         }
-        onNodeWithText("count=7").assertExists()
+        onNodeWithText(text = "count=7").assertExists()
     }
 
     private class OtherViewModel : ViewModel()
@@ -255,7 +320,7 @@ class StatefulTest {
 }
 
 internal fun startCounterKoin(model: CounterViewModel) {
-    startKoin { modules(module { viewModel { model } }) }
+    startKoin { modules(modules = module { viewModel { model } }) }
 }
 
 @Composable
@@ -264,9 +329,13 @@ internal fun TestEntry(
     model: ViewModel,
     content: @Composable () -> Unit,
 ) {
-    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val owner = checkNotNull(value = LocalViewModelStoreOwner.current)
     CompositionLocalProvider(
-        LocalEntryViewModel provides EntryViewModel(route, model, owner),
+        value = LocalEntryViewModel provides EntryViewModel(
+            route = route,
+            model = model,
+            owner = owner,
+        ),
         content = content,
     )
 }

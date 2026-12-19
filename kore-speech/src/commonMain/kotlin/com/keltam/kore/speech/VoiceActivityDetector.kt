@@ -24,7 +24,10 @@ public class VoiceActivityDetector(
 
     /** Si el bloque de nivel [level] (0 a 1) trae voz; de paso actualiza el ruido de fondo. */
     public fun isVoice(level: Float): Boolean {
-        val value = level.coerceIn(0f, 1f)
+        val value = level.coerceIn(
+            minimumValue = 0f,
+            maximumValue = 1f,
+        )
         val floor = noiseFloor
         measured++
         if (floor == null) {
@@ -32,7 +35,10 @@ public class VoiceActivityDetector(
             run = 0
             return false
         }
-        val loud = value >= max(minLevel, floor * ratio)
+        val loud = value >= max(
+            a = minLevel,
+            b = floor * ratio,
+        )
         val rate = when {
             value < floor -> fallRate
             loud -> riseRate * VOICE_RISE_FACTOR

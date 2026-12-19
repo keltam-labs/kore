@@ -65,7 +65,7 @@ public fun runKoreTest(testBody: suspend TestScope.() -> Unit): TestResult = run
     // El proveedor se cambia y se restaura dentro del bloque de runTest, no alrededor: en js y wasmJs runTest devuelve
     // una promesa, y un finally de fuera restauraría el proveedor antes de que el test corra.
     val previous = KoreDispatchers.provider
-    KoreDispatchers.provider = TestDispatchers(UnconfinedTestDispatcher(testScheduler))
+    KoreDispatchers.provider = TestDispatchers(dispatcher = UnconfinedTestDispatcher(scheduler = testScheduler))
     try {
         testBody()
     } finally {
@@ -91,8 +91,8 @@ public suspend fun awaitIdle(
     if (owner.pendingWork.isIdle) {
         return
     }
-    val idle = withContext(Dispatchers.Default) {
-        withTimeoutOrNull(timeout) { owner.pendingWork.awaitIdle() }
+    val idle = withContext(context = Dispatchers.Default) {
+        withTimeoutOrNull(timeout = timeout) { owner.pendingWork.awaitIdle() }
     }
     if (idle == null) {
         throw AssertionError(
@@ -119,9 +119,9 @@ public suspend fun awaitCondition(
     if (condition()) {
         return
     }
-    val met = withContext(Dispatchers.Default) {
-        withTimeoutOrNull(timeout) {
-            while (!condition()) delay(POLL_INTERVAL)
+    val met = withContext(context = Dispatchers.Default) {
+        withTimeoutOrNull(timeout = timeout) {
+            while (!condition()) delay(duration = POLL_INTERVAL)
         }
     }
     if (met == null) {
@@ -148,7 +148,7 @@ public suspend fun awaitCondition(
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun <E : UiEffect> TestScope.collectUiEffects(handler: UiEffectHandler<E>): List<E> {
     val effects = mutableListOf<E>()
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+    backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
         handler.collectUiEffects { effect -> effects += effect }
     }
     return effects
@@ -158,10 +158,10 @@ public fun <E : UiEffect> TestScope.collectUiEffects(handler: UiEffectHandler<E>
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun TestScope.collectNavigation(viewModel: KoreViewModel<*, *, *>): NavigationAssertions {
     val pending = ArrayDeque<NavCommand>()
-    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-        viewModel.navigationCommands.collect { pending.addLast(it) }
+    backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
+        viewModel.navigationCommands.collect { pending.addLast(element = it) }
     }
-    return NavigationAssertions(pending)
+    return NavigationAssertions(pending = pending)
 }
 
 /** Comprueba las órdenes en orden de emisión. Cada acierto consume la primera orden pendiente. */
@@ -170,27 +170,29 @@ public class NavigationAssertions internal constructor(
 ) {
     /** Comprueba que la siguiente orden abre [route]. */
     public fun assertNavigated(route: Any): Unit =
-        assertNext("Navigate($route)") { it is NavCommand.Navigate && it.route == route }
+        assertNext(expected = "Navigate($route)") { it is NavCommand.Navigate && it.route == route }
 
     /** Comprueba que la siguiente orden vuelve con [result]. */
     public fun assertBack(result: Any? = null): Unit =
-        assertNext("Back($result)") { it is NavCommand.Back && it.result == result }
+        assertNext(expected = "Back($result)") { it is NavCommand.Back && it.result == result }
 
     /** Comprueba que la siguiente orden vuelve a [route] con el valor de [inclusive] indicado. */
     public fun assertBackTo(
         route: KClass<*>,
         inclusive: Boolean = false,
-    ): Unit = assertNext("BackTo(${route.simpleName}, inclusive=$inclusive)") {
+    ): Unit = assertNext(expected = "BackTo(${route.simpleName}, inclusive=$inclusive)") {
         it is NavCommand.BackTo && it.route == route && it.inclusive == inclusive
     }
 
     /** Comprueba que la siguiente orden vuelve a [R] con el valor de [inclusive] indicado. */
-    public inline fun <reified R : Any> assertBackTo(inclusive: Boolean = false): Unit =
-        assertBackTo(R::class, inclusive)
+    public inline fun <reified R : Any> assertBackTo(inclusive: Boolean = false): Unit = assertBackTo(
+        route = R::class,
+        inclusive = inclusive,
+    )
 
     /** Comprueba que la siguiente orden sustituye la pila por [route]. */
     public fun assertReplacedAll(route: Any): Unit =
-        assertNext("ReplaceAll($route)") { it is NavCommand.ReplaceAll && it.route == route }
+        assertNext(expected = "ReplaceAll($route)") { it is NavCommand.ReplaceAll && it.route == route }
 
     /** Comprueba que no quedan órdenes pendientes de verificar. */
     public fun assertNoNavigation(): Unit {
@@ -202,7 +204,9 @@ public class NavigationAssertions internal constructor(
         expected: String,
         matches: (NavCommand) -> Boolean,
     ) {
-        val actual = pending.firstOrNull() ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
+        val actual =
+            pending.firstOrNull()
+                ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
         if (!matches(actual)) {
             throw AssertionError("Se esperaba $expected, pero llegó $actual")
         }

@@ -55,19 +55,19 @@ internal fun App(
                     tonalElevation = 6.dp,
                 ) {
                     Column(
-                        Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(all = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
                     ) {
                         Text(
-                            "No se pudo",
+                            text = "No se pudo",
                             style = MaterialTheme.typography.headlineSmall,
                         )
-                        Text(notice.message)
+                        Text(text = notice.message)
                         TextButton(
                             onClick = ::dismiss,
-                            modifier = Modifier.align(Alignment.End),
+                            modifier = Modifier.align(alignment = Alignment.End),
                         ) {
-                            Text("Entendido")
+                            Text(text = "Entendido")
                         }
                     }
                 }
@@ -75,7 +75,7 @@ internal fun App(
         },
     ) {
         Surface {
-            Box(Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 KoreNavHost(
                     start = NotesRoute,
                     navController = navController,
@@ -86,7 +86,7 @@ internal fun App(
     }
 }
 
-@KoreShell(NotesShell::class)
+@KoreShell(key = NotesShell::class)
 @Composable
 internal fun NotesSidebar(
     content: @Composable () -> Unit,
@@ -95,21 +95,21 @@ internal fun NotesSidebar(
     viewModel.NavigateWithKore()
     Row {
         Surface(
-            Modifier
-                .width(128.dp)
+            modifier = Modifier
+                .width(width = 128.dp)
                 .fillMaxHeight(),
             tonalElevation = 3.dp,
         ) {
-            Column(Modifier.padding(12.dp)) {
-                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenNotes) }) {
-                    Text("Inicio")
+            Column(modifier = Modifier.padding(all = 12.dp)) {
+                TextButton(onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenNotes) }) {
+                    Text(text = "Inicio")
                 }
-                TextButton(onClick = { viewModel.execUiIntent(NotesMenuIntent.OpenAbout) }) {
-                    Text("Acerca de")
+                TextButton(onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenAbout) }) {
+                    Text(text = "Acerca de")
                 }
             }
         }
-        Box(Modifier.weight(1f)) {
+        Box(modifier = Modifier.weight(weight = 1f)) {
             content()
         }
     }
@@ -135,7 +135,7 @@ internal class NotesMenuViewModel(
         navigatesTo = [NotesRoute::class],
     )
     fun openNotes(nav: Navigator) {
-        nav.navigate(NotesRoute) { restoreStack() }
+        nav.navigate(route = NotesRoute) { restoreStack() }
     }
 
     @Action(
@@ -143,6 +143,6 @@ internal class NotesMenuViewModel(
         navigatesTo = [AboutRoute::class],
     )
     fun openAbout(nav: Navigator) {
-        nav.navigate(AboutRoute) { restoreStack() }
+        nav.navigate(route = AboutRoute) { restoreStack() }
     }
 }

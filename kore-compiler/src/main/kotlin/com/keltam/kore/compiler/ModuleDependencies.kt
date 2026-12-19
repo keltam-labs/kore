@@ -37,49 +37,85 @@ internal fun ProcessorRound.resolveModuleDependencies(
     val entry = entryPoint?.spec
     val explicitApp = config.explicitApp
     val localRemoteClients = local.remoteSources.map { source ->
-        RemoteClientRequirement(source.spec.client, source.spec.contract.canonicalName, id)
+        RemoteClientRequirement(
+            client = source.spec.client,
+            contract = source.spec.contract.canonicalName,
+            module = id,
+        )
     }
     val manifest = (entry as? EntryPointSpec.Feature)?.let { feature ->
-        KoreManifestSpec(feature.entry, config.providedHttp.map { it.name }, localRemoteClients)
+        KoreManifestSpec(
+            module = feature.entry,
+            httpClients = config.providedHttp.map { it.name },
+            remoteClients = localRemoteClients,
+        )
     }
 
     val localDestinations = config.screens.map {
-        DestinationHint(id, it.route.qualifiedName!!.asString(), it.payload.serialName)
+        DestinationHint(
+            module = id,
+            route = it.route.qualifiedName!!.asString(),
+            serialName = it.payload.serialName,
+        )
     }
 
-    val type = ModuleHint.typeOf(id)
-    val visibleHints = ModuleHintResolver.discover(resolver)
-    reportHintConflicts(visibleHints, id, type, node)
+    val type = ModuleHint.typeOf(id = id)
+    val visibleHints = ModuleHintResolver.discover(resolver = resolver)
+    reportHintConflicts(
+        hints = visibleHints,
+        id = id,
+        type = type,
+        node = node,
+    )
     if (logger.hasErrors) {
         return null
     }
 
-    val included = if (explicitApp == null) discover(visibleHints, node) else emptyList()
+    val included = if (explicitApp == null) {
+        discover(
+            hints = visibleHints,
+            node = node,
+        )
+    } else {
+        emptyList()
+    }
     val explicitHints = mutableListOf<ModuleHint>()
     val manifestHttpClients = mutableListOf<ProvidedInstance>()
     val manifestRemoteClients = mutableListOf<RemoteClientRequirement>()
     if (explicitApp != null) {
-        val resolvedApp = requireNotNull(entryPoint)
+        val resolvedApp = requireNotNull(value = entryPoint)
         val hintsByEntry = visibleHints.groupBy { it.featureEntry }
         val manifests = explicitApp.subModules.mapNotNull { module ->
             val matching = hintsByEntry[module.canonicalName].orEmpty()
             when (matching.size) {
-                0 -> featureManifest(resolver, module, resolvedApp)
+                0 -> featureManifest(
+                    resolver = resolver,
+                    module = module,
+                    entryPoint = resolvedApp,
+                )
                 1 -> {
                     explicitHints += matching.single()
                     null
                 }
                 else -> {
                     val ids = matching.joinToString { it.id }
-                    logger.error("@Kore lista ${module.canonicalName}, pero varias pistas lo declaran: $ids", node)
+                    logger.error(
+                        message = "@Kore lista ${module.canonicalName}, pero varias pistas lo declaran: $ids",
+                        symbol = node,
+                    )
                     null
                 }
             }
         }
         if (!logger.hasErrors) {
-            manifests.flatMapTo(manifestRemoteClients) { it.remoteClients }
-            manifests.flatMapTo(manifestHttpClients) { manifest ->
-                manifest.httpClients.map { ProvidedInstance(it, manifest.module.canonicalName) }
+            manifests.flatMapTo(destination = manifestRemoteClients) { it.remoteClients }
+            manifests.flatMapTo(destination = manifestHttpClients) { manifest ->
+                manifest.httpClients.map {
+                    ProvidedInstance(
+                        name = it,
+                        origin = manifest.module.canonicalName,
+                    )
+                }
             }
         }
     }
@@ -105,15 +141,24 @@ private fun ProcessorRound.reportHintConflicts(
     // Las pistas excluidas siguen en el classpath y también pueden chocar con otras clases generadas.
     hints.groupBy { it.id }.filterValues { it.size > 1 }.forEach { (duplicateId, matches) ->
         val types = matches.joinToString { it.type.canonicalName }
-        logger.error("Varias pistas tienen el mismo id '$duplicateId': $types", node)
+        logger.error(
+            message = "Varias pistas tienen el mismo id '$duplicateId': $types",
+            symbol = node,
+        )
     }
     hints.groupBy { it.type }.filterValues { it.size > 1 }.forEach { (duplicateType, matches) ->
         val ids = matches.joinToString { it.id }
-        logger.error("Varias pistas tienen el mismo nombre de clase ${duplicateType.canonicalName}: $ids", node)
+        logger.error(
+            message = "Varias pistas tienen el mismo nombre de clase ${duplicateType.canonicalName}: $ids",
+            symbol = node,
+        )
     }
     hints.filter { it.id == id || it.type == type || id in it.includes }.forEach {
         val hint = "'${it.id}' (${it.type.canonicalName})"
-        logger.error("kore.moduleId '$id' entra en conflicto con la pista de $hint", node)
+        logger.error(
+            message = "kore.moduleId '$id' entra en conflicto con la pista de $hint",
+            symbol = node,
+        )
     }
 }
 
@@ -127,17 +172,20 @@ private fun ProcessorRound.discover(
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .toSet()
-    val known = hints.flatMap { listOf(it.id) + it.includes }.toSet()
+    val known = hints.flatMap { listOf(element = it.id) + it.includes }.toSet()
     val included = hints.filterNot { it.id in excluded }
     excluded.sorted().forEach { id ->
         val includers = included.filter { id in it.includes }
         if (id !in known) {
-            logger.error("kore.exclude lista $id, pero no se encontró su pista", node)
+            logger.error(
+                message = "kore.exclude lista $id, pero no se encontró su pista",
+                symbol = node,
+            )
         } else if (includers.isNotEmpty()) {
             logger.error(
-                "kore.exclude no puede quitar $id mientras se incluya ${includers.joinToString { it.id }}: " +
+                message = "kore.exclude no puede quitar $id mientras se incluya ${includers.joinToString { it.id }}: " +
                     "cada una de esas pistas incluye $id",
-                node,
+                symbol = node,
             )
         }
     }
@@ -149,22 +197,27 @@ private fun ProcessorRound.featureManifest(
     resolver: Resolver,
     module: ClassName,
     entryPoint: ResolvedEntryPoint,
-): KoreManifestSpec? = when (val lookup = ManifestResolver.resolve(resolver, module)) {
+): KoreManifestSpec? = when (
+    val lookup = ManifestResolver.resolve(
+        resolver = resolver,
+        module = module,
+    )
+) {
     is ManifestLookup.Found -> lookup.manifest
     ManifestLookup.Missing -> {
         logger.error(
-            "@Kore lista ${module.canonicalName}, pero no se encuentra su manifiesto " +
-                "(${KoreManifestSpec.manifestClassOf(module).canonicalName}): su módulo Gradle tiene que " +
+            message = "@Kore lista ${module.canonicalName}, pero no se encuentra su manifiesto " +
+                "(${KoreManifestSpec.manifestClassOf(module = module).canonicalName}): su módulo Gradle tiene que " +
                 "ser una dependencia de la app y correr el procesador de Kore",
-            entryPoint.declaration,
+            symbol = entryPoint.declaration,
         )
         null
     }
     ManifestLookup.HttpClientUnreadable -> {
         logger.error(
-            "${module.canonicalName} usa kore-networking: la app también tiene que depender de " +
+            message = "${module.canonicalName} usa kore-networking: la app también tiene que depender de " +
                 "kore-networking para validar sus clientes HTTP",
-            entryPoint.declaration,
+            symbol = entryPoint.declaration,
         )
         null
     }

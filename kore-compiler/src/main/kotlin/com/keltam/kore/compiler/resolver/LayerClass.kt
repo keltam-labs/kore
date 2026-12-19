@@ -12,8 +12,14 @@ internal fun KSClassDeclaration.constructorParams(
     annotation: String,
     logger: TrackingLogger,
 ): List<InjectedParamSpec>? {
-    val valid = validateClassShape(annotation, logger)
-    return primaryConstructorParams(annotation, logger)?.takeIf { valid }
+    val valid = validateClassShape(
+        annotation = annotation,
+        logger = logger,
+    )
+    return primaryConstructorParams(
+        annotation = annotation,
+        logger = logger,
+    )?.takeIf { valid }
 }
 
 /** Valida la forma de una clase que Koin crea llamando a su constructor primario. */
@@ -24,15 +30,24 @@ internal fun KSClassDeclaration.validateClassShape(
     val label = "$annotation ${displayName()}"
     var valid = true
     if (!isConcreteClass()) {
-        logger.error("$label debe ser una clase concreta", this)
+        logger.error(
+            message = "$label debe ser una clase concreta",
+            symbol = this,
+        )
         valid = false
     }
     if (isGenericOrInner()) {
-        logger.error("$label no puede ser genérica ni inner: Koin la crea con su constructor", this)
+        logger.error(
+            message = "$label no puede ser genérica ni inner: Koin la crea con su constructor",
+            symbol = this,
+        )
         valid = false
     }
     if (!isAccessibleInModule()) {
-        logger.error("$label debe ser pública o internal: la crea el módulo de Koin generado", this)
+        logger.error(
+            message = "$label debe ser pública o internal: la crea el módulo de Koin generado",
+            symbol = this,
+        )
         valid = false
     }
 
@@ -48,18 +63,21 @@ internal fun KSClassDeclaration.primaryConstructorParams(
     val constructor = primaryConstructor
     if (constructor == null) {
         if (isConcreteClass()) {
-            logger.error("$label necesita un constructor primario: con él lo crea Koin", this)
+            logger.error(
+                message = "$label necesita un constructor primario: con él lo crea Koin",
+                symbol = this,
+            )
         }
         return null
     }
     if (!constructor.isVisibleInModule()) {
         logger.error(
-            "El constructor de $label debe ser público o internal: lo llama el módulo de Koin generado",
-            constructor,
+            message = "El constructor de $label debe ser público o internal: lo llama el módulo de Koin generado",
+            symbol = constructor,
         )
         return null
     }
-    return constructor.parameters.injectedParams(logger)
+    return constructor.parameters.injectedParams(logger = logger)
 }
 
 /** Una clase de capa se crea cada vez que alguien la pide. */
@@ -72,12 +90,12 @@ internal fun KSClassDeclaration.factoryDefinition(
         spec = DefinitionSpec(
             kind = DefinitionSpec.Kind.FACTORY,
             type = registeredType?.toTypeName() ?: implementation,
-            creation = DefinitionSpec.Creation.Constructor(implementation),
+            creation = DefinitionSpec.Creation.Constructor(type = implementation),
             params = params,
         ),
         declaration = this,
         registeredTypes = setOf(
-            registeredType?.declaration?.expandedDeclaration()?.displayName() ?: implementation.canonicalName,
+            element = registeredType?.declaration?.expandedDeclaration()?.displayName() ?: implementation.canonicalName,
         ),
     )
 }

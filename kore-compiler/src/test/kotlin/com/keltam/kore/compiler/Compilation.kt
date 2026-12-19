@@ -33,7 +33,7 @@ internal fun compile(
         messageOutputStream = OutputStream.nullOutputStream()
         configureKsp {
             symbolProcessorProviders += KoreProcessorProvider()
-            processorOptions.putAll(options)
+            processorOptions.putAll(from = options)
         }
         configure()
     }.compile()
@@ -50,25 +50,32 @@ internal fun assertError(
         classpath = classpath,
     )
 
-    assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-    assertContains(result.messages, "[Kore] $expected")
+    assertEquals(
+        expected = ExitCode.COMPILATION_ERROR,
+        actual = result.exitCode,
+        message = result.messages,
+    )
+    assertContains(
+        charSequence = result.messages,
+        other = "[Kore] $expected",
+    )
 }
 
 /** Los archivos que genera Kore, por ruta relativa a la raíz de fuentes de Kotlin. */
 @OptIn(ExperimentalCompilerApi::class)
 internal fun JvmCompilationResult.generatedFiles(): Map<String, String> {
     // kctfork ubica ksp/sources junto al directorio de clases de la compilación.
-    val root = outputDirectory.parentFile.resolve("ksp/sources/kotlin")
+    val root = outputDirectory.parentFile.resolve(relative = "ksp/sources/kotlin")
     return sourcesGeneratedBySymbolProcessor.associate { file ->
-        file.relativeTo(root).invariantSeparatorsPath to file.readText()
+        file.relativeTo(base = root).invariantSeparatorsPath to file.readText()
     }
 }
 
 /** Atajo para compilaciones sin homónimos. Si los hay, muestra las rutas para elegir explícitamente. */
 @OptIn(ExperimentalCompilerApi::class)
 internal fun JvmCompilationResult.generatedFilesByName(): Map<String, String> =
-    generatedFiles().entries.groupBy { it.key.substringAfterLast('/') }.mapValues { (name, files) ->
-        check(files.size == 1) { "Nombre ambiguo $name en ${files.map { it.key }}" }
+    generatedFiles().entries.groupBy { it.key.substringAfterLast(delimiter = '/') }.mapValues { (name, files) ->
+        check(value = files.size == 1) { "Nombre ambiguo $name en ${files.map { it.key }}" }
         files.single().value
     }
 

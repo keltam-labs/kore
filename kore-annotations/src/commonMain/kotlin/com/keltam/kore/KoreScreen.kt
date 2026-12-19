@@ -18,7 +18,7 @@ import kotlin.reflect.KClass
  * primer segmento en el que dos patrones coincidentes difieren entre literal y marcador.
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreScreen(
     val route: KClass<*>,
     val graph: KClass<out KoreGraph> = Main::class,

@@ -35,7 +35,7 @@ class KoreMcpTest {
     @Test
     fun givenSuspendedReply_whenSendTimesOut_thenSessionFailsAndPermitIsReleased() = runTest {
         val calls = Semaphore(
-            1,
+            permits = 1,
             acquiredPermits = 1,
         )
         val request = BridgeMessage(
@@ -45,17 +45,29 @@ class KoreMcpTest {
         assertFailsWith<BridgeReplyTimeout> {
             coroutineScope {
                 launch {
-                    replyToBridgeCall(request, calls, { _, _ -> JsonPrimitive(true) }) { awaitCancellation() }
+                    replyToBridgeCall(
+                        request = request,
+                        calls = calls,
+                        call = {
+                            _,
+                            _,
+                            ->
+                            JsonPrimitive(value = true)
+                        },
+                    ) { awaitCancellation() }
                 }
             }
         }
-        assertEquals(1, calls.availablePermits)
+        assertEquals(
+            expected = 1,
+            actual = calls.availablePermits,
+        )
     }
 
     @Test
     fun givenPendingReply_whenSessionIsCancelled_thenReleasesPermitWithoutTransportFailure() = runTest {
         val calls = Semaphore(
-            1,
+            permits = 1,
             acquiredPermits = 1,
         )
         val request = BridgeMessage(
@@ -64,15 +76,22 @@ class KoreMcpTest {
         )
         val sending = CompletableDeferred<Unit>()
         val job = launch {
-            replyToBridgeCall(request, calls, { _, _ -> JsonPrimitive(true) }) {
-                sending.complete(Unit)
+            replyToBridgeCall(
+                request = request,
+                calls = calls,
+                call = { _, _ -> JsonPrimitive(value = true) },
+            ) {
+                sending.complete(value = Unit)
                 awaitCancellation()
             }
         }
         sending.await()
         job.cancelAndJoin()
-        assertTrue(job.isCancelled)
-        assertEquals(1, calls.availablePermits)
+        assertTrue(actual = job.isCancelled)
+        assertEquals(
+            expected = 1,
+            actual = calls.availablePermits,
+        )
     }
 
     @Test
@@ -82,18 +101,27 @@ class KoreMcpTest {
             name = "kore_navigate",
         )
         for (code in listOf("unknown_route", "validation")) {
-            val reply = handleBridgeCall(request) { _, _ ->
-                bridgeJson.parseToJsonElement("""{"error":{"code":"$code","message":"detalle"}}""")
+            val reply = handleBridgeCall(request = request) { _, _ ->
+                bridgeJson.parseToJsonElement(string = """{"error":{"code":"$code","message":"detalle"}}""")
             }
-            assertEquals(BridgeError(code, "detalle"), reply.error)
-            assertNull(reply.result)
+            assertEquals(
+                expected = BridgeError(
+                    code = code,
+                    message = "detalle",
+                ),
+                actual = reply.error,
+            )
+            assertNull(actual = reply.result)
         }
         val partial = bridgeJson.parseToJsonElement(
-            """{"state":null,"error":{"code":"execution","message":"detalle"}}""",
+            string = """{"state":null,"error":{"code":"execution","message":"detalle"}}""",
         )
-        val reply = handleBridgeCall(request.copy(name = "kore_dispatch")) { _, _ -> partial }
-        assertNull(reply.error)
-        assertEquals(partial, reply.result)
+        val reply = handleBridgeCall(request = request.copy(name = "kore_dispatch")) { _, _ -> partial }
+        assertNull(actual = reply.error)
+        assertEquals(
+            expected = partial,
+            actual = reply.result,
+        )
     }
 
     @Test
@@ -104,7 +132,10 @@ class KoreMcpTest {
                 "android", "desktop" -> 16L * 1024 * 1024
                 else -> Int.MAX_VALUE.toLong()
             }
-            assertEquals(expected, client.plugin(WebSockets).maxFrameSize)
+            assertEquals(
+                expected = expected,
+                actual = client.plugin(plugin = WebSockets).maxFrameSize,
+            )
         } finally {
             client.close()
         }
@@ -114,23 +145,35 @@ class KoreMcpTest {
     fun opensLoopbackBeforeTryingTheEmulatorFallback() = runTest {
         val hosts = listOf("127.0.0.1", "10.0.2.2")
         val attempts = mutableListOf<String>()
-        val loopback = openBridge(hosts) { host ->
+        val loopback = openBridge(hosts = hosts) { host ->
             attempts += host
             host
         }
-        assertEquals("127.0.0.1", loopback)
-        assertEquals(listOf("127.0.0.1"), attempts)
+        assertEquals(
+            expected = "127.0.0.1",
+            actual = loopback,
+        )
+        assertEquals(
+            expected = listOf(element = "127.0.0.1"),
+            actual = attempts,
+        )
 
         attempts.clear()
-        val fallback = openBridge(hosts) { host ->
+        val fallback = openBridge(hosts = hosts) { host ->
             attempts += host
             if (host == "127.0.0.1") {
-                error("loopback no disponible")
+                error(message = "loopback no disponible")
             }
             host
         }
-        assertEquals("10.0.2.2", fallback)
-        assertEquals(hosts, attempts)
+        assertEquals(
+            expected = "10.0.2.2",
+            actual = fallback,
+        )
+        assertEquals(
+            expected = hosts,
+            actual = attempts,
+        )
     }
 
     @Test
@@ -138,29 +181,36 @@ class KoreMcpTest {
         val hello = BridgeMessage(
             type = "hello",
             protocol = BRIDGE_PROTOCOL,
-            nonce = "ab".repeat(32),
+            nonce = "ab".repeat(n = 32),
             project = "0123456789abcdef0123456789abcdef",
             name = "demo",
             platform = "desktop",
             version = "1",
         )
-        val encoded = bridgeJson.encodeToString(hello)
-        assertTrue("\"protocol\":3" in encoded)
-        assertFalse("\"token\"" in encoded)
-        assertEquals(hello, bridgeJson.decodeFromString<BridgeMessage>(encoded))
+        val encoded = bridgeJson.encodeToString(value = hello)
+        assertTrue(actual = "\"protocol\":3" in encoded)
+        assertFalse(actual = "\"token\"" in encoded)
+        assertEquals(
+            expected = hello,
+            actual = bridgeJson.decodeFromString<BridgeMessage>(string = encoded),
+        )
 
         val event = bridgeJson.decodeFromString<BridgeMessage>(
-            """{"type":"navigation","event":{"host":"main","from":null,"to":{"type":"Note","arguments":{}}}}""",
+            string = """{"type":"navigation","event":{"host":"main",""" +
+                """"from":null,"to":{"type":"Note","arguments":{}}}}""",
         )
-        assertTrue(event.event is JsonObject)
-        assertEquals(event, bridgeJson.decodeFromString<BridgeMessage>(bridgeJson.encodeToString(event)))
+        assertTrue(actual = event.event is JsonObject)
+        assertEquals(
+            expected = event,
+            actual = bridgeJson.decodeFromString<BridgeMessage>(string = bridgeJson.encodeToString(value = event)),
+        )
     }
 
     @Test
     fun mutualHandshakeRejectsInvalidAndReplayedCliProofs() = runTest {
         val project = "0123456789abcdef0123456789abcdef"
         val key = "70865f3cef00e07c7a82c5f27b578b1ec8d4c9089391ab077c2bb2e1d270c229".hexToByteArray()
-        val nonceCli = "01".repeat(32)
+        val nonceCli = "01".repeat(n = 32)
         val challenge = BridgeMessage(
             type = "challenge",
             protocol = BRIDGE_PROTOCOL,
@@ -172,8 +222,11 @@ class KoreMcpTest {
             project = project,
         )
         assertEquals(
-            "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541",
-            bridgeProof(key, "app|$nonceCli|${"02".repeat(32)}"),
+            expected = "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541",
+            actual = bridgeProof(
+                projectKey = key,
+                transcript = "app|$nonceCli|${"02".repeat(n = 32)}",
+            ),
         )
 
         var previousReply: BridgeMessage? = null
@@ -182,19 +235,31 @@ class KoreMcpTest {
         suspend fun handshake(response: suspend (String) -> BridgeMessage) {
             var sent: BridgeMessage? = null
             authenticateBridge(
-                key,
-                hello,
+                projectKey = key,
+                hello = hello,
                 receive = {
                     val outgoing = sent
-                    if (outgoing == null) challenge else response(checkNotNull(outgoing.nonce))
+                    if (outgoing == null) challenge else response(checkNotNull(value = outgoing.nonce))
                 },
                 send = { outgoing ->
-                    val nonce = checkNotNull(outgoing.nonce)
-                    assertNotEquals(lastNonce, nonce)
+                    val nonce = checkNotNull(value = outgoing.nonce)
+                    assertNotEquals(
+                        illegal = lastNonce,
+                        actual = nonce,
+                    )
                     lastNonce = nonce
-                    assertEquals(bridgeProof(key, "app|$nonceCli|$nonce"), outgoing.proof)
-                    assertEquals(project, outgoing.project)
-                    assertFalse(key.toHexString() in bridgeJson.encodeToString(outgoing))
+                    assertEquals(
+                        expected = bridgeProof(
+                            projectKey = key,
+                            transcript = "app|$nonceCli|$nonce",
+                        ),
+                        actual = outgoing.proof,
+                    )
+                    assertEquals(
+                        expected = project,
+                        actual = outgoing.project,
+                    )
+                    assertFalse(actual = key.toHexString() in bridgeJson.encodeToString(value = outgoing))
                     sent = outgoing
                 },
             )
@@ -205,7 +270,10 @@ class KoreMcpTest {
                 type = "hello_ok",
                 protocol = BRIDGE_PROTOCOL,
                 id = "app-1",
-                proof = bridgeProof(key, "cli|$nonce|$nonceCli"),
+                proof = bridgeProof(
+                    projectKey = key,
+                    transcript = "cli|$nonce|$nonceCli",
+                ),
             ).also { previousReply = it }
         }
         val rejected = assertFailsWith<IllegalStateException> {
@@ -213,17 +281,23 @@ class KoreMcpTest {
                 BridgeMessage(
                     type = "hello_error",
                     protocol = BRIDGE_PROTOCOL,
-                    error = BridgeError("wrong_project", "la app pertenece a otro proyecto"),
+                    error = BridgeError(
+                        code = "wrong_project",
+                        message = "la app pertenece a otro proyecto",
+                    ),
                 )
             }
         }
-        assertEquals("la CLI está conectada a otro proyecto", bridgeFailureReason(rejected))
+        assertEquals(
+            expected = "la CLI está conectada a otro proyecto",
+            actual = bridgeFailureReason(error = rejected),
+        )
         assertFailsWith<IllegalStateException> {
-            handshake { checkNotNull(previousReply).copy(proof = "00".repeat(32)) }
+            handshake { checkNotNull(value = previousReply).copy(proof = "00".repeat(n = 32)) }
         }
         assertFailsWith<IllegalStateException> {
             // La CLI repite el challenge y su respuesta anterior, pero la app genera otro nonce.
-            handshake { checkNotNull(previousReply) }
+            handshake { checkNotNull(value = previousReply) }
         }
     }
 
@@ -231,29 +305,35 @@ class KoreMcpTest {
     @Test
     fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {
         val driver = KoreDriver(
-            KoreNavigation(),
-            """{"schemaVersion":4,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
-            KoreDriverPolicy { it != KoreOperation.History && it != KoreOperation.Spec },
+            navigation = KoreNavigation(),
+            specJson = """{"schemaVersion":4,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
+            policy = KoreDriverPolicy { it != KoreOperation.History && it != KoreOperation.Spec },
         )
-        assertNull(driver.historyJson())
+        assertNull(actual = driver.historyJson())
         val catalog = driver.bridgeCatalog()
-        assertNull(catalog.spec)
-        assertEquals("forbidden", catalog.error?.code)
-        val tools = checkNotNull(catalog.tools).map { it.name }
-        assertTrue("kore_screen" in tools)
-        assertFalse("kore_history" in tools)
-        assertFalse("kore_spec" in tools)
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        assertNull(actual = catalog.spec)
+        assertEquals(
+            expected = "forbidden",
+            actual = catalog.error?.code,
+        )
+        val tools = checkNotNull(value = catalog.tools).map { it.name }
+        assertTrue(actual = "kore_screen" in tools)
+        assertFalse(actual = "kore_history" in tools)
+        assertFalse(actual = "kore_spec" in tools)
+        Dispatchers.setMain(dispatcher = StandardTestDispatcher(scheduler = testScheduler))
         try {
             val reply = handleBridgeCall(
-                BridgeMessage(
+                request = BridgeMessage(
                     id = "1",
                     name = "kore_screen",
                 ),
-                driver::call,
+                call = driver::call,
             )
-            assertNull(reply.error)
-            assertEquals("""{"screens":[]}""", reply.result.toString())
+            assertNull(actual = reply.error)
+            assertEquals(
+                expected = """{"screens":[]}""",
+                actual = reply.result.toString(),
+            )
         } finally {
             Dispatchers.resetMain()
         }
@@ -264,21 +344,42 @@ class KoreMcpTest {
         val request = BridgeMessage(
             id = "7",
             name = "kore_screen",
-            arguments = JsonObject(emptyMap()),
+            arguments = JsonObject(content = emptyMap()),
         )
-        val reply = handleBridgeCall(request) { name, arguments ->
-            assertEquals("kore_screen", name)
-            assertEquals(JsonObject(emptyMap()), arguments)
-            JsonObject(mapOf("screens" to bridgeJson.parseToJsonElement("[]")))
+        val reply = handleBridgeCall(request = request) { name, arguments ->
+            assertEquals(
+                expected = "kore_screen",
+                actual = name,
+            )
+            assertEquals(
+                expected = JsonObject(content = emptyMap()),
+                actual = arguments,
+            )
+            JsonObject(content = mapOf(pair = "screens" to bridgeJson.parseToJsonElement(string = "[]")))
         }
-        assertEquals("7", reply.id)
-        assertEquals("""{"screens":[]}""", reply.result.toString())
-        val denied = handleBridgeCall(request) { _, _ ->
-            bridgeJson.parseToJsonElement("""{"error":{"code":"denied","message":"sin permiso"}}""")
+        assertEquals(
+            expected = "7",
+            actual = reply.id,
+        )
+        assertEquals(
+            expected = """{"screens":[]}""",
+            actual = reply.result.toString(),
+        )
+        val denied = handleBridgeCall(request = request) { _, _ ->
+            bridgeJson.parseToJsonElement(string = """{"error":{"code":"denied","message":"sin permiso"}}""")
         }
-        assertEquals(BridgeError("denied", "sin permiso"), denied.error)
-        val failed = handleBridgeCall(request) { _, _ -> error("error interno") }
-        assertEquals("tool_failed", failed.error?.code)
+        assertEquals(
+            expected = BridgeError(
+                code = "denied",
+                message = "sin permiso",
+            ),
+            actual = denied.error,
+        )
+        val failed = handleBridgeCall(request = request) { _, _ -> error(message = "error interno") }
+        assertEquals(
+            expected = "tool_failed",
+            actual = failed.error?.code,
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -289,16 +390,19 @@ class KoreMcpTest {
             retryBridge { connected ->
                 attempts += currentTime
                 when (attempts.size) {
-                    1 -> error("servidor apagado")
+                    1 -> error(message = "servidor apagado")
                     2 -> throw CancellationException("sesión cancelada por el motor")
                     3 -> connected()
                     else -> awaitCancellation()
                 }
             }
         }
-        advanceTimeBy(1_100)
+        advanceTimeBy(delayTimeMillis = 1_100)
         job.cancelAndJoin()
-        assertEquals(listOf(0L, 250L, 750L, 1_000L), attempts)
+        assertEquals(
+            expected = listOf(0L, 250L, 750L, 1_000L),
+            actual = attempts,
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -309,41 +413,75 @@ class KoreMcpTest {
         var attempts = 0
         val job = launch {
             retryBridge(
-                onFailure = { reason, count -> reported += Triple(stage, reason, count) },
+                onFailure = { reason, count ->
+                    reported += Triple(
+                        first = stage,
+                        second = reason,
+                        third = count,
+                    )
+                },
                 stage = { stage },
             ) { connected ->
                 attempts++
                 if (attempts <= 11) {
                     connected()
-                    error("mensaje que no debe aparecer en el log")
+                    error(message = "mensaje que no debe aparecer en el log")
                 }
                 stage = "autenticación"
                 when (attempts) {
-                    12 -> error("cambió la etapa")
+                    12 -> error(message = "cambió la etapa")
                     13 -> throw IllegalArgumentException("cambió el error")
                     else -> awaitCancellation()
                 }
             }
         }
-        advanceTimeBy(5_000)
+        advanceTimeBy(delayTimeMillis = 5_000)
         job.cancelAndJoin()
         assertEquals(
-            listOf(
-                Triple("apertura", "IllegalStateException", 1),
-                Triple("apertura", "IllegalStateException", 10),
-                Triple("autenticación", "IllegalStateException", 1),
-                Triple("autenticación", "IllegalArgumentException", 1),
+            expected = listOf(
+                Triple(
+                    first = "apertura",
+                    second = "IllegalStateException",
+                    third = 1,
+                ),
+                Triple(
+                    first = "apertura",
+                    second = "IllegalStateException",
+                    third = 10,
+                ),
+                Triple(
+                    first = "autenticación",
+                    second = "IllegalStateException",
+                    third = 1,
+                ),
+                Triple(
+                    first = "autenticación",
+                    second = "IllegalArgumentException",
+                    third = 1,
+                ),
             ),
-            reported,
+            actual = reported,
         )
     }
 
     @Test
     fun historySkipsPreviouslySentEvents() {
-        val first = JsonPrimitive(1)
-        val second = JsonPrimitive(2)
-        val third = JsonPrimitive(3)
-        assertEquals(listOf(third), newHistory(listOf(first, second), listOf(second, third)))
-        assertEquals(emptyList(), newHistory(listOf(second, third), listOf(second, third)))
+        val first = JsonPrimitive(value = 1)
+        val second = JsonPrimitive(value = 2)
+        val third = JsonPrimitive(value = 3)
+        assertEquals(
+            expected = listOf(element = third),
+            actual = newHistory(
+                previous = listOf(first, second),
+                current = listOf(second, third),
+            ),
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = newHistory(
+                previous = listOf(second, third),
+                current = listOf(second, third),
+            ),
+        )
     }
 }

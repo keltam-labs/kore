@@ -14,15 +14,15 @@ import kotlinx.serialization.Serializable
 /** Lee y escribe notas con el cliente HTTP por defecto. */
 @RemoteDS
 internal interface NotesRemoteDS {
-    @Get("notes")
+    @Get(path = "notes")
     suspend fun notes(): NetworkOutput<List<Note>>
 
-    @Post("notes")
+    @Post(path = "notes")
     suspend fun add(
         @Body note: NewNoteDto,
     ): NetworkOutput<Note>
 
-    @Delete("notes/{id}")
+    @Delete(path = "notes/{id}")
     suspend fun delete(
         @Path id: Int,
     ): NetworkOutput<Unit>
@@ -40,4 +40,7 @@ internal data class NewNoteDto(
 )
 
 @DtoMapper
-internal fun NoteDto.toNote(): Note = Note(id, text)
+internal fun NoteDto.toNote(): Note = Note(
+    id = id,
+    text = text,
+)

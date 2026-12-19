@@ -29,7 +29,7 @@ public fun GlobalUiSubstate(
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
-        LocalGlobalUiSubstateStore provides store,
+        value = LocalGlobalUiSubstateStore provides store,
         content = content,
     )
 }
@@ -50,11 +50,14 @@ public fun GlobalUiSubstate(
     substates: @Composable StatefulScope<*>.() -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val latestSubstates by rememberUpdatedState(substates)
+    val latestSubstates by rememberUpdatedState(newValue = substates)
     val store = remember {
         GlobalUiSubstateStore { latestSubstates(this) }
     }
-    GlobalUiSubstate(store, content)
+    GlobalUiSubstate(
+        store = store,
+        content = content,
+    )
 }
 
 private val LocalGlobalUiSubstateStore = staticCompositionLocalOf<GlobalUiSubstateStore?> { null }
