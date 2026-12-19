@@ -1,7 +1,6 @@
 package kore
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -248,56 +247,7 @@ func (a *bridgeApp) toolCatalog(name string) (*bridgeTool, map[string]any) {
 
 func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "kore", Version: version}, nil)
-	var cache sync.Mutex
-	var specFile, indexFile projectFile
-	var specBytes json.RawMessage
-	var indexEntries []docsEntry
-	type specLoad struct {
-		done chan struct{}
-		file projectFile
-		data json.RawMessage
-		err  error
-	}
-	var loading *specLoad
-	diskSpec := func(ctx context.Context, refresh bool) (projectFile, json.RawMessage, error) {
-		cache.Lock()
-		if loading != nil {
-			load := loading
-			cache.Unlock()
-			select {
-			case <-ctx.Done():
-				return projectFile{}, nil, ctx.Err()
-			case <-load.done:
-				return load.file, load.data, load.err
-			}
-		}
-		if !refresh && specFile.current() {
-			file, data := specFile, specBytes
-			cache.Unlock()
-			return file, data, nil
-		}
-		load := &specLoad{done: make(chan struct{})}
-		loading = load
-		if indexFile == specFile {
-			indexFile = projectFile{}
-		}
-		specFile = projectFile{}
-		cache.Unlock()
-
-		// Las llamadas concurrentes esperan el resultado sin retener el mutex.
-		buildCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-		defer cancel()
-		load.file, load.data, load.err = loadProjectSpec(buildCtx, bridge.root, bridge.build, task)
-
-		cache.Lock()
-		if load.err == nil {
-			specFile, specBytes = load.file, load.data
-		}
-		loading = nil
-		close(load.done)
-		cache.Unlock()
-		return load.file, load.data, load.err
-	}
+	project := &mcpProject{root: bridge.root, build: bridge.build, task: task}
 	spec := func(ctx context.Context, id string, refresh bool) (json.RawMessage, error) {
 		if id != "" || len(bridge.listApps()) != 0 {
 			if err := bridge.unavailable(); err != nil {
@@ -317,8 +267,11 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			}
 			return app.spec, nil
 		}
-		_, data, err := diskSpec(ctx, refresh)
-		return data, err
+		load, err := project.diskSpec(ctx, refresh)
+		if err != nil {
+			return nil, err
+		}
+		return load.spec.data, nil
 	}
 	add := func(tool mcpTool, schema map[string]any, call func(context.Context, map[string]json.RawMessage) (any, error)) {
 		if schema == nil {
@@ -413,44 +366,6 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			}
 			return bridge.listApps(), nil
 		})
-	projectIndex := func(ctx context.Context, refresh bool) ([]docsEntry, error) {
-		path := filepath.Join(bridge.root, "docs", "kore", "index.jsonl")
-		file, err := statProjectFile(path)
-		fromSpec := errors.Is(err, os.ErrNotExist)
-		var data []byte
-		if fromSpec {
-			file, data, err = diskSpec(ctx, refresh)
-		}
-		if err != nil {
-			return nil, err
-		}
-		cache.Lock()
-		defer cache.Unlock()
-		if !refresh && file == indexFile {
-			return indexEntries, nil
-		}
-		if fromSpec {
-			doc, err := readSpec(data)
-			if err != nil {
-				return nil, err
-			}
-			files, err := renderDocs(doc, nil)
-			if err != nil {
-				return nil, err
-			}
-			data = files["index.jsonl"]
-		} else {
-			data, err = os.ReadFile(path)
-		}
-		if err != nil {
-			return nil, err
-		}
-		entries, err := readProjectIndex(data)
-		if err == nil {
-			indexFile, indexEntries = file, entries
-		}
-		return entries, err
-	}
 	for _, tool := range []mcpTool{
 		{"kore_find", "Busca en el índice del proyecto.", map[string]any{"query": stringInput, "refresh": booleanInput}, []string{"query"}},
 		{"kore_explain", "Lee una entrada del índice por ID.", map[string]any{"id": stringInput}, []string{"id"}},
@@ -468,7 +383,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			if err != nil {
 				return nil, err
 			}
-			entries, err := projectIndex(ctx, refresh)
+			entries, err := project.index(ctx, refresh)
 			if err != nil {
 				return nil, err
 			}
@@ -492,67 +407,15 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 	}
 	server.AddResource(&mcp.Resource{URI: specURI, Name: "Kore spec", MIMEType: "application/json"},
 		func(ctx context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			_, data, err := diskSpec(ctx, false)
+			load, err := project.diskSpec(ctx, false)
 			if err != nil {
 				return nil, err
 			}
 			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{
-				{URI: specURI, MIMEType: "application/json", Text: string(data)},
+				{URI: specURI, MIMEType: "application/json", Text: string(load.spec.data)},
 			}}, nil
 		})
 	return server
-}
-
-func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile, json.RawMessage, error) {
-	path, err := projectSpecPath(ctx, root, build, task)
-	if err != nil {
-		return projectFile{}, nil, err
-	}
-	file, err := statProjectFile(path)
-	if err != nil {
-		return projectFile{}, nil, err
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return projectFile{}, nil, err
-	}
-	if _, err := readSpec(data); err != nil {
-		return projectFile{}, nil, fmt.Errorf("spec inválido: %w", err)
-	}
-	return file, data, nil
-}
-
-type projectFile struct {
-	path     string
-	modified time.Time
-	size     int64
-}
-
-func statProjectFile(path string) (projectFile, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return projectFile{}, err
-	}
-	return projectFile{path, info.ModTime(), info.Size()}, nil
-}
-
-func (file projectFile) current() bool {
-	current, err := statProjectFile(file.path)
-	return err == nil && current == file
-}
-
-func readProjectIndex(data []byte) ([]docsEntry, error) {
-	var entries []docsEntry
-	scanner := bufio.NewScanner(bytes.NewReader(data))
-	scanner.Buffer(make([]byte, 64*1024), 16<<20)
-	for scanner.Scan() {
-		var entry docsEntry
-		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-			return nil, fmt.Errorf("index.jsonl inválido: %w", err)
-		}
-		entries = append(entries, entry)
-	}
-	return entries, scanner.Err()
 }
 
 var booleanInput = map[string]any{"type": "boolean"}

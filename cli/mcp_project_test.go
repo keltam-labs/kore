@@ -1,0 +1,150 @@
+package kore
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRendering(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(file.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := readSpec(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Solo se conserva el documento validado para detectar una segunda lectura del JSON.
+	load := &specLoad{file: file, spec: &projectSpec{doc: doc}}
+	p := mcpProject{root: t.TempDir(), current: load}
+	entries, err := p.index(t.Context(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden, err := os.ReadFile("testdata/docs/declared-index.jsonl.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := encodeDocsIndex(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, golden) {
+		t.Fatal("el índice de MCP difiere del de kore docs")
+	}
+
+	// Una entrada que no se puede serializar delata un paso por renderDocs o por JSONL.
+	for _, module := range doc.Modules {
+		if len(module.Screens) > 0 {
+			module.Screens[0].InputSchema = json.RawMessage("{")
+			p.indexFile = projectFile{}
+			entries, err = p.index(t.Context(), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if string(entry.Schema) == "{" {
+					return
+				}
+			}
+			break
+		}
+	}
+	t.Fatal("no se devolvió el esquema en memoria")
+}
+
+func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	graphs := []specGraph{{Name: "Notas", Shell: "A"}}
+	doc := specDocument{Modules: []specModule{{ID: ":app", Graphs: graphs}}}
+	encode := func() []byte {
+		t.Helper()
+		entries, err := buildDocsIndex(doc, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := encodeDocsIndex(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	// El salto de línea también ocupa un byte del búfer del scanner.
+	graphs[0].Shell += strings.Repeat("a", (16<<20)-len(encode()))
+	for _, want := range []error{nil, bufio.ErrTooLong} {
+		root := t.TempDir()
+		p := mcpProject{root: root, current: &specLoad{file: file, spec: &projectSpec{doc: doc}}}
+		_, specErr := p.index(t.Context(), false)
+		dir := filepath.Join(root, "docs", "kore")
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "index.jsonl"), encode(), 0644); err != nil {
+			t.Fatal(err)
+		}
+		_, diskErr := p.index(t.Context(), false)
+		if specErr != want || diskErr != want {
+			t.Fatalf("spec: %v, index.jsonl: %v, esperado: %v", specErr, diskErr, want)
+		}
+		graphs[0].Shell += "a"
+	}
+}
+
+func TestGivenSlowIndex_whenAnotherRefreshFinishes_thenKeepsNewerEntries(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p mcpProject
+	_, err = p.cachedIndex(file, nil, true, func() ([]docsEntry, error) {
+		if !p.mu.TryLock() {
+			t.Fatal("el cálculo del índice retiene el mutex")
+		}
+		p.mu.Unlock()
+		_, err := p.cachedIndex(file, nil, true, func() ([]docsEntry, error) {
+			return []docsEntry{{ID: "nuevo"}}, nil
+		})
+		return []docsEntry{{ID: "anterior"}}, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.indexEntries) != 1 || p.indexEntries[0].ID != "nuevo" {
+		t.Fatalf("índice obsoleto: %v", p.indexEntries)
+	}
+}
+
+func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *testing.T) {
+	file, err := statProjectFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := &specLoad{file: file}
+	p := mcpProject{current: load}
+	_, err = p.cachedIndex(file, load, false, func() ([]docsEntry, error) {
+		if !p.mu.TryLock() {
+			t.Fatal("el cálculo del índice retiene el mutex")
+		}
+		p.current = &specLoad{file: file}
+		p.mu.Unlock()
+		return []docsEntry{{ID: "anterior"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.indexFile == file {
+		t.Fatal("se publicó el índice de un spec sustituido")
+	}
+}
