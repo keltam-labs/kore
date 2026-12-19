@@ -494,6 +494,38 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 }
 
+func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
+	bridge := testBridge(t)
+	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
+	connect := testWebSocket(t, bridge, 0)
+	conn, reply := connect(func(challenge bridgeMessage) bridgeMessage {
+		nonce := strings.Repeat("cd", 32)
+		return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Nonce: nonce, Project: bridge.projectID,
+			Proof: bridgeProof(bridge.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
+	})
+	if reply.Type != "hello_ok" {
+		t.Fatal("falló el hello")
+	}
+	legacy := bytes.Replace(testSpec(t), []byte(`"schemaVersion": 4`), []byte(`"schemaVersion": 3`), 1)
+	legacy = bytes.Replace(legacy, []byte(`"name": "open",`),
+		[]byte(`"name": "open", "description": "Abre el detalle de la nota.",`), 1)
+	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: legacy})
+
+	var captured []byte
+	awaitBridge(t, func() bool {
+		var err error
+		captured, err = os.ReadFile(filepath.Join(bridge.build, "kore-spec-captured.json"))
+		return err == nil
+	})
+	if !bytes.Contains(captured, []byte(`"schemaVersion":3`)) || !bytes.Contains(captured, []byte(`"description":"Abre el detalle de la nota."`)) {
+		t.Error("la captura debe conservar el spec v3 con action.description")
+	}
+	got, failed := callTestMCP(t, session, "kore_spec", nil)
+	if failed || !strings.Contains(got, `"schemaVersion":4`) || strings.Contains(got, "Abre el detalle de la nota.") {
+		t.Error("kore_spec debe servir v4 sin action.description")
+	}
+}
+
 func TestMCPBridgeClosesAppWithoutSpec(t *testing.T) {
 	bridge := testBridge(t)
 	logged := make(chan string, 1)
