@@ -132,6 +132,7 @@ public class KoreDriver(
                 put("host", name)
                 put("screen", active.id)
                 put("route", active.route.toDriverJson())
+                screenDescription(type)?.let { put("description", it) }
                 put("stateAvailable", state != null)
                 put("state", state ?: JsonNull)
                 model(type)?.obj("uiState")?.let { put("stateShape", it) }
@@ -141,7 +142,7 @@ public class KoreDriver(
                         intentDescription(intent)?.let { put("description", it) }
                         intent.obj("inputSchema")?.let { put("inputSchema", it) }
                         put("navigatesTo", JsonArray(intent.obj("action")?.objects("navigatesTo").orEmpty()
-                            .filter { it.string("type")?.let(::navigable) == true }))
+                            .mapNotNull(::navigationTarget)))
                     }
                 }))
             }
@@ -330,7 +331,7 @@ public class KoreDriver(
         return driverTools(
             screens = visible.isNotEmpty(),
             dispatch = visible.any { intents(it).isNotEmpty() },
-            navigate = visible.filter(::navigable),
+            navigate = visible.filter(::navigable).associateWith(::screenDescription),
             back = allow(KoreOperation.Back),
             history = allow(KoreOperation.History),
             spec = allow(KoreOperation.Spec),
@@ -436,10 +437,16 @@ public class KoreDriver(
 
     private fun intents(route: String): List<JsonObject> = declaredIntents(route).filter { dispatchable(route, it) }
 
-    private fun intentDescription(intent: JsonObject): String? {
-        val description = intent.string("description")
-        return description?.takeUnless { it.isBlank() } ?: intent.obj("action")?.string("description") ?: description
+    private fun screenDescription(type: String): String? =
+        destinations[type]?.string("description")?.takeIf { it.isNotBlank() }
+
+    private fun navigationTarget(route: JsonObject): JsonObject? {
+        val type = route.string("type")?.takeIf(::navigable) ?: return null
+        val description = screenDescription(type) ?: return route
+        return JsonObject(route + ("description" to JsonPrimitive(description)))
     }
+
+    private fun intentDescription(intent: JsonObject): String? = intent.string("description")
 
     private fun dispatchable(route: String, intent: JsonObject): Boolean {
         val type = intent.string("type") ?: return false

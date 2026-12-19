@@ -39,7 +39,7 @@ import com.keltam.kore.compose.uiState
 @Composable
 fun TasksApp() = KoreNavHost(start = TasksRoute)
 
-@KoreScreen(route = TasksRoute::class, deepLink = "tasks", description = "Consulta y edita las tareas.")
+@KoreScreen(route = TasksRoute::class, deepLink = "tasks")
 @Composable
 internal fun TasksScreen(viewModel: TasksViewModel) = Stateful(handlerFactory = { viewModel }) {
     val state by uiState()
@@ -116,7 +116,7 @@ internal fun TasksScreen(viewModel: TasksViewModel) = Stateful(handlerFactory = 
     }
 }
 
-@KoreScreen(route = RefreshRoute::class, deepLink = KoreScreen.NO_LINK, description = "Solicita una recarga de tareas.")
+@KoreScreen(route = RefreshRoute::class, deepLink = KoreScreen.NO_LINK)
 @Composable
 internal fun RefreshScreen(viewModel: RefreshViewModel) = Stateful(handlerFactory = { viewModel }) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

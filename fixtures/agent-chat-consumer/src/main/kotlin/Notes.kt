@@ -30,6 +30,7 @@ sealed interface NotesIntent : UiIntent {
 
     @Serializable
     @SerialName("clear-notes")
+    @Description("Limpia las notas")
     data object Clear : NotesIntent
 }
 
@@ -40,13 +41,13 @@ fun interface BeforeAddingNote {
 @KoreModel
 class NotesViewModel(handle: SavedStateHandle, private val beforeAdding: BeforeAddingNote?) :
     KoreViewModel<NotesState, NotesIntent, UiEffect>(handle, { NotesState() }) {
-    @Action(NotesIntent.Add::class, description = "Descripción de la acción")
+    @Action(NotesIntent.Add::class)
     suspend fun add() {
         beforeAdding?.await()
         setUiState { copy(count = count + 1) }
     }
 
-    @Action(NotesIntent.Clear::class, description = "Limpia las notas")
+    @Action(NotesIntent.Clear::class)
     fun clearNotes() {
         setUiState { copy(count = 0) }
     }

@@ -12,7 +12,6 @@ Solicita cerrar sesión.
 
 - Tipo serializado: `sign_out`
 - Acción: signOut
-- Descripción de la acción: Cierra sesión y vuelve al acceso.
 - Destinos declarados: LoginRoute (`com.ejemplo.routes.LoginRoute`)
 - Resultados: —
 

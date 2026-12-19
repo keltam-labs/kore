@@ -71,7 +71,6 @@ Selecciona la nota indicada.
 
 - Tipo serializado: `open_note`
 - Acción: open
-- Descripción de la acción: Abre el detalle de la nota.
 - Destinos declarados: DetailRoute (`com.ejemplo.routes.DetailRoute`)
 - Resultados: com.ejemplo.routes.NoteResult
 

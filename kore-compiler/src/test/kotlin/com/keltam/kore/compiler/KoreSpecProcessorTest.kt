@@ -22,7 +22,7 @@ class KoreSpecProcessorTest {
         val feature = compile(
             featureSource(
                 "notes",
-                description = ", description = \"Guarda la nota\"",
+                description = "Guarda la nota",
             ),
             SourceFile.kotlin("Layers.kt", """
                 package notes
@@ -69,7 +69,9 @@ class KoreSpecProcessorTest {
         assertEquals("notes.Intent.Save", intent.string("type"))
         val action = intent.getValue("action").jsonObject
         assertEquals("save", action.string("name"))
-        assertEquals("Guarda la nota", action.string("description"))
+        assertEquals("Guarda la nota", intent.string("description"))
+        assertEquals(intent["description"], intent.getValue("inputSchema").jsonObject["description"])
+        assertFalse("description" in action)
         assertEquals("notes.Intent.Edit", action.string("handles"))
         assertEquals("notes.Effect.Saved", vm.objects("effects").single().string("name"))
         assertEquals("notes.NotesViewModel.Confirm", module.objects("substates").single().string("name"))
@@ -95,7 +97,7 @@ class KoreSpecProcessorTest {
     fun givenLongLocalSpec_whenCompiled_thenReadsItsEntireDescription() {
         val description = "Nota de prueba ".repeat(600)
         val feature = compile(
-            featureSource("notes", description = ", description = \"$description\""),
+            featureSource("notes", description = description),
             SourceFile.kotlin("Check.kt", """
                 package notes
                 object Check {
@@ -108,7 +110,7 @@ class KoreSpecProcessorTest {
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
         val intent = modules(feature.run("notes.Check")).single()
             .objects("viewModels").single().objects("intents").single()
-        assertEquals(description, intent.getValue("action").jsonObject.string("description"))
+        assertEquals(description, intent.string("description"))
     }
 
     @Test
@@ -146,7 +148,10 @@ class KoreSpecProcessorTest {
         modules.drop(1).forEach { module ->
             val vm = module.objects("viewModels").single()
             assertEquals("", vm.string("description"))
-            vm.objects("intents").forEach { assertEquals("", it.getValue("action").jsonObject.string("description")) }
+            vm.objects("intents").forEach {
+                assertEquals("", it.string("description"))
+                assertFalse("description" in it.getValue("action").jsonObject)
+            }
         }
     }
 

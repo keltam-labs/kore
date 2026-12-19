@@ -80,9 +80,9 @@ type specIntent struct {
 	Name, Type, Description string
 	InputSchema             json.RawMessage
 	Action                  struct {
-		Name, Description string
-		NavigatesTo       []specRoute
-		ReturnsResult     []string
+		Name          string
+		NavigatesTo   []specRoute
+		ReturnsResult []string
 	}
 }
 
@@ -114,12 +114,31 @@ func readSpec(data []byte) (specDocument, error) {
 		if version, ok := root["schemaVersion"].(json.Number); ok && version == "2" {
 			upgradeSpecV2(root)
 		}
+		removeActionDescriptions(root)
 	}
 	if err := compiled.Validate(value); err != nil {
 		return document, err
 	}
 	err = json.Unmarshal(data, &document)
 	return document, err
+}
+
+// Kore 0.2.0 y los specs v2 también describían la acción.
+func removeActionDescriptions(document map[string]any) {
+	modules, _ := document["modules"].([]any)
+	for _, item := range modules {
+		module, _ := item.(map[string]any)
+		models, _ := module["viewModels"].([]any)
+		for _, item := range models {
+			model, _ := item.(map[string]any)
+			intents, _ := model["intents"].([]any)
+			for _, item := range intents {
+				intent, _ := item.(map[string]any)
+				action, _ := intent["action"].(map[string]any)
+				delete(action, "description")
+			}
+		}
+	}
 }
 
 func upgradeSpecV2(document map[string]any) {

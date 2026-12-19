@@ -234,7 +234,6 @@ internal object ViewModelResolver {
             }
         }
         if (!valid) return null
-        val description = (annotation.argument("description") as? String).orEmpty()
         val navigatesTo = routes.map { NavigationRouteSpec(it.toClassName(), it.serialName() ?: it.displayName()) }
         val returnsResult = results.map { it.toClassName() }
         return actionIntents.map { actionIntent ->
@@ -242,7 +241,6 @@ internal object ViewModelResolver {
                 intent = actionIntent.toClassName(),
                 functionName = name,
                 takesIntent = intentParameters.isNotEmpty(),
-                description = description,
                 takesNavigator = navigatorParameters.isNotEmpty(),
                 navigatesTo = navigatesTo,
                 returnsResult = returnsResult,

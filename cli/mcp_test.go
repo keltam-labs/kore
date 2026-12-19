@@ -299,7 +299,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	spec := testSpec(t)
 	writeTestMessage(t, first, bridgeMessage{Type: "spec", Spec: spec, Tools: []bridgeTool{{
 		Name: "kore_navigate", Description: "Navega", InputSchema: json.RawMessage(
-			`{"type":"object","properties":{"type":{"type":"string","enum":["note"]}}}`),
+			`{"type":"object","properties":{"type":{"type":"string","enum":["note"],"description":"note: Consulta la nota"}}}`),
 	}}})
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
 	app, err := bridge.selectApp("")
@@ -329,7 +329,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	for _, tool := range tools.Tools {
 		if tool.Name == "kore_navigate" {
 			schema, _ := json.Marshal(tool.InputSchema)
-			if tool.Description != "Navega" || !bytes.Contains(schema, []byte(`"enum":["note"]`)) {
+			if tool.Description != "Navega" || !bytes.Contains(schema, []byte(`"note: Consulta la nota"`)) || !bytes.Contains(schema, []byte(`"enum":["note"]`)) {
 				t.Fatal(string(schema))
 			}
 		}

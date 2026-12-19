@@ -119,9 +119,9 @@ class KoreScreenProcessorTest {
     }
 
     @Test
-    fun `publica destinos con grafo predeterminado y explícito`() {
-        val result = module("pantallas", source("demo", """
-            @KoreScreen(route = Ruta::class, description = "Descripción de la pantalla", deepLink = "demo/ruta/{id}")
+    fun givenDefaultAndExplicitGraphs_whenGeneratingSpec_thenUsesRouteDescription() {
+        val result = module("pantallas", source("demo", routeDescription = "Descripción de la pantalla", extra = """
+            @KoreScreen(route = Ruta::class, deepLink = "demo/ruta/{id}")
             @Composable fun inicio(model: Modelo, title: String = "") {}
             @KoreScreen(ZOtra::class, Secundario::class, kind = DestinationKind.Dialog)
             @Composable fun dialogo(model: Modelo) {}
@@ -191,6 +191,9 @@ class KoreScreenProcessorTest {
         val sheet = screens.single { it.getValue("kind").jsonPrimitive.content == "BottomSheet" }
         assertFalse("deepLink" in sheet)
         val normal = screens.single { it.getValue("graph").jsonPrimitive.content == "com.keltam.kore.navigation.Main" }
+        assertEquals("Descripción de la pantalla", normal.string("description"))
+        assertEquals(normal["description"], normal.getValue("inputSchema").jsonObject["description"])
+        assertEquals("", dialog.string("description"))
         assertEquals("demo.Secundario", dialog.getValue("graph").jsonPrimitive.content)
         assertEquals("otra", dialog.getValue("route").jsonObject.getValue("type").jsonPrimitive.content)
         assertEquals("com.keltam.kore.navigation.Main", normal.getValue("graph").jsonPrimitive.content)
@@ -297,7 +300,7 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenDirectAndIndirectDestinations_whenGeneratingSpec_thenPreservesScreenDescription() {
-        val base = module("base", source("base", """
+        val base = module("base", source("base", routeDescription = "Pantalla de base", extra = """
             object Sesion : KoreGuardKey
             @KoreGuard(Sesion::class)
             class SesionGuard : Guard {
@@ -307,13 +310,13 @@ class KoreScreenProcessorTest {
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             @KoreModel
             class OtroModelo(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-            @KoreScreen(Ruta::class, description = "Pantalla de base", deepLink = KoreScreen.NO_LINK)
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
         """))
-        val bridge = module("puente", source("puente", """
+        val bridge = module("puente", source("puente", routeDescription = "Pantalla indirecta", extra = """
             object Secundario : KoreGraph(listOf(base.Sesion), base.Marco)
             @InShell(base.Marco::class)
-            @KoreScreen(Ruta::class, Secundario::class, description = "Pantalla indirecta", deepLink = KoreScreen.NO_LINK)
+            @KoreScreen(Ruta::class, Secundario::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: base.SinPantalla) {}
             @Serializable object Vacia
             @KoreScreen(Vacia::class, deepLink = KoreScreen.NO_LINK)
@@ -327,8 +330,8 @@ class KoreScreenProcessorTest {
             options = mapOf("kore.moduleId" to "intermedio"),
         )
         assertEquals(ExitCode.OK, intermediary.exitCode, intermediary.messages)
-        val app = module("app", source("app", """
-            @KoreScreen(Ruta::class, description = "Pantalla directa", deepLink = KoreScreen.NO_LINK)
+        val app = module("app", source("app", routeDescription = "Pantalla directa", extra = """
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun inicio(model: Modelo) {}
 
             object Consulta {
@@ -634,7 +637,7 @@ class KoreScreenProcessorTest {
         if (result.exitCode != ExitCode.OK && id != "pantallas" && !app) error(result.messages)
     }
 
-    private fun source(pkg: String, extra: String) = SourceFile.kotlin("Pantalla.kt", """
+    private fun source(pkg: String, extra: String, routeDescription: String = "") = SourceFile.kotlin("Pantalla.kt", """
         package $pkg
 
         import androidx.compose.runtime.Composable
@@ -644,6 +647,7 @@ class KoreScreenProcessorTest {
         import kotlinx.serialization.SerialName
         import kotlinx.serialization.Serializable
 
+        @Description("$routeDescription")
         @Serializable data class Ruta(@Min(1) val id: Int = 3)
         object Estado : UiState
         sealed interface Intent : UiIntent

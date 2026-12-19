@@ -35,7 +35,7 @@ La prueba de escritorio de la app comprueba que se muestra Notas al iniciar y co
 `new screen` agrega una ruta tipada, un composable con `@KoreScreen` y su ViewModel. Sin `--graph`, usa el
 grafo común de las pantallas de la feature. Una pantalla que omite el grafo cuenta como el `Main` de Kore.
 Si la feature está vacía o mezcla grafos, usa el `Main` de Kore. `--shell` permite
-sobrescribir la Shell del grafo en una pantalla y `--description` documenta el destino.
+sobrescribir la Shell del grafo en una pantalla y `--description` genera `@Description` en la clase de la ruta.
 
 `new graph` declara un grafo en `navigation/routes`. Sus opciones `--shell` y `--host` reciben claves existentes
 en ese módulo. Para objetos anidados, indica el nombre con sus objetos contenedores, como `Graphs.Cuenta`.

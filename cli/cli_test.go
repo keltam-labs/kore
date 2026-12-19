@@ -799,7 +799,7 @@ func TestFeatureGraphInference(t *testing.T) {
 	for _, tc := range []struct {
 		name, annotations, graph string
 	}{
-		{"nombrados", `@KoreScreen(description = "una coma, y un cierre )", graph = Session::class, route = First::class)
+		{"nombrados", `@KoreScreen(deepLink = "una coma, y un cierre )", graph = Session::class, route = First::class)
 fun Primera() {}
 @KoreScreen(route = Second::class, graph = Sesion::class)
 fun Segunda() {}
@@ -811,7 +811,7 @@ fun Primera() {}
 fun Segunda() {}`, session},
 		{"predeterminado", `@KoreScreen(First::class)
 fun Primera() {}
-@KoreScreen(route = Second::class, description = "grafo omitido")
+@KoreScreen(route = Second::class, deepLink = "segundo")
 fun Segunda() {}
 @KoreScreen(Third::class, com.keltam.kore.navigation.Main::class)
 fun Tercera() {}`, main},

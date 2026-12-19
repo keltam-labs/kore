@@ -176,7 +176,6 @@ internal object KoreSpecResolver {
             }
             putJsonObject("action") {
                 put("name", action.functionName)
-                put("description", action.description)
                 put("handles", action.intent.canonicalName)
                 if (!action.driver) put("driver", false)
                 putJsonArray("navigatesTo") {

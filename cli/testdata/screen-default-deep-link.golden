@@ -3,6 +3,7 @@ Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailContract.kt ===
 package com.ejemplo.notas.features.mi_perfil.ui.notedetail
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -14,6 +15,7 @@ data class NoteDetailUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface NoteDetailUiIntent : UiIntent {
     @Serializable
+    @Description("Incrementa el contador")
     data object Increment : NoteDetailUiIntent
 }
 
@@ -40,7 +42,7 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
 
-@KoreScreen(route = NoteDetailRoute::class, graph = com.keltam.kore.navigation.Main::class, description = "Actualiza la pantalla NoteDetail", deepLink = "mi-perfil/note-detail/{id}/{note-title}")
+@KoreScreen(route = NoteDetailRoute::class, graph = com.keltam.kore.navigation.Main::class, deepLink = "mi-perfil/note-detail/{id}/{note-title}")
 @Composable
 fun NoteDetailScreen(viewModel: NoteDetailViewModel) = NoteDetailContent { viewModel }
 
@@ -78,7 +80,7 @@ class NoteDetailViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { NoteDetailUiState() },
 ) {
-    @Action(NoteDetailUiIntent.Increment::class, description = "Incrementa el contador")
+    @Action(NoteDetailUiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }
@@ -108,9 +110,11 @@ class NoteDetailViewModelTest {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/NoteDetailRoute.kt ===
 package com.ejemplo.notas.navigation.routes.mi_perfil
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Actualiza la pantalla NoteDetail")
 data class NoteDetailRoute(
     val id: String,
     @kotlinx.serialization.SerialName("note-title") val _arg2: String,

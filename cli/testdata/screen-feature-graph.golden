@@ -3,6 +3,7 @@ Modificados: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialContract.kt ===
 package com.ejemplo.notas.features.notes.ui.historial
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -14,6 +15,7 @@ data class HistorialUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface HistorialUiIntent : UiIntent {
     @Serializable
+    @Description("Incrementa el contador")
     data object Increment : HistorialUiIntent
 }
 
@@ -40,7 +42,7 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.HistorialRoute
 
-@KoreScreen(route = HistorialRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Actualiza la pantalla Historial", deepLink = "notes/historial")
+@KoreScreen(route = HistorialRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, deepLink = "notes/historial")
 @Composable
 fun HistorialScreen(viewModel: HistorialViewModel) = HistorialContent { viewModel }
 
@@ -78,7 +80,7 @@ class HistorialViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { HistorialUiState() },
 ) {
-    @Action(HistorialUiIntent.Increment::class, description = "Incrementa el contador")
+    @Action(HistorialUiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }
@@ -108,7 +110,9 @@ class HistorialViewModelTest {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/HistorialRoute.kt ===
 package com.ejemplo.notas.navigation.routes.notes
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Actualiza la pantalla Historial")
 data object HistorialRoute

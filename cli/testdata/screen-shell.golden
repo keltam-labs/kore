@@ -3,6 +3,7 @@ Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -14,6 +15,7 @@ data class CuentaUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface CuentaUiIntent : UiIntent {
     @Serializable
+    @Description("Incrementa el contador")
     data object Increment : CuentaUiIntent
 }
 
@@ -41,7 +43,7 @@ import com.keltam.kore.compose.uiState
 import com.keltam.kore.navigation.InShell
 import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
 
-@KoreScreen(route = CuentaRoute::class, graph = com.ejemplo.notas.navigation.routes.Cuenta::class, description = "Actualiza la pantalla Cuenta", deepLink = "mi-perfil/cuenta")
+@KoreScreen(route = CuentaRoute::class, graph = com.ejemplo.notas.navigation.routes.Cuenta::class, deepLink = "mi-perfil/cuenta")
 @InShell(com.ejemplo.notas.navigation.routes.PerfilShell::class)
 @Composable
 fun CuentaScreen(viewModel: CuentaViewModel) = CuentaContent { viewModel }
@@ -80,7 +82,7 @@ class CuentaViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { CuentaUiState() },
 ) {
-    @Action(CuentaUiIntent.Increment::class, description = "Incrementa el contador")
+    @Action(CuentaUiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }
@@ -110,7 +112,9 @@ class CuentaViewModelTest {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/CuentaRoute.kt ===
 package com.ejemplo.notas.navigation.routes.mi_perfil
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Actualiza la pantalla Cuenta")
 data object CuentaRoute

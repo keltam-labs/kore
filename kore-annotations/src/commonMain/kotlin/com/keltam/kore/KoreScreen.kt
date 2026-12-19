@@ -7,6 +7,7 @@ import kotlin.reflect.KClass
 /**
  * Registra un composable como destino. Recibe un ViewModel y puede tener otros parámetros con valor por defecto.
  *
+ * Usa [Description] en la clase de [route] para describir la pantalla.
  * El composable no admite parámetros de contexto.
  *
  * @property deepLink patrón relativo con segmentos literales y marcadores `{campo}`. Es obligatorio en
@@ -20,7 +21,6 @@ import kotlin.reflect.KClass
 public annotation class KoreScreen(
     val route: KClass<*>,
     val graph: KClass<out KoreGraph> = Main::class,
-    val description: String = "",
     val kind: DestinationKind = DestinationKind.Screen,
     val deepLink: String = "",
     /**

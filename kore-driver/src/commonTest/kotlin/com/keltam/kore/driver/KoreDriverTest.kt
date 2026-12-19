@@ -20,6 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration
 
@@ -76,9 +77,11 @@ class KoreDriverTest {
         }
         val tools = driver.tools()
         val navigate = tools.single { it.name == "kore_navigate" }
+        val type = navigate.inputSchema.getValue("properties").jsonObject.getValue("type").jsonObject
+        assertEquals("main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final", type.string("description"))
         assertEquals(
             listOf(JsonPrimitive("main"), JsonPrimitive("other"), JsonPrimitive("panel"), JsonPrimitive("protected"), JsonPrimitive("target")),
-            navigate.inputSchema.getValue("properties").jsonObject.getValue("type").jsonObject.getValue("enum").jsonArray.toList(),
+            type.getValue("enum").jsonArray.toList(),
         )
         assertEquals("forbidden", errorCode(driver.call("kore_navigate", """{"type":"hidden","json":{}}""")))
         val excluded = assertIs<KoreNavigationResult.Failed>(driver.navigate("hidden", "{}").outcome)
@@ -90,6 +93,17 @@ class KoreDriverTest {
         assertForbidden(assertIs<KoreNavigationResult.Failed>(driver.back().outcome).error)
         assertEquals("forbidden", errorCode(driver.call("kore_back")))
         assertEquals("forbidden", errorCode(driver.call("kore_spec")))
+    }
+
+    @Test
+    fun givenDeniedDestination_whenListingTools_thenOmitsItsNameAndDescription() {
+        val driver = KoreDriver(KoreNavigation(), driverSpec) {
+            it !is KoreOperation.Navigate || it.type != "target"
+        }
+        val schema = driver.tools().single { it.name == "kore_navigate" }.inputSchema
+        val type = schema.getValue("properties").jsonObject.getValue("type").jsonObject
+        assertEquals("main\nother\npanel: Panel lateral\nprotected: Panel protegido", type.string("description"))
+        assertFalse(JsonPrimitive("target") in type.getValue("enum").jsonArray)
     }
 
     @Test
@@ -130,16 +144,16 @@ internal val driverSpec = """
         "graphs":[{"name":"OtherGraph","host":"com.keltam.kore.driver.second.Panel"}],
         "screens":[
           {"route":{"type":"main"},"viewModel":"Model"},
-          {"route":{"type":"panel"},"viewModel":"Model"},
-          {"route":{"type":"protected"},"viewModel":"Model"},
-          {"route":{"type":"target"},"viewModel":"Model"},
-          {"route":{"type":"hidden"},"viewModel":"Model","driver":false},
-          {"route":{"type":"other"},"viewModel":"Model","graph":"OtherGraph"}
+          {"route":{"type":"panel"},"description":"Panel lateral","viewModel":"Model"},
+          {"route":{"type":"protected"},"description":"Panel protegido","viewModel":"Model"},
+          {"route":{"type":"target"},"description":"Destino final","viewModel":"Model"},
+          {"route":{"type":"hidden"},"description":"Privado","viewModel":"Model","driver":false},
+          {"route":{"type":"other"},"description":"","viewModel":"Model","graph":"OtherGraph"}
         ],
         "viewModels":[{
           "name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
           "intents":[
-            {"type":"open","description":"","inputSchema":{"type":"object"},"action":{"description":"Abre el panel protegido","navigatesTo":[{"type":"protected"}]}},
+            {"type":"open","description":"Abre el panel protegido","inputSchema":{"type":"object"},"action":{"navigatesTo":[{"type":"protected"},{"type":"target"}]}},
             {"type":"secret","inputSchema":{"type":"object"},"action":{"driver":false}}
           ]
         }]

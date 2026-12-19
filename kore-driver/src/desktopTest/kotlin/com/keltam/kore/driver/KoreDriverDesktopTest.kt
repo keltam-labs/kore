@@ -136,8 +136,15 @@ class KoreDriverDesktopTest {
             """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""")))
         assertEquals("execution", errorCode(driver.call("kore_back", """{"host":"$otherName"}""")))
         val toolsBefore = driver.tools()
+        assertEquals(JsonPrimitive("Panel lateral"), panel["description"])
+        assertNull(screens.getValue(JsonPrimitive(otherName)).jsonObject["description"])
         assertEquals(JsonPrimitive(true), panel["stateAvailable"])
         val intent = panel.getValue("intents").jsonArray.single().jsonObject
+        val destinations = intent.objects("navigatesTo")
+        assertEquals(listOf("protected", "target"), destinations.map { it.string("type") })
+        val destination = destinations.first()
+        assertEquals("protected", destination.string("type"))
+        assertEquals("Panel protegido", destination.string("description"))
         assertEquals(JsonPrimitive("open"), intent["type"])
         assertEquals(JsonPrimitive("Abre el panel protegido"), intent["description"])
 
@@ -186,6 +193,9 @@ class KoreDriverDesktopTest {
         driver.navigate("panel", "{}")
         allowTarget = false
         onNodeWithText("panel").assertIsDisplayed()
+        val filtered = driver.call("kore_screen").jsonObject.objects("screens").single { it.string("host") == panelName }
+        val targets = filtered.objects("intents").single().objects("navigatesTo")
+        assertEquals(listOf(destination), targets)
         val excludedDispatch = driver.dispatch("open", """{"hidden":true,"failAfterNavigation":true}""", panelName)
         assertNull(excludedDispatch.state)
         assertNull(excludedDispatch.stateShape)

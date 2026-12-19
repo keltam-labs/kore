@@ -21,7 +21,9 @@ la primera que siga esperando lo toma. Obtén `KoreDriver` de Koin.
 
 Llama a `screens()` desde una corrutina. Cada pantalla visible incluye el `host`, el identificador de
 instancia `screen`, la ruta con nombre serial y argumentos, y los intents disponibles con su
-`inputSchema` y `navigatesTo`. Si KSP generó
+`inputSchema` y `navigatesTo`. `kore_screen` incluye `description` en la pantalla y en cada destino
+de `navigatesTo` si la clase de la ruta tiene una `@Description` no vacía. La descripción del intent
+procede de su propia clase. Si KSP generó
 un encoder para el `UiState` con `@Serializable`, la entrada contiene su valor en `state`.
 En los demás casos, `stateAvailable` es `false` y `stateShape` describe el estado según el spec.
 
@@ -69,6 +71,10 @@ devuelve `screens()`. La clave usa su nombre calificado o el que genera KSP para
 También puedes declarar un `serialName` único en la clave. `screens()` omite los hosts sin nombre. Para `kore_dispatch`, toma el valor obligatorio de
 `screen` y elige el `type` entre los intents que `kore_screen` devuelve para ese mismo host. El esquema de la
 herramienta se mantiene al cambiar de pantalla y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
+
+En `kore_navigate`, `inputSchema.properties.type` contiene el `enum` de destinos navegables.
+Su `description` lista los mismos destinos, uno por línea, en el formato `nombre serial: descripción`.
+Si falta la descripción, la línea contiene solo el nombre serial.
 
 `@Action(driver = false)` excluye una acción. `@KoreScreen(driver = false)` excluye una pantalla.
 Registra un `KoreDriverPolicy` en Koin para evaluar permisos en cada consulta y ejecución. Sin ese

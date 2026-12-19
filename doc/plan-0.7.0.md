@@ -28,7 +28,11 @@ También genera documentación a partir del spec y abre pantallas mediante enlac
 
 El driver y el MCP comparten herramientas fijas. El tipo de intent se pasa como argumento.
 `screens()` devuelve por host la ruta, los argumentos, el estado y los intents despachables con su
-`inputSchema` y `navigatesTo`. `navigate(type, json)` y `back(host)` pasan por los guards.
+`inputSchema` y `navigatesTo`. `kore_screen` incluye `description` en cada pantalla visible y en
+cada destino de `navigatesTo` cuando la ruta tiene descripción. En `kore_navigate`, el esquema
+de `type` enumera solo los destinos navegables y los describe en líneas con el formato
+`nombre serial: descripción` o solo el nombre si falta el texto.
+`navigate(type, json)` y `back(host)` pasan por los guards.
 `tools()` devuelve nombre, descripción e `inputSchema` por herramienta. `call(name, argumentsJson)`
 ejecuta la herramienta y devuelve JSON. El MCP consulta el proyecto aunque la app esté apagada.
 
@@ -156,10 +160,8 @@ Si la pila pierde su última pantalla enlazable, la barra vuelve a la raíz `/`.
 
 ### Descripción de ViewModel (A11)
 
-`viewModels[].description` conserva su forma y toma el texto de `@KoreScreen`. Se retiran
-`KoreModel.description`, su diagnóstico KSP, el respaldo de `KoreSpecResolver` y los fixtures del
-respaldo. Se actualizan `doc/procesador.md`, el catálogo de diagnósticos del sitio y la sección
-«Eliminado» del CHANGELOG.
+`viewModels[].description` toma el texto de `@Description` de la primera ruta descrita
+en orden por nombre calificado. Si ninguna ruta tiene descripción, vale `""`.
 
 ### Agente embebido (A12)
 
@@ -267,12 +269,12 @@ de proyecto usan el spec y el índice en disco.
 ### 1. Runtime
 
 - **Entregable.** Historial y pantalla activa por host en `KoreHostRouter`. `dispatchAwaiting`
-  en `KoreViewModel`, con las órdenes emitidas. Retiro de `KoreModel.description` del runtime, KSP y sus fixtures.
+  en `KoreViewModel`, con las órdenes emitidas.
 - **Tests.** En `kore/commonTest`, verificar la cola, el estado posterior, el alcance de los efectos
   por despacho, los errores de decodificación, validación y acción, y el vencimiento del plazo.
   En `kore-navigation/desktopTest`, montar dos hosts y comprobar la entrada activa, los redirects,
   el back y el límite y orden de los 50 eventos. Compilar con KSP fixtures con `@KoreScreen` y comprobar
-  que el spec conserva `viewModels[].description` y que `@KoreModel(description = ...)` se rechaza.
+  que `viewModels[].description` refleja la descripción de la ruta.
 - **Hecho cuando.** El runtime puede identificar la pantalla activa, atribuir la navegación a su causa
   y esperar una acción por la cola existente.
 - **Ejecutor.** `codex`. Verificación con `claude (Gradle real)`.

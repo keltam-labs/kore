@@ -73,11 +73,8 @@ func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 				for _, intent := range model.Intents {
 					action := intent.Action
 					id := "action:" + model.Name + "." + action.Name + ":" + intent.Name
-					text := docsText(action.Description, fmt.Sprintf("%s ejecuta la acción %s.", model.Name, action.Name))
+					text := docsText(intent.Description, fmt.Sprintf("%s ejecuta la acción %s.", model.Name, action.Name))
 					text += fmt.Sprintf(" Atiende el intent %s.", intent.Name)
-					if intent.Description != "" && oneLine(intent.Description) != oneLine(action.Description) {
-						text += " " + oneLine(intent.Description)
-					}
 					entry := docsEntry{ID: id, Kind: "action", Module: module.ID, Title: action.Name,
 						Text: text, Schema: intent.InputSchema}
 					for _, from := range modelScreens[model.Name] {

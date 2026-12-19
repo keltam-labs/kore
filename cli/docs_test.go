@@ -203,6 +203,31 @@ func TestGivenV2AndV3_whenReadingSpec_thenValidatesApiClients(t *testing.T) {
 	}
 }
 
+func TestDocsV3IgnoresActionDescription(t *testing.T) {
+	data, err := os.ReadFile("testdata/docs/spec.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v3 := bytes.Replace(data, []byte(`"schemaVersion": 2`), []byte(`"schemaVersion": 3`), 1)
+	if bytes.Equal(v3, data) || !bytes.Contains(v3, []byte("Abre el detalle de la nota.")) {
+		t.Fatal("se esperaba un spec v2 con la descripción de la acción open")
+	}
+	spec, err := readSpec(v3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := renderDocs(spec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"feature-notes.md", "index.jsonl"} {
+		content := string(files[name])
+		if !strings.Contains(content, "Selecciona la nota indicada.") || strings.Contains(content, "Abre el detalle de la nota.") {
+			t.Errorf("%s debe usar solo la descripción del intent Open", name)
+		}
+	}
+}
+
 func TestDocsInvalidSpec(t *testing.T) {
 	for _, invalid := range []string{
 		`{"schemaVersion":1,"modules":[]}`,

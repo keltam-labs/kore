@@ -14,6 +14,7 @@ import kotlin.reflect.KClass
  * suspend fun load() { ... }
  * ```
  *
+ * Describe cada intent con [Description] en su clase.
  * La función no admite parámetros de contexto.
  * Cada intent puede ser un sealed intermedio: cubre a todos sus subtipos. Si la función atiende varios intents y
  * recibe el intent, el parámetro es un supertipo común a todos.
@@ -26,8 +27,6 @@ import kotlin.reflect.KClass
 public annotation class Action(
     /** Los intents que atiende la función. Los lee el procesador de Kore (kore-compiler). */
     vararg val intents: KClass<out UiIntent>,
-    /** Qué hace la acción, para el Kore spec. */
-    val description: String = "",
     /** Las rutas serializables a las que puede navegar la acción. */
     val navigatesTo: Array<KClass<*>> = [],
     /** Los tipos de resultado que puede enviar al volver. */

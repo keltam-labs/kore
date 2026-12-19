@@ -4,7 +4,7 @@
 - `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
 - Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Describe la pantalla con `@Description("…")` en la clase de la ruta. El composable recibe su ViewModel anotado con `@KoreModel`.
   Usa `--shell <Clave>` para agregar `@InShell`.
 {{if .ReceiveLinks}}  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
   `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
@@ -16,7 +16,7 @@
   y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe las acciones en `@Action`. Declara intents serializables.
+- Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
   En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.

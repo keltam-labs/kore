@@ -3,6 +3,7 @@ Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleContract.kt ===
 package com.ejemplo.notas.features.mi_perfil.ui.detalle
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -14,6 +15,7 @@ data class DetalleUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface DetalleUiIntent : UiIntent {
     @Serializable
+    @Description("Incrementa el contador")
     data object Increment : DetalleUiIntent
 }
 
@@ -40,7 +42,7 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
 
-@KoreScreen(route = DetalleRoute::class, graph = com.keltam.kore.navigation.Main::class, description = "Línea 1\nLínea \"2\" y \$valor", deepLink = "mi-perfil/detalle")
+@KoreScreen(route = DetalleRoute::class, graph = com.keltam.kore.navigation.Main::class, deepLink = "mi-perfil/detalle")
 @Composable
 fun DetalleScreen(viewModel: DetalleViewModel) = DetalleContent { viewModel }
 
@@ -78,7 +80,7 @@ class DetalleViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { DetalleUiState() },
 ) {
-    @Action(DetalleUiIntent.Increment::class, description = "Incrementa el contador")
+    @Action(DetalleUiIntent.Increment::class)
     fun increment() {
         setUiState { copy(count = count + 1) }
     }
@@ -108,7 +110,9 @@ class DetalleViewModelTest {
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/DetalleRoute.kt ===
 package com.ejemplo.notas.navigation.routes.mi_perfil
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Línea 1\nLínea \"2\" y \$valor")
 data object DetalleRoute

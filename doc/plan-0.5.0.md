@@ -1,7 +1,7 @@
 # Plan de la 0.5.0. El proyecto por defecto, las descripciones y la CLI
 
 La 0.5.0 define cómo se organiza un proyecto Kore, comprueba sus dependencias en Gradle y ofrece una CLI
-para crearlo y ampliarlo. Las descripciones de los ViewModels y sus acciones pasan al Kore spec, que la app
+para crearlo y ampliarlo. Las descripciones de las pantallas y sus intents pasan al Kore spec, que la app
 puede consultar en ejecución y las herramientas pueden leer como JSON.
 
 El plan recoge las decisiones D1 a D9 y las de metadatos de la especificación de la 0.5.0 del 6 de diciembre
@@ -93,9 +93,8 @@ interfaces MVI siguen en `kore` para la capa de UI (D5).
 
 ### Las descripciones y el Kore spec
 
-`@KoreModel(description = "…")` y `@Action(Intent::class, description = "…")` documentan el ViewModel y
-la acción donde se declaran. Ambas descripciones son opcionales y valen `""` por defecto, de modo que el
-código existente sigue siendo válido.
+`@Description("…")` documenta la pantalla en su clase de ruta, cada intent en su clase
+y cada campo en su propiedad.
 
 KSP genera un Kore spec por módulo con `schemaVersion`. El JSON tiene formato estable y un esquema
 documentado. Este recorte ilustra su forma. Los nombres de campos del ejemplo, salvo `schemaVersion`,
@@ -112,7 +111,8 @@ son ilustrativos hasta que se cierre el esquema.
     "intents": [{
       "name": "Save",
       "fields": {"title": "kotlin.String"},
-      "action": {"name": "save", "description": "Guarda el borrador"}
+      "description": "Guarda el borrador",
+      "action": {"name": "save"}
     }],
     "effects": ["Saved"],
     "substates": []
@@ -121,7 +121,7 @@ son ilustrativos hasta que se cierre el esquema.
 ```
 
 Cada módulo describe los ViewModels por nombre calificado, su descripción, los campos del `UiState`,
-los intents con sus campos y tipos, la acción que atiende cada intent con su descripción, los efectos
+los intents con su descripción, campos y tipos, la acción que atiende cada intent, los efectos
 y los substates. También describe los casos de uso con sus `Params` y `Result`, los repositorios, las
 fuentes y los contratos HTTP con método, ruta y tipos cuando KSP pueda leerlos.
 
@@ -223,7 +223,7 @@ con Maestro queda para después de la 0.5.0 (D9), para mantener los E2E fuera de
 
 ### 1. Anotaciones, descripciones y Kore spec
 
-- **Entregable.** `kore-annotations`, su exposición desde `kore`, los parámetros de descripción y la
+- **Entregable.** `kore-annotations`, su exposición desde `kore`, `@Description` y la
   generación de specs por módulo y app en `kore-compiler`. Esquema documentado y tarea del plugin para
   exportar el JSON de la app.
 - **Tests.** Compilar consumidores existentes con `kore` y un dominio con el nuevo artefacto. Probar

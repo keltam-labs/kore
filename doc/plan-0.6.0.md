@@ -17,23 +17,18 @@ El plan parte del [plan de la 0.5.0](plan-0.5.0.md) y del [esquema publicado](ko
 
 ### Pantallas y argumentos (N1, N1b)
 
-`@KoreScreen(route = R::class, graph = G::class, description = "…", kind = Screen)` va en el composable.
+`@KoreScreen(route = R::class, graph = G::class, kind = DestinationKind.Screen, deepLink = KoreScreen.NO_LINK)` va en el composable.
 `kind` admite `Screen`, `Dialog` y `BottomSheet`. Si se omite `graph`, la pantalla pertenece al grafo
-`Main`. KSP deduce el ViewModel del tipo de un parámetro del composable. **Ajuste de plantilla.**
-Hoy la pantalla generada obtiene el ViewModel dentro de `Stateful<VM> { }`. La plantilla expondrá un
-parámetro tipado y usará el mismo ViewModel en el contenido. El destino generado lo resuelve en el
+`Main`. KSP deduce el ViewModel del tipo de un parámetro del composable. La plantilla expone un
+parámetro tipado y usa el mismo ViewModel en el contenido. El destino generado lo resuelve en el
 ámbito de su entrada y la preview proporciona su propio handler de estado.
 
 El ViewModel lee los argumentos con el ayudante `route<R>()` sobre `SavedStateHandle`. El constructor
 actual pasa el handle a `defaultUiState`. El ayudante necesita conservarlo para las lecturas posteriores
 y un decodificador que pueda usar el soporte de rutas tipadas sin añadir Navigation Compose a `kore`.
 
-La descripción del spec sale de `@KoreScreen` cuando la pantalla está anotada, incluso si el ViewModel
-tiene una descripción. Durante la 0.6.0, los ViewModels sin pantalla anotada conservan la descripción
-anterior como respaldo. **Ajuste de deprecación.** `KoreModel.description` es una propiedad del constructor
-de una anotación. Marcar esa propiedad con `@Deprecated` en la 0.6.0 mantiene disponible
-`@KoreModel`. Kotlin 2.5.0 no avisa en el uso de `description = …`. KSP publica el aviso al compilar.
-El parámetro se quita en la 0.7.0.
+La pantalla toma su descripción de `@Description` en la clase de la ruta. El ViewModel usa
+la primera descripción no vacía en orden por nombre calificado de ruta.
 
 ### Acciones y órdenes (N2, N3)
 
@@ -208,7 +203,7 @@ La app puede invocarla sobre la misma instancia de `KoreNavigation` que entrega 
 |---|---|
 | `kore init` | Grafos `Public` y `Session`, clave `SessionShell` y su Shell mínima. |
 | `kore init --no-shell` | Un solo grafo, sin Shell. |
-| `kore new screen` | Pantalla con `@KoreScreen` y su descripción. Con `--shell <clave>` agrega `@InShell`. |
+| `kore new screen` | Pantalla con `@KoreScreen` y `@Description` en la ruta. Con `--shell <clave>` agrega `@InShell`. |
 | `kore new graph` | Un grafo en `navigation/routes`. |
 | `kore new shell` | La clave en `navigation/routes` y su implementación en la app. |
 
@@ -234,12 +229,12 @@ La 3b incorpora guards, resultados como intents, navegación por texto en el hos
 
 ### 2. Destinos y grafos — Hecha
 
-- **Entregable.** `@KoreScreen`, `KoreGraph`, deprecación de `KoreModel.description`, registros
+- **Entregable.** `@KoreScreen`, `KoreGraph`, `@Description` en las rutas, registros
   por módulo y app, `kore-navigation` con `koreDestinations` y `KoreNavHost`, y `route<R>()`.
   El registro proporciona `resolveRoute(type, json)`. La conexión de la navegación por texto al host
   llega en la fase 3. Con Navigation Compose 2.9.2, `BottomSheet` se presenta como un diálogo con el
   contenido anclado abajo.
-- **Tests.** Compilar anotaciones con y sin grafo explícito y probar precedencia de descripciones.
+- **Tests.** Compilar anotaciones con y sin grafo explícito y comprobar la descripción de cada ruta.
   Verificar agregación con módulos directos e indirectos, destinos duplicados, resolución del ViewModel
   por entrada, cada modalidad de destino, argumentos con valores por defecto y rutas de texto válidas
   e inválidas. Comparar el inventario exportado con el registro.

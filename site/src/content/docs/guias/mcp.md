@@ -93,6 +93,9 @@ si existe y el spec del proyecto si falta. La CLI puede reutilizar el spec y el 
 Usa `"refresh": true` en `kore_find` para recargar el índice, o en `kore_spec` sin apps para recargar
 el spec del proyecto desde disco. La opción no recarga el spec publicado por una sesión.
 
+En el esquema de `kore_navigate` que publica la app, `type.enum` contiene los destinos navegables.
+`type.description` lista cada destino en una línea como `nombre serial: descripción` o solo con su nombre serial.
+
 ### Campos de las respuestas
 
 La CLI devuelve el JSON serializado en `content[0].text`, con `content[0].type` igual a `text`.
@@ -100,10 +103,11 @@ Comprueba primero `isError`. Si vale `true`, el texto contiene un objeto con `co
 errores del puente. Otros fallos, como el rechazo de argumentos por la CLI, pueden llegar como texto simple.
 
 - Una **ruta** tiene `type` (nombre serial, cadena) y `arguments` (objeto).
-- Una **pantalla visible** tiene `host` y `screen` (cadenas), `route` (objeto), `stateAvailable` (booleano),
+- Una **pantalla visible** tiene `host` y `screen` (cadenas), `route` (objeto),
+  `description` (cadena opcional), `stateAvailable` (booleano),
   `state` (valor JSON o `null`), `stateShape` (objeto opcional) e `intents` (lista de objetos). Cada intent
   tiene `type` (cadena), `description` (cadena opcional), `inputSchema` (objeto opcional) y `navigatesTo`
-  (lista de objetos con `name` y `type`, ambos cadenas). Una pantalla excluida solo publica `host` y
+  (lista de destinos navegables con `name`, `type` y `description` opcional). Una pantalla excluida solo publica `host` y
   `excluded: true`.
 - Un **despacho** tiene `stateAvailable`, `state` y, cuando está disponible, `stateShape`, con los mismos tipos
   que en la pantalla. `effects` es una lista de objetos con `type` (cadena) y `navigation` es una lista de órdenes.

@@ -41,7 +41,7 @@ node_modules/
 - `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
 - Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla en `@KoreScreen(description = …)`. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Describe la pantalla con `@Description("…")` en la clase de la ruta. El composable recibe su ViewModel anotado con `@KoreModel`.
   Usa `--shell <Clave>` para agregar `@InShell`.
   Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
   `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
@@ -52,7 +52,7 @@ node_modules/
   y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe las acciones en `@Action`. Declara intents serializables.
+- Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
   La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
   En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
@@ -1081,6 +1081,7 @@ tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configu
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesContract.kt ===
 package com.ejemplo.notas.features.notes.ui.notes
 
+import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
@@ -1095,12 +1096,15 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
+    @Description("Carga las notas guardadas")
     data object Load : NotesUiIntent
 
     @Serializable
+    @Description("Actualiza el texto del borrador")
     data class Edit(val text: String) : NotesUiIntent
 
     @Serializable
+    @Description("Guarda el borrador y actualiza la lista")
     data object Add : NotesUiIntent
 }
 
@@ -1129,7 +1133,7 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 
-@KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, description = "Muestra las notas y permite agregar una nueva", deepLink = "notes/notes")
+@KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, deepLink = "notes/notes")
 @Composable
 fun NotesScreen(viewModel: NotesViewModel) = NotesContent { viewModel }
 
@@ -1181,18 +1185,18 @@ class NotesViewModel(
     savedStateHandle = savedStateHandle,
     defaultUiState = { NotesUiState() },
 ) {
-    @Action(NotesUiIntent.Load::class, description = "Carga las notas guardadas")
+    @Action(NotesUiIntent.Load::class)
     fun load() {
         val notes = repository.list()
         setUiState { copy(notes = notes) }
     }
 
-    @Action(NotesUiIntent.Edit::class, description = "Actualiza el texto del borrador")
+    @Action(NotesUiIntent.Edit::class)
     fun edit(intent: NotesUiIntent.Edit) {
         setUiState { copy(draft = intent.text) }
     }
 
-    @Action(NotesUiIntent.Add::class, description = "Guarda el borrador y actualiza la lista")
+    @Action(NotesUiIntent.Add::class)
     fun add() {
         val text = addNote(AddNoteUC.Params(uiState.draft)).text ?: return
         repository.add(text)
@@ -1404,9 +1408,11 @@ object SessionShell : KoreShellKey
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/NotesRoute.kt ===
 package com.ejemplo.notas.navigation.routes.notes
 
+import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
+@Description("Muestra las notas y permite agregar una nueva")
 data object NotesRoute
 === settings.gradle.kts ===
 pluginManagement {
