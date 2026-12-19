@@ -119,15 +119,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState = savedInstanceState)
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-            intent.dataString?.let(KoreDeepLinks::open)
+            intent.dataString?.let(block = KoreDeepLinks::open)
         }
-        setContent { App() }
+        setContent {
+            App()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent = intent)
         setIntent(intent)
-        intent.dataString?.let(KoreDeepLinks::open)
+        intent.dataString?.let(block = KoreDeepLinks::open)
     }
 }
 ```
@@ -182,7 +184,8 @@ En el `Info.plist` del target agrega estas claves dentro del diccionario raíz.
 </array>
 ```
 
-En `MainViewController.kt` de `iosMain`, exporta una función para Swift.
+En `iosMain`, Swift llama a `MainViewControllerKt.mainViewController()` para crear la vista.
+En el mismo archivo `MainViewController.kt`, exporta una función para abrir enlaces.
 
 ```kotlin
 import com.keltam.kore.navigation.KoreDeepLinks

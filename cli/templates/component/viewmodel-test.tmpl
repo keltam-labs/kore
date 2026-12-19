@@ -27,24 +27,14 @@ class {{.Name}}ViewModelTest {
                 intent = it,
             )
         }
-{{if .Example}}        vm.execUiIntent(
-            intent = {{.Name}}UiIntent.Edit(
-                text = "Comprar pan",
-            ),
-        )
-        awaitIdle(
-            owner = vm,
-        )
+{{if .Example}}        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "Comprar pan"))
+        awaitIdle(owner = vm)
 {{end}}
-        vm.execUiIntent(
-            intent = {{.Name}}UiIntent.{{if .Example}}Add{{else}}Increment{{end}},
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = {{.Name}}UiIntent.{{if .Example}}Add{{else}}Increment{{end}})
+        awaitIdle(owner = vm)
 
         {{if .Example}}assertEquals(
-            expected = listOf("Comprar pan"),
+            expected = listOf(element = "Comprar pan"),
             actual = vm.uiState.notes,
         )
         assertEquals(

@@ -10,14 +10,14 @@ import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class DetalleUiState(val count: Int = 0) : UiState
+data class DetalleUiState(
+    val count: Int = 0,
+) : UiState
 
 @Serializable
 sealed interface DetalleUiIntent : UiIntent {
     @Serializable
-    @Description(
-        value = "Incrementa el contador",
-    )
+    @Description(value = "Incrementa el contador")
     data object Increment : DetalleUiIntent
 }
 
@@ -37,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiIntent as UiIntent
+import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiState as UiState
 import com.ejemplo.notas.navigation.routes.Session
 import com.ejemplo.notas.navigation.routes.notes.DetalleRoute
 import com.keltam.kore.KoreScreen
@@ -54,45 +56,36 @@ import com.keltam.kore.compose.uiState
 fun DetalleScreen() = Stateful<DetalleViewModel> {
     val state by uiState()
     Column(
-        modifier = Modifier.fillMaxSize().padding(
-            all = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(
-            space = 8.dp,
-        ),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(
-            text = "Contador: ${state.count}",
-        )
+        Text(text = "Contador: ${state.count}")
         Button(
             onClick = {
-                execUiIntent(
-                    intent = DetalleUiIntent.Increment,
-                )
+                execUiIntent(intent = UiIntent.Increment)
             },
         ) {
-            Text(
-                text = "Incrementar",
-            )
+            Text(text = "Incrementar")
         }
     }
 }
 
 @Preview
 @Composable
-private fun DetallePreview() {
-    MaterialTheme {
-        ScreenPreview(
-            uiState = DetalleUiState(),
-        ) {
-            DetalleScreen()
-        }
+private fun DetalleScreenPreview() = MaterialTheme {
+    ScreenPreview(uiState = UiState()) {
+        DetalleScreen()
     }
 }
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleViewModel.kt ===
 package com.ejemplo.notas.features.notes.ui.detalle
 
 import androidx.lifecycle.SavedStateHandle
+import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiEffect as UiEffect
+import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiIntent as UiIntent
+import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
@@ -101,16 +94,14 @@ import com.keltam.kore.KoreViewModel
 @KoreModel
 class DetalleViewModel(
     savedStateHandle: SavedStateHandle,
-) : KoreViewModel<DetalleUiState, DetalleUiIntent, DetalleUiEffect>(
+) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
-    defaultUiState = { DetalleUiState() },
+    defaultUiState = { UiState() },
 ) {
-    @Action(DetalleUiIntent.Increment::class)
+    @Action(UiIntent.Increment::class)
     fun increment() {
         setUiState {
-            copy(
-                count = count + 1,
-            )
+            copy(count = count + 1)
         }
     }
 }
@@ -139,12 +130,8 @@ class DetalleViewModelTest {
             )
         }
 
-        vm.execUiIntent(
-            intent = DetalleUiIntent.Increment,
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = DetalleUiIntent.Increment)
+        awaitIdle(owner = vm)
 
         assertEquals(
             expected = 1,

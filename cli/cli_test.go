@@ -163,6 +163,28 @@ func TestInitGolden(t *testing.T) {
 	}
 }
 
+func TestGeneratedStyle(t *testing.T) {
+	root := tempProject(t)
+	result := invoke(t, root, "init", "Notas", "--package", "org.ejemplo.notas", "--web", "--dir", ".")
+	generated := snapshot(t, root, result.Created)
+	for _, want := range []string{
+		"./gradlew spotlessCheck build",
+		"fun mainViewController(): UIViewController",
+		"MainViewControllerKt.mainViewController()",
+		"KoreViewModel<UiState, UiIntent, UiEffect>",
+		"modifier = Modifier\n            .fillMaxSize()\n            .padding(all = 24.dp),",
+		"private fun NotesScreenPreview() = MaterialTheme {",
+		"import org.ejemplo.notas.features.notes.fixture.FakeNotesRepository\nimport kotlin.test.Test",
+	} {
+		if !strings.Contains(generated, want) {
+			t.Errorf("falta %q en el proyecto generado", want)
+		}
+	}
+	if strings.Contains(generated, "koreNameArguments") || strings.Contains(generated, "@file:Suppress") {
+		t.Error("la app de ejemplo no necesita migración ni supresiones")
+	}
+}
+
 func TestInitRejectsInvalidKoreVersionBeforeWriting(t *testing.T) {
 	for _, version := range []string{"0.1", "v0.1.0", "estable"} {
 		root := tempProject(t)
@@ -322,7 +344,7 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 			initForTest(t, root, "--kore-version", version)
 			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
 			if !bytes.Contains(initial, []byte("fun NotesScreen() = Stateful<NotesViewModel> {")) ||
-				!bytes.Contains(initial, []byte("            NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
+				!bytes.Contains(initial, []byte("        NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
 				t.Fatal("la pantalla y la preview deben compartir NotesScreen()")
 			}
 			if !bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)) {
@@ -482,6 +504,9 @@ func TestNewGolden(t *testing.T) {
 		{"screen-shell", []string{"screen", "mi-perfil", "Cuenta", "--graph", "Cuenta", "--shell", "PerfilShell"}},
 		{"screen-feature-graph", []string{"screen", "notes", "Historial"}},
 		{"usecase", []string{"usecase", "mi-perfil", "Guardar", "--params", "--result"}},
+		{"usecase-simple", []string{"usecase", "notes", "Leer"}},
+		{"usecase-params", []string{"usecase", "notes", "Editar", "--params"}},
+		{"usecase-result", []string{"usecase", "notes", "Cargar", "--result"}},
 		{"repository", []string{"repository", "mi-perfil", "Perfil"}},
 		{"datasource-local", []string{"datasource", "mi-perfil", "Cache", "--local"}},
 		{"datasource-remote", []string{"datasource", "mi-perfil", "Perfil", "--remote"}},
@@ -938,6 +963,7 @@ func TestScreenImportCollisions(t *testing.T) {
 	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
 
 object Button : KoreGraph()
+object UiIntent : KoreGraph()
 object Grafos {
     object Cuenta : KoreGraph()
 }
@@ -949,6 +975,12 @@ object Paneles {
 		name, graph, shell string
 		expected           []string
 	}{
+		{"Contrato", "UiIntent", "", []string{
+			"import ejemplo.nav.UiIntent as UiIntentGraph\n",
+			"ContratoUiIntent as UiIntent\n",
+			"graph = UiIntentGraph::class,",
+			"execUiIntent(intent = UiIntent.Increment)",
+		}},
 		{"Compose", "Button", "", []string{
 			"import androidx.compose.material3.Button\n",
 			"import ejemplo.nav.Button as ButtonGraph\n",
@@ -958,7 +990,7 @@ object Paneles {
 			"import ejemplo.nav.Grafos.Cuenta\n",
 			"import ejemplo.nav.Paneles.Cuenta as CuentaShell\n",
 			"graph = Cuenta::class,",
-			"@InShell(\n    key = CuentaShell::class,\n)",
+			"@InShell(key = CuentaShell::class)",
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -997,7 +1029,7 @@ object Otro : KoreGraph()
 	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
 	generated := snapshot(t, root, result.Created)
 	if !strings.Contains(generated, "import ejemplo.nav.Contenedor.PanelShell\n") ||
-		!strings.Contains(generated, "@InShell(\n    key = PanelShell::class,\n)") {
+		!strings.Contains(generated, "@InShell(key = PanelShell::class)") {
 		t.Fatal("la pantalla debe importar la Shell anidada")
 	}
 	invoke(t, root, "new", "feature", "perfil")

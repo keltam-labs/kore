@@ -32,7 +32,8 @@ kore init Notas --package com.ejemplo.notas
 
 Para compilar el proyecto generado, configura las
 [credenciales de GitHub Packages](/kore/tutorial/01-instalacion/#credenciales-de-github-packages).
-Fuera de macOS, agrega `-Pkore.ios=false` a `./gradlew build` para desactivar los targets de iOS.
+Desde la raíz del proyecto, ejecuta `./gradlew spotlessCheck build`, igual que el workflow generado.
+Las plantillas ya nombran los argumentos y no requieren migración. Fuera de macOS, agrega `-Pkore.ios=false` para desactivar iOS.
 
 ## Comandos
 
@@ -78,6 +79,20 @@ Cuando agregues tu tema, declara la dependencia al módulo de diseño en `:apps:
 y reemplaza a mano `MaterialTheme` por tu composable en `App.kt`.
 
 `kore new screen` usa el composable marcado con `@KoreTheme` en la preview de cada pantalla nueva.
+Por ejemplo, la pantalla de Notas importa su contrato con alias y genera esta preview con el tema predeterminado.
+
+```kotlin
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
+
+@Preview
+@Composable
+private fun NotesScreenPreview() = MaterialTheme {
+    ScreenPreview(uiState = UiState(notes = listOf(element = "Comprar pan"))) {
+        NotesScreen()
+    }
+}
+```
+
 Si el tema vive en otro módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
 La CLI solo acepta el tema en
 `:core:design`, en un módulo que declare `kore { design() }`

@@ -1,6 +1,9 @@
 package {{.Package}}
 
 import androidx.lifecycle.SavedStateHandle
+import {{.Package}}.{{.Name}}UiEffect as UiEffect
+import {{.Package}}.{{.Name}}UiIntent as UiIntent
+import {{.Package}}.{{.Name}}UiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
@@ -15,39 +18,29 @@ class {{.Name}}ViewModel(
     {{if .Example}}private val repository: NotesRepository,
     private val addNote: AddNoteUC,
     {{end}}
-) : KoreViewModel<{{.Name}}UiState, {{.Name}}UiIntent, {{.Name}}UiEffect>(
+) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
-    defaultUiState = { {{.Name}}UiState() },
+    defaultUiState = { UiState() },
 ) {
-    {{if .Example}}@Action({{.Name}}UiIntent.Load::class)
+    {{if .Example}}@Action(UiIntent.Load::class)
     fun load() {
         val notes = repository.list()
         setUiState {
-            copy(
-                notes = notes,
-            )
+            copy(notes = notes)
         }
     }
 
-    @Action({{.Name}}UiIntent.Edit::class)
-    fun edit(intent: {{.Name}}UiIntent.Edit) {
+    @Action(UiIntent.Edit::class)
+    fun edit(intent: UiIntent.Edit) {
         setUiState {
-            copy(
-                draft = intent.text,
-            )
+            copy(draft = intent.text)
         }
     }
 
-    @Action({{.Name}}UiIntent.Add::class)
+    @Action(UiIntent.Add::class)
     fun add() {
-        val text = addNote(
-            params = AddNoteUC.Params(
-                text = uiState.draft,
-            ),
-        ).text ?: return
-        repository.add(
-            text = text,
-        )
+        val text = addNote(params = AddNoteUC.Params(text = uiState.draft)).text ?: return
+        repository.add(text = text)
         val notes = repository.list()
         setUiState {
             copy(
@@ -56,12 +49,10 @@ class {{.Name}}ViewModel(
             )
         }
     }
-    {{else}}@Action({{.Name}}UiIntent.Increment::class)
+    {{else}}@Action(UiIntent.Increment::class)
     fun increment() {
         setUiState {
-            copy(
-                count = count + 1,
-            )
+            copy(count = count + 1)
         }
     }
     {{end}}

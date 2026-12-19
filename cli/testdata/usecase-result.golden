@@ -1,0 +1,36 @@
+Creados: 2
+Modificados: 0
+=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUC.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import com.keltam.kore.UseCase
+
+// kore:test usecase result
+@UseCase
+class CargarUC {
+    data class Result(
+        val text: String,
+    )
+
+    operator fun invoke(): Result = Result(
+        text = "Listo",
+    )
+}
+=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUCTest.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CargarUCTest {
+    @Test
+    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+        val useCase = CargarUC()
+        val result = useCase()
+
+        assertEquals(
+            expected = CargarUC.Result(text = "Listo"),
+            actual = result,
+        )
+    }
+}

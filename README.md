@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://docs.keltam.com/kore/guias/navegacion
 
 ## Estado
 
-Esta documentación corresponde a **Kore 0.2.0**. Consulta el [CHANGELOG](CHANGELOG.md).
+Esta documentación corresponde a **Kore 0.3.0**. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -77,8 +77,10 @@ Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTP
 o agrega un token con acceso de lectura a `~/.netrc`.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
 kore init Notas --package com.ejemplo.notas
+cd Notas
+./gradlew spotlessCheck build
 ```
 
 Usa `@Description` en la clase de la ruta para describir la pantalla, en la clase del intent
@@ -91,7 +93,9 @@ Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/)
 
 ## Requisitos
 
-- **Kotlin** 2.5 o más nuevo. E3 requiere Kotlin 2.5.x (Kore se compila con Kotlin 2.5.0).
+- **Kotlin** 2.5 o más nuevo para las bibliotecas. El comprobador E3 y su migración requieren Kotlin 2.5.x.
+  Con otra versión, incluida la integrada en AGP, Kore omite E3 y avisa una vez por build.
+  Si solicitas `koreNameArguments` con esa versión, la tarea falla.
 - **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
   Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
 - **JDK 17** o más nuevo en JVM y Android para los artefactos base. El backend opcional
@@ -137,7 +141,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.keltam.kore") version "0.2.0"
+        id("com.keltam.kore") version "0.3.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
@@ -169,7 +173,7 @@ y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pa
 paso de Gradle del workflow del cliente.
 
 ```yaml
-- run: ./gradlew build
+- run: ./gradlew spotlessCheck build
   env:
     KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
     KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
@@ -202,7 +206,7 @@ kore {
 }
 ```
 
-El plugin exige [argumentos nombrados](doc/estilo.md#e3--los-argumentos-siempre-van-nombrados) por defecto.
+Con Kotlin 2.5.x, el plugin exige [argumentos nombrados](doc/estilo.md#e3--los-argumentos-siempre-van-nombrados) por defecto.
 Para migrar por módulo, usa `kore { namedArguments = false }` en los que aún no estén listos.
 Con Kotlin 2.5.x, corre `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa los cambios
 y vuelve a activar E3. Consulta la [referencia del plugin](site/src/content/docs/referencia/plugin.mdx).
@@ -369,6 +373,10 @@ Dentro están los interactores `uiState()`, `execUiIntent(intent = intent)`, `On
 `disableUiSubstate<T>()`, `disableAllUiSubstates()`) y `OnInit { }`, que corre una sola vez por ViewModel:
 
 ```kotlin
+import com.ejemplo.session.SessionUiEffect as UiEffect
+import com.ejemplo.session.SessionUiIntent as UiIntent
+import com.ejemplo.session.SessionUiSubstate as UiSubstate
+
 @KoreScreen(
     route = SessionRoute::class,
     deepLink = "session",
@@ -376,18 +384,18 @@ Dentro están los interactores `uiState()`, `execUiIntent(intent = intent)`, `On
 @Composable
 fun SessionScreen() = Stateful<SessionViewModel> {
     val state by uiState()
-    OnInit { execUiIntent(intent = SessionUiIntent.Initialization) }
+    OnInit { execUiIntent(intent = UiIntent.Initialization) }
     OnUiEffect { effect ->
-        if (effect is SessionUiEffect.Closed) {
+        if (effect is UiEffect.Closed) {
             navigator.back()
         }
     }
-    DialogUiSubstate<SessionUiSubstate.ConfirmClose> {
+    DialogUiSubstate<UiSubstate.ConfirmClose> {
         ConfirmCloseDialog(onClose = ::dismiss)
     }
     SessionContent(
         state = state,
-        onClose = { execUiIntent(intent = SessionUiIntent.Close) },
+        onClose = { execUiIntent(intent = UiIntent.Close) },
     )
 }
 ```

@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import {{.Package}}.{{.Name}}UiIntent as UiIntent
+import {{.Package}}.{{.Name}}UiState as UiState
 import com.keltam.kore.KoreScreen
 {{if .Example}}import com.keltam.kore.compose.OnInit
 {{end}}import com.keltam.kore.compose.ScreenPreview
@@ -31,74 +33,48 @@ import com.keltam.kore.compose.uiState
     graph = {{or ($imports.Alias .Graph) (shortName .Graph)}}::class,
 {{if .DeepLink}}    deepLink = {{quote .DeepLink}},
 {{end}})
-{{if .Shell}}@InShell(
-    key = {{or ($imports.Alias .Shell) (shortName .Shell)}}::class,
-)
+{{if .Shell}}@InShell(key = {{or ($imports.Alias .Shell) (shortName .Shell)}}::class)
 {{end}}@Composable
 fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
     val state by uiState()
     {{if .Example}}OnInit {
-        execUiIntent(
-            intent = {{.Name}}UiIntent.Load,
-        )
+        execUiIntent(intent = UiIntent.Load)
     }
     {{end}}
     Column(
-        modifier = Modifier.fillMaxSize().padding(
-            all = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(
-            space = 8.dp,
-        ),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        {{if .Example}}Text(
-            text = "Notas",
-        )
+        {{if .Example}}Text(text = "Notas")
         OutlinedTextField(
             value = state.draft,
             onValueChange = {
-                execUiIntent(
-                    intent = {{.Name}}UiIntent.Edit(
-                        text = it,
-                    ),
-                )
+                execUiIntent(intent = UiIntent.Edit(text = it))
             },
             label = {
-                Text(
-                    text = "Nueva nota",
-                )
+                Text(text = "Nueva nota")
             },
         )
         Button(
             onClick = {
-                execUiIntent(
-                    intent = {{.Name}}UiIntent.Add,
-                )
+                execUiIntent(intent = UiIntent.Add)
             },
             enabled = state.draft.isNotBlank(),
         ) {
-            Text(
-                text = "Agregar",
-            )
+            Text(text = "Agregar")
         }
         state.notes.forEach {
-            Text(
-                text = it,
-            )
+            Text(text = it)
         }
-        {{else}}Text(
-            text = "Contador: ${state.count}",
-        )
+        {{else}}Text(text = "Contador: ${state.count}")
         Button(
             onClick = {
-                execUiIntent(
-                    intent = {{.Name}}UiIntent.Increment,
-                )
+                execUiIntent(intent = UiIntent.Increment)
             },
         ) {
-            Text(
-                text = "Incrementar",
-            )
+            Text(text = "Incrementar")
         }
         {{end}}
     }
@@ -106,14 +82,8 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
 
 @Preview
 @Composable
-private fun {{.Name}}Preview() {
-    {{or ($imports.Alias .Theme) (shortName .Theme)}} {
-        ScreenPreview(
-            uiState = {{.Name}}UiState({{if .Example}}
-                notes = listOf("Comprar pan"),
-            {{end}}),
-        ) {
-            {{.Name}}Screen()
-        }
+private fun {{.Name}}ScreenPreview() = {{or ($imports.Alias .Theme) (shortName .Theme)}} {
+    ScreenPreview(uiState = UiState({{if .Example}}notes = listOf(element = "Comprar pan"){{end}})) {
+        {{.Name}}Screen()
     }
 }

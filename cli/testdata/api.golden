@@ -1,6 +1,8 @@
 Creados: 4
 Modificados: 1
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.api
 
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
@@ -8,13 +10,15 @@ import com.keltam.kore.networking.DtoMapper
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class PerfilDto(val text: String)
+internal data class PerfilDto(
+    val text: String,
+)
 
 @DtoMapper
-internal fun PerfilDto.toPerfil(): Perfil = Perfil(
-    text = text,
-)
+internal fun PerfilDto.toPerfil(): Perfil = Perfil(text = text)
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.api
 
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
@@ -25,12 +29,12 @@ import com.keltam.kore.networking.NetworkOutput
 // kore:test api
 @RemoteDS
 interface PerfilRemoteDS {
-    @Get(
-        path = "items",
-    )
+    @Get(path = "items")
     suspend fun items(): NetworkOutput<List<Perfil>>
 }
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDSTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.api
 
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
@@ -40,13 +44,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.test.runTest
 
 class PerfilRemoteDSTest {
     @Test
-    fun `Dada una respuesta JSON cuando se consultan los elementos entonces se convierten al modelo de dominio`() = runTest {
+    fun `Dado el JSON cuando se consultan los elementos entonces se convierten al dominio`() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = "/items",
@@ -66,13 +70,7 @@ class PerfilRemoteDSTest {
                 errorMapper = null,
             )
             assertEquals(
-                expected = Output.Success(
-                    data = listOf(
-                        Perfil(
-                            text = "Comprar pan",
-                        ),
-                    ),
-                ),
+                expected = Output.Success(data = listOf(element = Perfil(text = "Comprar pan"))),
                 actual = remote.items(),
             )
         } finally {
@@ -81,9 +79,13 @@ class PerfilRemoteDSTest {
     }
 }
 === features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/model/Perfil.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.domain.model
 
-data class Perfil(val text: String)
+data class Perfil(
+    val text: String,
+)
 === features/mi-perfil/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -105,23 +107,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.mi_perfil.data"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }

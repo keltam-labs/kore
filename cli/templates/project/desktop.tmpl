@@ -8,10 +8,8 @@ import java.net.URI
 fun main(args: Array<String>) {
     startKore()
     args.firstOrNull()?.let { url ->
-        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) {
-            KoreDeepLinks.open(
-                url = url,
-            )
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(defaultValue = false)) {
+            KoreDeepLinks.open(url = url)
         }
     }
 {{else}}

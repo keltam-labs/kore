@@ -6,17 +6,13 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 
-private const val ApiBaseUrl = "https://api.example.com/"
+private const val API_BASE_URL = "https://api.example.com/"
 
 @HttpClientInstance
 fun apiClient(): HttpClient = HttpClient {
     expectSuccess = true
     defaultRequest {
-        url(
-            urlString = ApiBaseUrl,
-        )
+        url(urlString = API_BASE_URL)
     }
-    install(
-        plugin = ContentNegotiation,
-    ) { json() }
+    install(plugin = ContentNegotiation) { json() }
 }

@@ -10,19 +10,11 @@ import androidx.compose.ui.unit.dp
 import com.keltam.kore.navigation.KoreShell
 import {{.BasePackage}}.navigation.routes.{{.Name}}
 
-@KoreShell(
-    key = {{.Name}}::class,
-)
+@KoreShell(key = {{.Name}}::class)
 @Composable
 internal fun {{.Name}}Frame(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Box(
-            modifier = Modifier.padding(
-                all = 8.dp,
-            ),
-        ) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.padding(all = 8.dp)) {
             content()
         }
     }

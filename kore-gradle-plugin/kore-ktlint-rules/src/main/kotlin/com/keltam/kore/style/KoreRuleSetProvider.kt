@@ -8,6 +8,7 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.RuleProvider
 import com.pinterest.ktlint.rule.engine.core.api.RuleSetId
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfigProperty
 import com.pinterest.ktlint.ruleset.standard.rules.ChainMethodContinuationRule
 import com.pinterest.ktlint.ruleset.standard.rules.IndentationRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -45,7 +46,12 @@ internal typealias Emit = (Int, String, Boolean) -> AutocorrectDecision
 
 internal abstract class KoreRule(
     name: String,
-) : Rule(RuleId("kore:$name"), About(maintainer = "Kore")),
+    properties: Set<EditorConfigProperty<*>> = emptySet(),
+) : Rule(
+    RuleId("kore:$name"),
+    About(maintainer = "Kore"),
+    usesEditorConfigProperties = properties,
+),
     RuleAutocorrectApproveHandler
 
 internal fun ASTNode.startsLine(): Boolean = treePrev?.psi is PsiWhiteSpace && '\n' in treePrev.text

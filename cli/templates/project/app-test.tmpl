@@ -18,9 +18,9 @@ class AppTest {
     @Test
     fun `Dado el inicio de la app cuando se muestra la pantalla entonces aparece Notas`() = runComposeUiTest {
         startKore()
-        setContent { App() }
-        onNodeWithText(
-            text = "Notas",
-        ).assertIsDisplayed()
+        setContent {
+            App()
+        }
+        onNodeWithText(text = "Notas").assertIsDisplayed()
     }
 }

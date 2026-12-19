@@ -1,6 +1,8 @@
 package com.keltam.kore.style
 
 import com.pinterest.ktlint.rule.engine.core.api.column
+import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import com.pinterest.ktlint.rule.engine.core.api.indent20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
@@ -15,7 +17,13 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
-internal class NamedArgumentWrappingRule : KoreRule("named-argument-wrapping") {
+internal class NamedArgumentWrappingRule : KoreRule("named-argument-wrapping", setOf(MAX_LINE_LENGTH_PROPERTY)) {
+    private var maxLineLength = 0
+
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+    }
+
     override fun beforeVisitChildNodes(
         node: ASTNode,
         emit: Emit,
@@ -43,7 +51,7 @@ internal class NamedArgumentWrappingRule : KoreRule("named-argument-wrapping") {
             return
         }
         val width = node.column - 1 + arg.textLength + 2 + close.remainingLineLength()
-        if (width > 120) {
+        if (width > maxLineLength) {
             list.wrap(emit)
         }
     }

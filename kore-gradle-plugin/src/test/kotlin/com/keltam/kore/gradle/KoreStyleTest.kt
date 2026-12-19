@@ -135,6 +135,127 @@ internal class KoreStyleTest : KorePluginTestKit() {
     }
 
     @Test
+    fun overlaysOnlyExplicitSettingsOnKoreDefaults() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        val original = """
+            package com.ejemplo.start
+
+            class Example(val value: String)
+
+            val example = Example(value = "Una cadena que supera el límite corto")
+        """.trimIndent()
+
+        // ktlint comparte la caché de EditorConfig por ruta incluso entre motores del mismo daemon.
+        val root = project.resolve("consumer/src/main/kotlin")
+
+        fun source(
+            directory: String,
+            config: String,
+        ) = root.resolve(directory).run {
+            mkdirs()
+            resolve(".editorconfig").writeText("root = true\n$config")
+            resolve("Example.kt").apply { writeText(original) }
+        }
+        val charset = "[*]\ncharset = utf-8\n"
+        val defaults = source("defaults", "")
+        val unrelated = source("charset", charset)
+        val limited = source("limited", charset + "[*.kt]\nmax_line_length = 60\nktlint_standard_indent = enabled\n")
+
+        runner(project, ":consumer:spotlessApply").build()
+
+        val baseline = defaults.readText()
+        assertContains(baseline, "class Example(\n    val value: String,")
+        assertContains(baseline, "Example(value =")
+        assertEquals(baseline, unrelated.readText())
+        val shorter = limited.readText()
+        assertFalse("val example = Example(value =" in shorter)
+        assertFalse(shorter.lines().any { it.length > 60 })
+        assertContains(shorter, "class Example(\n    val value: String,")
+    }
+
+    @Test
+    fun keepsKotlinFormatDeclaredAfterKore() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        project.resolve(".editorconfig").writeText("root = true\n")
+        val script = project.moduleScript(":consumer")
+        script.appendText(
+            """
+            apply(plugin = "com.diffplug.spotless")
+            configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+                kotlin {
+                    target("src/**/*.kt")
+                    // ktlint_official también parte la firma con un parámetro por defecto.
+                    val threshold =
+                        "ktlint_class_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than"
+                    ktlint().editorConfigOverride(mapOf(threshold to "2"))
+                }
+            }
+            """.trimIndent().let {
+                "\n$it\n"
+            },
+        )
+        project.writeJvmSource(":consumer", "Example.kt", "class Example( val value:Int )")
+        runner(project, ":consumer:spotlessApply", "--configuration-cache").build()
+        val source = project.resolve("consumer/src/main/kotlin/Example.kt")
+        assertEquals("class Example(val value: Int)", source.readText().trim())
+    }
+
+    @Test
+    fun migratesAndroidKotlinAndJavaDirectories() {
+        val project = androidFixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.jvm") version "$kotlinVersion" apply false
+                id("com.android.application") version "$agpVersion"
+                id("com.keltam.kore") version "$koreVersion" apply false
+            }
+            // Solo E3, como en los módulos internos de Kore. Esta prueba no necesita arranque ni KSP.
+            apply<com.keltam.kore.gradle.NamedArgumentsPlugin>()
+            android {
+                ${androidSdkConfig(
+                "com.ejemplo.android",
+                app = true,
+            )}
+                sourceSets.getByName("main").kotlin.srcDir("custom")
+                sourceSets.getByName("debug").java.srcDir("debugJava")
+            }
+            androidComponents.onVariants { variant ->
+                variant.sources.kotlin?.addStaticSourceDirectory("variantKotlin")
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            """,
+            withKoreBuild = true,
+        )
+        val main = project.resolve("consumer/src/main")
+        main.mkdirs()
+        main.resolve("AndroidManifest.xml").writeText("<manifest><application /></manifest>")
+        // La misma declaración en debug y release fallaría si se mezclaran las variantes.
+        val directories = listOf("custom", "debugJava", "variantKotlin", "src/debug/java", "src/release/java")
+        val sources = directories.map { directory ->
+            val name = directory.substringAfterLast('/')
+            project.resolve("consumer/$directory/Example.kt").apply {
+                parentFile.mkdirs()
+                writeText("package com.ejemplo.$name\nfun label(value: Int) = value\nval title = label(42)")
+            }
+        }
+        val result = runner(project, ":consumer:koreNameArguments", "--configuration-cache").build()
+        for (variant in listOf("Debug", "Release")) {
+            assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:compile${variant}Kotlin")?.outcome)
+        }
+        val module = project.resolve("consumer")
+        val reported = module.resolve("build/kore/named-arguments.tsv").readLines().map {
+            module.resolve(it.substringBefore('\t')).canonicalFile
+        }
+        sources.forEach { source ->
+            assertContains(reported, source.canonicalFile)
+            assertContains(source.readText(), "label(value = 42)")
+        }
+    }
+
+    @Test
     fun suggestsKotlinPluginForAndroidBuiltInKotlin() {
         val project = androidFixture(
             """
@@ -151,13 +272,13 @@ internal class KoreStyleTest : KorePluginTestKit() {
             kore { androidHost("com.ejemplo.shared") }
             """,
         )
-        val result = runner(project, ":consumer:help").buildAndFail()
+        val result = runner(project, ":consumer:help").build()
         assertContains(result.output, "Kotlin integrado de AGP")
         assertContains(result.output, "id(\"org.jetbrains.kotlin.jvm\") version \"$kotlinVersion\" apply false")
     }
 
     @Test
-    fun rejectsAnotherKotlinMinorAtConfigurationTime() {
+    fun warnsOnceAndSkipsE3ForAnotherKotlinMinor() {
         val project = fixture(
             """
             plugins {
@@ -172,13 +293,16 @@ internal class KoreStyleTest : KorePluginTestKit() {
             """,
             withKoreBuild = true,
         )
-        val result = runner(project, ":consumer:help").buildAndFail()
-        assertContains(result.output, "[Kore] E3 requiere Kotlin 2.5.x. Versión actual: 2.4.21")
-        assertContains(result.output, "kore { namedArguments = false }")
-        project.moduleScript(":consumer").appendText("\nkore { namedArguments = false }\n")
+        project.resolve("settings.gradle.kts").appendText("\ninclude(\":other\")\n")
+        project.moduleScript(":consumer").copyTo(project.moduleScript(":other"))
         project.writeJvmSource(":consumer", "Example.kt", "fun example() = println(42)")
-        val compiled = runner(project, ":consumer:compileKotlin").build()
+        val compiled = runner(project, ":consumer:compileKotlin", ":other:help", "--parallel").build()
+        val warning = "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21."
+        assertEquals(1, compiled.output.split(warning).size - 1)
         assertEquals(TaskOutcome.SUCCESS, compiled.task(":consumer:compileKotlin")?.outcome)
+        project.moduleScript(":consumer").appendText("\nkore { namedArguments = false }\n")
+        project.moduleScript(":other").appendText("\nkore { namedArguments = false }\n")
+        assertFalse(warning in runner(project, ":consumer:help").build().output)
         val failed = runner(project, ":consumer:koreNameArguments").buildAndFail()
         assertContains(failed.output, "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x")
         assertFalse("namedArguments = false" in failed.output)

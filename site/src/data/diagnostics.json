@@ -8,11 +8,19 @@
 			"anchor": "kore-d6f98a595e27"
 		},
 		{
-			"message": "[Kore] E3 requiere Kotlin 2.5.x. Versión actual: <versión>. Para desactivar E3 usa kore { namedArguments = false }.",
-			"correction": "Usa Kotlin 2.5.x o desactiva E3 en el módulo con `kore { namedArguments = false }`.",
+			"message": "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: <versión>.",
+			"correction": "Ejecuta la migración con Kotlin 2.5.x.",
 			"group": "Estilo de Kotlin",
 			"severity": "error",
-			"anchor": "kore-b0c64d34facb"
+			"anchor": "kore-ff4875945af7"
+		},
+		{
+			"message": "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
+			"correction": "Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`.",
+			"group": "Estilo de Kotlin",
+			"severity": "warning",
+			"anchor": "kore-6cf9421c2027",
+			"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
 		},
 		{
 			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",

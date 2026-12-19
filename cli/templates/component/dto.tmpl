@@ -5,9 +5,9 @@ import {{.FeaturePackage}}.domain.model.{{.Name}}
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class {{.Name}}Dto(val text: String)
+internal data class {{.Name}}Dto(
+    val text: String,
+)
 
 @DtoMapper
-internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(
-    text = text,
-)
+internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(text = text)

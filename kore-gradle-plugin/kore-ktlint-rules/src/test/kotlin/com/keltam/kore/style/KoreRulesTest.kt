@@ -3,8 +3,10 @@ package com.keltam.kore.style
 import com.pinterest.ktlint.cli.ruleset.core.api.RuleSetProviderV3
 import com.pinterest.ktlint.rule.engine.api.Code
 import com.pinterest.ktlint.rule.engine.api.EditorConfigDefaults
+import com.pinterest.ktlint.rule.engine.api.EditorConfigOverride
 import com.pinterest.ktlint.rule.engine.api.KtLintRuleEngine
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision.ALLOW_AUTOCORRECT
+import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.propertyTypes
 import java.nio.file.Files
 import java.nio.file.Path
@@ -16,18 +18,24 @@ import kotlin.test.fail
 
 class KoreRulesTest {
     private val rules = KoreRuleSetProvider().getRuleProviders()
-    private val engine = KtLintRuleEngine(ruleProviders = rules)
+    private val engine = ruleEngine(120)
+
+    private fun ruleEngine(limit: Int) = KtLintRuleEngine(
+        ruleProviders = rules,
+        editorConfigOverride = EditorConfigOverride.from(MAX_LINE_LENGTH_PROPERTY to limit),
+    )
 
     private fun checkFormat(
         input: String,
         expected: String = input,
+        formatter: KtLintRuleEngine = engine,
     ) {
         val code = Code.fromSnippet(input)
         val errors = mutableListOf<String>()
-        engine.lint(code) { errors.add(it.detail) }
+        formatter.lint(code) { errors.add(it.detail) }
         assertEquals(input != expected, errors.isNotEmpty(), errors.toString())
-        assertEquals(expected, engine.format(code) { _ -> ALLOW_AUTOCORRECT })
-        engine.lint(Code.fromSnippet(expected)) { fail(it.toString()) }
+        assertEquals(expected, formatter.format(code) { _ -> ALLOW_AUTOCORRECT })
+        formatter.lint(Code.fromSnippet(expected)) { fail(it.toString()) }
     }
 
     @Test
@@ -52,9 +60,15 @@ class KoreRulesTest {
 
     @Test
     fun singleArgumentAtLineLimit() {
-        val value = "a".repeat(120 - "val a = f(x = ).g()".length)
-        checkFormat("val a = f(x = $value).g()")
-        checkFormat("val a = f(x = ${value}a).g()", "val a = f(\n    x = ${value}a,\n).g()")
+        for (limit in listOf(60, 120)) {
+            val formatter = ruleEngine(limit)
+            val value = "a".repeat(limit - "val a = f(x = ).g()".length)
+            checkFormat(
+                "val a = f(x = $value).g()",
+                formatter = formatter,
+            )
+            checkFormat("val a = f(x = ${value}a).g()", "val a = f(\n    x = ${value}a,\n).g()", formatter)
+        }
     }
 
     @Test

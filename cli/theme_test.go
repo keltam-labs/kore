@@ -42,7 +42,7 @@ func TestProjectTheme(t *testing.T) {
 			invoke(t, root, "new", "screen", "notes", "Detalle")
 			const file = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleScreen.kt"
 			body := string(read(t, root, file))
-			if !strings.Contains(body, "import "+tc.themeImport+"\n") || !strings.Contains(body, "\n    "+tc.call+" {\n") ||
+			if !strings.Contains(body, "import "+tc.themeImport+"\n") || !strings.Contains(body, "private fun DetalleScreenPreview() = "+tc.call+" {\n") ||
 				strings.Contains(body, "MaterialTheme.typography") || (tc.call != "MaterialTheme" && strings.Contains(body, "MaterialTheme")) {
 				t.Errorf("%s: tema incorrecto\n%s", file, body)
 			}

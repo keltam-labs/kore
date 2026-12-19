@@ -48,8 +48,12 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
             }
             val sources = target.objects.fileCollection()
             target.afterEvaluate {
-                val kotlin = target.extensions.getByType(KotlinProjectExtension::class.java)
-                sources.from(kotlin.sourceSets.map { it.kotlin })
+                target.extensions.findByType(KotlinProjectExtension::class.java)?.let { kotlin ->
+                    sources.from(kotlin.sourceSets.map { it.kotlin })
+                }
+            }
+            target.pluginManager.withPlugin(KorePlugin.ANDROID_APP) {
+                target.addAndroidMigrationSources(sources)
             }
             val module = MigrationModule(target.projectDir, report, sources)
             apply.configure { task ->
@@ -69,7 +73,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
         target.afterEvaluate {
             if (enabled(target)) {
                 val version = target.getKotlinPluginVersion()
-                if (!version.startsWith("2.5.")) {
+                if (!target.supportsE3()) {
                     if (migrating) {
                         throw GradleException(
                             "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: $version.",
@@ -85,10 +89,17 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
                     } else {
                         ""
                     }
-                    throw GradleException(
-                        "[Kore] E3 requiere Kotlin 2.5.x. Versión actual: $version. " +
-                            hint + "Para desactivar E3 usa kore { namedArguments = false }.",
-                    )
+                    val extra = target.gradle.extensions.extraProperties
+                    synchronized(extra) {
+                        val key = "com.keltam.kore.e3VersionWarning"
+                        if (!extra.has(key)) {
+                            extra.set(key, true)
+                            target.logger.warn(
+                                "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa $version. " +
+                                    hint + "Para silenciar el aviso usa kore { namedArguments = false }.",
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -116,8 +127,10 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
     private fun enabled(project: Project): Boolean =
         migrating || project.extensions.findByType(KoreExtension::class.java)?.namedArguments != false
 
+    private fun Project.supportsE3(): Boolean = getKotlinPluginVersion().startsWith("2.5.")
+
     override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean =
-        enabled(kotlinCompilation.target.project)
+        kotlinCompilation.target.project.run { supportsE3() && enabled(this) }
 
     override fun getCompilerPluginId(): String = "com.keltam.kore.named-arguments"
 

@@ -1,6 +1,8 @@
 Creados: 2
 Modificados: 0
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDS.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
 import com.keltam.kore.LocalDS
@@ -11,6 +13,8 @@ class CacheLocalDS {
     fun read(): List<String> = emptyList()
 }
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDSTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
 import kotlin.test.Test
@@ -23,8 +27,6 @@ class CacheLocalDSTest {
 
         val items = source.read()
 
-        assertTrue(
-            actual = items.isEmpty(),
-        )
+        assertTrue(actual = items.isEmpty())
     }
 }

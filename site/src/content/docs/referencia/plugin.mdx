@@ -40,8 +40,10 @@ Por ejemplo, escribe `Text(text = "Notas")`. Quedan fuera las lambdas finales si
 las declaraciones `expect` y `actual` cuyos nombres pueden variar entre plataformas.
 
 Kore agrega `com.keltam.kore:kore-named-arguments` al compilador de cada target y de sus tests.
-Si la versión de Kotlin está fuera de 2.5.x, la configuración falla. Para continuar sin E3 o migrar
-por etapas, agrega este bloque a cada módulo pendiente.
+Con Kotlin fuera de 2.5.x, incluido el integrado de AGP, Kore omite E3 y avisa una vez por build.
+`koreNameArguments` sí falla si la solicitas con una versión incompatible. Para usar E3 con AGP,
+declara `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en los plugins de la raíz.
+Para silenciar el aviso o migrar por etapas, agrega este bloque a cada módulo pendiente.
 
 ```kotlin
 kore {
@@ -62,10 +64,16 @@ de los módulos seleccionados. Aplica una sola vez cada inserción en fuentes co
 de compilación. Si dos módulos o targets discrepan, revisa el archivo y el offset del error. La segunda tarea da formato.
 Revisa los cambios, quita `namedArguments = false` y ejecuta `./gradlew build`.
 
-Si Spotless ya está aplicado en el módulo o en la raíz, Kore respeta esa configuración. Usa las tareas de
-tu formateador. En los demás casos, Kore configura Spotless para `src/**/*.kt` con ktlint y
-`com.keltam.kore:kore-ktlint-rules`. El plugin incluye el estilo Kotlin de Kore. Si el módulo o la raíz tienen
-un `.editorconfig`, se usa el del módulo primero y el de la raíz en su ausencia.
+Al terminar la configuración, Kore conserva el formato `kotlin` que hayas declarado en Spotless en el módulo
+o en la raíz, incluso si aplicaste Spotless después de Kore. Así evita ejecutar ktlint dos veces con reglas distintas.
+En tu bloque `kotlin` de Spotless, fija `target("src/**/*.kt")` en el módulo o `target("**/src/**/*.kt")` en la raíz.
+Incluye también tus directorios de fuentes personalizados. El objetivo predeterminado puede formatear archivos
+de `build/generated` porque Kore y KSP registran sus salidas como fuentes de Kotlin.
+
+Si no existe ese formato, Kore configura `src/**/*.kt` con ktlint y `com.keltam.kore:kore-ktlint-rules`.
+Cada `.editorconfig` sobrescribe solo las claves del estilo de Kore que define para el archivo.
+Las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation` permanecen desactivadas
+para que funcionen las reglas de Kore.
 Ejecuta `spotlessCheck` para verificar el formato sin modificar archivos.
 Ambas herramientas usan la versión del plugin y se resuelven desde los repositorios de dependencias.
 

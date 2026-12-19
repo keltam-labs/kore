@@ -95,7 +95,7 @@ controller.popBackStack(
 )
 ```
 
-Cada módulo JVM, KMP o Android que aplica `com.keltam.kore` activa E3 en producción y tests. Declarar el plugin
+Con Kotlin 2.5.x, cada módulo JVM, KMP o Android que aplica `com.keltam.kore` activa E3 en producción y tests. Declarar el plugin
 en la raíz con `apply false` o en `pluginManagement` solo lo deja disponible para los módulos.
 Si AGP integra una versión anterior de Kotlin, agrega `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false`
 al bloque `plugins` de la raíz. Así AGP usa el plugin de Kotlin 2.5 sin aplicar el plugin JVM a la app.
@@ -105,8 +105,9 @@ Se omiten las fuentes bajo
 Los fragmentos de Kotlin dentro de cadenas de texto no son llamadas del módulo.
 
 El [checker FIR](../kore-gradle-plugin/kore-named-arguments) se publica como
-`com.keltam.kore:kore-named-arguments`. Requiere Kotlin 2.5.x. Para otra versión menor o mientras migras,
-usa `kore { namedArguments = false }` en cada módulo pendiente. El formateador sigue disponible.
+`com.keltam.kore:kore-named-arguments`. Requiere Kotlin 2.5.x. Con otra versión, Kore omite E3 y avisa una vez por build.
+La migración sí falla si la solicitas. Para silenciar el aviso o migrar por etapas, usa
+`kore { namedArguments = false }` en cada módulo pendiente. El formateador sigue disponible.
 
 En el repo, las librerías, el procesador, las fixtures y las rutas de la demo aplican directamente
 `NamedArgumentsPlugin`. El resto de la demo y los módulos del tutorial reciben E3 por el plugin de Kore.
@@ -323,8 +324,12 @@ Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo
 
 En proyectos de usuario, el JAR del plugin de Gradle incluye ese mismo `.editorconfig`. Kore pasa la sección
 `[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones de rutas propias del repo no se exportan.
-Si hay un `.editorconfig` en el módulo o en la raíz (en ese orden), Spotless usa ese archivo sin imponer los
-valores de Kore. Si el módulo o la raíz ya aplica Spotless, Kore conserva la configuración existente.
+ktlint aplica sobre esa base las claves del `.editorconfig` que correspondan a cada archivo. Kore mantiene
+desactivadas las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation`.
+Si el módulo o la raíz ya declara un formato Kotlin en Spotless, Kore conserva ese formato sin añadir otro.
+Fija `target("src/**/*.kt")` en el módulo o `target("**/src/**/*.kt")` en la raíz. Si usas directorios propios,
+inclúyelos también. El objetivo implícito de Spotless puede incluir las fuentes generadas por Kore y KSP en
+`build/generated` porque están registradas como fuentes de Kotlin.
 
 - **ktlint estándar** aplica las firmas de E2 y E5, el orden de imports de E4, las anotaciones de E6, la separación
   de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de 120 caracteres.

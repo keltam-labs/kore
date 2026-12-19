@@ -13,11 +13,11 @@ node_modules/
 === AGENTS.md ===
 # Trabajar en Notas
 
-- Usa `./gradlew build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
+- Usa `./gradlew spotlessCheck build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
 - `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
 - Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla con `@Description("…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
+  Describe la pantalla con `@Description(value = "…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
   sin recibir el ViewModel. Declara `<X>ViewModel` con `@KoreModel` en el mismo paquete, también para diálogos y hojas.
   Usa `--shell <Clave>` para agregar `@InShell`.
   Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
@@ -26,7 +26,7 @@ node_modules/
 - Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
 - Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
-  y llama a `nav.navigate(DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
+  y llama a `nav.navigate(route = DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
 - Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe cada intent con `@Description` en su clase. Declara intents serializables.
@@ -43,7 +43,7 @@ node_modules/
 
 Proyecto Kotlin Multiplatform con Kore 0.0.0-local.
 
-- Compilar y probar con `./gradlew build`. En Linux agrega `-Pkore.ios=false`.
+- Compilar y probar con `./gradlew spotlessCheck build`. En Linux agrega `-Pkore.ios=false`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
 - Instalar Android con `./gradlew :apps:main:androidApp:installDebug` y abrir la app en un dispositivo o emulador.
 - Para iOS, abre `apps/main/iosApp/iosApp.xcodeproj` en Xcode y selecciona un simulador ARM64. Para un dispositivo físico configura tu equipo de firma en Xcode.
@@ -62,19 +62,29 @@ plugins {
     alias(libs.plugins.kore)
 }
 
-kore { androidHost("com.ejemplo.notas") }
+kore { androidHost(sharedPackage = "com.ejemplo.notas") }
 
 android {
     namespace = "com.ejemplo.notas.android"
     compileSdk {
-        version = release(libs.versions.android.compileSdk.get().toInt()) {
-            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        version = release(
+            version = libs.versions.android.compileSdk
+                .get()
+                .toInt(),
+        ) {
+            minorApiLevel = libs.versions.android.compileSdkMinor
+                .get()
+                .toInt()
         }
     }
     defaultConfig {
         applicationId = "com.ejemplo.notas"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
+        targetSdk = libs.versions.android.compileSdk
+            .get()
+            .toInt()
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -130,21 +140,19 @@ class KoreApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(
-            savedInstanceState = savedInstanceState,
-        )
+        super.onCreate(savedInstanceState = savedInstanceState)
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-            intent.dataString?.let(KoreDeepLinks::open)
+            intent.dataString?.let(block = KoreDeepLinks::open)
         }
-        setContent { App() }
+        setContent {
+            App()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(
-            intent = intent,
-        )
+        super.onNewIntent(intent = intent)
         setIntent(intent)
-        intent.dataString?.let(KoreDeepLinks::open)
+        intent.dataString?.let(block = KoreDeepLinks::open)
     }
 }
 === apps/main/build.gradle.kts ===
@@ -167,16 +175,24 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
@@ -187,7 +203,7 @@ kotlin {
             }
         }
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
             commonWebpackConfig { outputFileName = "main.js" }
@@ -234,7 +250,7 @@ compose.desktop {
 }
 
 // Los tests de UI de la app corren solo en escritorio.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === apps/main/iosApp/Info.plist ===
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -278,7 +294,7 @@ struct KoreIOSApp: App {
 
 private struct KotlinView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        MainViewControllerKt.mainViewController()
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
@@ -489,9 +505,7 @@ import com.keltam.kore.navigation.KoreNavHost
 @Composable
 fun App() {
     MaterialTheme {
-        KoreNavHost(
-            start = NotesRoute,
-        )
+        KoreNavHost(start = NotesRoute)
     }
 }
 === apps/main/src/commonMain/kotlin/com/ejemplo/notas/SessionShellFrame.kt ===
@@ -507,19 +521,11 @@ import androidx.compose.ui.unit.dp
 import com.ejemplo.notas.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreShell
 
-@KoreShell(
-    key = SessionShell::class,
-)
+@KoreShell(key = SessionShell::class)
 @Composable
 internal fun SessionShellFrame(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Box(
-            modifier = Modifier.padding(
-                all = 8.dp,
-            ),
-        ) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.padding(all = 8.dp)) {
             content()
         }
     }
@@ -535,10 +541,8 @@ import java.net.URI
 fun main(args: Array<String>) {
     startKore()
     args.firstOrNull()?.let { url ->
-        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) {
-            KoreDeepLinks.open(
-                url = url,
-            )
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(defaultValue = false)) {
+            KoreDeepLinks.open(url = url)
         }
     }
     application {
@@ -557,9 +561,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
+import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import org.koin.core.context.stopKoin
 
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
@@ -571,10 +575,10 @@ class AppTest {
     @Test
     fun `Dado el inicio de la app cuando se muestra la pantalla entonces aparece Notas`() = runComposeUiTest {
         startKore()
-        setContent { App() }
-        onNodeWithText(
-            text = "Notas",
-        ).assertIsDisplayed()
+        setContent {
+            App()
+        }
+        onNodeWithText(text = "Notas").assertIsDisplayed()
     }
 }
 === apps/main/src/iosMain/kotlin/com/ejemplo/notas/MainViewController.kt ===
@@ -588,11 +592,11 @@ fun startApp() {
     startKore()
 }
 
-fun openDeepLink(url: String) = KoreDeepLinks.open(
-    url = url,
-)
+fun openDeepLink(url: String) = KoreDeepLinks.open(url = url)
 
-fun MainViewController(): UIViewController = ComposeUIViewController { App() }
+fun mainViewController(): UIViewController = ComposeUIViewController {
+    App()
+}
 === apps/main/src/jsMain/kotlin/com/ejemplo/notas/Main.kt ===
 package com.ejemplo.notas
 
@@ -603,9 +607,9 @@ import kotlinx.browser.document
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     startKore()
-    ComposeViewport(
-        viewportContainer = document.body!!,
-    ) { App() }
+    ComposeViewport(viewportContainer = document.body!!) {
+        App()
+    }
 }
 === apps/main/src/jsMain/resources/index.html ===
 <!doctype html>
@@ -630,9 +634,9 @@ import kotlinx.browser.document
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     startKore()
-    ComposeViewport(
-        viewportContainer = document.body!!,
-    ) { App() }
+    ComposeViewport(viewportContainer = document.body!!) {
+        App()
+    }
 }
 === apps/main/src/wasmJsMain/resources/index.html ===
 <!doctype html>
@@ -682,23 +686,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.core.network"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -748,19 +760,15 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 
-private const val ApiBaseUrl = "https://api.example.com/"
+private const val API_BASE_URL = "https://api.example.com/"
 
 @HttpClientInstance
 fun apiClient(): HttpClient = HttpClient {
     expectSuccess = true
     defaultRequest {
-        url(
-            urlString = ApiBaseUrl,
-        )
+        url(urlString = API_BASE_URL)
     }
-    install(
-        plugin = ContentNegotiation,
-    ) { json() }
+    install(plugin = ContentNegotiation) { json() }
 }
 === features/notes/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -780,23 +788,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.notes.data"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -841,7 +857,7 @@ class NotesRepositoryImpl : NotesRepository {
     override fun list(): List<String> = items.toList()
 
     override fun add(text: String) {
-        items.add(text)
+        items.add(element = text)
     }
 }
 === features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImplTest.kt ===
@@ -856,12 +872,10 @@ class NotesRepositoryImplTest {
         val repository = NotesRepositoryImpl()
         val text = "Comprar pan"
 
-        repository.add(
-            text = text,
-        )
+        repository.add(text = text)
 
         assertEquals(
-            expected = listOf(text),
+            expected = listOf(element = text),
             actual = repository.list(),
         )
     }
@@ -879,23 +893,31 @@ plugins {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.notes.domain"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -918,6 +940,7 @@ package com.ejemplo.notas.features.notes.domain.repository
 
 interface NotesRepository {
     fun list(): List<String>
+
     fun add(text: String)
 }
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUC.kt ===
@@ -928,12 +951,17 @@ import com.keltam.kore.UseCase
 // kore:test usecase example params result
 @UseCase
 class AddNoteUC {
-    data class Params(val text: String)
-    data class Result(val text: String?)
-    operator fun invoke(params: Params): Result =
-        Result(
-            text = params.text.trim().takeIf { it.isNotEmpty() },
-        )
+    data class Params(
+        val text: String,
+    )
+
+    data class Result(
+        val text: String?,
+    )
+
+    operator fun invoke(params: Params): Result = Result(
+        text = params.text.trim().takeIf { it.isNotEmpty() },
+    )
 }
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
@@ -945,18 +973,12 @@ class AddNoteUCTest {
     @Test
     fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
         val useCase = AddNoteUC()
-        val params = AddNoteUC.Params(
-            text = " Comprar pan ",
-        )
+        val params = AddNoteUC.Params(text = " Comprar pan ")
 
-        val result = useCase(
-            params = params,
-        )
+        val result = useCase(params = params)
 
         assertEquals(
-            expected = AddNoteUC.Result(
-                text = "Comprar pan",
-            ),
+            expected = AddNoteUC.Result(text = "Comprar pan"),
             actual = result,
         )
     }
@@ -972,22 +994,30 @@ plugins {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.notes.fixture"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -1009,7 +1039,9 @@ package com.ejemplo.notas.features.notes.fixture
 
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 
-class FakeNotesRepository(initial: List<String> = emptyList()) : NotesRepository {
+class FakeNotesRepository(
+    initial: List<String> = emptyList(),
+) : NotesRepository {
     private var items = initial.toList()
 
     override fun list(): List<String> = items
@@ -1038,23 +1070,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.notes.ui"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -1082,7 +1122,7 @@ kotlin {
 }
 
 // Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === features/notes/ui/karma.config.d/import-meta.js ===
 // kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
 // karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
@@ -1109,21 +1149,17 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
-    @Description(
-        value = "Carga las notas guardadas",
-    )
+    @Description(value = "Carga las notas guardadas")
     data object Load : NotesUiIntent
 
     @Serializable
-    @Description(
-        value = "Actualiza el texto del borrador",
-    )
-    data class Edit(val text: String) : NotesUiIntent
+    @Description(value = "Actualiza el texto del borrador")
+    data class Edit(
+        val text: String,
+    ) : NotesUiIntent
 
     @Serializable
-    @Description(
-        value = "Guarda el borrador y actualiza la lista",
-    )
+    @Description(value = "Guarda el borrador y actualiza la lista")
     data object Add : NotesUiIntent
 }
 
@@ -1144,6 +1180,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent as UiIntent
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
 import com.ejemplo.notas.navigation.routes.Session
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 import com.keltam.kore.KoreScreen
@@ -1162,67 +1200,43 @@ import com.keltam.kore.compose.uiState
 fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     OnInit {
-        execUiIntent(
-            intent = NotesUiIntent.Load,
-        )
+        execUiIntent(intent = UiIntent.Load)
     }
     Column(
-        modifier = Modifier.fillMaxSize().padding(
-            all = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(
-            space = 8.dp,
-        ),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(
-            text = "Notas",
-        )
+        Text(text = "Notas")
         OutlinedTextField(
             value = state.draft,
             onValueChange = {
-                execUiIntent(
-                    intent = NotesUiIntent.Edit(
-                        text = it,
-                    ),
-                )
+                execUiIntent(intent = UiIntent.Edit(text = it))
             },
             label = {
-                Text(
-                    text = "Nueva nota",
-                )
+                Text(text = "Nueva nota")
             },
         )
         Button(
             onClick = {
-                execUiIntent(
-                    intent = NotesUiIntent.Add,
-                )
+                execUiIntent(intent = UiIntent.Add)
             },
             enabled = state.draft.isNotBlank(),
         ) {
-            Text(
-                text = "Agregar",
-            )
+            Text(text = "Agregar")
         }
         state.notes.forEach {
-            Text(
-                text = it,
-            )
+            Text(text = it)
         }
     }
 }
 
 @Preview
 @Composable
-private fun NotesPreview() {
-    MaterialTheme {
-        ScreenPreview(
-            uiState = NotesUiState(
-                notes = listOf("Comprar pan"),
-            ),
-        ) {
-            NotesScreen()
-        }
+private fun NotesScreenPreview() = MaterialTheme {
+    ScreenPreview(uiState = UiState(notes = listOf(element = "Comprar pan"))) {
+        NotesScreen()
     }
 }
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModel.kt ===
@@ -1231,6 +1245,9 @@ package com.ejemplo.notas.features.notes.ui.notes
 import androidx.lifecycle.SavedStateHandle
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiEffect as UiEffect
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent as UiIntent
+import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
@@ -1241,39 +1258,29 @@ class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val repository: NotesRepository,
     private val addNote: AddNoteUC,
-) : KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>(
+) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
-    defaultUiState = { NotesUiState() },
+    defaultUiState = { UiState() },
 ) {
-    @Action(NotesUiIntent.Load::class)
+    @Action(UiIntent.Load::class)
     fun load() {
         val notes = repository.list()
         setUiState {
-            copy(
-                notes = notes,
-            )
+            copy(notes = notes)
         }
     }
 
-    @Action(NotesUiIntent.Edit::class)
-    fun edit(intent: NotesUiIntent.Edit) {
+    @Action(UiIntent.Edit::class)
+    fun edit(intent: UiIntent.Edit) {
         setUiState {
-            copy(
-                draft = intent.text,
-            )
+            copy(draft = intent.text)
         }
     }
 
-    @Action(NotesUiIntent.Add::class)
+    @Action(UiIntent.Add::class)
     fun add() {
-        val text = addNote(
-            params = AddNoteUC.Params(
-                text = uiState.draft,
-            ),
-        ).text ?: return
-        repository.add(
-            text = text,
-        )
+        val text = addNote(params = AddNoteUC.Params(text = uiState.draft)).text ?: return
+        repository.add(text = text)
         val notes = repository.list()
         setUiState {
             copy(
@@ -1312,24 +1319,14 @@ class NotesViewModelTest {
                 intent = it,
             )
         }
-        vm.execUiIntent(
-            intent = NotesUiIntent.Edit(
-                text = "Comprar pan",
-            ),
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = NotesUiIntent.Edit(text = "Comprar pan"))
+        awaitIdle(owner = vm)
 
-        vm.execUiIntent(
-            intent = NotesUiIntent.Add,
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = NotesUiIntent.Add)
+        awaitIdle(owner = vm)
 
         assertEquals(
-            expected = listOf("Comprar pan"),
+            expected = listOf(element = "Comprar pan"),
             actual = vm.uiState.notes,
         )
         assertEquals(
@@ -1459,22 +1456,30 @@ plugins {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.navigation.routes"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }

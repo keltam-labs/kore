@@ -1,0 +1,30 @@
+Creados: 2
+Modificados: 0
+=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/LeerUC.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import com.keltam.kore.UseCase
+
+// kore:test usecase
+@UseCase
+class LeerUC {
+    operator fun invoke(): String = "Listo"
+}
+=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/LeerUCTest.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class LeerUCTest {
+    @Test
+    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+        val useCase = LeerUC()
+        val result = useCase()
+
+        assertEquals(
+            expected = "Listo",
+            actual = result,
+        )
+    }
+}

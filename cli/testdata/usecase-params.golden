@@ -1,0 +1,35 @@
+Creados: 2
+Modificados: 0
+=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUC.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import com.keltam.kore.UseCase
+
+// kore:test usecase params
+@UseCase
+class EditarUC {
+    data class Params(
+        val text: String,
+    )
+
+    operator fun invoke(params: Params): String = params.text.trim()
+}
+=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUCTest.kt ===
+package com.ejemplo.notas.features.notes.domain.usecase
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class EditarUCTest {
+    @Test
+    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+        val useCase = EditarUC()
+        val params = EditarUC.Params(text = " Listo ")
+        val result = useCase(params = params)
+
+        assertEquals(
+            expected = "Listo",
+            actual = result,
+        )
+    }
+}

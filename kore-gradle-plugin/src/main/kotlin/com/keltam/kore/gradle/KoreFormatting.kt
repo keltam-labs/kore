@@ -5,29 +5,43 @@ import org.gradle.api.Project
 import java.util.Properties
 
 internal fun Project.configureKoreFormatting(versions: Properties) {
-    // Respeta una configuración previa, incluida la de la raíz de Kore que ya abarca todos sus módulos.
-    val spotless = "com.diffplug.spotless"
-    if (pluginManager.hasPlugin(spotless) || rootProject.pluginManager.hasPlugin(spotless)) {
-        return
-    }
-    pluginManager.apply(spotless)
-    val format = extensions.getByType(SpotlessExtension::class.java)
-    format.isEnforceCheck = false
-    val rules = listOf("com.keltam.kore:kore-ktlint-rules:${versions.getProperty("koreVersion")}")
-    val local = listOf(file(".editorconfig"), rootProject.file(".editorconfig")).firstOrNull { it.isFile }
-    format.kotlin {
-        it.target("src/**/*.kt")
-        val ktlint = it.ktlint(versions.getProperty("ktlintVersion")).customRuleSets(rules)
-        if (local != null) {
-            ktlint.setEditorConfigPath(local)
-        } else {
-            ktlint.editorConfigOverride(koreKotlinSettings())
+    afterEvaluate {
+        // Spotless registra la tarea al declarar el formato. No mezclar dos pasos ktlint ni cambiar
+        // los objetivos del usuario. En Kore el formato de la raíz ya cubre los subproyectos.
+        if ("spotlessKotlin" in tasks.names || "spotlessKotlin" in rootProject.tasks.names) {
+            return@afterEvaluate
+        }
+        val spotless = "com.diffplug.spotless"
+        val existing = pluginManager.hasPlugin(spotless)
+        pluginManager.apply(spotless)
+        val format = extensions.getByType(SpotlessExtension::class.java)
+        if (!existing) {
+            format.isEnforceCheck = false
+        }
+        val rules = listOf("com.keltam.kore:kore-ktlint-rules:${versions.getProperty("koreVersion")}")
+        // Spotless pasa este archivo como EditorConfigDefaults. ktlint resuelve la jerarquía y los
+        // patrones del usuario por archivo. Solo los reemplazos de reglas tienen mayor prioridad.
+        val defaults = resources.text.fromString(koreKotlinSettings()).asFile()
+        format.kotlin {
+            it.target("src/**/*.kt")
+            val ktlint = it.ktlint(versions.getProperty("ktlintVersion")).customRuleSets(rules)
+            ktlint.setEditorConfigPath(defaults)
+            ktlint.editorConfigOverride(
+                mapOf(
+                    "ktlint_standard_indent" to "disabled",
+                    "ktlint_standard_string-template-indent" to "disabled",
+                    "ktlint_standard_chain-method-continuation" to "disabled",
+                ),
+            )
+        }
+        tasks.named("spotlessKotlin").configure { task ->
+            task.inputs.files(file(".editorconfig"), rootProject.file(".editorconfig"))
         }
     }
 }
 
 // Solo la sección común. Las excepciones de rutas como kore*/**/*.kt pertenecen al repo.
-private fun koreKotlinSettings(): Map<String, String> =
+private fun koreKotlinSettings(): String =
     checkNotNull(KorePlugin::class.java.getResourceAsStream("/kore.editorconfig"))
         .bufferedReader()
         .useLines { lines ->
@@ -35,6 +49,9 @@ private fun koreKotlinSettings(): Map<String, String> =
                 .dropWhile { it.trim() != "[*.{kt,kts}]" }
                 .drop(1)
                 .takeWhile { !it.startsWith('[') }
-                .filter { !it.startsWith('#') && '=' in it }
-                .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+                .joinToString(
+                    "\n",
+                    prefix = "[*.{kt,kts}]\n",
+                    postfix = "\n",
+                )
         }
