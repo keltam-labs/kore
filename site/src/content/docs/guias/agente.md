@@ -23,14 +23,14 @@ import com.keltam.kore.driver.KoreDriver
 
 val client = ClaudeClient(
     baseUrl = "https://api.miapp.com/llm",
-    headers = { mapOf("Authorization" to "Bearer ${session.token}") },
+    headers = { mapOf(pair = "Authorization" to "Bearer ${session.token}") },
 )
 val agent = KoreAgent(
     driver = koin.get<KoreDriver>(),
     llm = client,
     system = "Eres el asistente de Notas.",
     maxSteps = 10,
-    beforeCall = { call -> confirmarEnLaApp(call) },
+    beforeCall = { call -> confirmarEnLaApp(call = call) },
 )
 ```
 
@@ -41,7 +41,7 @@ Usa `ClaudeClient(apiKey = claveDelEntorno)` con la API directa solo en desarrol
 la clave queda expuesta en las peticiones.
 Cierra el cliente con `client.close()` al terminar la sesión.
 
-- `agent.send(texto)` suspende hasta terminar el turno. Un segundo envío simultáneo falla con
+- `agent.send(text = texto)` suspende hasta terminar el turno. Un segundo envío simultáneo falla con
   `IllegalStateException`.
 - `agent.messages` es un `StateFlow` con el texto, los estados de las llamadas, sus resultados y
   los errores. La app puede recogerlo para mostrar el progreso.

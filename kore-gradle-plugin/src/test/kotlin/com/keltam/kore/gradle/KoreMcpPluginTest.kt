@@ -22,6 +22,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         val fixture = androidFixture(
             """
             plugins {
+                id("org.jetbrains.kotlin.jvm") version "$kotlinVersion" apply false
                 id("com.android.application") version "$agpVersion"
                 id("com.google.devtools.ksp") version "$kspVersion"
                 id("com.keltam.kore") version "$koreVersion"
@@ -227,7 +228,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         )
         fixture.resolve("consumer/src/commonMain/kotlin/Main.kt").apply {
             parentFile.mkdirs()
-            writeText("fun main() = Unit")
+            writeText("fun main() = Unit\n")
         }
         val home = fixture.resolve("test-home").apply { mkdir() }
         val result = runner(

@@ -15,7 +15,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     TextField(
         value = state.draft,
-        onValueChange = { execUiIntent(NotesUiIntent.UpdateDraft(it)) },
+        onValueChange = { execUiIntent(intent = NotesUiIntent.UpdateDraft(text = it)) },
     )
 }
 ```
@@ -29,9 +29,11 @@ el campo cuando cambia el borrador.
 ## Inicialización y efectos
 
 ```kotlin
-OnInit { execUiIntent(NotesUiIntent.Initialization) }
+OnInit { execUiIntent(intent = NotesUiIntent.Initialization) }
 OnUiEffect { effect ->
-    if (effect == NotesUiEffect.FocusDraft) draftFocus.requestFocus()
+    if (effect == NotesUiEffect.FocusDraft) {
+        draftFocus.requestFocus()
+    }
 }
 ```
 
@@ -51,12 +53,23 @@ borrador. Los efectos pendientes pueden entregarse al montar el colector.
 fun NotesScreenPreview() = MaterialTheme {
     ScreenPreview(
         uiState = NotesUiState(
-            notes = successResource(listOf(Note(1, "Comprar pan"), Note(2, "Llamar a Ana"))),
+            notes = successResource(
+                data = listOf(
+                    Note(
+                        id = 1,
+                        text = "Comprar pan",
+                    ),
+                    Note(
+                        id = 2,
+                        text = "Llamar a Ana",
+                    ),
+                ),
+            ),
             draft = "Regar las plantas",
         ),
         intents = {
             on<NotesUiIntent.UpdateDraft> { intent -> setUiState { copy(draft = intent.text) } }
-            on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
+            on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(note = intent.note).enable() }
         },
     ) {
         NotesScreen()

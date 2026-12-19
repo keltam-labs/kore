@@ -24,7 +24,7 @@ val chatDependencies = module {
     single<LlmClient> { client }
     single { AgentChatConfig(voiceLanguageTag = "es-PE") }
 }
-startKore { modules(chatDependencies) }
+startKore { modules(modules = chatDependencies) }
 ```
 
 En un arranque manual de Koin, carga `AgentChatKore().koinModule` junto con los módulos del cliente
@@ -40,7 +40,7 @@ y queda fuera del catálogo de pantallas del driver.
 Con `LocalViewModelStoreOwner`, el chat vive hasta que se limpie el store de ese dueño. Sin dueño externo, vive hasta que sale de la composición.
 
 ```kotlin
-Box(Modifier.fillMaxSize()) {
+Box(modifier = Modifier.fillMaxSize()) {
     KoreNavHost(start = NotesRoute)
     AgentChat(
         mode = AgentChatMode.Bubble,
@@ -70,8 +70,8 @@ usa la registrada en Koin o los valores predeterminados. `AgentChatConfig` permi
 
 Pasa `AgentChatStyle` para configurar colores, tipografía, formas y espaciados, y
 `AgentChatStrings` para los textos visibles y de accesibilidad. Para sustituir piezas, pide
-`AgentChatViewModel` con `agentChatViewModel(rememberAgentChatOwner())`, recoge `uiStateFlow` y conecta
-`AgentChatScaffold(state, model::execUiIntent)`. El scaffold ofrece los slots `header`,
+`AgentChatViewModel` con `agentChatViewModel(owner = rememberAgentChatOwner())`, recoge `uiStateFlow` y conecta
+`AgentChatScaffold` con `state = state` y `onIntent = model::execUiIntent`. El scaffold ofrece los slots `header`,
 `messages`, `userMessage`, `assistantMessage`, `toolCall`, `approval`, `input` y `empty`.
 Puedes reutilizar piezas públicas de `AgentChatDefaults` en tus slots.
 
@@ -88,7 +88,7 @@ La UI propia puede mostrar el mismo texto con `AgentChatApproval.description`. P
 y validación de la pantalla activa.
 
 En una UI propia, muestra `pendingApproval.description` y envía
-`AgentChatUiIntent.Approve(request.id)` o `AgentChatUiIntent.Reject(request.id)` con el ID
+`AgentChatUiIntent.Approve(id = request.id)` o `AgentChatUiIntent.Reject(id = request.id)` con el ID
 de esa solicitud. El rechazo se comunica al agente. Para que `kore_screen` publique el estado
 de una pantalla operable, marca su `UiState` como `@Serializable` y controla qué campos
 expones al cliente del modelo.
@@ -104,7 +104,7 @@ un control de la app o sustituir el slot `input` del scaffold e interceptar
 `StartDictation` y `EnableVoiceMode`. Envía el intent de inicio solo si `request()` devuelve `true`.
 
 - **Android.** Comprueba que el manifest combinado incluya `android.permission.RECORD_AUDIO`.
-  Crea `AndroidMicrophonePermission(activity)` en `onCreate` y llama a `request()` desde un gesto del usuario.
+  Crea `AndroidMicrophonePermission(activity = activity)` en `onCreate` y llama a `request()` desde un gesto del usuario.
 - **iOS.** Incluye `NSMicrophoneUsageDescription` en `Info.plist` y llama a `IosMicrophonePermission.request()`.
 
 Con Whisper, si se intenta escuchar sin permiso, el motor devuelve `SpeechError.PermissionDenied`.

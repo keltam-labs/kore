@@ -10,11 +10,13 @@ import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 // La decoración de KorePlugin debe funcionar incluso cuando AGP no está en el classpath.
 internal object AndroidKoreStart {
@@ -169,3 +171,31 @@ internal fun Project.multiplatformAndroidNamespace(): String? {
 }
 
 internal fun KotlinTarget.isMultiplatformAndroidTarget(): Boolean = this is KotlinMultiplatformAndroidLibraryTarget
+
+// Las variantes pueden añadir rutas que no figuran en el DSL. Solo se admiten las estáticas.
+internal fun Project.addAndroidMigrationSources(sources: ConfigurableFileCollection) {
+    val directories = objects.fileCollection()
+    extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
+        variant.sources.kotlin?.let { directories.from(it.static) }
+        variant.sources.java?.let { java ->
+            directories.from(java.static)
+            // kotlin-android ya compila los .kt de Java. Solo el Kotlin integrado de AGP filtra por **/*.java.
+            if (!usesBuiltInKotlin()) {
+                return@let
+            }
+            val kotlinFiles = files(java.static).asFileTree.matching { it.include("**/*.kt") }
+            val compile = variant.computeTaskName("compile", "Kotlin")
+            tasks.withType(KotlinJvmCompile::class.java).configureEach { task ->
+                if (task.name == compile) {
+                    task.source(kotlinFiles)
+                }
+            }
+        }
+    }
+    afterEvaluate {
+        extensions.getByType(ApplicationExtension::class.java).sourceSets.forEach { sourceSet ->
+            directories.from(sourceSet.kotlin.directories, sourceSet.java.directories)
+        }
+    }
+    sources.from(directories.asFileTree.matching { it.include("**/*.kt") })
+}

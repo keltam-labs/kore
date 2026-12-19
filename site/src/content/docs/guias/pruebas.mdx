@@ -11,17 +11,28 @@ dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-te
 ## Probar el mismo dispatch que usa Koin
 
 ```kotlin title="NotesViewModelTest.kt"
-private fun viewModel(repository: NotesRepository) =
-    NotesViewModel(SavedStateHandle(), AddNoteUC(repository, NoteAddLock()), repository).also { viewModel ->
-        viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
+private fun viewModel(repository: NotesRepository) = NotesViewModel(
+    savedStateHandle = SavedStateHandle(),
+    addNote = AddNoteUC(
+        repository = repository,
+        lock = NoteAddLock(),
+    ),
+    repository = repository,
+).also { viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchNotesViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
     }
+}
 ```
 
 Crea el ViewModel dentro de `runKoreTest` y coloca el helper en tu clase de prueba.
 El test conecta el despacho generado mediante `bindKoreIntents`. Aplica el opt-in que indica el compilador.
 `collectUiEffects` mantiene una lista ordenada. Usa un colector por ViewModel.
 
-`awaitIdle(viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
+`awaitIdle(owner = viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
 lanzan. Después puedes leer `viewModel.uiState`, sus substates o la lista de efectos. Para observar una
 suscripción o trabajo lanzado por separado en `viewModelScope`, usa `awaitCondition { … }`.
 
@@ -31,21 +42,21 @@ Usa `collectNavigation` dentro de `runKoreTest`, con el despacho generado conect
 Inicia la colección, envía el intent y espera la acción con `awaitIdle`.
 
 ```kotlin
-val navigation = collectNavigation(viewModel)
+val navigation = collectNavigation(viewModel = viewModel)
 
-viewModel.execUiIntent(NotesUiIntent.OpenAbout)
-awaitIdle(viewModel)
+viewModel.execUiIntent(intent = NotesUiIntent.OpenAbout)
+awaitIdle(owner = viewModel)
 
-navigation.assertNavigated(AboutRoute)
+navigation.assertNavigated(route = AboutRoute)
 navigation.assertNoNavigation()
 ```
 
 | Aserción | Qué comprueba en la cola |
 |---|---|
-| `assertNavigated(AboutRoute)` | La siguiente orden abre esa instancia de la ruta. |
-| `assertBack(result)` | La siguiente orden vuelve una entrada con ese resultado. Usa `assertBack()` para una vuelta sin resultado. |
+| `assertNavigated(route = AboutRoute)` | La siguiente orden abre esa instancia de la ruta. |
+| `assertBack(result = result)` | La siguiente orden vuelve una entrada con ese resultado. Usa `assertBack()` para una vuelta sin resultado. |
 | `assertBackTo<NotesRoute>()` | La siguiente orden vuelve hasta ese tipo de ruta. Acepta `inclusive = true`. |
-| `assertReplacedAll(NotesRoute)` | La siguiente orden sustituye la pila con esa ruta. |
+| `assertReplacedAll(route = NotesRoute)` | La siguiente orden sustituye la pila con esa ruta. |
 | `assertNoNavigation()` | La cola de órdenes pendientes está vacía. |
 
 Las primeras cuatro aserciones consumen la orden al comprobarla. Una prueba del host
@@ -57,12 +68,23 @@ El filtro espera a que el usuario deje de escribir. Con el reloj virtual puedes 
 esa espera y después del debounce. Parte de un ViewModel inicializado con dos notas.
 
 ```kotlin
-viewModel.execUiIntent(NotesUiIntent.UpdateFilter("ana"))
+viewModel.execUiIntent(intent = NotesUiIntent.UpdateFilter(text = "ana"))
 runCurrent()
-assertEquals(2, (viewModel.uiState.visibleNotes as ResourceState.Success).data.size)
+assertEquals(
+    expected = 2,
+    actual = (viewModel.uiState.visibleNotes as ResourceState.Success).data.size,
+)
 
-advanceTimeBy(400)
-assertEquals(listOf(Note(2, "Llamar a Ana")), (viewModel.uiState.visibleNotes as ResourceState.Success).data)
+advanceTimeBy(delayTimeMillis = 400)
+assertEquals(
+    expected = listOf(
+        element = Note(
+            id = 2,
+            text = "Llamar a Ana",
+        ),
+    ),
+    actual = (viewModel.uiState.visibleNotes as ResourceState.Success).data,
+)
 ```
 
 Para comprobar un substate temporizado, lee su valor y avanza el reloj hasta su vencimiento.
@@ -81,19 +103,25 @@ fun givenActionThatThrows_whenIntentExecuted_thenReachesUncaughtIntentErrorsAndN
     val viewModel = ProbeViewModel().also { vm ->
         vm.bindKoreIntents { intent ->
             when (intent) {
-                ProbeIntent.Fail -> error("falló")
+                ProbeIntent.Fail -> error(message = "falló")
                 ProbeIntent.Count -> vm.count()
                 ProbeIntent.Wait -> Unit
             }
         }
     }
 
-    viewModel.execUiIntent(ProbeIntent.Fail)
-    viewModel.execUiIntent(ProbeIntent.Count)
+    viewModel.execUiIntent(intent = ProbeIntent.Fail)
+    viewModel.execUiIntent(intent = ProbeIntent.Count)
 
-    awaitIdle(viewModel)
-    assertEquals(1, recorded.size)
-    assertEquals(1, viewModel.uiState.value)
+    awaitIdle(owner = viewModel)
+    assertEquals(
+        expected = 1,
+        actual = recorded.size,
+    )
+    assertEquals(
+        expected = 1,
+        actual = viewModel.uiState.value,
+    )
 }
 ```
 

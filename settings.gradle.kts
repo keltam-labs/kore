@@ -24,7 +24,7 @@ dependencyResolutionManagement {
 rootProject.name = "kore"
 
 // También como build incluido normal: resuelve las reglas de ktlint y el checker de E3.
-includeBuild("build-logic")
+includeBuild("kore-gradle-plugin")
 
 include(
     ":kore",

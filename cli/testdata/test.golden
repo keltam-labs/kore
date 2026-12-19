@@ -1,6 +1,7 @@
 Creados: 1
 Modificados: 0
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.detalle
@@ -25,12 +26,8 @@ class DetalleViewModelTest {
             )
         }
 
-        vm.execUiIntent(
-            intent = DetalleUiIntent.Increment,
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = DetalleUiIntent.Increment)
+        awaitIdle(owner = vm)
 
         assertEquals(
             expected = 1,

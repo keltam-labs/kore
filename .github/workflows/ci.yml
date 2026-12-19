@@ -40,8 +40,6 @@ jobs:
           # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
           cache-disabled: true
       - run: ./gradlew spotlessCheck
-      - run: python3 -m unittest discover -s scripts -p test_named_arguments.py
-      - run: ./gradlew :build-logic:ktlint-rules:test :build-logic:named-arguments:test
       # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
       # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
       # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
@@ -57,7 +55,7 @@ jobs:
             exit 1
           fi
           fallo=0
-          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin; do
+          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin kore-ktlint-rules kore-named-arguments; do
             for extension in pom module; do
               archivo="$HOME/.m2/repository/com/keltam/kore/$artefacto/$version/$artefacto-$version.$extension"
               if [[ ! -s "$archivo" ]]; then
@@ -125,7 +123,7 @@ jobs:
           kore="$temporal/kore"
           (cd cli && go build -o "$kore" ./cmd/kore)
           "$kore" init Notas --dir "$temporal/sin-web" --no-shell --package com.ejemplo.notas --kore-version "$version" --maven-local
-          (cd "$temporal/sin-web" && ./gradlew build -Pkore.ios=false --console=plain)
+          (cd "$temporal/sin-web" && ./gradlew spotlessCheck build -Pkore.ios=false --console=plain)
           bash .github/scripts/check-cli-theme.sh "$kore" "$temporal/sin-web"
           # Libera memoria antes del webpack de la variante Web.
           (cd "$temporal/sin-web" && ./gradlew --stop)
@@ -143,7 +141,7 @@ jobs:
           "$kore" new datasource perfil Perfil --remote
           "$kore" new api perfil Perfil
           "$kore" new test perfil DetalleViewModel --force
-          ./gradlew build -Pkore.ios=false --console=plain
+          ./gradlew spotlessCheck build -Pkore.ios=false --console=plain
       # Un fallo propio del runner (navegador headless, simulador de iOS) solo deja la consola: los reportes HTML y
       # los XML de los tests quedan como artefacto. El nombre lleva el job para que no choquen.
       - name: Subir los reportes de tests

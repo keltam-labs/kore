@@ -12,31 +12,27 @@ data class {{.Name}}UiState(
     val draft: String = "",
 ) : UiState
 {{else}}@Serializable
-data class {{.Name}}UiState(val count: Int = 0) : UiState
+data class {{.Name}}UiState(
+    val count: Int = 0,
+) : UiState
 {{end}}
 @Serializable
 sealed interface {{.Name}}UiIntent : UiIntent {
     {{if .Example}}@Serializable
-    @Description(
-        value = "Carga las notas guardadas",
-    )
+    @Description(value = "Carga las notas guardadas")
     data object Load : {{.Name}}UiIntent
 
     @Serializable
-    @Description(
-        value = "Actualiza el texto del borrador",
-    )
-    data class Edit(val text: String) : {{.Name}}UiIntent
+    @Description(value = "Actualiza el texto del borrador")
+    data class Edit(
+        val text: String,
+    ) : {{.Name}}UiIntent
 
     @Serializable
-    @Description(
-        value = "Guarda el borrador y actualiza la lista",
-    )
+    @Description(value = "Guarda el borrador y actualiza la lista")
     data object Add : {{.Name}}UiIntent
     {{else}}@Serializable
-    @Description(
-        value = "Incrementa el contador",
-    )
+    @Description(value = "Incrementa el contador")
     data object Increment : {{.Name}}UiIntent
     {{end}}
 }

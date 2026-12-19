@@ -25,28 +25,61 @@ class InjectionTest {
         val app = startKore()
         try {
             val koin = app.koin
-            val qualifier = named("task-title")
-            assertSame(koin.get<TaskStore>(), koin.get<TaskStore>())
-            assertNotSame(koin.get<TasksRemoteDS>(), koin.get<TasksRemoteDS>())
-            assertNotSame(koin.get<TitlePolicy>(qualifier), koin.get<TitlePolicy>(qualifier))
+            val qualifier = named(name = "task-title")
+            assertSame(
+                expected = koin.get<TaskStore>(),
+                actual = koin.get<TaskStore>(),
+            )
+            assertNotSame(
+                illegal = koin.get<TasksRemoteDS>(),
+                actual = koin.get<TasksRemoteDS>(),
+            )
+            assertNotSame(
+                illegal = koin.get<TitlePolicy>(qualifier = qualifier),
+                actual = koin.get<TitlePolicy>(qualifier = qualifier),
+            )
 
             val vm = koin.get<TasksViewModel> { parametersOf(SavedStateHandle()) }
             try {
-                vm.execUiIntent(TasksIntent.Init)
-                awaitIdle(vm)
-                val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
-                assertEquals(initial, vm.uiState.tasks)
+                vm.execUiIntent(intent = TasksIntent.Init)
+                awaitIdle(owner = vm)
+                val initial = listOf(
+                    Task(
+                        id = 1,
+                        title = "Comprar pan",
+                    ),
+                    Task(
+                        id = 2,
+                        title = "Regar las plantas",
+                    ),
+                )
+                assertEquals(
+                    expected = initial,
+                    actual = vm.uiState.tasks,
+                )
 
-                vm.execUiIntent(TasksIntent.Draft("  Ordenar la mesa  "))
-                vm.execUiIntent(TasksIntent.Add)
-                awaitIdle(vm)
-                val updated = initial + Task(3, "Ordenar la mesa")
-                assertEquals(updated, vm.uiState.tasks)
-                assertEquals(updated, koin.get<TasksRemoteDS>().list())
+                vm.execUiIntent(intent = TasksIntent.Draft(title = "  Ordenar la mesa  "))
+                vm.execUiIntent(intent = TasksIntent.Add)
+                awaitIdle(owner = vm)
+                val updated = initial + Task(
+                    id = 3,
+                    title = "Ordenar la mesa",
+                )
+                assertEquals(
+                    expected = updated,
+                    actual = vm.uiState.tasks,
+                )
+                assertEquals(
+                    expected = updated,
+                    actual = koin.get<TasksRemoteDS>().list(),
+                )
 
-                vm.execUiIntent(TasksIntent.Reload)
-                awaitIdle(vm)
-                assertEquals(updated, vm.uiState.tasks)
+                vm.execUiIntent(intent = TasksIntent.Reload)
+                awaitIdle(owner = vm)
+                assertEquals(
+                    expected = updated,
+                    actual = vm.uiState.tasks,
+                )
             } finally {
                 vm.viewModelScope.cancel()
             }

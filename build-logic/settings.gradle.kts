@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "build-logic"
-include(":convention", ":ktlint-rules", ":named-arguments")
+include(":convention")

@@ -154,6 +154,7 @@ internal open class KorePluginTestKit {
                 }
                 group = "com.ejemplo.capas.$parentPackage"
                 // Comprueba el enganche a check sin compilar ni resolver artefactos de la fase 1.
+                kore { formatting = false }
                 tasks.named("check") { setDependsOn(emptyList<Any>()) }
                 """.trimIndent() + "\n",
             )

@@ -11,7 +11,7 @@ Un substate guarda los datos que un elemento necesita mientras está abierto. En
 ```kotlin title="NotesViewModel.kt"
 @Action(NotesUiIntent.RequestDelete::class)
 fun requestDelete(intent: NotesUiIntent.RequestDelete) {
-    NotesUiSubstate.ConfirmDelete(intent.note).enable()
+    NotesUiSubstate.ConfirmDelete(note = intent.note).enable()
 }
 ```
 
@@ -21,7 +21,7 @@ Dentro de `Stateful`, el diálogo recibe la nota guardada en el substate. `dismi
 DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
     ConfirmDeleteDialog(
         note = confirm.note,
-        onConfirm = { execUiIntent(NotesUiIntent.ConfirmDelete(confirm.note)) },
+        onConfirm = { execUiIntent(intent = NotesUiIntent.ConfirmDelete(note = confirm.note)) },
         onCancel = ::dismiss,
     )
 }
@@ -51,7 +51,7 @@ vencer el plazo. En «Acerca de», el aviso `ResetDone` se habilita durante dos 
 snackbarHost = {
     SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
         SnackbarUiSubstate<NotesUiSubstate.NoteAdded> { added ->
-            Snackbar(Modifier.padding(16.dp)) { Text("Nota agregada: ${added.text}") }
+            Snackbar(modifier = Modifier.padding(all = 16.dp)) { Text(text = "Nota agregada: ${added.text}") }
         }
     }
 },
@@ -63,8 +63,8 @@ El host consume el valor y deshabilita su clave al encolarlo. Su duración visib
 ## Derivados y globales
 
 ```kotlin title="NotesViewModel.kt"
-deriveUiSubstate(NotesUiSubstate.LoadFailed::class) { state ->
-    (state.notes as? ResourceState.Error)?.let { NotesUiSubstate.LoadFailed(it.error) }
+deriveUiSubstate(kClass = NotesUiSubstate.LoadFailed::class) { state ->
+    (state.notes as? ResourceState.Error)?.let { NotesUiSubstate.LoadFailed(message = it.error) }
 }
 ```
 

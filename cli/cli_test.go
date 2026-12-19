@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"unicode/utf8"
 )
 
 var update = flag.Bool("update", false, "actualizar archivos golden")
@@ -160,6 +161,28 @@ func TestInitGolden(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGeneratedStyle(t *testing.T) {
+	root := tempProject(t)
+	result := invoke(t, root, "init", "Notas", "--package", "org.ejemplo.notas", "--web", "--dir", ".")
+	generated := snapshot(t, root, result.Created)
+	for _, want := range []string{
+		"./gradlew spotlessCheck build",
+		"fun mainViewController(): UIViewController",
+		"MainViewControllerKt.mainViewController()",
+		"KoreViewModel<UiState, UiIntent, UiEffect>",
+		"modifier = Modifier\n            .fillMaxSize()\n            .padding(all = 24.dp),",
+		"private fun NotesScreenPreview() = MaterialTheme {",
+		"import org.ejemplo.notas.features.notes.fixture.FakeNotesRepository\nimport kotlin.test.Test",
+	} {
+		if !strings.Contains(generated, want) {
+			t.Errorf("falta %q en el proyecto generado", want)
+		}
+	}
+	if strings.Contains(generated, "koreNameArguments") || strings.Contains(generated, "@file:Suppress") {
+		t.Error("la app de ejemplo no necesita migración ni supresiones")
 	}
 }
 
@@ -322,7 +345,7 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 			initForTest(t, root, "--kore-version", version)
 			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
 			if !bytes.Contains(initial, []byte("fun NotesScreen() = Stateful<NotesViewModel> {")) ||
-				!bytes.Contains(initial, []byte("            NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
+				!bytes.Contains(initial, []byte("        NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
 				t.Fatal("la pantalla y la preview deben compartir NotesScreen()")
 			}
 			if !bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)) {
@@ -468,6 +491,51 @@ func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	}
 }
 
+func TestNewLongComponentNames(t *testing.T) {
+	// Con el paquete corto se comprueban incluso los imports con alias de E11.
+	t.Run("todas las líneas", func(t *testing.T) {
+		checkComponentLines(t, "a.b", "customer-payment-overview", "CustomerPaymentOverviewUI", true)
+	})
+	t.Run("paquete habitual", func(t *testing.T) {
+		checkComponentLines(t, "com.ejemplo.notas", "customer-payment-detail-history", "CustomerPaymentDetailHistory", false)
+	})
+}
+
+func checkComponentLines(t *testing.T, pkg, feature, name string, checkImports bool) {
+	t.Helper()
+	root := tempProject(t)
+	invoke(t, root, "init", "Notas", "--package", pkg, "--dir", ".")
+	for _, args := range [][]string{
+		{"feature", feature},
+		{"shell", name},
+		{"graph", name, "--shell", name + "Shell"},
+		{"screen", feature, name, "--graph", name, "--shell", name + "Shell"},
+		{"usecase", feature, name, "--params", "--result"},
+		{"repository", feature, name},
+		{"datasource", feature, name, "--local"},
+		{"datasource", feature, name + "Service", "--remote"},
+		{"api", feature, name},
+		{"api", feature, "CustomerPaymentDetailHistoryService"},
+		{"test", feature, name + "ViewModel", "--force"},
+	} {
+		invoke(t, root, append([]string{"new"}, args...)...)
+	}
+	for _, path := range pathsIn(t, root) {
+		if !strings.HasSuffix(path, ".kt") && !strings.HasSuffix(path, ".kts") {
+			continue
+		}
+		for i, line := range strings.Split(string(read(t, root, path)), "\n") {
+			// ktlint excluye los imports, que no admiten saltos de línea.
+			if !checkImports && strings.HasPrefix(line, "import ") {
+				continue
+			}
+			if width := utf8.RuneCountInString(line); width > 120 {
+				t.Errorf("%s:%d (%d caracteres): %s", path, i+1, width, line)
+			}
+		}
+	}
+}
+
 func TestNewGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root, "--web")
@@ -482,6 +550,9 @@ func TestNewGolden(t *testing.T) {
 		{"screen-shell", []string{"screen", "mi-perfil", "Cuenta", "--graph", "Cuenta", "--shell", "PerfilShell"}},
 		{"screen-feature-graph", []string{"screen", "notes", "Historial"}},
 		{"usecase", []string{"usecase", "mi-perfil", "Guardar", "--params", "--result"}},
+		{"usecase-simple", []string{"usecase", "notes", "Leer"}},
+		{"usecase-params", []string{"usecase", "notes", "Editar", "--params"}},
+		{"usecase-result", []string{"usecase", "notes", "Cargar", "--result"}},
 		{"repository", []string{"repository", "mi-perfil", "Perfil"}},
 		{"datasource-local", []string{"datasource", "mi-perfil", "Cache", "--local"}},
 		{"datasource-remote", []string{"datasource", "mi-perfil", "Perfil", "--remote"}},
@@ -938,6 +1009,7 @@ func TestScreenImportCollisions(t *testing.T) {
 	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
 
 object Button : KoreGraph()
+object UiIntent : KoreGraph()
 object Grafos {
     object Cuenta : KoreGraph()
 }
@@ -949,6 +1021,12 @@ object Paneles {
 		name, graph, shell string
 		expected           []string
 	}{
+		{"Contrato", "UiIntent", "", []string{
+			"import ejemplo.nav.UiIntent as UiIntentGraph\n",
+			"ContratoUiIntent as UiIntent\n",
+			"graph = UiIntentGraph::class,",
+			"execUiIntent(intent = UiIntent.Increment)",
+		}},
 		{"Compose", "Button", "", []string{
 			"import androidx.compose.material3.Button\n",
 			"import ejemplo.nav.Button as ButtonGraph\n",
@@ -958,7 +1036,7 @@ object Paneles {
 			"import ejemplo.nav.Grafos.Cuenta\n",
 			"import ejemplo.nav.Paneles.Cuenta as CuentaShell\n",
 			"graph = Cuenta::class,",
-			"@InShell(\n    key = CuentaShell::class,\n)",
+			"@InShell(key = CuentaShell::class)",
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -997,7 +1075,7 @@ object Otro : KoreGraph()
 	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
 	generated := snapshot(t, root, result.Created)
 	if !strings.Contains(generated, "import ejemplo.nav.Contenedor.PanelShell\n") ||
-		!strings.Contains(generated, "@InShell(\n    key = PanelShell::class,\n)") {
+		!strings.Contains(generated, "@InShell(key = PanelShell::class)") {
 		t.Fatal("la pantalla debe importar la Shell anidada")
 	}
 	invoke(t, root, "new", "feature", "perfil")

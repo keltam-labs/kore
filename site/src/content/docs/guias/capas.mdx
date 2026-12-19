@@ -34,13 +34,17 @@ clases y funciones de primer nivel. En clases puedes enlazar supertipos con `bin
 de retorno determina el tipo registrado. Este registro con nombre se inyecta en la fuente remota con `@Named`.
 
 ```kotlin
-class Request(val path: String)
+class Request(
+    val path: String,
+)
 
 @Factory(name = "products")
-fun request(): Request = Request("products")
+fun request(): Request = Request(path = "products")
 
 @RemoteDS
-class ProductRemoteDS(@Named("products") private val request: Request)
+class ProductRemoteDS(
+    @Named(value = "products") private val request: Request,
+)
 ```
 
 El generador pide los parámetros por nombre. Un parámetro nullable usa `getOrNull()` y `@Named` agrega

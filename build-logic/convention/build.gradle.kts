@@ -29,10 +29,6 @@ dependencies {
 
 gradlePlugin {
     plugins {
-        register("namedArguments") {
-            id = "kore.named-arguments"
-            implementationClass = "NamedArgumentsPlugin"
-        }
         register("kmpLibrary") {
             id = "kore.kmp-library"
             implementationClass = "KmpLibraryConventionPlugin"

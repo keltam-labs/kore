@@ -18,79 +18,173 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
+private val initial = listOf(
+    Task(
+        id = 1,
+        title = "Comprar pan",
+    ),
+    Task(
+        id = 2,
+        title = "Regar las plantas",
+    ),
+)
 
 class TasksTest {
     @Test
     fun recordScenarios() = runKoreTest {
-        Timeline("06-substates").apply {
-            editing(this)
+        Timeline(step = "06-substates").apply {
+            editing(timeline = this)
             write()
         }
     }
 
     private suspend fun TestScope.editing(timeline: Timeline) {
-        val vm = TasksViewModel(SavedStateHandle())
-        val observer = observe(vm)
+        val vm = TasksViewModel(handle = SavedStateHandle())
+        val observer = observe(vm = vm)
         try {
-            vm.execUiIntent(TasksIntent.Init)
-            awaitIdle(vm)
-            observer.capture("local-init", "initialization", "OnInit")
-            vm.execUiIntent(TasksIntent.Draft("Ordenar el escritorio"))
-            awaitIdle(vm)
-            assertEquals("Ordenar el escritorio", vm.uiState.draft)
-            assertEquals(initial, vm.uiState.tasks)
-            assertEquals(emptyList(), observer.effectsSeen())
-            observer.capture("draft", "ui")
-            vm.execUiIntent(TasksIntent.Add)
-            awaitIdle(vm)
-            assertEquals(Task(3, "Ordenar el escritorio"), vm.uiState.tasks.last())
-            assertEquals("", vm.uiState.draft)
-            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
-            assertEquals(Notice("Tarea agregada"), vm.getUiSubstate<Notice>())
-            observer.capture("add", "ui")
-            advanceTimeBy(3_000)
-            runCurrent()
-            assertNull(vm.getUiSubstate<Notice>())
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
             observer.capture(
-                "notice-expires",
-                "timer",
-                "enable(3.seconds)",
+                id = "local-init",
+                origin = "initialization",
+                callback = "OnInit",
+            )
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Ordenar el escritorio"))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = "Ordenar el escritorio",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = initial,
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = emptyList(),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = Task(
+                    id = 3,
+                    title = "Ordenar el escritorio",
+                ),
+                actual = vm.uiState.tasks.last(),
+            )
+            assertEquals(
+                expected = "",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            assertEquals(
+                expected = Notice(message = "Tarea agregada"),
+                actual = vm.getUiSubstate<Notice>(),
+            )
+            observer.capture(
+                id = "add",
+                origin = "ui",
+            )
+            advanceTimeBy(delayTimeMillis = 3_000)
+            runCurrent()
+            assertNull(actual = vm.getUiSubstate<Notice>())
+            observer.capture(
+                id = "notice-expires",
+                origin = "timer",
+                callback = "enable(3.seconds)",
                 related = "add",
             )
 
             val beforeEmptyAdd = vm.uiState
-            vm.execUiIntent(TasksIntent.Add)
-            awaitIdle(vm)
-            assertEquals(beforeEmptyAdd, vm.uiState)
-            assertEquals(listOf(TasksEffect.FocusDraft), observer.effectsSeen())
-            assertNull(vm.getUiSubstate<Notice>())
-            observer.capture("empty-add", "ui")
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = beforeEmptyAdd,
+                actual = vm.uiState,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            assertNull(actual = vm.getUiSubstate<Notice>())
+            observer.capture(
+                id = "empty-add",
+                origin = "ui",
+            )
 
-            vm.execUiIntent(TasksIntent.Edit(initial[0]))
-            awaitIdle(vm)
-            assertEquals(EditTask(initial[0]), vm.getUiSubstate<EditTask>())
-            observer.capture("edit", "ui")
-            vm.execUiIntent(TasksIntent.Edit(initial[1]))
-            awaitIdle(vm)
-            assertEquals(EditTask(initial[1]), vm.getUiSubstate<EditTask>())
-            observer.capture("replace-edit", "ui")
-            vm.execUiIntent(TasksIntent.Save(2, "Regar el jardín"))
-            awaitIdle(vm)
-            assertNull(vm.getUiSubstate<EditTask>())
-            assertEquals(Task(2, "Regar el jardín"), vm.uiState.tasks[1])
-            observer.capture("save", "ui")
+            vm.execUiIntent(intent = TasksIntent.Edit(task = initial[0]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = EditTask(task = initial[0]),
+                actual = vm.getUiSubstate<EditTask>(),
+            )
+            observer.capture(
+                id = "edit",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Edit(task = initial[1]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = EditTask(task = initial[1]),
+                actual = vm.getUiSubstate<EditTask>(),
+            )
+            observer.capture(
+                id = "replace-edit",
+                origin = "ui",
+            )
+            vm.execUiIntent(
+                intent = TasksIntent.Save(
+                    id = 2,
+                    title = "Regar el jardín",
+                ),
+            )
+            awaitIdle(owner = vm)
+            assertNull(actual = vm.getUiSubstate<EditTask>())
+            assertEquals(
+                expected = Task(
+                    id = 2,
+                    title = "Regar el jardín",
+                ),
+                actual = vm.uiState.tasks[1],
+            )
+            observer.capture(
+                id = "save",
+                origin = "ui",
+            )
 
-            vm.execUiIntent(TasksIntent.AskDelete(initial[0]))
-            awaitIdle(vm)
-            assertEquals(ConfirmDelete(initial[0]), vm.getUiSubstate<ConfirmDelete>())
-            observer.capture("ask-delete", "ui")
-            vm.execUiIntent(TasksIntent.Delete(1))
-            awaitIdle(vm)
-            assertNull(vm.getUiSubstate<ConfirmDelete>())
-            assertEquals(listOf(2, 3), vm.uiState.tasks.map { it.id })
-            observer.capture("delete", "ui")
-            timeline.scenario("editing", "Agregar, editar y borrar tareas", observer.events)
+            vm.execUiIntent(intent = TasksIntent.AskDelete(task = initial[0]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = ConfirmDelete(task = initial[0]),
+                actual = vm.getUiSubstate<ConfirmDelete>(),
+            )
+            observer.capture(
+                id = "ask-delete",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Delete(id = 1))
+            awaitIdle(owner = vm)
+            assertNull(actual = vm.getUiSubstate<ConfirmDelete>())
+            assertEquals(
+                expected = listOf(2, 3),
+                actual = vm.uiState.tasks.map { it.id },
+            )
+            observer.capture(
+                id = "delete",
+                origin = "ui",
+            )
+            timeline.scenario(
+                id = "editing",
+                label = "Agregar, editar y borrar tareas",
+                events = observer.events,
+            )
         } finally {
             vm.viewModelScope.cancel()
         }
@@ -103,20 +197,35 @@ class TasksTest {
                 mapOf(
                     "draft" to vm.uiState.draft,
                     "ready" to vm.uiState.ready,
-                    "tasks" to vm.uiState.tasks.map(Task::json),
+                    "tasks" to vm.uiState.tasks.map(transform = Task::json),
                 )
             },
-            effects = recordEffects(vm),
+            effects = recordEffects(handler = vm),
             effectJson = { effect ->
                 when (effect) {
-                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                    TasksEffect.FocusDraft -> mapOf(pair = "type" to "FocusDraft")
                 }
             },
             substates = {
                 buildMap {
-                    vm.getUiSubstate<ConfirmDelete>()?.let { put("ConfirmDelete", it.task.json()) }
-                    vm.getUiSubstate<EditTask>()?.let { put("EditTask", it.task.json()) }
-                    vm.getUiSubstate<Notice>()?.let { put("Notice", mapOf("message" to it.message)) }
+                    vm.getUiSubstate<ConfirmDelete>()?.let {
+                        put(
+                            key = "ConfirmDelete",
+                            value = it.task.json(),
+                        )
+                    }
+                    vm.getUiSubstate<EditTask>()?.let {
+                        put(
+                            key = "EditTask",
+                            value = it.task.json(),
+                        )
+                    }
+                    vm.getUiSubstate<Notice>()?.let {
+                        put(
+                            key = "Notice",
+                            value = mapOf(pair = "message" to it.message),
+                        )
+                    }
                 }
             },
             actions = mapOf(
@@ -141,16 +250,24 @@ class TasksTest {
             },
             intentParameters = { intent ->
                 when (intent) {
-                    is TasksIntent.Draft -> mapOf("title" to intent.title)
-                    is TasksIntent.Edit -> mapOf("task" to intent.task.json())
+                    is TasksIntent.Draft -> mapOf(pair = "title" to intent.title)
+                    is TasksIntent.Edit -> mapOf(pair = "task" to intent.task.json())
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
-                    is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
-                    is TasksIntent.Delete -> mapOf("id" to intent.id)
+                    is TasksIntent.AskDelete -> mapOf(pair = "task" to intent.task.json())
+                    is TasksIntent.Delete -> mapOf(pair = "id" to intent.id)
                     TasksIntent.Init, TasksIntent.Add -> emptyMap()
                 }
             },
         )
-        vm.bindKoreIntents { intent -> observer.dispatch(intent) { dispatchTasksViewModelIntent(vm, it) } }
+        vm.bindKoreIntents {
+            intent ->
+            observer.dispatch(intent = intent) {
+                dispatchTasksViewModelIntent(
+                    viewModel = vm,
+                    intent = it,
+                )
+            }
+        }
         return observer
     }
 }

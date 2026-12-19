@@ -20,13 +20,13 @@ Prueba el efecto de foco y el tiempo de vida del snackbar.
 `runKoreTest` instala un dispatcher de prueba. El test conecta el despacho generado,
 envía los intents y observa `FocusDraft` y `Notice`.
 
-<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[19, 42]} />
+<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[19, 56]} />
 
 `advanceTimeBy` mueve el reloj virtual. A los 2 999 ms el aviso sigue abierto.
 `runCurrent()` ejecuta el vencimiento al llegar a los 3 000 ms.
 
 La prueba del escenario de señales también recoge las órdenes del ViewModel.
-`assertNavigated(RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
+`assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
 Consulta [Pruebas de ViewModel](/kore/guias/pruebas/#navegación).
 
 ## Pruébalo

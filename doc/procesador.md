@@ -177,6 +177,19 @@ su resultado bloquea el turno. Si una operación necesita hacerlo, puede pasar d
 El procesador antepone `[Kore]`. Cuando hay un símbolo asociado, el mensaje apunta a ese símbolo.
 En las tablas, `<X>` y los demás valores entre ángulos representan datos que agrega el procesador.
 
+### Estilo de Kotlin
+
+Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la [migración de E3](estilo.md#migrar-argumentos-con-e3).
+
+| Mensaje | Qué hacer |
+|---|---|
+| E3: nombra el argumento: `<nombre> = …` | Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`. |
+| La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: <versión>. | Ejecuta la migración con Kotlin 2.5.x. |
+
+| Mensaje | Qué hacer | Cuándo sale |
+|---|---|---|
+| E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>. | Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`. | Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP. |
+
 ### Opciones y descubrimiento
 
 | Mensaje | Qué hacer |

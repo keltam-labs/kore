@@ -11,6 +11,6 @@ class {{.Name}}RepositoryImpl : {{.Name}}Repository {
     override fun list(): List<String> = items.toList()
 
     override fun add(text: String) {
-        items.add(text)
+        items.add(element = text)
     }
 }

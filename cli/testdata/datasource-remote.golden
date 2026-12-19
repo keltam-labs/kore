@@ -1,6 +1,8 @@
 Creados: 2
 Modificados: 0
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/PerfilRemoteDS.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
 import com.keltam.kore.RemoteDS
@@ -11,6 +13,8 @@ class PerfilRemoteDS {
     fun read(): List<String> = emptyList()
 }
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/PerfilRemoteDSTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.data.datasource
 
 import kotlin.test.Test
@@ -23,8 +27,6 @@ class PerfilRemoteDSTest {
 
         val items = source.read()
 
-        assertTrue(
-            actual = items.isEmpty(),
-        )
+        assertTrue(actual = items.isEmpty())
     }
 }

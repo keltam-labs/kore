@@ -1,10 +1,13 @@
+import com.keltam.kore.gradle.NamedArgumentsPlugin
+
 // El JAR debe existir cuando Spotless resuelve su configuración separada, incluso con la caché de configuración.
 // El build incluido sustituye las mismas coordenadas en ambos classpaths. El motor lo aporta Spotless.
-buildscript { dependencies { classpath("com.keltam.kore.buildlogic:ktlint-rules:local") { isTransitive = false } } }
+buildscript { dependencies { classpath("com.keltam.kore:kore-ktlint-rules:local") { isTransitive = false } } }
 
 // Los plugins se cargan una sola vez aquí; cada módulo los aplica por sus convention plugins (build-logic).
 plugins {
     base
+    id("com.keltam.kore") apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -37,7 +40,7 @@ fun kotlinFiles(pattern: String): FileTree {
     }
 }
 
-val koreRules = listOf("com.keltam.kore.buildlogic:ktlint-rules:local")
+val koreRules = listOf("com.keltam.kore:kore-ktlint-rules:local")
 val ktlintVersion = libs.versions.ktlint
     .get()
 
@@ -54,6 +57,16 @@ spotless {
             .customRuleSets(koreRules)
             .setEditorConfigPath(".editorconfig")
     }
+}
+
+// Las librerías y las fixtures solo necesitan E3. La demo lo recibe de com.keltam.kore.
+subprojects {
+    listOf("kore.kmp-library", "kore.jvm-library", "kore.kmp-fixture").forEach { convention ->
+        pluginManager.withPlugin(convention) { pluginManager.apply(NamedArgumentsPlugin::class.java) }
+    }
+}
+project(":samples:desktop:navigation:routes") {
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { pluginManager.apply(NamedArgumentsPlugin::class.java) }
 }
 
 // La demo puede usar el plugin y probar los módulos de este checkout sin publicar los artefactos.

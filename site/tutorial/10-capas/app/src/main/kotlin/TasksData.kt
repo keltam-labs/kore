@@ -11,13 +11,25 @@ data class Task(
 
 @RemoteDS
 class TasksRemoteDS {
-    private var tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
+    private var tasks = listOf(
+        Task(
+            id = 1,
+            title = "Comprar pan",
+        ),
+        Task(
+            id = 2,
+            title = "Regar las plantas",
+        ),
+    )
     private var nextId = 3
 
     fun list(): List<Task> = tasks
 
     fun add(title: String): Task {
-        val task = Task(nextId++, title)
+        val task = Task(
+            id = nextId++,
+            title = title,
+        )
         tasks = tasks + task
         return task
     }
@@ -26,7 +38,10 @@ class TasksRemoteDS {
         id: Int,
         title: String,
     ): Task {
-        val task = Task(id, title)
+        val task = Task(
+            id = id,
+            title = title,
+        )
         tasks = tasks.map { if (it.id == id) task else it }
         return task
     }
@@ -55,14 +70,17 @@ class TasksRepositoryImpl(
 ) : TasksRepository {
     override suspend fun reload(): List<Task> = remote.list()
 
-    override suspend fun add(title: String): Task = remote.add(title)
+    override suspend fun add(title: String): Task = remote.add(title = title)
 
     override suspend fun edit(
         id: Int,
         title: String,
-    ): Task = remote.edit(id, title)
+    ): Task = remote.edit(
+        id = id,
+        title = title,
+    )
 
-    override suspend fun delete(id: Int) = remote.delete(id)
+    override suspend fun delete(id: Int) = remote.delete(id = id)
 }
 
 data class SaveTaskResult(
@@ -81,7 +99,14 @@ class SaveTaskUC(
         if (normalized.isBlank()) {
             return null
         }
-        val task = if (id == null) repository.add(normalized) else repository.edit(id, normalized)
-        return SaveTaskResult(task)
+        val task = if (id == null) {
+            repository.add(title = normalized)
+        } else {
+            repository.edit(
+                id = id,
+                title = normalized,
+            )
+        }
+        return SaveTaskResult(task = task)
     }
 }

@@ -10,15 +10,15 @@ de serialización de Kotlin donde declares DTO con `@Serializable`.
 ## Clientes y contratos HTTP
 
 `@HttpClientInstance` registra una función de primer nivel que devuelve `HttpClient`.
-Sin nombre, Koin usa el cliente por defecto. Con `@HttpClientInstance("status")`, Koin usa
-`named("status")` y la interfaz lo pide con `@RemoteDS(client = "status")`. La app valida que
+Sin nombre, Koin usa el cliente por defecto. Con `@HttpClientInstance(name = "status")`, Koin usa
+`named(name = "status")` y la interfaz lo pide con `@RemoteDS(client = "status")`. La app valida que
 cada interfaz encuentre su cliente entre los módulos cargados y que cada registro sea único.
 
 ```kotlin
 @HttpClientInstance
 fun notesClient(): HttpClient = HttpClient {
-    defaultRequest { url("https://notas.example/") }
-    install(ContentNegotiation) { json() }
+    defaultRequest { url(urlString = "https://notas.example/") }
+    install(plugin = ContentNegotiation) { json() }
 }
 ```
 
@@ -30,27 +30,43 @@ registra una fábrica de `NotesRemoteDS` en Koin.
 ```kotlin
 @RemoteDS
 interface NotesRemoteDS {
-    @Get("notes")
+    @Get(path = "notes")
     suspend fun notes(): NetworkOutput<List<Note>>
 
-    @Post("notes")
-    suspend fun add(@Body draft: DraftNote): NetworkOutput<Note>
+    @Post(path = "notes")
+    suspend fun add(
+        @Body draft: DraftNote,
+    ): NetworkOutput<Note>
 }
 
-data class Note(val id: Int, val text: String)
-data class DraftNote(val text: String)
+data class Note(
+    val id: Int,
+    val text: String,
+)
+
+data class DraftNote(
+    val text: String,
+)
 
 @Serializable
-data class NoteDto(val id: Int, val text: String)
+data class NoteDto(
+    val id: Int,
+    val text: String,
+)
 
 @Serializable
-data class DraftNoteDto(val text: String)
+data class DraftNoteDto(
+    val text: String,
+)
 
 @DtoMapper
-fun NoteDto.toNote(): Note = Note(id, text)
+fun NoteDto.toNote(): Note = Note(
+    id = id,
+    text = text,
+)
 
 @DtoMapper
-fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text)
+fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text = text)
 ```
 
 ## Mappers
@@ -96,7 +112,7 @@ antes de decodificar, incluso con `expectSuccess = false`:
 
 ```kotlin
 suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCall {
-    client.get("notes").requireSuccess().body()
+    client.get(urlString = "notes").requireSuccess().body()
 }
 ```
 
@@ -110,15 +126,34 @@ módulo. El segundo argumento recibe el mapper de errores opcional.
 @Test
 fun readsNotes() = runTest {
     val client = fakeHttpClient { request ->
-        assertEquals("/notes", request.url.encodedPath)
+        assertEquals(
+            expected = "/notes",
+            actual = request.url.encodedPath,
+        )
         respond(
-            """[{"id":1,"text":"Comprar pan"}]""",
-            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            content = """[{"id":1,"text":"Comprar pan"}]""",
+            headers = headersOf(
+                name = HttpHeaders.ContentType,
+                value = "application/json",
+            ),
         )
     }
     try {
-        val remote = NotesRemoteDSImpl(client, null)
-        assertEquals(Output.Success(listOf(Note(1, "Comprar pan"))), remote.notes())
+        val remote = NotesRemoteDSImpl(
+            client = client,
+            errorMapper = null,
+        )
+        assertEquals(
+            expected = Output.Success(
+                data = listOf(
+                    element = Note(
+                        id = 1,
+                        text = "Comprar pan",
+                    ),
+                ),
+            ),
+            actual = remote.notes(),
+        )
     } finally {
         client.close()
     }

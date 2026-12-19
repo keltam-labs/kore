@@ -18,23 +18,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.mi_perfil.data"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -77,23 +85,31 @@ plugins {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.mi_perfil.domain"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -131,23 +147,31 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas.features.mi_perfil.ui"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
         iosArm64()
         iosSimulatorArm64()
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
         }
@@ -174,7 +198,7 @@ kotlin {
 }
 
 // Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === features/mi-perfil/ui/karma.config.d/import-meta.js ===
 // kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
 // karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
@@ -203,16 +227,24 @@ kore {
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(jdkVersion = 17)
 
     android {
         namespace = "com.ejemplo.notas"
         compileSdk {
-            version = release(libs.versions.android.compileSdk.get().toInt()) {
-                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            version = release(
+                version = libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel = libs.versions.android.compileSdkMinor
+                    .get()
+                    .toInt()
             }
         }
-        minSdk = libs.versions.android.minSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk
+            .get()
+            .toInt()
         withHostTest {}
     }
     if (iosEnabled) {
@@ -223,7 +255,7 @@ kotlin {
             }
         }
     }
-    jvm("desktop")
+    jvm(name = "desktop")
     js {
         browser {
             commonWebpackConfig { outputFileName = "main.js" }
@@ -273,7 +305,7 @@ compose.desktop {
 }
 
 // Los tests de UI de la app corren solo en escritorio.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === settings.gradle.kts ===
 pluginManagement {
     repositories {
@@ -320,7 +352,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "Notas"
 include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
-include(":features:notes:domain", ":features:notes:data", ":features:notes:ui")
+include(":features:notes:domain")
+include(":features:notes:data")
+include(":features:notes:ui")
 include(":features:notes:fixture")
-include(":features:mi-perfil:domain", ":features:mi-perfil:data", ":features:mi-perfil:ui")
+include(":features:mi-perfil:domain")
+include(":features:mi-perfil:data")
+include(":features:mi-perfil:ui")
 // kore:features

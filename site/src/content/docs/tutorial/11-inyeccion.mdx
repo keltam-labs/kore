@@ -19,11 +19,11 @@ Koin proporciona el almacenamiento y la política de títulos que usa el caso de
 
 `@Single` comparte un `TaskStore` entre las fuentes de datos que crea Koin.
 `@Factory(name = "task-title")` crea una política por resolución.
-`@Named("task-title")` pide esa política al construir `SaveTaskUC`.
+`@Named(value = "task-title")` pide esa política al construir `SaveTaskUC`.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[15, 19]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[15, 28]} />
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[80, 103]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[98, 128]} />
 
 ## Pruébalo
 
@@ -42,7 +42,7 @@ Revisa `draft` y `add` para ver cómo se conserva el contrato al separar las dep
 </Checkpoint>
 
 <Quiz
-  question='¿Qué registro satisface el parámetro @Named("task-title") de SaveTaskUC?'
+  question='¿Qué registro satisface el parámetro @Named(value = "task-title") de SaveTaskUC?'
   options={["La factory taskTitlePolicy registrada con ese nombre", "El singleton TaskStore", "Cualquier TitlePolicy elegida por orden de registro"]}
   answer={0}
   explanation="Koin usa el tipo TitlePolicy y el qualifier task-title para resolver el parámetro."

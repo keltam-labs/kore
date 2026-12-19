@@ -14,8 +14,6 @@ class CasoPropioUCTest {
         // Prepara el componente con las dependencias que necesita.
         // Ejecuta la operación que quieres probar.
         // Comprueba el resultado o el estado.
-        fail(
-            message = "Completa la prueba de CasoPropioUC y quita @Ignore",
-        )
+        fail(message = "Completa la prueba de CasoPropioUC y quita @Ignore")
     }
 }

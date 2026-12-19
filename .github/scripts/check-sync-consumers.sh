@@ -52,6 +52,7 @@ plugins {
     id("com.keltam.kore") version "$version"
 }
 kotlin { jvmToolchain(17) }
+kore { namedArguments = false }
 GRADLE
 
 cp "$archive/build.gradle.kts" "$data/build.gradle.kts"

@@ -38,7 +38,7 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
             package com.ejemplo.start
 
             public fun main(): Unit {
-                error("koreSpec no ejecuta el main de la app")
+                error(message = "koreSpec no ejecuta el main de la app")
             }
             """,
         )

@@ -13,10 +13,13 @@ fun withDevServer(run: (HttpClientEngine, String) -> Unit) {
     server.createContext("/tasks") { exchange ->
         exchange.use {
             val id = exchange.requestURI.path
-                .substringAfterLast('/')
+                .substringAfterLast(delimiter = '/')
                 .toIntOrNull()
 
-            fun title() = Json.decodeFromString<TaskTitle>(exchange.requestBody.reader(Charsets.UTF_8).readText()).title
+            fun title() = Json
+                .decodeFromString<TaskTitle>(
+                    string = exchange.requestBody.reader(charset = Charsets.UTF_8).readText(),
+                ).title
 
             fun respond(
                 status: Int,
@@ -28,19 +31,42 @@ fun withDevServer(run: (HttpClientEngine, String) -> Unit) {
                 exchange.responseBody.write(body)
             }
             when (exchange.requestMethod) {
-                "GET" -> respond(200, Json.encodeToString(tasks.map { (id, title) -> TaskPayload(id, title) }))
+                "GET" -> respond(
+                    status = 200,
+                    json = Json.encodeToString(
+                        value = tasks.map {
+                            (id, title) ->
+                            TaskPayload(
+                                id = id,
+                                title = title,
+                            )
+                        },
+                    ),
+                )
                 "POST" -> {
-                    val task = TaskPayload(nextId++, title())
+                    val task = TaskPayload(
+                        id = nextId++,
+                        title = title(),
+                    )
                     tasks[task.id] = task.title
-                    respond(201, Json.encodeToString(task))
+                    respond(
+                        status = 201,
+                        json = Json.encodeToString(value = task),
+                    )
                 }
                 "PUT" -> {
-                    val task = TaskPayload(requireNotNull(id), title())
+                    val task = TaskPayload(
+                        id = requireNotNull(value = id),
+                        title = title(),
+                    )
                     tasks[task.id] = task.title
-                    respond(200, Json.encodeToString(task))
+                    respond(
+                        status = 200,
+                        json = Json.encodeToString(value = task),
+                    )
                 }
                 "DELETE" -> {
-                    tasks.remove(id)
+                    tasks.remove(key = id)
                     exchange.sendResponseHeaders(204, -1)
                 }
                 else -> exchange.sendResponseHeaders(405, -1)

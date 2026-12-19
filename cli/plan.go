@@ -92,6 +92,16 @@ func (p *plan) add(path string, data []byte, mode fs.FileMode) {
 	p.changes[path] = &change{data: data, mode: mode}
 }
 
+// E4 agrupa los paquetes de plataforma después de los demás imports.
+func importKey(line string) string {
+	for index, prefix := range []string{"java.", "javax.", "kotlin."} {
+		if strings.HasPrefix(line, "import "+prefix) {
+			return string(rune('1'+index)) + line
+		}
+	}
+	return "0" + line
+}
+
 func (p *plan) render(path, name string, data any) {
 	if p.err != nil {
 		return
@@ -109,6 +119,15 @@ func (p *plan) render(path, name string, data any) {
 		}
 	}
 	if strings.HasSuffix(path, ".kt") {
+		// Conserva el paquete elegido y la conversión de features con guion (mi-perfil → mi_perfil).
+		if m, ok := data.(model); ok && strings.Contains(m.Package, "_") {
+			suppression := `@file:Suppress("ktlint:standard:package-name")`
+			if strings.HasPrefix(lines[0], "@file:") {
+				lines = append([]string{suppression}, lines...)
+			} else {
+				lines = append([]string{suppression, ""}, lines...)
+			}
+		}
 		// El paquete de la app puede ir antes o después de los imports de Kore.
 		for i, line := range lines {
 			if strings.HasPrefix(line, "import ") {
@@ -116,7 +135,9 @@ func (p *plan) render(path, name string, data any) {
 				for end < len(lines) && strings.HasPrefix(lines[end], "import ") {
 					end++
 				}
-				slices.Sort(lines[i:end])
+				slices.SortFunc(lines[i:end], func(a, b string) int {
+					return strings.Compare(importKey(a), importKey(b))
+				})
 				break
 			}
 		}

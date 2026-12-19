@@ -15,8 +15,10 @@ el módulo que reúne los destinos usan `kore-navigation`.
 data object NotesRoute
 
 @Serializable
-@Description("Muestra el detalle de una nota.")
-data class NoteDetailRoute(val id: Long)
+@Description(value = "Muestra el detalle de una nota.")
+data class NoteDetailRoute(
+    val id: Long,
+)
 ```
 
 ## Registra el destino
@@ -35,7 +37,7 @@ El host crea la instancia de la entrada después de los guards. La pantalla expo
 @Composable
 fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
     val state by uiState()
-    Text("Nota ${state.noteId}")
+    Text(text = "Nota ${state.noteId}")
 }
 ```
 
@@ -67,9 +69,15 @@ En `navigatesTo` declara las clases de las rutas que la acción abre, usa como l
 busca con `backTo` o instala con `replaceAll`.
 
 ```kotlin title="NotesViewModel.kt"
-@Action(OpenNote::class, navigatesTo = [NoteDetailRoute::class, NotesRoute::class])
-fun openNote(intent: OpenNote, nav: Navigator) {
-    nav.navigate(NoteDetailRoute(intent.id)) {
+@Action(
+    OpenNote::class,
+    navigatesTo = [NoteDetailRoute::class, NotesRoute::class],
+)
+fun openNote(
+    intent: OpenNote,
+    nav: Navigator,
+) {
+    nav.navigate(route = NoteDetailRoute(id = intent.id)) {
         popUpTo<NotesRoute>()
         singleTop()
     }
@@ -83,7 +91,7 @@ duplicar el destino cuando ya queda arriba. También puedes volver o sustituir l
 |---|---|
 | `nav.back()` | Retira la entrada activa si hay una anterior. |
 | `nav.backTo<NotesRoute>()` | Retira las entradas hasta Notas. |
-| `nav.replaceAll(NotesRoute)` | Sustituye la pila del host de destino por Notas. |
+| `nav.replaceAll(route = NotesRoute)` | Sustituye la pila del host de destino por Notas. |
 
 `popUpTo<R>()` y `backTo<R>()` aceptan `inclusive = true` para retirar también la entrada indicada.
 
@@ -106,8 +114,14 @@ al host y a `koreDestinations`.
 @Composable
 fun NotesApp() {
     val controller = rememberNavController()
-    NavHost(navController = controller, startDestination = NotesRoute) {
-        koreDestinations(Main, controller)
+    NavHost(
+        navController = controller,
+        startDestination = NotesRoute,
+    ) {
+        koreDestinations(
+            graph = Main,
+            navController = controller,
+        )
     }
 }
 ```

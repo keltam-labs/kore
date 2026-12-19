@@ -12,11 +12,11 @@ import kotlinx.serialization.Serializable
 @HttpClientInstance
 fun taskClient(
     engine: HttpClientEngine,
-    @Named("tasks-base-url") baseUrl: String,
-): HttpClient = HttpClient(engine) {
+    @Named(value = "tasks-base-url") baseUrl: String,
+): HttpClient = HttpClient(engine = engine) {
     expectSuccess = true
-    defaultRequest { url(baseUrl) }
-    install(ContentNegotiation) { json() }
+    defaultRequest { url(urlString = baseUrl) }
+    install(plugin = ContentNegotiation) { json() }
 }
 
 @Serializable

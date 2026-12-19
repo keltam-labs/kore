@@ -22,7 +22,7 @@ Consulta la [guía de Navegación](https://docs.keltam.com/kore/guias/navegacion
 
 ## Estado
 
-Esta documentación corresponde a **Kore 0.2.0**. Consulta el [CHANGELOG](CHANGELOG.md).
+Esta documentación corresponde a **Kore 0.3.0**. Consulta el [CHANGELOG](CHANGELOG.md).
 
 La documentación:
 
@@ -55,7 +55,9 @@ La documentación:
 | `com.keltam.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.keltam.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
 | `com.keltam.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
-| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime de Kore y su procesador KSP en módulos Kotlin Multiplatform y JVM |
+| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime, KSP, el formato y E3 en Kotlin Multiplatform, JVM y apps Android |
+| `com.keltam.kore:kore-ktlint-rules` | Con tests | Reglas de formato de Kore para ktlint |
+| `com.keltam.kore:kore-named-arguments` | Con tests | Plugin FIR para comprobar y migrar los argumentos nombrados (E3) |
 
 ## CLI
 
@@ -75,8 +77,10 @@ Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTP
 o agrega un token con acceso de lectura a `~/.netrc`.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
 kore init Notas --package com.ejemplo.notas
+cd Notas
+./gradlew spotlessCheck build
 ```
 
 Usa `@Description` en la clase de la ruta para describir la pantalla, en la clase del intent
@@ -89,7 +93,9 @@ Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/)
 
 ## Requisitos
 
-- **Kotlin** 2.5 o más nuevo (Kore se compila con Kotlin 2.5.0).
+- **Kotlin** 2.5 o más nuevo para las bibliotecas. El comprobador E3 y su migración requieren Kotlin 2.5.x.
+  Con otra versión, incluida la integrada en AGP, Kore omite E3 y avisa una vez por build.
+  Si solicitas `koreNameArguments` con esa versión, la tarea falla.
 - **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
   Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
 - **JDK 17** o más nuevo en JVM y Android para los artefactos base. El backend opcional
@@ -135,7 +141,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.keltam.kore") version "0.2.0"
+        id("com.keltam.kore") version "0.3.0"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }
@@ -167,7 +173,7 @@ y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pa
 paso de Gradle del workflow del cliente.
 
 ```yaml
-- run: ./gradlew build
+- run: ./gradlew spotlessCheck build
   env:
     KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
     KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
@@ -200,6 +206,11 @@ kore {
 }
 ```
 
+Con Kotlin 2.5.x, el plugin exige [argumentos nombrados](doc/estilo.md#e3--los-argumentos-siempre-van-nombrados) por defecto.
+Para migrar por módulo, usa `kore { namedArguments = false }` en los que aún no estén listos.
+Con Kotlin 2.5.x, corre `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa los cambios
+y vuelve a activar E3. Consulta la [referencia del plugin](site/src/content/docs/referencia/plugin.mdx).
+
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
 También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` donde configura KSP.
 El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
@@ -230,7 +241,7 @@ import org.koin.android.ext.koin.androidContext
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        startKore { androidContext(this@App) }
+        startKore { androidContext(androidContext = this@App) }
     }
 }
 ```
@@ -264,13 +275,13 @@ Agrega `com.keltam.kore:kore-agent-ui` a la app y registra tu `LlmClient` en Koi
 junto con los módulos de la app. Puedes registrar también un `AgentChatConfig`.
 
 Si la app controla su propio arranque de Koin, importa
-`com.keltam.kore.agent.ui.koinModule` y carga `modules(AgentChatKore().koinModule)`
+`com.keltam.kore.agent.ui.koinModule` y carga `modules(modules = AgentChatKore().koinModule)`
 en su bloque `startKoin`. Si ese bloque carga también `koreModules` para conservar
 los registros generados de la app, agrega
 `kore { exclude("com.keltam.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
 
 En una composición que permanezca montada junto a `KoreNavHost`, llama a
-`rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner)`.
+`rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner = owner)`.
 El chat conserva su sesión en memoria al cambiar de destino y al recrear la composición
 con el mismo `LocalViewModelStoreOwner`, como al rotar la Activity en Android. Al
 limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno activo.
@@ -293,7 +304,7 @@ minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, llama
 
 - **Android.** Declara `android.permission.RECORD_AUDIO` en el manifest de la app o
   comprueba que el manifest combinado lo incluya desde el backend. Con Whisper, crea
-  `AndroidMicrophonePermission(activity)` en `onCreate` y llama a `request()` desde una
+  `AndroidMicrophonePermission(activity = activity)` en `onCreate` y llama a `request()` desde una
   acción del usuario antes de enviar `StartDictation` o `EnableVoiceMode`.
 - **iOS.** Incluye `NSMicrophoneUsageDescription` en `Info.plist` y usa
   `IosMicrophonePermission.request()` antes de escuchar con Whisper. Incluye
@@ -357,19 +368,35 @@ La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<
 El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
 solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
 
-Dentro están los interactores `uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
+Dentro están los interactores `uiState()`, `execUiIntent(intent = intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
 (`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,
 `disableUiSubstate<T>()`, `disableAllUiSubstates()`) y `OnInit { }`, que corre una sola vez por ViewModel:
 
 ```kotlin
-@KoreScreen(route = SessionRoute::class, deepLink = "session")
+import com.ejemplo.session.SessionUiEffect as UiEffect
+import com.ejemplo.session.SessionUiIntent as UiIntent
+import com.ejemplo.session.SessionUiSubstate as UiSubstate
+
+@KoreScreen(
+    route = SessionRoute::class,
+    deepLink = "session",
+)
 @Composable
 fun SessionScreen() = Stateful<SessionViewModel> {
     val state by uiState()
-    OnInit { execUiIntent(SessionUiIntent.Initialization) }
-    OnUiEffect { effect -> if (effect is SessionUiEffect.Closed) navigator.back() }
-    DialogUiSubstate<SessionUiSubstate.ConfirmClose> { ConfirmCloseDialog(onClose = ::dismiss) }
-    SessionContent(state, onClose = { execUiIntent(SessionUiIntent.Close) })
+    OnInit { execUiIntent(intent = UiIntent.Initialization) }
+    OnUiEffect { effect ->
+        if (effect is UiEffect.Closed) {
+            navigator.back()
+        }
+    }
+    DialogUiSubstate<UiSubstate.ConfirmClose> {
+        ConfirmCloseDialog(onClose = ::dismiss)
+    }
+    SessionContent(
+        state = state,
+        onClose = { execUiIntent(intent = UiIntent.Close) },
+    )
 }
 ```
 
@@ -380,8 +407,8 @@ fun SessionScreen() = Stateful<SessionViewModel> {
   cada uno, el snackbar incluido, lo pone la app.
 - **Substates globales.** `GlobalUiSubstate(substates = { … }) { … }` en la raíz de la UI declara una vez cómo se
   dibujan los substates que puede mostrar cualquier pantalla (un error, una sesión vencida). Cada `Stateful` los
-  dibuja con su ViewModel, que los habilita sobre sí mismo como cualquier otro: `ErrorDialog(message).enable()`.
-- **Previews.** `ScreenPreview(uiState, substates = { … }, intents = { … }) { SessionScreen() }` dibuja la pantalla
+  dibuja con su ViewModel, que los habilita sobre sí mismo como cualquier otro: `ErrorDialog(message = message).enable()`.
+- **Previews.** `ScreenPreview(uiState = uiState) { SessionScreen() }` dibuja la pantalla
   sin ViewModel ni Koin: el estado y los substates salen de la preview, y cada intent hace lo que la preview declara
   para su clase. No aplica tema, `OnInit` no corre y `OnUiEffect` no recibe nada.
 - **`OnInit` tras recrear el proceso.** La marca de «inicializado» vive en memoria, igual que el estado: si el sistema
@@ -397,29 +424,38 @@ Activa `kore { networking() }` en los módulos que declaran interfaces `@RemoteD
 // Módulo de red
 @HttpClientInstance
 fun notesClient(): HttpClient = HttpClient {
-    defaultRequest { url("https://api.example.com/") }
-    install(ContentNegotiation) { json() }
+    defaultRequest { url(urlString = "https://api.example.com/") }
+    install(plugin = ContentNegotiation) { json() }
 }
 
 // Módulo de datos
 @RemoteDS
 interface NotesRemoteDS {
-    @Get("notes")
+    @Get(path = "notes")
     suspend fun notes(): NetworkOutput<List<Note>>
 }
 
-data class Note(val id: Int, val text: String)
+data class Note(
+    val id: Int,
+    val text: String,
+)
 
 @Serializable
-data class NoteDto(val id: Int, val text: String)
+data class NoteDto(
+    val id: Int,
+    val text: String,
+)
 
 @DtoMapper
-fun NoteDto.toNote(): Note = Note(id, text)
+fun NoteDto.toNote(): Note = Note(
+    id = id,
+    text = text,
+)
 ```
 
 Kore genera la implementación y registra una fábrica de `NotesRemoteDS` en Koin. Las llamadas
 devuelven `Output.Success` con los datos o `Output.Failure` con un `NetworkError`. Para elegir
-un cliente con nombre, usa el mismo nombre en `@HttpClientInstance("status")` y
+un cliente con nombre, usa el mismo nombre en `@HttpClientInstance(name = "status")` y
 `@RemoteDS(client = "status")`. La app valida los clientes en todos los módulos que carga.
 
 El comando `kore new api <feature> <Nombre>` genera la interfaz, el modelo, el DTO, el mapper
@@ -438,11 +474,11 @@ cuando el reconocimiento de voz no está disponible.
 
 Agrega `com.keltam.kore:kore-speech-whisper` en los source sets Android, iOS o Desktop.
 Crea un reconocedor en el punto de entrada de cada plataforma e inyéctalo como `SpeechRecognizer`
-en tu código compartido. Usa `KoreSpeechWhisper.recognizer(config)` en iOS y Desktop y
-`KoreSpeechWhisper.recognizer(context, config)` en Android.
+en tu código compartido. Usa `KoreSpeechWhisper.recognizer(config = config)` en iOS y Desktop y
+`KoreSpeechWhisper.recognizer` con los argumentos `context` y `config` en Android.
 
 Conserva una instancia por app. Puedes llamar a `prepare { progress -> … }` al habilitar voz,
-o dejar que `listen("es-PE")` inicie la preparación y emita `SpeechEvent.Preparing`. El motor
+o dejar que `listen(languageTag = "es-PE")` inicie la preparación y emita `SpeechEvent.Preparing`. El motor
 usa el idioma base de cada etiqueta BCP 47. Cancelar la colección libera el micrófono y permite
 que la descarga continúe. Usa `cancelPreparation()` para cancelar la descarga. La próxima
 preparación reutiliza el archivo si coincide con el tamaño y el SHA-256.
@@ -453,7 +489,7 @@ y Large V3 Turbo Q5_0 en Desktop. La caché usa el directorio de la app en los m
 y el directorio de caché del usuario en Desktop. El audio se procesa localmente.
 
 - **Android.** El manifest del backend declara `RECORD_AUDIO`. Crea
-  `AndroidMicrophonePermission(activity)` durante `onCreate` y llama a `request()` desde una
+  `AndroidMicrophonePermission(activity = activity)` durante `onCreate` y llama a `request()` desde una
   acción del usuario antes de escuchar.
 - **iOS.** Incluye `NSMicrophoneUsageDescription` en el `Info.plist` de la app y pide acceso
   con `IosMicrophonePermission.request()`.
@@ -466,7 +502,7 @@ y el directorio de caché del usuario en Desktop. El audio se procesa localmente
 
 Consulta el [estilo de Kotlin](doc/estilo.md#configuración). Antes de enviar cambios, aplica el formato con
 `./gradlew spotlessApply` y compruébalo con `./gradlew spotlessCheck`. Si cambias las reglas, corre también
-`./gradlew :build-logic:ktlint-rules:test`. El compilador comprueba los argumentos nombrados en producción y tests.
+`./gradlew :kore-gradle-plugin:kore-ktlint-rules:test`. El compilador comprueba los argumentos nombrados en producción y tests.
 Para probar el checker o migrar llamadas, sigue el [procedimiento de E3](doc/estilo.md#migrar-argumentos-con-e3).
 
 ```bash

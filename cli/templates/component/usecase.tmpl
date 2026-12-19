@@ -5,16 +5,15 @@ import com.keltam.kore.UseCase
 // kore:test usecase{{if .Example}} example{{end}}{{if .Params}} params{{end}}{{if .Result}} result{{end}}
 @UseCase
 class {{.Name}} {
-    {{if .Params}}data class Params(val text: String)
-    {{end}}{{if .Result}}data class Result({{if .Example}}val text: String?{{else}}val text: String{{end}})
-    {{end}}
-    {{if .Example}}operator fun invoke(params: Params): Result =
-        Result(
-            text = params.text.trim().takeIf { it.isNotEmpty() },
-        )
-    {{else}}operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result{{else}}String{{end}} =
-        {{if .Result}}Result(
-            text = {{end}}{{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{if .Result}},
-        ){{end}}
-    {{end}}
+{{if .Params}}    data class Params(
+        val text: String,
+    )
+{{end}}{{if .Result}}{{if .Params}}
+{{end}}    data class Result(
+        val text: String{{if .Example}}?{{end}},
+    )
+{{end}}{{if or .Params .Result}}
+{{end}}    operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(
+        text = {{if .Params}}params.text.trim(){{if .Example}}.takeIf { it.isNotEmpty() }{{end}}{{else}}"Listo"{{end}},
+    ){{else}}String = {{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{end}}
 }

@@ -24,15 +24,15 @@ La acción `Save` llama a `SaveTaskUC` y reemplaza por id la tarea editada en el
 El caso de uso valida el título y delega en `TasksRepository`. Kore exige el nombre
 `SaveTaskResult` para el tipo de resultado del mismo paquete que `SaveTaskUC`.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[68, 87]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[86, 112]} />
 
 `@Repository` registra la implementación por su interfaz. Para editar, el repositorio
 delega en `TasksRemoteDS` y devuelve la tarea editada. En este paso, la fuente
 mantiene las tareas en memoria.
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[52, 63]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[67, 81]} />
 
-<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[25, 32]} />
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[37, 47]} />
 
 Al agregar, la acción llama a `SaveTaskUC` y actualiza la lista y el borrador juntos
 cuando recibe la tarea guardada. Al borrar, quita del estado la tarea con el id solicitado.

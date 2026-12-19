@@ -1,6 +1,8 @@
 Creados: 5
 Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import com.keltam.kore.Description
@@ -10,19 +12,21 @@ import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CuentaUiState(val count: Int = 0) : UiState
+data class CuentaUiState(
+    val count: Int = 0,
+) : UiState
 
 @Serializable
 sealed interface CuentaUiIntent : UiIntent {
     @Serializable
-    @Description(
-        value = "Incrementa el contador",
-    )
+    @Description(value = "Incrementa el contador")
     data object Increment : CuentaUiIntent
 }
 
 sealed interface CuentaUiEffect : UiEffect
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaScreen.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiIntent as UiIntent
+import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiState as UiState
 import com.ejemplo.notas.navigation.routes.Cuenta
 import com.ejemplo.notas.navigation.routes.PerfilShell
 import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
@@ -52,52 +58,43 @@ import com.keltam.kore.navigation.InShell
     graph = Cuenta::class,
     deepLink = "mi-perfil/cuenta",
 )
-@InShell(
-    key = PerfilShell::class,
-)
+@InShell(key = PerfilShell::class)
 @Composable
 fun CuentaScreen() = Stateful<CuentaViewModel> {
     val state by uiState()
     Column(
-        modifier = Modifier.fillMaxSize().padding(
-            all = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(
-            space = 8.dp,
-        ),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(all = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(
-            text = "Contador: ${state.count}",
-        )
+        Text(text = "Contador: ${state.count}")
         Button(
             onClick = {
-                execUiIntent(
-                    intent = CuentaUiIntent.Increment,
-                )
+                execUiIntent(intent = UiIntent.Increment)
             },
         ) {
-            Text(
-                text = "Incrementar",
-            )
+            Text(text = "Incrementar")
         }
     }
 }
 
 @Preview
 @Composable
-private fun CuentaPreview() {
-    MaterialTheme {
-        ScreenPreview(
-            uiState = CuentaUiState(),
-        ) {
-            CuentaScreen()
-        }
+private fun CuentaScreenPreview() = MaterialTheme {
+    ScreenPreview(uiState = UiState()) {
+        CuentaScreen()
     }
 }
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModel.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import androidx.lifecycle.SavedStateHandle
+import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiEffect as UiEffect
+import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiIntent as UiIntent
+import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
@@ -106,20 +103,19 @@ import com.keltam.kore.KoreViewModel
 @KoreModel
 class CuentaViewModel(
     savedStateHandle: SavedStateHandle,
-) : KoreViewModel<CuentaUiState, CuentaUiIntent, CuentaUiEffect>(
+) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
-    defaultUiState = { CuentaUiState() },
+    defaultUiState = { UiState() },
 ) {
-    @Action(CuentaUiIntent.Increment::class)
+    @Action(UiIntent.Increment::class)
     fun increment() {
         setUiState {
-            copy(
-                count = count + 1,
-            )
+            copy(count = count + 1)
         }
     }
 }
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModelTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
@@ -144,12 +140,8 @@ class CuentaViewModelTest {
             )
         }
 
-        vm.execUiIntent(
-            intent = CuentaUiIntent.Increment,
-        )
-        awaitIdle(
-            owner = vm,
-        )
+        vm.execUiIntent(intent = CuentaUiIntent.Increment)
+        awaitIdle(owner = vm)
 
         assertEquals(
             expected = 1,
@@ -158,6 +150,8 @@ class CuentaViewModelTest {
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/CuentaRoute.kt ===
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ejemplo.notas.navigation.routes.mi_perfil
 
 import com.keltam.kore.Description

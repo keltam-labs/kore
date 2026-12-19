@@ -33,7 +33,7 @@ if [ -z "$kore_bin" ]; then
   kore_bin="${kore_gopath%%:*}/bin"
 fi
 
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0 &&
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0 &&
   export PATH="$kore_bin:$PATH" &&
   kore init Notas --package com.ejemplo.notas &&
   cd Notas
@@ -137,7 +137,7 @@ class Read {
 Ejecuta el build desde la raíz. Fuera de macOS, agrega `-Pkore.ios=false`.
 
 ```sh
-./gradlew build
+./gradlew spotlessCheck build
 ```
 
 Kore emite este diagnóstico de nombres para el caso de uso

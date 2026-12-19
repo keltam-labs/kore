@@ -30,7 +30,15 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Las tareas que invoca el build principal apuntan a la raíz de este build incluido.
+listOf("build", "publishToMavenLocal", "publish").forEach { lifecycle ->
+    tasks.named(lifecycle) {
+        dependsOn(subprojects.map { "${it.path}:$lifecycle" })
+    }
+}
+
 dependencies {
+    implementation("com.diffplug.spotless:spotless-plugin-gradle:${libs.versions.spotless.get()}")
     compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
     compileOnly("com.google.devtools.ksp:symbol-processing-gradle-plugin:${libs.versions.ksp.get()}")
     compileOnly("com.android.tools.build:gradle-api:${libs.versions.agp.get()}")
@@ -51,7 +59,10 @@ gradlePlugin {
 }
 
 tasks.processResources {
+    from("../.editorconfig") { rename { "kore.editorconfig" } }
     val versions = mapOf(
+        "kotlinVersion" to libs.versions.kotlin.get(),
+        "ktlintVersion" to libs.versions.ktlint.get(),
         "koreVersion" to koreVersion,
         "koinVersion" to libs.versions.koin.get(),
     )

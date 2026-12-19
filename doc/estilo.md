@@ -95,46 +95,48 @@ controller.popBackStack(
 )
 ```
 
-La convención interna `kore.named-arguments` se aplica a las compilaciones de producción y de test de las
-librerías, `kore-compiler`, las fixtures y el sample de escritorio. Se omiten las fuentes bajo el directorio
+Con Kotlin 2.5.x, cada módulo JVM, KMP o Android que aplica `com.keltam.kore` activa E3 en producción y tests. Declarar el plugin
+en la raíz con `apply false` o en `pluginManagement` solo lo deja disponible para los módulos.
+Si AGP integra una versión anterior de Kotlin, agrega `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false`
+al bloque `plugins` de la raíz. Así AGP usa el plugin de Kotlin 2.5 sin aplicar el plugin JVM a la app.
+
+Se omiten las fuentes bajo
 `build/` del módulo, incluidas las de KSP. Un paquete llamado `build` dentro de `src/` sí se comprueba.
 Los fragmentos de Kotlin dentro de cadenas de texto no son llamadas del módulo.
 
-El JAR de [named-arguments](../build-logic/named-arguments) vive separado de las convenciones para que el
-compilador aporte las clases de FIR. Gradle lo resuelve por sustitución del build incluido. No se publica.
-Los tutoriales quedan fuera incluso con `-Pkore.tutorial=true`. Para activarlo en sus builds independientes
-habría que incluir `build-logic` para resolver tanto la convención como el JAR y aplicar la convención en cada
-módulo. En `kore-gradle-plugin` faltaría incluirlo también para sustituir el JAR y aplicar la convención.
-En `build-logic` habría que arrancar con el checker ya compilado y coordinar la versión de Kotlin de
-`kotlin-dsl` con la de FIR para evitar que el plugin dependa de su propia compilación.
+El [checker FIR](../kore-gradle-plugin/kore-named-arguments) se publica como
+`com.keltam.kore:kore-named-arguments`. Requiere Kotlin 2.5.x. Con otra versión, Kore omite E3 y avisa una vez por build.
+La migración sí falla si la solicitas. Para silenciar el aviso o migrar por etapas, usa
+`kore { namedArguments = false }` en cada módulo pendiente. El formateador sigue disponible.
+
+En el repo, las librerías, el procesador, las fixtures y las rutas de la demo aplican directamente
+`NamedArgumentsPlugin`. El resto de la demo y los módulos del tutorial reciben E3 por el plugin de Kore.
+Los builds de convenciones y de herramientas quedan fuera.
+El build incluido del plugin aloja los dos JAR de estilo como proyectos independientes y usa `kore.publish`.
+Gradle sustituye sus coordenadas sin publicar y compila el checker sin aplicárselo a sí mismo.
 
 #### Migrar argumentos con E3
 
-Desde la raíz, usa Python 3 y los [requisitos de desarrollo](../README.md#desarrollo). En macOS deja iOS activo
-para cubrir sus fuentes. El informe debe tener extensión `.tsv`. Empieza con un archivo vacío y no edites las fuentes
-entre la compilación y el script. Cada compilación valida las filas de E3 antes de agregar las suyas.
+Con los [requisitos de desarrollo](../README.md#desarrollo), corre desde la raíz cada comando por separado.
+En macOS deja iOS activo para cubrir sus fuentes.
 
 ```bash
-./gradlew :build-logic:named-arguments:test
-mkdir -p build
-: > build/e3.tsv
-./gradlew compileNamedArguments -Pkore.namedArgumentsFix=build/e3.tsv --rerun-tasks --no-build-cache
-python3 scripts/named_arguments.py build/e3.tsv
+./gradlew :kore-gradle-plugin:kore-named-arguments:test
+./gradlew koreNameArguments
 ./gradlew spotlessApply
 ./gradlew build spotlessCheck
 ```
 
-`compileNamedArguments` reúne las tareas de compilación Kotlin de cada módulo. Se fuerza su ejecución porque
-restaurar clases de la caché no vuelve a generar el informe. La propiedad se resuelve desde la raíz y pasa al
-compilador como `-P plugin:com.keltam.kore.named-arguments:fixOutput=<ruta>`. En este modo E3 registra las
-inserciones sin emitir errores. Los demás errores de compilación siguen activos. Si falla, descarta el informe
-y vuelve a generarlo.
+Usa el nombre completo de la tarea, por ejemplo `:kore:koreNameArguments` para un solo módulo.
+La migración activa E3 en modo de corrección incluso si está desactivado en el DSL. Compila los targets
+disponibles y los tests, fuerza la ejecución sin reutilizar resultados y prepara un informe nuevo en
+`build/kore/named-arguments.tsv` por módulo. Los demás errores de compilación siguen activos.
 
-Cada fila del TSV contiene ruta, offset UTF-16 y texto que insertar (`nombre = `). El checker elimina duplicados
-entre targets. El [script](../scripts/named_arguments.py) se ejecuta por separado para que compilar nunca edite
-las fuentes. Valida los offsets, rechaza nombres incompatibles en una misma posición y aplica los cambios de
-atrás hacia adelante por archivo. Solo se usa una vez por informe. Spotless aplica E1 después. Revisa el diff
-y corrige cualquier aviso pendiente antes de dar por terminada la migración.
+Cada fila contiene ruta, offset UTF-16 y texto que insertar (`nombre = `). La tarea reúne los informes de los módulos
+seleccionados antes de escribir. Solo acepta archivos de sus source sets, incluidas las fuentes compartidas,
+y excluye los directorios de compilación de todos los proyectos. Descarta duplicados y falla si dos módulos
+o targets proponen nombres distintos en una posición. Inserta desde el final, preserva el BOM y los saltos LF o CRLF.
+No edites las fuentes durante la ejecución. Revisa el diff, quita la desactivación temporal y comprueba que el proyecto compila.
 
 ### E5 · Constructores de clase: siempre un parámetro por línea
 
@@ -304,7 +306,7 @@ Formateador: manual.
 Con los [requisitos de desarrollo](../README.md#desarrollo) instalados, corre estos comandos desde la raíz.
 
 ```bash
-./gradlew :build-logic:ktlint-rules:test   # prueba las reglas propias y su combinación con las estándar
+./gradlew :kore-gradle-plugin:kore-ktlint-rules:test   # prueba las reglas propias y su combinación con las estándar
 ./gradlew spotlessApply                    # corrige los archivos
 ./gradlew spotlessCheck                    # comprueba el resultado sin editarlo
 ```
@@ -320,6 +322,20 @@ compilación, las fuentes generadas por KSP, las copias generadas para el sitio 
 Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo en
 [.editorconfig](../.editorconfig).
 
+En los módulos que aplican `com.keltam.kore`, el formato Kotlin de Kore se exige por defecto en `check`
+y, por tanto, en `build`, incluso si Spotless solo tenía otros formatos como Java o `misc`. Para aplazarlo,
+usa `kore { formatting = false }`. Esta opción conserva los formatos propios y no cambia E3. Para migrar,
+quita la opción, ejecuta `./gradlew spotlessApply` y revisa los cambios.
+
+En proyectos de usuario, el JAR del plugin de Gradle incluye ese mismo `.editorconfig`. Kore pasa la sección
+`[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones de rutas propias del repo no se exportan.
+ktlint aplica sobre esa base las claves del `.editorconfig` que correspondan a cada archivo. Kore mantiene
+desactivadas las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation`.
+Si el módulo o la raíz ya declara un formato Kotlin en Spotless, Kore conserva ese formato sin añadir otro.
+Fija `target("src/**/*.kt")` en el módulo o `target("**/src/**/*.kt")` en la raíz. Si usas directorios propios,
+inclúyelos también. El objetivo implícito de Spotless puede incluir las fuentes generadas por Kore y KSP en
+`build/generated` porque están registradas como fuentes de Kotlin.
+
 - **ktlint estándar** aplica las firmas de E2 y E5, el orden de imports de E4, las anotaciones de E6, la separación
   de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de 120 caracteres.
   Las ramas de un `when` pueden ir seguidas y combinar expresiones con bloques.
@@ -327,7 +343,7 @@ Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo
   lambdas de E13. `kore:chain-method-continuation` delega las demás cadenas en ktlint. `kore:indent` usa la sangría
   estándar de cuatro espacios sin agregar un nivel al llamar al supertipo. Sus argumentos van un nivel por debajo
   de la declaración y el paréntesis de cierre se alinea con ella.
-  Viven en [build-logic/ktlint-rules](../build-logic/ktlint-rules), junto a los plugins del build. Gradle sustituye
+  Se publican como [com.keltam.kore:kore-ktlint-rules](../kore-gradle-plugin/kore-ktlint-rules). Gradle sustituye
   la dependencia de Spotless por el JAR local. No hace falta publicarlo ni instalar ktlint.
 - **El compilador** comprueba E3 en los módulos indicados [arriba](#migrar-argumentos-con-e3).
 - **Revisión manual** para los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la

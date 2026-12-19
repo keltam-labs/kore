@@ -63,7 +63,7 @@ test('llms-full conserva código, filas y enlaces de la documentación', async (
 		'import com.keltam.kore.gradle.KoreModuleCheck',
 		'',
 		'kore {',
-		'    layer(KoreLayer.Ui)',
+		'    layer(layer = KoreLayer.Ui)',
 	].join('\n')));
 	assert.ok(full.includes([
 		'| Pieza | Dónde va | Motivo |',
@@ -85,8 +85,8 @@ test('Historial web documenta la URL inicial y cómo abrir enlaces externos', as
 	assert.ok(section);
 	assert.match(section, /URL inicial/);
 	assert.match(section, /#deep-links/);
-	assert.match(section, /KoreNavigation\.open\(url\)/);
-	assert.match(section, /KoreDeepLinks\.open\(url\)/);
+	assert.match(section, /KoreNavigation\.open\(url = url\)/);
+	assert.match(section, /KoreDeepLinks\.open\(url = url\)/);
 	assert.doesNotMatch(section, /KoreNavigation\.navigate/);
 });
 

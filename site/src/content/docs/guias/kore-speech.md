@@ -22,7 +22,7 @@ implementation("com.keltam.kore:kore-speech-whisper:0.2.0")
 
 | Plataforma | Motor, instalación y permisos |
 |---|---|
-| Android | Whisper requiere minSdk 26. Crea `KoreSpeechWhisper.recognizer(context)`. El manifest del backend declara `RECORD_AUDIO`. Crea `AndroidMicrophonePermission(activity)` en `onCreate` y llama a `request()` desde una acción del usuario antes de escuchar. |
+| Android | Whisper requiere minSdk 26. Crea `KoreSpeechWhisper.recognizer(context = context)`. El manifest del backend declara `RECORD_AUDIO`. Crea `AndroidMicrophonePermission(activity = activity)` en `onCreate` y llama a `request()` desde una acción del usuario antes de escuchar. |
 | iOS | Crea `KoreSpeechWhisper.recognizer()`. Añade `NSMicrophoneUsageDescription` al `Info.plist` de la app y solicita acceso con `IosMicrophonePermission.request()` antes de escuchar. |
 | Desktop | Usa JVM 21 con Whisper y crea `KoreSpeechWhisper.recognizer()`. El backend admite macOS con Apple Silicon, Windows x64 y Linux x64. Al empaquetar en macOS, incluye `NSMicrophoneUsageDescription` y habilita `com.apple.security.device.audio-input` si usas App Sandbox. Comprueba el acceso al micrófono en el sistema. |
 | Web JS y Wasm | `KoreSpeech.recognizer()` detecta `SpeechRecognition` o `webkitSpeechRecognition`. Sirve la app en un contexto seguro y comienza desde un gesto del usuario. El navegador gestiona el permiso y puede usar un servicio remoto para reconocer la voz. |
@@ -56,7 +56,7 @@ val dictation = DictationController(
     onUpdate = { update -> update.text?.let { text = it } },
 )
 // Desde el botón de dictado:
-dictation.start("es-PE")
+dictation.start(languageTag = "es-PE")
 ```
 
 Cuando el usuario teclee durante el dictado, actualiza el texto y llama a `onUserTyped()`.
@@ -69,7 +69,7 @@ val voiceMode = VoiceModeController(
     onUpdate = { update -> update.utterance?.let { onPhrase(it) } },
 )
 // Desde el botón de modo voz:
-voiceMode.start("es-PE")
+voiceMode.start(languageTag = "es-PE")
 ```
 
 `VoiceModeController` entrega frases al detectar silencio. Ajusta el criterio con
@@ -113,18 +113,22 @@ indica que la activación no está disponible.
 val wakeWord = WakeWord(
     greeting = "Oye",
     name = "Luma",
-    greetings = setOf("Hola"),
-    nameVariants = setOf("Louna"),
-    wholePhrases = setOf("Luma"),
+    greetings = setOf(element = "Hola"),
+    nameVariants = setOf(element = "Louna"),
+    wholePhrases = setOf(element = "Luma"),
 )
 val activation = dictationRecognizer.wakeWordRecognizer()
-val detector = WakeWordDetector(activation, wakeWord, scope) { match ->
+val detector = WakeWordDetector(
+    recognizer = activation,
+    wakeWord = wakeWord,
+    scope = scope,
+) { match ->
     // «Oye Luma, abre la lista» entrega «abre la lista».
     match.command?.let { onCommand(it) }
 }
 
 // Tras comprobar la disponibilidad y obtener permiso de micrófono:
-detector.start("es-PE")
+detector.start(languageTag = "es-PE")
 ```
 
 Observa `detector.state` para mostrar el estado de la escucha o su error. Si la frase

@@ -7,6 +7,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- Se publican `com.keltam.kore:kore-named-arguments` y `com.keltam.kore:kore-ktlint-rules`
+  con la versión de Kore. El plugin configura Spotless si falta un formato Kotlin.
+
 - `@KoreTheme` marca el tema del design system que la CLI aplica en las previews de las pantallas
   nuevas con `kore new screen`. KSP valida su firma y admite uno por módulo. `kore init` siempre
   genera la raíz de la app con `MaterialTheme`. Para usar tu tema, cámbialo a mano en `App.kt`.
@@ -28,6 +31,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   `toShortArray()` obtiene una copia.
 
 ### Cambiado
+
+- **Formato Kotlin obligatorio por defecto.** Si ni el módulo ni la raíz declaran un formato Kotlin en
+  Spotless, Kore agrega el suyo y lo exige en `check` y `build`, aunque ya uses Spotless para otros formatos.
+  Para aplazarlo por módulo, usa `kore { formatting = false }`. Para migrar, quita esa opción, ejecuta
+  `./gradlew spotlessApply` y revisa el diff.
+- **E3 activo por defecto.** Con Kotlin 2.5.x, los argumentos posicionales no exentos ahora impiden
+  compilar producción y tests. Desactiva la comprobación por módulo con `kore { namedArguments = false }`.
+  Para migrar, ejecuta `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa el diff
+  y quita la desactivación. Con otra versión de Kotlin, Kore avisa una vez por build y omite E3.
+  La tarea de migración requiere 2.5.x.
+- Las plantillas de la CLI pasan directamente por `spotlessCheck` en el workflow generado.
 
 - `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones de desarrollo `0.0.0-*`.
 - **Rompe compatibilidad.** La pantalla `<X>Screen` ya no recibe el ViewModel ni admite sobrecargas.

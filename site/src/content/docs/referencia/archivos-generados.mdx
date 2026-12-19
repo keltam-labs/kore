@@ -17,8 +17,14 @@ El despacho generado para cada `@KoreModel` y la implementación remota se puede
 del mismo módulo.
 
 ```kotlin
-suspend fun dispatchNotesViewModelIntent(viewModel: NotesViewModel, intent: NotesIntent)
-NotesRemoteDSImpl(client: HttpClient, errorMapper: NetworkErrorMapper?)
+dispatchNotesViewModelIntent(
+    viewModel = viewModel,
+    intent = intent,
+)
+val remote = NotesRemoteDSImpl(
+    client = client,
+    errorMapper = null,
+)
 ```
 
 En una interfaz remota anidada, Kore une los nombres con guiones bajos, como `Outer_NotesRemoteDSImpl`.
@@ -31,7 +37,7 @@ generadas se declaran en `KoreModulesKt`.
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
 antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
 adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
-arranque falla con `allowOverride(false)`. Para reemplazar una definición de Kore, llama a
+arranque falla con `allowOverride(override = false)`. Para reemplazar una definición de Kore, llama a
 `loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
 
 ## Fábricas de Koin

@@ -4,8 +4,7 @@ description: Integra el tema y los componentes de marca con las capas de Kore.
 ---
 
 Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incluye el proyecto en
-`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` o
-`kore { layer(KoreLayer.Design) }` en el módulo.
+`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` en el módulo.
 Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
 si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
 `kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
@@ -47,12 +46,12 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   monoespaciado de un ticket pueden tener valores propios. Da nombre a la pieza y anota el alcance
   más pequeño con `@OutsideTheme(reason = "…")` para explicar por qué queda fuera del tema.
 
-En este ejemplo abreviado, `DemoTokens` agrupa los roles de la marca y `demoTokens(dark)` elige la
+En este ejemplo abreviado, `DemoTokens` agrupa los roles de la marca y `demoTokens(dark = dark)` elige la
 paleta clara u oscura. El ejemplo muestra cómo se conectan esos roles a Material.
 
 ```kotlin
 private val LocalDemoTokens = staticCompositionLocalOf<DemoTokens> {
-    error("Falta DemoTheme en la raíz")
+    error(message = "Falta DemoTheme en la raíz")
 }
 
 object DemoTheme {
@@ -68,13 +67,15 @@ fun DemoTheme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val tokens = demoTokens(dark)
+    val tokens = demoTokens(dark = dark)
     val colors = tokens.colors
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = colors.brand, onPrimary = colors.onBrand,
-        background = colors.background, onBackground = colors.textPrimary,
+        primary = colors.brand,
+        onPrimary = colors.onBrand,
+        background = colors.background,
+        onBackground = colors.textPrimary,
     )
-    CompositionLocalProvider(LocalDemoTokens provides tokens) {
+    CompositionLocalProvider(value = LocalDemoTokens provides tokens) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography(bodyMedium = tokens.typography.bodyMedium),
@@ -89,14 +90,23 @@ fun DemoTheme(
 enum class NoticeTone { Info, Warning }
 
 @Immutable
-data class NoticeColors(val text: Color, val container: Color)
+data class NoticeColors(
+    val text: Color,
+    val container: Color,
+)
 
 object NoticeDefaults {
     @Composable
-    fun colors(tone: NoticeTone): NoticeColors = with(DemoTheme.colors) {
+    fun colors(tone: NoticeTone): NoticeColors = with(receiver = DemoTheme.colors) {
         when (tone) {
-            NoticeTone.Info -> NoticeColors(infoText, infoContainer)
-            NoticeTone.Warning -> NoticeColors(warningText, warningContainer)
+            NoticeTone.Info -> NoticeColors(
+                text = infoText,
+                container = infoContainer,
+            )
+            NoticeTone.Warning -> NoticeColors(
+                text = warningText,
+                container = warningContainer,
+            )
         }
     }
 }
@@ -105,14 +115,18 @@ object NoticeDefaults {
 fun Notice(
     message: String,
     tone: NoticeTone = NoticeTone.Info,
-    colors: NoticeColors = NoticeDefaults.colors(tone),
+    colors: NoticeColors = NoticeDefaults.colors(tone = tone),
 ) {
     Surface(color = colors.container) {
-        Text(message, color = colors.text, style = DemoTheme.typography.bodyMedium)
+        Text(
+            text = message,
+            color = colors.text,
+            style = DemoTheme.typography.bodyMedium,
+        )
     }
 }
 
-@OutsideTheme("El lector de códigos requiere módulos negros con fondo blanco.")
+@OutsideTheme(reason = "El lector de códigos requiere módulos negros con fondo blanco.")
 private val barcodeInk = Color.Black
 ```
 
@@ -125,7 +139,7 @@ y la línea de cada uso que deba moverse al tema.
 
 | Si Kore encuentra… | Usa… |
 |---|---|
-| `MaterialTheme.colorScheme`, `typography` o `shapes`, incluso con alias, paréntesis alrededor del receptor o dentro de `with(MaterialTheme) { … }` | El rol equivalente de `<Prefijo>Theme`. |
+| `MaterialTheme.colorScheme`, `typography` o `shapes`, incluso con alias, paréntesis alrededor del receptor o dentro de `with(receiver = MaterialTheme) { … }` | El rol equivalente de `<Prefijo>Theme`. |
 | `Color(0x…)`, `Color(r, g, b…)` con canales numéricos o colores de Compose como `Color.White` | Un rol de `<Prefijo>Theme.colors`. Se admiten `Color.Transparent` y `Color.Unspecified`. |
 | `isSystemInDarkTheme()` | `<Prefijo>Theme.isDark`. |
 | Argumentos `fontSize`, `lineHeight`, `fontFamily` o `letterSpacing`, en llamadas de Compose identificables como `Text`, `BasicText`, `TextStyle`, `SpanStyle`, `ParagraphStyle` o `copy` de un estilo o rol tipográfico | Un rol de `<Prefijo>Theme.typography`. |
@@ -136,7 +150,7 @@ Kore omite comentarios, el texto de las cadenas, fuentes generadas, funciones de
 que implementan `PreviewParameterProvider`, incluso a través de un supertipo. Inspecciona el código
 dentro de las interpolaciones `${…}`. Usa los símbolos de KSP para identificar las anotaciones y
 expandir los alias de tipo. La anotación de Kore `@OutsideTheme` se admite en clases, funciones y
-propiedades. `@file:OutsideTheme("motivo")` cubre un archivo. El motivo debe contener texto.
+propiedades. `@file:OutsideTheme(reason = "motivo")` cubre un archivo. El motivo debe contener texto.
 
 KSP no expone la resolución de todas las expresiones. Kore usa los imports, los ámbitos y los
 receptores visibles para identificar los usos. Si un uso coincide con una regla y su identidad

@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "kore-gradle-plugin"
+include(":kore-ktlint-rules", ":kore-named-arguments")

@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 
 class {{.Name}}Test {
     @Test
-    fun `Dada una respuesta JSON cuando se consultan los elementos entonces se convierten al modelo de dominio`() = runTest {
+    fun `Dado el JSON cuando se consultan los elementos entonces se convierten al dominio`() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = "/items",
@@ -32,14 +32,9 @@ class {{.Name}}Test {
                 client = client,
                 errorMapper = null,
             )
+            val item = {{apiBase .Name}}(text = "Comprar pan")
             assertEquals(
-                expected = Output.Success(
-                    data = listOf(
-                        {{apiBase .Name}}(
-                            text = "Comprar pan",
-                        ),
-                    ),
-                ),
+                expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),
             )
         } finally {

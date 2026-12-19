@@ -9,12 +9,10 @@ class {{.Name}}RepositoryImplTest {
         val repository = {{.Name}}RepositoryImpl()
         val text = "Comprar pan"
 
-        repository.add(
-            text = text,
-        )
+        repository.add(text = text)
 
         assertEquals(
-            expected = listOf(text),
+            expected = listOf(element = text),
             actual = repository.list(),
         )
     }

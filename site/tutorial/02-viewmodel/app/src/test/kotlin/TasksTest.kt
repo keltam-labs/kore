@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 class TasksTest {
     @Test
     fun initialization() = runKoreTest {
-        val vm = TasksViewModel(SavedStateHandle())
+        val vm = TasksViewModel(handle = SavedStateHandle())
         try {
             val observer = Observer(
                 viewModel = "TasksViewModel",
@@ -26,29 +26,57 @@ class TasksTest {
                         "tasks" to vm.uiState.tasks.map { mapOf("id" to it.id, "label" to it.label) },
                     )
                 },
-                effects = recordEffects(vm),
-                effectJson = { error("Este paso no tiene efectos") },
-                actions = mapOf("Init" to "initialize"),
+                effects = recordEffects(handler = vm),
+                effectJson = { error(message = "Este paso no tiene efectos") },
+                actions = mapOf(pair = "Init" to "initialize"),
                 intentName = { intent: TasksIntent ->
-                    check(intent == TasksIntent.Init)
+                    check(value = intent == TasksIntent.Init)
                     "Init"
                 },
             )
-            vm.bindKoreIntents { intent -> observer.dispatch(intent) { dispatchTasksViewModelIntent(vm, it) } }
-            assertEquals(TasksState(), vm.uiState)
-            // El test ejecuta el mismo intent que la pantalla envía desde OnInit.
-            vm.execUiIntent(TasksIntent.Init)
-            awaitIdle(vm)
-            observer.capture("init", "initialization", "OnInit")
+            vm.bindKoreIntents {
+                intent ->
+                observer.dispatch(intent = intent) {
+                    dispatchTasksViewModelIntent(
+                        viewModel = vm,
+                        intent = it,
+                    )
+                }
+            }
             assertEquals(
-                TasksState(
-                    ready = true,
-                    tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas")),
-                ),
-                vm.uiState,
+                expected = TasksState(),
+                actual = vm.uiState,
             )
-            Timeline("02-viewmodel").apply {
-                scenario("initialization", "Inicializar la pantalla", observer.events)
+            // El test ejecuta el mismo intent que la pantalla envía desde OnInit.
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "init",
+                origin = "initialization",
+                callback = "OnInit",
+            )
+            assertEquals(
+                expected = TasksState(
+                    ready = true,
+                    tasks = listOf(
+                        Task(
+                            id = 1,
+                            label = "Comprar pan",
+                        ),
+                        Task(
+                            id = 2,
+                            label = "Regar las plantas",
+                        ),
+                    ),
+                ),
+                actual = vm.uiState,
+            )
+            Timeline(step = "02-viewmodel").apply {
+                scenario(
+                    id = "initialization",
+                    label = "Inicializar la pantalla",
+                    events = observer.events,
+                )
                 write()
             }
         } finally {

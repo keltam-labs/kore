@@ -460,7 +460,7 @@ func (g *generator) feature(name string) {
 		g.module(dir+"/"+layer, layer, g.model(name, layer, ""))
 	}
 	id := ":features:" + name + ":"
-	g.insert(settings, "// kore:features", fmt.Sprintf("include(%q, %q, %q)", id+"domain", id+"data", id+"ui"))
+	g.insert(settings, "// kore:features", fmt.Sprintf("include(%q)\ninclude(%q)\ninclude(%q)", id+"domain", id+"data", id+"ui"))
 	g.insert(app+"/build.gradle.kts", "// kore:features", fmt.Sprintf("implementation(project(%q))\nimplementation(project(%q))\nimplementation(project(%q))", id+"domain", id+"data", id+"ui"))
 }
 

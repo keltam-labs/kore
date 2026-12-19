@@ -79,7 +79,16 @@ class TasksViewModel(
         setUiState {
             copy(
                 ready = true,
-                tasks = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas")),
+                tasks = listOf(
+                    Task(
+                        id = 1,
+                        title = "Comprar pan",
+                    ),
+                    Task(
+                        id = 2,
+                        title = "Regar las plantas",
+                    ),
+                ),
             )
         }
     }
@@ -93,7 +102,10 @@ class TasksViewModel(
     fun add() {
         val title = uiState.draft.trim()
         if (title.isNotEmpty()) {
-            val task = Task(nextId++, title)
+            val task = Task(
+                id = nextId++,
+                title = title,
+            )
             setUiState {
                 copy(
                     tasks = tasks + task,
@@ -101,13 +113,13 @@ class TasksViewModel(
                 )
             }
             TasksEffect.FocusDraft.send()
-            Notice("Tarea agregada").enable(3.seconds)
+            Notice(message = "Tarea agregada").enable(duration = 3.seconds)
         }
     }
 
     @Action(TasksIntent.Edit::class)
     fun edit(intent: TasksIntent.Edit) {
-        EditTask(intent.task).enableOrReplace()
+        EditTask(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Save::class)
@@ -116,19 +128,19 @@ class TasksViewModel(
         if (title.isNotEmpty()) {
             setUiState { copy(tasks = tasks.map { if (it.id == intent.id) it.copy(title = title) else it }) }
             disableUiSubstate<EditTask>()
-            Notice("Tarea editada").enable(3.seconds)
+            Notice(message = "Tarea editada").enable(duration = 3.seconds)
         }
     }
 
     @Action(TasksIntent.AskDelete::class)
     fun askDelete(intent: TasksIntent.AskDelete) {
-        ConfirmDelete(intent.task).enableOrReplace()
+        ConfirmDelete(task = intent.task).enableOrReplace()
     }
 
     @Action(TasksIntent.Delete::class)
     fun delete(intent: TasksIntent.Delete) {
         setUiState { copy(tasks = tasks.filterNot { it.id == intent.id }) }
         disableUiSubstate<ConfirmDelete>()
-        Notice("Tarea borrada").enable(3.seconds)
+        Notice(message = "Tarea borrada").enable(duration = 3.seconds)
     }
 }
