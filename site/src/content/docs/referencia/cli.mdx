@@ -73,9 +73,13 @@ Las plantillas de `kore init` y `kore new` requieren Kore 0.3.0 o superior y adm
 
 ### Tema de la app
 
-`kore new screen` usa el composable marcado con `@KoreTheme` en la preview. `kore init` también
-lo aplica en la raíz de la app si ya existe en el directorio de destino. Si el tema vive en otro
-módulo, la CLI agrega la dependencia a ese módulo en `commonMain`. La CLI solo acepta el tema en
+`kore init` siempre genera la raíz de la app con `MaterialTheme`, incluso con `--force`.
+Cuando agregues tu tema, declara la dependencia al módulo de diseño en `:apps:main`
+y reemplaza a mano `MaterialTheme` por tu composable en `App.kt`.
+
+`kore new screen` usa el composable marcado con `@KoreTheme` en la preview de cada pantalla nueva.
+Si el tema vive en otro módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
+La CLI solo acepta el tema en
 `:core:design`, en un módulo que declare `kore { design() }` en su `build.gradle.kts` o en uno cuya
 ruta figure en `kore.designModules` del `gradle.properties` de la raíz (rutas separadas por comas).
 

@@ -62,19 +62,18 @@ func catalogKoreVersion(root string) (string, error) {
 
 type generator struct {
 	plan
-	cfg           config
-	next          []string
-	themeProject  string
-	designModules string
+	cfg          config
+	next         []string
+	themeProject string
 }
 
 type model struct {
 	config
-	Project, Feature, FeaturePackage, Name, Package, Layer, Description          string
-	IOSBundleID, Theme, DesignModules, Graph, Shell, Host, DeepLink, WebBasePath string
-	LinkFields                                                                   []linkField
-	RouteArgs                                                                    []string
-	Web, MavenLocal, Example, Params, Result, ReceiveLinks                       bool
+	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
+	IOSBundleID, Theme, Graph, Shell, Host, DeepLink, WebBasePath       string
+	LinkFields                                                          []linkField
+	RouteArgs                                                           []string
+	Web, MavenLocal, Example, Params, Result, ReceiveLinks              bool
 }
 
 func (g *generator) model(feature, layer, name string) model {
@@ -162,11 +161,6 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	g.add("kore.json", append(data, '\n'), 0644)
 	m := g.model("", "", "")
-	m.Theme = g.projectTheme()
-	m.DesignModules = g.designModules
-	if g.err != nil {
-		return g, g.err
-	}
 	m.Project, m.Package, m.MavenLocal = name, m.BasePackage, o.has("maven-local")
 	m.ReceiveLinks = true
 	g.render(app+"/iosApp/Info.plist", "ios-plist", m)
@@ -195,7 +189,6 @@ func initProject(o options, cwd string) (generator, error) {
 		g.copy(file, "wrapper/"+file, mode)
 	}
 	g.module(app, "app", m)
-	g.ensureThemeDependency(app)
 	g.kotlin(app, "commonMain", "App", "app", m)
 	g.kotlin(app, "desktopMain", "Main", "desktop", m)
 	g.kotlin(app, "desktopTest", "AppTest", "app-test", m)
@@ -225,16 +218,11 @@ func initProject(o options, cwd string) (generator, error) {
 	g.kotlin("core/network", "commonMain", "Network", "network", m)
 	g.feature("notes")
 	g.repository(g.model("notes", "data", "Notes"))
-	// init regenera settings incluso cuando el tema ya existía en el destino.
-	if g.themeProject != "" && g.err == nil && !includesProject(string(g.changes[settings].data), g.themeProject) {
-		g.insert(settings, "// kore:features", "include("+kotlinString(g.themeProject)+")")
-	}
 	example := g.model("notes", "domain", "AddNote")
 	example.Example, example.Params, example.Result = true, true, true
 	g.usecase(example)
 	example = g.model("notes", "ui", "Notes")
 	example.Example, example.Description = true, "Muestra las notas y permite agregar una nueva"
-	example.Theme = m.Theme
 	example.Graph = startGraph
 	g.screen(example)
 	g.next = []string{"cd " + shellQuote(root), "./gradlew build"}
@@ -522,7 +510,11 @@ func (g *generator) screen(m model) {
 	}
 
 	dir := "features/" + m.Feature + "/ui"
-	g.ensureThemeDependency(dir)
+	if m.Theme == "" {
+		m.Theme = materialTheme
+	} else {
+		g.ensureThemeDependency(dir)
+	}
 	m.Package += "." + identifier(strings.ToLower(m.Name))
 	g.kotlin(dir, "commonMain", m.Name+"Screen", "screen", m)
 	g.kotlin(dir, "commonMain", m.Name+"ViewModel", "viewmodel", m)

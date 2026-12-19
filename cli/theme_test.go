@@ -30,41 +30,21 @@ func TestProjectTheme(t *testing.T) {
 		{"alias", "import com.keltam.kore.KoreTheme as Tema\r\n@Composable @Tema fun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
 		{"tema", themeImportLine + "@KoreTheme\n@Composable\npublic fun DemoTheme(content: @Composable () -> Unit) {}", "demo.design.DemoTheme", "DemoTheme"},
 		{"calificado", "@Composable\n@com.keltam.kore.KoreTheme()\nfun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
-		{"raíz", themeImportLine + "@KoreTheme @Deprecated(\"ejemplo\") @Composable fun App(content: @Composable () -> Unit) {}", "demo.design.App", "App"},
 		{"colisión", themeImportLine + "@KoreTheme @Composable fun Text(content: @Composable () -> Unit) {}", "demo.design.Text as TextTheme", "TextTheme"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
+			initForTest(t, root)
 			for _, dir := range []string{"core/build", ".cache", "core/.oculto"} {
 				writeThemeSource(t, root, dir+"/src/commonMain/kotlin/Otro.kt", themeImportLine+"@KoreTheme fun Ignorado() {}")
 			}
 			writeDesignTheme(t, root, tc.source)
-			initForTest(t, root, "--force")
-			if tc.call != "MaterialTheme" {
-				for _, file := range []string{"apps/main/build.gradle.kts", notesBuild} {
-					checkThemeDependency(t, root, file)
-				}
-				if !strings.Contains(string(read(t, root, settings)), `include(":core:design")`) {
-					t.Fatal("init perdió el módulo del tema")
-				}
-			}
 			invoke(t, root, "new", "screen", "notes", "Detalle")
-			const ui = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
-			for _, file := range []string{"apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt", ui + "notes/NotesScreen.kt", ui + "detalle/DetalleScreen.kt"} {
-				body := string(read(t, root, file))
-				imp, call := tc.themeImport, tc.call
-				if strings.HasSuffix(file, "/App.kt") {
-					switch tc.name {
-					case "colisión":
-						imp, call = "demo.design.Text", "Text"
-					case "raíz":
-						imp, call = "demo.design.App as AppTheme", "AppTheme"
-					}
-				}
-				if !strings.Contains(body, "import "+imp+"\n") || !strings.Contains(body, "\n    "+call+" {\n") ||
-					strings.Contains(body, "MaterialTheme.typography") || (tc.call != "MaterialTheme" && strings.Contains(body, "MaterialTheme")) {
-					t.Errorf("%s: tema incorrecto\n%s", file, body)
-				}
+			const file = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleScreen.kt"
+			body := string(read(t, root, file))
+			if !strings.Contains(body, "import "+tc.themeImport+"\n") || !strings.Contains(body, "\n    "+tc.call+" {\n") ||
+				strings.Contains(body, "MaterialTheme.typography") || (tc.call != "MaterialTheme" && strings.Contains(body, "MaterialTheme")) {
+				t.Errorf("%s: tema incorrecto\n%s", file, body)
 			}
 		})
 	}
@@ -96,14 +76,9 @@ func TestDuplicateThemesLeaveProjectUnchanged(t *testing.T) {
 	writeThemeSource(t, root, "a/src/commonMain/kotlin/A.kt", themeImportLine+"@KoreTheme @Composable fun A() {}")
 	writeThemeSource(t, root, "b/src/commonMain/kotlin/B.kt", "import com.keltam.kore.*\n@Composable @KoreTheme fun B() {}")
 	before := snapshot(t, root, pathsIn(t, root))
-	for _, args := range [][]string{
-		{"new", "screen", "notes", "Detalle"},
-		{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--force"},
-	} {
-		failCommand(t, root, "Hay más de un @KoreTheme: a/src/commonMain/kotlin/A.kt, b/src/commonMain/kotlin/B.kt", args...)
-		if snapshot(t, root, pathsIn(t, root)) != before {
-			t.Fatalf("%v modifica el proyecto", args)
-		}
+	failCommand(t, root, "Hay más de un @KoreTheme: a/src/commonMain/kotlin/A.kt, b/src/commonMain/kotlin/B.kt", "new", "screen", "notes", "Detalle")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("new screen modifica el proyecto")
 	}
 }
 
@@ -154,14 +129,9 @@ func TestThemeMissingFromSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, root, pathsIn(t, root))
-	for _, args := range [][]string{
-		{"new", "screen", "notes", "Detalle"},
-		{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--force"},
-	} {
-		failCommand(t, root, ":core:design no está incluido en settings.gradle.kts", args...)
-		if snapshot(t, root, pathsIn(t, root)) != before {
-			t.Fatalf("%v modifica el proyecto", args)
-		}
+	failCommand(t, root, ":core:design no está incluido en settings.gradle.kts", "new", "screen", "notes", "Detalle")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("new screen modifica el proyecto")
 	}
 }
 
@@ -178,14 +148,9 @@ val example = "kore { design() }"
 `)
 	put(t, root, "gradle.properties", "# kore.designModules=:apps:main\nkore.designModules=:apps:main2\n")
 	before := snapshot(t, root, pathsIn(t, root))
-	for _, args := range [][]string{
-		{"new", "screen", "notes", "Detalle"},
-		{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--force"},
-	} {
-		failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } en su módulo.", args...)
-		if snapshot(t, root, pathsIn(t, root)) != before {
-			t.Fatalf("%v modifica el proyecto", args)
-		}
+	failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } en su módulo.", "new", "screen", "notes", "Detalle")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("new screen modifica el proyecto")
 	}
 }
 
@@ -196,16 +161,14 @@ func TestCustomDesignModule(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
+			initForTest(t, root)
 			writeThemeSource(t, root, "marca/tema/src/commonMain/kotlin/Tema.kt", themeImportLine+"@KoreTheme @Composable fun Marca() {}")
-			put(t, root, settings, `include(":marca:tema")`)
+			put(t, root, settings, string(read(t, root, settings))+`include(":marca:tema")`)
 			put(t, root, "marca/tema/build.gradle.kts", tc.script)
 			put(t, root, "gradle.properties", tc.properties)
-			initForTest(t, root, "--force")
 			invoke(t, root, "new", "screen", "notes", "Detalle")
-			for _, file := range []string{"apps/main/build.gradle.kts", notesBuild} {
-				if !strings.Contains(string(read(t, root, file)), `implementation(project(":marca:tema"))`) {
-					t.Fatalf("falta la dependencia al tema en %s", file)
-				}
+			if !strings.Contains(string(read(t, root, notesBuild)), `implementation(project(":marca:tema"))`) {
+				t.Fatalf("falta la dependencia al tema en %s", notesBuild)
 			}
 		})
 	}

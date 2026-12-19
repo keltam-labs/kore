@@ -10,6 +10,7 @@ import (
 	"strings"
 )
 
+const materialTheme = "androidx.compose.material3.MaterialTheme"
 const themeAnnotation = "com.keltam.kore.KoreTheme"
 
 // Solo admite anotaciones y modificadores entre @KoreTheme y la función.
@@ -35,7 +36,7 @@ func themeFunction(code string) *regexp.Regexp {
 }
 
 func (g *generator) projectTheme() string {
-	theme := "androidx.compose.material3.MaterialTheme"
+	theme := materialTheme
 	var files []string
 	g.scanCommonMainKotlin(".", func(file, body string) {
 		if !strings.Contains(body, "KoreTheme") {
@@ -114,7 +115,6 @@ func (g *generator) isDesignModule(dir, id string) (bool, error) {
 	}
 	for module := range strings.SplitSeq(modules, ",") {
 		if strings.TrimSpace(module) == id {
-			g.designModules = modules
 			return true, nil
 		}
 	}

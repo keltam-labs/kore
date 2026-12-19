@@ -22,9 +22,12 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
   módulo `design` para evitar dependencias circulares entre la app y las pantallas.
   Es una función pública de nivel superior,
   sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
-  y los demás tienen valor por defecto. La CLI aplica el tema en la raíz de la app y en las previews
-  que genera. Si el tema vive en otro módulo, la CLI agrega la dependencia a ese módulo en
-  `commonMain`. Las pantallas leen el objeto.
+  y los demás tienen valor por defecto. Las pantallas leen el objeto.
+  `kore new screen` aplica el tema en la preview de cada pantalla nueva. Si el tema vive en otro
+  módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
+  `kore init` siempre genera la raíz de la app con `MaterialTheme`. Para usar tu tema, agrega
+  la dependencia al módulo de diseño en `commonMain` de `:apps:main`, importa tu composable
+  en `App.kt` y reemplaza a mano el `MaterialTheme` que envuelve a `KoreNavHost`.
 - **Colores.** Usa un nombre por color según su uso. Para fondos, `background` y `surface`. Para
   texto, `textPrimary` y `textSecondary`. Para bordes, `outline` y `divider`. Usa `brand` en
   rellenos, `accent` en texto, iconos y controles, y `accentContainer` como su fondo suave.
