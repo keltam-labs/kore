@@ -322,6 +322,11 @@ compilación, las fuentes generadas por KSP, las copias generadas para el sitio 
 Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo en
 [.editorconfig](../.editorconfig).
 
+En los módulos que aplican `com.keltam.kore`, el formato Kotlin de Kore se exige por defecto en `check`
+y, por tanto, en `build`, incluso si Spotless solo tenía otros formatos como Java o `misc`. Para aplazarlo,
+usa `kore { formatting = false }`. Esta opción conserva los formatos propios y no cambia E3. Para migrar,
+quita la opción, ejecuta `./gradlew spotlessApply` y revisa los cambios.
+
 En proyectos de usuario, el JAR del plugin de Gradle incluye ese mismo `.editorconfig`. Kore pasa la sección
 `[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones de rutas propias del repo no se exportan.
 ktlint aplica sobre esa base las claves del `.editorconfig` que correspondan a cada archivo. Kore mantiene

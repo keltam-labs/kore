@@ -36,7 +36,7 @@ class KorePlugin : Plugin<Project> {
         listOf(KOTLIN_JVM, KOTLIN_MULTIPLATFORM, ANDROID_APP).forEach { id ->
             plugins.withPlugin(id) {
                 plugins.apply(NamedArgumentsPlugin::class.java)
-                project.configureKoreFormatting(versions)
+                project.configureKoreFormatting(kore, versions)
             }
         }
         val androidClasspaths = mutableSetOf<String>()

@@ -32,6 +32,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- **Formato Kotlin obligatorio por defecto.** Si ni el módulo ni la raíz declaran un formato Kotlin en
+  Spotless, Kore agrega el suyo y lo exige en `check` y `build`, aunque ya uses Spotless para otros formatos.
+  Para aplazarlo por módulo, usa `kore { formatting = false }`. Para migrar, quita esa opción, ejecuta
+  `./gradlew spotlessApply` y revisa el diff.
 - **E3 activo por defecto.** Con Kotlin 2.5.x, los argumentos posicionales no exentos ahora impiden
   compilar producción y tests. Desactiva la comprobación por módulo con `kore { namedArguments = false }`.
   Para migrar, ejecuta `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa el diff

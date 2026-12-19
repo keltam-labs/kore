@@ -20,6 +20,7 @@ kore {
 |---|---|---|
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` y `kore.start=false` en apps. |
 | `androidHost(sharedPackage = "…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
+| `formatting = false` | Impide que Kore agregue su formato Kotlin en este módulo. Conserva los formatos propios y la configuración de E3. | Ninguno. |
 | `namedArguments = false` | Desactiva E3 en este módulo. Por defecto está activo y requiere Kotlin 2.5.x. | Ninguno. |
 | `design()` | Declara un módulo del [design system](/kore/guias/design-system/). | `kore.layer=design`. |
 | `designCheck` | Elige `Strict` (predeterminado), `Warn` u `Off` para las reglas del tema. | `kore.designCheck`. |
@@ -71,6 +72,10 @@ Incluye también tus directorios de fuentes personalizados. El objetivo predeter
 de `build/generated` porque Kore y KSP registran sus salidas como fuentes de Kotlin.
 
 Si no existe ese formato, Kore configura `src/**/*.kt` con ktlint y `com.keltam.kore:kore-ktlint-rules`.
+Por defecto, `check` y, por tanto, `build` fallan si el código incumple el formato, incluso si ya usabas
+Spotless solo para Java, `kotlinGradle` o `misc`. Para aplazar la migración, usa `kore { formatting = false }`.
+Cuando vayas a migrar, quita esa opción, ejecuta `./gradlew spotlessApply` y revisa el diff.
+
 Cada `.editorconfig` sobrescribe solo las claves del estilo de Kore que define para el archivo.
 Las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation` permanecen desactivadas
 para que funcionen las reglas de Kore.

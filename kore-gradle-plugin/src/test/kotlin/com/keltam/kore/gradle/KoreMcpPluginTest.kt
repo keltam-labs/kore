@@ -228,7 +228,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         )
         fixture.resolve("consumer/src/commonMain/kotlin/Main.kt").apply {
             parentFile.mkdirs()
-            writeText("fun main() = Unit")
+            writeText("fun main() = Unit\n")
         }
         val home = fixture.resolve("test-home").apply { mkdir() }
         val result = runner(

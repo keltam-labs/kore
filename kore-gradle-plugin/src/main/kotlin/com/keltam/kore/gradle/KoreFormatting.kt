@@ -2,26 +2,36 @@ package com.keltam.kore.gradle
 
 import com.diffplug.gradle.spotless.SpotlessExtension
 import org.gradle.api.Project
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.ValueSource
+import org.gradle.api.provider.ValueSourceParameters
+import java.io.File
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.Properties
 
-internal fun Project.configureKoreFormatting(versions: Properties) {
+internal fun Project.configureKoreFormatting(
+    kore: KoreExtension,
+    versions: Properties,
+) {
     afterEvaluate {
+        if (!kore.formatting) {
+            return@afterEvaluate
+        }
         // Spotless registra la tarea al declarar el formato. No mezclar dos pasos ktlint ni cambiar
         // los objetivos del usuario. En Kore el formato de la raíz ya cubre los subproyectos.
         if ("spotlessKotlin" in tasks.names || "spotlessKotlin" in rootProject.tasks.names) {
             return@afterEvaluate
         }
-        val spotless = "com.diffplug.spotless"
-        val existing = pluginManager.hasPlugin(spotless)
-        pluginManager.apply(spotless)
+        pluginManager.apply("com.diffplug.spotless")
         val format = extensions.getByType(SpotlessExtension::class.java)
-        if (!existing) {
-            format.isEnforceCheck = false
-        }
         val rules = listOf("com.keltam.kore:kore-ktlint-rules:${versions.getProperty("koreVersion")}")
         // Spotless pasa este archivo como EditorConfigDefaults. ktlint resuelve la jerarquía y los
         // patrones del usuario por archivo. Solo los reemplazos de reglas tienen mayor prioridad.
-        val defaults = resources.text.fromString(koreKotlinSettings()).asFile()
+        val defaults = providers
+            .of(KoreEditorConfig::class.java) {
+                it.parameters.directory.set(layout.projectDirectory.dir(".gradle/kore"))
+            }.get()
         format.kotlin {
             it.target("src/**/*.kt")
             val ktlint = it.ktlint(versions.getProperty("ktlintVersion")).customRuleSets(rules)
@@ -44,6 +54,28 @@ internal fun Project.configureKoreFormatting(versions: Properties) {
         tasks.named("spotlessKotlin").configure { task ->
             task.inputs.files(configs, ancestors)
         }
+    }
+}
+
+// Spotless firma el archivo en setEditorConfigPath, antes de ejecutar tareas. Fuera de build sobrevive
+// a clean y la ruta por contenido permite reutilizar la configuración sin confundir versiones en ktlint.
+internal abstract class KoreEditorConfig : ValueSource<File, KoreEditorConfig.Parameters> {
+    interface Parameters : ValueSourceParameters {
+        val directory: DirectoryProperty
+    }
+
+    // Gradle revalida el valor de la ruta al reutilizar la caché, incluso si se borró el archivo.
+    override fun obtain(): File {
+        val settings = koreKotlinSettings()
+        val digest = MessageDigest.getInstance("SHA-256").digest(settings.toByteArray())
+        val file = parameters.directory.asFile
+            .get()
+            .resolve("${HexFormat.of().formatHex(digest)}/kore.editorconfig")
+        if (!file.isFile || file.readText() != settings) {
+            file.parentFile.mkdirs()
+            file.writeText(settings)
+        }
+        return file
     }
 }
 

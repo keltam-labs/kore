@@ -179,8 +179,10 @@ internal fun Project.addAndroidMigrationSources(sources: ConfigurableFileCollect
         variant.sources.kotlin?.let { directories.from(it.static) }
         variant.sources.java?.let { java ->
             directories.from(java.static)
-            // El árbol Java de AGP filtra por **/*.java. Para que FIR vea también los .kt,
-            // agrégalos solo a la compilación de su variante durante la migración.
+            // kotlin-android ya compila los .kt de Java. Solo el Kotlin integrado de AGP filtra por **/*.java.
+            if (!usesBuiltInKotlin()) {
+                return@let
+            }
             val kotlinFiles = files(java.static).asFileTree.matching { it.include("**/*.kt") }
             val compile = variant.computeTaskName("compile", "Kotlin")
             tasks.withType(KotlinJvmCompile::class.java).configureEach { task ->

@@ -282,6 +282,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                         mavenCentral()
                     }
                     group = "com.ejemplo.capas"
+                    kore { formatting = false }
                     """.trimIndent() + "\n",
                 )
                 dependencies.forEach { appendText("dependencies { implementation(project(\"$it\")) }\n") }

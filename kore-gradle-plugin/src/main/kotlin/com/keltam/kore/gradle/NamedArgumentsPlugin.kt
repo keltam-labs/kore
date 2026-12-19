@@ -4,13 +4,17 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Delete
-import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerPluginSupportPlugin
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+
+internal fun Project.usesBuiltInKotlin(): Boolean = !pluginManager.hasPlugin("org.jetbrains.kotlin.android") &&
+    providers.gradleProperty("android.builtInKotlin").orNull != "false"
 
 private const val REPORT = "kore/named-arguments.tsv"
 private const val APPLY = "applyKoreNameArguments"
@@ -48,7 +52,10 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
             }
             val sources = target.objects.fileCollection()
             target.afterEvaluate {
-                target.extensions.findByType(KotlinProjectExtension::class.java)?.let { kotlin ->
+                // En Kotlin Android, KGP 2.5 rechaza sourceSets. Las fuentes de la app las aporta AGP.
+                val kotlin = target.extensions.findByType(KotlinJvmProjectExtension::class.java)
+                    ?: target.extensions.findByType(KotlinMultiplatformExtension::class.java)
+                if (kotlin != null) {
                     sources.from(kotlin.sourceSets.map { it.kotlin })
                 }
             }
@@ -79,9 +86,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
                             "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: $version.",
                         )
                     }
-                    val android = target.pluginManager.hasPlugin(KorePlugin.ANDROID_APP) &&
-                        !target.pluginManager.hasPlugin("org.jetbrains.kotlin.android") &&
-                        target.providers.gradleProperty("android.builtInKotlin").orNull != "false"
+                    val android = target.pluginManager.hasPlugin(KorePlugin.ANDROID_APP) && target.usesBuiltInKotlin()
                     val hint = if (android) {
                         val kotlin = KorePlugin.versions.getProperty("kotlinVersion")
                         "Con Kotlin integrado de AGP, agrega al bloque plugins de la raíz " +

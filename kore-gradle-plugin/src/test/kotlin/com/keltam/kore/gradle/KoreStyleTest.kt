@@ -106,6 +106,57 @@ internal class KoreStyleTest : KorePluginTestKit() {
     }
 
     @Test
+    fun checksKotlinAfterCleanAndReusesUnchangedInputs() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        project.addMainSource(":consumer", "Example.kt", "package com.ejemplo.start\n\nval title = 42\n")
+        val check = ":consumer:spotlessCheck"
+        val task = ":consumer:spotlessKotlin"
+        val clean = runner(project, ":consumer:clean", check, "--no-build-cache", "--configuration-cache")
+        assertEquals(TaskOutcome.SUCCESS, clean.build().task(task)?.outcome)
+        val reused = clean.build()
+        assertContains(reused.output, "Reusing configuration cache.")
+        assertEquals(TaskOutcome.SUCCESS, reused.task(task)?.outcome)
+
+        // Reconfigurar en cada ejecución para detectar rutas temporales aunque la caché oculte el cambio.
+        repeat(2) {
+            val result = runner(project, check, "--no-build-cache", "--no-configuration-cache").build()
+            assertEquals(TaskOutcome.UP_TO_DATE, result.task(task)?.outcome)
+        }
+    }
+
+    @Test
+    fun enforcesKotlinInCheckByDefault() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        val result = runner(project, ":consumer:check", "--dry-run").build()
+        assertContains(result.output, ":consumer:spotlessKotlinCheck SKIPPED")
+    }
+
+    @Test
+    fun canDisableKotlinFormattingWithoutRemovingOtherFormats() {
+        val project = jvmAppFixture(withKoreBuild = true)
+        val script = project.moduleScript(":consumer")
+        script.appendText(
+            """
+            apply(plugin = "com.diffplug.spotless")
+            configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+                format("misc") {
+                    target("*.md")
+                    trimTrailingWhitespace()
+                }
+            }
+            """.trimIndent().let {
+                "\n$it\n"
+            },
+        )
+        val enabled = runner(project, ":consumer:check", "--dry-run").build()
+        assertContains(enabled.output, ":consumer:spotlessKotlinCheck SKIPPED")
+        script.appendText("\nkore { formatting = false }\n")
+        val disabled = runner(project, ":consumer:tasks", "--all").build()
+        assertContains(disabled.output, "spotlessMisc")
+        assertFalse("spotlessKotlin" in disabled.output)
+    }
+
+    @Test
     fun respectsProjectEditorConfig() {
         val project = jvmAppFixture(withKoreBuild = true)
         project.resolve(".editorconfig").writeText(
@@ -282,6 +333,52 @@ internal class KoreStyleTest : KorePluginTestKit() {
             assertContains(reported, source.canonicalFile)
             assertContains(source.readText(), "label(value = 42)")
         }
+    }
+
+    @Test
+    fun migratesJavaDirectoryOnceWithKotlinAndroid() {
+        val project = androidFixture(
+            """
+            plugins {
+                id("org.jetbrains.kotlin.android") version "$kotlinVersion"
+                id("com.android.application") version "$agpVersion"
+                id("com.keltam.kore") version "$koreVersion" apply false
+            }
+            apply<com.keltam.kore.gradle.NamedArgumentsPlugin>()
+            android {
+                ${androidSdkConfig(
+                "com.ejemplo.android",
+                app = true,
+            )}
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+            }
+            // Una sola variante para poder contar las filas de main en el informe de FIR.
+            androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+                it.enable = false
+            }
+            repositories {
+                google()
+                mavenCentral()
+            }
+            """,
+            withKoreBuild = true,
+        )
+        project.resolve("gradle.properties").appendText("android.builtInKotlin=false\nandroid.newDsl=false\n")
+        val module = project.resolve("consumer")
+        val source = module.resolve("src/main/java/Example.kt")
+        source.parentFile.mkdirs()
+        module.resolve("src/main/AndroidManifest.xml").writeText("<manifest><application /></manifest>")
+        source.writeText("package com.ejemplo.android\nfun label(value: Int) = value\nval title = label(42)\n")
+
+        val result = runner(project, ":consumer:koreNameArguments", "--configuration-cache").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:compileDebugKotlin")?.outcome)
+        assertContains(source.readText(), "label(value = 42)")
+        val rows = module.resolve("build/kore/named-arguments.tsv").readLines()
+        assertEquals(1, rows.count { module.resolve(it.substringBefore('\t')).canonicalFile == source.canonicalFile })
     }
 
     @Test
