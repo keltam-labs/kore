@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -201,7 +202,18 @@ internal class WhisperWakeWordRecognizer(
     /** La llamada nativa puede seguir en curso al cancelar la espera. Solo ella conserva el bloqueo del motor. */
     private suspend fun infer(samples: FloatArray, language: String): String {
         val inference = CoroutineScope(dispatcher).async {
-            inferenceLock.withLock { engine.transcribeClip(samples, language) }
+            var acquired = false
+            try {
+                withTimeoutOrNull(ENGINE_WAIT_LIMIT) {
+                    inferenceLock.lock()
+                    acquired = true
+                } ?: throw WhisperException("Se agotó la espera del motor de Whisper")
+                currentCoroutineContext().ensureActive()
+                engine.transcribeClip(samples, language)
+            } finally {
+                // El plazo puede vencer justo después de adquirir el bloqueo.
+                if (acquired) inferenceLock.unlock()
+            }
         }
         return try {
             inference.await()
@@ -234,6 +246,9 @@ internal class WhisperWakeWordRecognizer(
     }
 
     private companion object {
+        /** Espera máxima a que la inferencia anterior libere el motor antes de transcribir otro tramo. */
+        val ENGINE_WAIT_LIMIT = 10.seconds
+
         /** Tiempo para que empiece la orden después de reconocer una activación sin orden. */
         val COMMAND_WINDOW = 3.seconds
 

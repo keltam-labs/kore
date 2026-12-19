@@ -151,7 +151,9 @@ con los dos tramos más recientes. Si la frase llega sola, los tramos pendientes
 parte de la cola de la orden y cuentan para los mismos límites. Si ya se ha superado
 alguno de ellos al confirmar la activación o se supera durante la orden, la escucha
 libera el micrófono y termina con `SpeechError.Failed`. Otra escucha puede abrir el
-micrófono de inmediato. La siguiente inferencia espera a que termine la anterior.
+micrófono de inmediato. Cuando tiene un tramo listo para transcribir, la nueva
+escucha espera hasta diez segundos a que la inferencia anterior libere el motor. Si vence
+ese plazo, libera el micrófono y termina con `SpeechError.Failed`, aunque siga llegando audio.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

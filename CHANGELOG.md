@@ -13,7 +13,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Activación local con Whisper en Android, iOS y Desktop. Comparte el filtro de voz y el límite de lectura
   del dictado, prepara el modelo al detectar voz y transcribe sin pista. Si la frase llega sola,
   espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
-  termina la escucha si Whisper falla de forma persistente.
+  termina la escucha si Whisper falla de forma persistente. Si una nueva escucha espera diez segundos
+  sin que la inferencia anterior libere el motor, suelta el micrófono y termina con `SpeechError.Failed`.
 - `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
   de la última ventana transcrita del dictado (hasta 30 s). En la activación, el parcial lleva
   el tramo de la frase y el final añade los tramos que aportan la orden reconocida.

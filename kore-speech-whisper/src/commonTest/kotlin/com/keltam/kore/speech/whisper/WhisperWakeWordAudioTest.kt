@@ -6,6 +6,7 @@ import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.WakeWordMatch
 import com.keltam.kore.speech.WakeWordMatcher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -123,6 +124,45 @@ class WhisperWakeWordAudioTest {
 
     @Test
     fun givenNonCancellableInference_whenQueueOverflows_thenFailsAndReopensBeforeInferenceReturns() = runTest {
+        withBlockedPreviousInference { microphone, engine, release, next ->
+            microphone.blocks.close()
+            release.complete(Unit)
+            runCurrent()
+            assertEquals(3, engine.transcriptions)
+            assertEquals("Oye Luma", assertIs<SpeechEvent.Final>(next.await().last()).text)
+        }
+    }
+
+    @Test
+    fun givenBlockedPreviousInference_whenAudioContinues_thenFailsAndReleasesMicrophoneAtTenSeconds() = runTest {
+        withBlockedPreviousInference { microphone, engine, release, next ->
+            // Desborda también la cola de la candidata y mantiene activas las lecturas hasta el plazo.
+            repeat(23) { microphone.utterance(12_000) }
+            repeat(100) {
+                microphone.feed(12_000)
+                advanceTimeBy(100)
+            }
+            assertFalse(next.isCompleted)
+            assertFalse(microphone.closed)
+            runCurrent()
+
+            assertTrue(next.isCompleted)
+            val failure = assertIs<SpeechEvent.Failure>(next.await().last())
+            assertIs<WhisperException>(assertIs<SpeechError.Failed>(failure.error).cause)
+            assertTrue(microphone.closed)
+            assertFalse(microphone.lock.isLocked)
+            assertEquals(2, engine.transcriptions)
+
+            release.complete(Unit)
+            runCurrent()
+            assertEquals(2, engine.transcriptions)
+        }
+    }
+
+    /** Abre una segunda escucha mientras la inferencia de la orden sigue bloqueada tras el desborde. */
+    private suspend fun TestScope.withBlockedPreviousInference(
+        checkSession: suspend (TestMicrophone, TestEngine, CompletableDeferred<Unit>, Deferred<List<SpeechEvent>>) -> Unit,
+    ) {
         val microphone = TestMicrophone()
         val release = CompletableDeferred<Unit>()
         val engine = TestEngine { samples ->
@@ -151,6 +191,7 @@ class WhisperWakeWordAudioTest {
             assertFalse(microphone.lock.isLocked)
 
             microphone.opened = false
+            microphone.closed = false
             val next = async { recognizer.listen(phrase, "es").toList() }
             try {
                 microphone.feed(1)
@@ -160,11 +201,7 @@ class WhisperWakeWordAudioTest {
                 assertTrue(microphone.lock.isLocked)
                 assertEquals(2, engine.transcriptions)
 
-                microphone.blocks.close()
-                release.complete(Unit)
-                runCurrent()
-                assertEquals(3, engine.transcriptions)
-                assertEquals("Oye Luma", assertIs<SpeechEvent.Final>(next.await().last()).text)
+                checkSession(microphone, engine, release, next)
             } finally {
                 next.cancelAndJoin()
             }
