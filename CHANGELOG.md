@@ -24,6 +24,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
+  sin guiones bajos, con el formato «Dado … cuando … entonces …».
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
   de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
   que llamen a ese método.
@@ -43,6 +45,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.
+
+### Corregido
+
+- Los diálogos y las hojas se cierran sobre el ViewModel actual. Cambiar de handler o de clase de
+  substate descarta el cierre animado pendiente y el estado de apertura del modal anterior.
+- Los nuevos snackbars usan la duración individual vigente al entrar en la cola.
+- El módulo `fixture` que genera la CLI depende de `kore-output`, así un repositorio del dominio que
+  devuelve `Output` compila también en su fake. Tanto `kore init` como
+  `kore new repository` agregan `kore-output` al catálogo si falta. Al crear otro repositorio,
+  la CLI también agrega la dependencia al `fixture` generado por versiones anteriores.
+- El puente MCP cierra la sesión y vuelve a conectarse si vence el plazo de envío de una respuesta.
+- La guía MCP distingue los errores de navegación de los despachos con resultados parciales.
+  La referencia del spec aclara que el cliente HTTP predeterminado se representa omitiendo `client`.
+- El esquema de `kore.json` admite `mcp.module` vacío, rechaza segmentos reservados en `basePackage`
+  y permite validar `web.basePath` con el motor de expresiones regulares de Go.
 
 ## [0.2.0] - 2026-12-13
 

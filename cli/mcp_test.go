@@ -906,3 +906,65 @@ func TestMCPSpecGradleCancellation(t *testing.T) {
 		t.Fatal("Gradle sigue ejecutándose tras cancelar la llamada")
 	}
 }
+
+func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *testing.T) {
+	bridge := testBridge(t)
+	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
+	connect := testWebSocket(t, bridge, 0)
+	conn, hello := connect(func(challenge bridgeMessage) bridgeMessage {
+		nonce := strings.Repeat("cd", 32)
+		return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Nonce: nonce, Project: bridge.projectID,
+			Proof: bridgeProof(bridge.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
+	})
+	data, err := os.ReadFile("testdata/driver-tools.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tools []bridgeTool
+	if err := json.Unmarshal(data, &tools); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: testSpec(t), Tools: tools})
+	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
+	for _, tc := range []struct {
+		name    string
+		failure *bridgeError
+		result  string
+	}{
+		{"kore_navigate", &bridgeError{"unknown_route", "La ruta solicitada no está registrada"}, ""},
+		{"kore_navigate", &bridgeError{"validation", "/id: Debe ser positivo"}, ""},
+		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Falló la acción"}}`},
+	} {
+		args := map[string]any{"app": hello.ID, "type": "main", "json": map[string]any{"id": 0}}
+		if tc.name == "kore_dispatch" {
+			args["screen"] = "1"
+			args["type"] = "open"
+		}
+		replies := make(chan *mcp.CallToolResult, 1)
+		go func() {
+			result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.name, Arguments: args})
+			if err != nil {
+				t.Error(err)
+			}
+			replies <- result
+		}()
+		request := readTestMessage(t, conn)
+		if request.Name != tc.name {
+			t.Fatalf("llamada: %+v", request)
+		}
+		writeTestMessage(t, conn, bridgeMessage{ID: request.ID, Error: tc.failure, Result: json.RawMessage(tc.result)})
+		result := <-replies
+		if result == nil || result.IsError != (tc.failure != nil) || len(result.Content) != 1 {
+			t.Fatalf("respuesta: %+v", result)
+		}
+		got := result.Content[0].(*mcp.TextContent).Text
+		want := tc.result
+		if tc.failure != nil {
+			encoded, _ := json.Marshal(tc.failure)
+			want = string(encoded)
+		}
+		if got != want {
+			t.Fatalf("texto: %s, esperado: %s", got, want)
+		}
+	}
+}

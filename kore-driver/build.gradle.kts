@@ -1,3 +1,6 @@
+import composeDesktopTests
+import disableWebComposeTestChecks
+
 plugins {
     id("kore.kmp-library")
     alias(libs.plugins.compose.multiplatform)
@@ -13,11 +16,14 @@ kotlin {
             api(project(":kore-navigation"))
         }
         named("desktopTest").dependencies {
-            implementation(compose.desktop.currentOs)
-            implementation(libs.compose.ui.test)
             implementation(libs.compose.foundation)
         }
     }
 }
 
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+composeDesktopTests(compose.dependencies.desktop.currentOs)
+disableWebComposeTestChecks()
+
+tasks.named("desktopTest") {
+    inputs.file(rootProject.file("cli/testdata/driver-tools.json"))
+}

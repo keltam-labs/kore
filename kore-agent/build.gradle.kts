@@ -34,4 +34,4 @@ kotlin {
 }
 
 // Las pruebas no componen UI: Compose llega por kore-driver y no hace falta un binario JS ejecutable.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+disableWebComposeTestChecks()

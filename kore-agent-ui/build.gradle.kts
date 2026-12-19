@@ -57,7 +57,7 @@ tasks.configureEach {
 }
 
 // Las pruebas de interfaz de este módulo corren únicamente en escritorio.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+disableWebComposeTestChecks()
 
 val checkNoMaterial = tasks.register("checkNoMaterial") {
     val sources = fileTree("src") { include("**/*.kt", "**/*.java") }

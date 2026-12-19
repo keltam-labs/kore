@@ -37,16 +37,29 @@ private fun typeSchema(types: List<String>) = buildJsonObject {
     put("enum", JsonArray(types.sorted().map { JsonPrimitive(it) }))
 }
 
-private fun schema(vararg required: Pair<String, JsonObject>, host: Boolean = false): JsonObject = buildJsonObject {
-    put("\$schema", "https://json-schema.org/draft/2020-12/schema")
-    put("type", "object")
-    put("properties", buildJsonObject {
-        required.forEach { (key, value) -> put(key, value) }
-        if (host) put("host", stringSchema)
-    })
-    put("required", JsonArray(required.map { JsonPrimitive(it.first) }))
-    put("additionalProperties", false)
+private class ToolInputs(vararg fields: Pair<String, JsonObject>, val host: Boolean = false) {
+    val required = fields.toMap()
+
+    fun schema(routes: List<String> = emptyList()): JsonObject = buildJsonObject {
+        put("\$schema", "https://json-schema.org/draft/2020-12/schema")
+        put("type", "object")
+        put("properties", buildJsonObject {
+            required.forEach { (key, value) ->
+                put(key, if (key == "type" && routes.isNotEmpty()) typeSchema(routes) else value)
+            }
+            if (host) put("host", stringSchema)
+        })
+        put("required", JsonArray(required.keys.map { JsonPrimitive(it) }))
+        put("additionalProperties", false)
+    }
 }
+
+private val noInputs = ToolInputs()
+private val dispatchInputs = ToolInputs("type" to intentTypeSchema, "json" to jsonSchema, "screen" to screenSchema, host = true)
+private val navigateInputs = ToolInputs("type" to stringSchema, "json" to jsonSchema)
+private val backInputs = ToolInputs(host = true)
+
+private fun unknownTool(name: String) = KoreDriverException("unknown_tool", "La herramienta «$name» no existe")
 
 internal fun driverTools(
     screens: Boolean,
@@ -56,32 +69,35 @@ internal fun driverTools(
     history: Boolean,
     spec: Boolean,
 ): List<KoreTool> = buildList {
-    if (screens) add(KoreTool("kore_screen", "Consulta las pantallas activas y sus intents.", schema()))
+    if (screens) add(KoreTool("kore_screen", "Consulta las pantallas activas y sus intents.", noInputs.schema()))
     if (dispatch) add(KoreTool(
         "kore_dispatch", "Ejecuta un intent de la pantalla activa del host.",
-        schema("type" to intentTypeSchema, "json" to jsonSchema, "screen" to screenSchema, host = true),
+        dispatchInputs.schema(),
     ))
     if (navigate.isNotEmpty()) add(KoreTool(
         "kore_navigate", "Abre un destino por nombre serial y argumentos.",
-        schema("type" to typeSchema(navigate), "json" to jsonSchema),
+        navigateInputs.schema(navigate),
     ))
-    if (back) add(KoreTool("kore_back", "Retrocede en el host indicado.", schema(host = true)))
-    if (history) add(KoreTool("kore_history", "Consulta las últimas navegaciones del ámbito.", schema()))
-    if (spec) add(KoreTool("kore_spec", "Consulta el Kore spec de la app.", schema()))
+    if (back) add(KoreTool("kore_back", "Retrocede en el host indicado.", backInputs.schema()))
+    if (history) add(KoreTool("kore_history", "Consulta las últimas navegaciones del ámbito.", noInputs.schema()))
+    if (spec) add(KoreTool("kore_spec", "Consulta el Kore spec de la app.", noInputs.schema()))
 }
 
 internal data class ToolArguments(val type: String, val json: String, val screen: String, val host: String?)
 
 internal fun toolArguments(name: String, value: JsonElement): ToolArguments {
-    val (required, optional) = when (name) {
-        "kore_screen", "kore_history", "kore_spec" -> emptySet<String>() to emptySet()
-        "kore_dispatch" -> setOf("type", "json", "screen") to setOf("host")
-        "kore_navigate" -> setOf("type", "json") to emptySet()
-        "kore_back" -> emptySet<String>() to setOf("host")
-        else -> throw KoreDriverException("unknown_tool", "La herramienta «$name» no existe")
+    val inputs = when (name) {
+        "kore_screen", "kore_history", "kore_spec" -> noInputs
+        "kore_dispatch" -> dispatchInputs
+        "kore_navigate" -> navigateInputs
+        "kore_back" -> backInputs
+        else -> throw unknownTool(name)
     }
     val arguments = value as? JsonObject ?: throw invalidArguments()
-    if (!arguments.keys.containsAll(required) || (arguments.keys - required - optional).isNotEmpty()) throw invalidArguments()
+    val required = inputs.required.keys
+    if (!arguments.keys.containsAll(required) ||
+        arguments.keys.any { it !in required && !(inputs.host && it == "host") }
+    ) throw invalidArguments()
     val type = if ("type" in required) arguments.string("type") ?: throw invalidArguments() else ""
     val json = if ("json" in required) arguments.obj("json")?.toString() ?: throw invalidArguments() else "{}"
     val screen = if ("screen" in required) arguments.string("screen") ?: throw invalidArguments() else ""
@@ -108,7 +124,8 @@ internal suspend fun KoreDriver.executeTool(name: String, value: JsonElement): J
                 event.action?.let { put("action", it) }
             }
         })
-        else -> spec()
+        "kore_spec" -> spec()
+        else -> throw unknownTool(name)
     }
 }
 

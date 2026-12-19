@@ -77,12 +77,13 @@ public class SnackbarHostUiSubstateScope internal constructor(
         duration: Duration? = null,
         content: @Composable UiSubstateSnackbarScope.(E) -> Unit,
     ) {
+        val latestDuration by rememberUpdatedState(duration)
         val latestContent by rememberUpdatedState(content)
         val substates = statefulScope.substateHandler
         LaunchedEffect(substates, kClass) {
             substates.observeUiSubstate(kClass).collect { value ->
                 if (value != null) {
-                    queue.send(QueuedSnackbar(duration) { latestContent(value) })
+                    queue.send(QueuedSnackbar(latestDuration) { latestContent(value) })
                     substates.disableUiSubstate(kClass)
                 }
             }

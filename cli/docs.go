@@ -47,26 +47,6 @@ type specModule struct {
 	Screens    []specScreen
 	ViewModels []specViewModel
 	UseCases   []specUseCase
-	APIs       []specAPI
-}
-
-type specAPI struct {
-	Name, Client string
-}
-
-func (api *specAPI) UnmarshalJSON(data []byte) error {
-	var fields struct {
-		Name, Ktorfit string
-		Client        *string
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	api.Name, api.Client = fields.Name, fields.Ktorfit
-	if fields.Client != nil {
-		api.Client = *fields.Client
-	}
-	return nil
 }
 
 type specGraph struct {

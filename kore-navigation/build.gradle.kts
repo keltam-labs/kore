@@ -1,3 +1,6 @@
+import composeDesktopTests
+import disableWebComposeTestChecks
+
 plugins {
     id("kore.kmp-library")
     alias(libs.plugins.compose.multiplatform)
@@ -21,14 +24,8 @@ kotlin {
         val wasmJsMain by getting {
             dependencies { implementation(libs.kotlinx.browser) }
         }
-        val desktopTest by getting {
-            dependencies {
-                implementation(compose.desktop.currentOs)
-                implementation(libs.compose.ui.test)
-            }
-        }
     }
 }
 
-// Las pruebas de interfaz de este módulo corren únicamente en escritorio.
-tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
+composeDesktopTests(compose.dependencies.desktop.currentOs)
+disableWebComposeTestChecks()

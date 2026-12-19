@@ -190,12 +190,7 @@ public fun startKoreMcp(
                                 continue
                             }
                             launch {
-                                try {
-                                    val reply = handleBridgeCall(request, driver::call)
-                                    withTimeout(5_000) { send(reply) }
-                                } finally {
-                                    calls.release()
-                                }
+                                replyToBridgeCall(request, calls, driver::call, ::send)
                             }
                         }
                     } finally {
@@ -209,6 +204,21 @@ public fun startKoreMcp(
         }
     } finally {
         client.close()
+    }
+}
+
+/** Responde con el permiso adquirido por la sesión. Un envío vencido invalida toda la conexión. */
+internal suspend fun replyToBridgeCall(
+    request: BridgeMessage,
+    calls: Semaphore,
+    call: suspend (String, JsonElement) -> JsonElement,
+    send: suspend (BridgeMessage) -> Unit,
+) {
+    try {
+        val reply = handleBridgeCall(request, call)
+        withTimeoutOrNull(5_000) { send(reply) } ?: throw BridgeReplyTimeout()
+    } finally {
+        calls.release()
     }
 }
 
