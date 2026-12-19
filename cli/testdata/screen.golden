@@ -15,7 +15,9 @@ data class DetalleUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface DetalleUiIntent : UiIntent {
     @Serializable
-    @Description("Incrementa el contador")
+    @Description(
+        value = "Incrementa el contador",
+    )
     data object Increment : DetalleUiIntent
 }
 
@@ -35,23 +37,44 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
-import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
+import com.keltam.kore.navigation.Main
 
-@KoreScreen(route = DetalleRoute::class, graph = com.keltam.kore.navigation.Main::class, deepLink = "mi-perfil/detalle")
+@KoreScreen(
+    route = DetalleRoute::class,
+    graph = Main::class,
+    deepLink = "mi-perfil/detalle",
+)
 @Composable
-fun DetalleScreen(viewModel: DetalleViewModel) = DetalleContent { viewModel }
-
-@Composable
-private fun DetalleContent(viewModel: @Composable () -> DetalleViewModel) = Stateful(handlerFactory = viewModel) {
+fun DetalleScreen() = Stateful<DetalleViewModel> {
     val state by uiState()
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Contador: ${state.count}")
-        Button(onClick = { execUiIntent(DetalleUiIntent.Increment) }) { Text("Incrementar") }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(
+            all = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+        ),
+    ) {
+        Text(
+            text = "Contador: ${state.count}",
+        )
+        Button(
+            onClick = {
+                execUiIntent(
+                    intent = DetalleUiIntent.Increment,
+                )
+            },
+        ) {
+            Text(
+                text = "Incrementar",
+            )
+        }
     }
 }
 
@@ -59,8 +82,10 @@ private fun DetalleContent(viewModel: @Composable () -> DetalleViewModel) = Stat
 @Composable
 private fun DetallePreview() {
     MaterialTheme {
-        ScreenPreview(DetalleUiState()) {
-            DetalleContent { error("La preview usa sus propios handlers") }
+        ScreenPreview(
+            uiState = DetalleUiState(),
+        ) {
+            DetalleScreen()
         }
     }
 }
@@ -82,15 +107,20 @@ class DetalleViewModel(
 ) {
     @Action(DetalleUiIntent.Increment::class)
     fun increment() {
-        setUiState { copy(count = count + 1) }
+        setUiState {
+            copy(
+                count = count + 1,
+            )
+        }
     }
 }
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt ===
-@file:OptIn(com.keltam.kore.KoreInternalApi::class)
+@file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.detalle
 
 import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
@@ -99,12 +129,27 @@ import kotlin.test.assertEquals
 class DetalleViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = DetalleViewModel(SavedStateHandle())
-        vm.bindKoreIntents { dispatchDetalleViewModelIntent(vm, it) }
-        vm.execUiIntent(DetalleUiIntent.Increment)
-        awaitIdle(vm)
+        val vm = DetalleViewModel(
+            savedStateHandle = SavedStateHandle(),
+        )
+        vm.bindKoreIntents {
+            dispatchDetalleViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
 
-        assertEquals(1, vm.uiState.count)
+        vm.execUiIntent(
+            intent = DetalleUiIntent.Increment,
+        )
+        awaitIdle(
+            owner = vm,
+        )
+
+        assertEquals(
+            expected = 1,
+            actual = vm.uiState.count,
+        )
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/DetalleRoute.kt ===
@@ -114,5 +159,7 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description("Línea 1\nLínea \"2\" y \$valor")
+@Description(
+    value = "Línea 1\nLínea \"2\" y \$valor",
+)
 data object DetalleRoute

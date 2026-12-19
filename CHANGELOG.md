@@ -26,6 +26,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones de desarrollo `0.0.0-*`.
+- **Rompe compatibilidad.** La pantalla `<X>Screen` ya no recibe el ViewModel ni admite sobrecargas.
+  KSP resuelve `<X>ViewModel` con `@KoreModel` en el mismo paquete. Se elimina `Stateful(handlerFactory = …)`
+  y queda `Stateful<XViewModel> { … }`. En `koreDestination`, el contenido pasa de `@Composable (VM) -> Unit`
+  a `@Composable () -> Unit`. Solo la sobrecarga que recibe `registry` exige `@OptIn(KoreInternalApi::class)`.
 - **Rompe compatibilidad.** Se elimina `description` de `@Action` y `@KoreScreen`.
   Mueve el texto a `@Description` en la clase del intent y en la clase de la ruta, respectivamente.
 - El Kore spec pasa a `schemaVersion: 4` y conserva `intents[].description` sin `action.description`.

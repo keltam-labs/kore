@@ -2,7 +2,6 @@ package com.ejemplo.chat
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.Action
 import com.keltam.kore.Description
@@ -12,6 +11,8 @@ import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
+import com.keltam.kore.compose.Stateful
+import com.keltam.kore.compose.uiState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -55,7 +56,7 @@ class NotesViewModel(handle: SavedStateHandle, private val beforeAdding: BeforeA
 
 @KoreScreen(route = NotesRoute::class, deepLink = KoreScreen.NO_LINK)
 @Composable
-fun NotesScreen(viewModel: NotesViewModel) {
-    val state = viewModel.uiStateFlow.collectAsState()
+fun NotesScreen() = Stateful<NotesViewModel> {
+    val state = uiState()
     BasicText("Notas: ${state.value.count}")
 }

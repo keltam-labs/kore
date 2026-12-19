@@ -8,4 +8,6 @@ import kotlinx.serialization.Serializable
 internal data class {{.Name}}Dto(val text: String)
 
 @DtoMapper
-internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(text)
+internal fun {{.Name}}Dto.to{{.Name}}(): {{.Name}} = {{.Name}}(
+    text = text,
+)

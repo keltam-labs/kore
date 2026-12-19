@@ -5,7 +5,6 @@ import com.keltam.kore.compiler.model.ModuleHint
 import com.keltam.kore.compiler.resolver.ResolvedScreen
 import com.keltam.kore.compiler.resolver.ResolvedNavigationBinding
 import com.squareup.kotlinpoet.ANY
-import com.keltam.kore.compiler.resolver.expandedDeclaration
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -16,7 +15,6 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
-import com.squareup.kotlinpoet.ksp.toTypeName
 
 /** Genera los destinos tipados y los fragmentos que la app reúne por id de módulo. */
 internal object DestinationGenerator {
@@ -44,6 +42,7 @@ internal object DestinationGenerator {
             .associate { (index, pattern) -> pattern to "routeRegex$index" }
         return FileSpec.builder(hint.destinationType)
             .addFileComment(GENERATED_FILE_COMMENT)
+            .addAnnotation(internalApiOptIn)
             .apply {
                 addProperty(PropertySpec.builder("routeJson", json, KModifier.PRIVATE)
                     .initializer("%T {\n  useArrayPolymorphism = true\n  encodeDefaults = true\n}", json).build())
@@ -108,8 +107,7 @@ internal object DestinationGenerator {
         CodeBlock.builder().apply {
             val route = screen.route.toClassName()
             val graph = screen.graph.toClassName()
-            val model = screen.viewModel.toTypeName()
-            val modelClass = screen.viewModel.declaration.expandedDeclaration() as KSClassDeclaration
+            val model = screen.viewModel.toClassName()
             val function = MemberName(screen.function.packageName.asString(), screen.function.simpleName.asString())
             add("%T(\n", destination).indent()
             addStatement("route = %T::class,", route)
@@ -118,7 +116,7 @@ internal object DestinationGenerator {
             addStatement("graph = %T,", graph)
             addStatement("kind = %T.%N,", kind, screen.kind)
             addStatement("description = %S,", screen.description)
-            addStatement("viewModel = %T::class,", modelClass.toClassName())
+            addStatement("viewModel = %T::class,", model)
             screen.deepLink?.let {
                 addStatement("deepLink = %S,", it)
                 addStatement("routeDescriptor = %T.serializer().descriptor,", route)
@@ -148,8 +146,8 @@ internal object DestinationGenerator {
             addStatement("%T.Navigated(route)", result)
             unindent().add("},\n")
             add("install = { controller, transition, registry ->\n").indent()
-            addStatement("%M<%T, %T>(%T.%N, controller, transition, registry) { %M(%N = it) }",
-                install, route, model, kind, screen.kind, function, screen.parameter)
+            addStatement("%M<%T, %T>(%T.%N, controller, transition, registry) { %M() }",
+                install, route, model, kind, screen.kind, function)
             unindent().add("},\n")
             unindent().add("),\n")
         }.build()

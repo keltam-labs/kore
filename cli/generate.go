@@ -11,11 +11,54 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 const catalog = "gradle/libs.versions.toml"
 const settings = "settings.gradle.kts"
 const app = "apps/main"
+
+const minKoreVersion = "0.3.0"
+
+func supportsTemplates(koreVersion string) bool {
+	v := "v" + koreVersion
+	// -0 es la primera versión preliminar según SemVer.
+	return semver.Compare(v, "v"+minKoreVersion+"-0") >= 0 ||
+		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
+}
+
+var versionsHeader = regexp.MustCompile(`^\[\s*versions\s*\]$`)
+
+// El catálogo generado también declara kore en [plugins], donde solo referencia la versión.
+func catalogKoreVersion(root string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(root, catalog))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("no se pudo leer %s: %w", catalog, err)
+	}
+	inVersions := false
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			inVersions = versionsHeader.MatchString(line)
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		if inVersions && ok && (key == "kore" || key == `"kore"` || key == "'kore'") {
+			value = strings.TrimSpace(value)
+			if len(value) < 3 || (value[0] != '"' && value[0] != '\'') || value[len(value)-1] != value[0] {
+				return "", fmt.Errorf("versión de Kore inválida en %s", catalog)
+			}
+			return value[1 : len(value)-1], nil
+		}
+	}
+	return "", nil
+}
 
 type generator struct {
 	plan
@@ -99,6 +142,9 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	if err := g.cfg.validate(); err != nil {
 		return g, err
+	}
+	if !supportsTemplates(g.cfg.KoreVersion) {
+		return g, fmt.Errorf("Esta CLI genera código para Kore %s o superior (pediste %s).", minKoreVersion, g.cfg.KoreVersion)
 	}
 	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 	if o.has("link-domains") {
@@ -257,6 +303,18 @@ func newComponent(o options, cwd string) (generator, error) {
 	if err != nil {
 		return g, err
 	}
+	catalogVersion, err := catalogKoreVersion(root)
+	if err != nil {
+		return g, err
+	}
+	if catalogVersion != "" && catalogVersion != cfg.KoreVersion {
+		return g, fmt.Errorf("kore.json dice %s y %s dice %s. Usa la misma versión de Kore en ambos archivos (%s o superior).",
+			cfg.KoreVersion, catalog, catalogVersion, minKoreVersion)
+	}
+	if !supportsTemplates(cfg.KoreVersion) {
+		return g, fmt.Errorf("El proyecto usa Kore %s y esta CLI genera código para Kore %s o superior. "+
+			"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
+	}
 	g.plan, g.cfg = makePlan(root), cfg
 	if kind == "graph" || kind == "shell" {
 		if err := g.checkNavigationName(name, kind); err != nil {
@@ -411,6 +469,10 @@ var kotlinLinkName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 
 var linkAcronymBoundary = regexp.MustCompile(`([A-Z])([A-Z][a-z])`)
 var linkWordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+func (m model) NeedsSerialName() bool {
+	return slices.ContainsFunc(m.LinkFields, func(field linkField) bool { return field.SerialName != "" })
+}
 
 func (g *generator) screen(m model) {
 	if m.DeepLink == "" {

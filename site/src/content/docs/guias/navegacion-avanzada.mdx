@@ -252,7 +252,7 @@ excluir una pantalla. En diálogos y hojas, el patrón es opcional.
 ```kotlin
 @KoreScreen(route = NoteDetailRoute::class, graph = NoteDetailGraph::class, deepLink = "notes/{id}")
 @Composable
-fun NoteDetailScreen(viewModel: NoteDetailViewModel) { /* … */ }
+fun NoteDetailScreen() = Stateful<NoteDetailViewModel> { /* … */ }
 ```
 
 El patrón usa segmentos literales y marcadores completos `{campo}`, sin esquema, host,

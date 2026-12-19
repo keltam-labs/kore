@@ -26,7 +26,8 @@ KSP registra los composables anotados con `@KoreScreen`. Cada destino de tipo
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: '@Composable', through: 'fun TasksApp()' }} />
 
-Sincronización recibe su ViewModel de la entrada del host y lo pasa a `Stateful`.
+Para `RefreshScreen`, KSP busca `RefreshViewModel` con `@KoreModel` en el mismo paquete.
+La pantalla llama a `Stateful<RefreshViewModel>` sin recibir parámetros.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[117, 124]} />
 

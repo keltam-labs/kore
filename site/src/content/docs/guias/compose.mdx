@@ -11,7 +11,7 @@ antes de entrar en `Stateful<NotesViewModel>`.
 
 ```kotlin
 @Composable
-fun NotesDraft() = Stateful<NotesViewModel> {
+fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     TextField(
         value = state.draft,
@@ -20,7 +20,10 @@ fun NotesDraft() = Stateful<NotesViewModel> {
 }
 ```
 
-`Stateful` obtiene el ViewModel de Koin. `uiState()` expone el estado para que Compose vuelva a dibujar
+El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
+solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
+
+`uiState()` expone el estado para que Compose vuelva a dibujar
 el campo cuando cambia el borrador.
 
 ## Inicialización y efectos
@@ -56,14 +59,13 @@ fun NotesScreenPreview() = MaterialTheme {
             on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
         },
     ) {
-        NotesContent { error("La preview usa sus propios handlers") }
+        NotesScreen()
     }
 }
 ```
 
-La demo usa `NotesContent` tanto en el destino como en la preview. Este composable pasa su
-lambda a `Stateful(handlerFactory = …)`. En la preview, `Stateful` usa los handlers simulados y
-la lambda no se ejecuta.
+La demo llama a `NotesScreen()` tanto en el destino como en la preview. Dentro de `ScreenPreview`,
+`Stateful` usa los handlers simulados sin resolver el ViewModel.
 
 `ScreenPreview` da a la pantalla un estado inicial en memoria y, opcionalmente, substates e intents simulados.
 En la preview de notas puedes editar el borrador y pedir el diálogo de borrado, con los handlers del ejemplo.

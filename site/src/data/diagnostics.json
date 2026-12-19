@@ -344,25 +344,53 @@
 			"anchor": "kore-48282effe942"
 		},
 		{
-			"message": "[Kore] @KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron `<N>`",
-			"correction": "Declarar un solo parámetro de ViewModel.",
+			"message": "[Kore] @KoreScreen tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre",
+			"correction": "Darle a la pantalla un nombre único en el paquete y conservar el sufijo `Screen`.",
 			"group": "Navegación",
 			"severity": "error",
-			"anchor": "kore-a522af989b66"
+			"anchor": "kore-2d59c0a02c71"
 		},
 		{
-			"message": "[Kore] El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable",
-			"correction": "Hacer visible el tipo y evitar parámetros anulables o vararg.",
+			"message": "[Kore] @KoreScreen requiere un nombre con el formato `<X>Screen`, con una base no vacía",
+			"correction": "Usar, por ejemplo, `NotesScreen` para cualquier tipo de destino.",
 			"group": "Navegación",
 			"severity": "error",
-			"anchor": "kore-cfcfca541d58"
+			"anchor": "kore-64abb1cc12ba"
 		},
 		{
-			"message": "[Kore] El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel",
-			"correction": "Usar el ViewModel concreto y anotarlo con `@KoreModel`.",
+			"message": "[Kore] @KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre",
+			"correction": "Quitar el parámetro y usar `Stateful<XViewModel> { … }`.",
 			"group": "Navegación",
 			"severity": "error",
-			"anchor": "kore-5f14f7863ce0"
+			"anchor": "kore-f7bf057dec92"
+		},
+		{
+			"message": "[Kore] No se encontró `<VM>`. Declara el ViewModel en el mismo paquete que `<pantalla>`",
+			"correction": "Declarar `<X>ViewModel` en el paquete de `<X>Screen`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-e857484405e7"
+		},
+		{
+			"message": "[Kore] El ViewModel `<VM>` debe ser accesible desde el registro generado",
+			"correction": "Usar una clase pública o interna del módulo.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-a80f59a7ec07"
+		},
+		{
+			"message": "[Kore] `<VM>` debe ser una clase concreta sin genéricos que extienda KoreViewModel",
+			"correction": "Declarar una subclase concreta sin parámetros de tipo.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-e9d7fba195b3"
+		},
+		{
+			"message": "[Kore] Falta @KoreModel en `<VM>`",
+			"correction": "Anotar el ViewModel con `@KoreModel`.",
+			"group": "Navegación",
+			"severity": "error",
+			"anchor": "kore-83b02cd4c9a5"
 		},
 		{
 			"message": "[Kore] El parámetro `<P>` de @KoreScreen necesita un valor por defecto",

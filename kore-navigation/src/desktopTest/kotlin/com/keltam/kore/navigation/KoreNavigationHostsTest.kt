@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavBackStackEntry
@@ -32,9 +33,13 @@ import androidx.navigation.toRoute
 import com.keltam.kore.DestinationKind
 import com.keltam.kore.UncaughtIntentErrors
 import com.keltam.kore.compose.OnNavigation
+import com.keltam.kore.compose.Stateful
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.context.loadKoinModules
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +54,32 @@ import kotlin.test.assertTrue
 class KoreNavigationHostsTest {
     @AfterTest
     fun cerrarKoin() = cerrarNavegacion()
+
+    private class PanelViewModel : ViewModel()
+
+    @Test
+    fun givenNestedNavHost_whenRequestingSameAndDifferentTypes_thenUsesItsOwnEntry() = runComposeUiTest {
+        val models = mutableListOf<Modelo>()
+        val registry = registro {
+            // El NavHost recibe el local del padre, pero tiene su propio ViewModelStoreOwner.
+            NavHost(rememberNavController(), Inicio) {
+                composable<Inicio> {
+                    Stateful<Modelo> { BasicText("Modelo anidado") }
+                    Stateful<PanelViewModel> { BasicText("Panel anidado") }
+                }
+            }
+        }
+        iniciarKoin(registry) { models.add(it) }
+        loadKoinModules(module { viewModel { PanelViewModel() } })
+        setContent { KoreNavHost(Ficha(1)) }
+
+        onNodeWithText("Modelo anidado").assertExists()
+        onNodeWithText("Panel anidado").assertExists()
+        runOnIdle {
+            assertEquals(2, models.size)
+            assertNotSame(models[0], models[1])
+        }
+    }
 
     @Test
     fun givenHost_whenOpeningRoutes_thenViewModelReadsArgumentsAndDefaults() = runComposeUiTest {
@@ -701,8 +732,8 @@ class KoreNavigationHostsTest {
 
     private fun registroHosts(onInicio: (Modelo) -> Unit) = KoreDestinationRegistry(
         listOf(
-            destino<Inicio>("inicio") { model -> onInicio(model); BasicText("Inicio") },
-            destino<Ficha>("ficha") { model -> onInicio(model); BasicText("Ficha") },
+            destino<Inicio>("inicio") { onInicio(modeloDeEntrada()); BasicText("Inicio") },
+            destino<Ficha>("ficha") { onInicio(modeloDeEntrada()); BasicText("Ficha") },
             destino<Seccion>("seccion") { BasicText("Sección") },
             destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
             destino<DetallePanel>("detalle-panel", graph = GrafoPanel) { BasicText("Detalle del panel") },

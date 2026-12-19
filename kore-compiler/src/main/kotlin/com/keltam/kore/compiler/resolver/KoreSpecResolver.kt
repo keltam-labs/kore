@@ -36,7 +36,7 @@ internal object KoreSpecResolver {
     ): JsonObject = buildJsonObject {
         put("id", id)
         val descriptions = screens.filter { it.description.isNotEmpty() }.sortedBy { it.route.displayName() }
-            .groupBy { it.viewModel.declaration.expandedDeclaration().displayName() }
+            .groupBy { it.viewModel.displayName() }
         putJsonArray("screens") {
             screens.sortedBy { it.route.displayName() }.forEach { screen ->
                 add(buildJsonObject {
@@ -50,7 +50,7 @@ internal object KoreSpecResolver {
                     screen.transition?.let { put("transition", checkNotNull(it.qualifiedName).asString()) }
                     putJsonArray("guards") { screen.guards.forEach { add(it.displayName()) } }
                     put("description", screen.description)
-                    put("viewModel", screen.viewModel.declaration.expandedDeclaration().displayName())
+                    put("viewModel", screen.viewModel.displayName())
                     put("inputSchema", screen.payload.schema())
                     screen.deepLink?.let { put("deepLink", it) }
                     if (!screen.driver) put("driver", false)

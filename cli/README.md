@@ -28,6 +28,9 @@ kore new test perfil DetalleViewModel --force
 
 `init` usa el nombre del proyecto como directorio. `--dir` permite indicar la ruta exacta de destino.
 `kore init` usa la versión de la CLI como versión de Kore, salvo que indiques `--kore-version`.
+Las plantillas de `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones preliminares de 0.3.0 y las de desarrollo `0.0.0-*`.
+Antes de escribir, `kore new` comprueba que `koreVersion` en `kore.json` coincida con `kore` en la sección
+`[versions]` de `gradle/libs.versions.toml`. Si falta esa entrada, usa solo `kore.json`.
 `--web` agrega JS y Wasm. La app abre Notas con `KoreNavHost`. Por defecto genera los grafos `Public` y
 `Session`, con Notas y `SessionShell` en `Session`. Con `--no-shell`, Notas usa el grafo `com.keltam.kore.navigation.Main`.
 La prueba de escritorio de la app comprueba que se muestra Notas al iniciar y corre con `./gradlew build`.

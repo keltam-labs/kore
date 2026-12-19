@@ -31,7 +31,7 @@ class KoreNavigationResultsTest {
         lateinit var receiver: Modelo
         lateinit var nav: NavHostController
         val registry = KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio") { receiver = it; BasicText("Inicio") },
+            destino<Inicio>("inicio") { receiver = modeloDeEntrada(); BasicText("Inicio") },
             destino<Seccion>("seccion") { BasicText("Sección") },
         ))
         iniciarKoin(registry) { model ->

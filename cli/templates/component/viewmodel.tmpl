@@ -22,24 +22,47 @@ class {{.Name}}ViewModel(
     {{if .Example}}@Action({{.Name}}UiIntent.Load::class)
     fun load() {
         val notes = repository.list()
-        setUiState { copy(notes = notes) }
+        setUiState {
+            copy(
+                notes = notes,
+            )
+        }
     }
 
     @Action({{.Name}}UiIntent.Edit::class)
     fun edit(intent: {{.Name}}UiIntent.Edit) {
-        setUiState { copy(draft = intent.text) }
+        setUiState {
+            copy(
+                draft = intent.text,
+            )
+        }
     }
 
     @Action({{.Name}}UiIntent.Add::class)
     fun add() {
-        val text = addNote(AddNoteUC.Params(uiState.draft)).text ?: return
-        repository.add(text)
+        val text = addNote(
+            params = AddNoteUC.Params(
+                text = uiState.draft,
+            ),
+        ).text ?: return
+        repository.add(
+            text = text,
+        )
         val notes = repository.list()
-        setUiState { copy(notes = notes, draft = "") }
+        setUiState {
+            copy(
+                notes = notes,
+                draft = "",
+            )
+        }
     }
     {{else}}@Action({{.Name}}UiIntent.Increment::class)
     fun increment() {
-        setUiState { copy(count = count + 1) }
+        setUiState {
+            copy(
+                count = count + 1,
+            )
+        }
     }
     {{end}}
 }

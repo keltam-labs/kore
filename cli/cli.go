@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var version = "0.2.0"
+var version = "0.3.0"
 
 const usage = `Uso:
   kore init <nombre> --package <com.ejemplo.app> [--web [--web-base-path <ruta>]] [--no-shell] [--dir <ruta>] [--kore-version <v>] [--maven-local] [--link-scheme <esquema>] [--link-domains <dominio,...>]
@@ -159,7 +159,7 @@ func (c config) validate() error {
 		}
 	}
 	if !versionName.MatchString(c.KoreVersion) {
-		return errors.New("versión inválida, usa --kore-version con el formato 0.1.0")
+		return errors.New("versión inválida, usa --kore-version con el formato 0.3.0")
 	}
 	return nil
 }

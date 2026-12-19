@@ -174,6 +174,62 @@ func TestInitRejectsInvalidKoreVersionBeforeWriting(t *testing.T) {
 	}
 }
 
+func TestInitRejectsOldKoreBeforeWriting(t *testing.T) {
+	for _, v := range []string{"0.2.0", "0.2.99+build", "0.0.0", "0.0.0+build"} {
+		root := tempProject(t)
+		failCommand(t, root, "Esta CLI genera código para Kore 0.3.0 o superior (pediste "+v+").",
+			"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--kore-version", v)
+		if paths := pathsIn(t, root); len(paths) != 0 {
+			t.Fatalf("init escribe archivos con Kore %s: %v", v, paths)
+		}
+	}
+}
+
+func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, catalog, "[versions]\nkore = \"0.2.0\"\n")
+	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.2.0"}`)
+	before := snapshot(t, root, pathsIn(t, root))
+	failCommand(t, root, "El proyecto usa Kore 0.2.0 y esta CLI genera código para Kore 0.3.0 o superior. "+
+		"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.",
+		"new", "screen", "notes", "Detalle", "--force")
+	if snapshot(t, root, pathsIn(t, root)) != before {
+		t.Fatal("new modifica el proyecto con Kore 0.2.0")
+	}
+}
+
+func TestNewRejectsDifferentCatalogVersionBeforeWriting(t *testing.T) {
+	for _, tc := range []struct{ header, key, version string }{
+		{"[versions]", "kore", "0.2.0"},
+		{"[versions]", "kore", "0.4.0"},
+		{"[versions]", `"kore"`, "0.4.0"},
+		{"[versions]", "'kore'", "0.4.0"},
+		{"[ versions ]", "kore", "0.4.0"},
+		{"[ versions ] # versiones", "'kore'", "0.4.0"},
+	} {
+		t.Run(tc.header+tc.key+tc.version, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, "--kore-version", "0.3.0")
+			data := strings.Replace(string(read(t, root, catalog)), "[versions]", tc.header, 1)
+			put(t, root, catalog, strings.Replace(data, `kore = "0.3.0"`, fmt.Sprintf("%s = %q # Kore", tc.key, tc.version), 1))
+			before := snapshot(t, root, pathsIn(t, root))
+			failCommand(t, root, "kore.json dice 0.3.0 y gradle/libs.versions.toml dice "+tc.version,
+				"new", "feature", "notas", "--force")
+			if snapshot(t, root, pathsIn(t, root)) != before {
+				t.Fatal("new modifica el proyecto con versiones distintas de Kore")
+			}
+		})
+	}
+}
+
+func TestNewUsesJSONWithoutCatalogVersion(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root, "--kore-version", "0.3.0")
+	put(t, root, catalog, strings.Replace(string(read(t, root, catalog)), `kore = "0.3.0"`, "", 1))
+	invoke(t, root, "new", "feature", "notas")
+}
+
 func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {
 	for _, marker := range []string{"// kore:ktorfit", "ktorfit()"} {
 		root := tempProject(t)
@@ -260,11 +316,15 @@ func TestInitDeepLinks(t *testing.T) {
 
 func TestDeepLinkGenerationByVersion(t *testing.T) {
 	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
-	for _, version := range []string{"0.1.0+build", "0.1.1-rc1", "0.2.0", "1.0.0", "0.0.0-local"} {
+	for _, version := range []string{"0.3.0", "0.3.0-rc1", "0.3.0+build", "0.3.0-rc1+build", "0.10.0", "1.0.0", "0.0.0-local", "0.0.0-dev+build"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
 			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
+			if !bytes.Contains(initial, []byte("fun NotesScreen() = Stateful<NotesViewModel> {")) ||
+				!bytes.Contains(initial, []byte("            NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
+				t.Fatal("la pantalla y la preview deben compartir NotesScreen()")
+			}
 			if !bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)) {
 				t.Fatal("falta deepLink en NotesScreen")
 			}
@@ -453,7 +513,7 @@ func TestNewGolden(t *testing.T) {
 	})
 }
 
-func TestScreenDefaultDeepLink(t *testing.T) {
+func TestScreenDefaultDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	invoke(t, root, "new", "feature", "mi-perfil")
@@ -464,7 +524,7 @@ func TestScreenDefaultDeepLink(t *testing.T) {
 		"--route-args", "id,note-title,id")
 }
 
-func TestScreenDeepLink(t *testing.T) {
+func TestScreenDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 
@@ -781,7 +841,7 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 }
 
 func TestInitMCPHostVersion(t *testing.T) {
-	for _, version := range []string{"0.0.0-local", "0.1.0", "0.2.0", "1.0.0"} {
+	for _, version := range []string{"0.0.0-local", "0.3.0", "1.0.0"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
@@ -849,13 +909,60 @@ func checkScreenGraph(t *testing.T, root string, result report, graph string) {
 	t.Helper()
 	for _, file := range result.Created {
 		if strings.HasSuffix(file, "Screen.kt") {
-			if !strings.Contains(string(read(t, root, file)), "graph = "+graph+"::class") {
+			body := string(read(t, root, file))
+			if !strings.Contains(body, "import "+graph+"\n") ||
+				!strings.Contains(body, "graph = "+shortName(graph)+"::class,") {
 				t.Fatalf("%s debe usar el grafo %s", file, graph)
 			}
 			return
 		}
 	}
 	t.Fatal("falta la pantalla generada")
+}
+
+func TestScreenImportCollisions(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
+
+object Button : KoreGraph()
+object Grafos {
+    object Cuenta : KoreGraph()
+}
+object Paneles {
+    object Cuenta : KoreShellKey
+}
+`)
+	for _, tc := range []struct {
+		name, graph, shell string
+		expected           []string
+	}{
+		{"Compose", "Button", "", []string{
+			"import androidx.compose.material3.Button\n",
+			"import ejemplo.nav.Button as ButtonGraph\n",
+			"graph = ButtonGraph::class,",
+		}},
+		{"Anidadas", "Grafos.Cuenta", "Paneles.Cuenta", []string{
+			"import ejemplo.nav.Grafos.Cuenta\n",
+			"import ejemplo.nav.Paneles.Cuenta as CuentaShell\n",
+			"graph = Cuenta::class,",
+			"@InShell(\n    key = CuentaShell::class,\n)",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{"new", "screen", "notes", tc.name, "--graph", tc.graph}
+			if tc.shell != "" {
+				args = append(args, "--shell", tc.shell)
+			}
+			result := invoke(t, root, args...)
+			generated := snapshot(t, root, result.Created)
+			for _, want := range tc.expected {
+				if !strings.Contains(generated, want) {
+					t.Errorf("falta %q en la pantalla generada", want)
+				}
+			}
+		})
+	}
 }
 
 func TestNestedNavigationObjects(t *testing.T) {
@@ -876,8 +983,10 @@ object Otro : KoreGraph()
 	result := invoke(t, root, "new", "screen", "notes", "Detalle",
 		"--graph", "Contenedor.Graphs.Cuenta", "--shell", "ejemplo.nav.Contenedor.PanelShell")
 	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
-	if !strings.Contains(snapshot(t, root, result.Created), "@InShell(ejemplo.nav.Contenedor.PanelShell::class)") {
-		t.Fatal("la pantalla debe usar el nombre calificado de la Shell anidada")
+	generated := snapshot(t, root, result.Created)
+	if !strings.Contains(generated, "import ejemplo.nav.Contenedor.PanelShell\n") ||
+		!strings.Contains(generated, "@InShell(\n    key = PanelShell::class,\n)") {
+		t.Fatal("la pantalla debe importar la Shell anidada")
 	}
 	invoke(t, root, "new", "feature", "perfil")
 	put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existente.kt", `package ejemplo

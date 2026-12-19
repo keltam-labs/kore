@@ -16,6 +16,51 @@ func (g *generator) routesPackage() string {
 	return g.cfg.BasePackage + ".navigation.routes"
 }
 
+type navigationImports struct {
+	Fixed   string
+	aliases map[string]string
+	used    map[string]bool
+}
+
+// Reserva los nombres de los imports que realmente emite la plantilla, incluidos los opcionales.
+func (m model) NavigationImports(kind string) (*navigationImports, error) {
+	var fixed strings.Builder
+	if err := templates.ExecuteTemplate(&fixed, kind+"-imports", m); err != nil {
+		return nil, err
+	}
+	imports := &navigationImports{Fixed: fixed.String(), aliases: map[string]string{}, used: map[string]bool{}}
+	for _, match := range kotlinImport.FindAllStringSubmatch(imports.Fixed, -1) {
+		imports.used[shortName(match[1])] = true
+	}
+	if kind == "screen" {
+		for _, suffix := range []string{"Screen", "Preview", "ViewModel", "UiIntent", "UiState"} {
+			imports.used[m.Name+suffix] = true
+		}
+	} else {
+		imports.used[m.Name] = true
+	}
+	return imports, nil
+}
+
+func (i *navigationImports) Add(path, suffix string) string {
+	name := shortName(path)
+	if !i.used[name] {
+		i.used[name] = true
+		return "import " + path
+	}
+	alias := name + suffix
+	for n := 2; i.used[alias]; n++ {
+		alias = fmt.Sprintf("%s%s%d", name, suffix, n)
+	}
+	i.used[alias] = true
+	i.aliases[path] = alias
+	return "import " + path + " as " + alias
+}
+
+func (i *navigationImports) Alias(path string) string {
+	return i.aliases[path]
+}
+
 func (g *generator) graph(name, shell, host string) {
 	m := g.model("", "", name)
 	m.Package, m.Shell, m.Host = g.routesPackage(), shell, host
@@ -253,7 +298,7 @@ func screenGraphRef(objects []routeObject, body, name string) (string, error) {
 	for _, imp := range imports {
 		imported := imp[2]
 		if imported == "" {
-			imported = imp[1][strings.LastIndex(imp[1], ".")+1:]
+			imported = shortName(imp[1])
 		}
 		if imported == head {
 			return resolveNavigationRef(objects, imp[1]+name[len(head):], "KoreGraph")

@@ -19,6 +19,8 @@ class {{.Name}}Test {
         {{else}}// Prepara el componente con las dependencias que necesita.
         // Ejecuta la operación que quieres probar.
         // Comprueba el resultado o el estado.
-        {{end}}fail("Completa la prueba de {{.Name}} y quita @Ignore")
+        {{end}}fail(
+            message = "Completa la prueba de {{.Name}} y quita @Ignore",
+        )
     }
 }

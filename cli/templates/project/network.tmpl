@@ -11,6 +11,12 @@ private const val ApiBaseUrl = "https://api.example.com/"
 @HttpClientInstance
 fun apiClient(): HttpClient = HttpClient {
     expectSuccess = true
-    defaultRequest { url(ApiBaseUrl) }
-    install(ContentNegotiation) { json() }
+    defaultRequest {
+        url(
+            urlString = ApiBaseUrl,
+        )
+    }
+    install(
+        plugin = ContentNegotiation,
+    ) { json() }
 }

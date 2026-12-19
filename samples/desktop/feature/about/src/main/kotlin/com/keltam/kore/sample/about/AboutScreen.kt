@@ -27,7 +27,7 @@ import com.keltam.kore.sample.notes.ServerInfoRoute
 
 @KoreScreen(route = AboutRoute::class, deepLink = "notes/about", graph = NotesGraph::class)
 @Composable
-fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
+fun AboutScreen() = Stateful<AboutViewModel> {
     val state by uiState()
     OnInit { execUiIntent(AboutUiIntent.Initialization) }
 
@@ -56,11 +56,11 @@ fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewMod
 @Guarded(ServerAvailable::class)
 @KoreScreen(route = ServerInfoRoute::class, deepLink = "notes/server", graph = NotesGraph::class)
 @Composable
-internal fun ServerInfoScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
+internal fun ServerInfoScreen() = Stateful<ServerInfoViewModel> {
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Servidor del ejemplo", style = MaterialTheme.typography.headlineSmall)
         Text("El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
-        Button(onClick = { execUiIntent(AboutUiIntent.ConfirmServerInfo) }) { Text("Marcar como leído") }
-        TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) { Text("← Volver") }
+        Button(onClick = { execUiIntent(ServerInfoUiIntent.ConfirmServerInfo) }) { Text("Marcar como leído") }
+        TextButton(onClick = { execUiIntent(ServerInfoUiIntent.Back) }) { Text("← Volver") }
     }
 }

@@ -3,8 +3,8 @@ Modificados: 3
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImpl.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.repository
 
-import com.keltam.kore.Repository
 import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
+import com.keltam.kore.Repository
 
 // kore:test repository
 @Repository
@@ -29,9 +29,14 @@ class PerfilRepositoryImplTest {
         val repository = PerfilRepositoryImpl()
         val text = "Comprar pan"
 
-        repository.add(text)
+        repository.add(
+            text = text,
+        )
 
-        assertEquals(listOf(text), repository.list())
+        assertEquals(
+            expected = listOf(text),
+            actual = repository.list(),
+        )
     }
 }
 === features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/repository/PerfilRepository.kt ===

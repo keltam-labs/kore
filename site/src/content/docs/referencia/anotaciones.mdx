@@ -32,7 +32,7 @@ esta tabla se importan desde `com.keltam.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`) y `kind` (`Screen`, `Dialog` o `BottomSheet`). Describe la pantalla con `@Description` en la clase de la ruta. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. La función no admite parámetros de contexto. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`) y `kind` (`Screen`, `Dialog` o `BottomSheet`). Describe la pantalla con `@Description` en la clase de la ruta. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Para los tres tipos, `<X>Screen` usa `Stateful<XViewModel>` sin recibir el ViewModel. KSP busca `<X>ViewModel` con `@KoreModel` en el mismo paquete. Todo parámetro requiere un valor por defecto. La función no admite parámetros de contexto. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |
