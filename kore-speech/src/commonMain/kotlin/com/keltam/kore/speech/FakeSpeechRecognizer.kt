@@ -29,7 +29,10 @@ public class FakeSpeechRecognizer(
 
     override fun listen(languageTag: String): Flow<SpeechEvent> = listen(languageTag) { true }
 
-    internal fun listen(languageTag: String, accepts: (SpeechEvent) -> Boolean): Flow<SpeechEvent> = flow {
+    internal fun listen(
+        languageTag: String,
+        accepts: (SpeechEvent) -> Boolean,
+    ): Flow<SpeechEvent> = flow {
         requireLanguageTag(languageTag)
         events?.let {
             it.trySend(SpeechEvent.Failure(SpeechError.Replaced))
@@ -40,18 +43,26 @@ public class FakeSpeechRecognizer(
         languages += languageTag
         try {
             for (event in channel) {
-                if (!accepts(event)) continue
+                if (!accepts(event)) {
+                    continue
+                }
                 emit(event)
-                if (event is SpeechEvent.Final || event is SpeechEvent.Failure) break
+                if (event is SpeechEvent.Final || event is SpeechEvent.Failure) {
+                    break
+                }
             }
         } finally {
             channel.cancel()
-            if (events === channel) events = null
+            if (events === channel) {
+                events = null
+            }
         }
     }
 
     override fun stop() {
-        if (events != null) stopCount++
+        if (events != null) {
+            stopCount++
+        }
     }
 
     /** Encola un evento, con su audio si lo incluye, si hay una sesión activa. */

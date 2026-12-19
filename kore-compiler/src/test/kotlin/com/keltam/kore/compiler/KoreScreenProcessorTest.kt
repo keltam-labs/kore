@@ -31,13 +31,20 @@ import kotlin.test.assertFalse
 class KoreScreenProcessorTest {
     @Test
     fun givenContextComposables_whenResolvingNavigation_thenRejectsScreenAndShell() {
-        val result = module("pantallas", source("demo", """
+        val result =
+            module(
+                "pantallas",
+                source(
+                    "demo",
+                    """
             object Marco : KoreShellKey
             context(label: String)
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             context(label: String)
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "[Kore] @KoreScreen no admite parámetros de contexto")
         assertContains(result.messages, "[Kore] @KoreShell no admite parámetros de contexto")
@@ -45,7 +52,10 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenScreens_whenCompiledWithDriver_thenRegistersDriverAndEncoderAndKeepsExclusions() {
-        val fixture = source("demo", """
+        val fixture =
+            source(
+                "demo",
+                """
             @Serializable data class EstadoVisible(val count: Int = 0) : UiState
             @Serializable sealed interface IntentVisible : UiIntent {
                 @Serializable data object Privado : IntentVisible
@@ -65,9 +75,12 @@ class KoreScreenProcessorTest {
             @Composable fun PrivadaScreen() {}
             @KoreModel class PrivadaViewModel(handle: SavedStateHandle) :
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        """)
+        """,
+            )
+
         fun compileFixture(classpath: List<File> = emptyList()) = compile(
-            fixture, classpath = classpath,
+            fixture,
+            classpath = classpath,
             options = mapOf("kore.moduleId" to "driverfixture", "kore.app" to "true", "kore.package" to "demo"),
         ) { compilerPluginRegistrars = listOf(SerializationComponentRegistrar(), ComposePluginRegistrar()) }
 
@@ -85,8 +98,14 @@ class KoreScreenProcessorTest {
         assertFalse("KoreNavigation" in baseline.getValue(module))
         assertContains(changed.getValue(module), "single { KoreNavigation() }")
         assertFalse(baseline.values.any { "KoreDriver" in it || "bindDriverState" in it })
-        assertContains(changed.getValue(module), "val stateJson = Json { encodeDefaults = true }; it.bindDriverState { state -> stateJson.encodeToString(state) }")
-        assertContains(changed.getValue(module), "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }")
+        assertContains(
+            changed.getValue(module),
+            "val stateJson = Json { encodeDefaults = true }; it.bindDriverState { state -> stateJson.encodeToString(state) }",
+        )
+        assertContains(
+            changed.getValue(module),
+            "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }",
+        )
         assertContains(changed.getValue("KoreModules.kt"), "KoreModule_driverfixture.module")
         val spec = with.generatedFilesByName().getValue("KoreSpec_driverfixture.kt")
         assertEquals(2, Regex("""driver[^a-zA-Z]+false""").findAll(spec).count())
@@ -94,19 +113,34 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenExternalViewModelWithoutDriver_whenCompilingScreen_thenWarnsAboutStatePublishing() {
-        val models = module("models", source("models", """
+        val models =
+            module(
+                "models",
+                source(
+                    "models",
+                    """
             @Serializable data class EstadoExterno(val count: Int = 0) : UiState
             sealed interface IntentExterno : UiIntent
             @KoreModel class ExternoViewModel(handle: SavedStateHandle) :
                 KoreViewModel<EstadoExterno, IntentExterno, UiEffect>(handle, { EstadoExterno() })
-        """))
-        val screens = module("screens", SourceFile.kotlin("Externo.kt", """
+        """,
+                ),
+            )
+        val screens =
+            module(
+                "screens",
+                SourceFile.kotlin(
+                    "Externo.kt",
+                    """
             package models
             import androidx.compose.runtime.Composable
             import com.keltam.kore.KoreScreen
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun ExternoScreen() {}
-        """), classpath = listOf(models.outputDirectory, File(System.getProperty("kore.driver.fixture"))))
+        """,
+                ),
+                classpath = listOf(models.outputDirectory, File(System.getProperty("kore.driver.fixture"))),
+            )
 
         assertEquals(ExitCode.OK, screens.exitCode, screens.messages)
         assertContains(screens.messages, "Ese módulo necesita kore-driver para publicar el estado.")
@@ -114,18 +148,31 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenRemovedModelDescription_whenCompiled_thenKotlinRejectsTheArgument() {
-        val result = module("pantallas", source("demo", """
+        val result =
+            module(
+                "pantallas",
+                source(
+                    "demo",
+                    """
             @KoreModel(description = "Anterior")
             class ModeloAntiguo(handle: SavedStateHandle) :
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "'description'")
     }
 
     @Test
     fun givenDefaultAndExplicitGraphs_whenGeneratingSpec_thenUsesRouteDescription() {
-        val result = module("pantallas", source("demo", routeDescription = "Descripción de la pantalla", extra = """
+        val result =
+            module(
+                "pantallas",
+                source(
+                    "demo",
+                    routeDescription = "Descripción de la pantalla",
+                    extra = """
             @KoreScreen(route = Ruta::class, deepLink = "demo/ruta/{id}")
             @Composable fun InicioScreen(title: String = "") {}
             @KoreScreen(ZOtra::class, Secundario::class, kind = DestinationKind.Dialog)
@@ -193,10 +240,17 @@ class KoreScreenProcessorTest {
                     return com.keltam.kore.generated.KoreSpec_pantallas.json
                 }
             }
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val spec = Json.parseToJsonElement(result.run("demo.Consulta")).jsonObject
-            .getValue("modules").jsonArray.single().jsonObject
+        val spec = Json
+            .parseToJsonElement(result.run("demo.Consulta"))
+            .jsonObject
+            .getValue("modules")
+            .jsonArray
+            .single()
+            .jsonObject
         val screens = spec.getValue("screens").jsonArray.map { it.jsonObject }
         val dialog = screens.single { it.getValue("kind").jsonPrimitive.content == "Dialog" }
         val sheet = screens.single { it.getValue("kind").jsonPrimitive.content == "BottomSheet" }
@@ -209,13 +263,26 @@ class KoreScreenProcessorTest {
         assertEquals("demo.HojaViewModel", sheet.string("viewModel"))
         assertEquals("", dialog.string("description"))
         assertEquals("demo.Secundario", dialog.getValue("graph").jsonPrimitive.content)
-        assertEquals("otra", dialog.getValue("route").jsonObject.getValue("type").jsonPrimitive.content)
+        assertEquals(
+            "otra",
+            dialog
+                .getValue("route")
+                .jsonObject
+                .getValue("type")
+                .jsonPrimitive.content,
+        )
         assertEquals("com.keltam.kore.navigation.Main", normal.getValue("graph").jsonPrimitive.content)
-        val models = spec.getValue("viewModels").jsonArray.map { it.jsonObject }
+        val models = spec
+            .getValue("viewModels")
+            .jsonArray
+            .map { it.jsonObject }
             .associate { it.getValue("name").jsonPrimitive.content to it.getValue("description").jsonPrimitive.content }
         assertEquals("Descripción de la pantalla", models["demo.InicioViewModel"])
         assertEquals("", models["demo.RespaldoViewModel"])
-        val graphs = spec.getValue("graphs").jsonArray.map { it.jsonObject }
+        val graphs = spec
+            .getValue("graphs")
+            .jsonArray
+            .map { it.jsonObject }
             .associateBy { it.getValue("name").jsonPrimitive.content }
         val graph = graphs.getValue("demo.Secundario")
         assertEquals("demo.Marco", graph.getValue("shell").jsonPrimitive.content)
@@ -226,16 +293,31 @@ class KoreScreenProcessorTest {
         assertFalse("deepLink" in dialog)
         assertFalse("shell" in dialog)
         assertFalse("transition" in dialog)
-        val redundant = screens.single { it.getValue("route").jsonObject.getValue("name").jsonPrimitive.content == "demo.Redundante" }
+        val redundant = screens.single {
+            it
+                .getValue("route")
+                .jsonObject
+                .getValue("name")
+                .jsonPrimitive.content ==
+                "demo.Redundante"
+        }
         assertFalse("deepLink" in redundant)
         assertFalse("shell" in redundant)
         assertFalse("transition" in redundant)
         val noShell = screens.single { it.getValue("graph").jsonPrimitive.content == "demo.Tercero" }
         assertEquals(JsonNull, noShell["shell"])
         assertEquals("demo.Giro", noShell.getValue("transition").jsonPrimitive.content)
-        assertEquals(listOf("demo.Sesion", "demo.Otro.Sesion"),
-            graph.getValue("guards").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals("demo.Otro.Marco", graphs.getValue("demo.Tercero").getValue("shell").jsonPrimitive.content)
+        assertEquals(
+            listOf("demo.Sesion", "demo.Otro.Sesion"),
+            graph.getValue("guards").jsonArray.map { it.jsonPrimitive.content },
+        )
+        assertEquals(
+            "demo.Otro.Marco",
+            graphs
+                .getValue("demo.Tercero")
+                .getValue("shell")
+                .jsonPrimitive.content,
+        )
         val shells = spec.getValue("shells").jsonArray.map { it.jsonObject }.associate {
             it.getValue("key").jsonPrimitive.content to it.getValue("function").jsonPrimitive.content
         }
@@ -248,7 +330,9 @@ class KoreScreenProcessorTest {
     @Test
     fun givenMissingNavigation_whenCompiling_thenPublishesSpecAndWarns() {
         val result = compile(
-            SourceFile.kotlin("Pantalla.kt", """
+            SourceFile.kotlin(
+                "Pantalla.kt",
+                """
                 package simple
                 import androidx.compose.runtime.Composable
                 import androidx.lifecycle.SavedStateHandle
@@ -261,12 +345,25 @@ class KoreScreenProcessorTest {
                 @KoreModel
                 class InicioViewModel(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
                 @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             classpath = listOf(
-                KoreModuleHint::class.java, Module::class.java, KoreViewModel::class.java,
-                SavedStateHandle::class.java, ViewModel::class.java, Composable::class.java, Serializable::class.java,
-                KoinViewModelFactory::class.java, Json::class.java, kotlinx.coroutines.flow.Flow::class.java,
-            ).map { File(it.protectionDomain.codeSource.location.toURI()) }.distinct(),
+                KoreModuleHint::class.java,
+                Module::class.java,
+                KoreViewModel::class.java,
+                SavedStateHandle::class.java,
+                ViewModel::class.java,
+                Composable::class.java,
+                Serializable::class.java,
+                KoinViewModelFactory::class.java,
+                Json::class.java,
+                kotlinx.coroutines.flow.Flow::class.java,
+            ).map {
+                File(
+                    it.protectionDomain.codeSource.location
+                        .toURI(),
+                )
+            }.distinct(),
             inheritClassPath = false,
             options = mapOf("kore.moduleId" to "simple"),
         ) {
@@ -279,94 +376,128 @@ class KoreScreenProcessorTest {
     }
 
     @Test
-    fun givenOverloadedScreen_whenResolvingScreen_thenRejectsAmbiguousCall() =
-        errorEnPantalla("[Kore] @KoreScreen tiene sobrecargas", """
+    fun givenOverloadedScreen_whenResolvingScreen_thenRejectsAmbiguousCall() = errorEnPantalla(
+        "[Kore] @KoreScreen tiene sobrecargas",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen(title: String = "") {}
             @Composable fun InicioScreen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenMissingSuffix_whenResolvingScreen_thenRequiresScreenName() =
-        errorEnPantalla("[Kore] @KoreScreen requiere un nombre con el formato <X>Screen", """
+    fun givenMissingSuffix_whenResolvingScreen_thenRequiresScreenName() = errorEnPantalla(
+        "[Kore] @KoreScreen requiere un nombre con el formato <X>Screen",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun Inicio() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenEmptyBase_whenResolvingScreen_thenRequiresNonEmptyBase() =
-        errorEnPantalla("con una base no vacía", """
+    fun givenEmptyBase_whenResolvingScreen_thenRequiresNonEmptyBase() = errorEnPantalla(
+        "con una base no vacía",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun Screen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenMissingModel_whenResolvingScreen_thenNamesExpectedClass() =
-        errorEnPantalla("[Kore] No se encontró demo.AusenteViewModel", """
+    fun givenMissingModel_whenResolvingScreen_thenNamesExpectedClass() = errorEnPantalla(
+        "[Kore] No se encontró demo.AusenteViewModel",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun AusenteScreen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenModelParameter_whenResolvingScreen_thenExplainsNameLookup() =
-        errorEnPantalla("[Kore] @KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre", """
+    fun givenModelParameter_whenResolvingScreen_thenExplainsNameLookup() = errorEnPantalla(
+        "[Kore] @KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen(model: InicioViewModel) {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenTwoModelParameters_whenResolvingScreen_thenRejectsBoth() =
-        errorEnPantalla("[Kore] @KoreScreen no admite parámetros KoreViewModel", """
+    fun givenTwoModelParameters_whenResolvingScreen_thenRejectsBoth() = errorEnPantalla(
+        "[Kore] @KoreScreen no admite parámetros KoreViewModel",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen(a: InicioViewModel, b: InicioViewModel) {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenOptionalNullableModel_whenResolvingScreen_thenRejectsParameter() =
-        errorEnPantalla("El ViewModel se resuelve por nombre", """
+    fun givenOptionalNullableModel_whenResolvingScreen_thenRejectsParameter() = errorEnPantalla(
+        "El ViewModel se resuelve por nombre",
+        """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen(model: InicioViewModel? = null) {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenUnannotatedModel_whenResolvingScreen_thenRequiresKoreModel() =
-        errorEnPantalla("[Kore] Falta @KoreModel en demo.SinRegistroViewModel", """
+    fun givenUnannotatedModel_whenResolvingScreen_thenRequiresKoreModel() = errorEnPantalla(
+        "[Kore] Falta @KoreModel en demo.SinRegistroViewModel",
+        """
             class SinRegistroViewModel(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun SinRegistroScreen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenAbstractModel_whenResolvingScreen_thenRequiresConcreteClass() =
-        errorEnPantalla("[Kore] demo.AbstractoViewModel debe ser una clase concreta", """
+    fun givenAbstractModel_whenResolvingScreen_thenRequiresConcreteClass() = errorEnPantalla(
+        "[Kore] demo.AbstractoViewModel debe ser una clase concreta",
+        """
             abstract class AbstractoViewModel(handle: SavedStateHandle) :
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun AbstractoScreen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenPrivateModel_whenResolvingScreen_thenRequiresAccessibleClass() =
-        errorEnPantalla("[Kore] El ViewModel demo.OcultoViewModel debe ser accesible", """
+    fun givenPrivateModel_whenResolvingScreen_thenRequiresAccessibleClass() = errorEnPantalla(
+        "[Kore] El ViewModel demo.OcultoViewModel debe ser accesible",
+        """
             private class OcultoViewModel(handle: SavedStateHandle) :
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun OcultoScreen() {}
-        """)
+        """,
+    )
 
     @Test
-    fun givenRequiredParameter_whenResolvingScreen_thenRequiresDefault() =
-        errorEnPantalla("necesita un valor por defecto", "@KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen(b: String) {}")
+    fun givenRequiredParameter_whenResolvingScreen_thenRequiresDefault() = errorEnPantalla(
+        "necesita un valor por defecto",
+        "@KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen(b: String) {}",
+    )
 
     @Test
-    fun givenNonSerializableRoute_whenResolvingScreen_thenRequiresSerialization() = errorEnPantalla("debe ser @Serializable", """
+    fun givenNonSerializableRoute_whenResolvingScreen_thenRequiresSerialization() = errorEnPantalla(
+        "debe ser @Serializable",
+        """
         class SinSerializar
         @KoreScreen(SinSerializar::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-    """)
+    """,
+    )
 
     @Test
-    fun givenPrivateRoute_whenResolvingScreen_thenRequiresAccessibleRoute() = errorEnPantalla("debe ser accesible", """
+    fun givenPrivateRoute_whenResolvingScreen_thenRequiresAccessibleRoute() = errorEnPantalla(
+        "debe ser accesible",
+        """
         @Serializable private object Oculta
         @KoreScreen(Oculta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-    """)
+    """,
+    )
 
     @Test
     fun givenDirectAndIndirectDestinations_whenGeneratingSpec_thenPreservesScreenDescription() {
-        val base = module("base", source("base", routeDescription = "Pantalla de base", extra = """
+        val base =
+            module(
+                "base",
+                source(
+                    "base",
+                    routeDescription = "Pantalla de base",
+                    extra = """
             object Sesion : KoreGuardKey
             @KoreGuard(Sesion::class)
             class SesionGuard : Guard {
@@ -376,7 +507,11 @@ class KoreScreenProcessorTest {
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen() {}
-        """), extraSource = SourceFile.kotlin("Modelos.kt", """
+        """,
+                ),
+                extraSource = SourceFile.kotlin(
+                    "Modelos.kt",
+                    """
             package puente
             import androidx.lifecycle.SavedStateHandle
             import base.Estado
@@ -387,8 +522,16 @@ class KoreScreenProcessorTest {
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
             @KoreModel class VaciaViewModel(handle: SavedStateHandle) :
                 KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
-        """))
-        val bridge = module("puente", source("puente", routeDescription = "Pantalla indirecta", extra = """
+        """,
+                ),
+            )
+        val bridge =
+            module(
+                "puente",
+                source(
+                    "puente",
+                    routeDescription = "Pantalla indirecta",
+                    extra = """
             object Secundario : KoreGraph(listOf(base.Sesion), base.Marco)
             @InShell(base.Marco::class)
             @KoreScreen(Ruta::class, Secundario::class, deepLink = KoreScreen.NO_LINK)
@@ -396,16 +539,30 @@ class KoreScreenProcessorTest {
             @Serializable object Vacia
             @KoreScreen(Vacia::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun VaciaScreen() {}
-        """), classpath = listOf(base.outputDirectory))
+        """,
+                ),
+                classpath = listOf(base.outputDirectory),
+            )
         val intermediary = compile(
             SourceFile.kotlin("Intermedio.kt", "package intermedio"),
             classpath = listOf(bridge.outputDirectory) + listOf(KoreModuleHint::class.java, Module::class.java)
-                .map { File(it.protectionDomain.codeSource.location.toURI()) },
+                .map {
+                    File(
+                        it.protectionDomain.codeSource.location
+                            .toURI(),
+                    )
+                },
             inheritClassPath = false,
             options = mapOf("kore.moduleId" to "intermedio"),
         )
         assertEquals(ExitCode.OK, intermediary.exitCode, intermediary.messages)
-        val app = module("app", source("app", routeDescription = "Pantalla directa", extra = """
+        val app =
+            module(
+                "app",
+                source(
+                    "app",
+                    routeDescription = "Pantalla directa",
+                    extra = """
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen() {}
 
@@ -415,89 +572,160 @@ class KoreScreenProcessorTest {
                     return kotlinx.serialization.json.Json.encodeToString(names) + "\n" + koreSpec
                 }
             }
-        """), listOf(intermediary.outputDirectory), app = true)
+        """,
+                ),
+                listOf(intermediary.outputDirectory),
+                app = true,
+            )
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
         val urls = listOf(app, intermediary, bridge, base).map { it.outputDirectory.toURI().toURL() }
         val (names, spec) = URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
             val query = loader.loadClass("app.Consulta")
-            (query.getMethod("run").invoke(query.getField("INSTANCE").get(null)) as String).split('\n', limit = 2)
+            (query.getMethod("run").invoke(query.getField("INSTANCE").get(null)) as String).split(
+                '\n',
+                limit = 2,
+            )
         }
         val modules = modules(spec)
         val screens = modules.flatMap { it.objects("screens") }
-        assertEquals(listOf("app.Ruta", "base.Ruta", "puente.Ruta", "puente.Vacia"),
-            Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
-            screens.map { it.getValue("route").jsonObject.string("name") })
-        val models = modules.flatMap { it.objects("viewModels") }
+        assertEquals(
+            listOf("app.Ruta", "base.Ruta", "puente.Ruta", "puente.Vacia"),
+            Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
+        )
+        assertEquals(
+            Json.parseToJsonElement(names).jsonArray.map { it.jsonPrimitive.content },
+            screens.map { it.getValue("route").jsonObject.string("name") },
+        )
+        val models = modules
+            .flatMap { it.objects("viewModels") }
             .associate { it.string("name") to it.string("description") }
         assertEquals("Pantalla indirecta", models["puente.IndirectaViewModel"])
         assertEquals("", models["puente.VaciaViewModel"])
         assertEquals("Pantalla directa", models["app.InicioViewModel"])
-        val graph = modules.flatMap { it.objects("graphs") }
+        val graph = modules
+            .flatMap { it.objects("graphs") }
             .single { it.string("name") == "puente.Secundario" }
         assertEquals("base.Marco", graph.string("shell"))
-        assertEquals("base.Sesion", graph.getValue("guards").jsonArray.single().jsonPrimitive.content)
+        assertEquals(
+            "base.Sesion",
+            graph
+                .getValue("guards")
+                .jsonArray
+                .single()
+                .jsonPrimitive.content,
+        )
     }
 
     @Test
     fun givenDuplicateRoutes_whenAggregating_thenRejectsRegistration() {
         val base = module("base", source("base", ""))
-        val first = module("primero", source("primero", """
+        val first =
+            module(
+                "primero",
+                source(
+                    "primero",
+                    """
             @KoreScreen(base.Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-        """), classpath = listOf(base.outputDirectory))
-        val second = module("segundo", source("segundo", """
+        """,
+                ),
+                classpath = listOf(base.outputDirectory),
+            )
+        val second =
+            module(
+                "segundo",
+                source(
+                    "segundo",
+                    """
             @KoreScreen(base.Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-        """), classpath = listOf(base.outputDirectory))
-        val app = module("app", source("app", ""),
-            listOf(first.outputDirectory, second.outputDirectory, base.outputDirectory), app = true)
+        """,
+                ),
+                classpath = listOf(base.outputDirectory),
+            )
+        val app = module(
+            "app",
+            source("app", ""),
+            listOf(first.outputDirectory, second.outputDirectory, base.outputDirectory),
+            app = true,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "La ruta base.Ruta se registra más de una vez: primero, segundo")
     }
 
     @Test
     fun givenInvalidShellParameters_whenResolving_thenRejectsSignature() {
-        errorEnPantalla("@KoreShell requiere", """
+        errorEnPantalla(
+            "@KoreShell requiere",
+            """
             object Marco : KoreShellKey
             @KoreShell(Marco::class) @Composable fun marco(content: () -> Unit) {}
-        """)
-        errorEnPantalla("@KoreShell requiere", """
+        """,
+        )
+        errorEnPantalla(
+            "@KoreShell requiere",
+            """
             object Marco : KoreShellKey
             @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit, title: String) {}
-        """)
+        """,
+        )
     }
 
     @Test
     fun givenFloatingDestination_whenUsingTransition_thenRejectsTransition() {
         listOf("Dialog", "BottomSheet").forEach { kind ->
-            errorEnPantalla("@WithTransition solo se admite en destinos de tipo Screen", """
+            errorEnPantalla(
+                "@WithTransition solo se admite en destinos de tipo Screen",
+                """
                 @WithTransition(Fade::class)
                 @KoreScreen(Ruta::class, kind = DestinationKind.$kind)
                 @Composable fun InicioScreen() {}
-            """)
+            """,
+            )
         }
     }
 
     @Test
-    fun givenConflictingShellAnnotations_whenResolving_thenRejectsScreen() = errorEnPantalla("@InShell y @NoShell", """
+    fun givenConflictingShellAnnotations_whenResolving_thenRejectsScreen() = errorEnPantalla(
+        "@InShell y @NoShell",
+        """
         object Marco : KoreShellKey
         @InShell(Marco::class) @NoShell
         @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-    """)
+    """,
+    )
 
     @Test
     fun givenRoutesModuleWithoutHint_whenGeneratingSpec_thenQualifiesGraphShell() {
-        val routes = compile(SourceFile.kotlin("Rutas.kt", """
+        val routes =
+            compile(
+                SourceFile.kotlin(
+                    "Rutas.kt",
+                    """
             package rutas
             import com.keltam.kore.navigation.*
             object Marco : KoreShellKey
             object Grafo : KoreGraph(shell = Marco)
-        """.trimIndent()))
+                    """.trimIndent(),
+                ),
+            )
         assertEquals(ExitCode.OK, routes.exitCode, routes.messages)
-        val feature = module("feature", source("feature", """
+        val feature =
+            module(
+                "feature",
+                source(
+                    "feature",
+                    """
             @KoreScreen(Ruta::class, rutas.Grafo::class, deepLink = KoreScreen.NO_LINK)
             @Composable fun InicioScreen() {}
-        """), listOf(routes.outputDirectory))
-        val app = module("app", source("app", """
+        """,
+                ),
+                listOf(routes.outputDirectory),
+            )
+        val app =
+            module(
+                "app",
+                source(
+                    "app",
+                    """
             @KoreShell(rutas.Marco::class)
             @Composable fun marco(content: @Composable () -> Unit) { content() }
 
@@ -507,12 +735,18 @@ class KoreScreenProcessorTest {
                     return koreSpec
                 }
             }
-        """), listOf(feature.outputDirectory, routes.outputDirectory), app = true)
+        """,
+                ),
+                listOf(feature.outputDirectory, routes.outputDirectory),
+                app = true,
+            )
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
         val modules = modules(app.run("app.Consulta"))
         val fragment = modules.single { it.string("id") == "feature" }
-        val shell = modules.single { it.string("id") == "app" }
-            .objects("shells").single()
+        val shell = modules
+            .single { it.string("id") == "app" }
+            .objects("shells")
+            .single()
         assertEquals("rutas.Marco", shell.string("key"))
         assertEquals("app.marco", shell.string("function"))
         val graph = fragment.objects("graphs").single()
@@ -523,12 +757,24 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenMissingShell_whenAggregating_thenRejectsKey() {
-        val feature = module("feature", source("feature", """
+        val feature =
+            module(
+                "feature",
+                source(
+                    "feature",
+                    """
             object Marco : KoreShellKey
             @InShell(Marco::class)
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-        """))
-        val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
+        """,
+                ),
+            )
+        val app = module(
+            "app",
+            source("app", ""),
+            listOf(feature.outputDirectory),
+            app = true,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "Falta la implementación de la clave de navegación feature.Marco")
     }
@@ -537,66 +783,124 @@ class KoreScreenProcessorTest {
     fun givenDuplicateShells_whenAggregating_thenRejectsBindings() {
         val routes = module("rutas", source("rutas", "object Marco : KoreShellKey"))
         val classpath = listOf(routes.outputDirectory)
-        val first = module("primero", source("primero", """
+        val first =
+            module(
+                "primero",
+                source(
+                    "primero",
+                    """
             @KoreShell(rutas.Marco::class)
             @Composable fun marco(content: @Composable () -> Unit) { content() }
-        """), classpath)
-        val second = module("segundo", source("segundo", """
+        """,
+                ),
+                classpath,
+            )
+        val second =
+            module(
+                "segundo",
+                source(
+                    "segundo",
+                    """
             @KoreShell(rutas.Marco::class)
             @Composable fun otro(content: @Composable () -> Unit) { content() }
-        """), classpath)
-        val app = module("app", source("app", ""), listOf(first.outputDirectory, second.outputDirectory) + classpath, app = true)
+        """,
+                ),
+                classpath,
+            )
+        val app =
+            module(
+                "app",
+                source("app", ""),
+                listOf(first.outputDirectory, second.outputDirectory) + classpath,
+                app = true,
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "rutas.Marco tiene más de una implementación")
     }
 
     @Test
     fun givenMissingGuard_whenAggregating_thenRejectsKey() {
-        val feature = module("feature", source("feature", """
+        val feature =
+            module(
+                "feature",
+                source(
+                    "feature",
+                    """
             object Sesion : KoreGuardKey
             @Guarded(Sesion::class)
             @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-        """))
-        val app = module("app", source("app", ""), listOf(feature.outputDirectory), app = true)
+        """,
+                ),
+            )
+        val app = module(
+            "app",
+            source("app", ""),
+            listOf(feature.outputDirectory),
+            app = true,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "Falta la implementación de la clave de navegación feature.Sesion")
     }
 
     @Test
     fun givenRepeatedGuard_whenResolving_thenRejectsDuplicate() = errorEnPantalla(
-        "@Guarded repite la clave demo.Sesion", """
+        "@Guarded repite la clave demo.Sesion",
+        """
         object Sesion : KoreGuardKey
         @Guarded(Sesion::class)
         @Guarded(Sesion::class)
         @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun InicioScreen() {}
-    """)
+    """,
+    )
 
     @Test
     fun givenDuplicateGuards_whenAggregating_thenRejectsBindings() {
         val routes = module("rutas", source("rutas", "object Sesion : KoreGuardKey"))
         val classpath = listOf(routes.outputDirectory)
-        fun guard(id: String) = module(id, source(id, """
+
+        fun guard(id: String) = module(
+            id,
+            source(
+                id,
+                """
             @KoreGuard(rutas.Sesion::class)
             class SesionGuard : Guard {
                 override suspend fun check(route: Any): GuardResult = GuardResult.Allow
             }
-        """), classpath)
-        val app = module("app", source("app", ""), classpath + listOf(
-            guard("primero").outputDirectory, guard("segundo").outputDirectory,
-        ), app = true)
+        """,
+            ),
+            classpath,
+        )
+        val app = module(
+            "app",
+            source("app", ""),
+            classpath + listOf(
+                guard("primero").outputDirectory,
+                guard("segundo").outputDirectory,
+            ),
+            app = true,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, app.exitCode, app.messages)
         assertContains(app.messages, "rutas.Sesion tiene más de una implementación")
     }
 
     @Test
-    fun givenInvalidGuard_whenResolving_thenRequiresGuardInterface() = errorEnPantalla("@KoreGuard requiere una clase que implemente Guard", """
+    fun givenInvalidGuard_whenResolving_thenRequiresGuardInterface() = errorEnPantalla(
+        "@KoreGuard requiere una clase que implemente Guard",
+        """
         object Sesion : KoreGuardKey
         @KoreGuard(Sesion::class) class Invalido
-    """)
+    """,
+    )
 
     @Test
     fun givenRepeatedGuards_whenGeneratingSpec_thenPreservesOrder() {
-        val result = module("pantallas", source("demo", """
+        val result =
+            module(
+                "pantallas",
+                source(
+                    "demo",
+                    """
             object Primero : KoreGuardKey
             object Segundo : KoreGuardKey
             object Tercero : KoreGuardKey
@@ -616,14 +920,30 @@ class KoreScreenProcessorTest {
             object Probe {
                 fun run(): String = com.keltam.kore.generated.KoreSpec_pantallas.json
             }
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val spec = Json.parseToJsonElement(result.run("demo.Probe")).jsonObject
-        val fragment = spec.getValue("modules").jsonArray.single().jsonObject
-        val screen = fragment.getValue("screens").jsonArray.single().jsonObject
-        assertEquals(listOf("demo.Primero", "demo.Segundo", "demo.Tercero"),
-            screen.getValue("guards").jsonArray.map { it.jsonPrimitive.content })
-        val guard = fragment.getValue("guards").jsonArray.single().jsonObject
+        val fragment = spec
+            .getValue("modules")
+            .jsonArray
+            .single()
+            .jsonObject
+        val screen = fragment
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
+        assertEquals(
+            listOf("demo.Primero", "demo.Segundo", "demo.Tercero"),
+            screen.getValue("guards").jsonArray.map { it.jsonPrimitive.content },
+        )
+        val guard = fragment
+            .getValue("guards")
+            .jsonArray
+            .single()
+            .jsonObject
         assertEquals("demo.Implementacion", guard.getValue("implementation").jsonPrimitive.content)
     }
 
@@ -669,7 +989,12 @@ class KoreScreenProcessorTest {
 
     @Test
     fun givenPatternWithRequiredFields_whenOptionalFieldIsOmitted_thenPublishesPattern() {
-        val result = module("pantallas", source("demo", """
+        val result =
+            module(
+                "pantallas",
+                source(
+                    "demo",
+                    """
             @Serializable data class DetalleRoute(val id: Int, val title: String = "")
             @KoreScreen(DetalleRoute::class, deepLink = "demo/detalle/{id}") @Composable fun InicioScreen() {}
             object Consulta {
@@ -684,14 +1009,20 @@ class KoreScreenProcessorTest {
                     return com.keltam.kore.generated.KoreSpec_pantallas.json
                 }
             }
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val module = modules(result.run("demo.Consulta")).single()
         val screen = module.objects("screens").single()
         assertEquals("demo/detalle/{id}", screen.string("deepLink"))
     }
 
-    private fun errorEnPantalla(message: String, extra: String, pkg: String = "demo") {
+    private fun errorEnPantalla(
+        message: String,
+        extra: String,
+        pkg: String = "demo",
+    ) {
         val result = module("pantallas", source(pkg, extra))
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, message)
@@ -710,10 +1041,18 @@ class KoreScreenProcessorTest {
     ) {
         compilerPluginRegistrars = listOf(SerializationComponentRegistrar(), ComposePluginRegistrar())
     }.also { result ->
-        if (result.exitCode != ExitCode.OK && id != "pantallas" && !app) error(result.messages)
+        if (result.exitCode != ExitCode.OK && id != "pantallas" && !app) {
+            error(result.messages)
+        }
     }
 
-    private fun source(pkg: String, extra: String, routeDescription: String = "") = SourceFile.kotlin("Pantalla.kt", """
+    private fun source(
+        pkg: String,
+        extra: String,
+        routeDescription: String = "",
+    ) = SourceFile.kotlin(
+        "Pantalla.kt",
+        """
         package $pkg
 
         import androidx.compose.runtime.Composable
@@ -733,5 +1072,6 @@ class KoreScreenProcessorTest {
         class RespaldoViewModel(handle: SavedStateHandle) : KoreViewModel<Estado, Intent, UiEffect>(handle, { Estado })
 
         $extra
-    """.trimIndent())
+        """.trimIndent(),
+    )
 }

@@ -11,28 +11,39 @@ import kotlin.test.assertEquals
 class HttpClientProcessorTest {
     @Test
     fun givenContextClient_whenRegistering_thenReportsMissingContext() {
-        assertError("@HttpClientInstance notes.client no admite parámetros de contexto", source("notes", """
+        assertError(
+            "@HttpClientInstance notes.client no admite parámetros de contexto",
+            source(
+                "notes",
+                """
             @KoreModule class NotesKore
             context(label: String)
             @HttpClientInstance fun client(): HttpClient = error(label)
-        """))
+        """,
+            ),
+        )
     }
 
     @Test
     fun givenBlankClientName_whenRegistering_thenReportsInvalidQualifier() {
         assertError(
             "@HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
-            source("notes", """
+            source(
+                "notes",
+                """
                 @KoreModule class NotesKore
                 @HttpClientInstance(" ") fun client(): HttpClient = error("sin cliente")
-            """),
+            """,
+            ),
         )
     }
 
     @Test
     fun givenDefaultAndNamedClients_whenLoadedInKoin_thenRegistersBothAndInjectsParameters() {
         val result = compile(
-            source("notes", """
+            source(
+                "notes",
+                """
                 @KoreModule class NotesKore
 
                 typealias Api = HttpClient
@@ -68,7 +79,8 @@ class HttpClientProcessorTest {
                         }
                     }
                 }
-            """),
+            """,
+            ),
         )
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val generated = result.generatedFiles().values.joinToString("\n")
@@ -83,7 +95,11 @@ class HttpClientProcessorTest {
 
     @Test
     fun givenInvalidClientSignatures_whenProcessed_thenReportsEachRule() {
-        val result = compile(source("notes", """
+        val result =
+            compile(
+                source(
+                    "notes",
+                    """
             @KoreModule class NotesKore
             object Clients {
                 @HttpClientInstance fun nested(): HttpClient = error("sin cliente")
@@ -96,7 +112,9 @@ class HttpClientProcessorTest {
             @HttpClientInstance fun nullableAlias(): NullableApi = null
             @HttpClientInstance fun wrong(): String = ""
             @HttpClientInstance suspend fun suspending(): HttpClient = error("sin cliente")
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         for ((name, message) in mapOf(
             "Clients.nested" to "debe ser una función de primer nivel",
@@ -127,27 +145,39 @@ class HttpClientProcessorTest {
         )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "[Kore] El HttpClient por defecto se declara más de una vez: :notes, :status")
-        assertContains(result.messages, "[Kore] El HttpClient con nombre \"auth\" se declara más de una vez: :notes, :status")
+        assertContains(
+            result.messages,
+            "[Kore] El HttpClient con nombre \"auth\" se declara más de una vez: :notes, :status",
+        )
     }
 
     @Test
     fun givenExplicitManifestWithNamedClient_whenAppDeclaresSameName_thenReportsDuplicate() {
-        val feature = compile(source("notes", """
+        val feature =
+            compile(
+                source(
+                    "notes",
+                    """
             class NotesKore
             val NotesKore.koinModule get() = module {}
             @OptIn(KoreInternalApi::class)
             @KoreManifest
             @HttpClientManifest(provided = ["auth"])
             class NotesKoreManifest
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
 
         assertError(
             "El HttpClient con nombre \"auth\" se declara más de una vez: app.authClient, notes.NotesKore",
-            source("app", """
+            source(
+                "app",
+                """
                 @Kore(modules = [notes.NotesKore::class]) class AppKore
                 ${clients()}
-            """),
+            """,
+            ),
             classpath = listOf(feature.outputDirectory),
         )
     }
@@ -157,7 +187,10 @@ class HttpClientProcessorTest {
         @HttpClientInstance("auth") fun authClient(): HttpClient = error("sin cliente")
     """
 
-    private fun source(pkg: String, body: String): SourceFile = SourceFile.kotlin(
+    private fun source(
+        pkg: String,
+        body: String,
+    ): SourceFile = SourceFile.kotlin(
         "$pkg.kt",
         """
         package $pkg

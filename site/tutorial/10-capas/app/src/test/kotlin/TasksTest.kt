@@ -14,15 +14,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import tutorial.recorder.Observer
+import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import tutorial.recorder.Observer
-import tutorial.recorder.Timeline
-import tutorial.recorder.recordEffects
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -59,11 +59,20 @@ class TasksTest {
             observer.capture("add", "ui")
             advanceTimeBy(2_999)
             assertEquals(Notice("Tarea agregada"), vm.getUiSubstate<Notice>())
-            observer.capture("notice-pending", "timer", related = "notice-expires")
+            observer.capture(
+                "notice-pending",
+                "timer",
+                related = "notice-expires",
+            )
             advanceTimeBy(1)
             runCurrent()
             assertNull(vm.getUiSubstate<Notice>())
-            observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
+            observer.capture(
+                "notice-expires",
+                "timer",
+                "enable(3.seconds)",
+                related = "add",
+            )
 
             val beforeEmptyAdd = vm.uiState
             vm.execUiIntent(TasksIntent.Add)
@@ -120,13 +129,22 @@ class TasksTest {
             runCurrent()
             assertTrue(vm.isLoading)
             assertEquals(emptyList(), vm.uiState.tasks)
-            observer.capture("loading", "initialization", "OnInit", related = "error")
+            observer.capture(
+                "loading",
+                "initialization",
+                "OnInit",
+                related = "error",
+            )
 
             response.complete(Unit)
             awaitIdle(vm)
             assertFalse(vm.isLoading)
             assertNotNull(vm.getUiSubstate<Failure>())
-            observer.capture("error", "ui", related = "loading")
+            observer.capture(
+                "error",
+                "ui",
+                related = "loading",
+            )
 
             vm.execUiIntent(TasksIntent.Reload)
             awaitIdle(vm)
@@ -179,11 +197,21 @@ class TasksTest {
 
             sync.execUiIntent(RefreshIntent.Request)
             awaitIdle(sync)
-            sender.capture("send-refresh", "ui", "AppSignal.send", related = "receive-refresh")
+            sender.capture(
+                "send-refresh",
+                "ui",
+                "AppSignal.send",
+                related = "receive-refresh",
+            )
             awaitCondition { receiver.lastIntent == "ReloadFromSignal" }
             awaitIdle(vm)
             assertEquals(refreshed, vm.uiState.tasks)
-            receiver.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
+            receiver.capture(
+                "receive-refresh",
+                "signal",
+                "onSignal",
+                related = "send-refresh",
+            )
             sync.execUiIntent(RefreshIntent.Back)
             awaitIdle(sync)
             refreshNavigation.assertBack()
@@ -191,7 +219,8 @@ class TasksTest {
             timeline.scenario(
                 "signal",
                 "Recargar desde otra pantalla",
-                receiver.events.take(1) + listOf(openRefresh, sender.events.first(), receiver.events.last(), sender.events.last()),
+                receiver.events.take(1) +
+                    listOf(openRefresh, sender.events.first(), receiver.events.last(), sender.events.last()),
             )
         } finally {
             vm.viewModelScope.cancel()
@@ -199,15 +228,24 @@ class TasksTest {
         }
     }
 
-    private fun newViewModel(repository: TasksRepository) =
-        TasksViewModel(SavedStateHandle(), repository)
+    private fun newViewModel(repository: TasksRepository) = TasksViewModel(SavedStateHandle(), repository)
 
     private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
         val observer = Observer(
             viewModel = "TasksViewModel",
-            state = { mapOf("draft" to vm.uiState.draft, "loading" to vm.isLoading, "tasks" to vm.uiState.tasks.map(Task::json)) },
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "loading" to vm.isLoading,
+                    "tasks" to vm.uiState.tasks.map(Task::json),
+                )
+            },
             effects = recordEffects(vm),
-            effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                }
+            },
             substates = {
                 buildMap {
                     vm.getUiSubstate<ConfirmDelete>()?.let { put("ConfirmDelete", it.task.json()) }
@@ -217,9 +255,16 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
+                "Init" to "reload",
+                "Reload" to "reload",
+                "ReloadFromSignal" to "reloadFromSignal",
+                "Draft" to "draft",
+                "Add" to "add",
                 "OpenRefresh" to "openRefresh",
-                "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
+                "Edit" to "edit",
+                "Save" to "save",
+                "AskDelete" to "askDelete",
+                "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {
@@ -246,7 +291,8 @@ class TasksTest {
                     TasksIntent.Reload,
                     TasksIntent.ReloadFromSignal,
                     TasksIntent.Add,
-                    TasksIntent.OpenRefresh -> emptyMap()
+                    TasksIntent.OpenRefresh,
+                    -> emptyMap()
                 }
             },
         )
@@ -269,7 +315,10 @@ internal class MemoryTasks : TasksRepository {
         return task
     }
 
-    override suspend fun edit(id: Int, title: String): Task {
+    override suspend fun edit(
+        id: Int,
+        title: String,
+    ): Task {
         val task = Task(id, title)
         tasks = tasks.map { if (it.id == id) task else it }
         return task

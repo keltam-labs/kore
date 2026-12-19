@@ -39,8 +39,12 @@ internal fun ProcessorRound.validateModuleGraph(
     val included = dependencies.included
     val localDestinations = dependencies.localDestinations
     val dependenciesWithSpec = included + dependencies.explicitHints
-    val dependencyClients = (dependenciesWithSpec.flatMap { it.httpClients } + dependencies.manifestHttpClients).distinct()
-    val remoteClients = (dependencies.localRemoteClients + dependenciesWithSpec.flatMap { it.remoteClients } + dependencies.manifestRemoteClients).distinct()
+    val dependencyClients = (dependenciesWithSpec.flatMap { it.httpClients } + dependencies.manifestHttpClients)
+        .distinct()
+    val remoteClients = (
+        dependencies.localRemoteClients + dependenciesWithSpec.flatMap { it.remoteClients } +
+            dependencies.manifestRemoteClients
+    ).distinct()
     if (isApp) {
         val availableClients = providedHttp + dependencyClients
         reportHttpClientDuplicates(availableClients, node, local.httpClients)
@@ -55,26 +59,41 @@ internal fun ProcessorRound.validateModuleGraph(
             )
         }
     }
-    if (logger.hasErrors) return null
+    if (logger.hasErrors) {
+        return null
+    }
     val destinations = localDestinations + dependenciesWithSpec.flatMap { it.destinations }.distinct()
     reportDestinationDuplicates(if (isApp) destinations else localDestinations, node)
-    if (logger.hasErrors) return null
+    if (logger.hasErrors) {
+        return null
+    }
 
     val localBindings = navigationBindings.map { it.hint(id) }
     val allBindings = localBindings + dependenciesWithSpec.flatMap { it.navigationBindings }.distinct()
-    val requiredKeys = (screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards }
-        .map { it.qualifiedName!!.asString() } + dependenciesWithSpec.flatMap { it.requiredNavigationKeys }).distinct()
-    NavigationBindings.validate(if (isApp) allBindings else localBindings, if (isApp) requiredKeys else emptyList(), logger, node)
-    if (logger.hasErrors) return null
+    val requiredKeys = (
+        screens
+            .flatMap { listOfNotNull(it.shell, it.transition) + it.guards }
+            .map { it.qualifiedName!!.asString() } + dependenciesWithSpec.flatMap { it.requiredNavigationKeys }
+    ).distinct()
+    NavigationBindings.validate(
+        if (isApp) allBindings else localBindings,
+        if (isApp) requiredKeys else emptyList(),
+        logger,
+        node,
+    )
+    if (logger.hasErrors) {
+        return null
+    }
 
     val hasLocalDestinations = config.navigationAvailable && (screens.isNotEmpty() || navigationBindings.isNotEmpty())
     val localKeys = local.localClasses.preferActualDeclarations().filter(NavigationBindings::isKey)
     val bindingKeys = navigationBindings.map { it.key }
-    val exportedKeys = localKeys.filter { declaration ->
-        generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all {
-            it.getVisibility() == Visibility.PUBLIC
-        }
-    }.map { it.qualifiedName!!.asString() }
+    val exportedKeys = localKeys
+        .filter { declaration ->
+            generateSequence<KSDeclaration>(declaration) { it.parentDeclaration }.all {
+                it.getVisibility() == Visibility.PUBLIC
+            }
+        }.map { it.qualifiedName!!.asString() }
     val dependencyKeys = dependencies.visibleHints.flatMap { it.navigationKeys }.distinct()
     val hint = ModuleHint(
         id = id,
@@ -93,12 +112,17 @@ internal fun ProcessorRound.validateModuleGraph(
     return ModuleGraph(hint, dependenciesWithSpec, hasLocalDestinations, localKeys, bindingKeys, dependencyKeys)
 }
 
-private fun ProcessorRound.reportDestinationDuplicates(destinations: List<DestinationHint>, node: KSNode?) {
+private fun ProcessorRound.reportDestinationDuplicates(
+    destinations: List<DestinationHint>,
+    node: KSNode?,
+) {
     val routes = destinations.groupBy { it.route }
     routes.filterValues { it.size > 1 }.forEach { (route, matches) ->
         logger.error("La ruta $route se registra más de una vez: ${matches.joinToString { it.module }}", node)
     }
-    destinations.groupBy { it.serialName }.filterValues { matches -> matches.distinctBy { it.route }.size > 1 }
+    destinations
+        .groupBy { it.serialName }
+        .filterValues { matches -> matches.distinctBy { it.route }.size > 1 }
         .forEach { (type, matches) ->
             logger.error("El nombre serial de ruta '$type' es ambiguo: ${matches.joinToString { it.route }}", node)
         }
@@ -121,7 +145,7 @@ private fun nodesOf(
     origins: List<String>,
     instances: List<ResolvedClientInstance>,
     entryPoint: KSNode?,
-): List<KSNode?> =
-    instances.filter { it.spec.function.canonicalName in origins }
-        .map { it.declaration }
-        .ifEmpty { listOf(entryPoint) }
+): List<KSNode?> = instances
+    .filter { it.spec.function.canonicalName in origins }
+    .map { it.declaration }
+    .ifEmpty { listOf(entryPoint) }

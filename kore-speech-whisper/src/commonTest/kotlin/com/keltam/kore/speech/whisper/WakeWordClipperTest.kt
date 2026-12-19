@@ -14,7 +14,10 @@ class WakeWordClipperTest {
 
     @Test
     fun givenShortUtterance_whenPausing_thenKeepsThePrerollAndResets() {
-        val clipper = WakeWordClipper(preRollBlocks = 2, pauseBlocks = 2)
+        val clipper = WakeWordClipper(
+            preRollBlocks = 2,
+            pauseBlocks = 2,
+        )
         for (value in 1..3) assertNull(clipper.append(floatArrayOf(value.toFloat()), false))
         assertNull(clipper.append(floatArrayOf(4f), true))
         assertNull(clipper.append(floatArrayOf(5f), false))
@@ -39,7 +42,10 @@ class WakeWordClipperTest {
 
     @Test
     fun givenContinuousVoice_whenReachingTheLimit_thenCutsAndStartsAgain() {
-        val clipper = WakeWordClipper(preRollBlocks = 0, maxBlocks = 6)
+        val clipper = WakeWordClipper(
+            preRollBlocks = 0,
+            maxBlocks = 6,
+        )
         val clips = (1..13).mapNotNull { clipper.append(floatArrayOf(it.toFloat()), true) }
 
         assertContentEquals(floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f), clips[0])

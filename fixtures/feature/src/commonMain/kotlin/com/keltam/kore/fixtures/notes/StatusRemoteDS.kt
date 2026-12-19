@@ -10,5 +10,7 @@ public const val STATUS_CLIENT: String = "status"
 @RemoteDS(client = STATUS_CLIENT)
 public interface StatusRemoteDS {
     @Get
-    public suspend fun status(@Url endpoint: String): NetworkOutput<String>
+    public suspend fun status(
+        @Url endpoint: String,
+    ): NetworkOutput<String>
 }

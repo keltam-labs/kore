@@ -2,12 +2,12 @@ package com.keltam.kore.compiler
 
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
-import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -18,7 +18,11 @@ import kotlin.test.assertTrue
 class IntentDecoderProcessorTest {
     @Test
     fun givenUnannotatedIntermediateSealedIntent_whenDispatchedFromSpec_thenEveryLeafReachesItsAction() {
-        val feature = compile(serializableSource(), dispatchCheck(), options = mapOf("kore.moduleId" to "serial")) {
+        val feature = compile(
+            serializableSource(),
+            dispatchCheck(),
+            options = mapOf("kore.moduleId" to "serial"),
+        ) {
             compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
         }
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
@@ -44,8 +48,13 @@ class IntentDecoderProcessorTest {
 
     @Test
     fun givenSerializationCoreWithoutJson_whenCompiled_thenWarnsAndOmitsDecoder() {
-        val jsonJar = File(Json::class.java.protectionDomain.codeSource.location.toURI()).canonicalFile
-        val classpath = System.getProperty("java.class.path").split(File.pathSeparator)
+        val jsonJar = File(
+            Json::class.java.protectionDomain.codeSource.location
+                .toURI(),
+        ).canonicalFile
+        val classpath = System
+            .getProperty("java.class.path")
+            .split(File.pathSeparator)
             .map { File(it).canonicalFile }
             .filterNot { it == jsonJar }
         val feature = compile(
@@ -65,7 +74,9 @@ class IntentDecoderProcessorTest {
     fun givenJsonWithoutSerializationPlugin_whenKoinCreatesViewModel_thenOnlySerializedDispatchFails() {
         val feature = compile(
             serializableSource(),
-            SourceFile.kotlin("MissingPluginCheck.kt", """
+            SourceFile.kotlin(
+                "MissingPluginCheck.kt",
+                """
                 package serial
                 import androidx.lifecycle.SavedStateHandle
                 import androidx.lifecycle.viewModelScope
@@ -110,7 +121,8 @@ class IntentDecoderProcessorTest {
                         }
                     }
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             options = mapOf("kore.moduleId" to "serial"),
         )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
@@ -119,7 +131,11 @@ class IntentDecoderProcessorTest {
 
     @Test
     fun givenViewModelWithExecUiIntentOverride_whenCompiled_thenTheOverrideIsRejected() {
-        val feature = compile(SourceFile.kotlin("Override.kt", """
+        val feature =
+            compile(
+                SourceFile.kotlin(
+                    "Override.kt",
+                    """
             import androidx.lifecycle.SavedStateHandle
             import com.keltam.kore.*
 
@@ -128,7 +144,9 @@ class IntentDecoderProcessorTest {
             class OverrideViewModel : KoreViewModel<State, UiIntent, UiEffect>(SavedStateHandle(), { State }) {
                 override fun execUiIntent(intent: UiIntent) = Unit
             }
-        """.trimIndent()))
+                    """.trimIndent(),
+                ),
+            )
         assertEquals(ExitCode.COMPILATION_ERROR, feature.exitCode, feature.messages)
         assertContains(feature.messages, "cannot be overridden")
     }
@@ -136,7 +154,9 @@ class IntentDecoderProcessorTest {
     @Test
     fun givenIntentWithTwoSealedParents_whenSpecIsGenerated_thenItListsTheActionThatRuns() {
         val feature = compile(
-            SourceFile.kotlin("Diamond.kt", """
+            SourceFile.kotlin(
+                "Diamond.kt",
+                """
                 package diamond
                 import androidx.lifecycle.SavedStateHandle
                 import androidx.lifecycle.viewModelScope
@@ -182,11 +202,14 @@ class IntentDecoderProcessorTest {
                         }
                     }
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             options = mapOf("kore.moduleId" to "diamond"),
         )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val intent = modules(feature.run("diamond.Check")).single().objects("viewModels").single().objects("intents").single()
+        val intent = modules(
+            feature.run("diamond.Check"),
+        ).single().objects("viewModels").single().objects("intents").single()
         assertEquals("diamond.Intent.Shared", intent.string("name"))
         val action = intent.getValue("action").jsonObject
         val executed = feature.run("diamond.DispatchCheck")
@@ -197,7 +220,10 @@ class IntentDecoderProcessorTest {
 
     @Test
     fun givenPartiallySerializableHierarchy_whenCompiled_thenWarnsAndOmitsDecoder() {
-        val feature = compile(serializableSource(saveAnnotation = ""), options = mapOf("kore.moduleId" to "serial"))
+        val feature = compile(
+            serializableSource(saveAnnotation = ""),
+            options = mapOf("kore.moduleId" to "serial"),
+        )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
         assertContains(feature.messages, "Falta @Serializable en serial.Intent.Save")
         assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })

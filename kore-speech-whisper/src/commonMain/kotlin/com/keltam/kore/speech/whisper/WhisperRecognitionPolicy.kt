@@ -20,13 +20,17 @@ internal class WhisperRecognitionPolicy(
         get() = if (engine.isSupported) presence.changes.map(::availabilityFor) else flowOf(availability)
 
     fun checkAvailability(): SpeechAvailability {
-        if (engine.isSupported) presence.check()
+        if (engine.isSupported) {
+            presence.check()
+        }
         return availability
     }
 
     suspend fun checkListeningAvailability(): SpeechAvailability {
         if (engine.isSupported) {
-            if (!permissionGranted()) throw MicrophoneDeniedException()
+            if (!permissionGranted()) {
+                throw MicrophoneDeniedException()
+            }
             presence.check()?.let { throw it }
         }
         return availability

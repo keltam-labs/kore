@@ -18,7 +18,9 @@ internal class LlamatikWhisperEngine(
     override val isSupported: Boolean,
 ) : WhisperEngine {
     private val model = SharedModel(scope) { onProgress ->
-        if (!isSupported) throw WhisperUnsupportedException()
+        if (!isSupported) {
+            throw WhisperUnsupportedException()
+        }
         var downloaded = false
         store.prepare { progress ->
             downloaded = progress == 1f
@@ -31,18 +33,33 @@ internal class LlamatikWhisperEngine(
     override suspend fun prepare(onPreparing: (Float?) -> Unit) = model.get { stage ->
         onPreparing((stage as? ModelPreparation.Downloading)?.progress)
     }
+
     override suspend fun cancelPreparation() = model.cancel()
 
-    override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
+    override suspend fun transcribe(
+        samples: FloatArray,
+        language: String,
+        prompt: String,
+    ): String = try {
         transcribeWav(samples, language, prompt)
     } catch (error: WhisperWavWriteException) {
         throw error.ioError
     }
 
-    override suspend fun transcribeClip(samples: FloatArray, language: String): String =
-        transcribeWav(samples, language, prompt = "")
+    override suspend fun transcribeClip(
+        samples: FloatArray,
+        language: String,
+    ): String = transcribeWav(
+        samples,
+        language,
+        prompt = "",
+    )
 
-    private suspend fun transcribeWav(samples: FloatArray, language: String, prompt: String): String {
+    private suspend fun transcribeWav(
+        samples: FloatArray,
+        language: String,
+        prompt: String,
+    ): String {
         prepare {}
         return withContext(nativeDispatcher) {
             loadModel()
@@ -51,15 +68,25 @@ internal class LlamatikWhisperEngine(
             try {
                 try {
                     files.createDirectories(store.temporaryDirectory)
-                    files.sink(wav, mustCreate = true).buffer().use { sink ->
-                        sink.write(WhisperAudio.toWav(WhisperAudio.padToMinimum(samples)))
-                    }
+                    files
+                        .sink(
+                            wav,
+                            mustCreate = true,
+                        ).buffer()
+                        .use { sink ->
+                            sink.write(WhisperAudio.toWav(WhisperAudio.padToMinimum(samples)))
+                        }
                 } catch (error: IOException) {
                     throw WhisperWavWriteException(error)
                 }
                 val raw = bridgeCall { WhisperBridge.transcribeWav(wav.toString(), language, prompt) }
-                if (raw.startsWith("ERROR:")) throw WhisperClipInferenceException(raw)
-                WhisperText.withoutHintEcho(text = WhisperText.clean(raw), hint = prompt)
+                if (raw.startsWith("ERROR:")) {
+                    throw WhisperClipInferenceException(raw)
+                }
+                WhisperText.withoutHintEcho(
+                    text = WhisperText.clean(raw),
+                    hint = prompt,
+                )
             } finally {
                 try {
                     files.delete(wav)
@@ -71,9 +98,13 @@ internal class LlamatikWhisperEngine(
     }
 
     private fun loadModel() {
-        if (loadedPath == store.modelPath) return
+        if (loadedPath == store.modelPath) {
+            return
+        }
         bridgeCall {
-            if (loadedPath != null) WhisperBridge.release()
+            if (loadedPath != null) {
+                WhisperBridge.release()
+            }
             loadedPath = null
             if (!WhisperBridge.initModel(store.modelPath.toString())) {
                 throw ModelDownloadException("Whisper no pudo cargar el modelo verificado")
@@ -85,7 +116,9 @@ internal class LlamatikWhisperEngine(
     private inline fun <T> bridgeCall(call: () -> T): T = try {
         call()
     } catch (error: Throwable) {
-        if (isNativeLoadFailure(error)) throw WhisperUnsupportedException(error)
+        if (isNativeLoadFailure(error)) {
+            throw WhisperUnsupportedException(error)
+        }
         throw error
     }
 

@@ -17,7 +17,10 @@ public data class LlmRequest(
 )
 
 /** Mensaje de la conversación con sus bloques en orden. */
-public data class LlmMessage(public val role: LlmRole, public val content: List<LlmBlock>)
+public data class LlmMessage(
+    public val role: LlmRole,
+    public val content: List<LlmBlock>,
+)
 
 /** Autor de un mensaje enviado al modelo. */
 public enum class LlmRole {
@@ -28,20 +31,32 @@ public enum class LlmRole {
 /** Contenido de un mensaje enviado o recibido. */
 public sealed interface LlmBlock {
     /** Texto visible. */
-    public data class Text(public val text: String) : LlmBlock {
+    public data class Text(
+        public val text: String,
+    ) : LlmBlock {
         internal var originalJson: JsonObject? = null
     }
 
     /** Llamada del asistente con un identificador y argumentos JSON. */
-    public data class ToolUse(public val id: String, public val name: String, public val input: JsonObject) : LlmBlock {
+    public data class ToolUse(
+        public val id: String,
+        public val name: String,
+        public val input: JsonObject,
+    ) : LlmBlock {
         internal var originalJson: JsonObject? = null
     }
 
     /** Resultado de una llamada, identificado por el ID que asignó el modelo. */
-    public data class ToolResult(public val toolUseId: String, public val content: String, public val isError: Boolean) : LlmBlock
+    public data class ToolResult(
+        public val toolUseId: String,
+        public val content: String,
+        public val isError: Boolean,
+    ) : LlmBlock
 
     /** Bloque propio del proveedor que se devuelve íntegro en el historial. */
-    public data class Opaque(public val json: JsonObject) : LlmBlock
+    public data class Opaque(
+        public val json: JsonObject,
+    ) : LlmBlock
 }
 
 /** Motivo por el que el modelo dejó de generar contenido. */
@@ -55,4 +70,7 @@ public enum class LlmStopReason {
 }
 
 /** Bloques completos del asistente y motivo de parada. */
-public data class LlmResponse(public val content: List<LlmBlock>, public val stopReason: LlmStopReason)
+public data class LlmResponse(
+    public val content: List<LlmBlock>,
+    public val stopReason: LlmStopReason,
+)

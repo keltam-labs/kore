@@ -16,7 +16,6 @@ import javax.sound.sampled.TargetDataLine
  * bloquea: se abre, se lee y se cierra en `Dispatchers.IO`. En macOS el permiso lo pide el sistema al abrirla.
  */
 internal object DesktopMicrophone : PcmMicrophone {
-
     val format: AudioFormat = AudioFormat(WhisperAudio.SAMPLE_RATE.toFloat(), 16, 1, true, false)
 
     private val lineInfo = DataLine.Info(TargetDataLine::class.java, format)
@@ -92,8 +91,9 @@ internal object DesktopMicrophone : PcmMicrophone {
         else -> error
     }
 
-    private class Stream(private val line: TargetDataLine) : PcmAudioStream {
-
+    private class Stream(
+        private val line: TargetDataLine,
+    ) : PcmAudioStream {
         override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
             // Leer solo el bloque disponible permite cancelar aunque el dispositivo deje de entregar audio.
             while (line.isOpen && line.available() < buffer.size) delay(10)

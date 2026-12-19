@@ -24,7 +24,10 @@ enum class KoreModuleCheck {
     Off,
 }
 
-internal data class KoreModule(val layer: KoreLayer?, val feature: String?) {
+internal data class KoreModule(
+    val layer: KoreLayer?,
+    val feature: String?,
+) {
     companion object {
         fun infer(path: String): KoreModule {
             val parts = path.removePrefix(":").split(':')
@@ -45,7 +48,9 @@ internal data class KoreModule(val layer: KoreLayer?, val feature: String?) {
                     "navigation" -> KoreLayer.Navigation
                     else -> null
                 }
-            } else null
+            } else {
+                null
+            }
             return KoreModule(layer, null)
         }
     }

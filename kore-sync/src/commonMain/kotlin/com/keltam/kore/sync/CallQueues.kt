@@ -35,7 +35,10 @@ public class CallQueues {
      * La cola es no reentrante: si el bloque vuelve a llamar a [run] con una clave igual y
      * espera su resultado, queda esperando indefinidamente hasta que se cancela la espera.
      */
-    public suspend fun <T> run(key: Any, block: suspend () -> T): T {
+    public suspend fun <T> run(
+        key: Any,
+        block: suspend () -> T,
+    ): T {
         val entry = entriesMutex.withLock {
             entries.getOrPut(key) { Entry() }.also { it.users++ }
         }

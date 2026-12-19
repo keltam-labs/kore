@@ -28,20 +28,33 @@ internal data class ResolvedDtoMapper(
 }
 
 internal object DtoMapperResolver {
-    fun resolve(resolver: Resolver, logger: TrackingLogger): List<ResolvedDtoMapper> {
-        return resolver.getSymbolsWithAnnotation(KoreNames.DTO_MAPPER, inDepth = true)
-            .filterIsInstance<KSFunctionDeclaration>().filter { it.containingFile != null }.toList()
-            .preferActualDeclarations().mapNotNull { resolve(it, logger) }
-    }
+    fun resolve(
+        resolver: Resolver,
+        logger: TrackingLogger,
+    ): List<ResolvedDtoMapper> = resolver
+        .getSymbolsWithAnnotation(
+            KoreNames.DTO_MAPPER,
+            inDepth = true,
+        ).filterIsInstance<KSFunctionDeclaration>()
+        .filter { it.containingFile != null }
+        .toList()
+        .preferActualDeclarations()
+        .mapNotNull { resolve(it, logger) }
 
-    private fun resolve(function: KSFunctionDeclaration, logger: TrackingLogger): ResolvedDtoMapper? {
+    private fun resolve(
+        function: KSFunctionDeclaration,
+        logger: TrackingLogger,
+    ): ResolvedDtoMapper? {
         val label = "@DtoMapper ${function.displayName()}"
         if (function.parentDeclaration != null || function.qualifiedName == null || !function.isVisibleInModule() ||
             function.extensionReceiver == null || function.parameters.isNotEmpty() ||
             function.typeParameters.isNotEmpty() || function.contextParameters.isNotEmpty() ||
             Modifier.SUSPEND in function.modifiers
         ) {
-            logger.error("$label debe ser una extensión de primer nivel pública o internal, sin parámetros, genéricos ni suspend", function)
+            logger.error(
+                "$label debe ser una extensión de primer nivel pública o internal, sin parámetros, genéricos ni suspend",
+                function,
+            )
             return null
         }
         val receiver = function.extensionReceiver?.resolve()?.expandedType()
@@ -68,7 +81,9 @@ internal fun TypeName.rawClass(): ClassName? = when (this) {
 
 /** Expande los alias con sus argumentos antes de comparar firmas completas. */
 internal fun KSType.expandedType(substitutions: Map<KSTypeParameter, TypeName> = emptyMap()): TypeName? {
-    if (isError) return null
+    if (isError) {
+        return null
+    }
     val type = when (val classifier = declaration) {
         is KSTypeParameter -> substitutions[classifier]
         is KSTypeAlias -> {

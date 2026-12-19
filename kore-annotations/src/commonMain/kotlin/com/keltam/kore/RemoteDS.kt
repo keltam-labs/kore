@@ -25,4 +25,6 @@ package com.keltam.kore
 @DataSource
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
-public annotation class RemoteDS(val client: String = "")
+public annotation class RemoteDS(
+    val client: String = "",
+)

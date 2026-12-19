@@ -22,8 +22,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WhisperSpeechRecognizerTest {
@@ -43,7 +43,10 @@ class WhisperSpeechRecognizerTest {
         fixture.recognizer.cancelPreparation()
 
         val events = listening.await()
-        assertEquals(listOf(SpeechEvent.Failure(SpeechError.ModelDownloadFailed)), events.filterIsInstance<SpeechEvent.Failure>())
+        assertEquals(
+            listOf(SpeechEvent.Failure(SpeechError.ModelDownloadFailed)),
+            events.filterIsInstance<SpeechEvent.Failure>(),
+        )
         assertEquals(SpeechEvent.Failure(SpeechError.ModelDownloadFailed), events.last())
         assertIs<ModelDownloadException>(transcribing.await().exceptionOrNull())
         assertEquals(0, fixture.microphone.opens)
@@ -64,7 +67,12 @@ class WhisperSpeechRecognizerTest {
         assertFalse(returned)
 
         download.complete(Unit)
-        assertEquals("texto", fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "es").getOrThrow())
+        assertEquals(
+            "texto",
+            fixture.recognizer.transcriber
+                .transcribe(floatArrayOf(0.1f), "es")
+                .getOrThrow(),
+        )
     }
 
     @Test
@@ -73,7 +81,10 @@ class WhisperSpeechRecognizerTest {
         fixture.microphone.probeError = MicrophoneDeniedException()
         assertEquals(SpeechAvailability.Available, fixture.recognizer.checkAvailability())
         assertEquals(SpeechAvailability.Available, fixture.recognizer.availabilityChanges.first())
-        assertEquals(listOf(SpeechEvent.Failure(SpeechError.PermissionDenied)), fixture.recognizer.listen("es").toList())
+        assertEquals(
+            listOf(SpeechEvent.Failure(SpeechError.PermissionDenied)),
+            fixture.recognizer.listen("es").toList(),
+        )
         assertEquals(0, fixture.engine.preparations)
         assertEquals(0, fixture.microphone.opens)
     }
@@ -131,7 +142,10 @@ class WhisperSpeechRecognizerTest {
     @Test
     fun givenDeniedPermission_whenListening_thenFailsBeforePreparingOrOpening() = runTest {
         val fixture = fixture(permissionGranted = false)
-        assertEquals(listOf(SpeechEvent.Failure(SpeechError.PermissionDenied)), fixture.recognizer.listen("es-PE").toList())
+        assertEquals(
+            listOf(SpeechEvent.Failure(SpeechError.PermissionDenied)),
+            fixture.recognizer.listen("es-PE").toList(),
+        )
         assertEquals(0, fixture.engine.preparations)
         assertEquals(0, fixture.microphone.opens)
     }
@@ -247,7 +261,13 @@ class WhisperSpeechRecognizerTest {
         val result = fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "zz-ZZ")
 
         assertIs<IllegalArgumentException>(result.exceptionOrNull())
-        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("zz-ZZ"))
+        assertTrue(
+            result
+                .exceptionOrNull()
+                ?.message
+                .orEmpty()
+                .contains("zz-ZZ"),
+        )
         assertEquals(0, fixture.engine.preparations)
     }
 
@@ -308,8 +328,11 @@ class WhisperSpeechRecognizerTest {
         val fixture = fixture()
         for (present in listOf(false, true)) {
             fixture.microphone.present = present
-            val expected = if (present) SpeechAvailability.Available
-                else SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+            val expected = if (present) {
+                SpeechAvailability.Available
+            } else {
+                SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
+            }
             assertEquals(expected, fixture.recognizer.checkAvailability())
             assertEquals(expected, fixture.recognizer.availabilityChanges.first())
         }
@@ -333,7 +356,13 @@ class WhisperSpeechRecognizerTest {
         return Fixture(
             engine,
             microphone,
-            WhisperSpeechRecognizer(engine, microphone, "", { permissionGranted }, StandardTestDispatcher(testScheduler)),
+            WhisperSpeechRecognizer(
+                engine,
+                microphone,
+                "",
+                { permissionGranted },
+                StandardTestDispatcher(testScheduler),
+            ),
         )
     }
 
@@ -343,7 +372,9 @@ class WhisperSpeechRecognizerTest {
         val recognizer: WhisperSpeechRecognizer,
     )
 
-    private class RecordingEngine(override val isSupported: Boolean) : WhisperEngine {
+    private class RecordingEngine(
+        override val isSupported: Boolean,
+    ) : WhisperEngine {
         var sharedModel: SharedModel<Unit>? = null
         var inferenceError: WhisperException? = null
         var preparations = 0
@@ -363,14 +394,20 @@ class WhisperSpeechRecognizerTest {
             sharedModel?.cancel()
         }
 
-        override suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String {
+        override suspend fun transcribe(
+            samples: FloatArray,
+            language: String,
+            prompt: String,
+        ): String {
             languages += language
             inferenceError?.let { throw it }
             return "texto"
         }
     }
 
-    private class RecordingMicrophone(private val silent: Boolean) : PcmMicrophone {
+    private class RecordingMicrophone(
+        private val silent: Boolean,
+    ) : PcmMicrophone {
         override val lock = Mutex()
         var opens = 0
         var closes = 0
@@ -392,11 +429,15 @@ class WhisperSpeechRecognizerTest {
 
                 override suspend fun read(buffer: ByteArray): Int {
                     if (!silent && blocks >= 3) {
-                        if (endAfterVoice) return -1
+                        if (endAfterVoice) {
+                            return -1
+                        }
                         awaitCancellation()
                     }
                     buffer.fill(if (silent || blocks == 0) 0 else 16)
-                    if (!silent && blocks == 0) buffer[0] = 1
+                    if (!silent && blocks == 0) {
+                        buffer[0] = 1
+                    }
                     blocks++
                     return buffer.size
                 }

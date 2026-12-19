@@ -20,8 +20,18 @@ val mcpFixture by configurations.creating {
 }
 
 dependencies {
-    mcpFixture(project(path = ":kore-mcp", configuration = "desktopRuntimeElements"))
-    driverFixture(project(path = ":kore-driver", configuration = "desktopRuntimeElements"))
+    mcpFixture(
+        project(
+            path = ":kore-mcp",
+            configuration = "desktopRuntimeElements",
+        ),
+    )
+    driverFixture(
+        project(
+            path = ":kore-driver",
+            configuration = "desktopRuntimeElements",
+        ),
+    )
     implementation(libs.ksp.symbol.processing.api)
     implementation(libs.kotlinpoet)
     implementation(libs.kotlinpoet.ksp)
@@ -45,11 +55,13 @@ tasks.named<Test>("test") {
     val fixtureFiles = files(driverFixture)
     val mcpFiles = files(mcpFixture)
     inputs.files(fixtureFiles, mcpFiles)
-    jvmArgumentProviders.add(CommandLineArgumentProvider {
-        listOf(
-            "-Dkore.driver.fixture=${fixtureFiles.singleFile.absolutePath}",
-            "-Dkore.mcp.fixture=${mcpFiles.singleFile.absolutePath}",
-        )
-    })
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "-Dkore.driver.fixture=${fixtureFiles.singleFile.absolutePath}",
+                "-Dkore.mcp.fixture=${mcpFiles.singleFile.absolutePath}",
+            )
+        },
+    )
     systemProperty("kore.spec.schema", specSchema.absolutePath)
 }

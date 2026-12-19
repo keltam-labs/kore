@@ -19,8 +19,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
@@ -32,6 +30,8 @@ import tutorial.network.taskClient
 import tutorial.recorder.Observer
 import tutorial.recorder.Timeline
 import tutorial.recorder.recordEffects
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,7 +90,9 @@ class TasksTest {
     fun networkErrorShowsRetryAndReloadRecovers() = runKoreTest {
         val fail = AtomicBoolean(true)
         val engine = TaskResponses().engine {
-            if (fail.get()) throw IOException("Sin conexión")
+            if (fail.get()) {
+                throw IOException("Sin conexión")
+            }
             HttpStatusCode.OK
         }
         val client = taskClient(engine, "https://tareas.example/")
@@ -147,13 +149,23 @@ class TasksTest {
             vm.execUiIntent(TasksIntent.Init)
             runCurrent()
             assertTrue(vm.isLoading)
-            observer.capture("http-loading", "initialization", "OnInit", related = "http-error")
+            observer.capture(
+                "http-loading",
+                "initialization",
+                "OnInit",
+                related = "http-error",
+            )
 
             response.complete(HttpStatusCode.ServiceUnavailable)
             awaitIdle(vm)
             assertFalse(vm.isLoading)
             assertNotNull(vm.getUiSubstate<Failure>())
-            observer.capture("http-error", "http", "HTTP 503", related = "http-loading")
+            observer.capture(
+                "http-error",
+                "http",
+                "HTTP 503",
+                related = "http-loading",
+            )
             vm.execUiIntent(TasksIntent.Reload)
             awaitIdle(vm)
             assertEquals(initial, vm.uiState.tasks)
@@ -168,10 +180,19 @@ class TasksTest {
 
             sync.execUiIntent(RefreshIntent.Request)
             awaitIdle(sync)
-            sender.capture("send-refresh", "ui", related = "receive-refresh")
+            sender.capture(
+                "send-refresh",
+                "ui",
+                related = "receive-refresh",
+            )
             awaitCondition { observer.lastIntent == "ReloadFromSignal" }
             awaitIdle(vm)
-            observer.capture("receive-refresh", "signal", "onSignal", related = "send-refresh")
+            observer.capture(
+                "receive-refresh",
+                "signal",
+                "onSignal",
+                related = "send-refresh",
+            )
             assertEquals(initial, vm.uiState.tasks)
             timeline.scenario("http", "Carga, error y reintento", observer.events.take(3))
             sync.execUiIntent(RefreshIntent.Back)
@@ -220,7 +241,12 @@ class TasksTest {
             advanceTimeBy(3_000)
             runCurrent()
             assertNull(vm.getUiSubstate<Notice>())
-            observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
+            observer.capture(
+                "notice-expires",
+                "timer",
+                "enable(3.seconds)",
+                related = "add",
+            )
 
             val beforeEmptyAdd = vm.uiState
             vm.execUiIntent(TasksIntent.Add)
@@ -262,9 +288,19 @@ class TasksTest {
     private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
         val observer = Observer(
             viewModel = "TasksViewModel",
-            state = { mapOf("draft" to vm.uiState.draft, "loading" to vm.isLoading, "tasks" to vm.uiState.tasks.map(Task::json)) },
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "loading" to vm.isLoading,
+                    "tasks" to vm.uiState.tasks.map(Task::json),
+                )
+            },
             effects = recordEffects(vm),
-            effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                }
+            },
             substates = {
                 buildMap {
                     vm.getUiSubstate<ConfirmDelete>()?.let { put("ConfirmDelete", it.task.json()) }
@@ -274,9 +310,16 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "reload", "Reload" to "reload", "ReloadFromSignal" to "reloadFromSignal", "Draft" to "draft", "Add" to "add",
+                "Init" to "reload",
+                "Reload" to "reload",
+                "ReloadFromSignal" to "reloadFromSignal",
+                "Draft" to "draft",
+                "Add" to "add",
                 "OpenRefresh" to "openRefresh",
-                "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
+                "Edit" to "edit",
+                "Save" to "save",
+                "AskDelete" to "askDelete",
+                "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {
@@ -303,7 +346,8 @@ class TasksTest {
                     TasksIntent.Reload,
                     TasksIntent.ReloadFromSignal,
                     TasksIntent.Add,
-                    TasksIntent.OpenRefresh -> emptyMap()
+                    TasksIntent.OpenRefresh,
+                    -> emptyMap()
                 }
             },
         )
@@ -319,16 +363,22 @@ private class MemoryTasks : TasksRepository {
     private var nextId = 3
 
     override suspend fun reload(): NetworkOutput<List<Task>> = Output.Success(tasks)
+
     override suspend fun add(title: String): NetworkOutput<Task> {
         val task = Task(nextId++, title)
         tasks = tasks + task
         return Output.Success(task)
     }
-    override suspend fun edit(id: Int, title: String): NetworkOutput<Task> {
+
+    override suspend fun edit(
+        id: Int,
+        title: String,
+    ): NetworkOutput<Task> {
         val task = Task(id, title)
         tasks = tasks.map { if (it.id == id) task else it }
         return Output.Success(task)
     }
+
     override suspend fun delete(id: Int): NetworkOutput<Unit> {
         tasks = tasks.filterNot { it.id == id }
         return Output.Success(Unit)

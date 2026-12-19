@@ -79,6 +79,7 @@ internal object KoreNames {
     const val HTTP_BODY = "$NETWORKING_PACKAGE.Body"
     const val HTTP_URL = "$NETWORKING_PACKAGE.Url"
     val NETWORK_OUTPUT = ClassName(NETWORKING_PACKAGE, "NetworkOutput")
+
     // NetworkOutput se expande a Output<T, NetworkError> en KSP.
     val OUTPUT = ClassName("$KORE_PACKAGE.output", "Output")
     val NETWORK_ERROR = ClassName(NETWORKING_PACKAGE, "NetworkError")

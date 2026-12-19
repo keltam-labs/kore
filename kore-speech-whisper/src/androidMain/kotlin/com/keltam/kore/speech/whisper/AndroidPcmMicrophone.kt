@@ -16,17 +16,22 @@ import kotlinx.coroutines.withContext
  * pide la pantalla antes; si falta, [open] falla con [MicrophoneDeniedException]. `AudioRecord` bloquea: todo
  * corre en `Dispatchers.IO`.
  */
-internal class AndroidPcmMicrophone(private val context: Context) : PcmMicrophone {
-
+internal class AndroidPcmMicrophone(
+    private val context: Context,
+) : PcmMicrophone {
     override val lock: Mutex get() = microphoneLock
 
     override fun isAvailable(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
     @SuppressLint("MissingPermission") // se revisa aqui mismo
     override suspend fun open(): PcmAudioStream = withContext(Dispatchers.IO) {
-        if (!hasMicrophonePermission(context)) throw MicrophoneDeniedException()
+        if (!hasMicrophonePermission(context)) {
+            throw MicrophoneDeniedException()
+        }
         val minBuffer = AudioRecord.getMinBufferSize(WhisperAudio.SAMPLE_RATE, CHANNEL, ENCODING)
-        if (minBuffer <= 0) throw NoMicrophoneException()
+        if (minBuffer <= 0) {
+            throw NoMicrophoneException()
+        }
         val record = createAndroidAudioRecord {
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -37,9 +42,13 @@ internal class AndroidPcmMicrophone(private val context: Context) : PcmMicrophon
             )
         }
         try {
-            if (record.state != AudioRecord.STATE_INITIALIZED) throw MicrophoneBusyException()
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
+                throw MicrophoneBusyException()
+            }
             record.startRecording()
-            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw MicrophoneBusyException()
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                throw MicrophoneBusyException()
+            }
             AndroidPcmStream(
                 readPcm = { buffer, offset, size -> record.read(buffer, offset, size, AudioRecord.READ_NON_BLOCKING) },
                 stop = record::stop,
@@ -47,7 +56,9 @@ internal class AndroidPcmMicrophone(private val context: Context) : PcmMicrophon
             )
         } catch (error: Exception) {
             record.release()
-            if (error is SecurityException) throw MicrophoneDeniedException(error)
+            if (error is SecurityException) {
+                throw MicrophoneDeniedException(error)
+            }
             throw error
         }
     }
@@ -76,7 +87,9 @@ internal class AndroidPcmStream(
     private var reachedEnd = false
 
     override suspend fun read(buffer: ByteArray): Int = withContext(Dispatchers.IO) {
-        if (reachedEnd) return@withContext -1
+        if (reachedEnd) {
+            return@withContext -1
+        }
         var filled = 0
         while (filled < buffer.size) {
             val read = readPcm(buffer, filled, buffer.size - filled)
@@ -94,11 +107,15 @@ internal class AndroidPcmStream(
     }
 
     override suspend fun close() {
-        if (isClosed) return
+        if (isClosed) {
+            return
+        }
         isClosed = true
         withContext(Dispatchers.IO) {
             try {
-                if (!reachedEnd) stop()
+                if (!reachedEnd) {
+                    stop()
+                }
             } finally {
                 release()
             }

@@ -18,7 +18,9 @@ import kotlinx.coroutines.CoroutineScope
  */
 @Composable
 public fun <H : UiStateHandler<*>> StatefulScope<H>.OnInit(block: suspend CoroutineScope.() -> Unit) {
-    if (isPreview()) return
+    if (isPreview()) {
+        return
+    }
     val stateHandler = handler as UiStateHandler<*>
     val latestBlock by rememberUpdatedState(block)
     LaunchedEffect(stateHandler) {

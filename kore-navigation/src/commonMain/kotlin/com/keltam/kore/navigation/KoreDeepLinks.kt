@@ -14,9 +14,14 @@ public object KoreDeepLinks {
     public fun open(url: String): Unit = queue.open(url)
 }
 
-internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
+internal class KoreDeepLinkQueue(
+    private val readInitialUrl: (() -> String)?,
+) {
     private val initialHandled = MutableStateFlow(false)
-    private val pending = Channel<String>(Channel.UNLIMITED, onUndeliveredElement = ::requeue)
+    private val pending = Channel<String>(
+        Channel.UNLIMITED,
+        onUndeliveredElement = ::requeue,
+    )
 
     private fun requeue(url: String) {
         pending.trySend(url)
@@ -29,7 +34,9 @@ internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
 
     suspend fun deliverInitialTo(router: KoreHostRouter) {
         val readUrl = readInitialUrl ?: return
-        if (initialHandled.compareAndSet(false, true)) deliver(router, readUrl())
+        if (initialHandled.compareAndSet(false, true)) {
+            deliver(router, readUrl())
+        }
     }
 
     suspend fun deliverTo(router: KoreHostRouter) {
@@ -37,15 +44,23 @@ internal class KoreDeepLinkQueue(private val readInitialUrl: (() -> String)?) {
     }
 
     @OptIn(KoreInternalApi::class)
-    private suspend fun deliver(router: KoreHostRouter, url: String) {
+    private suspend fun deliver(
+        router: KoreHostRouter,
+        url: String,
+    ) {
         val result = try {
-            router.open(url, waitForHost = true)
+            router.open(
+                url,
+                waitForHost = true,
+            )
         } catch (error: CancellationException) {
             requeue(url)
             throw error
         } catch (error: Throwable) {
             KoreNavigationResult.Failed(error)
         }
-        if (result is KoreNavigationResult.Failed) UncaughtIntentErrors.reportNavigationError(result.error)
+        if (result is KoreNavigationResult.Failed) {
+            UncaughtIntentErrors.reportNavigationError(result.error)
+        }
     }
 }

@@ -6,8 +6,14 @@ import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.InjectedParamSpec
 
 /** Solo la cadena vacía representa la ausencia de calificador. */
-internal fun String?.reportBlankQualifier(label: String, symbol: KSNode, logger: TrackingLogger): Boolean {
-    if (isNullOrEmpty() || isNotBlank()) return false
+internal fun String?.reportBlankQualifier(
+    label: String,
+    symbol: KSNode,
+    logger: TrackingLogger,
+): Boolean {
+    if (isNullOrEmpty() || isNotBlank()) {
+        return false
+    }
     logger.error("$label: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre", symbol)
     return true
 }
@@ -18,8 +24,12 @@ internal fun List<KSValueParameter>.injectedParams(logger: TrackingLogger): List
     val params = mapNotNull { parameter ->
         val named = parameter.annotations.firstOrNull { it.shortName.asString() == KoreNames.NAMED_SHORT_NAME }
         val qualifier = (named?.argument("value") ?: named?.arguments?.firstOrNull()?.value) as? String
-        if (qualifier.reportBlankQualifier("@Named", parameter, logger)) valid = false
-        if (parameter.hasDefault) return@mapNotNull null
+        if (qualifier.reportBlankQualifier("@Named", parameter, logger)) {
+            valid = false
+        }
+        if (parameter.hasDefault) {
+            return@mapNotNull null
+        }
         InjectedParamSpec(
             name = parameter.name!!.asString(),
             qualifier = qualifier?.takeIf { it.isNotEmpty() },

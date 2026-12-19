@@ -13,27 +13,41 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.KoreScreen
-import com.keltam.kore.navigation.Guarded
-import com.keltam.kore.sample.notes.ServerAvailable
-import com.keltam.kore.sample.notes.NotesGraph
 import com.keltam.kore.ResourceState
 import com.keltam.kore.compose.OnInit
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.UiSubstateIsEnabled
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
+import com.keltam.kore.navigation.Guarded
 import com.keltam.kore.sample.notes.AboutRoute
+import com.keltam.kore.sample.notes.NotesGraph
+import com.keltam.kore.sample.notes.ServerAvailable
 import com.keltam.kore.sample.notes.ServerInfoRoute
 
-@KoreScreen(route = AboutRoute::class, deepLink = "notes/about", graph = NotesGraph::class)
+@KoreScreen(
+    route = AboutRoute::class,
+    deepLink = "notes/about",
+    graph = NotesGraph::class,
+)
 @Composable
 fun AboutScreen() = Stateful<AboutViewModel> {
     val state by uiState()
     OnInit { execUiIntent(AboutUiIntent.Initialization) }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) { Text("← Volver") }
-        Text("Notas, un ejemplo de Kore", style = MaterialTheme.typography.headlineSmall)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        TextButton(onClick = { execUiIntent(AboutUiIntent.Back) }) {
+            Text("← Volver")
+        }
+        Text(
+            "Notas, un ejemplo de Kore",
+            style = MaterialTheme.typography.headlineSmall,
+        )
         Text(
             when (val status = state.status) {
                 is ResourceState.Success -> status.data
@@ -41,26 +55,52 @@ fun AboutScreen() = Stateful<AboutViewModel> {
                 else -> "Consultando el servidor…"
             },
         )
-        state.serverInfo?.let { Text(it) }
-        TextButton(onClick = { execUiIntent(AboutUiIntent.OpenServerInfo) }) { Text("Detalles del servidor") }
-        Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) { Text("Reiniciar las notas") }
+        state.serverInfo?.let {
+            Text(it)
+        }
+        TextButton(onClick = { execUiIntent(AboutUiIntent.OpenServerInfo) }) {
+            Text("Detalles del servidor")
+        }
+        Button(onClick = { execUiIntent(AboutUiIntent.ResetNotes) }) {
+            Text("Reiniciar las notas")
+        }
         UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
-            Text("Notas reiniciadas", color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Notas reiniciadas",
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
         UiSubstateIsEnabled<AboutUiSubstate.ResetFailed> {
-            Text("No se pudieron reiniciar las notas", color = MaterialTheme.colorScheme.error)
+            Text(
+                "No se pudieron reiniciar las notas",
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
 
 @Guarded(ServerAvailable::class)
-@KoreScreen(route = ServerInfoRoute::class, deepLink = "notes/server", graph = NotesGraph::class)
+@KoreScreen(
+    route = ServerInfoRoute::class,
+    deepLink = "notes/server",
+    graph = NotesGraph::class,
+)
 @Composable
 internal fun ServerInfoScreen() = Stateful<ServerInfoViewModel> {
-    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Servidor del ejemplo", style = MaterialTheme.typography.headlineSmall)
+    Column(
+        Modifier.padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            "Servidor del ejemplo",
+            style = MaterialTheme.typography.headlineSmall,
+        )
         Text("El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
-        Button(onClick = { execUiIntent(ServerInfoUiIntent.ConfirmServerInfo) }) { Text("Marcar como leído") }
-        TextButton(onClick = { execUiIntent(ServerInfoUiIntent.Back) }) { Text("← Volver") }
+        Button(onClick = { execUiIntent(ServerInfoUiIntent.ConfirmServerInfo) }) {
+            Text("Marcar como leído")
+        }
+        TextButton(onClick = { execUiIntent(ServerInfoUiIntent.Back) }) {
+            Text("← Volver")
+        }
     }
 }

@@ -4,11 +4,11 @@ import com.keltam.kore.compiler.generator.DispatchGenerator
 import com.keltam.kore.compiler.generator.KoinModuleGenerator
 import com.keltam.kore.compiler.generator.ManifestGenerator
 import com.keltam.kore.compiler.model.ActionSpec
+import com.keltam.kore.compiler.model.ClientInstanceSpec
 import com.keltam.kore.compiler.model.DefinitionSpec
 import com.keltam.kore.compiler.model.EntryPointSpec
 import com.keltam.kore.compiler.model.InjectedParamSpec
 import com.keltam.kore.compiler.model.KoreManifestSpec
-import com.keltam.kore.compiler.model.ClientInstanceSpec
 import com.keltam.kore.compiler.model.ModuleHint
 import com.keltam.kore.compiler.model.RemoteClientRequirement
 import com.keltam.kore.compiler.model.ViewModelSpec
@@ -21,8 +21,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GeneratorsTest {
-
     private fun hint(id: String) = ModuleHint(id, ModuleHint.typeOf(id), emptyList())
+
     private val feature = EntryPointSpec.Feature(ClassName("app.sessions", "SessionsKore"))
     private val featureHint = hint(feature.entry.canonicalName)
 
@@ -31,13 +31,33 @@ class GeneratorsTest {
         viewModel = ClassName("app.sessions", "SessionViewModel"),
         intent = intent,
         actions = listOf(
-            ActionSpec(intent.nestedClass("Load"), functionName = "load", takesIntent = false),
-            ActionSpec(intent.nestedClass("Delete"), functionName = "delete", takesIntent = true),
+            ActionSpec(
+                intent.nestedClass("Load"),
+                functionName = "load",
+                takesIntent = false,
+            ),
+            ActionSpec(
+                intent.nestedClass("Delete"),
+                functionName = "delete",
+                takesIntent = true,
+            ),
         ),
         constructorParams = listOf(
-            InjectedParamSpec("savedStateHandle", qualifier = null, nullable = false),
-            InjectedParamSpec("baseUrl", qualifier = "baseUrl", nullable = false),
-            InjectedParamSpec("analytics", qualifier = null, nullable = true),
+            InjectedParamSpec(
+                "savedStateHandle",
+                qualifier = null,
+                nullable = false,
+            ),
+            InjectedParamSpec(
+                "baseUrl",
+                qualifier = "baseUrl",
+                nullable = false,
+            ),
+            InjectedParamSpec(
+                "analytics",
+                qualifier = null,
+                nullable = true,
+            ),
         ),
     )
 
@@ -45,7 +65,10 @@ class GeneratorsTest {
     fun givenViewModel_whenDispatchGenerated_thenEachIntentCallsItsAction() {
         val code = DispatchGenerator.generate(viewModel).toString()
 
-        assertContains(code, "internal suspend fun dispatchSessionViewModelIntent(viewModel: SessionViewModel, intent: SessionUiIntent)")
+        assertContains(
+            code,
+            "internal suspend fun dispatchSessionViewModelIntent(viewModel: SessionViewModel, intent: SessionUiIntent)",
+        )
         assertContains(code, "is SessionUiIntent.Load -> viewModel.load()")
         assertContains(code, "is SessionUiIntent.Delete -> viewModel.delete(intent)")
     }
@@ -66,7 +89,11 @@ class GeneratorsTest {
 
     @Test
     fun givenFeature_whenKoinModuleGenerated_thenExportsKoinModuleAndBindsIntents() {
-        val code = KoinModuleGenerator.generate(featureHint, viewModels = listOf(viewModel)).toString()
+        val code = KoinModuleGenerator
+            .generate(
+                featureHint,
+                viewModels = listOf(viewModel),
+            ).toString()
 
         assertContains(code, "@file:OptIn(KoreInternalApi::class)")
         val exported = KoinModuleGenerator.export(feature, null, featureHint, emptyList()).toString()
@@ -102,7 +129,11 @@ class GeneratorsTest {
             viewModel.copy(viewModel = ClassName("app.sessions", "Screen${it}ViewModel"))
         }
 
-        val code = KoinModuleGenerator.generate(featureHint, viewModels = many).toString()
+        val code = KoinModuleGenerator
+            .generate(
+                featureHint,
+                viewModels = many,
+            ).toString()
 
         assertContains(code, "private val localModulePart1: Module")
         assertContains(code, "private val localModulePart2: Module")
@@ -120,14 +151,19 @@ class GeneratorsTest {
 
     @Test
     fun givenHttpClients_whenKoinModuleGenerated_thenRegistersThemBeforeViewModels() {
-        val code = KoinModuleGenerator.generate(
-            featureHint,
-            viewModels = listOf(viewModel),
-            httpClients = listOf(
-                ClientInstanceSpec(MemberName("app.net", "authClient"), "auth", emptyList()),
-                ClientInstanceSpec(MemberName("app.net", "apiClient"), null, listOf(InjectedParamSpec("httpClient", null, false))),
-            ),
-        ).toString()
+        val code = KoinModuleGenerator
+            .generate(
+                featureHint,
+                viewModels = listOf(viewModel),
+                httpClients = listOf(
+                    ClientInstanceSpec(MemberName("app.net", "authClient"), "auth", emptyList()),
+                    ClientInstanceSpec(
+                        MemberName("app.net", "apiClient"),
+                        null,
+                        listOf(InjectedParamSpec("httpClient", null, false)),
+                    ),
+                ),
+            ).toString()
 
         assertContains(code, "single<HttpClient> { apiClient(\n")
         assertContains(code, "httpClient = get(),")
@@ -138,18 +174,19 @@ class GeneratorsTest {
     @Test
     fun givenSingleExtraBinding_whenGenerated_thenUsesInfixBind() {
         val clock = ClassName("app.sessions", "SystemClock")
-        val code = KoinModuleGenerator.generate(
-            featureHint,
-            viewModels = emptyList(),
-            generalDefinitions = listOf(
-                DefinitionSpec(
-                    DefinitionSpec.Kind.SINGLE,
-                    clock,
-                    DefinitionSpec.Creation.Constructor(clock),
-                    binds = listOf(ClassName("app.sessions", "Clock")),
+        val code = KoinModuleGenerator
+            .generate(
+                featureHint,
+                viewModels = emptyList(),
+                generalDefinitions = listOf(
+                    DefinitionSpec(
+                        DefinitionSpec.Kind.SINGLE,
+                        clock,
+                        DefinitionSpec.Creation.Constructor(clock),
+                        binds = listOf(ClassName("app.sessions", "Clock")),
+                    ),
                 ),
-            ),
-        ).toString()
+            ).toString()
 
         assertContains(code, "single { SystemClock() } bind Clock::class")
     }
@@ -162,36 +199,41 @@ class GeneratorsTest {
         val implementation = ClassName("app.sessions", "SessionRepositoryImpl")
         val useCase = ClassName("app.sessions", "LoadSessionUC")
         val http = ClassName("app.net", "Transport")
-        val code = KoinModuleGenerator.generate(
-            featureHint,
-            viewModels = listOf(viewModel),
-            httpClients = listOf(ClientInstanceSpec(MemberName("app.net", "apiClient"), null, emptyList())),
-            generalDefinitions = listOf(
-                DefinitionSpec(
-                    DefinitionSpec.Kind.SINGLE,
-                    store,
-                    DefinitionSpec.Creation.Constructor(store),
-                    binds = listOf(ClassName("app.sessions", "Store"), ClassName("app.sessions", "Cache")),
-                    name = "session",
+        val code = KoinModuleGenerator
+            .generate(
+                featureHint,
+                viewModels = listOf(viewModel),
+                httpClients = listOf(ClientInstanceSpec(MemberName("app.net", "apiClient"), null, emptyList())),
+                generalDefinitions = listOf(
+                    DefinitionSpec(
+                        DefinitionSpec.Kind.SINGLE,
+                        store,
+                        DefinitionSpec.Creation.Constructor(store),
+                        binds = listOf(ClassName("app.sessions", "Store"), ClassName("app.sessions", "Cache")),
+                        name = "session",
+                    ),
+                    DefinitionSpec(
+                        DefinitionSpec.Kind.FACTORY,
+                        http,
+                        DefinitionSpec.Creation.Function(MemberName("app.net", "httpClient")),
+                        params = listOf(InjectedParamSpec("engine", null, false)),
+                    ),
                 ),
-                DefinitionSpec(
-                    DefinitionSpec.Kind.FACTORY,
-                    http,
-                    DefinitionSpec.Creation.Function(MemberName("app.net", "httpClient")),
-                    params = listOf(InjectedParamSpec("engine", null, false)),
+                dataSources = listOf(
+                    DefinitionSpec(DefinitionSpec.Kind.FACTORY, remote, DefinitionSpec.Creation.Constructor(remote)),
                 ),
-            ),
-            dataSources = listOf(DefinitionSpec(DefinitionSpec.Kind.FACTORY, remote, DefinitionSpec.Creation.Constructor(remote))),
-            repositories = listOf(
-                DefinitionSpec(
-                    DefinitionSpec.Kind.FACTORY,
-                    repository,
-                    DefinitionSpec.Creation.Constructor(implementation),
-                    params = listOf(InjectedParamSpec("remote", null, false)),
+                repositories = listOf(
+                    DefinitionSpec(
+                        DefinitionSpec.Kind.FACTORY,
+                        repository,
+                        DefinitionSpec.Creation.Constructor(implementation),
+                        params = listOf(InjectedParamSpec("remote", null, false)),
+                    ),
                 ),
-            ),
-            useCases = listOf(DefinitionSpec(DefinitionSpec.Kind.FACTORY, useCase, DefinitionSpec.Creation.Constructor(useCase))),
-        ).toString()
+                useCases = listOf(
+                    DefinitionSpec(DefinitionSpec.Kind.FACTORY, useCase, DefinitionSpec.Creation.Constructor(useCase)),
+                ),
+            ).toString()
 
         val ordered = listOf(
             "single<HttpClient> { apiClient() }",

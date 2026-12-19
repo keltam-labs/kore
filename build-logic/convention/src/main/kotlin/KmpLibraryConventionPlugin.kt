@@ -20,7 +20,10 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("kore.publish")
 
         val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
-        configureKmpTargets(koreNamespace(), headless = true)
+        configureKmpTargets(
+            koreNamespace(),
+            headless = true,
+        )
         extensions.configure<KotlinMultiplatformExtension> {
             explicitApi()
             sourceSets.getByName("commonTest").dependencies {
@@ -45,8 +48,7 @@ internal const val KORE_JVM_TOOLCHAIN = 17
  *
  * Repite el prefijo de [KORE_GROUP]: si cambia el grupo, cambia también aquí.
  */
-internal fun Project.koreNamespace(): String =
-    "com.keltam." + name.replace('-', '.')
+internal fun Project.koreNamespace(): String = "com.keltam." + name.replace('-', '.')
 
 /** La librería [alias] del catálogo, o un error que dice cuál falta. */
 private fun VersionCatalog.libraryOf(alias: String): Provider<MinimalExternalModuleDependency> =

@@ -28,8 +28,11 @@ public object IosMicrophonePermission : SpeechMicrophonePermission {
     override suspend fun request(): Boolean = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
             val reply: (Boolean) -> Unit = { granted -> continuation.resume(granted) }
-            if (hasAudioApplication) AVAudioApplication.requestRecordPermissionWithCompletionHandler(reply)
-            else AVAudioSession.sharedInstance().requestRecordPermission(reply)
+            if (hasAudioApplication) {
+                AVAudioApplication.requestRecordPermissionWithCompletionHandler(reply)
+            } else {
+                AVAudioSession.sharedInstance().requestRecordPermission(reply)
+            }
         }
     }
 }

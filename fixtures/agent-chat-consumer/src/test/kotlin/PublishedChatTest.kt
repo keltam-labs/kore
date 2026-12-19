@@ -13,10 +13,10 @@ import com.keltam.kore.agent.LlmStopReason
 import com.keltam.kore.agent.ui.AgentChatConfig
 import com.keltam.kore.agent.ui.AgentChatItem
 import com.keltam.kore.agent.ui.AgentChatOwner
-import com.keltam.kore.agent.ui.AgentChatUiState
-import com.keltam.kore.agent.ui.AgentChatVoiceState
 import com.keltam.kore.agent.ui.AgentChatUiIntent
+import com.keltam.kore.agent.ui.AgentChatUiState
 import com.keltam.kore.agent.ui.AgentChatViewModel
+import com.keltam.kore.agent.ui.AgentChatVoiceState
 import com.keltam.kore.agent.ui.agentChatViewModel
 import com.keltam.kore.agent.ui.rememberAgentChatOwner
 import com.keltam.kore.driver.KoreDriver
@@ -63,10 +63,12 @@ class PublishedChatTest {
     @Test
     fun givenPublishedChatWithRecognizer_whenDictating_thenUsesTheKoinBinding() = runComposeUiTest {
         val speech = FakeSpeechRecognizer()
-        val app = startChatConsumer(module {
-            single<SpeechRecognizer> { speech }
-            single<LlmClient> { LlmClient { error("El dictado solo edita el borrador") } }
-        })
+        val app = startChatConsumer(
+            module {
+                single<SpeechRecognizer> { speech }
+                single<LlmClient> { LlmClient { error("El dictado solo edita el borrador") } }
+            },
+        )
         var chatOwner: AgentChatOwner? = null
         lateinit var chat: AgentChatViewModel
         try {
@@ -101,10 +103,12 @@ class PublishedChatTest {
                 LlmResponse(listOf(LlmBlock.Text(response)), LlmStopReason.EndTurn)
             }
         }
-        val app = startChatConsumer(module {
-            single<LlmClient> { client }
-            single { config }
-        })
+        val app = startChatConsumer(
+            module {
+                single<LlmClient> { client }
+                single { config }
+            },
+        )
         try {
             val driver = app.koin.get<KoreDriver>()
             lateinit var chat: AgentChatViewModel
@@ -115,23 +119,39 @@ class PublishedChatTest {
                 KoreNavHost(NotesRoute)
             }
             onNodeWithText("Notas: 0").assertIsDisplayed()
-            val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+            val screen = driver
+                .screens()
+                .getValue("screens")
+                .jsonArray
+                .single()
+                .jsonObject
             val screenId = screen.getValue("screen")
             assertEquals(JsonPrimitive("notas"), screen.getValue("route").jsonObject["type"])
             val intents = screen.getValue("intents").jsonArray.associate {
-                it.jsonObject.getValue("type").jsonPrimitive.content to it.jsonObject.getValue("description")
+                it.jsonObject
+                    .getValue("type")
+                    .jsonPrimitive.content to it.jsonObject.getValue("description")
             }
             assertEquals(
-                mapOf("add-note" to JsonPrimitive("Añade una nota"), "clear-notes" to JsonPrimitive("Limpia las notas")),
+                mapOf(
+                    "add-note" to JsonPrimitive("Añade una nota"),
+                    "clear-notes" to JsonPrimitive("Limpia las notas"),
+                ),
                 intents,
             )
-            val navigate = driver.call("kore_navigate", """{"type":"com.keltam.kore.agent.ui.AgentChatViewModel","json":{}}""")
+            val navigate = driver.call(
+                "kore_navigate",
+                """{"type":"com.keltam.kore.agent.ui.AgentChatViewModel","json":{}}""",
+            )
             assertEquals("unknown_route", errorCode(navigate.jsonObject))
-            val dispatch = driver.call("kore_dispatch", buildJsonObject {
-                put("screen", screenId)
-                put("type", "com.keltam.kore.agent.ui.AgentChatUiIntent.Send")
-                put("json", JsonObject(emptyMap()))
-            })
+            val dispatch = driver.call(
+                "kore_dispatch",
+                buildJsonObject {
+                    put("screen", screenId)
+                    put("type", "com.keltam.kore.agent.ui.AgentChatUiIntent.Send")
+                    put("json", JsonObject(emptyMap()))
+                },
+            )
             assertEquals("unknown_intent", errorCode(dispatch.jsonObject))
 
             args["host"] = screen.getValue("host")
@@ -158,7 +178,12 @@ class PublishedChatTest {
             if (replaceScreen) {
                 assertIs<KoreNavigationResult.Navigated>(driver.navigate("notas", "{}").outcome)
                 onNodeWithText("Notas: 0").assertIsDisplayed()
-                val current = driver.screens().getValue("screens").jsonArray.single().jsonObject
+                val current = driver
+                    .screens()
+                    .getValue("screens")
+                    .jsonArray
+                    .single()
+                    .jsonObject
                 assertNotEquals(screenId, current.getValue("screen"))
                 assertEquals(pending, chat.uiState.pendingApproval)
             }
@@ -169,10 +194,20 @@ class PublishedChatTest {
             val toolNames = requests.first().tools.map { it.name }
             assertTrue(toolNames.isNotEmpty())
             assertEquals(driver.tools().map { it.name }, toolNames)
-            val result = requests.last().messages.last().content.filterIsInstance<LlmBlock.ToolResult>().single()
+            val result = requests
+                .last()
+                .messages
+                .last()
+                .content
+                .filterIsInstance<LlmBlock.ToolResult>()
+                .single()
             assertEquals(replaceScreen, result.isError)
-            if (replaceScreen) assertEquals("stale", errorCode(Json.parseToJsonElement(result.content).jsonObject))
-            val step = chat.uiState.items.filterIsInstance<AgentChatItem.Step>().single()
+            if (replaceScreen) {
+                assertEquals("stale", errorCode(Json.parseToJsonElement(result.content).jsonObject))
+            }
+            val step = chat.uiState.items
+                .filterIsInstance<AgentChatItem.Step>()
+                .single()
             assertEquals(if (replaceScreen) KoreAgentToolStatus.Failed else KoreAgentToolStatus.Succeeded, step.status)
             assertNull(chat.uiState.pendingApproval)
             assertNull(chat.uiState.error)
@@ -203,27 +238,29 @@ class PublishedChatTest {
         lateinit var arguments: JsonObject
         var chatOwner: AgentChatOwner? = null
         var observer: Job? = null
-        val app = startChatConsumer(module {
-            single<BeforeAddingNote> {
-                BeforeAddingNote {
-                    entered.complete(Unit)
-                    release.await()
-                }
-            }
-            single<LlmClient> {
-                LlmClient { request ->
-                    requests += request
-                    if (requests.size == 1) {
-                        LlmResponse(
-                            listOf(LlmBlock.ToolUse("add", "kore_dispatch", arguments)),
-                            LlmStopReason.ToolUse,
-                        )
-                    } else {
-                        LlmResponse(listOf(LlmBlock.Text("Respuesta inesperada")), LlmStopReason.EndTurn)
+        val app = startChatConsumer(
+            module {
+                single<BeforeAddingNote> {
+                    BeforeAddingNote {
+                        entered.complete(Unit)
+                        release.await()
                     }
                 }
-            }
-        })
+                single<LlmClient> {
+                    LlmClient { request ->
+                        requests += request
+                        if (requests.size == 1) {
+                            LlmResponse(
+                                listOf(LlmBlock.ToolUse("add", "kore_dispatch", arguments)),
+                                LlmStopReason.ToolUse,
+                            )
+                        } else {
+                            LlmResponse(listOf(LlmBlock.Text("Respuesta inesperada")), LlmStopReason.EndTurn)
+                        }
+                    }
+                }
+            },
+        )
         try {
             val driver = app.koin.get<KoreDriver>()
             lateinit var chat: AgentChatViewModel
@@ -234,7 +271,12 @@ class PublishedChatTest {
                 KoreNavHost(NotesRoute)
             }
             onNodeWithText("Notas: 0").assertIsDisplayed()
-            val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+            val screen = driver
+                .screens()
+                .getValue("screens")
+                .jsonArray
+                .single()
+                .jsonObject
             arguments = buildJsonObject {
                 put("screen", screen.getValue("screen"))
                 put("type", "add-note")
@@ -268,7 +310,10 @@ class PublishedChatTest {
                 assertEquals(1, requests.size)
                 assertEquals(
                     KoreAgentToolStatus.Running,
-                    chat.uiState.items.filterIsInstance<AgentChatItem.Step>().single().status,
+                    chat.uiState.items
+                        .filterIsInstance<AgentChatItem.Step>()
+                        .single()
+                        .status,
                 )
                 release.complete(Unit)
             }
@@ -284,7 +329,10 @@ class PublishedChatTest {
                 } else {
                     assertEquals(
                         KoreAgentToolStatus.Succeeded,
-                        chat.uiState.items.filterIsInstance<AgentChatItem.Step>().single().status,
+                        chat.uiState.items
+                            .filterIsInstance<AgentChatItem.Step>()
+                            .single()
+                            .status,
                     )
                     assertEquals("Repite", chat.uiState.input)
                 }
@@ -297,6 +345,9 @@ class PublishedChatTest {
         }
     }
 
-    private fun errorCode(result: JsonObject): String =
-        result.getValue("error").jsonObject.getValue("code").jsonPrimitive.content
+    private fun errorCode(result: JsonObject): String = result
+        .getValue("error")
+        .jsonObject
+        .getValue("code")
+        .jsonPrimitive.content
 }

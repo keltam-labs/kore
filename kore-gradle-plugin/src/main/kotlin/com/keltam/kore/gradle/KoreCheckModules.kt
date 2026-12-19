@@ -36,7 +36,9 @@ abstract class KoreCheckModules : DefaultTask() {
             parentFile.mkdirs()
             writeText(if (message.isEmpty()) "" else "$message\n")
         }
-        if (problems.isEmpty()) return
+        if (problems.isEmpty()) {
+            return
+        }
         when (mode.get()) {
             KoreModuleCheck.Strict -> throw GradleException(message)
             KoreModuleCheck.Warn -> logger.warn(message)
@@ -48,7 +50,10 @@ abstract class KoreCheckModules : DefaultTask() {
 internal const val MODULE_LAYER = "com.keltam.kore.module.layer"
 private const val MODULE_FEATURE = "com.keltam.kore.module.feature"
 
-internal fun Project.configureModuleCheck(kore: KoreExtension, androidClasspaths: Set<String>) {
+internal fun Project.configureModuleCheck(
+    kore: KoreExtension,
+    androidClasspaths: Set<String>,
+) {
     var check: TaskProvider<KoreCheckModules>? = null
     var source = KoreModule(null, null)
     val report = layout.buildDirectory.file("reports/kore/modules.txt")
@@ -83,7 +88,9 @@ internal fun Project.configureModuleCheck(kore: KoreExtension, androidClasspaths
     gradle.projectsEvaluated {
         val taskProvider = check ?: return@projectsEvaluated
         val mode = kore.moduleCheck
-        if (mode == KoreModuleCheck.Off) return@projectsEvaluated
+        if (mode == KoreModuleCheck.Off) {
+            return@projectsEvaluated
+        }
         val problems = moduleViolations(source, androidClasspaths + kotlinMainClasspaths())
         taskProvider.configure { task ->
             task.violations.set(problems)
@@ -102,13 +109,18 @@ private fun Project.kotlinMainClasspaths(): List<String> {
             listOf(extensions.getByType(KotlinJvmProjectExtension::class.java).target)
         else -> emptyList()
     }
-    return targets.mapNotNull { it.compilations.findByName(KotlinCompilation.MAIN_COMPILATION_NAME) }
+    return targets
+        .mapNotNull { it.compilations.findByName(KotlinCompilation.MAIN_COMPILATION_NAME) }
         .flatMap { listOfNotNull(it.compileDependencyConfigurationName, it.runtimeDependencyConfigurationName) }
 }
 
-private fun Project.moduleViolations(source: KoreModule, productionClasspaths: Set<String>): List<String> {
+private fun Project.moduleViolations(
+    source: KoreModule,
+    productionClasspaths: Set<String>,
+): List<String> {
     val declaredDesign = declaredDesignPaths()
     val targets = mutableMapOf<String, KoreModule>()
+
     fun target(path: String): KoreModule = targets.getOrPut(path) {
         val metadata = rootProject.findProject(path)?.extensions?.extraProperties
         if (metadata != null && metadata.has(MODULE_LAYER)) {
@@ -122,13 +134,15 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
 
     val layerViolations = configurations.flatMap { configuration ->
         // Un proyecto puede depender de sí mismo: los tests de host del plugin KMP de Android lo hacen.
-        configuration.dependencies.withType(ProjectDependency::class.java).filter { it.path != path }.mapNotNull { dependency ->
+        configuration.dependencies.withType(ProjectDependency::class.java).filter { it.path != path }.mapNotNull {
+            dependency ->
             val rule = violatedRule(source, target(dependency.path)) ?: return@mapNotNull null
             "Kore ($path): ${configuration.name} → ${dependency.path}. $rule"
         }
     }
     val fixtureViolations = productionClasspaths.mapNotNull(configurations::findByName).flatMap { classpath ->
-        classpath.allDependencies.withType(ProjectDependency::class.java)
+        classpath.allDependencies
+            .withType(ProjectDependency::class.java)
             .filter { it.path != path && target(it.path).layer == KoreLayer.Fixture }
             .map { dependency ->
                 "Kore ($path): ${classpath.name} → ${dependency.path}. " +
@@ -138,37 +152,63 @@ private fun Project.moduleViolations(source: KoreModule, productionClasspaths: S
     return (layerViolations + fixtureViolations).distinct().sorted()
 }
 
-private fun violatedRule(source: KoreModule, target: KoreModule): String? {
+private fun violatedRule(
+    source: KoreModule,
+    target: KoreModule,
+): String? {
     val from = source.layer ?: return null
     val to = target.layer ?: return null
     if (from == KoreLayer.Design) {
-        return if (to == KoreLayer.Core || to == KoreLayer.Design) null
-        else "design solo puede depender de core y design.\nMueve el contrato compartido a core o declara su capa."
+        return if (to == KoreLayer.Core || to == KoreLayer.Design) {
+            null
+        } else {
+            "design solo puede depender de core y design.\nMueve el contrato compartido a core o declara su capa."
+        }
     }
     val sameFeature = source.feature != null && source.feature == target.feature
     return when {
         to == KoreLayer.Design ->
-            if (from in designConsumers) null
-            else "${from.name.lowercase()} no puede depender de design.\nUsa design desde ui, app o navigation."
+            if (from in designConsumers) {
+                null
+            } else {
+                "${from.name.lowercase()} no puede depender de design.\nUsa design desde ui, app o navigation."
+            }
         from == KoreLayer.App -> null
         from == KoreLayer.Core || from == KoreLayer.Navigation ->
-            if (to in featureLayers) "${from.name.lowercase()} no puede depender de features.\nMueve el contrato compartido a core."
-            else null
+            if (to in
+                featureLayers
+            ) {
+                "${from.name.lowercase()} no puede depender de features.\nMueve el contrato compartido a core."
+            } else {
+                null
+            }
         from == KoreLayer.Fixture ->
-            if (to == KoreLayer.Domain && sameFeature) null
-            else "fixture solo puede depender del domain de su feature.\nUsa el contrato de su propio domain."
+            if (to == KoreLayer.Domain && sameFeature) {
+                null
+            } else {
+                "fixture solo puede depender del domain de su feature.\nUsa el contrato de su propio domain."
+            }
         to == KoreLayer.Fixture -> null // El acceso desde producción se valida en los classpaths.
         to in implementationLayers && !sameFeature ->
             "Una feature no puede depender de ui ni de data de otra feature.\nDepende de su domain."
         from == KoreLayer.Domain ->
-            if (to == KoreLayer.Domain && !sameFeature) null
-            else "domain solo puede depender del domain de otras features.\nExtrae el contrato a un domain."
+            if (to == KoreLayer.Domain && !sameFeature) {
+                null
+            } else {
+                "domain solo puede depender del domain de otras features.\nExtrae el contrato a un domain."
+            }
         from == KoreLayer.Data ->
-            if (to == KoreLayer.Domain || to == KoreLayer.Core) null
-            else "data solo puede depender de domain y core.\nUsa un contrato en domain o un módulo de core."
+            if (to == KoreLayer.Domain || to == KoreLayer.Core) {
+                null
+            } else {
+                "data solo puede depender de domain y core.\nUsa un contrato en domain o un módulo de core."
+            }
         from == KoreLayer.Ui ->
-            if (to == KoreLayer.Domain || to == KoreLayer.Core || to == KoreLayer.Navigation) null
-            else "ui solo puede depender de domain, core, navigation y design.\nDeclara el contrato en domain y conéctalo en app."
+            if (to == KoreLayer.Domain || to == KoreLayer.Core || to == KoreLayer.Navigation) {
+                null
+            } else {
+                "ui solo puede depender de domain, core, navigation y design.\nDeclara el contrato en domain y conéctalo en app."
+            }
         else -> null
     }
 }

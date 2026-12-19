@@ -5,10 +5,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
+import okio.FileSystem
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
-import okio.FileSystem
 
 /** Crea el backend Whisper local para iOS. */
 public object KoreSpeechWhisper {
@@ -36,8 +36,11 @@ public object KoreSpeechWhisper {
 
 private val iosMicrophone = IosPcmMicrophone()
 
-internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(Darwin, configure)
+internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
+    HttpClient(Darwin, configure)
+
 internal actual fun isWhisperSupported(): Boolean = true
+
 internal actual fun isNativeLoadFailure(error: Throwable): Boolean = false
 
 internal actual val whisperFileSystem: FileSystem get() = FileSystem.SYSTEM

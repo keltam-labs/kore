@@ -38,7 +38,6 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelScopeTest {
-
     @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
 
     @Test
@@ -150,17 +149,24 @@ class ViewModelScopeTest {
         }
     }
 
-    private data class ProbeState(val value: Int = 0) : UiState
+    private data class ProbeState(
+        val value: Int = 0,
+    ) : UiState
 
     private sealed interface ProbeIntent : UiIntent {
         data object Fail : ProbeIntent
+
         data object Count : ProbeIntent
+
         data object Wait : ProbeIntent
     }
 
     private sealed interface ProbeEffect : UiEffect
 
-    private class ProbeViewModel : KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), { ProbeState() }) {
+    private class ProbeViewModel :
+        KoreViewModel<ProbeState, ProbeIntent, ProbeEffect>(SavedStateHandle(), {
+            ProbeState()
+        }) {
         /** El scope propio de [KoreViewModel], el que ven las acciones dentro de la clase. */
         val koreScope: CoroutineScope get() = viewModelScope
 

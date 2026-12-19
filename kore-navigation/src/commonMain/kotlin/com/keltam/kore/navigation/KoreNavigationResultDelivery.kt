@@ -22,8 +22,10 @@ private val resultTargetFactory = viewModelFactory { initializer { ResultTarget(
 private class ReceiverNotCreated : RuntimeException()
 
 private val lookupOnly = object : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T =
-        throw ReceiverNotCreated()
+    override fun <T : ViewModel> create(
+        modelClass: KClass<T>,
+        extras: CreationExtras,
+    ): T = throw ReceiverNotCreated()
 }
 
 private fun NavBackStackEntry.resultTarget(): ResultTarget =
@@ -36,17 +38,24 @@ internal fun NavBackStackEntry.bindKoreResultTarget(type: KClass<out ViewModel>)
     drainResults(target, type)
 }
 
-internal fun NavBackStackEntry.deliverKoreResult(command: NavCommand.Back, model: KClass<*>? = null) {
+internal fun NavBackStackEntry.deliverKoreResult(
+    command: NavCommand.Back,
+    model: KClass<*>? = null,
+) {
     val target = resultTarget()
     target.pending.addLast(command)
     val type = target.type ?: model
-    if (type != null) drainResults(target, type)
+    if (type != null) {
+        drainResults(target, type)
+    }
 }
 
 /** El registro describe el mismo tipo con el que Koin accede al almacén de la entrada. */
 @Suppress("UNCHECKED_CAST")
 internal fun NavBackStackEntry.liveKoreViewModel(model: KClass<*>): KoreViewModel<*, *, *>? {
-    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return null
+    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+        return null
+    }
     return try {
         ViewModelProvider.create(this, lookupOnly)[model as KClass<out ViewModel>] as? KoreViewModel<*, *, *>
     } catch (_: ReceiverNotCreated) {
@@ -55,16 +64,23 @@ internal fun NavBackStackEntry.liveKoreViewModel(model: KClass<*>): KoreViewMode
 }
 
 @OptIn(KoreInternalApi::class)
-private fun NavBackStackEntry.drainResults(target: ResultTarget, type: KClass<*>) {
-    if (target.pending.isEmpty()) return
+private fun NavBackStackEntry.drainResults(
+    target: ResultTarget,
+    type: KClass<*>,
+) {
+    if (target.pending.isEmpty()) {
+        return
+    }
     val receiver = liveKoreViewModel(type) ?: return
     while (target.pending.isNotEmpty()) {
         val command = target.pending.removeFirst()
         val result = checkNotNull(command.result)
         if (!receiver.enqueueKoreResult(result)) {
-            UncaughtIntentErrors.reportNavigationError(IllegalArgumentException(
-                "${command.viewModel}.${command.action}: la entrada ${destination.route} no acepta el intent ${result::class}",
-            ))
+            UncaughtIntentErrors.reportNavigationError(
+                IllegalArgumentException(
+                    "${command.viewModel}.${command.action}: la entrada ${destination.route} no acepta el intent ${result::class}",
+                ),
+            )
         }
     }
 }

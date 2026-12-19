@@ -5,7 +5,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 internal open class DictationFixture {
-
     protected val recognizer = FakeSpeechRecognizer()
 
     /** El campo del ViewModel: lo que el controlador lee y lo que escribe con cada cambio. */

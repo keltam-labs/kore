@@ -1,9 +1,9 @@
 package com.keltam.kore.speech
 
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Incorpora parciales y finales a un campo editable. Conserva las ediciones del usuario
@@ -26,7 +26,6 @@ public class DictationController(
     private val maxDuration: Duration = 5.minutes,
     private val finalTimeout: Duration = speechRecognizer.partialCadence.defaultFinalTimeout,
 ) {
-
     /** Cómo está el micrófono: el último estado que se avisó por [onUpdate]. */
     public var state: DictationState = DictationState()
         private set
@@ -47,7 +46,9 @@ public class DictationController(
     /** Empieza a dictar en [languageTag] sobre el texto del campo y reemplaza cualquier sesión anterior. */
     public fun start(languageTag: String): Unit {
         requireLanguageTag(languageTag)
-        if (!scope.isActive) return
+        if (!scope.isActive) {
+            return
+        }
         recognition.cancel()
         textBefore = currentText()
         lastDictated = textBefore
@@ -80,7 +81,10 @@ public class DictationController(
                     update(DictationUpdate(state = DictationState()))
                 }
             } else if (expired && event is SpeechEvent.Failure && event.error != SpeechError.Replaced) {
-                finish(spoken = state.heard, error = event.error)
+                finish(
+                    spoken = state.heard,
+                    error = event.error,
+                )
             } else {
                 onEvent(event)
             }
@@ -89,7 +93,9 @@ public class DictationController(
 
     /** Pide el final del dictado activo o cancela la sesión si aún se está preparando. */
     public fun stop(): Unit {
-        if (!state.isListening) return
+        if (!state.isListening) {
+            return
+        }
         if (!recognition.collecting || (state.isPreparing && !state.isTranscribing)) {
             cancel()
         } else {
@@ -105,14 +111,23 @@ public class DictationController(
 
     /** «Cancelar» en la barra de voz: corta el dictado y el campo vuelve a como estaba al empezar. */
     public fun discard(): Unit {
-        if (!state.isListening) return
+        if (!state.isListening) {
+            return
+        }
         recognition.cancel()
-        update(DictationUpdate(state = DictationState(), text = textBefore))
+        update(
+            DictationUpdate(
+                state = DictationState(),
+                text = textBefore,
+            ),
+        )
     }
 
     /** El usuario escribió en el campo: detiene el dictado según [stop] una sola vez por sesión. */
     public fun onUserTyped(): Unit {
-        if (!state.isListening || typedDuringDictation) return
+        if (!state.isListening || typedDuringDictation) {
+            return
+        }
         typedDuringDictation = true
         stop()
     }
@@ -120,18 +135,35 @@ public class DictationController(
     private fun onEvent(event: SpeechEvent) {
         when (event) {
             is SpeechEvent.Preparing -> {
-                update(DictationUpdate(state = DictationState(isListening = true, isPreparing = true, progress = event.progress)))
+                update(
+                    DictationUpdate(
+                        state = DictationState(
+                            isListening = true,
+                            isPreparing = true,
+                            progress = event.progress,
+                        ),
+                    ),
+                )
             }
             SpeechEvent.Listening -> {
                 update(DictationUpdate(state = DictationState(isListening = true)))
             }
             // el nivel solo mientras se escucha (no al preparar ni al transcribir)
             is SpeechEvent.Level ->
-                if (state.isListening && !state.isPreparing) update(DictationUpdate(state = state.copy(level = event.value)))
+                if (state.isListening &&
+                    !state.isPreparing
+                ) {
+                    update(DictationUpdate(state = state.copy(level = event.value)))
+                }
             SpeechEvent.Transcribing ->
                 update(
                     DictationUpdate(
-                        state = DictationState(isListening = true, isPreparing = true, isTranscribing = true, heard = state.heard),
+                        state = DictationState(
+                            isListening = true,
+                            isPreparing = true,
+                            isTranscribing = true,
+                            heard = state.heard,
+                        ),
                     ),
                 )
             SpeechEvent.SpeechEnded -> Unit
@@ -139,23 +171,42 @@ public class DictationController(
                 val spoken = corrections.correct(event.text)
                 update(
                     DictationUpdate(
-                        state = DictationState(isListening = true, level = state.level, heard = spoken),
+                        state = DictationState(
+                            isListening = true,
+                            level = state.level,
+                            heard = spoken,
+                        ),
                         text = dictated(spoken = spoken),
                         audio = event.audio,
                     ),
                 )
             }
-            is SpeechEvent.Final -> finish(spoken = corrections.correct(event.text), audio = event.audio)
+            is SpeechEvent.Final -> finish(
+                spoken = corrections.correct(event.text),
+                audio = event.audio,
+            )
             is SpeechEvent.Failure -> {
-                update(DictationUpdate(state = DictationState(), error = event.error))
+                update(
+                    DictationUpdate(
+                        state = DictationState(),
+                        error = event.error,
+                    ),
+                )
             }
         }
     }
 
-    private fun finish(spoken: String, error: SpeechError? = null, audio: SpeechAudio? = null) {
+    private fun finish(
+        spoken: String,
+        error: SpeechError? = null,
+        audio: SpeechAudio? = null,
+    ) {
         val current = currentText()
         val canAppend = current.startsWith(lastDictated)
-        val text = dictated(spoken = spoken, current = current)
+        val text = dictated(
+            spoken = spoken,
+            current = current,
+        )
         update(
             DictationUpdate(
                 state = DictationState(),
@@ -172,8 +223,13 @@ public class DictationController(
      * El campo con lo reconocido hasta ahora ([spoken]) en lugar del parcial anterior. Si el usuario escribió después del
      * último parcial, lo suyo queda a continuación; si editó lo dictado, su texto queda tal cual.
      */
-    private fun dictated(spoken: String, current: String = currentText()): String {
-        if (!current.startsWith(lastDictated)) return current
+    private fun dictated(
+        spoken: String,
+        current: String = currentText(),
+    ): String {
+        if (!current.startsWith(lastDictated)) {
+            return current
+        }
         val typed = current.removePrefix(lastDictated)
         val available = maxLength.coerceAtLeast(0) - typed.length
         val next = if (available > textBefore.length) {

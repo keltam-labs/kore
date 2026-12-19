@@ -18,8 +18,18 @@ internal fun KoreHostRouter.record(
         val finalRoute = to?.let(registry::observedRoute) ?: return
         val sourceRoute = if (start != null) {
             registry.destination(start::class)?.let { registry.observedRoute(it, start) }
-        } else from?.let(registry::observedRoute)
-        KoreNavigationEvent(host, sourceRoute, finalRoute, cause, Clock.System.now(), command?.viewModel, command?.action)
+        } else {
+            from?.let(registry::observedRoute)
+        }
+        KoreNavigationEvent(
+            host,
+            sourceRoute,
+            finalRoute,
+            cause,
+            Clock.System.now(),
+            command?.viewModel,
+            command?.action,
+        )
     } ?: return
     buffer.value = (buffer.value + event).takeLast(50)
 }

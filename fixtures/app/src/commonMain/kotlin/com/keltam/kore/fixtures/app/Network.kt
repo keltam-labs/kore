@@ -8,9 +8,13 @@ import io.ktor.client.HttpClient
 @HttpClientInstance
 internal fun notesHttpClient(config: NotesClientConfig): HttpClient = config.client
 
-internal class NotesClientConfig(val client: HttpClient)
+internal class NotesClientConfig(
+    val client: HttpClient,
+)
 
-internal class StatusClientConfig(val client: HttpClient)
+internal class StatusClientConfig(
+    val client: HttpClient,
+)
 
 @HttpClientInstance(STATUS_CLIENT)
 internal fun statusHttpClient(config: StatusClientConfig): HttpClient = config.client

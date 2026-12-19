@@ -9,7 +9,9 @@ public sealed interface SpeechError {
     public data object ServiceNotAllowed : SpeechError
 
     /** El reconocedor no puede iniciar la sesión en este entorno. */
-    public data class Unavailable(val reason: SpeechUnavailableReason) : SpeechError
+    public data class Unavailable(
+        val reason: SpeechUnavailableReason,
+    ) : SpeechError
 
     /** El servicio necesita conexión a la red. */
     public data object NoNetwork : SpeechError
@@ -33,5 +35,7 @@ public sealed interface SpeechError {
     public data object ModelDownloadFailed : SpeechError
 
     /** Fallo del reconocedor con su causa original. */
-    public data class Failed(val cause: Throwable) : SpeechError
+    public data class Failed(
+        val cause: Throwable,
+    ) : SpeechError
 }

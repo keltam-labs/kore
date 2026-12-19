@@ -3,14 +3,14 @@ package com.keltam.kore.compiler
 import com.keltam.kore.UseCase
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
-import java.io.File
-import java.net.URLClassLoader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.koin.core.module.Module
+import java.io.File
+import java.net.URLClassLoader
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,7 +24,9 @@ class KoreSpecProcessorTest {
                 "notes",
                 description = "Guarda la nota",
             ),
-            SourceFile.kotlin("Layers.kt", """
+            SourceFile.kotlin(
+                "Layers.kt",
+                """
                 package notes
                 import com.keltam.kore.*
                 import com.keltam.kore.networking.Get
@@ -50,7 +52,8 @@ class KoreSpecProcessorTest {
                 object Check {
                     fun run(): String = com.keltam.kore.generated.KoreSpec_notes.json
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             options = mapOf("kore.moduleId" to "notes"),
         )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
@@ -60,12 +63,18 @@ class KoreSpecProcessorTest {
         assertEquals(JsonPrimitive(false), vm.getValue("dispatchable"))
         assertFalse(feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
         assertEquals("", vm.string("description"))
-        val stateField = vm.getValue("uiState").jsonObject.objects("fields").single()
+        val stateField = vm
+            .getValue("uiState")
+            .jsonObject
+            .objects("fields")
+            .single()
         assertEquals("title", stateField.string("name"))
         assertEquals("kotlin.String", stateField.string("type"))
         val intent = vm.objects("intents").single { it.string("name").endsWith(".Save") }
-        assertEquals(listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
-            intent.objects("fields").map { it.string("name") to it.string("type") })
+        assertEquals(
+            listOf("title" to "kotlin.String", "tags" to "kotlin.collections.List<kotlin.String?>"),
+            intent.objects("fields").map { it.string("name") to it.string("type") },
+        )
         assertEquals("notes.Intent.Save", intent.string("type"))
         val action = intent.getValue("action").jsonObject
         assertEquals("save", action.string("name"))
@@ -75,7 +84,15 @@ class KoreSpecProcessorTest {
         assertEquals("notes.Intent.Edit", action.string("handles"))
         assertEquals("notes.Effect.Saved", vm.objects("effects").single().string("name"))
         assertEquals("notes.NotesViewModel.Confirm", module.objects("substates").single().string("name"))
-        assertEquals("notes.ReadParams", module.objects("useCases").single().objects("params").single().string("type"))
+        assertEquals(
+            "notes.ReadParams",
+            module
+                .objects("useCases")
+                .single()
+                .objects("params")
+                .single()
+                .string("type"),
+        )
         assertEquals("notes.ReadResult", module.objects("useCases").single().string("result"))
         assertEquals("notes.NoteRepositoryImpl", module.objects("repositories").single().string("name"))
         assertEquals(
@@ -90,32 +107,48 @@ class KoreSpecProcessorTest {
         assertEquals("GET", endpoint.string("method"))
         assertEquals("notes", endpoint.string("path"))
         assertEquals("kotlin.Int?", endpoint.objects("params").single().string("type"))
-        assertEquals("com.keltam.kore.networking.NetworkOutput<kotlin.collections.List<kotlin.String>>", endpoint.string("result"))
+        assertEquals(
+            "com.keltam.kore.networking.NetworkOutput<kotlin.collections.List<kotlin.String>>",
+            endpoint.string("result"),
+        )
     }
 
     @Test
     fun givenLongLocalSpec_whenCompiled_thenReadsItsEntireDescription() {
         val description = "Nota de prueba ".repeat(600)
         val feature = compile(
-            featureSource("notes", description = description),
-            SourceFile.kotlin("Check.kt", """
+            featureSource(
+                "notes",
+                description = description,
+            ),
+            SourceFile.kotlin(
+                "Check.kt",
+                """
                 package notes
                 object Check {
                     fun run(): String = com.keltam.kore.generated.KoreSpec_notes.json
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             options = mapOf("kore.moduleId" to "notes"),
         )
 
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
-        val intent = modules(feature.run("notes.Check")).single()
-            .objects("viewModels").single().objects("intents").single()
+        val intent = modules(feature.run("notes.Check"))
+            .single()
+            .objects("viewModels")
+            .single()
+            .objects("intents")
+            .single()
         assertEquals(description, intent.string("description"))
     }
 
     @Test
     fun givenTwoFeatures_whenAppCompilesWithoutStart_thenSpecIncludesBothWithEmptyDescriptions() {
-        val notes = compile(featureSource("notes"), options = mapOf("kore.moduleId" to "notes"))
+        val notes = compile(
+            featureSource("notes"),
+            options = mapOf("kore.moduleId" to "notes"),
+        )
         assertEquals(ExitCode.OK, notes.exitCode, notes.messages)
         val profile = compile(
             featureSource("profile"),
@@ -124,7 +157,9 @@ class KoreSpecProcessorTest {
         )
         assertEquals(ExitCode.OK, profile.exitCode, profile.messages)
         val app = compile(
-            SourceFile.kotlin("App.kt", """
+            SourceFile.kotlin(
+                "App.kt",
+                """
                 package app
                 object Check {
                     fun run(): String {
@@ -132,7 +167,8 @@ class KoreSpecProcessorTest {
                         return koreSpecToJson()
                     }
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             classpath = listOf(profile.outputDirectory),
             options = mapOf("kore.app" to "true", "kore.package" to "app", "kore.start" to "false"),
         )
@@ -159,10 +195,15 @@ class KoreSpecProcessorTest {
     @Test
     fun givenDomainWithoutMviRuntime_whenCompiled_thenItPublishesSpecAndHint() {
         val classpath = listOf(UseCase::class.java, Module::class.java).map {
-            File(it.protectionDomain.codeSource.location.toURI())
+            File(
+                it.protectionDomain.codeSource.location
+                    .toURI(),
+            )
         }
         val domain = compile(
-            SourceFile.kotlin("Domain.kt", """
+            SourceFile.kotlin(
+                "Domain.kt",
+                """
                 package domain
                 import com.keltam.kore.UseCase
 
@@ -171,7 +212,8 @@ class KoreSpecProcessorTest {
                 object Check {
                     fun run(): String = com.keltam.kore.generated.KoreSpec_domain.json
                 }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             classpath = classpath,
             inheritClassPath = false,
             options = mapOf("kore.moduleId" to "domain"),
@@ -183,7 +225,11 @@ class KoreSpecProcessorTest {
 
     @Test
     fun givenNavigationContracts_whenGeneratingSpec_thenExportsNavigationContracts() {
-        val result = compile(SourceFile.kotlin("Navigation.kt", """
+        val result =
+            compile(
+                SourceFile.kotlin(
+                    "Navigation.kt",
+                    """
             package nav
             import androidx.lifecycle.SavedStateHandle
             import com.keltam.kore.*
@@ -209,12 +255,19 @@ class KoreSpecProcessorTest {
             object Check {
                 fun run(): String = com.keltam.kore.generated.KoreSpec_nav.json
             }
-        """.trimIndent()), options = mapOf("kore.moduleId" to "nav"))
+                    """.trimIndent(),
+                ),
+                options = mapOf("kore.moduleId" to "nav"),
+            )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val json = result.run("nav.Check")
         assertEquals(JsonPrimitive(4), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
-        val intents = modules(json).single().objects("viewModels").single().objects("intents")
+        val intents = modules(json)
+            .single()
+            .objects("viewModels")
+            .single()
+            .objects("intents")
         val actions = intents.associate { it.string("name") to it.getValue("action").jsonObject }
         val open = actions.getValue("nav.Intent.Open")
         val route = open.objects("navigatesTo").single()

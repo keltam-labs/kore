@@ -25,7 +25,6 @@ import kotlin.test.assertTrue
  * propia clave, y el bus se limpia al terminar.
  */
 class AppSignalTest {
-
     private val stores = mutableListOf<ViewModelStore>()
 
     @AfterTest fun tearDown() {
@@ -62,7 +61,11 @@ class AppSignalTest {
         runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
-            val listener = listener("error") { if (it == "falla") error("falló") }
+            val listener = listener("error") {
+                if (it == "falla") {
+                    error("falló")
+                }
+            }
 
             AppSignal.send("error", "falla")
             AppSignal.send("error", "sigue")
@@ -77,7 +80,11 @@ class AppSignalTest {
         runKoreTest {
             val recorded = mutableListOf<Throwable>()
             UncaughtIntentErrors.install { recorded += it }
-            val listener = listener("timeout") { if (it == "vence") withTimeout(10) { awaitCancellation() } }
+            val listener = listener("timeout") {
+                if (it == "vence") {
+                    withTimeout(10) { awaitCancellation() }
+                }
+            }
 
             AppSignal.send("timeout", "vence")
             AppSignal.send("timeout", "sigue")
@@ -137,8 +144,10 @@ class AppSignalTest {
      * Su `viewModelScope` corre en el `main` de [KoreDispatchers.provider], como el de un `KoreViewModel`: `runKoreTest`
      * no instala `Dispatchers.Main`, y así cada oyente queda suscrito apenas se crea.
      */
-    private class ListenerViewModel(key: String, onReceive: suspend (String) -> Unit) :
-        ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {
+    private class ListenerViewModel(
+        key: String,
+        onReceive: suspend (String) -> Unit,
+    ) : ViewModel(CoroutineScope(SupervisorJob() + KoreDispatchers.provider.main)) {
         val received = mutableListOf<String>()
 
         init {

@@ -35,13 +35,26 @@ public data class AgentChatVoiceState(
 
 /** Entradas visibles de la conversación. */
 public sealed interface AgentChatItem {
-    public data class User(val text: String) : AgentChatItem
-    public data class Assistant(val text: String) : AgentChatItem
-    public data class Step(val call: KoreAgentToolCall, val description: String, val status: KoreAgentToolStatus) : AgentChatItem
+    public data class User(
+        val text: String,
+    ) : AgentChatItem
+
+    public data class Assistant(
+        val text: String,
+    ) : AgentChatItem
+
+    public data class Step(
+        val call: KoreAgentToolCall,
+        val description: String,
+        val status: KoreAgentToolStatus,
+    ) : AgentChatItem
 }
 
 /** Identifica una llamada incluso si el modelo vuelve a usar su ID en el mismo turno o en otro. */
-public data class AgentChatApprovalId(val turn: Long, val call: Int)
+public data class AgentChatApprovalId(
+    val turn: Long,
+    val call: Int,
+)
 
 /**
  * Confirmación que los controles del chat pueden aprobar o rechazar por [id].
@@ -55,17 +68,34 @@ public data class AgentChatApproval(
 
 /** Acciones del chat, independientes de las rutas de la app. */
 public sealed interface AgentChatUiIntent : UiIntent {
-    public data class UpdateInput(val text: String) : AgentChatUiIntent
+    public data class UpdateInput(
+        val text: String,
+    ) : AgentChatUiIntent
+
     public data object Send : AgentChatUiIntent
+
     public data object Cancel : AgentChatUiIntent
-    public data class Approve(val id: AgentChatApprovalId) : AgentChatUiIntent
-    public data class Reject(val id: AgentChatApprovalId) : AgentChatUiIntent
+
+    public data class Approve(
+        val id: AgentChatApprovalId,
+    ) : AgentChatUiIntent
+
+    public data class Reject(
+        val id: AgentChatApprovalId,
+    ) : AgentChatUiIntent
+
     public data object Clear : AgentChatUiIntent
+
     public data object StartDictation : AgentChatUiIntent
+
     public data object StopDictation : AgentChatUiIntent
+
     public data object CancelDictation : AgentChatUiIntent
+
     public data object EnableVoiceMode : AgentChatUiIntent
+
     public data object DisableVoiceMode : AgentChatUiIntent
+
     /** Cierra la captura al ocultar el chat y conserva su sesión de conversación. */
     public data object StopListening : AgentChatUiIntent
 }

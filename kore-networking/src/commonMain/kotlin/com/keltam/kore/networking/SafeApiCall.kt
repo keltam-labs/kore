@@ -21,19 +21,26 @@ import kotlinx.serialization.SerializationException
  * Ejecuta [block] y traduce sus excepciones a un resultado tipado. Con `expectSuccess = false`,
  * llama a [requireSuccess] sobre la respuesta antes de decodificarla.
  */
-public suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T> =
-    safeApiCall(mapper = null, block = block)
+public suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T> = safeApiCall(
+    mapper = null,
+    block = block,
+)
 
 /**
  * Ejecuta [block] y aplica [mapper] una vez si falla. Las excepciones del mapper se propagan.
  * El código generado puede pasar el mapper opcional que la app registra en Koin.
  */
-public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend () -> T): NetworkOutput<T> {
+public suspend fun <T> safeApiCall(
+    mapper: NetworkErrorMapper?,
+    block: suspend () -> T,
+): NetworkOutput<T> {
     val error = try {
         return Output.Success(block())
     } catch (failure: Throwable) {
         currentCoroutineContext().ensureActive()
-        if (failure is CancellationException) throw failure
+        if (failure is CancellationException) {
+            throw failure
+        }
         val causes = failure.checkedCauses()
         when {
             failure is DtoMappingException -> NetworkError.Serialization(failure.failure)
@@ -43,11 +50,20 @@ public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend (
                 it is HttpRequestTimeoutException || it is ConnectTimeoutException ||
                     it is SocketTimeoutException || platformConnectivity(it) == true
             } ->
-                NetworkError.Connectivity(failure, isTimeout = true)
-            causes.any { it is SerializationException || it is JsonConvertException || it is NoTransformationFoundException } ->
+                NetworkError.Connectivity(
+                    failure,
+                    isTimeout = true,
+                )
+            causes.any {
+                it is SerializationException || it is JsonConvertException ||
+                    it is NoTransformationFoundException
+            } ->
                 NetworkError.Serialization(failure)
             causes.any { isPlatformFetchFailure(it) || it is IOException || platformConnectivity(it) == false } ->
-                NetworkError.Connectivity(failure, isTimeout = false)
+                NetworkError.Connectivity(
+                    failure,
+                    isTimeout = false,
+                )
             failure is Exception -> NetworkError.Unexpected(failure)
             else -> throw failure
         }
@@ -60,7 +76,9 @@ public suspend fun <T> safeApiCall(mapper: NetworkErrorMapper?, block: suspend (
  * que [safeApiCall] traduce a [NetworkError.Http]. Úsala antes de leer el cuerpo de éxito.
  */
 public fun HttpResponse.requireSuccess(): HttpResponse {
-    if (!status.isSuccess()) throw HttpStatusException(this)
+    if (!status.isSuccess()) {
+        throw HttpStatusException(this)
+    }
     return this
 }
 
@@ -75,16 +93,22 @@ public fun <T> mapNetworkDto(block: () -> T): T = try {
     throw DtoMappingException(failure)
 }
 
-private class DtoMappingException(val failure: Exception) : Exception(failure)
+private class DtoMappingException(
+    val failure: Exception,
+) : Exception(failure)
 
-private class HttpStatusException(val response: HttpResponse) : Exception("Estado HTTP ${response.status.value}")
+private class HttpStatusException(
+    val response: HttpResponse,
+) : Exception("Estado HTTP ${response.status.value}")
 
 private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
     val body = try {
         bodyAsText()
     } catch (failure: Throwable) {
         currentCoroutineContext().ensureActive()
-        if (failure is CancellationException) throw failure
+        if (failure is CancellationException) {
+            throw failure
+        }
         failure.checkedCauses()
         ""
     }
@@ -96,8 +120,12 @@ private fun Throwable.checkedCauses(): List<Throwable> = buildList {
     var current: Throwable? = this@checkedCauses
     while (true) {
         val cause = current ?: break
-        if (any { it === cause }) break
-        if (cause is Error && !isPlatformFetchFailure(cause)) throw this@checkedCauses
+        if (any { it === cause }) {
+            break
+        }
+        if (cause is Error && !isPlatformFetchFailure(cause)) {
+            throw this@checkedCauses
+        }
         add(cause)
         current = cause.cause
     }

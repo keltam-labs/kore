@@ -24,7 +24,8 @@ class DesignProcessorTest {
             "Theme.colorScheme" to "La lectura directa de MaterialTheme.colorScheme usa el tema de Material.",
             "materialType" to "La lectura directa de MaterialTheme.typography usa el tema de Material.",
             "MaterialTheme.shapes" to "La lectura directa de MaterialTheme.shapes usa el tema de Material.",
-            "androidx.compose.material3.MaterialTheme.colorScheme" to "La lectura directa de MaterialTheme.colorScheme usa el tema de Material.",
+            "androidx.compose.material3.MaterialTheme.colorScheme" to
+                "La lectura directa de MaterialTheme.colorScheme usa el tema de Material.",
             "(MaterialTheme).colorScheme" to "La lectura directa de MaterialTheme.colorScheme",
             "with(MaterialTheme) { colorScheme }" to "La lectura directa de MaterialTheme.colorScheme",
             "with((Theme)) { typography }" to "La lectura directa de MaterialTheme.typography",
@@ -49,7 +50,10 @@ class DesignProcessorTest {
         )
         val body = cases.joinToString("\n") { (expression, _) -> "    $expression" }
         val text = "$imports\nfun broken() {\n$body\n}"
-        val result = compileUi(text, mode = "strict")
+        val result = compileUi(
+            text,
+            mode = "strict",
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         cases.forEachIndexed { index, (_, diagnostic) ->
             assertContains(result.messages, "Screen.kt:${imports.lines().size + 2 + index} $diagnostic")
@@ -212,11 +216,23 @@ class DesignProcessorTest {
     @Test
     fun givenDesignModes_whenCheckingApp_thenRespectsSeverityAndActivation() {
         val text = "import androidx.compose.ui.graphics.Color\nval ink = Color.Black"
-        val warning = compileUi(text, layer = "app", mode = "warn")
+        val warning = compileUi(
+            text,
+            layer = "app",
+            mode = "warn",
+        )
         assertEquals(ExitCode.OK, warning.exitCode, warning.messages)
         assertContains(warning.messages, "Screen.kt:2 Color.Black fija un color")
-        val off = compileUi(text, layer = "app", mode = "off")
-        val inactive = compileUi(text, layer = "app", design = false)
+        val off = compileUi(
+            text,
+            layer = "app",
+            mode = "off",
+        )
+        val inactive = compileUi(
+            text,
+            layer = "app",
+            design = false,
+        )
         listOf(off, inactive).forEach {
             assertEquals(ExitCode.OK, it.exitCode, it.messages)
             assertFalse("Color.Black fija un color" in it.messages)
@@ -271,7 +287,8 @@ class DesignProcessorTest {
     @Test
     fun givenThemePalette_whenCheckingDesign_thenAcceptsItAsThemeInput() {
         val result = compile(
-            runtime, graphics,
+            runtime,
+            graphics,
             SourceFile.kotlin(
                 "Theme.kt",
                 """
@@ -310,7 +327,8 @@ class DesignProcessorTest {
     @Test
     fun givenDefaultsInAnotherFile_whenCheckingDesign_thenAcceptsOwnColors() {
         val result = compile(
-            runtime, graphics,
+            runtime,
+            graphics,
             SourceFile.kotlin(
                 "Colors.kt",
                 """
@@ -373,14 +391,16 @@ class DesignProcessorTest {
             fun notExempt() = Tint(0xFF123456)
             fun ownTheme() = with(MaterialTheme) { colorScheme }
             """.trimIndent(),
-            additional = listOf(SourceFile.kotlin(
-                "Local.kt",
-                """
+            additional = listOf(
+                SourceFile.kotlin(
+                    "Local.kt",
+                    """
                 package sample
                 annotation class OutsideTheme(val reason: String)
                 object MaterialTheme { val colorScheme = 0 }
-                """.trimIndent(),
-            )),
+                    """.trimIndent(),
+                ),
+            ),
         )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "Screen.kt:11 Color(...) fija un color")
@@ -425,14 +445,32 @@ class DesignProcessorTest {
         configure: KotlinCompilation.() -> Unit = {},
     ) = compile(
         SourceFile.kotlin("Screen.kt", text),
-        graphics, material, foundation, shapes, preview, textStyles, support, *additional.toTypedArray(),
-        classpath = listOf(File(OutsideTheme::class.java.protectionDomain.codeSource.location.toURI())),
+        graphics,
+        material,
+        foundation,
+        shapes,
+        preview,
+        textStyles,
+        support,
+        *additional.toTypedArray(),
+        classpath = listOf(
+            File(
+                OutsideTheme::class.java.protectionDomain.codeSource.location
+                    .toURI(),
+            ),
+        ),
         inheritClassPath = false,
         options = buildMap {
             put("kore.layer", layer)
-            if (design) put("kore.design", "true")
-            if (mode != null) put("kore.designCheck", mode)
-            if (buildDir != null) put("kore.buildDir", buildDir.absolutePath)
+            if (design) {
+                put("kore.design", "true")
+            }
+            if (mode != null) {
+                put("kore.designCheck", mode)
+            }
+            if (buildDir != null) {
+                put("kore.buildDir", buildDir.absolutePath)
+            }
         },
         configure = configure,
     )

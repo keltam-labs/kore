@@ -2,8 +2,8 @@ package com.keltam.kore.compiler.generator
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.keltam.kore.compiler.model.ModuleHint
-import com.keltam.kore.compiler.resolver.ResolvedScreen
 import com.keltam.kore.compiler.resolver.ResolvedNavigationBinding
+import com.keltam.kore.compiler.resolver.ResolvedScreen
 import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
@@ -38,73 +38,136 @@ internal object DestinationGenerator {
     ): FileSpec {
         val validators = screens.mapIndexed { index, screen -> IntentValidationGenerator(screen.payload, index) }
         val used = validators.filter { it.needed }
-        val regexNames = used.flatMap { it.patterns }.distinct().withIndex()
+        val regexNames = used
+            .flatMap { it.patterns }
+            .distinct()
+            .withIndex()
             .associate { (index, pattern) -> pattern to "routeRegex$index" }
-        return FileSpec.builder(hint.destinationType)
+        return FileSpec
+            .builder(hint.destinationType)
             .addFileComment(GENERATED_FILE_COMMENT)
             .addAnnotation(internalApiOptIn)
             .apply {
-                addProperty(PropertySpec.builder("routeJson", json, KModifier.PRIVATE)
-                    .initializer("%T {\n  useArrayPolymorphism = true\n  encodeDefaults = true\n}", json).build())
+                addProperty(
+                    PropertySpec
+                        .builder("routeJson", json, KModifier.PRIVATE)
+                        .initializer("%T {\n  useArrayPolymorphism = true\n  encodeDefaults = true\n}", json)
+                        .build(),
+                )
                 if (screens.any { it.deepLink != null }) {
-                    addProperty(PropertySpec.builder("linkJson", json, KModifier.PRIVATE)
-                        .initializer("%T(routeJson) { encodeDefaults = false }", json).build())
+                    addProperty(
+                        PropertySpec
+                            .builder("linkJson", json, KModifier.PRIVATE)
+                            .initializer("%T(routeJson) { encodeDefaults = false }", json)
+                            .build(),
+                    )
                 }
                 regexNames.forEach { (pattern, name) ->
-                    addProperty(PropertySpec.builder(name, Regex::class, KModifier.PRIVATE)
-                        .initializer("%T(%S)", Regex::class, pattern).build())
+                    addProperty(
+                        PropertySpec
+                            .builder(name, Regex::class, KModifier.PRIVATE)
+                            .initializer("%T(%S)", Regex::class, pattern)
+                            .build(),
+                    )
                 }
-                if (used.any { it.needsLength }) addFunction(IntentValidationGenerator.lengthFunction)
+                if (used.any { it.needsLength }) {
+                    addFunction(IntentValidationGenerator.lengthFunction)
+                }
                 used.flatMap { it.functions(regexNames) }.forEach(::addFunction)
-            }
-            .addType(TypeSpec.objectBuilder(hint.destinationType)
-                .addProperty(PropertySpec.builder("destinations", list)
-                    .delegate(CodeBlock.builder()
-                        .beginControlFlow("lazy")
-                        .add("listOf(\n").indent()
-                        .apply {
-                            screens.zip(validators).forEach { (screen, validator) -> add(entry(screen, validator)) }
-                        }
-                        .unindent().add(")\n")
-                        .endControlFlow()
-                        .build())
-                    .build())
-                .addProperty(PropertySpec.builder("bindings", LIST.parameterizedBy(ANY))
-                    .delegate(CodeBlock.builder()
-                        .beginControlFlow("lazy")
-                        .add("listOf(\n").indent()
-                        .apply {
-                            bindings.forEach { binding ->
-                                val key = binding.key.toClassName()
-                                val implementation = binding.implementation
-                                if (binding.guard != null) {
-                                    addStatement("%T(%T::class) { %T.getKoin().get<%T>() },", guard, key, koin, binding.guard.type)
-                                } else if (implementation is KSClassDeclaration) {
-                                    addStatement("%T(%T::class, %T),", transition, key, implementation.toClassName())
-                                } else {
-                                    val function = MemberName(implementation.packageName.asString(), implementation.simpleName.asString())
-                                    addStatement("%T(%T::class) { %M(content = it) },", shell, key, function)
-                                }
-                            }
-                        }
-                        .unindent().add(")\n")
-                        .endControlFlow()
-                        .build())
-                    .build())
-                .build())
-            .build()
+            }.addType(
+                TypeSpec
+                    .objectBuilder(hint.destinationType)
+                    .addProperty(
+                        PropertySpec
+                            .builder("destinations", list)
+                            .delegate(
+                                CodeBlock
+                                    .builder()
+                                    .beginControlFlow("lazy")
+                                    .add("listOf(\n")
+                                    .indent()
+                                    .apply {
+                                        screens.zip(validators).forEach {
+                                            (screen, validator) ->
+                                            add(entry(screen, validator))
+                                        }
+                                    }.unindent()
+                                    .add(")\n")
+                                    .endControlFlow()
+                                    .build(),
+                            ).build(),
+                    ).addProperty(
+                        PropertySpec
+                            .builder("bindings", LIST.parameterizedBy(ANY))
+                            .delegate(
+                                CodeBlock
+                                    .builder()
+                                    .beginControlFlow("lazy")
+                                    .add("listOf(\n")
+                                    .indent()
+                                    .apply {
+                                        bindings.forEach { binding ->
+                                            val key = binding.key.toClassName()
+                                            val implementation = binding.implementation
+                                            if (binding.guard != null) {
+                                                addStatement(
+                                                    "%T(%T::class) { %T.getKoin().get<%T>() },",
+                                                    guard,
+                                                    key,
+                                                    koin,
+                                                    binding.guard.type,
+                                                )
+                                            } else if (implementation is KSClassDeclaration) {
+                                                addStatement(
+                                                    "%T(%T::class, %T),",
+                                                    transition,
+                                                    key,
+                                                    implementation.toClassName(),
+                                                )
+                                            } else {
+                                                val function =
+                                                    MemberName(
+                                                        implementation.packageName.asString(),
+                                                        implementation.simpleName.asString(),
+                                                    )
+                                                addStatement(
+                                                    "%T(%T::class) { %M(content = it) },",
+                                                    shell,
+                                                    key,
+                                                    function,
+                                                )
+                                            }
+                                        }
+                                    }.unindent()
+                                    .add(")\n")
+                                    .endControlFlow()
+                                    .build(),
+                            ).build(),
+                    ).build(),
+            ).build()
     }
 
     fun appRegistry(hint: ModuleHint): CodeBlock = if (!hint.hasDestinations) {
         CodeBlock.of("%T(emptyList())", registry)
-    } else CodeBlock.of(
-        "%T.moduleDestinationProviders.entries.sortedBy { it.key }.flatMap { it.value() }.let { entries -> " +
-            "%T(entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>()) }",
-        hint.specType, registry, destination, shell, transition, guard,
-    )
+    } else {
+        CodeBlock.of(
+            "%T.moduleDestinationProviders.entries.sortedBy { it.key }.flatMap { it.value() }.let { entries -> " +
+                "%T(entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>(), entries.filterIsInstance<%T>()) }",
+            hint.specType,
+            registry,
+            destination,
+            shell,
+            transition,
+            guard,
+        )
+    }
 
-    private fun entry(screen: ResolvedScreen, validator: IntentValidationGenerator): CodeBlock =
-        CodeBlock.builder().apply {
+    private fun entry(
+        screen: ResolvedScreen,
+        validator: IntentValidationGenerator,
+    ): CodeBlock = CodeBlock
+        .builder()
+        .apply {
             val route = screen.route.toClassName()
             val graph = screen.graph.toClassName()
             val model = screen.viewModel.toClassName()
@@ -121,7 +184,9 @@ internal object DestinationGenerator {
                 addStatement("deepLink = %S,", it)
                 addStatement("routeDescriptor = %T.serializer().descriptor,", route)
             }
-            if (screen.noShell) addStatement("shell = null,")
+            if (screen.noShell) {
+                addStatement("shell = null,")
+            }
             screen.shell?.let { addStatement("shell = %T::class,", it.toClassName()) }
             screen.transition?.let { addStatement("transition = %T::class,", it.toClassName()) }
             if (screen.guards.isNotEmpty()) {
@@ -130,11 +195,19 @@ internal object DestinationGenerator {
                 add("),\n")
             }
             addStatement("readRoute = { %M<%T>(it) },", MemberName(NAVIGATION, "koreEntryRoute"), route)
-            addStatement("encodeRoute = { routeJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
-                route, route, ClassName("kotlinx.serialization.json", "JsonObject"))
+            addStatement(
+                "encodeRoute = { routeJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
+                route,
+                route,
+                ClassName("kotlinx.serialization.json", "JsonObject"),
+            )
             if (screen.deepLink != null) {
-                addStatement("encodeLinkArguments = { linkJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
-                    route, route, ClassName("kotlinx.serialization.json", "JsonObject"))
+                addStatement(
+                    "encodeLinkArguments = { linkJson.encodeToJsonElement(%T.serializer(), it as %T) as %T },",
+                    route,
+                    route,
+                    ClassName("kotlinx.serialization.json", "JsonObject"),
+                )
             }
             add("decode = decode@{ json ->\n").indent()
             addStatement("val fields = routeJson.parseToJsonElement(json)")
@@ -146,8 +219,15 @@ internal object DestinationGenerator {
             addStatement("%T.Navigated(route)", result)
             unindent().add("},\n")
             add("install = { controller, transition, registry ->\n").indent()
-            addStatement("%M<%T, %T>(%T.%N, controller, transition, registry) { %M() }",
-                install, route, model, kind, screen.kind, function)
+            addStatement(
+                "%M<%T, %T>(%T.%N, controller, transition, registry) { %M() }",
+                install,
+                route,
+                model,
+                kind,
+                screen.kind,
+                function,
+            )
             unindent().add("},\n")
             unindent().add("),\n")
         }.build()

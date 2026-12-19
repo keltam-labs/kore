@@ -26,7 +26,6 @@ import platform.Foundation.NSError
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class MicrophoneAudio {
-
     private val engine = AVAudioEngine()
     private val audioSession = AVAudioSession.sharedInstance()
     private var isTapInstalled = false
@@ -67,7 +66,9 @@ internal class MicrophoneAudio {
         }?.let { return it }
         val input = engine.inputNode
         val format = input.outputFormatForBus(BUS)
-        if (format.sampleRate <= 0 || format.channelCount == 0u) return NoMicrophoneException()
+        if (format.sampleRate <= 0 || format.channelCount == 0u) {
+            return NoMicrophoneException()
+        }
         input.installTapOnBus(
             bus = BUS,
             bufferSize = BUFFER_SIZE,

@@ -35,7 +35,12 @@ class WhisperModelStoreTest {
     fun givenVerifiedCache_whenPreparingAgain_thenReusesWithoutDownloading() = runTest {
         var downloads = 0
         val store = WhisperModelStore(model, directory, {
-            HttpClient(MockEngine { downloads++; respond(payload.toByteArray()) })
+            HttpClient(
+                MockEngine {
+                    downloads++
+                    respond(payload.toByteArray())
+                },
+            )
         })
         val progress = mutableListOf<Float?>()
         store.prepare { progress.add(it) }
@@ -61,10 +66,12 @@ class WhisperModelStoreTest {
     fun givenTruncatedResponse_whenRetried_thenInstallsOnlyTheVerifiedModel() = runTest {
         var downloads = 0
         val store = WhisperModelStore(model, directory, {
-            HttpClient(MockEngine {
-                downloads++
-                respond(if (downloads == 1) payload.substring(0, 4).toByteArray() else payload.toByteArray())
-            })
+            HttpClient(
+                MockEngine {
+                    downloads++
+                    respond(if (downloads == 1) payload.substring(0, 4).toByteArray() else payload.toByteArray())
+                },
+            )
         })
         assertFailsWith<ModelDownloadException> { store.prepare {} }
         assertTrue(files.list(directory).isEmpty())
@@ -78,12 +85,20 @@ class WhisperModelStoreTest {
         val progress = CompletableDeferred<Unit>()
         var downloads = 0
         val store = WhisperModelStore(model, directory, {
-            HttpClient(MockEngine {
-                downloads++
-                if (downloads == 1) respond(streaming) else respond(payload.toByteArray())
-            })
+            HttpClient(
+                MockEngine {
+                    downloads++
+                    if (downloads == 1) respond(streaming) else respond(payload.toByteArray())
+                },
+            )
         })
-        val download = launch { store.prepare { if (it != null && it > 0) progress.complete(Unit) } }
+        val download = launch {
+            store.prepare {
+                if (it != null && it > 0) {
+                    progress.complete(Unit)
+                }
+            }
+        }
         streaming.writeFully(payload.substring(0, 4).toByteArray())
         streaming.flush()
         progress.await()

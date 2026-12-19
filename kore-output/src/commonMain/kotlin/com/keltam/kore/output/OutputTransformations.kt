@@ -23,7 +23,10 @@ public inline fun <T, E, R> Output<T, E>.flatMap(transform: (T) -> Output<R, E>)
 }
 
 /** Devuelve el valor de [onSuccess] para un éxito o el de [onFailure] para un fallo. */
-public inline fun <T, E, R> Output<T, E>.fold(onSuccess: (T) -> R, onFailure: (E) -> R): R = when (this) {
+public inline fun <T, E, R> Output<T, E>.fold(
+    onSuccess: (T) -> R,
+    onFailure: (E) -> R,
+): R = when (this) {
     is Output.Success -> onSuccess(data)
     is Output.Failure -> onFailure(error)
 }

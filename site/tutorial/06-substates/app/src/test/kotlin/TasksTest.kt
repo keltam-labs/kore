@@ -11,12 +11,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import tutorial.recorder.Observer
 import tutorial.recorder.Timeline
 import tutorial.recorder.recordEffects
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 private val initial = listOf(Task(1, "Comprar pan"), Task(2, "Regar las plantas"))
 
@@ -52,7 +52,12 @@ class TasksTest {
             advanceTimeBy(3_000)
             runCurrent()
             assertNull(vm.getUiSubstate<Notice>())
-            observer.capture("notice-expires", "timer", "enable(3.seconds)", related = "add")
+            observer.capture(
+                "notice-expires",
+                "timer",
+                "enable(3.seconds)",
+                related = "add",
+            )
 
             val beforeEmptyAdd = vm.uiState
             vm.execUiIntent(TasksIntent.Add)
@@ -94,9 +99,19 @@ class TasksTest {
     private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
         val observer = Observer(
             viewModel = "TasksViewModel",
-            state = { mapOf("draft" to vm.uiState.draft, "ready" to vm.uiState.ready, "tasks" to vm.uiState.tasks.map(Task::json)) },
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "ready" to vm.uiState.ready,
+                    "tasks" to vm.uiState.tasks.map(Task::json),
+                )
+            },
             effects = recordEffects(vm),
-            effectJson = { effect -> when (effect) { TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft") } },
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf("type" to "FocusDraft")
+                }
+            },
             substates = {
                 buildMap {
                     vm.getUiSubstate<ConfirmDelete>()?.let { put("ConfirmDelete", it.task.json()) }
@@ -105,8 +120,13 @@ class TasksTest {
                 }
             },
             actions = mapOf(
-                "Init" to "initialize", "Draft" to "draft", "Add" to "add",
-                "Edit" to "edit", "Save" to "save", "AskDelete" to "askDelete", "Delete" to "delete",
+                "Init" to "initialize",
+                "Draft" to "draft",
+                "Add" to "add",
+                "Edit" to "edit",
+                "Save" to "save",
+                "AskDelete" to "askDelete",
+                "Delete" to "delete",
             ),
             intentName = { intent: TasksIntent ->
                 when (intent) {

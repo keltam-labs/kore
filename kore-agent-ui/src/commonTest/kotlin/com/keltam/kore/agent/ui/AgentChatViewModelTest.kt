@@ -32,10 +32,12 @@ class AgentChatViewModelTest {
     fun givenSlowModel_whenSendingTwice_thenThinksUntilTheOnlyReply(): TestResult {
         val response = CompletableDeferred<LlmResponse>()
         var requests = 0
-        return withChat(LlmClient {
-            requests++
-            response.await()
-        }) {
+        return withChat(
+            LlmClient {
+                requests++
+                response.await()
+            },
+        ) {
             sendText("Hola")
             awaitCondition { uiState.items.isNotEmpty() }
             assertTrue(uiState.running)
@@ -55,7 +57,10 @@ class AgentChatViewModelTest {
     @Test
     fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdleAndKeepsTheInput(): TestResult {
         val llm = ScriptedClient(reply("No debe llegar"))
-        return withChat(llm, queueActions = true) {
+        return withChat(
+            llm,
+            queueActions = true,
+        ) {
             execUiIntent(UpdateInput("Hola"))
             execUiIntent(Send)
             execUiIntent(Cancel)
@@ -72,10 +77,16 @@ class AgentChatViewModelTest {
     fun givenDriverCatalog_whenSending_thenModelReceivesTheDriverToolNames(): TestResult {
         val driver = KoreDriver(KoreNavigation(), """{"modules":[]}""")
         val llm = ScriptedClient(reply("Listo"))
-        return withChat(llm, driver = driver) {
+        return withChat(
+            llm,
+            driver = driver,
+        ) {
             sendText("Consulta")
             awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant("Listo") }
-            val names = llm.requests.single().tools.map { it.name }
+            val names = llm.requests
+                .single()
+                .tools
+                .map { it.name }
             assertTrue(names.isNotEmpty())
             assertEquals(driver.tools().map { it.name }, names)
         }
@@ -131,7 +142,14 @@ class AgentChatViewModelTest {
             assertEquals(1, requests.size)
             sendText("Después")
             awaitCondition { !uiState.running }
-            assertEquals(listOf(LlmBlock.Text("Después")), requests.last().messages.single().content)
+            assertEquals(
+                listOf(LlmBlock.Text("Después")),
+                requests
+                    .last()
+                    .messages
+                    .single()
+                    .content,
+            )
             assertEquals(listOf(AgentChatItem.User("Después"), AgentChatItem.Assistant("Nueva sesión")), uiState.items)
         }
     }

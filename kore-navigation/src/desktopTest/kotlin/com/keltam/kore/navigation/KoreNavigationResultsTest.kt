@@ -30,10 +30,15 @@ class KoreNavigationResultsTest {
         val received = mutableListOf<Intent>()
         lateinit var receiver: Modelo
         lateinit var nav: NavHostController
-        val registry = KoreDestinationRegistry(listOf(
-            destino<Inicio>("inicio") { receiver = modeloDeEntrada(); BasicText("Inicio") },
-            destino<Seccion>("seccion") { BasicText("Sección") },
-        ))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destino<Inicio>("inicio") {
+                    receiver = modeloDeEntrada()
+                    BasicText("Inicio")
+                },
+                destino<Seccion>("seccion") { BasicText("Sección") },
+            ),
+        )
         iniciarKoin(registry) { model ->
             model.bindKoreIntents(null, { it is Intent }) {
                 assertTrue(nav.currentDestination?.hasRoute<Inicio>() == true)
@@ -99,10 +104,22 @@ class KoreNavigationResultsTest {
         lateinit var navigate: (NavCommand) -> Unit
         val registry = KoreDestinationRegistry(
             listOf(
-                destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
-                destino<Inicio>("inicio") { navigate = LocalKoreNavigation.current; BasicText("Inicio") },
-                destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
-                destino<DetallePanel>("detalle", graph = GrafoPanel) { BasicText("Detalle") },
+                destino<Seccion>(
+                    "seccion",
+                    guards = listOf(Pantalla::class),
+                ) { BasicText("Protegida") },
+                destino<Inicio>("inicio") {
+                    navigate = LocalKoreNavigation.current
+                    BasicText("Inicio")
+                },
+                destino<PanelInicio>(
+                    "panel",
+                    graph = GrafoPanel,
+                ) { BasicText("Panel") },
+                destino<DetallePanel>(
+                    "detalle",
+                    graph = GrafoPanel,
+                ) { BasicText("Detalle") },
             ),
             guards = listOf(KoreGuardEntry(Pantalla::class) { Guard { decision } }),
         )
@@ -115,7 +132,11 @@ class KoreNavigationResultsTest {
             KoreNavigationScope(registry) {
                 Row {
                     KoreNavHost(Seccion, main)
-                    KoreNavHost(PanelInicio, panel, host = Panel)
+                    KoreNavHost(
+                        PanelInicio,
+                        panel,
+                        host = Panel,
+                    )
                 }
             }
         }
@@ -137,7 +158,10 @@ class KoreNavigationResultsTest {
     }
 
     @OptIn(KoreInternalApi::class)
-    private fun bindResults(model: Modelo, received: MutableList<Intent>) {
+    private fun bindResults(
+        model: Modelo,
+        received: MutableList<Intent>,
+    ) {
         model.bindKoreIntents(null, { it is Intent }) { received.add(it) }
     }
 }

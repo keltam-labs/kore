@@ -4,7 +4,10 @@ import com.keltam.kore.RemoteDS
 import com.keltam.kore.Repository
 import com.keltam.kore.UseCase
 
-data class Task(val id: Int, val title: String)
+data class Task(
+    val id: Int,
+    val title: String,
+)
 
 @RemoteDS
 class TasksRemoteDS {
@@ -19,7 +22,10 @@ class TasksRemoteDS {
         return task
     }
 
-    fun edit(id: Int, title: String): Task {
+    fun edit(
+        id: Int,
+        title: String,
+    ): Task {
         val task = Task(id, title)
         tasks = tasks.map { if (it.id == id) task else it }
         return task
@@ -32,29 +38,49 @@ class TasksRemoteDS {
 
 interface TasksRepository {
     suspend fun reload(): List<Task>
+
     suspend fun add(title: String): Task
-    suspend fun edit(id: Int, title: String): Task
+
+    suspend fun edit(
+        id: Int,
+        title: String,
+    ): Task
+
     suspend fun delete(id: Int)
 }
 
 @Repository
-class TasksRepositoryImpl(private val remote: TasksRemoteDS) : TasksRepository {
+class TasksRepositoryImpl(
+    private val remote: TasksRemoteDS,
+) : TasksRepository {
     override suspend fun reload(): List<Task> = remote.list()
 
     override suspend fun add(title: String): Task = remote.add(title)
 
-    override suspend fun edit(id: Int, title: String): Task = remote.edit(id, title)
+    override suspend fun edit(
+        id: Int,
+        title: String,
+    ): Task = remote.edit(id, title)
 
     override suspend fun delete(id: Int) = remote.delete(id)
 }
 
-data class SaveTaskResult(val task: Task)
+data class SaveTaskResult(
+    val task: Task,
+)
 
 @UseCase
-class SaveTaskUC(private val repository: TasksRepository) {
-    suspend operator fun invoke(title: String, id: Int? = null): SaveTaskResult? {
+class SaveTaskUC(
+    private val repository: TasksRepository,
+) {
+    suspend operator fun invoke(
+        title: String,
+        id: Int? = null,
+    ): SaveTaskResult? {
         val normalized = title.trim()
-        if (normalized.isBlank()) return null
+        if (normalized.isBlank()) {
+            return null
+        }
         val task = if (id == null) repository.add(normalized) else repository.edit(id, normalized)
         return SaveTaskResult(task)
     }

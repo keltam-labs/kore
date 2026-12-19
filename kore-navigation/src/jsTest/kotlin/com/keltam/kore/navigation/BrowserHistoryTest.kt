@@ -60,11 +60,16 @@ class BrowserHistoryTest {
             composable<Note> {}
             composable<Hidden> {}
         }
-        val router = KoreHostRouter(KoreDestinationRegistry(listOf(
-            destination<Home>("home", "notes"),
-            destination<Note>("note", "notes/{id}"),
-            destination<Hidden>("hidden", null),
-        )), backgroundScope) { false }
+        val router = KoreHostRouter(
+            KoreDestinationRegistry(
+                listOf(
+                    destination<Home>("home", "notes"),
+                    destination<Note>("note", "notes/{id}"),
+                    destination<Hidden>("hidden", null),
+                ),
+            ),
+            backgroundScope,
+        ) { false }
         val unmount = router.mount(MainHost, controller, Home)
         val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, router) }
         try {
@@ -95,10 +100,15 @@ class BrowserHistoryTest {
         val controller = NavHostController()
         controller.navigatorProvider.addNavigator(ComposeNavigator())
         controller.graph = controller.createGraph(startDestination = Home) { composable<Home> {} }
-        val router = KoreHostRouter(KoreDestinationRegistry(listOf(
-            destination<Home>("home", "notes"),
-            destination<Exit>("exit", "salida"),
-        )), backgroundScope) { false }
+        val router = KoreHostRouter(
+            KoreDestinationRegistry(
+                listOf(
+                    destination<Home>("home", "notes"),
+                    destination<Exit>("exit", "salida"),
+                ),
+            ),
+            backgroundScope,
+        ) { false }
         val unmount = router.mount(MainHost, controller, Home)
         val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, router) }
         try {
@@ -146,14 +156,21 @@ class BrowserHistoryTest {
             composable<Protected> {}
             dialog<Overlay> {}
         }
-        val registry = KoreDestinationRegistry(listOf(
-            destination<Home>("home", "notes"),
-            destination<Note>("note", "notes/{id}"),
-            destination<Exit>("exit", "salida"),
-            destination<Hidden>("hidden", null),
-            destination<Overlay>("overlay", "overlay", DestinationKind.Dialog),
-            destination<Protected>("protected", "privado", guards = listOf(Private::class)),
-        ), guards = listOf(KoreGuardEntry(Private::class) { Guard { GuardResult.Redirect(Hidden) } }))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destination<Home>("home", "notes"),
+                destination<Note>("note", "notes/{id}"),
+                destination<Exit>("exit", "salida"),
+                destination<Hidden>("hidden", null),
+                destination<Overlay>("overlay", "overlay", DestinationKind.Dialog),
+                destination<Protected>(
+                    "protected",
+                    "privado",
+                    guards = listOf(Private::class),
+                ),
+            ),
+            guards = listOf(KoreGuardEntry(Private::class) { Guard { GuardResult.Redirect(Hidden) } }),
+        )
         val router = KoreHostRouter(registry, backgroundScope) { false }
         val unmount = router.mount(MainHost, controller, Home)
         val binding = backgroundScope.launch { bindKoreBrowserHistory(controller, router) }
@@ -230,14 +247,23 @@ class BrowserHistoryTest {
         val originalState = history.state
         val decision = CompletableDeferred<GuardResult>()
         var allowed = true
-        val registry = KoreDestinationRegistry(listOf(
-            destination<Home>("home", "notes"),
-            destination<Protected>("protected", "privado", guards = listOf(Private::class)),
-            destination<Exit>("exit", "salida"),
-            destination<Hidden>("login", "entrar"),
-        ), guards = listOf(KoreGuardEntry(Private::class) {
-            Guard { if (allowed) GuardResult.Allow else decision.await() }
-        }))
+        val registry = KoreDestinationRegistry(
+            listOf(
+                destination<Home>("home", "notes"),
+                destination<Protected>(
+                    "protected",
+                    "privado",
+                    guards = listOf(Private::class),
+                ),
+                destination<Exit>("exit", "salida"),
+                destination<Hidden>("login", "entrar"),
+            ),
+            guards = listOf(
+                KoreGuardEntry(Private::class) {
+                    Guard { if (allowed) GuardResult.Allow else decision.await() }
+                },
+            ),
+        )
         val controller = NavHostController()
         // El guard lee el SavedStateHandle de la entrada: sin composición, el almacén se asigna a mano.
         controller.setViewModelStore(ViewModelStore())
@@ -300,11 +326,20 @@ class BrowserHistoryTest {
     ): KoreDestination {
         val serializer = serializer<R>()
         return KoreDestination(
-            R::class, name, name, Main, kind, "", Unit::class,
+            R::class,
+            name,
+            name,
+            Main,
+            kind,
+            "",
+            Unit::class,
             decode = { KoreNavigationResult.Navigated(Json.decodeFromString(serializer, it)) },
             install = { _, _, _ ->
-                if (kind == DestinationKind.Dialog) dialog<R> {}
-                else composable<R> {}
+                if (kind == DestinationKind.Dialog) {
+                    dialog<R> {}
+                } else {
+                    composable<R> {}
+                }
             },
             screenGuards = guards,
             readRoute = { it.toRoute<R>() },
@@ -326,10 +361,19 @@ class BrowserHistoryTest {
     }
 
     @Serializable private data object Home
+
     @Serializable private data object Exit
+
     @Serializable private data object Hidden
+
     @Serializable private data object Overlay
+
     @Serializable private data object Protected
+
     private object Private : KoreGuardKey
-    @Serializable private data class Note(val id: Int, val title: String = "")
+
+    @Serializable private data class Note(
+        val id: Int,
+        val title: String = "",
+    )
 }

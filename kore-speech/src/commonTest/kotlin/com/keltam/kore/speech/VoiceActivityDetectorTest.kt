@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class VoiceActivityDetectorTest {
-
     @Test
     fun givenRuidoDeFondoParejo_whenLleganSusBloques_thenNingunoEsVoz() {
         // Arrange
@@ -42,8 +41,12 @@ class VoiceActivityDetectorTest {
     @Test
     fun givenRuidoDeOficinaConPicosSueltos_whenLleganSusBloques_thenNingunPicoEsVoz() {
         // Arrange: el ruido de un MacBook en una oficina, medido (nivel = RMS x 4), con picos de un bloque
-        val detector = VoiceActivityDetector(minLevel = 0.04f, ratio = 2f)
-        val office = listOf(0.016f, 0.005f, 0.031f, 0.027f, 0.028f, 0.051f, 0.039f, 0.020f, 0.018f, 0.034f, 0.043f, 0.029f)
+        val detector = VoiceActivityDetector(
+            minLevel = 0.04f,
+            ratio = 2f,
+        )
+        val office =
+            listOf(0.016f, 0.005f, 0.031f, 0.027f, 0.028f, 0.051f, 0.039f, 0.020f, 0.018f, 0.034f, 0.043f, 0.029f)
 
         // Act
         val results = (office + office + office).map { detector.isVoice(level = it) }
@@ -85,7 +88,10 @@ class VoiceActivityDetectorTest {
     @Test
     fun givenUnaFraseLargaConVozBaja_whenNuncaHaySilencio_thenLaVozNoSubeElUmbralHastaDejarDeContar() {
         // Arrange
-        val detector = VoiceActivityDetector(minLevel = 0.05f, ratio = 2f)
+        val detector = VoiceActivityDetector(
+            minLevel = 0.05f,
+            ratio = 2f,
+        )
         repeat(10) { detector.isVoice(level = 0.03f) }
 
         // Act: 10 s de voz pareja, sin un respiro, apenas sobre el umbral

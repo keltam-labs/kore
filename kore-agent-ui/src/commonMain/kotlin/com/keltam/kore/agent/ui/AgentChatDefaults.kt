@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,10 +21,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,11 +57,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.agent.KoreAgentToolStatus
-
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechUnavailableReason
 
@@ -69,7 +68,10 @@ import com.keltam.kore.speech.SpeechUnavailableReason
 public object AgentChatDefaults {
     /** Título de la conversación. */
     @Composable
-    public fun Header(style: AgentChatStyle = AgentChatStyle.system(), strings: AgentChatStrings = AgentChatStrings()) {
+    public fun Header(
+        style: AgentChatStyle = AgentChatStyle.system(),
+        strings: AgentChatStrings = AgentChatStrings(),
+    ) {
         BasicText(strings.title, Modifier.semantics { heading() }, style.title.copy(color = style.text))
     }
 
@@ -115,14 +117,18 @@ public object AgentChatDefaults {
             }
         }
         LaunchedEffect(state.items.size, state.thinking, state.error, approvalId) {
-            if (followTail && tail >= 0) list.scrollToItem(tail)
+            if (followTail && tail >= 0) {
+                list.scrollToItem(tail)
+            }
         }
         LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
             verticalArrangement = Arrangement.spacedBy(style.gap),
         ) {
-            if (showEmpty) item(key = "empty") { empty() }
+            if (showEmpty) {
+                item(key = "empty") { empty() }
+            }
             items(state.items) { entry ->
                 when (entry) {
                     is AgentChatItem.User -> userMessage(entry)
@@ -130,8 +136,16 @@ public object AgentChatDefaults {
                     is AgentChatItem.Step -> toolCall(entry)
                 }
             }
-            if (state.thinking) item(key = "waiting") { Waiting(style, strings) }
-            state.error?.let { message -> item(key = "error") { Error(message, style, strings) } }
+            if (state.thinking) {
+                item(key = "waiting") {
+                    Waiting(style, strings)
+                }
+            }
+            state.error?.let { message ->
+                item(key = "error") {
+                    Error(message, style, strings)
+                }
+            }
             if (approval != null) {
                 state.pendingApproval?.let { request -> item(key = "approval") { approval(request) } }
             }
@@ -140,11 +154,20 @@ public object AgentChatDefaults {
 
     /** Mensaje del usuario, alineado al final según la dirección de lectura. */
     @Composable
-    public fun UserMessage(item: AgentChatItem.User, style: AgentChatStyle = AgentChatStyle.system()) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+    public fun UserMessage(
+        item: AgentChatItem.User,
+        style: AgentChatStyle = AgentChatStyle.system(),
+    ) {
+        Box(
+            Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
             BasicText(
                 item.text,
-                Modifier.clip(style.controlShape).background(style.accent).padding(style.gap),
+                Modifier
+                    .clip(style.controlShape)
+                    .background(style.accent)
+                    .padding(style.gap),
                 style.body.copy(color = style.onAccent),
             )
         }
@@ -156,7 +179,10 @@ public object AgentChatDefaults {
      * todas sus líneas como código, incluida la apertura. Los enlaces y el HTML son texto.
      */
     @Composable
-    public fun AssistantMessage(item: AgentChatItem.Assistant, style: AgentChatStyle = AgentChatStyle.system()) {
+    public fun AssistantMessage(
+        item: AgentChatItem.Assistant,
+        style: AgentChatStyle = AgentChatStyle.system(),
+    ) {
         AgentChatMarkdown(item.text, style)
     }
 
@@ -175,8 +201,17 @@ public object AgentChatDefaults {
             KoreAgentToolStatus.Denied -> strings.denied
             KoreAgentToolStatus.Cancelled -> strings.cancelled
         }
-        Column(Modifier.fillMaxWidth().clip(style.controlShape).background(style.container).padding(style.gap)) {
-            BasicText(item.description, style = style.body.copy(color = style.text))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(style.controlShape)
+                .background(style.container)
+                .padding(style.gap),
+        ) {
+            BasicText(
+                item.description,
+                style = style.body.copy(color = style.text),
+            )
             BasicText(
                 status,
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -193,7 +228,11 @@ public object AgentChatDefaults {
         style: AgentChatStyle = AgentChatStyle.system(),
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
             val available = maxHeight
             val icons = maxWidth < 200.dp
             val compact = available < 132.dp || icons
@@ -237,9 +276,18 @@ public object AgentChatDefaults {
             }
             if (icons) {
                 Column(Modifier.fillMaxWidth()) {
-                    description(Modifier.weight(1f, fill = false).fillMaxWidth())
+                    description(
+                        Modifier
+                            .weight(
+                                1f,
+                                fill = false,
+                            )
+                            .fillMaxWidth(),
+                    )
                     Row(
-                        Modifier.fillMaxWidth().heightIn(max = available / 2),
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = available / 2),
                         horizontalArrangement = Arrangement.spacedBy(buttonStyle.gap),
                     ) {
                         approve(Modifier.weight(1f))
@@ -259,11 +307,19 @@ public object AgentChatDefaults {
                 }
             } else {
                 Column(
-                    Modifier.fillMaxWidth().border(1.dp, style.accent, style.controlShape).padding(style.gap),
+                    Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, style.accent, style.controlShape)
+                        .padding(style.gap),
                     verticalArrangement = Arrangement.spacedBy(style.gap),
                 ) {
                     BasicText(strings.approval, Modifier.semantics { heading() }, style.title.copy(color = style.text))
-                    description(Modifier.weight(1f, fill = false))
+                    description(
+                        Modifier.weight(
+                            1f,
+                            fill = false,
+                        ),
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(style.gap)) {
                         approve(Modifier)
                         reject(Modifier)
@@ -285,7 +341,9 @@ public object AgentChatDefaults {
         strings: AgentChatStrings = AgentChatStrings(),
     ) {
         val canSend = !state.running && state.input.isNotBlank()
-        val interaction = remember { MutableInteractionSource() }
+        val interaction = remember {
+            MutableInteractionSource()
+        }
         val focused by interaction.collectIsFocusedAsState()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val available = maxHeight
@@ -294,10 +352,14 @@ public object AgentChatDefaults {
             val voice = state.voice
             val showVoice = voice.availability?.isAvailable == true
             val compactButtonWidth = minOf(40.dp, maxWidth / (if (showVoice) 5 else 3))
-            val controls = if (available < style.controlSize || compact) style.copy(
-                controlSize = minOf(style.controlSize, 36.dp),
-                gap = minOf(style.gap, 4.dp),
-            ) else style
+            val controls = if (available < style.controlSize || compact) {
+                style.copy(
+                    controlSize = minOf(style.controlSize, 36.dp),
+                    gap = minOf(style.gap, 4.dp),
+                )
+            } else {
+                style
+            }
             val status = when {
                 voice.preparing -> strings.voicePreparing
                 voice.transcribing -> strings.voiceTranscribing
@@ -316,29 +378,50 @@ public object AgentChatDefaults {
                         maxLines = if (short) 1 else 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = {
-                            if (canSend) onIntent(AgentChatUiIntent.Send)
+                            if (canSend) {
+                                onIntent(AgentChatUiIntent.Send)
+                            }
                         }),
                         interactionSource = interaction,
                         textStyle = style.body.copy(color = style.text),
                         cursorBrush = SolidColor(style.accent),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
                             .semantics { contentDescription = strings.input }
                             .onPreviewKeyEvent { event ->
                                 val sendKey = (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
-                                    !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
-                                if (sendKey && event.type == KeyEventType.KeyDown && canSend) onIntent(AgentChatUiIntent.Send)
+                                    !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed &&
+                                    !event.isMetaPressed
+                                if (sendKey && event.type == KeyEventType.KeyDown &&
+                                    canSend
+                                ) {
+                                    onIntent(AgentChatUiIntent.Send)
+                                }
                                 sendKey
                             },
                         decorationBox = { editor ->
                             Box(
-                                Modifier.heightIn(min = controls.controlSize).clip(style.controlShape).background(style.container)
-                                    .border(if (focused) 2.dp else 0.dp, if (focused) style.accent else style.container, style.controlShape)
-                                    .padding(horizontal = style.gap, vertical = if (short) minOf(4.dp, style.gap) else style.gap),
+                                Modifier
+                                    .heightIn(min = controls.controlSize)
+                                    .clip(style.controlShape)
+                                    .background(style.container)
+                                    .border(
+                                        if (focused) 2.dp else 0.dp,
+                                        if (focused) style.accent else style.container,
+                                        style.controlShape,
+                                    )
+                                    .padding(
+                                        horizontal = style.gap,
+                                        vertical = if (short) minOf(4.dp, style.gap) else style.gap,
+                                    ),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (state.input.isEmpty()) {
                                     Box(Modifier.clearAndSetSemantics {}) {
-                                        BasicText(strings.input, style = style.body.copy(color = style.secondaryText))
+                                        BasicText(
+                                            strings.input,
+                                            style = style.body.copy(color = style.secondaryText),
+                                        )
                                     }
                                 }
                                 editor()
@@ -389,7 +472,9 @@ public object AgentChatDefaults {
                     BasicText(
                         notice,
                         Modifier.semantics {
-                            if (failure != null) error(failure)
+                            if (failure != null) {
+                                error(failure)
+                            }
                             liveRegion = LiveRegionMode.Polite
                         },
                         style.body.copy(color = if (failure == null) style.secondaryText else style.error),
@@ -403,22 +488,36 @@ public object AgentChatDefaults {
 
     /** Estado de una conversación nueva. */
     @Composable
-    public fun Empty(style: AgentChatStyle = AgentChatStyle.system(), strings: AgentChatStrings = AgentChatStrings()) {
-        BasicText(strings.empty, style = style.body.copy(color = style.secondaryText))
+    public fun Empty(
+        style: AgentChatStyle = AgentChatStyle.system(),
+        strings: AgentChatStrings = AgentChatStrings(),
+    ) {
+        BasicText(
+            strings.empty,
+            style = style.body.copy(color = style.secondaryText),
+        )
     }
 
     /** Aviso de espera anunciado a las tecnologías de asistencia. */
     @Composable
-    public fun Waiting(style: AgentChatStyle = AgentChatStyle.system(), strings: AgentChatStrings = AgentChatStrings()) {
+    public fun Waiting(
+        style: AgentChatStyle = AgentChatStyle.system(),
+        strings: AgentChatStrings = AgentChatStrings(),
+    ) {
         BasicText(
-            strings.waiting, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            strings.waiting,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style.body.copy(color = style.secondaryText),
         )
     }
 
     /** Error del turno con su descripción. */
     @Composable
-    public fun Error(message: String, style: AgentChatStyle = AgentChatStyle.system(), strings: AgentChatStrings = AgentChatStrings()) {
+    public fun Error(
+        message: String,
+        style: AgentChatStyle = AgentChatStyle.system(),
+        strings: AgentChatStrings = AgentChatStrings(),
+    ) {
         BasicText(
             "${strings.error} · $message",
             Modifier.semantics {
@@ -453,18 +552,38 @@ internal fun ChatButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
+    val interaction = remember {
+        MutableInteractionSource()
+    }
     val focused by interaction.collectIsFocusedAsState()
     val background = if (enabled) style.accent else style.container
     Box(
-        modifier.widthIn(min = style.controlSize).heightIn(min = style.controlSize)
-            .clip(style.controlShape).background(background)
+        modifier
+            .widthIn(min = style.controlSize)
+            .heightIn(min = style.controlSize)
+            .clip(style.controlShape)
+            .background(background)
             .border(if (focused) 2.dp else 0.dp, if (focused) style.onAccent else background, style.controlShape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .then(if (description == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = description })
-            .padding(horizontal = style.gap),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ).then(
+                if (description ==
+                    null
+                ) {
+                    Modifier
+                } else {
+                    Modifier.clearAndSetSemantics { contentDescription = description }
+                },
+            ).padding(horizontal = style.gap),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = style.body.copy(color = if (enabled) style.onAccent else style.secondaryText))
+        BasicText(
+            label,
+            style = style.body.copy(color = if (enabled) style.onAccent else style.secondaryText),
+        )
     }
 }

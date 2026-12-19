@@ -13,9 +13,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,7 +76,9 @@ class WhisperWakeWordRecoveryTest {
     fun givenFailedClip_whenAnotherClipContainsActivation_thenKeepsListening() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { samples ->
-            if (samples.max() < 0.3f) throw WhisperClipInferenceException("Falló la inferencia")
+            if (samples.max() < 0.3f) {
+                throw WhisperClipInferenceException("Falló la inferencia")
+            }
             "Oye Luma, abre la lista"
         }
         microphone.feed(1)

@@ -35,7 +35,6 @@ import kotlin.test.assertSame
 /** Los interactores de [StatefulScope] con un `KoreViewModel` real. */
 @OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class StatefulTest {
-
     private val previous = KoreDispatchers.provider
 
     // Sin confinar, cada intent corre dentro de execUiIntent: el estado ya cambió cuando la UI espera estar ociosa.
@@ -260,7 +259,14 @@ internal fun startCounterKoin(model: CounterViewModel) {
 }
 
 @Composable
-internal fun TestEntry(route: String, model: ViewModel, content: @Composable () -> Unit) {
+internal fun TestEntry(
+    route: String,
+    model: ViewModel,
+    content: @Composable () -> Unit,
+) {
     val owner = checkNotNull(LocalViewModelStoreOwner.current)
-    CompositionLocalProvider(LocalEntryViewModel provides EntryViewModel(route, model, owner), content = content)
+    CompositionLocalProvider(
+        LocalEntryViewModel provides EntryViewModel(route, model, owner),
+        content = content,
+    )
 }

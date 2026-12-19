@@ -11,7 +11,10 @@ import okio.FileSystem
 /** Crea el backend Whisper local para Android. */
 public object KoreSpeechWhisper {
     /** Crea un reconocedor con el contexto de aplicación y la configuración de caché indicada. */
-    public fun recognizer(context: Context, config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer {
+    public fun recognizer(
+        context: Context,
+        config: WhisperConfig = WhisperConfig(),
+    ): WhisperSpeechRecognizer {
         val app = context.applicationContext
         return WhisperSpeechRecognizer(
             engine = WhisperRuntime.engine(config, smallModel, app.cacheDir.resolve("kore-speech/whisper").path),
@@ -22,18 +25,22 @@ public object KoreSpeechWhisper {
     }
 
     /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
-    public fun wakeWordRecognizer(context: Context, config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
-        recognizer(context, config).wakeWordRecognizer()
+    public fun wakeWordRecognizer(
+        context: Context,
+        config: WhisperConfig = WhisperConfig(),
+    ): WakeWordRecognizer = recognizer(context, config).wakeWordRecognizer()
 }
 
-internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(OkHttp, configure)
+internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient =
+    HttpClient(OkHttp, configure)
+
 internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(Build.SUPPORTED_ABIS)
 
 // Los directorios jni/ del AAR de Llamatik 2.1.0 que contienen libwhisper.so.
-internal fun isWhisperSupported(abis: Array<out String>): Boolean =
-    abis.any { it in whisperAbis }
+internal fun isWhisperSupported(abis: Array<out String>): Boolean = abis.any { it in whisperAbis }
 
 private val whisperAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+
 internal actual fun isNativeLoadFailure(error: Throwable): Boolean = error is LinkageError
 
 internal actual val whisperFileSystem: FileSystem get() = FileSystem.SYSTEM

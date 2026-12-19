@@ -16,7 +16,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ResourceStateTest {
-
     @Test
     fun givenSuccess_whenNextPageLoadsAndArrives_thenCombinesTheData() {
         val firstPage: ResourceState<List<Int>> = successResource(listOf(1, 2))
@@ -30,7 +29,10 @@ class ResourceStateTest {
 
     @Test
     fun givenErrorWithoutData_whenRetried_thenLoading() {
-        val failed: ResourceState<List<Int>> = errorResource(error = "sin red", cause = IllegalStateException())
+        val failed: ResourceState<List<Int>> = errorResource(
+            error = "sin red",
+            cause = IllegalStateException(),
+        )
 
         assertIs<ResourceState.Loading<List<Int>>>(failed.toLoadMoreOrLoading())
         assertNull(failed.unwrapOrNull())
@@ -39,7 +41,11 @@ class ResourceStateTest {
     @Test
     fun givenErrorWithCause_whenTransformed_thenKeepsMessageAndCause() {
         val cause = IllegalStateException("x")
-        val failed: ResourceState<Int> = errorResource(data = 2, error = "falló", cause = cause)
+        val failed: ResourceState<Int> = errorResource(
+            data = 2,
+            error = "falló",
+            cause = cause,
+        )
 
         val transformed = failed.transform { it * 10 }
 
@@ -57,8 +63,16 @@ class ResourceStateTest {
         val pairs = listOf(
             successResource(listOf(1, 2)) to successResource(listOf(1, 2)),
             loadMoreResource(listOf(1)) to loadMoreResource(listOf(1)),
-            errorResource(data = 1, error = "falló", cause = cause) to
-                errorResource(data = 1, error = "falló", cause = cause),
+            errorResource(
+                data = 1,
+                error = "falló",
+                cause = cause,
+            ) to
+                errorResource(
+                    data = 1,
+                    error = "falló",
+                    cause = cause,
+                ),
             loadingResource<Int>() to loadingResource<Int>(),
             noneResource<Int>() to noneResource<Int>(),
         )
@@ -80,8 +94,14 @@ class ResourceStateTest {
 
     @Test
     fun givenErrorsWithEqualCausesButDifferentInstances_whenCompared_thenAreNotEqual() {
-        val first = errorResource<Int>(error = "falló", cause = IllegalStateException("x"))
-        val second = errorResource<Int>(error = "falló", cause = IllegalStateException("x"))
+        val first = errorResource<Int>(
+            error = "falló",
+            cause = IllegalStateException("x"),
+        )
+        val second = errorResource<Int>(
+            error = "falló",
+            cause = IllegalStateException("x"),
+        )
 
         assertNotEquals(first, second)
     }
@@ -127,7 +147,14 @@ class ResourceStateTest {
     fun givenBuilders_whenCalled_thenBuildEachVariantWithItsDefaults() {
         assertEquals(ResourceState.Success(1), successResource(1))
         assertEquals(ResourceState.LoadMore(1), loadMoreResource(1))
-        assertEquals(ResourceState.Error<Int>(data = null, error = "", cause = null), errorResource())
+        assertEquals(
+            ResourceState.Error<Int>(
+                data = null,
+                error = "",
+                cause = null,
+            ),
+            errorResource(),
+        )
         assertEquals(ResourceState.Loading<Int>(), loadingResource())
         assertSame(ResourceState.None, noneResource<Int>())
     }
@@ -164,7 +191,10 @@ class ResourceStateTest {
         var combined = 0
 
         withoutData.forEach { state ->
-            val next = state.toSuccess(listOf(3)) { old, new -> combined++; old + new }
+            val next = state.toSuccess(listOf(3)) { old, new ->
+                combined++
+                old + new
+            }
             assertEquals(successResource(listOf(3)), next)
         }
         assertEquals(0, combined)
@@ -172,7 +202,10 @@ class ResourceStateTest {
 
     @Test
     fun givenErrorWithPreviousData_whenToSuccessWithCombine_thenCombinesThem() {
-        val failedNextPage: ResourceState<List<Int>> = errorResource(data = listOf(1, 2), error = "sin red")
+        val failedNextPage: ResourceState<List<Int>> = errorResource(
+            data = listOf(1, 2),
+            error = "sin red",
+        )
 
         val next = failedNextPage.toSuccess(listOf(3)) { old, new -> old + new }
 
@@ -196,7 +229,10 @@ class ResourceStateTest {
     fun givenEachVariant_whenToLoadMoreOrLoading_thenKeepsTheDataIfThereIsAny() {
         val transitions = listOf<Pair<ResourceState<Int>, ResourceState<Int>>>(
             successResource(1) to loadMoreResource(1),
-            errorResource(data = 1, error = "x") to loadMoreResource(1),
+            errorResource(
+                data = 1,
+                error = "x",
+            ) to loadMoreResource(1),
             errorResource<Int>(error = "x") to loadingResource<Int>(),
             loadMoreResource(1) to loadMoreResource(1),
             loadingResource<Int>() to loadingResource<Int>(),
@@ -227,7 +263,13 @@ class ResourceStateTest {
 
     @Test
     fun givenErrorWithPreviousData_whenUnwrap_thenReturnsThePreviousData() {
-        assertEquals(1, errorResource(data = 1, error = "x").unwrap())
+        assertEquals(
+            1,
+            errorResource(
+                data = 1,
+                error = "x",
+            ).unwrap(),
+        )
     }
 
     @Test
@@ -262,7 +304,10 @@ class ResourceStateTest {
         val expected = listOf<Pair<ResourceState<Int>, Boolean>>(
             successResource(1) to true,
             loadMoreResource(1) to true,
-            errorResource(data = 1, error = "x") to true,
+            errorResource(
+                data = 1,
+                error = "x",
+            ) to true,
             errorResource<Int>(error = "x") to false,
             loadingResource<Int>() to false,
             noneResource<Int>() to false,
@@ -293,10 +338,17 @@ class ResourceStateTest {
         val withoutData = listOf<ResourceState<Int>>(loadingResource(), noneResource(), errorResource(error = "x"))
         var calls = 0
 
-        withoutData.forEach { state -> state.transform { calls++; it } }
+        withoutData.forEach { state ->
+            state.transform {
+                calls++
+                it
+            }
+        }
 
         assertEquals(0, calls)
     }
 
-    private data class ScreenState(val items: ResourceState<List<Int>>) : UiState
+    private data class ScreenState(
+        val items: ResourceState<List<Int>>,
+    ) : UiState
 }

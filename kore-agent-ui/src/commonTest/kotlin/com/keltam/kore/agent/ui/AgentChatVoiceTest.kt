@@ -6,8 +6,6 @@ import com.keltam.kore.agent.ui.AgentChatUiIntent.Cancel
 import com.keltam.kore.agent.ui.AgentChatUiIntent.Clear
 import com.keltam.kore.agent.ui.AgentChatUiIntent.Send
 import com.keltam.kore.agent.ui.AgentChatUiIntent.UpdateInput
-import com.keltam.kore.test.awaitCondition
-import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.speech.FakeSpeechRecognizer
 import com.keltam.kore.speech.SpeechAvailability
 import com.keltam.kore.speech.SpeechError
@@ -15,12 +13,14 @@ import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.SpeechUnavailableReason
 import com.keltam.kore.speech.VoiceModeController
 import com.keltam.kore.speech.VoiceModePhase
+import com.keltam.kore.test.awaitCondition
+import com.keltam.kore.test.awaitIdle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -34,7 +34,11 @@ class AgentChatVoiceTest {
     @Test
     fun givenVoiceDisabled_whenStartingEitherMode_thenTextChatStillWorks(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(reply("Respuesta")), AgentChatConfig(voiceEnabled = false), speech = speech) {
+        return withChat(
+            ScriptedClient(reply("Respuesta")),
+            AgentChatConfig(voiceEnabled = false),
+            speech = speech,
+        ) {
             execUiIntent(AgentChatUiIntent.StartDictation)
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             sendText("Hola")
@@ -48,7 +52,10 @@ class AgentChatVoiceTest {
     fun givenNoMicrophone_whenStartingDictation_thenShowsUnavailable(): TestResult {
         val unavailable = SpeechAvailability.Unavailable(SpeechUnavailableReason.NoMicrophone)
         val speech = FakeSpeechRecognizer(unavailable)
-        return withChat(ScriptedClient(), speech = speech) {
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) {
             awaitIdle(this)
             assertNull(uiState.voice.error)
             execUiIntent(AgentChatUiIntent.StartDictation)
@@ -62,7 +69,10 @@ class AgentChatVoiceTest {
     @Test
     fun givenVoiceError_whenTypingSendingOrStartingCapture_thenClearsTheError(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(reply("Respuesta")), speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(reply("Respuesta")),
+            speech = speech,
+        ) { clock ->
             fun failVoice() {
                 enableVoiceMode()
                 clock.runCurrent()
@@ -98,7 +108,11 @@ class AgentChatVoiceTest {
     @Test
     fun givenVoiceRetryError_whenDisablingVoiceMode_thenClearsTheError(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), speech = speech, config = AgentChatConfig(voiceFinalTimeout = 1.seconds)) { clock ->
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+            config = AgentChatConfig(voiceFinalTimeout = 1.seconds),
+        ) { clock ->
             enableVoiceMode()
             clock.runCurrent()
             speech.emit(SpeechEvent.Transcribing)
@@ -116,7 +130,10 @@ class AgentChatVoiceTest {
     fun givenVoicePartial_whenNoSpeechArrives_thenListensAgainWithoutSendingOrStartingATurn(): TestResult {
         val speech = FakeSpeechRecognizer()
         val llm = ScriptedClient(reply("Respuesta"))
-        return withChat(llm, speech = speech) { clock ->
+        return withChat(
+            llm,
+            speech = speech,
+        ) { clock ->
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             clock.runCurrent()
             assertEquals(1, speech.listenCount)
@@ -165,14 +182,20 @@ class AgentChatVoiceTest {
     fun givenConfirmedPrefix_whenReopenedSessionHearsSilence_thenSendsOnce(): TestResult {
         val speech = FakeSpeechRecognizer()
         val llm = ScriptedClient(reply("Respuesta"))
-        return withChat(llm, speech = speech) { clock ->
+        return withChat(
+            llm,
+            speech = speech,
+        ) { clock ->
             reopenVoiceWithConfirmedPrefix(speech, clock)
 
             clock.advanceTimeBy(5_001)
             clock.runCurrent()
 
             assertEquals(1, llm.requests.size)
-            assertEquals(listOf(AgentChatItem.User("Crea un contacto"), AgentChatItem.Assistant("Respuesta")), uiState.items)
+            assertEquals(
+                listOf(AgentChatItem.User("Crea un contacto"), AgentChatItem.Assistant("Respuesta")),
+                uiState.items,
+            )
             assertNull(uiState.voice.error)
         }
     }
@@ -183,7 +206,10 @@ class AgentChatVoiceTest {
     ): TestResult {
         val speech = FakeSpeechRecognizer()
         val llm = ScriptedClient(reply("Respuesta"))
-        return withChat(llm, speech = speech) { clock ->
+        return withChat(
+            llm,
+            speech = speech,
+        ) { clock ->
             reopenVoiceWithConfirmedPrefix(speech, clock)
             speech.emit(SpeechEvent.Partial("para mi empresa"))
             clock.runCurrent()
@@ -203,7 +229,10 @@ class AgentChatVoiceTest {
         }
     }
 
-    private suspend fun AgentChatViewModel.reopenVoiceWithConfirmedPrefix(speech: FakeSpeechRecognizer, clock: TestScope) {
+    private suspend fun AgentChatViewModel.reopenVoiceWithConfirmedPrefix(
+        speech: FakeSpeechRecognizer,
+        clock: TestScope,
+    ) {
         execUiIntent(AgentChatUiIntent.EnableVoiceMode)
         clock.runCurrent()
         speech.emit(SpeechEvent.Listening)
@@ -221,7 +250,10 @@ class AgentChatVoiceTest {
     @Test
     fun givenActiveVoiceMode_whenCancellingInactiveDictation_thenKeepsListeningAndShowingPartials(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) { clock ->
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             clock.runCurrent()
             speech.emit(SpeechEvent.Listening)
@@ -245,7 +277,10 @@ class AgentChatVoiceTest {
     @Test
     fun givenEitherVoiceMode_whenSwitchingOrStopping_thenOnlyTheCurrentModeListens(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), speech = speech) {
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) {
             execUiIntent(AgentChatUiIntent.StartDictation)
             awaitCondition { speech.listenCount == 1 }
             val oldDictation = speech.captureCallback()
@@ -287,10 +322,13 @@ class AgentChatVoiceTest {
         val speech = FakeSpeechRecognizer()
         val response = CompletableDeferred<LlmResponse>()
         var requests = 0
-        return withChat(LlmClient {
-            requests++
-            response.await()
-        }, speech = speech) {
+        return withChat(
+            LlmClient {
+                requests++
+                response.await()
+            },
+            speech = speech,
+        ) {
             execUiIntent(UpdateInput("Borrador"))
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
@@ -318,7 +356,11 @@ class AgentChatVoiceTest {
     fun givenQueuedVoiceFinal_whenChatIsHiddenBeforeStopRuns_thenStartsNoTurn(): TestResult {
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
         val llm = ScriptedClient(reply("Respuesta"))
-        return withChat(llm, queueActions = true, speech = speech) { clock ->
+        return withChat(
+            llm,
+            queueActions = true,
+            speech = speech,
+        ) { clock ->
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             clock.runCurrent()
 
@@ -347,10 +389,13 @@ class AgentChatVoiceTest {
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
         val response = CompletableDeferred<LlmResponse>()
         var requests = 0
-        return withChat(LlmClient {
-            requests++
-            response.await()
-        }, speech = speech) {
+        return withChat(
+            LlmClient {
+                requests++
+                response.await()
+            },
+            speech = speech,
+        ) {
             execUiIntent(UpdateInput("Borrador"))
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
@@ -370,24 +415,28 @@ class AgentChatVoiceTest {
             assertEquals(1, requests)
             assertEquals(if (manualFirst) "" else "Borrador", uiState.input)
             assertEquals(
-                listOf(AgentChatItem.User(if (manualFirst) "Borrador" else "Consulta"), AgentChatItem.Assistant("Respuesta")),
+                listOf(
+                    AgentChatItem.User(if (manualFirst) "Borrador" else "Consulta"),
+                    AgentChatItem.Assistant("Respuesta"),
+                ),
                 uiState.items,
             )
         }
     }
 
     @Test
-    fun givenVoiceApproval_whenCancelling_thenDoesNotResumeOrApprove(): TestResult =
-        stopVoiceApproval(Cancel)
+    fun givenVoiceApproval_whenCancelling_thenDoesNotResumeOrApprove(): TestResult = stopVoiceApproval(Cancel)
 
     @Test
-    fun givenVoiceApproval_whenClearing_thenDoesNotResumeOrApprove(): TestResult =
-        stopVoiceApproval(Clear)
+    fun givenVoiceApproval_whenClearing_thenDoesNotResumeOrApprove(): TestResult = stopVoiceApproval(Clear)
 
     private fun stopVoiceApproval(stop: AgentChatUiIntent): TestResult {
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
         val llm = ScriptedClient(calls("kore_dispatch"))
-        return withChat(llm, speech = speech) {
+        return withChat(
+            llm,
+            speech = speech,
+        ) {
             execUiIntent(AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
             speech.emit(SpeechEvent.Final("Cambia la pantalla"))

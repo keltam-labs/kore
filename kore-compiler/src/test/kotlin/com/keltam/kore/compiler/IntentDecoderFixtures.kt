@@ -2,8 +2,9 @@ package com.keltam.kore.compiler
 
 import com.tschuchort.compiletesting.SourceFile
 
-internal fun serializableSource(saveAnnotation: String = "@Serializable") =
-    SourceFile.kotlin("SerializableFeature.kt", """
+internal fun serializableSource(saveAnnotation: String = "@Serializable") = SourceFile.kotlin(
+    "SerializableFeature.kt",
+    """
         package serial
         import androidx.lifecycle.SavedStateHandle
         import com.keltam.kore.*
@@ -45,9 +46,12 @@ internal fun serializableSource(saveAnnotation: String = "@Serializable") =
         object Check {
             fun run(): String = com.keltam.kore.generated.KoreSpec_serial.json
         }
-    """.trimIndent())
+    """.trimIndent(),
+)
 
-internal fun dispatchCheck() = SourceFile.kotlin("DispatchCheck.kt", """
+internal fun dispatchCheck() = SourceFile.kotlin(
+    "DispatchCheck.kt",
+    """
     package serial
 
     import androidx.lifecycle.SavedStateHandle
@@ -109,4 +113,5 @@ internal fun dispatchCheck() = SourceFile.kotlin("DispatchCheck.kt", """
             }
         }
     }
-""".trimIndent())
+    """.trimIndent(),
+)

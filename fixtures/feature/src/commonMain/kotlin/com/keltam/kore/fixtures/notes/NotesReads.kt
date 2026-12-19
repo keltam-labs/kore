@@ -6,7 +6,9 @@ import com.keltam.kore.fixtures.notes.domain.NotesRepository
 
 /** Guarda la última lectura mientras viva la instancia de Koin. */
 @Single
-public class NotesReads(private val repository: NotesRepository) {
+public class NotesReads(
+    private val repository: NotesRepository,
+) {
     public var lastRead: String? = null
         private set
 
@@ -15,7 +17,9 @@ public class NotesReads(private val repository: NotesRepository) {
     }
 }
 
-public class NotesReader(public val reads: NotesReads)
+public class NotesReader(
+    public val reads: NotesReads,
+)
 
 @Factory
 internal fun notesReader(reads: NotesReads): NotesReader = NotesReader(reads)

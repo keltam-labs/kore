@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.update
  * Solo lo crea Kore: fuera de la librería se obtiene de un [PendingWorkOwner], como un `KoreViewModel`.
  */
 public class PendingWork internal constructor() {
-
     private val count = MutableStateFlow(0)
 
     /** Si no queda trabajo en curso. Lo lee `awaitIdle` de kore-test. */

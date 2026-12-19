@@ -1,15 +1,15 @@
 package com.keltam.kore.agent.ui
 
 import com.keltam.kore.agent.ui.AgentChatUiIntent.UpdateInput
-import com.keltam.kore.test.awaitCondition
 import com.keltam.kore.speech.FakeSpeechRecognizer
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechEvent
 import com.keltam.kore.speech.SpeechPartialCadence
+import com.keltam.kore.test.awaitCondition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,7 +22,10 @@ class AgentChatDictationTest {
     @Test
     fun givenRecognizedPartial_whenTyping_thenPreservesDraftAndShowsSpeechFailures(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), speech = speech) {
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) {
             execUiIntent(UpdateInput("Texto"))
             execUiIntent(AgentChatUiIntent.StartDictation)
             awaitCondition { speech.listenCount == 1 }
@@ -56,7 +59,11 @@ class AgentChatDictationTest {
     @Test
     fun givenQueuedDictationFinal_whenChatIsHiddenBeforeStopRuns_thenPreservesDraft(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), queueActions = true, speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(),
+            queueActions = true,
+            speech = speech,
+        ) { clock ->
             execUiIntent(UpdateInput("Borrador"))
             execUiIntent(AgentChatUiIntent.StartDictation)
             clock.runCurrent()
@@ -79,7 +86,10 @@ class AgentChatDictationTest {
     @Test
     fun givenChunkedDictation_whenFinalArrivesTwentySecondsAfterStop_thenUpdatesDraftWithoutError(): TestResult {
         val speech = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
-        return withChat(ScriptedClient(), speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) { clock ->
             execUiIntent(UpdateInput("Borrador"))
             execUiIntent(AgentChatUiIntent.StartDictation)
             clock.runCurrent()
@@ -108,7 +118,11 @@ class AgentChatDictationTest {
     fun givenConfiguredFinalTimeout_whenTranscribingRepeats_thenOnlyFirstSignalExtendsDictation(): TestResult {
         val speech = FakeSpeechRecognizer()
         val config = AgentChatConfig(voiceFinalTimeout = 2.seconds)
-        return withChat(ScriptedClient(), config = config, speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(),
+            config = config,
+            speech = speech,
+        ) { clock ->
             execUiIntent(AgentChatUiIntent.StartDictation)
             clock.runCurrent()
             execUiIntent(AgentChatUiIntent.StopDictation)
@@ -133,7 +147,10 @@ class AgentChatDictationTest {
     @Test
     fun givenRecognizerThatNeverFinishes_whenStoppingDictation_thenTimesOutAndKeepsEditableDraft(): TestResult {
         val speech = FakeSpeechRecognizer()
-        return withChat(ScriptedClient(), speech = speech) { clock ->
+        return withChat(
+            ScriptedClient(),
+            speech = speech,
+        ) { clock ->
             execUiIntent(UpdateInput("Borrador"))
             execUiIntent(AgentChatUiIntent.StartDictation)
             clock.runCurrent()

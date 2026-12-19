@@ -33,30 +33,32 @@ import org.koin.core.parameter.parametersOf
 public class AgentChatOwner internal constructor(
     override val viewModelStore: ViewModelStore,
     restoredState: SavedState? = null,
-) : ViewModelStoreOwner, SavedStateRegistryOwner, HasDefaultViewModelProviderFactory {
-    override val lifecycle: LifecycleRegistry = LifecycleRegistry(this)
+) : ViewModelStoreOwner,
+    SavedStateRegistryOwner,
+    HasDefaultViewModelProviderFactory {
+        override val lifecycle: LifecycleRegistry = LifecycleRegistry(this)
 
-    private val controller = SavedStateRegistryController.create(this)
-    override val savedStateRegistry: SavedStateRegistry get() = controller.savedStateRegistry
+        private val controller = SavedStateRegistryController.create(this)
+        override val savedStateRegistry: SavedStateRegistry get() = controller.savedStateRegistry
 
-    override val defaultViewModelCreationExtras: CreationExtras = MutableCreationExtras().apply {
-        this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@AgentChatOwner
-        this[VIEW_MODEL_STORE_OWNER_KEY] = this@AgentChatOwner
+        override val defaultViewModelCreationExtras: CreationExtras = MutableCreationExtras().apply {
+            this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@AgentChatOwner
+            this[VIEW_MODEL_STORE_OWNER_KEY] = this@AgentChatOwner
+        }
+
+        init {
+            controller.performAttach()
+            enableSavedStateHandles()
+            controller.performRestore(restoredState)
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        }
+
+        internal fun save(): SavedState = savedState().also { controller.performSave(it) }
+
+        internal fun dispose() {
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        }
     }
-
-    init {
-        controller.performAttach()
-        enableSavedStateHandles()
-        controller.performRestore(restoredState)
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-    }
-
-    internal fun save(): SavedState = savedState().also { controller.performSave(it) }
-
-    internal fun dispose() {
-        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-    }
-}
 
 private class AgentChatStore : ViewModel() {
     val store = ViewModelStore()
@@ -79,21 +81,31 @@ public fun rememberAgentChatOwner(): AgentChatOwner = rememberAgentChatOwner(Loc
 /** Sin [parent], el chat usa su propio almacén y lo limpia al salir de la composición. */
 @Composable
 internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwner {
-    val key = "com.keltam.kore.agent.ui.AgentChatStore:${currentCompositeKeyHashCode}"
+    val key = "com.keltam.kore.agent.ui.AgentChatStore:$currentCompositeKeyHashCode"
     val store = remember(parent, key) {
-        if (parent == null) ViewModelStore()
-        else ViewModelProvider.create(parent.viewModelStore, chatStoreFactory)[key, AgentChatStore::class].store
+        if (parent == null) {
+            ViewModelStore()
+        } else {
+            ViewModelProvider.create(parent.viewModelStore, chatStoreFactory)[key, AgentChatStore::class].store
+        }
     }
-    val owner = rememberSaveable(store, saver = Saver(
-        save = { it.save() },
-        restore = { AgentChatOwner(store, it) },
-    )) {
+    val owner = rememberSaveable(
+        store,
+        saver = Saver(
+            save = { it.save() },
+            restore = {
+                AgentChatOwner(store, it)
+            },
+        ),
+    ) {
         AgentChatOwner(store)
     }
     DisposableEffect(owner, parent) {
         onDispose {
             owner.dispose()
-            if (parent == null) store.clear()
+            if (parent == null) {
+                store.clear()
+            }
         }
     }
     return owner
@@ -101,12 +113,17 @@ internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwne
 
 /** Resuelve con Koin el ViewModel y su estado guardado dentro del ámbito de [owner]. */
 @Composable
-public fun agentChatViewModel(owner: AgentChatOwner): AgentChatViewModel =
-    koinViewModel(viewModelStoreOwner = owner)
+public fun agentChatViewModel(owner: AgentChatOwner): AgentChatViewModel = koinViewModel(viewModelStoreOwner = owner)
 
 @Composable
-internal fun agentChatViewModel(owner: AgentChatOwner, config: AgentChatConfig?): AgentChatViewModel =
-    if (config == null) agentChatViewModel(owner) else koinViewModel(
+internal fun agentChatViewModel(
+    owner: AgentChatOwner,
+    config: AgentChatConfig?,
+): AgentChatViewModel = if (config == null) {
+    agentChatViewModel(owner)
+} else {
+    koinViewModel(
         viewModelStoreOwner = owner,
         parameters = { parametersOf(config) },
     )
+}

@@ -11,5 +11,7 @@ public data class KoreIntentViolation(
 public class KoreIntentValidationException(
     public val type: String,
     public val violations: List<KoreIntentViolation>,
-) : IllegalArgumentException("El intent «$type» incumple sus restricciones: " +
-    violations.joinToString { "${it.field}: ${it.message}" })
+) : IllegalArgumentException(
+    "El intent «$type» incumple sus restricciones: " +
+        violations.joinToString { "${it.field}: ${it.message}" },
+)

@@ -19,7 +19,14 @@ internal class DictationControllerTest : DictationFixture() {
         runCurrent()
         recognizer.emit(SpeechEvent.Preparing(progress = PROGRESS))
         runCurrent()
-        assertEquals(DictationState(isListening = true, isPreparing = true, progress = PROGRESS), controller.state)
+        assertEquals(
+            DictationState(
+                isListening = true,
+                isPreparing = true,
+                progress = PROGRESS,
+            ),
+            controller.state,
+        )
 
         // Act
         recognizer.end()
@@ -137,32 +144,46 @@ internal class DictationControllerTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnReconocedorConNivel_whenSuenaElMicrofonoYLuegoTranscribe_thenDaElNivelYDespuesTranscribiendoSinNivel() = runTest {
-        // Arrange
-        field = "Saco harina,"
-        val controller = controller()
-        controller.start(languageTag = "es")
-        runCurrent()
-        recognizer.emit(SpeechEvent.Listening)
-        recognizer.emit(SpeechEvent.Level(value = LEVEL))
-        runCurrent()
-        val listening = controller.state
+    fun givenUnReconocedorConNivel_whenSuenaElMicrofonoYLuegoTranscribe_thenDaElNivelYDespuesTranscribiendoSinNivel() =
+        runTest {
+            // Arrange
+            field = "Saco harina,"
+            val controller = controller()
+            controller.start(languageTag = "es")
+            runCurrent()
+            recognizer.emit(SpeechEvent.Listening)
+            recognizer.emit(SpeechEvent.Level(value = LEVEL))
+            runCurrent()
+            val listening = controller.state
 
-        // Act
-        recognizer.emit(SpeechEvent.Transcribing)
-        recognizer.emit(SpeechEvent.Level(value = LEVEL))
-        runCurrent()
-        val transcribing = controller.state
-        recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos"))
-        runCurrent()
+            // Act
+            recognizer.emit(SpeechEvent.Transcribing)
+            recognizer.emit(SpeechEvent.Level(value = LEVEL))
+            runCurrent()
+            val transcribing = controller.state
+            recognizer.emit(SpeechEvent.Final(text = "amaso 20 minutos"))
+            runCurrent()
 
-        // Assert
-        assertEquals(DictationState(isListening = true, level = LEVEL), listening)
-        assertEquals(DictationState(isListening = true, isPreparing = true, isTranscribing = true), transcribing)
-        assertEquals("Saco harina, amaso 20 minutos", field)
-        assertTrue(updates.single { it.isFinal }.needsReview)
-        assertEquals(DictationState(), controller.state)
-    }
+            // Assert
+            assertEquals(
+                DictationState(
+                    isListening = true,
+                    level = LEVEL,
+                ),
+                listening,
+            )
+            assertEquals(
+                DictationState(
+                    isListening = true,
+                    isPreparing = true,
+                    isTranscribing = true,
+                ),
+                transcribing,
+            )
+            assertEquals("Saco harina, amaso 20 minutos", field)
+            assertTrue(updates.single { it.isFinal }.needsReview)
+            assertEquals(DictationState(), controller.state)
+        }
 
     @Test
     fun givenLoOido_whenSeCancela_thenSeLimpia() = runTest {

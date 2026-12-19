@@ -10,7 +10,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal expect suspend fun bindKoreBrowserHistory(controller: NavController, router: KoreHostRouter)
+internal expect suspend fun bindKoreBrowserHistory(
+    controller: NavController,
+    router: KoreHostRouter,
+)
+
 internal expect val browserInitialUrl: (() -> String)?
 
 internal class KoreBrowserHistory(
@@ -25,17 +29,29 @@ internal class KoreBrowserHistory(
 
     suspend fun collect() {
         controller.currentBackStack.collect { entries ->
-            if (restoring) return@collect
+            if (restoring) {
+                return@collect
+            }
             val stack = routes(entries) ?: return@collect
-            if (stack.isEmpty()) return@collect
+            if (stack.isEmpty()) {
+                return@collect
+            }
             val state = encode(stack)
             if (state != previousState) {
-                writeStack(stack, state, replace = previousState == null || replaceAfterRedirect)
+                writeStack(
+                    stack,
+                    state,
+                    replace = previousState == null || replaceAfterRedirect,
+                )
             }
         }
     }
 
-    private fun writeStack(stack: List<KoreObservedRoute>, state: String = encode(stack), replace: Boolean) {
+    private fun writeStack(
+        stack: List<KoreObservedRoute>,
+        state: String = encode(stack),
+        replace: Boolean,
+    ) {
         val url = stack.asReversed().firstNotNullOfOrNull(registry::browserUrl) ?: "/"
         replaceAfterRedirect = false
         write(state, url, replace)
@@ -43,7 +59,9 @@ internal class KoreBrowserHistory(
     }
 
     fun restore(state: String?) {
-        if (state == null || !state.startsWith(STATE_PREFIX)) return
+        if (state == null || !state.startsWith(STATE_PREFIX)) {
+            return
+        }
         val current = routes(controller.currentBackStack.value) ?: return
         val desired = try {
             Json.parseToJsonElement(state.removePrefix(STATE_PREFIX)).jsonArray.map {
@@ -51,17 +69,31 @@ internal class KoreBrowserHistory(
                 KoreObservedRoute(entry[0].jsonPrimitive.content, entry[1].jsonObject)
             }
         } catch (_: IllegalArgumentException) {
-            return writeStack(current, replace = true)
+            return writeStack(
+                current,
+                replace = true,
+            )
         } catch (_: IndexOutOfBoundsException) {
-            return writeStack(current, replace = true)
+            return writeStack(
+                current,
+                replace = true,
+            )
         }
-        if (desired.isEmpty()) return writeStack(current, replace = true)
+        if (desired.isEmpty()) {
+            return writeStack(
+                current,
+                replace = true,
+            )
+        }
         val common = current.zip(desired).takeWhile { (a, b) -> a == b }.size
         val routes = desired.drop(common).map { route ->
             val resolved = registry.resolveRoute(route.type, route.arguments.toString())
             val target = (resolved as? KoreNavigationResult.Navigated)?.route
             if (target == null || controller.graph.findNode(target::class) == null) {
-                return writeStack(current, replace = true)
+                return writeStack(
+                    current,
+                    replace = true,
+                )
             }
             target
         }
@@ -72,7 +104,10 @@ internal class KoreBrowserHistory(
         restoring = true
         try {
             if (common == 0) {
-                controller.popBackStack(controller.graph.id, inclusive = true)
+                controller.popBackStack(
+                    controller.graph.id,
+                    inclusive = true,
+                )
             } else {
                 repeat(current.size - common) { controller.popBackStack() }
             }

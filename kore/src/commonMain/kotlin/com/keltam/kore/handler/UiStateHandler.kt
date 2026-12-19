@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
  * @param S el estado de la UI.
  */
 public interface UiStateHandler<S : UiState> {
-
     /**
      * Emite el estado actual de la UI. Es de solo lectura y siempre tiene valor ([uiState]): se cambia con
      * [setUiState], [compareAndSetUiState] o [updateUiState].
@@ -57,7 +56,10 @@ public interface UiStateHandler<S : UiState> {
      * perder un cambio hecho desde otro hilo. Si [update] es igual al estado actual, no emite. Es la base de
      * [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
      */
-    public fun compareAndSetUiState(expect: S, update: S): Boolean
+    public fun compareAndSetUiState(
+        expect: S,
+        update: S,
+    ): Boolean
 
     /**
      * Actualiza el estado a partir del actual de forma atómica, con [compareAndSetUiState]: si otro hilo lo cambió
@@ -86,12 +88,12 @@ private class DefaultUiStateHandler<S : UiState>(
     savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
-
     /**
      * No se sincroniza: [markInitialized] e [isInitialized] se llaman desde `main` (kore-compose, al componer la
      * pantalla).
      */
     private var initialized = false
+
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
     private val mutableState = MutableStateFlow(savedStateHandle.defaultUiState())
@@ -99,11 +101,16 @@ private class DefaultUiStateHandler<S : UiState>(
     override val uiState get() = mutableState.value
 
     override fun setUiState(uiState: S) {
-        if (uiState == mutableState.value) return
+        if (uiState == mutableState.value) {
+            return
+        }
         mutableState.tryEmit(uiState)
     }
 
-    override fun compareAndSetUiState(expect: S, update: S): Boolean = mutableState.compareAndSet(expect, update)
+    override fun compareAndSetUiState(
+        expect: S,
+        update: S,
+    ): Boolean = mutableState.compareAndSet(expect, update)
 
     @KoreInternalApi
     override fun markInitialized() {
@@ -126,6 +133,8 @@ public fun <S : UiState> uiStateHandler(
 internal fun <S : UiState> UiStateHandler<S>.updateAtomically(reducer: S.() -> S) {
     while (true) {
         val current = uiState
-        if (compareAndSetUiState(current, current.reducer())) return
+        if (compareAndSetUiState(current, current.reducer())) {
+            return
+        }
     }
 }

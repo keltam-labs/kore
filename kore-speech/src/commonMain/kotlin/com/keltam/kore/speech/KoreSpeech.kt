@@ -9,7 +9,8 @@ public object KoreSpeech {
     public fun recognizer(): SpeechRecognizer = platformSpeechRecognizer()
 
     /** Permite consultar la disponibilidad de activación del módulo base. Android, iOS y Desktop requieren un backend. */
-    public fun wakeWordRecognizer(): WakeWordRecognizer = UnavailableWakeWordRecognizer(platformWakeWordUnavailableReason())
+    public fun wakeWordRecognizer(): WakeWordRecognizer =
+        UnavailableWakeWordRecognizer(platformWakeWordUnavailableReason())
 }
 
 internal expect fun platformSpeechRecognizer(): SpeechRecognizer
@@ -28,10 +29,15 @@ internal object UnavailableSpeechRecognizer : SpeechRecognizer {
     override fun stop() = Unit
 }
 
-private class UnavailableWakeWordRecognizer(reason: SpeechUnavailableReason) : WakeWordRecognizer {
+private class UnavailableWakeWordRecognizer(
+    reason: SpeechUnavailableReason,
+) : WakeWordRecognizer {
     override val availability: SpeechAvailability.Unavailable = SpeechAvailability.Unavailable(reason)
 
-    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> {
+    override fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent> {
         requireLanguageTag(languageTag)
         return flowOf(SpeechEvent.Failure(SpeechError.Unavailable(availability.reason)))
     }
@@ -64,7 +70,30 @@ private val LanguageTagShape = Regex(
 )
 
 private val GrandfatheredLanguageTags = setOf(
-    "art-lojban", "cel-gaulish", "en-gb-oed", "i-ami", "i-bnn", "i-default", "i-enochian", "i-hak",
-    "i-klingon", "i-lux", "i-mingo", "i-navajo", "i-pwn", "i-tao", "i-tay", "i-tsu", "no-bok", "no-nyn",
-    "sgn-be-fr", "sgn-be-nl", "sgn-ch-de", "zh-guoyu", "zh-hakka", "zh-min", "zh-min-nan", "zh-xiang",
+    "art-lojban",
+    "cel-gaulish",
+    "en-gb-oed",
+    "i-ami",
+    "i-bnn",
+    "i-default",
+    "i-enochian",
+    "i-hak",
+    "i-klingon",
+    "i-lux",
+    "i-mingo",
+    "i-navajo",
+    "i-pwn",
+    "i-tao",
+    "i-tay",
+    "i-tsu",
+    "no-bok",
+    "no-nyn",
+    "sgn-be-fr",
+    "sgn-be-nl",
+    "sgn-ch-de",
+    "zh-guoyu",
+    "zh-hakka",
+    "zh-min",
+    "zh-min-nan",
+    "zh-xiang",
 )

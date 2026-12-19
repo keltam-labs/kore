@@ -12,7 +12,10 @@ import kotlinx.coroutines.isActive
 /** Separa las órdenes de los avisos para poder reponer un aviso si se cancela el colector. */
 internal class NavigationQueue {
     private val navigationQueue = Channel<NavCommand>(Channel.UNLIMITED)
-    private val navigationReady = Channel<Unit>(Channel.UNLIMITED, onUndeliveredElement = { signalNavigation() })
+    private val navigationReady = Channel<Unit>(
+        Channel.UNLIMITED,
+        onUndeliveredElement = { signalNavigation() },
+    )
 
     private fun signalNavigation() {
         navigationReady.trySend(Unit).getOrThrow()

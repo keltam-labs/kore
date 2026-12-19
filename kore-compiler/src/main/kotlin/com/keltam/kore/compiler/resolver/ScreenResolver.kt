@@ -44,14 +44,21 @@ internal object ScreenResolver {
             logger.error("@KoreScreen requiere una función @Composable", symbol)
             return null
         }
-        if (function.reportContextParameters("@KoreScreen", logger)) return null
+        if (function.reportContextParameters("@KoreScreen", logger)) {
+            return null
+        }
         if (function.parentDeclaration != null || function.extensionReceiver != null ||
             function.typeParameters.isNotEmpty() || !function.isVisibleInModule()
         ) {
-            logger.error("@KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo", function)
+            logger.error(
+                "@KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo",
+                function,
+            )
             return null
         }
-        if (function.reportOverloads("@KoreScreen", resolver, logger)) return null
+        if (function.reportOverloads("@KoreScreen", resolver, logger)) {
+            return null
+        }
         val name = function.simpleName.asString()
         val base = name.removeSuffix("Screen")
         if (base == name || base.isEmpty()) {
@@ -59,11 +66,17 @@ internal object ScreenResolver {
             return null
         }
         val hasModelParameter = function.parameters.any {
-            val type = it.type.resolve().declaration.expandedDeclaration()
+            val type = it.type
+                .resolve()
+                .declaration
+                .expandedDeclaration()
             (type as? KSClassDeclaration)?.isOrExtends(KoreNames.KORE_VIEW_MODEL) == true
         }
         if (hasModelParameter) {
-            logger.error("@KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre", function)
+            logger.error(
+                "@KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre",
+                function,
+            )
             return null
         }
         val packageName = function.packageName.asString()
@@ -99,7 +112,10 @@ internal object ScreenResolver {
             return null
         }
         if ((route.classKind != ClassKind.OBJECT && !route.isConcreteClass()) || route.isGenericOrInner()) {
-            logger.error("La ruta ${route.displayName()} de @KoreScreen debe ser una clase concreta sin genéricos o un objeto", function)
+            logger.error(
+                "La ruta ${route.displayName()} de @KoreScreen debe ser una clase concreta sin genéricos o un objeto",
+                function,
+            )
             return null
         }
         val graph = annotation.classArgument("graph")
@@ -119,11 +135,21 @@ internal object ScreenResolver {
         if (deepLink != null) {
             validateDeepLink(deepLink, payload, function, logger)
         } else if (kind == "Screen" && declaredLink.isEmpty()) {
-            val name = route.simpleName.asString().removeSuffix("Route").ifEmpty { "screen" }.pathName()
-            val feature = route.packageName.asString().substringAfterLast('.').pathName()
-            val suggested = (listOfNotNull(feature.takeIf { it.isNotEmpty() }, name) +
-                payload.root.fields.filter { it.required && linkField.matches(it.name) }.map { "{${it.name}}" })
-                .joinToString("/")
+            val name = route.simpleName
+                .asString()
+                .removeSuffix("Route")
+                .ifEmpty { "screen" }
+                .pathName()
+            val feature = route.packageName
+                .asString()
+                .substringAfterLast('.')
+                .pathName()
+            val suggested = (
+                listOfNotNull(feature.takeIf { it.isNotEmpty() }, name) +
+                    payload.root.fields
+                        .filter { it.required && linkField.matches(it.name) }
+                        .map { "{${it.name}}" }
+            ).joinToString("/")
             logger.error("Falta deepLink en @KoreScreen. Usa deepLink = \"$suggested\" o KoreScreen.NO_LINK", function)
         }
         val shell = navigationKey(function, "InShell", logger)
@@ -136,32 +162,48 @@ internal object ScreenResolver {
         if (noShell && function.findAnnotation("$NAVIGATION_PACKAGE.InShell") != null) {
             logger.error("@InShell y @NoShell no se pueden usar en la misma pantalla", function)
         }
-        val guards = function.annotations.filter {
-            it.annotationType.resolve().declaration.qualifiedName?.asString() == "$NAVIGATION_PACKAGE.Guarded"
-        }.mapNotNull { guarded ->
-            val key = guarded.navigationKey()
-            if (key == null || !key.isAccessibleNavigationKey()) {
-                logger.error("@Guarded necesita una clave de guard accesible declarada como objeto", function)
-                null
-            } else key
-        }.toList()
+        val guards = function.annotations
+            .filter {
+                it.annotationType
+                    .resolve()
+                    .declaration.qualifiedName
+                    ?.asString() == "$NAVIGATION_PACKAGE.Guarded"
+            }.mapNotNull { guarded ->
+                val key = guarded.navigationKey()
+                if (key == null || !key.isAccessibleNavigationKey()) {
+                    logger.error("@Guarded necesita una clave de guard accesible declarada como objeto", function)
+                    null
+                } else {
+                    key
+                }
+            }.toList()
         guards.groupBy { it.qualifiedName?.asString() }.filterValues { it.size > 1 }.keys.forEach {
             logger.error("@Guarded repite la clave $it en la misma pantalla", function)
         }
         return ResolvedScreen(
-            function, model, route, graph, kind,
-            payload, deepLink,
-            shell, noShell, transition, guards, annotation.argument("driver") != false,
+            function,
+            model,
+            route,
+            graph,
+            kind,
+            payload,
+            deepLink,
+            shell,
+            noShell,
+            transition,
+            guards,
+            annotation.argument("driver") != false,
         )
     }
 
     private val literalSegment = Regex("[a-zA-Z0-9_~-][a-zA-Z0-9._~-]*")
     private val linkField = Regex("[a-zA-Z0-9_][a-zA-Z0-9_.~-]*")
 
-    private fun String.pathName(): String =
-        replace(Regex("([A-Z])([A-Z][a-z])"), "$1-$2")
-            .replace(Regex("([a-z0-9])([A-Z])"), "$1-$2").lowercase()
-            .replace(Regex("[^a-z0-9]+"), "-").trim('-')
+    private fun String.pathName(): String = replace(Regex("([A-Z])([A-Z][a-z])"), "$1-$2")
+        .replace(Regex("([a-z0-9])([A-Z])"), "$1-$2")
+        .lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
 
     private fun validateDeepLink(
         pattern: String,
@@ -171,7 +213,9 @@ internal object ScreenResolver {
     ) {
         val fields = mutableSetOf<String>()
         for (segment in pattern.split('/')) {
-            if (literalSegment.matches(segment)) continue
+            if (literalSegment.matches(segment)) {
+                continue
+            }
             val field = segment.removeSurrounding("{", "}")
             if (field == segment || !linkField.matches(field) || !fields.add(field)) {
                 logger.error("Patrón deepLink inválido: '$pattern'", function)
@@ -181,7 +225,9 @@ internal object ScreenResolver {
                 logger.error("El campo '$field' de deepLink no existe en la ruta", function)
             }
         }
-        val missing = payload.root.fields.filter { it.required && it.name !in fields }.map { it.name }
+        val missing = payload.root.fields
+            .filter { it.required && it.name !in fields }
+            .map { it.name }
         val usable = missing.filter(linkField::matches)
         if (usable.size != missing.size) {
             logger.error("El campo obligatorio de deepLink necesita un nombre serial válido como marcador", function)
@@ -195,7 +241,11 @@ internal object ScreenResolver {
         }
     }
 
-    private fun navigationKey(function: KSFunctionDeclaration, name: String, logger: TrackingLogger): KSClassDeclaration? {
+    private fun navigationKey(
+        function: KSFunctionDeclaration,
+        name: String,
+        logger: TrackingLogger,
+    ): KSClassDeclaration? {
         val annotation = function.findAnnotation("$NAVIGATION_PACKAGE.$name") ?: return null
         val key = annotation.navigationKey()
         if (key == null || !key.isAccessibleNavigationKey()) {

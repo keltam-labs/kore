@@ -20,7 +20,15 @@ class KoreDestinationRegistryTest {
     @Test
     fun givenNoShellScreen_whenGraphShellIsMissing_thenRegistryRejectsGraph() {
         val error = assertFailsWith<IllegalArgumentException> {
-            KoreDestinationRegistry(listOf(destino<Inicio>("inicio", graph = ConMarco, shell = null) {}))
+            KoreDestinationRegistry(
+                listOf(
+                    destino<Inicio>(
+                        "inicio",
+                        graph = ConMarco,
+                        shell = null,
+                    ) {},
+                ),
+            )
         }
         assertTrue(error.message.orEmpty().contains("Falta la implementación de Shell"))
     }
@@ -50,8 +58,16 @@ class KoreDestinationRegistryTest {
             Segundo.Sesion::class to "Segundo.Sesion",
         )
         val json = koreGraphSpec("""{"graphs":[{"name":"Principal"}]}""", mapOf("Principal" to graph), names)
-        val guards = Json.parseToJsonElement(json).jsonObject.getValue("graphs").jsonArray.single()
-            .jsonObject.getValue("guards").jsonArray.map { it.jsonPrimitive.content }
+        val guards = Json
+            .parseToJsonElement(json)
+            .jsonObject
+            .getValue("graphs")
+            .jsonArray
+            .single()
+            .jsonObject
+            .getValue("guards")
+            .jsonArray
+            .map { it.jsonPrimitive.content }
         assertEquals(listOf("Primero.Sesion", "Segundo.Sesion"), guards)
     }
 
@@ -60,9 +76,22 @@ class KoreDestinationRegistryTest {
     fun givenUnregisteredKey_whenGeneratingSpec_thenUsesSimpleNameAndBuiltInHostName() {
         val graph = object : KoreGraph(guards = listOf(Primero.Sesion)) {}
         val json = koreGraphSpec("""{"graphs":[{"name":"Principal"}]}""", mapOf("Principal" to graph))
-        val result = Json.parseToJsonElement(json).jsonObject.getValue("graphs").jsonArray.single().jsonObject
+        val result = Json
+            .parseToJsonElement(json)
+            .jsonObject
+            .getValue("graphs")
+            .jsonArray
+            .single()
+            .jsonObject
         assertEquals("com.keltam.kore.navigation.MainHost", result.getValue("host").jsonPrimitive.content)
-        assertEquals("Sesion", result.getValue("guards").jsonArray.single().jsonPrimitive.content)
+        assertEquals(
+            "Sesion",
+            result
+                .getValue("guards")
+                .jsonArray
+                .single()
+                .jsonPrimitive.content,
+        )
     }
 
     @Test
@@ -78,12 +107,24 @@ class KoreDestinationRegistryTest {
     @Test
     fun givenMissingGraphGuard_whenCreatingRegistry_thenRejectsGraph() {
         val error = assertFailsWith<IllegalArgumentException> {
-            KoreDestinationRegistry(listOf(destino<Inicio>("inicio", graph = Protegido) {}))
+            KoreDestinationRegistry(
+                listOf(
+                    destino<Inicio>(
+                        "inicio",
+                        graph = Protegido,
+                    ) {},
+                ),
+            )
         }
         assertTrue("Protegido" in error.message.orEmpty())
         assertTrue("Grafo" in error.message.orEmpty())
     }
 
-    private object Primero { object Sesion : KoreGuardKey }
-    private object Segundo { object Sesion : KoreGuardKey }
+    private object Primero {
+        object Sesion : KoreGuardKey
+    }
+
+    private object Segundo {
+        object Sesion : KoreGuardKey
+    }
 }

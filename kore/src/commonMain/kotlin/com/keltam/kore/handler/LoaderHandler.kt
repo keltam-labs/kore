@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.asStateFlow
  * overlay común a toda la app, por ejemplo).
  */
 public interface LoaderHandler {
-
     /** Emite si el componente está cargando. Es de solo lectura: se cambia con [isLoading]. */
     public val isLoadingFlow: StateFlow<Boolean>
 
@@ -23,7 +22,6 @@ public interface LoaderHandler {
 
 /** La implementación por defecto de [LoaderHandler]. */
 private class DefaultLoaderHandler : LoaderHandler {
-
     private val loading = MutableStateFlow(false)
 
     override val isLoadingFlow: StateFlow<Boolean> = loading.asStateFlow()

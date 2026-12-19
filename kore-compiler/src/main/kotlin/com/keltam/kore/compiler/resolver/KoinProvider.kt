@@ -4,7 +4,10 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 
 /** Valida la llamada que Koin hace a una función proveedora, independientemente de su retorno. */
-internal fun KSFunctionDeclaration.isValidKoinProvider(label: String, logger: TrackingLogger): Boolean {
+internal fun KSFunctionDeclaration.isValidKoinProvider(
+    label: String,
+    logger: TrackingLogger,
+): Boolean {
     var valid = !reportContextParameters(label, logger)
     if (parentDeclaration != null || qualifiedName == null) {
         logger.error("$label debe ser una función de primer nivel", this)

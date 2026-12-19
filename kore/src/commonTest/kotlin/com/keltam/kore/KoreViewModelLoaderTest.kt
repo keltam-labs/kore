@@ -16,7 +16,6 @@ import kotlin.test.assertTrue
 /** La carga global ([LoaderHandler]) dentro de un [KoreViewModel]: la enciende una acción y es de cada ViewModel. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreViewModelLoaderTest {
-
     @Test
     fun givenActionThatLoads_whenIntentExecuted_thenLoadingWhileItRunsAndOffWhenItEnds() = runKoreTest {
         val gate = CompletableDeferred<Unit>()

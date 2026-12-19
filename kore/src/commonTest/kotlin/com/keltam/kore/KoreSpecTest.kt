@@ -35,7 +35,13 @@ class KoreSpecTest {
         for (version in listOf(2, 3)) {
             val fragment = """{"schemaVersion":$version,"modules":[$legacy]}"""
             val spec = Json.parseToJsonElement(assembleKoreSpec(mapOf(":app" to fragment))).jsonObject
-            assertEquals(4, spec.getValue("schemaVersion").jsonPrimitive.content.toInt())
+            assertEquals(
+                4,
+                spec
+                    .getValue("schemaVersion")
+                    .jsonPrimitive.content
+                    .toInt(),
+            )
             assertEquals(expected, spec.getValue("modules").jsonArray.single())
         }
         val v4 = """{"schemaVersion":4,"modules":[$legacy]}"""
@@ -57,9 +63,19 @@ class KoreSpecTest {
             ":c" to """{"schemaVersion":4,"modules":[{"id":":c","apis":[{"client":"new"}]}]}""",
         )
         val spec = Json.parseToJsonElement(assembleKoreSpec(fragments)).jsonObject
-        assertEquals(4, spec.getValue("schemaVersion").jsonPrimitive.content.toInt())
+        assertEquals(
+            4,
+            spec
+                .getValue("schemaVersion")
+                .jsonPrimitive.content
+                .toInt(),
+        )
         val apis = spec.getValue("modules").jsonArray.map { module ->
-            module.jsonObject.getValue("apis").jsonArray.single().jsonObject
+            module.jsonObject
+                .getValue("apis")
+                .jsonArray
+                .single()
+                .jsonObject
         }
         assertEquals(listOf("old", "v2", "new"), apis.map { it.getValue("client").jsonPrimitive.content })
         assertFalse(apis.any { "ktorfit" in it })

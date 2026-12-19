@@ -34,7 +34,9 @@ import com.keltam.kore.compose.uiState
 @Composable
 fun TasksApp() = Stateful<TasksViewModel> {
     val state by uiState()
-    val draftFocus = remember { FocusRequester() }
+    val draftFocus = remember {
+        FocusRequester()
+    }
 
     OnInit { execUiIntent(TasksIntent.Init) }
     OnUiEffect { effect ->
@@ -43,27 +45,45 @@ fun TasksApp() = Stateful<TasksViewModel> {
         }
     }
 
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        UiSubstateIsEnabled<Notice> { notice -> Snackbar { Text(notice.message) } }
+    Column(
+        Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        UiSubstateIsEnabled<Notice> { notice ->
+            Snackbar {
+                Text(notice.message)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = state.draft,
                 onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
-                label = { Text("Nueva tarea") },
+                label = {
+                    Text("Nueva tarea")
+                },
                 singleLine = true,
                 modifier = Modifier.focusRequester(draftFocus),
             )
             Button(
                 enabled = state.draft.isNotBlank(),
                 onClick = { execUiIntent(TasksIntent.Add) },
-            ) { Text("Agregar") }
+            ) {
+                Text("Agregar")
+            }
         }
         LazyColumn {
-            items(state.tasks, key = { it.id }) { task ->
+            items(
+                state.tasks,
+                key = { it.id },
+            ) { task ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(task.title, Modifier.weight(1f))
-                    Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) { Text("Editar") }
-                    Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) { Text("Borrar") }
+                    Button(onClick = { execUiIntent(TasksIntent.Edit(task)) }) {
+                        Text("Editar")
+                    }
+                    Button(onClick = { execUiIntent(TasksIntent.AskDelete(task)) }) {
+                        Text("Borrar")
+                    }
                 }
             }
         }
@@ -73,7 +93,9 @@ fun TasksApp() = Stateful<TasksViewModel> {
         Surface {
             Column(Modifier.padding(20.dp)) {
                 Text("¿Borrar «${confirm.task.title}»?")
-                Button(onClick = ::dismiss) { Text("Cancelar") }
+                Button(onClick = ::dismiss) {
+                    Text("Cancelar")
+                }
                 Button(onClick = { execUiIntent(TasksIntent.Delete(confirm.task.id)) }) {
                     Text("Borrar")
                 }
@@ -85,12 +107,23 @@ fun TasksApp() = Stateful<TasksViewModel> {
             key(edit.task.id) {
                 var title by remember { mutableStateOf(edit.task.title) }
                 Column(Modifier.padding(20.dp)) {
-                    OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true)
-                    Button(onClick = ::dismiss) { Text("Cancelar") }
+                    OutlinedTextField(
+                        title,
+                        { title = it },
+                        label = {
+                            Text("Título")
+                        },
+                        singleLine = true,
+                    )
+                    Button(onClick = ::dismiss) {
+                        Text("Cancelar")
+                    }
                     Button(
                         enabled = title.isNotBlank(),
                         onClick = { execUiIntent(TasksIntent.Save(edit.task.id, title)) },
-                    ) { Text("Guardar") }
+                    ) {
+                        Text("Guardar")
+                    }
                 }
             }
         }

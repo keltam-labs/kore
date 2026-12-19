@@ -12,7 +12,6 @@ import kotlin.test.assertSame
  * ahí `runTest` bloquea hasta que el test termina; en js y wasmJs devuelve una promesa.
  */
 class RunKoreTestRestoreTest {
-
     @Test
     fun givenProviderInstalled_whenRunKoreTestEnds_thenPreviousProviderIsBack() {
         val previous = KoreDispatchers.provider

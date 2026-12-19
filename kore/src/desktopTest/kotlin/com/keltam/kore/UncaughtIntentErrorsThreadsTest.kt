@@ -13,7 +13,6 @@ import kotlin.test.assertEquals
  * una sola vez. Es de escritorio porque en JS y Wasm no hay hilos.
  */
 class UncaughtIntentErrorsThreadsTest {
-
     private val recorded: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
     private val originalDefaultRecorder = UncaughtIntentErrors.defaultRecorder
 

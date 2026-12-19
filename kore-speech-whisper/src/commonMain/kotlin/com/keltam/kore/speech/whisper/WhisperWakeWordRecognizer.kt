@@ -44,10 +44,14 @@ internal class WhisperWakeWordRecognizer(
         policy.checkAvailability()
     }
 
-    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> = channelFlow {
+    override fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent> = channelFlow {
         val terminal = withContext(dispatcher) {
             recognize(
-                wakeWord, languageTag,
+                wakeWord,
+                languageTag,
                 onPreparing = { trySend(SpeechEvent.Preparing(it)) },
                 emit = { send(it) },
             )
@@ -117,7 +121,10 @@ internal class WhisperWakeWordRecognizer(
                     try {
                         engine.prepare(onPreparing)
                     } catch (error: Exception) {
-                        return@coroutineScope WhisperSpeechErrors.recognitionFailure(error, preparing = true)
+                        return@coroutineScope WhisperSpeechErrors.recognitionFailure(
+                            error,
+                            preparing = true,
+                        )
                     }
                     prepared = true
                     emit(SpeechEvent.Listening)
@@ -130,7 +137,9 @@ internal class WhisperWakeWordRecognizer(
                 }
                 val audio = WhisperAudio.toSpeechAudio(listOf(clip.samples))
                 clips.confirmActivation(hasCommand = match.command != null)
-                if (match.command != null) return@coroutineScope SpeechEvent.Final(text, audio)
+                if (match.command != null) {
+                    return@coroutineScope SpeechEvent.Final(text, audio)
+                }
                 emit(SpeechEvent.Partial(text, audio))
                 val commandAudio = mutableListOf<FloatArray>()
                 val command = awaitCommand(clips, matcher, transcription, commandAudio)
@@ -143,7 +152,10 @@ internal class WhisperWakeWordRecognizer(
                 } else {
                     "${wakeWord.greeting} ${wakeWord.name} $command"
                 }
-                return@coroutineScope SpeechEvent.Final(final, WhisperAudio.toSpeechAudio(listOf(clip.samples) + commandAudio))
+                return@coroutineScope SpeechEvent.Final(
+                    final,
+                    WhisperAudio.toSpeechAudio(listOf(clip.samples) + commandAudio),
+                )
             }
             SpeechEvent.Failure(SpeechError.NoSpeech)
         } catch (error: CommandAudioOverflowException) {
@@ -168,7 +180,9 @@ internal class WhisperWakeWordRecognizer(
             val pending = clips.receiveCommandBefore(deadline) ?: break
             val clip = pending.audio.await()
             val text = transcription.transcribe(clip.samples)?.trim { !it.isLetterOrDigit() }
-            if (text.isNullOrEmpty()) continue
+            if (text.isNullOrEmpty()) {
+                continue
+            }
 
             val match = matcher.find(text)
             if (match != null && match.command == null) {
@@ -179,33 +193,44 @@ internal class WhisperWakeWordRecognizer(
                 continue
             }
 
-            if (match?.command != null) commandAudio.clear()
+            if (match?.command != null) {
+                commandAudio.clear()
+            }
             commandAudio += clip.samples
             command = match?.command ?: command?.let { "$it $text" } ?: text
             val clipLimit = limit ?: (pending.startedAt + COMMAND_LIMIT).also {
                 clips.limitCommand(it)
                 limit = it
             }
-            if (clip.lastVoiceAt >= clipLimit) break
+            if (clip.lastVoiceAt >= clipLimit) {
+                break
+            }
             deadline = minOf(clipLimit, clip.lastVoiceAt + COMMAND_PAUSE)
         }
         return command
     }
 
-    private inner class ClipTranscription(private val language: String) {
+    private inner class ClipTranscription(
+        private val language: String,
+    ) {
         private var consecutiveFailures = 0
 
         suspend fun transcribe(samples: FloatArray): String? = try {
             WhisperText.clean(infer(samples, language)).also { consecutiveFailures = 0 }
         } catch (error: Exception) {
             val clipFailure = error is WhisperWavWriteException || error is WhisperClipInferenceException
-            if (!clipFailure || ++consecutiveFailures >= MAX_CONSECUTIVE_CLIP_FAILURES) throw error
+            if (!clipFailure || ++consecutiveFailures >= MAX_CONSECUTIVE_CLIP_FAILURES) {
+                throw error
+            }
             null
         }
     }
 
     /** La llamada nativa puede seguir en curso al cancelar la espera. */
-    private suspend fun infer(samples: FloatArray, language: String): String {
+    private suspend fun infer(
+        samples: FloatArray,
+        language: String,
+    ): String {
         val inference = CoroutineScope(dispatcher).async {
             engine.transcribeClip(samples, language)
         }

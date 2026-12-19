@@ -44,7 +44,9 @@ public class SingleJobHandler(
     ) {
         job?.cancel()
         job = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            if (!condition()) return@launch
+            if (!condition()) {
+                return@launch
+            }
             onStart()
             delay(debounce)
             block()

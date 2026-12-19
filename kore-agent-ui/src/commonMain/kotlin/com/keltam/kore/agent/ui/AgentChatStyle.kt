@@ -21,9 +21,18 @@ public data class AgentChatStyle(
     val onAccent: Color = Color.White,
     val container: Color = Color(0xFFE8EEF6),
     val error: Color = Color(0xFF9D2637),
-    val body: TextStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-    val title: TextStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),
-    val code: TextStyle = TextStyle(fontSize = 14.sp, fontFamily = FontFamily.Monospace),
+    val body: TextStyle = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+    ),
+    val title: TextStyle = TextStyle(
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold,
+    ),
+    val code: TextStyle = TextStyle(
+        fontSize = 14.sp,
+        fontFamily = FontFamily.Monospace,
+    ),
     val shape: Shape = RoundedCornerShape(16.dp),
     val controlShape: Shape = RoundedCornerShape(10.dp),
     val padding: Dp = 12.dp,

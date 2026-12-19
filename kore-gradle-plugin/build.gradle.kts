@@ -10,12 +10,16 @@ plugins {
 val defaults = providers.fileContents(layout.projectDirectory.file("../gradle.properties")).asText.map { contents ->
     Properties().apply { load(contents.reader()) }
 }
-extra["kore.version"] = providers.gradleProperty("kore.version").orElse(
-    defaults.map { it.getProperty("kore.version") },
-).get()
-extra["kore.ios"] = providers.gradleProperty("kore.ios").orElse(
-    defaults.map { it.getProperty("kore.ios") },
-).get()
+extra["kore.version"] = providers
+    .gradleProperty("kore.version")
+    .orElse(
+        defaults.map { it.getProperty("kore.version") },
+    ).get()
+extra["kore.ios"] = providers
+    .gradleProperty("kore.ios")
+    .orElse(
+        defaults.map { it.getProperty("kore.ios") },
+    ).get()
 apply(plugin = "kore.publish")
 
 description = "Kore: el plugin de Gradle que configura el runtime y el procesador KSP"
@@ -83,13 +87,32 @@ tasks.test {
     inputs.dir(testPluginRepository)
     useJUnit()
     systemProperty("koreBuild", rootDir.parentFile.absolutePath)
-    systemProperty("testPluginRepository", testPluginRepository.get().asFile.toURI().toASCIIString())
+    systemProperty(
+        "testPluginRepository",
+        testPluginRepository
+            .get()
+            .asFile
+            .toURI()
+            .toASCIIString(),
+    )
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
     systemProperty("kspVersion", libs.versions.ksp.get())
     systemProperty("agpVersion", libs.versions.agp.get())
     systemProperty("composeVersion", libs.versions.composeMultiplatform.get())
-    systemProperty("androidCompileSdk", libs.versions.android.compileSdk.get())
-    systemProperty("androidCompileSdkMinor", libs.versions.android.compileSdkMinor.get())
-    systemProperty("androidMinSdk", libs.versions.android.minSdk.get())
+    systemProperty(
+        "androidCompileSdk",
+        libs.versions.android.compileSdk
+            .get(),
+    )
+    systemProperty(
+        "androidCompileSdkMinor",
+        libs.versions.android.compileSdkMinor
+            .get(),
+    )
+    systemProperty(
+        "androidMinSdk",
+        libs.versions.android.minSdk
+            .get(),
+    )
     systemProperty("koreVersion", koreVersion)
 }

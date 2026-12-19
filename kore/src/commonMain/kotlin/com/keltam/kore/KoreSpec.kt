@@ -15,7 +15,12 @@ import kotlinx.serialization.json.putJsonArray
 @KoreInternalApi
 public fun normalizeKoreSpecModule(json: String): JsonObject {
     val spec = Json.parseToJsonElement(json).jsonObject
-    fun module(): JsonObject = spec.getValue("modules").jsonArray.single().jsonObject
+
+    fun module(): JsonObject = spec
+        .getValue("modules")
+        .jsonArray
+        .single()
+        .jsonObject
     return when (val version = spec["schemaVersion"]) {
         // Los generadores v2 y v3 guardaban solo el módulo en moduleSpecs, sin la versión.
         null -> spec.upgradeV2Client().removeActionDescriptions()
@@ -26,22 +31,26 @@ public fun normalizeKoreSpecModule(json: String): JsonObject {
     }
 }
 
-private fun JsonObject.upgradeV2Client(): JsonObject =
-    mapObjects("apis") { api ->
-        val legacy = api["ktorfit"]
-        if (legacy == null) api else JsonObject((api - "ktorfit") + ("client" to (api["client"] ?: legacy)))
-    }
+private fun JsonObject.upgradeV2Client(): JsonObject = mapObjects("apis") { api ->
+    val legacy = api["ktorfit"]
+    if (legacy == null) api else JsonObject((api - "ktorfit") + ("client" to (api["client"] ?: legacy)))
+}
 
-private fun JsonObject.removeActionDescriptions(): JsonObject =
-    mapObjects("viewModels") { model ->
-        model.mapObjects("intents") { intent ->
-            val action = intent["action"] as? JsonObject
-            if (action == null || "description" !in action) intent
-            else JsonObject(intent + ("action" to JsonObject(action - "description")))
+private fun JsonObject.removeActionDescriptions(): JsonObject = mapObjects("viewModels") { model ->
+    model.mapObjects("intents") { intent ->
+        val action = intent["action"] as? JsonObject
+        if (action == null || "description" !in action) {
+            intent
+        } else {
+            JsonObject(intent + ("action" to JsonObject(action - "description")))
         }
     }
+}
 
-private fun JsonObject.mapObjects(key: String, transform: (JsonObject) -> JsonObject): JsonObject {
+private fun JsonObject.mapObjects(
+    key: String,
+    transform: (JsonObject) -> JsonObject,
+): JsonObject {
     val items = this[key] as? JsonArray ?: return this
     val updated = items.map { if (it is JsonObject) transform(it) else it }
     return if (updated == items) this else JsonObject(this + (key to JsonArray(updated)))

@@ -10,7 +10,6 @@ package com.keltam.kore.speech.whisper
  *   la puntuacion suelta al empezar.
  */
 internal object WhisperText {
-
     private val markers = Regex("""\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪+""")
     private val amara = Regex(
         """subt[ií]tulos?\s+(?:realizados\s+)?por\s+la\s+comunidad\s+de\s+amara\.org\.?""",
@@ -34,9 +33,14 @@ internal object WhisperText {
      * tiene al menos [MIN_ECHO_WORDS] palabras seguidas de la pista: un comando corto como «crea un contacto» está en ella
      * y se dijo de verdad.
      */
-    fun withoutHintEcho(text: String, hint: String): String {
+    fun withoutHintEcho(
+        text: String,
+        hint: String,
+    ): String {
         val words = text.comparableWords()
-        if (words.size < MIN_ECHO_WORDS) return text
+        if (words.size < MIN_ECHO_WORDS) {
+            return text
+        }
         val isEcho = hint.comparableWords().windowed(words.size).any { it == words }
         return if (isEcho) "" else text
     }

@@ -6,9 +6,8 @@ import org.gradle.api.Project
  * apaguen iOS en silencio. La leen igual [KmpLibraryConventionPlugin], que decide los targets, y
  * [PublishConventionPlugin], que no publica en GitHub Packages sin iOS.
  */
-internal fun Project.koreIosEnabled(): Boolean =
-    when (val valor = findProperty("kore.ios")?.toString()?.trim()) {
-        null, "true" -> true
-        "false" -> false
-        else -> error("kore.ios debe ser true o false, no '$valor'")
-    }
+internal fun Project.koreIosEnabled(): Boolean = when (val valor = findProperty("kore.ios")?.toString()?.trim()) {
+    null, "true" -> true
+    "false" -> false
+    else -> error("kore.ios debe ser true o false, no '$valor'")
+}

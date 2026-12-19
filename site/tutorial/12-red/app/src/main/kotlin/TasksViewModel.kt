@@ -18,29 +18,63 @@ import com.keltam.kore.output.map
 import com.keltam.kore.output.onFailure
 import kotlin.time.Duration.Companion.seconds
 
-data class TasksState(val tasks: List<Task> = emptyList(), val draft: String = "") : UiState
+data class TasksState(
+    val tasks: List<Task> = emptyList(),
+    val draft: String = "",
+) : UiState
 
 sealed interface TasksIntent : UiIntent {
     data object Init : TasksIntent
+
     data object Reload : TasksIntent
+
     data object OpenRefresh : TasksIntent
+
     data object ReloadFromSignal : TasksIntent
-    data class Draft(val title: String) : TasksIntent
+
+    data class Draft(
+        val title: String,
+    ) : TasksIntent
+
     data object Add : TasksIntent
-    data class Edit(val task: Task) : TasksIntent
-    data class Save(val id: Int, val title: String) : TasksIntent
-    data class AskDelete(val task: Task) : TasksIntent
-    data class Delete(val id: Int) : TasksIntent
+
+    data class Edit(
+        val task: Task,
+    ) : TasksIntent
+
+    data class Save(
+        val id: Int,
+        val title: String,
+    ) : TasksIntent
+
+    data class AskDelete(
+        val task: Task,
+    ) : TasksIntent
+
+    data class Delete(
+        val id: Int,
+    ) : TasksIntent
 }
 
 sealed interface TasksEffect : UiEffect {
     data object FocusDraft : TasksEffect
 }
 
-data class ConfirmDelete(val task: Task) : UiSubstate
-data class EditTask(val task: Task) : UiSubstate
-data class Notice(val message: String) : UiSubstate
-data class Failure(val message: String) : UiSubstate
+data class ConfirmDelete(
+    val task: Task,
+) : UiSubstate
+
+data class EditTask(
+    val task: Task,
+) : UiSubstate
+
+data class Notice(
+    val message: String,
+) : UiSubstate
+
+data class Failure(
+    val message: String,
+) : UiSubstate
 
 private const val REFRESH = "tutorial.tasks.refresh"
 
@@ -49,8 +83,10 @@ class TasksViewModel(
     handle: SavedStateHandle,
     private val repository: TasksRepository,
     private val saveTask: SaveTaskUC,
-) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(handle, defaultUiState = { TasksState() }) {
-
+) : KoreViewModel<TasksState, TasksIntent, TasksEffect>(
+    handle,
+    defaultUiState = { TasksState() },
+) {
     init {
         onSignal(REFRESH) { TasksIntent.ReloadFromSignal.exec() }
     }
@@ -58,7 +94,10 @@ class TasksViewModel(
     @Action(TasksIntent.Init::class, TasksIntent.Reload::class)
     suspend fun reload() = load()
 
-    @Action(TasksIntent.OpenRefresh::class, navigatesTo = [RefreshRoute::class])
+    @Action(
+        TasksIntent.OpenRefresh::class,
+        navigatesTo = [RefreshRoute::class],
+    )
     fun openRefresh(nav: Navigator) {
         nav.navigate(RefreshRoute)
     }
@@ -84,7 +123,9 @@ class TasksViewModel(
     @Action(TasksIntent.Add::class)
     suspend fun add() {
         val title = uiState.draft.trim()
-        if (title.isEmpty()) return
+        if (title.isEmpty()) {
+            return
+        }
         setUiState { copy(draft = "") }
         val task = request {
             saveTask(title).map { it?.task }
@@ -135,15 +176,19 @@ object RefreshState : UiState
 
 sealed interface RefreshIntent : UiIntent {
     data object Request : RefreshIntent
+
     data object Back : RefreshIntent
 }
 
 sealed interface RefreshEffect : UiEffect
 
 @KoreModel
-class RefreshViewModel(handle: SavedStateHandle) :
-    KoreViewModel<RefreshState, RefreshIntent, RefreshEffect>(handle, defaultUiState = { RefreshState }) {
-
+class RefreshViewModel(
+    handle: SavedStateHandle,
+) : KoreViewModel<RefreshState, RefreshIntent, RefreshEffect>(
+    handle,
+    defaultUiState = { RefreshState },
+) {
     @Action(RefreshIntent.Back::class)
     fun back(nav: Navigator) {
         nav.back()

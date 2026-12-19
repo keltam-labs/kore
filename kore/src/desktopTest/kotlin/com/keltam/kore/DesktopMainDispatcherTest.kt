@@ -2,12 +2,12 @@ package com.keltam.kore
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import java.util.Collections
-import javax.swing.SwingUtilities
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Collections
+import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +20,6 @@ import kotlin.test.assertTrue
  * el intent fallaría al despacharse y la pantalla no respondería.
  */
 class DesktopMainDispatcherTest {
-
     private val errors: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
     private val previous = KoreDispatchers.provider
     private var viewModel: PingViewModel? = null
@@ -50,16 +49,25 @@ class DesktopMainDispatcherTest {
         assertTrue(state.onSwingEventThread, "el intent no corrió en el hilo de eventos de Swing")
     }
 
-    private data class PingState(val pings: Int = 0, val onSwingEventThread: Boolean = false) : UiState
+    private data class PingState(
+        val pings: Int = 0,
+        val onSwingEventThread: Boolean = false,
+    ) : UiState
 
     private data object PingIntent : UiIntent
 
     private sealed interface PingEffect : UiEffect
 
-    private class PingViewModel : KoreViewModel<PingState, PingIntent, PingEffect>(SavedStateHandle(), { PingState() }) {
+    private class PingViewModel :
+        KoreViewModel<PingState, PingIntent, PingEffect>(SavedStateHandle(), { PingState() }) {
         fun ping() {
             val onSwingEventThread = SwingUtilities.isEventDispatchThread()
-            setUiState { copy(pings = pings + 1, onSwingEventThread = onSwingEventThread) }
+            setUiState {
+                copy(
+                    pings = pings + 1,
+                    onSwingEventThread = onSwingEventThread,
+                )
+            }
         }
     }
 

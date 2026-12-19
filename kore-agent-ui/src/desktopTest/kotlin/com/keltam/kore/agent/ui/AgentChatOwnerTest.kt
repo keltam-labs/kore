@@ -1,9 +1,9 @@
 package com.keltam.kore.agent.ui
 
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -14,23 +14,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.swipe
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
@@ -81,16 +81,21 @@ class AgentChatOwnerTest {
     @Test
     fun givenNoParent_whenChatLeavesComposition_thenClearsViewModelAndStartsFresh() = runComposeUiTest {
         startKoin {
-            modules(AgentChatKore().koinModule, module {
-                single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
-                single<LlmClient> { LlmClient { error("El test no envía mensajes") } }
-            })
+            modules(
+                AgentChatKore().koinModule,
+                module {
+                    single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
+                    single<LlmClient> { LlmClient { error("El test no envía mensajes") } }
+                },
+            )
         }
         var shown by mutableStateOf(true)
         lateinit var chat: AgentChatViewModel
         setContent {
             // Compose Desktop aporta un propietario por defecto: se prueba directamente la rama sin propietario.
-            if (shown) chat = agentChatViewModel(rememberAgentChatOwner(parent = null))
+            if (shown) {
+                chat = agentChatViewModel(rememberAgentChatOwner(parent = null))
+            }
         }
 
         val original = runOnIdle {
@@ -117,25 +122,28 @@ class AgentChatOwnerTest {
         val navigation = KoreNavigation()
         val driver = KoreDriver(navigation, "{}")
         startKoin {
-            modules(AgentChatKore().koinModule, module {
-                single { driver }
-                single { AgentChatConfig(systemPrompt = "Instrucción de Koin") }
-                single<LlmClient> {
-                    LlmClient { request ->
-                        requests++
-                        configuredPrompts += request.system
-                        if (requests == 3) {
-                            waiting.complete(Unit)
-                            try {
-                                awaitCancellation()
-                            } finally {
-                                cancelled.complete(Unit)
+            modules(
+                AgentChatKore().koinModule,
+                module {
+                    single { driver }
+                    single { AgentChatConfig(systemPrompt = "Instrucción de Koin") }
+                    single<LlmClient> {
+                        LlmClient { request ->
+                            requests++
+                            configuredPrompts += request.system
+                            if (requests == 3) {
+                                waiting.complete(Unit)
+                                try {
+                                    awaitCancellation()
+                                } finally {
+                                    cancelled.complete(Unit)
+                                }
                             }
+                            LlmResponse(listOf(LlmBlock.Text("Respuesta")), LlmStopReason.EndTurn)
                         }
-                        LlmResponse(listOf(LlmBlock.Text("Respuesta")), LlmStopReason.EndTurn)
                     }
-                }
-            })
+                },
+            )
         }
 
         val parent = object : ViewModelStoreOwner {
@@ -159,11 +167,22 @@ class AgentChatOwnerTest {
                     }
                     Box(Modifier.fillMaxSize()) {
                         KoreNavigationScope(registry, navigation) {
-                            KoreNavHost(Home, controller, registry = registry)
+                            KoreNavHost(
+                                Home,
+                                controller,
+                                registry = registry,
+                            )
                         }
                         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                            Box(Modifier.size(extent).testTag("zona-chat")) {
-                                AgentChat(mode = mode, config = AgentChatConfig(systemPrompt = "Instrucción de prueba"))
+                            Box(
+                                Modifier
+                                    .size(extent)
+                                    .testTag("zona-chat"),
+                            ) {
+                                AgentChat(
+                                    mode = mode,
+                                    config = AgentChatConfig(systemPrompt = "Instrucción de prueba"),
+                                )
                             }
                         }
                     }
@@ -174,6 +193,7 @@ class AgentChatOwnerTest {
         onNodeWithText("Inicio").assertIsDisplayed()
         val launcher = onNodeWithContentDescription("Abrir chat")
         val area = onNodeWithTag("zona-chat")
+
         fun assertEdge(right: Boolean) {
             val bounds = launcher.fetchSemanticsNode().boundsInRoot
             val zone = area.fetchSemanticsNode().boundsInRoot
@@ -190,10 +210,12 @@ class AgentChatOwnerTest {
         runOnIdle { extent = 260.dp }
         val afterResize = launcher.fetchSemanticsNode().boundsInRoot
         val afterZone = area.fetchSemanticsNode().boundsInRoot
-        assertTrue(kotlin.math.abs(
-            (beforeResize.top - beforeZone.top) / (beforeZone.height - beforeResize.height) -
-                (afterResize.top - afterZone.top) / (afterZone.height - afterResize.height),
-        ) < 0.02f)
+        assertTrue(
+            kotlin.math.abs(
+                (beforeResize.top - beforeZone.top) / (beforeZone.height - beforeResize.height) -
+                    (afterResize.top - afterZone.top) / (afterZone.height - afterResize.height),
+            ) < 0.02f,
+        )
         assertEdge(right = true)
         runOnIdle { direction = LayoutDirection.Rtl }
         assertEdge(right = false)
@@ -213,7 +235,10 @@ class AgentChatOwnerTest {
         }
         onNodeWithContentDescription("Mensaje").performTextInput("Hola visible")
         onNodeWithText("Enviar").performClick()
-        waitUntilExactlyOneExists(hasText("Respuesta"), timeoutMillis = 5_000)
+        waitUntilExactlyOneExists(
+            hasText("Respuesta"),
+            timeoutMillis = 5_000,
+        )
         assertTrue(runOnIdle { configuredPrompts.first().contains("Instrucción de prueba") })
         for (target in listOf(AgentChatMode.Panel, AgentChatMode.Embedded)) {
             runOnIdle { mode = target }
@@ -276,11 +301,14 @@ class AgentChatOwnerTest {
     fun givenOpenMicrophone_whenClosingBubbleOrClearingParent_thenReleasesCapture() = runComposeUiTest {
         val speech = FakeSpeechRecognizer()
         startKoin {
-            modules(AgentChatKore().koinModule, module {
-                single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
-                single<SpeechRecognizer> { speech }
-                single<LlmClient> { LlmClient { error("El dictado no envía mensajes") } }
-            })
+            modules(
+                AgentChatKore().koinModule,
+                module {
+                    single { KoreDriver(KoreNavigation(), """{"modules":[]}""") }
+                    single<SpeechRecognizer> { speech }
+                    single<LlmClient> { LlmClient { error("El dictado no envía mensajes") } }
+                },
+            )
         }
         val parent = object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore()
@@ -295,7 +323,10 @@ class AgentChatOwnerTest {
         onNodeWithContentDescription("Iniciar dictado").performClick()
         waitUntil(timeoutMillis = 5_000) { speech.listenCount == 1 }
         runOnIdle { speech.emit(SpeechEvent.Partial("una nota")) }
-        waitUntilExactlyOneExists(hasText("Escuchando… · una nota"), timeoutMillis = 5_000)
+        waitUntilExactlyOneExists(
+            hasText("Escuchando… · una nota"),
+            timeoutMillis = 5_000,
+        )
         onNodeWithContentDescription("Cerrar chat").performClick()
         onNodeWithContentDescription("Abrir chat").assertIsDisplayed()
         runOnIdle {
@@ -326,5 +357,6 @@ class AgentChatOwnerTest {
     )
 
     @Serializable internal data object Home
+
     @Serializable internal data object Details
 }

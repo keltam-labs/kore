@@ -11,14 +11,19 @@ import tutorial.tasks.TasksApp
 
 fun main() = withDevServer { engine, url ->
     startKore {
-        modules(module {
-            single { engine }
-            single(named("tasks-base-url")) { url }
-        })
+        modules(
+            module {
+                single { engine }
+                single(named("tasks-base-url")) { url }
+            },
+        )
     }
     try {
         application {
-            Window(onCloseRequest = ::exitApplication, title = "Tareas · Kore") {
+            Window(
+                onCloseRequest = ::exitApplication,
+                title = "Tareas · Kore",
+            ) {
                 MaterialTheme { TasksApp() }
             }
         }

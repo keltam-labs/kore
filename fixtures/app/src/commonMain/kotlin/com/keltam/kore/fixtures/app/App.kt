@@ -21,7 +21,9 @@ internal val appModule = module {
     single<NoteFormatter> { NoteFormatter { it.trim().uppercase() } }
 }
 
-internal data class HomeUiState(val visits: Int = 0) : UiState
+internal data class HomeUiState(
+    val visits: Int = 0,
+) : UiState
 
 internal sealed interface HomeUiIntent : UiIntent {
     data object Visit : HomeUiIntent
@@ -30,9 +32,9 @@ internal sealed interface HomeUiIntent : UiIntent {
 internal sealed interface HomeUiEffect : UiEffect
 
 @KoreModel
-internal class HomeViewModel(savedStateHandle: SavedStateHandle) :
-    KoreViewModel<HomeUiState, HomeUiIntent, HomeUiEffect>(savedStateHandle, { HomeUiState() }) {
-
+internal class HomeViewModel(
+    savedStateHandle: SavedStateHandle,
+) : KoreViewModel<HomeUiState, HomeUiIntent, HomeUiEffect>(savedStateHandle, { HomeUiState() }) {
     @Action(HomeUiIntent.Visit::class)
     fun visit() {
         setUiState { copy(visits = visits + 1) }

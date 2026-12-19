@@ -25,7 +25,9 @@ import com.keltam.kore.compose.uiState
 @Composable
 fun TasksApp() = Stateful<TasksViewModel> {
     val state by uiState()
-    val draftFocus = remember { FocusRequester() }
+    val draftFocus = remember {
+        FocusRequester()
+    }
 
     OnInit { execUiIntent(TasksIntent.Init) }
     OnUiEffect { effect ->
@@ -34,22 +36,32 @@ fun TasksApp() = Stateful<TasksViewModel> {
         }
     }
 
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = state.draft,
                 onValueChange = { execUiIntent(TasksIntent.Draft(it)) },
-                label = { Text("Nueva tarea") },
+                label = {
+                    Text("Nueva tarea")
+                },
                 singleLine = true,
                 modifier = Modifier.focusRequester(draftFocus),
             )
             Button(
                 enabled = state.draft.isNotBlank(),
                 onClick = { execUiIntent(TasksIntent.Add) },
-            ) { Text("Agregar") }
+            ) {
+                Text("Agregar")
+            }
         }
         LazyColumn {
-            items(state.tasks, key = { it.id }) { task ->
+            items(
+                state.tasks,
+                key = { it.id },
+            ) { task ->
                 Text(task.title)
             }
         }

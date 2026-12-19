@@ -14,16 +14,25 @@ internal data class DefinitionSpec(
     val name: String? = null,
     val queued: QueuedRepositorySpec? = null,
 ) {
-    enum class Kind(val dsl: String) { SINGLE("single"), FACTORY("factory") }
+    enum class Kind(
+        val dsl: String,
+    ) {
+        SINGLE("single"),
+        FACTORY("factory"),
+    }
 
     sealed interface Creation {
         val qualifiedName: String
 
-        data class Constructor(val type: ClassName) : Creation {
+        data class Constructor(
+            val type: ClassName,
+        ) : Creation {
             override val qualifiedName: String get() = type.canonicalName
         }
 
-        data class Function(val member: MemberName) : Creation {
+        data class Function(
+            val member: MemberName,
+        ) : Creation {
             override val qualifiedName: String get() = member.canonicalName
         }
     }

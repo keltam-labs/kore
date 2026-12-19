@@ -7,4 +7,6 @@ import com.keltam.kore.UiSubstate
  * (`GlobalUiSubstate`), y cada ViewModel lo habilita sobre sí mismo. En una app con varias features iría en un módulo
  * que todas comparten.
  */
-data class ErrorNotice(val message: String) : UiSubstate
+data class ErrorNotice(
+    val message: String,
+) : UiSubstate

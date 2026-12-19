@@ -2,9 +2,9 @@ package com.keltam.kore.compiler
 
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
-import java.io.File
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -14,7 +14,8 @@ class RemoteDataSourceProcessorTest {
     @Test
     fun givenHttpContractAndMappers_whenResolvedFromKoin_thenSendsRequestsAndMapsResults() {
         val result = compile(
-            source("""
+            source(
+                """
                 @KoreModule class NotesModule
 
                 @HttpClientInstance("notes")
@@ -178,8 +179,10 @@ class RemoteDataSourceProcessorTest {
                         }
                     }
                 }
-            """),
-            source("""
+            """,
+            ),
+            source(
+                """
                 @Serializable data class Note(val text: String)
                 data class Draft(val text: String)
                 data class Other(val id: Int)
@@ -204,7 +207,9 @@ class RemoteDataSourceProcessorTest {
                     require(text.isNotBlank())
                     return DraftDto(text.trim())
                 }
-            """, file = "Mappers.kt"),
+            """,
+                file = "Mappers.kt",
+            ),
             configure = { compilerPluginRegistrars = listOf(SerializationComponentRegistrar()) },
         )
 
@@ -219,7 +224,10 @@ class RemoteDataSourceProcessorTest {
 
     @Test
     fun givenInvalidHttpContracts_whenProcessed_thenReportsEachRule() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             @RemoteDS interface Invalid {
                 @Get("x") suspend fun get(): NetworkOutput<Unit>
             }
@@ -253,7 +261,10 @@ class RemoteDataSourceProcessorTest {
                 @Post("x") suspend fun unserializableBody(@Body input: Plain): NetworkOutput<Unit>
             }
             class Plain
-        """), options = featureOptions)
+        """,
+                ),
+                options = featureOptions,
+            )
 
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         for ((function, message) in mapOf(
@@ -294,7 +305,10 @@ class RemoteDataSourceProcessorTest {
 
     @Test
     fun givenInvalidAndAmbiguousDtoMappers_whenProcessed_thenReportsExpectedNamesAndCandidates() {
-        val result = compile(source("""
+        val result =
+            compile(
+                source(
+                    """
             class Note
             @Serializable class BodyData
             @Serializable class First
@@ -315,7 +329,10 @@ class RemoteDataSourceProcessorTest {
                 @Get("x") suspend fun read(): NetworkOutput<List<Note>>
                 @Post("x") suspend fun write(@Body value: First): NetworkOutput<Unit>
             }
-        """), options = featureOptions)
+        """,
+                ),
+                options = featureOptions,
+            )
 
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
         assertContains(result.messages, "@DtoMapper notes.wrong debe llamarse toBodyData")
@@ -331,26 +348,42 @@ class RemoteDataSourceProcessorTest {
 
     @Test
     fun givenNamedClientInAFeatureContract_whenCompilingApp_thenValidatesAgainstLoadedModules() {
-        val feature = compile(source("""
+        val feature =
+            compile(
+                source(
+                    """
             @RemoteDS(client = "notes")
             interface NotesRemoteDS { @Get("notes") suspend fun notes(): NetworkOutput<List<Int>> }
             @RemoteDS
             interface DefaultRemoteDS { @Get("notes") suspend fun notes(): NetworkOutput<Unit> }
-        """), options = featureOptions)
+        """,
+                ),
+                options = featureOptions,
+            )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
 
         val options = mapOf("kore.app" to "true", "kore.package" to "app")
-        val missing = compile(source("", pkg = "app"), classpath = listOf(feature.outputDirectory), options = options)
+        val missing = compile(
+            source(
+                "",
+                pkg = "app",
+            ),
+            classpath = listOf(feature.outputDirectory),
+            options = options,
+        )
         assertEquals(ExitCode.COMPILATION_ERROR, missing.exitCode, missing.messages)
         assertContains(missing.messages, "@RemoteDS notes.NotesRemoteDS pide el HttpClient con nombre \"notes\"")
 
         assertContains(missing.messages, "@RemoteDS notes.DefaultRemoteDS pide el HttpClient por defecto")
 
         val available = compile(
-            source("""
+            source(
+                """
                 @HttpClientInstance("notes") fun client(): HttpClient = error("sin cliente")
                 @HttpClientInstance fun defaultClient(): HttpClient = error("sin cliente")
-            """, pkg = "app"),
+            """,
+                pkg = "app",
+            ),
             classpath = listOf(feature.outputDirectory),
             options = options,
         )
@@ -359,33 +392,46 @@ class RemoteDataSourceProcessorTest {
 
     @Test
     fun givenLegacyManifestWithRemoteRequirement_whenCompilingApp_thenReportsMissingClient() {
-        val feature = compile(source("""
+        val feature =
+            compile(
+                source(
+                    """
             class NotesModule
             val NotesModule.koinModule get() = module {}
             @OptIn(KoreInternalApi::class)
             @KoreManifest
             @HttpClientManifest(provided = [], required = [""], requiredBy = ["notes.NotesRemoteDS"])
             class NotesModuleManifest
-        """))
+        """,
+                ),
+            )
         assertEquals(ExitCode.OK, feature.exitCode, feature.messages)
         assertError(
             "@RemoteDS notes.NotesRemoteDS pide el HttpClient por defecto",
-            source("@Kore(modules = [notes.NotesModule::class]) class App", pkg = "app"),
+            source(
+                "@Kore(modules = [notes.NotesModule::class]) class App",
+                pkg = "app",
+            ),
             classpath = listOf(feature.outputDirectory),
         )
     }
 
     @Test
     fun givenModuleWithoutNetworking_whenProcessingRemoteInterface_thenSuggestsPluginOption() {
-        val classpath = System.getProperty("java.class.path").split(File.pathSeparator)
+        val classpath = System
+            .getProperty("java.class.path")
+            .split(File.pathSeparator)
             .filterNot { "kore-networking" in it }
             .map(::File)
         val result = compile(
-            SourceFile.kotlin("Contract.kt", """
+            SourceFile.kotlin(
+                "Contract.kt",
+                """
                 package notes
                 import com.keltam.kore.RemoteDS
                 @RemoteDS interface NotesRemoteDS { suspend fun notes(): Unit }
-            """.trimIndent()),
+                """.trimIndent(),
+            ),
             classpath = classpath,
             inheritClassPath = false,
             options = featureOptions,
@@ -396,8 +442,13 @@ class RemoteDataSourceProcessorTest {
 
     private val featureOptions = mapOf("kore.moduleId" to ":notes")
 
-    private fun source(body: String, file: String = "Notes.kt", pkg: String = "notes"): SourceFile =
-        SourceFile.kotlin(file, """
+    private fun source(
+        body: String,
+        file: String = "Notes.kt",
+        pkg: String = "notes",
+    ): SourceFile = SourceFile.kotlin(
+        file,
+        """
             package $pkg
 
             import com.keltam.kore.*
@@ -421,5 +472,6 @@ class RemoteDataSourceProcessorTest {
             import org.koin.dsl.module
 
             ${body.trimIndent()}
-        """.trimIndent())
+        """.trimIndent(),
+    )
 }

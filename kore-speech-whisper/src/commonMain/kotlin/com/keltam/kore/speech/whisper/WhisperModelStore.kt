@@ -28,14 +28,18 @@ internal class WhisperModelStore(
     suspend fun prepare(onProgress: (Float?) -> Unit) {
         val context = currentCoroutineContext()
         try {
-            if (isValid(modelPath)) return
+            if (isValid(modelPath)) {
+                return
+            }
             val parent = checkNotNull(modelPath.parent)
             files.createDirectories(parent)
             val partial = parent / "${modelPath.name}.${Random.nextLong().toULong()}.part"
             try {
                 onProgress(0f)
                 download(partial, onProgress)
-                if (!isValid(partial)) throw ModelDownloadException("El modelo no coincide con su tamaño o SHA-256")
+                if (!isValid(partial)) {
+                    throw ModelDownloadException("El modelo no coincide con su tamaño o SHA-256")
+                }
                 context.ensureActive()
                 files.atomicMove(partial, modelPath)
                 onProgress(1f)
@@ -53,17 +57,25 @@ internal class WhisperModelStore(
     }
 
     private suspend fun isValid(path: Path): Boolean {
-        if (files.metadataOrNull(path)?.size != model.sizeBytes) return false
+        if (files.metadataOrNull(path)?.size != model.sizeBytes) {
+            return false
+        }
         val context = currentCoroutineContext()
         val hash = HashingSource.sha256(files.source(path))
         hash.buffer().use { source ->
             val buffer = ByteArray(BUFFER_SIZE)
             while (source.read(buffer) != -1) context.ensureActive()
-            return hash.hash.hex().equals(model.sha256, ignoreCase = true)
+            return hash.hash.hex().equals(
+                model.sha256,
+                ignoreCase = true,
+            )
         }
     }
 
-    private suspend fun download(partial: Path, onProgress: (Float?) -> Unit) {
+    private suspend fun download(
+        partial: Path,
+        onProgress: (Float?) -> Unit,
+    ) {
         val client = newClient()
         var receivedResponse = false
         try {
@@ -77,30 +89,41 @@ internal class WhisperModelStore(
                 val buffer = ByteArray(BUFFER_SIZE)
                 var copied = 0L
                 var reported = 0
-                files.sink(partial, mustCreate = true).buffer().use { sink ->
-                    while (true) {
-                        context.ensureActive()
-                        val read = channel.readAvailable(buffer, 0, buffer.size)
-                        if (read < 0) break
-                        if (read == 0) continue
-                        if (read.toLong() > model.sizeBytes - copied) {
-                            throw ModelDownloadException("La descarga supera el tamaño esperado del modelo")
-                        }
-                        sink.write(buffer, 0, read)
-                        copied += read
-                        val percent = (100.0 * copied / model.sizeBytes).toInt().coerceAtMost(99)
-                        if (percent != reported) {
-                            reported = percent
-                            onProgress(percent / 100f)
+                files
+                    .sink(
+                        partial,
+                        mustCreate = true,
+                    ).buffer()
+                    .use { sink ->
+                        while (true) {
+                            context.ensureActive()
+                            val read = channel.readAvailable(buffer, 0, buffer.size)
+                            if (read < 0) {
+                                break
+                            }
+                            if (read == 0) {
+                                continue
+                            }
+                            if (read.toLong() > model.sizeBytes - copied) {
+                                throw ModelDownloadException("La descarga supera el tamaño esperado del modelo")
+                            }
+                            sink.write(buffer, 0, read)
+                            copied += read
+                            val percent = (100.0 * copied / model.sizeBytes).toInt().coerceAtMost(99)
+                            if (percent != reported) {
+                                reported = percent
+                                onProgress(percent / 100f)
+                            }
                         }
                     }
-                }
             }
         } catch (error: ModelDownloadException) {
             throw error
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
-            if (!receivedResponse) throw ModelNetworkException(error)
+            if (!receivedResponse) {
+                throw ModelNetworkException(error)
+            }
             throw ModelDownloadException("No se pudo completar la descarga del modelo", error)
         } finally {
             client.close()

@@ -28,7 +28,9 @@ class NavigationAssertionsTest {
         orders.assertNavigated("notas")
         assertFailure("Se esperaba Back(3), pero llegó Back") { orders.assertBack(3) }
         orders.assertBack(2)
-        assertFailure("Se esperaba BackTo(String, inclusive=false), pero llegó BackTo") { orders.assertBackTo<String>() }
+        assertFailure(
+            "Se esperaba BackTo(String, inclusive=false), pero llegó BackTo",
+        ) { orders.assertBackTo<String>() }
         orders.assertBackTo<String>(inclusive = true)
         assertFailure("Se esperaba ReplaceAll(otra), pero llegó ReplaceAll") { orders.assertReplacedAll("otra") }
         orders.assertReplacedAll("inicio")
@@ -36,10 +38,14 @@ class NavigationAssertionsTest {
         assertFailure("Se esperaba Back(null), pero no llegó ninguna orden") { orders.assertBack() }
     }
 
-    private fun assertFailure(message: String, assertion: () -> Unit) {
+    private fun assertFailure(
+        message: String,
+        assertion: () -> Unit,
+    ) {
         assertContains(assertFailsWith<AssertionError> { assertion() }.message.orEmpty(), message)
     }
 
     private object State : UiState
+
     private class Model : KoreViewModel<State, UiIntent, UiEffect>(SavedStateHandle(), { State })
 }

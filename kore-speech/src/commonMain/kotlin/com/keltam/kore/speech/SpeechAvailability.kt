@@ -11,7 +11,9 @@ public sealed interface SpeechAvailability {
     }
 
     /** La voz está deshabilitada por el motivo indicado. */
-    public data class Unavailable(val reason: SpeechUnavailableReason) : SpeechAvailability {
+    public data class Unavailable(
+        val reason: SpeechUnavailableReason,
+    ) : SpeechAvailability {
         override val isAvailable: Boolean = false
     }
 }

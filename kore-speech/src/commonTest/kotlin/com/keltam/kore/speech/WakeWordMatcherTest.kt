@@ -7,7 +7,13 @@ import kotlin.test.assertNull
 
 class WakeWordMatcherTest {
     private val matcher = WakeWordMatcher(
-        WakeWord("Oye", "Luma", greetings = setOf("Hola", "Ey"), nameVariants = setOf("L"), wholePhrases = setOf("Luma", "Lu ma")),
+        WakeWord(
+            "Oye",
+            "Luma",
+            greetings = setOf("Hola", "Ey"),
+            nameVariants = setOf("L"),
+            wholePhrases = setOf("Luma", "Lu ma"),
+        ),
     )
 
     @Test
@@ -33,7 +39,13 @@ class WakeWordMatcherTest {
 
     @Test
     fun givenMultiwordGreeting_whenMatching_thenRequiresConsecutiveWords() {
-        val multiword = WakeWordMatcher(WakeWord("Oye amigo", "Kore Bot", nameVariants = setOf("Robot Azul")))
+        val multiword = WakeWordMatcher(
+            WakeWord(
+                "Oye amigo",
+                "Kore Bot",
+                nameVariants = setOf("Robot Azul"),
+            ),
+        )
         assertEquals(WakeWordMatch(), multiword.find("¡Oyé, amigo Kore Bot!"))
         assertEquals(WakeWordMatch("abre la lista"), multiword.find("Oye amigo Robot Azul, abre la lista"))
         assertNull(multiword.find("Oye buen amigo Kore Bot"))

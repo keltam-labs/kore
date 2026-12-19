@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LoaderHandlerTest {
-
     @Test
     fun givenLoader_whenIsLoadingSet_thenFlowEmitsIt() {
         val handler = loaderHandler()

@@ -1,10 +1,10 @@
 package com.keltam.kore.networking
 
 import com.keltam.kore.output.Output
+import kotlinx.coroutines.test.runTest
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

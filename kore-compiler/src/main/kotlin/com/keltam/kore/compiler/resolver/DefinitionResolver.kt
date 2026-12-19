@@ -28,14 +28,22 @@ internal object DefinitionResolver {
         resolver: Resolver,
         logger: TrackingLogger,
     ): ResolvedDefinition? {
-        val kind = if (annotation.annotationType.resolve().declaration.expandedDeclaration().displayName() == KoreNames.SINGLE) {
+        val kind = if (annotation.annotationType
+                .resolve()
+                .declaration
+                .expandedDeclaration()
+                .displayName() ==
+            KoreNames.SINGLE
+        ) {
             DefinitionSpec.Kind.SINGLE
         } else {
             DefinitionSpec.Kind.FACTORY
         }
         val label = "@${annotation.shortName.asString()}"
         val name = (annotation.argument("name") as? String)?.takeIf { it.isNotEmpty() }
-        if (name.reportBlankQualifier(label, declaration, logger)) return null
+        if (name.reportBlankQualifier(label, declaration, logger)) {
+            return null
+        }
         val binds = (annotation.argument("binds") as? List<*>).orEmpty().filterIsInstance<KSType>()
 
         return when (declaration) {
@@ -60,9 +68,14 @@ internal object DefinitionResolver {
                 !type.asStarProjectedType().isAssignableFrom(declaration.asStarProjectedType())
         }
         invalidBinds.forEach { type ->
-            logger.error("$annotation ${declaration.displayName()}: ${type.displayName()} en binds debe ser un supertipo de la clase", declaration)
+            logger.error(
+                "$annotation ${declaration.displayName()}: ${type.displayName()} en binds debe ser un supertipo de la clase",
+                declaration,
+            )
         }
-        if (params == null || invalidBinds.isNotEmpty()) return null
+        if (params == null || invalidBinds.isNotEmpty()) {
+            return null
+        }
 
         val type = declaration.toClassName()
         val sharedTypes = boundClasses.filterIsInstance<KSClassDeclaration>().map { it.toClassName() }.distinct()
@@ -96,8 +109,12 @@ internal object DefinitionResolver {
             logger.error("$label debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing", function)
             valid = false
         }
-        if (!valid || returnType == null || registeredType == null) return null
-        if (function.reportOverloads(label, resolver, logger)) return null
+        if (!valid || returnType == null || registeredType == null) {
+            return null
+        }
+        if (function.reportOverloads(label, resolver, logger)) {
+            return null
+        }
 
         val member = MemberName(function.packageName.asString(), function.simpleName.asString())
         return ResolvedDefinition(

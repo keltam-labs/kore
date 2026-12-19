@@ -4,9 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +31,6 @@ import kotlin.time.Duration.Companion.seconds
 /** Los componentes que dibujan cada substate: diálogo, bottom sheet, modal flexible, snackbars y globales. */
 @OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class SubstateComponentsTest {
-
     private val previous = KoreDispatchers.provider
 
     @BeforeTest fun setUp() {
@@ -46,8 +45,7 @@ class SubstateComponentsTest {
     }
 
     @Test
-    fun givenReplacedHandler_whenDismissingDialog_thenOnlyCurrentSubstateCloses() =
-        checkReplacedHandler(sheet = false)
+    fun givenReplacedHandler_whenDismissingDialog_thenOnlyCurrentSubstateCloses() = checkReplacedHandler(sheet = false)
 
     @Test
     fun givenReplacedHandler_whenDismissingBottomSheet_thenOnlyCurrentSubstateCloses() =
@@ -130,7 +128,10 @@ class SubstateComponentsTest {
         setContent {
             Stateful<CounterViewModel> {
                 val type = if (showConfirm.value) Confirm::class else Toast::class
-                ModalUiSubstate(type, onDismiss = { dismissals++ }) { Text("abierto") }
+                ModalUiSubstate(
+                    type,
+                    onDismiss = { dismissals++ },
+                ) { Text("abierto") }
             }
         }
         onNodeWithText("abierto").assertExists()

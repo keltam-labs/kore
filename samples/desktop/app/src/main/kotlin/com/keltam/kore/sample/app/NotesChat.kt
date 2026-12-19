@@ -46,14 +46,22 @@ internal fun BoxScope.StyledNotesChat(model: AgentChatViewModel = agentChatViewM
     AgentChatScaffold(
         state = state,
         onIntent = model::execUiIntent,
-        modifier = Modifier.align(Alignment.CenterEnd).widthIn(max = 360.dp).fillMaxSize(),
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .widthIn(max = 360.dp)
+            .fillMaxSize(),
         style = AgentChatStyle.system().copy(
             accent = colors.primary,
             onAccent = colors.onPrimary,
             surface = colors.surface,
             text = colors.onSurface,
         ),
-        header = { Text("Asistente de Notas", style = MaterialTheme.typography.titleLarge) },
+        header = {
+            Text(
+                "Asistente de Notas",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
     )
 }
 
@@ -61,9 +69,17 @@ internal fun BoxScope.StyledNotesChat(model: AgentChatViewModel = agentChatViewM
 @Composable
 internal fun BoxScope.CustomNotesChat(model: AgentChatViewModel = agentChatViewModel(rememberAgentChatOwner())) {
     val state by model.uiStateFlow.collectAsState()
-    Surface(Modifier.align(Alignment.CenterEnd).widthIn(max = 360.dp).fillMaxSize()) {
+    Surface(
+        Modifier
+            .align(Alignment.CenterEnd)
+            .widthIn(max = 360.dp)
+            .fillMaxSize(),
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Asistente de Notas", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Asistente de Notas",
+                style = MaterialTheme.typography.titleLarge,
+            )
             LazyColumn(Modifier.weight(1f)) {
                 items(state.items) { item ->
                     Text(
@@ -75,28 +91,42 @@ internal fun BoxScope.CustomNotesChat(model: AgentChatViewModel = agentChatViewM
                     )
                 }
             }
-            if (state.thinking) Text("Pensando…")
-            state.error?.let { Text(it) }
+            if (state.thinking) {
+                Text("Pensando…")
+            }
+            state.error?.let {
+                Text(it)
+            }
             state.pendingApproval?.let { request ->
                 Text(request.description)
                 Row {
-                    Button(onClick = { model.execUiIntent(AgentChatUiIntent.Approve(request.id)) }) { Text("Aprobar") }
-                    Button(onClick = { model.execUiIntent(AgentChatUiIntent.Reject(request.id)) }) { Text("Rechazar") }
+                    Button(onClick = { model.execUiIntent(AgentChatUiIntent.Approve(request.id)) }) {
+                        Text("Aprobar")
+                    }
+                    Button(onClick = { model.execUiIntent(AgentChatUiIntent.Reject(request.id)) }) {
+                        Text("Rechazar")
+                    }
                 }
             }
             OutlinedTextField(
                 value = state.input,
                 onValueChange = { model.execUiIntent(AgentChatUiIntent.UpdateInput(it)) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Mensaje") },
+                label = {
+                    Text("Mensaje")
+                },
             )
             if (state.running) {
-                Button(onClick = { model.execUiIntent(AgentChatUiIntent.Cancel) }) { Text("Cancelar") }
+                Button(onClick = { model.execUiIntent(AgentChatUiIntent.Cancel) }) {
+                    Text("Cancelar")
+                }
             } else {
                 Button(
                     onClick = { model.execUiIntent(AgentChatUiIntent.Send) },
                     enabled = state.input.isNotBlank(),
-                ) { Text("Enviar") }
+                ) {
+                    Text("Enviar")
+                }
             }
         }
     }

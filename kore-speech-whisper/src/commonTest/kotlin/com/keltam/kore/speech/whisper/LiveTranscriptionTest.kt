@@ -12,18 +12,23 @@ import kotlin.test.assertNull
  * la app, 25 s). El Whisper de mentira responde `a<muestras>` y anota cuanto audio recibio.
  */
 class LiveTranscriptionTest {
-
     private val calls = mutableListOf<Int>()
     private val transcribe: suspend (FloatArray) -> String = { audio ->
         calls += audio.size
         "a${audio.size}"
     }
-    private val live = LiveTranscription(windowSamples = 10, pauseCutSamples = 8)
+    private val live = LiveTranscription(
+        windowSamples = 10,
+        pauseCutSamples = 8,
+    )
 
     @Test
     fun givenSoloSilencio_whenTocaUnaPasada_thenNoTranscribe() = runTest {
         // Arrange
-        live.append(FloatArray(4), hasVoice = false)
+        live.append(
+            FloatArray(4),
+            hasVoice = false,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -36,7 +41,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenVozNueva_whenTocaUnaPasada_thenTranscribeLaVentanaYDaElTextoCompleto() = runTest {
         // Arrange
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -49,9 +57,15 @@ class LiveTranscriptionTest {
     @Test
     fun givenQueNoLlegoVozDesdeLaPasadaAnterior_whenTocaOtra_thenNoVuelveATranscribir() = runTest {
         // Arrange
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(FloatArray(2), hasVoice = false)
+        live.append(
+            FloatArray(2),
+            hasVoice = false,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -64,9 +78,15 @@ class LiveTranscriptionTest {
     @Test
     fun givenMasVoz_whenTocaOtraPasada_thenTranscribeTodoElAudioDeLaVentana() = runTest {
         // Arrange
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(voice(3), hasVoice = true)
+        live.append(
+            voice(3),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -79,9 +99,15 @@ class LiveTranscriptionTest {
     @Test
     fun givenQueLaVozPasaLaVentana_whenTocaUnaPasada_thenFijaElTextoDeLaVentanaLlenaYSigueConOtra() = runTest {
         // Arrange
-        live.append(voice(6), hasVoice = true)
+        live.append(
+            voice(6),
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(voice(6), hasVoice = true)
+        live.append(
+            voice(6),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -93,14 +119,32 @@ class LiveTranscriptionTest {
 
     @Test
     fun givenMultipleWindowsAndSilence_whenFinishing_thenReturnsOnlyTheLastTranscribedWindow() = runTest {
-        live.append(FloatArray(6) { 0.25f }, hasVoice = true)
+        live.append(
+            FloatArray(6) { 0.25f },
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(FloatArray(4) { -0.5f }, hasVoice = true)
-        live.append(FloatArray(10), hasVoice = false)
-        live.append(FloatArray(2) { 0.125f }, hasVoice = true)
+        live.append(
+            FloatArray(4) { -0.5f },
+            hasVoice = true,
+        )
+        live.append(
+            FloatArray(10),
+            hasVoice = false,
+        )
+        live.append(
+            FloatArray(2) { 0.125f },
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(FloatArray(8) { 0.125f }, hasVoice = true)
-        live.append(FloatArray(10), hasVoice = false)
+        live.append(
+            FloatArray(8) { 0.125f },
+            hasVoice = true,
+        )
+        live.append(
+            FloatArray(10),
+            hasVoice = false,
+        )
 
         val text = live.finish(transcribe)
 
@@ -113,9 +157,15 @@ class LiveTranscriptionTest {
     @Test
     fun givenVentanasFijadas_whenLlegaMasVoz_thenElTextoFijoNoSeVuelveATranscribir() = runTest {
         // Arrange
-        live.append(voice(12), hasVoice = true)
+        live.append(
+            voice(12),
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(voice(3), hasVoice = true)
+        live.append(
+            voice(3),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -128,8 +178,14 @@ class LiveTranscriptionTest {
     @Test
     fun givenUnaPausaDespuesDelCorteEnPausa_whenLlega_thenCierraLaVentanaAntesDeLos30S() = runTest {
         // Arrange
-        live.append(voice(8), hasVoice = true)
-        live.append(FloatArray(1), hasVoice = false)
+        live.append(
+            voice(8),
+            hasVoice = true,
+        )
+        live.append(
+            FloatArray(1),
+            hasVoice = false,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -142,9 +198,18 @@ class LiveTranscriptionTest {
     @Test
     fun givenUnaPausaAntesDelCorteEnPausa_whenLlega_thenLaVentanaSigueAbierta() = runTest {
         // Arrange
-        live.append(voice(5), hasVoice = true)
-        live.append(FloatArray(1), hasVoice = false)
-        live.append(voice(1), hasVoice = true)
+        live.append(
+            voice(5),
+            hasVoice = true,
+        )
+        live.append(
+            FloatArray(1),
+            hasVoice = false,
+        )
+        live.append(
+            voice(1),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -156,8 +221,14 @@ class LiveTranscriptionTest {
     @Test
     fun givenUnaVentanaLlenaSinVoz_whenSeFija_thenNoSeTranscribe() = runTest {
         // Arrange
-        live.append(FloatArray(10), hasVoice = false)
-        live.append(voice(3), hasVoice = true)
+        live.append(
+            FloatArray(10),
+            hasVoice = false,
+        )
+        live.append(
+            voice(3),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -170,9 +241,15 @@ class LiveTranscriptionTest {
     @Test
     fun givenAudioNuevoSinVozDespuesDeLaUltimaPasada_whenSePara_thenTranscribeLaVentanaCompleta() = runTest {
         // Arrange: el final de una palabra puede quedar bajo el umbral de voz
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
         live.update(transcribe)
-        live.append(FloatArray(2), hasVoice = false)
+        live.append(
+            FloatArray(2),
+            hasVoice = false,
+        )
 
         // Act
         val result = live.finish(transcribe)
@@ -185,7 +262,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenQueNoLlegoAudioDesdeLaUltimaPasada_whenSePara_thenDaElTextoSinTranscribirOtraVez() = runTest {
         // Arrange
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
         live.update(transcribe)
 
         // Act
@@ -199,7 +279,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenQueNuncaHuboVoz_whenSePara_thenElTextoQuedaVacioSinTranscribir() = runTest {
         // Arrange
-        live.append(FloatArray(4), hasVoice = false)
+        live.append(
+            FloatArray(4),
+            hasVoice = false,
+        )
 
         // Act
         val result = live.finish(transcribe)
@@ -212,7 +295,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenVentanasPendientes_whenSePara_thenFijaTodasYTranscribeLaUltima() = runTest {
         // Arrange
-        live.append(voice(23), hasVoice = true)
+        live.append(
+            voice(23),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.finish(transcribe)
@@ -226,7 +312,10 @@ class LiveTranscriptionTest {
     fun givenUnaVentanaCuyoTextoVieneVacio_whenSeArmaElTexto_thenNoDejaEspaciosDeMas() = runTest {
         // Arrange
         val silentWhisper: (FloatArray) -> String = { audio -> if (audio.size == 10) "" else "a${audio.size}" }
-        live.append(voice(13), hasVoice = true)
+        live.append(
+            voice(13),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.finish(silentWhisper)
@@ -238,7 +327,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenUnaPasadaEnVivo_whenHayVentanasPorFijar_thenFijaLaCerradaYSigueConLaAbierta() = runTest {
         // Arrange
-        live.append(voice(13), hasVoice = true)
+        live.append(
+            voice(13),
+            hasVoice = true,
+        )
 
         // Act
         val result = live.update(transcribe)
@@ -253,7 +345,10 @@ class LiveTranscriptionTest {
     @Test
     fun givenUnaPasadaEnVivoQueFalla_whenSePara_thenEseAudioSeTranscribe() = runTest {
         // Arrange
-        live.append(voice(4), hasVoice = true)
+        live.append(
+            voice(4),
+            hasVoice = true,
+        )
         assertFailsWith<IllegalStateException> { live.update { error("whisper") } }
 
         // Act
@@ -268,7 +363,10 @@ class LiveTranscriptionTest {
     fun givenUnaPasadaQueFallaAMitadDeLasVentanasPorFijar_whenSePara_thenNingunaSePierdeNiSeRepite() = runTest {
         // Arrange
         var passes = 0
-        live.append(voice(23), hasVoice = true)
+        live.append(
+            voice(23),
+            hasVoice = true,
+        )
         assertFailsWith<IllegalStateException> {
             live.update { audio -> if (++passes == 2) error("whisper") else transcribe(audio) }
         }
@@ -283,10 +381,16 @@ class LiveTranscriptionTest {
 
     @Test
     fun givenTresVentanasCerradasPendientes_whenSeLlenaOtra_thenFallaAlCerrar() = runTest {
-        live.append(voice(30), hasVoice = true)
+        live.append(
+            voice(30),
+            hasVoice = true,
+        )
 
         assertFailsWith<LiveTranscriptionFailure> {
-            live.append(voice(10), hasVoice = true)
+            live.append(
+                voice(10),
+                hasVoice = true,
+            )
         }
         assertEquals(emptyList<Int>(), calls)
     }

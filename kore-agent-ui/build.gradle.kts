@@ -63,11 +63,13 @@ val checkNoMaterial = tasks.register("checkNoMaterial") {
     val sources = fileTree("src") { include("**/*.kt", "**/*.java") }
     val materialImport = Regex("""(?m)^\s*import\s+(?:androidx|org\.jetbrains)\.compose\.material3?\.""")
     val materialGroup = Regex("""(?:androidx|org\.jetbrains)\.compose\.material3?(?:\..*)?""")
-    val directMaterial = configurations.flatMap { configuration ->
-        configuration.dependencies.filter { materialGroup.matches(it.group.orEmpty()) }.map {
-            "${configuration.name}: ${it.group}:${it.name}"
-        }
-    }.distinct().sorted()
+    val directMaterial = configurations
+        .flatMap { configuration ->
+            configuration.dependencies.filter { materialGroup.matches(it.group.orEmpty()) }.map {
+                "${configuration.name}: ${it.group}:${it.name}"
+            }
+        }.distinct()
+        .sorted()
 
     inputs.files(sources)
     inputs.property("directMaterial", directMaterial)

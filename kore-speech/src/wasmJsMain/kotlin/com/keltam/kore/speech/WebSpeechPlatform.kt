@@ -11,7 +11,9 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
 
     override suspend fun hasMicrophone(): Boolean? = suspendCancellableCoroutine { continuation ->
         probeMicrophone { status ->
-            if (continuation.isActive) continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+            if (continuation.isActive) {
+                continuation.resume(status.takeIf { it >= 0 }?.let { it == 1 })
+            }
         }
     }
 
@@ -20,23 +22,30 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
         return { subscription.dispose() }
     }
 
-    override fun create(languageTag: String, events: WebSpeechEvents): WebSpeechHandle {
+    override fun create(
+        languageTag: String,
+        events: WebSpeechEvents,
+    ): WebSpeechHandle {
         val handle = createBrowserHandle(
             languageTag = languageTag,
             started = events::started,
             speechEnded = events::speechEnded,
             result = { results ->
-                events.result(List(results.length) { index ->
-                    val part = browserPart(results, index)
-                    WebSpeechPart(bestTranscript(part), part.isFinal)
-                })
+                events.result(
+                    List(results.length) { index ->
+                        val part = browserPart(results, index)
+                        WebSpeechPart(bestTranscript(part), part.isFinal)
+                    },
+                )
             },
             failed = events::error,
             ended = events::ended,
         )
         return object : WebSpeechHandle {
             override fun start() = handle.start()
+
             override fun stop() = handle.stop()
+
             override fun dispose() = handle.dispose()
         }
     }
@@ -44,7 +53,9 @@ internal actual val webSpeechBridge: WebSpeechBridge = object : WebSpeechBridge 
 
 private external interface BrowserHandle : JsAny {
     fun start()
+
     fun stop()
+
     fun dispose()
 }
 
@@ -63,11 +74,14 @@ private external interface BrowserPart : JsAny {
 @JsFun("""() => typeof window === 'undefined' || window.isSecureContext === true""")
 private external fun browserIsSecure(): Boolean
 
-@JsFun("""() => typeof window !== 'undefined' &&
-        (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""")
+@JsFun(
+    """() => typeof window !== 'undefined' &&
+        (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""",
+)
 private external fun browserIsSupported(): Boolean
 
-@JsFun("""(done) => {
+@JsFun(
+    """(done) => {
         Promise.resolve().then(function () {
             return navigator.mediaDevices.enumerateDevices();
         }).then(function (list) {
@@ -77,17 +91,21 @@ private external fun browserIsSupported(): Boolean
                 return permission.state === 'granted' ? 0 : -1;
             });
         }).then(done, function () { done(-1); });
-    }""")
+    }""",
+)
 private external fun probeMicrophone(done: (Int) -> Unit): Unit
 
-@JsFun("""(changed) => {
+@JsFun(
+    """(changed) => {
         const devices = typeof navigator === 'undefined' ? null : navigator.mediaDevices;
         if (devices) devices.addEventListener('devicechange', changed);
         return { dispose() { if (devices) devices.removeEventListener('devicechange', changed); } };
-    }""")
+    }""",
+)
 private external fun observeBrowserDevices(changed: () -> Unit): BrowserSubscription
 
-@JsFun("""(languageTag, started, speechEnded, result, failed, ended) => {
+@JsFun(
+    """(languageTag, started, speechEnded, result, failed, ended) => {
         let recognition;
         return {
             start() {
@@ -120,7 +138,8 @@ private external fun observeBrowserDevices(changed: () -> Unit): BrowserSubscrip
                 try { recognition.abort(); } catch (_) {}
             }
         };
-    }""")
+    }""",
+)
 private external fun createBrowserHandle(
     languageTag: String,
     started: () -> Unit,
@@ -131,7 +150,10 @@ private external fun createBrowserHandle(
 ): BrowserHandle
 
 @JsFun("""(results, index) => results[index]""")
-private external fun browserPart(results: BrowserResults, index: Int): BrowserPart
+private external fun browserPart(
+    results: BrowserResults,
+    index: Int,
+): BrowserPart
 
 @JsFun("""(part) => part[0] ? part[0].transcript : ''""")
 private external fun bestTranscript(part: BrowserPart): String

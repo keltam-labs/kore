@@ -56,18 +56,28 @@ private fun Project.mcpConfiguration(): Map<*, *> {
 
 private fun mcpPort(configuration: Map<*, *>): Int {
     val mcp = configuration["mcp"] ?: return 37941
-    if (mcp !is Map<*, *>) throw GradleException("kore.json: mcp debe ser un objeto.")
-    if ("port" !in mcp) return 37941
+    if (mcp !is Map<*, *>) {
+        throw GradleException("kore.json: mcp debe ser un objeto.")
+    }
+    if ("port" !in mcp) {
+        return 37941
+    }
     return (mcp["port"] as? Int)?.takeIf { it in 1..65535 }
         ?: throw GradleException("kore.json: mcp.port debe ser un entero entre 1 y 65535.")
 }
 
-internal fun mcpProjectId(basePackage: String, name: String): String {
+internal fun mcpProjectId(
+    basePackage: String,
+    name: String,
+): String {
     val digest = MessageDigest.getInstance("SHA-256").digest("$basePackage\u0000$name".toByteArray())
     return HexFormat.of().formatHex(digest, 0, 16)
 }
 
-internal fun mcpProjectKey(token: String, projectId: String): String {
+internal fun mcpProjectKey(
+    token: String,
+    projectId: String,
+): String {
     val algorithm = "HmacSHA256"
     val mac = Mac.getInstance(algorithm)
     mac.init(SecretKeySpec(token.toByteArray(), algorithm))
@@ -80,10 +90,15 @@ internal fun Project.mcpToken(): File {
     val privateFile = PosixFilePermissions.fromString("rw-------")
     val existingDirectory = generateSequence(directory) { it.parent }.first { Files.isDirectory(it, NOFOLLOW_LINKS) }
     val posix = Files.getFileStore(existingDirectory).supportsFileAttributeView(PosixFileAttributeView::class.java)
-    if (posix) Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(privateDirectory))
-    else Files.createDirectories(directory)
-    require(Files.isDirectory(directory, NOFOLLOW_LINKS) &&
-        (!posix || Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS) == privateDirectory)) {
+    if (posix) {
+        Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(privateDirectory))
+    } else {
+        Files.createDirectories(directory)
+    }
+    require(
+        Files.isDirectory(directory, NOFOLLOW_LINKS) &&
+            (!posix || Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS) == privateDirectory),
+    ) {
         "El directorio del token MCP debe tener permisos 0700."
     }
     val token = directory.resolve("token")
@@ -91,7 +106,9 @@ internal fun Project.mcpToken(): File {
         val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
         val temporary = if (posix) {
             Files.createTempFile(directory, ".token-", "", PosixFilePermissions.asFileAttribute(privateFile))
-        } else Files.createTempFile(directory, ".token-", "")
+        } else {
+            Files.createTempFile(directory, ".token-", "")
+        }
         try {
             Files.writeString(temporary, HexFormat.of().formatHex(bytes) + "\n")
             try {
@@ -103,8 +120,10 @@ internal fun Project.mcpToken(): File {
             Files.deleteIfExists(temporary)
         }
     }
-    require(Files.isRegularFile(token, NOFOLLOW_LINKS) &&
-        (!posix || Files.getPosixFilePermissions(token, NOFOLLOW_LINKS) == privateFile)) {
+    require(
+        Files.isRegularFile(token, NOFOLLOW_LINKS) &&
+            (!posix || Files.getPosixFilePermissions(token, NOFOLLOW_LINKS) == privateFile),
+    ) {
         "El token MCP debe ser un archivo regular con permisos 0600."
     }
     return token.toFile()
@@ -113,16 +132,24 @@ internal fun Project.mcpToken(): File {
 @DisableCachingByDefault(because = "Las fuentes de desarrollo pueden contener la clave MCP del proyecto")
 abstract class GenerateKoreMcp : DefaultTask() {
     @get:Input abstract val packageName: Property<String>
+
     @get:Input abstract val appName: Property<String>
+
     @get:Input abstract val appVersion: Property<String>
+
     @get:Input abstract val projectId: Property<String>
+
     @get:Input abstract val port: Property<Int>
+
     @get:Input abstract val hasJvm: Property<Boolean>
+
     @get:Input abstract val actual: Property<Boolean>
+
     @get:InputFile
     @get:Optional
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val tokenFile: RegularFileProperty
+
     @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
@@ -130,9 +157,14 @@ abstract class GenerateKoreMcp : DefaultTask() {
         val directory = outputDirectory.get().asFile
         directory.mkdirs()
         val targetPackage = kotlinPackage(packageName.get())
-        val token = tokenFile.orNull?.asFile?.readText()?.trim()
+        val token = tokenFile.orNull
+            ?.asFile
+            ?.readText()
+            ?.trim()
         val modifier = if (actual.get()) "actual " else ""
-        val body = if (token == null) "Unit" else {
+        val body = if (token == null) {
+            "Unit"
+        } else {
             require(token.length >= 64 && token.length % 2 == 0 && token.all { it in "0123456789abcdefABCDEF" }) {
                 "El token MCP debe contener al menos 32 bytes en hexadecimal."
             }
@@ -156,7 +188,10 @@ abstract class GenerateKoreMcp : DefaultTask() {
     private fun kotlinString(value: String): String = JsonOutput.toJson(value).replace("$", "\\$")
 }
 
-internal fun kotlinPackage(name: String, option: String = "kore.package"): String = name.split('.').joinToString(".") { segment ->
+internal fun kotlinPackage(
+    name: String,
+    option: String = "kore.package",
+): String = name.split('.').joinToString(".") { segment ->
     require(segment.isNotBlank() && segment.none { it in "/\\`" || it.isISOControl() }) {
         "$option: «$name» no es un paquete válido."
     }
@@ -176,7 +211,9 @@ internal fun Project.registerMcpSource(
     val port = mcpPort(configuration)
     val projectId = if (enabled) {
         mcpProjectId((configuration["basePackage"] as? String).orEmpty(), (configuration["name"] as? String).orEmpty())
-    } else ""
+    } else {
+        ""
+    }
     val appVersion = version.toString().takeUnless { it == "unspecified" } ?: artifactVersion
     val appName = rootProject.name
     val output = layout.buildDirectory.dir("generated/kore/mcp/$suffix")
@@ -193,11 +230,17 @@ internal fun Project.registerMcpSource(
     }
 }
 
-internal fun Project.addMcpDependencies(configuration: String, version: String) {
+internal fun Project.addMcpDependencies(
+    configuration: String,
+    version: String,
+) {
     dependencies.add(configuration, "com.keltam.kore:kore-mcp:$version")
 }
 
-internal fun Project.configureKmpMcp(packageName: String, version: String) {
+internal fun Project.configureKmpMcp(
+    packageName: String,
+    version: String,
+) {
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val targets = kotlin.targets.filter { it.platformType != KotlinPlatformType.common }
     val hasJvm = targets.any { it.platformType == KotlinPlatformType.jvm && !it.isMultiplatformAndroidIfPresent(this) }
@@ -207,9 +250,18 @@ internal fun Project.configureKmpMcp(packageName: String, version: String) {
         val sources = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME).defaultSourceSet
         val enabled = !target.isMultiplatformAndroidIfPresent(this) && target.platformType in
             setOf(KotlinPlatformType.jvm, KotlinPlatformType.js, KotlinPlatformType.wasm)
-        if (enabled) addMcpDependencies(sources.implementationConfigurationName, version)
+        if (enabled) {
+            addMcpDependencies(sources.implementationConfigurationName, version)
+        }
         val suffix = target.name.replaceFirstChar { it.uppercaseChar() }
-        val generated = registerMcpSource(suffix, appPackage, version, appHasJvm, actual = true, enabled = enabled)
+        val generated = registerMcpSource(
+            suffix,
+            appPackage,
+            version,
+            appHasJvm,
+            actual = true,
+            enabled = enabled,
+        )
         sources.kotlin.srcDir(generated.flatMap { it.outputDirectory })
         tasks.named("prepareKotlinIdeaImport").configure { it.dependsOn(generated) }
     }
@@ -240,20 +292,34 @@ abstract class GenerateKoreMcpManifest : DefaultTask() {
 
 internal fun Project.guardMcpDistribution(blocked: (String) -> Boolean = ::isMcpDistributionTask) {
     val start = gradle.startParameter
-    val currentDir = start.currentDir.toPath().toAbsolutePath().normalize()
+    val currentDir = start.currentDir
+        .toPath()
+        .toAbsolutePath()
+        .normalize()
     val invocationPath = rootProject.allprojects
-        .filter { currentDir.startsWith(it.projectDir.toPath().toAbsolutePath().normalize()) }
-        .maxByOrNull { it.projectDir.toPath().nameCount }?.path ?: ":"
+        .filter {
+            currentDir.startsWith(
+                it.projectDir
+                    .toPath()
+                    .toAbsolutePath()
+                    .normalize(),
+            )
+        }.maxByOrNull { it.projectDir.toPath().nameCount }
+        ?.path ?: ":"
     val prefix = invocationPath.trimEnd(':')
     for (requested in start.taskNames) {
         val name = requested.substringAfterLast(':')
-        if (!blocked(name)) continue
+        if (!blocked(name)) {
+            continue
+        }
         val applies = when {
             requested.startsWith(':') -> requested == taskPath(name)
             ':' in requested -> "$prefix:$requested" == taskPath(name)
             else -> path == invocationPath || path.startsWith("$prefix:")
         }
-        if (applies) throw GradleException("Kore ($path): desactiva kore.mcp para empaquetar ($name).")
+        if (applies) {
+            throw GradleException("Kore ($path): desactiva kore.mcp para empaquetar ($name).")
+        }
     }
     tasks.configureEach { task ->
         if (blocked(task.name)) {
@@ -267,10 +333,17 @@ internal fun Project.guardMcpDistribution(blocked: (String) -> Boolean = ::isMcp
 
 private fun Project.taskPath(name: String): String = "${path.trimEnd(':')}:$name"
 
-private val desktopFormats = listOf("dmg", "msi", "exe", "deb", "rpm", "pkg", "distributionforcurrentos", "uberjarforcurrentos")
+private val desktopFormats =
+    listOf("dmg", "msi", "exe", "deb", "rpm", "pkg", "distributionforcurrentos", "uberjarforcurrentos")
 
 private val jvmDistributions = setOf(
-    "distzip", "disttar", "installdist", "shadowjar", "shadowdistzip", "shadowdisttar", "installshadowdist",
+    "distzip",
+    "disttar",
+    "installdist",
+    "shadowjar",
+    "shadowdistzip",
+    "shadowdisttar",
+    "installshadowdist",
 )
 
 /** Tareas de distribución de Desktop, Web, JVM, Android e iOS. */

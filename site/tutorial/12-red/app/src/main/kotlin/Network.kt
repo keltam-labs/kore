@@ -10,15 +10,22 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 
 @HttpClientInstance
-fun taskClient(engine: HttpClientEngine, @Named("tasks-base-url") baseUrl: String): HttpClient =
-    HttpClient(engine) {
-        expectSuccess = true
-        defaultRequest { url(baseUrl) }
-        install(ContentNegotiation) { json() }
-    }
+fun taskClient(
+    engine: HttpClientEngine,
+    @Named("tasks-base-url") baseUrl: String,
+): HttpClient = HttpClient(engine) {
+    expectSuccess = true
+    defaultRequest { url(baseUrl) }
+    install(ContentNegotiation) { json() }
+}
 
 @Serializable
-data class TaskPayload(val id: Int, val title: String)
+data class TaskPayload(
+    val id: Int,
+    val title: String,
+)
 
 @Serializable
-data class TaskTitle(val title: String)
+data class TaskTitle(
+    val title: String,
+)

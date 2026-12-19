@@ -12,7 +12,10 @@ import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 
 internal object DesignDeclarations {
-    fun validate(files: List<KSFile>, report: (KSFile, Int, String) -> Unit) {
+    fun validate(
+        files: List<KSFile>,
+        report: (KSFile, Int, String) -> Unit,
+    ) {
         val declarations = files.asSequence().flatMap { it.designDeclarations() }.toList()
         val classes = declarations.filterIsInstance<KSClassDeclaration>()
         val defaults = classes.filter { it.classKind == ClassKind.OBJECT }.groupBy {
@@ -26,7 +29,10 @@ internal object DesignDeclarations {
 
         val components = declarations.filterIsInstance<KSFunctionDeclaration>().filter { function ->
             function.findAnnotation("androidx.compose.runtime.Composable") != null &&
-                generateSequence<KSDeclaration>(function) { it.parentDeclaration }.all { it.getVisibility() == Visibility.PUBLIC }
+                generateSequence<KSDeclaration>(function) { it.parentDeclaration }.all {
+                    it.getVisibility() ==
+                        Visibility.PUBLIC
+                }
         }
         val componentNames = components.map { it.simpleName.asString() }.toSet()
         val colorsClasses = classes.filter {
@@ -41,24 +47,35 @@ internal object DesignDeclarations {
             }
             val scope = colors.parentDeclaration?.qualifiedName?.asString() ?: colors.packageName.asString()
             val objectDefaults = defaults[scope].orEmpty().filter { it.simpleName.asString() == expected }
-            val factory = objectDefaults.asSequence().flatMap { it.declarations }.filterIsInstance<KSFunctionDeclaration>()
+            val factory = objectDefaults
+                .asSequence()
+                .flatMap { it.declarations }
+                .filterIsInstance<KSFunctionDeclaration>()
                 .any {
                     val type = it.returnType?.resolve()
                     it.simpleName.asString() == "colors" && type != null && !type.isError &&
                         !type.isMarkedNullable && type.declaration.expandedDeclaration() == colors
                 }
             if (!factory) {
-                colors.report("$name requiere object $expected con fun colors que devuelva $name. Declara la fábrica de colores del componente.")
+                colors.report(
+                    "$name requiere object $expected con fun colors que devuelva $name. Declara la fábrica de colores del componente.",
+                )
             }
         }
 
         for (component in components) {
             val name = component.simpleName.asString()
-            val colorsTypes = component.parameters.mapNotNull {
-                (it.type.resolve().declaration.expandedDeclaration() as? KSClassDeclaration)?.takeIf { type ->
-                    type in colorsClasses
-                }
-            }.distinct()
+            val colorsTypes = component.parameters
+                .mapNotNull {
+                    (
+                        it.type
+                            .resolve()
+                            .declaration
+                            .expandedDeclaration() as? KSClassDeclaration
+                    )?.takeIf { type ->
+                        type in colorsClasses
+                    }
+                }.distinct()
             for (colors in colorsTypes) {
                 val type = colors.simpleName.asString()
                 if (type.removeSuffix("Colors") != name) {

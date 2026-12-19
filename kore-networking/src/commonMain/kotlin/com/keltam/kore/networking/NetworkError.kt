@@ -10,27 +10,37 @@ public typealias NetworkOutput<T> = Output<T, NetworkError>
 /** Los fallos que distingue [safeApiCall]. */
 public sealed interface NetworkError {
     /** Una respuesta fuera de 2xx, con las cabeceras y el cuerpo disponible como texto. */
-    public data class Http(val code: Int, val body: String, val headers: Map<String, List<String>>) : NetworkError
+    public data class Http(
+        val code: Int,
+        val body: String,
+        val headers: Map<String, List<String>>,
+    ) : NetworkError
 
     /** Un fallo de conexión o de transporte. [isTimeout] indica que vence un plazo de red. */
-    public data class Connectivity(val cause: Throwable, val isTimeout: Boolean) : NetworkError
+    public data class Connectivity(
+        val cause: Throwable,
+        val isTimeout: Boolean,
+    ) : NetworkError
 
     /** Un fallo al convertir el contenido de una petición o respuesta. */
-    public data class Serialization(val cause: Throwable) : NetworkError
+    public data class Serialization(
+        val cause: Throwable,
+    ) : NetworkError
 
     /** Una excepción que la llamada no reconoce como fallo de red o conversión. */
-    public data class Unexpected(val cause: Throwable) : NetworkError
+    public data class Unexpected(
+        val cause: Throwable,
+    ) : NetworkError
 }
 
 /** Lee el cuerpo JSON del error con [json] y devuelve `null` si la conversión falla. */
-public inline fun <reified T> NetworkError.Http.decodeBody(json: Json = Json): T? =
-    try {
-        json.decodeFromString<T>(body)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        null
-    }
+public inline fun <reified T> NetworkError.Http.decodeBody(json: Json = Json): T? = try {
+    json.decodeFromString<T>(body)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
 
 /** Traduce un fallo o reacciona a él, por ejemplo cerrando la sesión ante un 401. */
 public fun interface NetworkErrorMapper {

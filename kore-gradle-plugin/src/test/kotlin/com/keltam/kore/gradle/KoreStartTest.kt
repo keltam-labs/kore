@@ -27,11 +27,19 @@ internal class KoreStartTest : KorePluginTestKit() {
         )
 
         val home = fixture.resolve("test-home").apply { mkdir() }
-        val result = runner(fixture, ":consumer:prepareKotlinIdeaImport", "-Pkore.mcp=true", "-Duser.home=${home.absolutePath}").build()
+        val result = runner(
+            fixture,
+            ":consumer:prepareKotlinIdeaImport",
+            "-Pkore.mcp=true",
+            "-Duser.home=${home.absolutePath}",
+        ).build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateJvmKoreMcp")?.outcome)
         assertTrue(result.tasks.none { it.path.substringAfterLast(':').startsWith("compile") })
-        val generated = fixture.resolve("consumer/build/generated/kore/start/kotlin/com/ejemplo/sync/KoreStart.kt").readText()
+        val generated = fixture
+            .resolve(
+                "consumer/build/generated/kore/start/kotlin/com/ejemplo/sync/KoreStart.kt",
+            ).readText()
         assertContains(generated, "package `com`.`ejemplo`.`sync`")
         assertContains(generated, "fun startKore(config: KoinAppDeclaration): KoinApplication")
         assertContains(generated, "fun startKore(): KoinApplication")
@@ -48,7 +56,10 @@ internal class KoreStartTest : KorePluginTestKit() {
                 id("com.keltam.kore") version "$koreVersion"
             }
             android {
-                ${androidSdkConfig("com.ejemplo.android", app = true)}
+                ${androidSdkConfig(
+                "com.ejemplo.android",
+                app = true,
+            )}
             }
             repositories {
                 google()
@@ -83,7 +94,11 @@ internal class KoreStartTest : KorePluginTestKit() {
         assertSyncStart(fixture, result, "com.ejemplo.kmp.android")
     }
 
-    private fun assertSyncStart(fixture: File, result: BuildResult, packageName: String) {
+    private fun assertSyncStart(
+        fixture: File,
+        result: BuildResult,
+        packageName: String,
+    ) {
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
         // Solo cuentan las tareas de la app: las del build de Kore incluido se compilan para poder usarlo. KSP sí
         // puede correr en el sync de Android, porque AGP prepara sus fuentes generadas; startKore no depende de él.
@@ -93,8 +108,10 @@ internal class KoreStartTest : KorePluginTestKit() {
         }
         assertTrue(unexpectedTasks.isEmpty(), "Tareas de compilación durante el sync: $unexpectedTasks")
         val segments = packageName.split('.')
-        val generated = fixture.resolve("consumer/build/generated/kore/start/kotlin")
-            .resolve(segments.joinToString("/")).resolve("KoreStart.kt")
+        val generated = fixture
+            .resolve("consumer/build/generated/kore/start/kotlin")
+            .resolve(segments.joinToString("/"))
+            .resolve("KoreStart.kt")
         assertTrue(generated.isFile, "No se generó $generated")
         assertContains(generated.readText(), "package ${segments.joinToString(".") { "`$it`" }}")
     }

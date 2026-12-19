@@ -21,7 +21,6 @@ import kotlin.time.Duration.Companion.seconds
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreViewModelSubstateTest {
-
     @Test
     fun givenViewModel_whenSubstateEnabledInside_thenReadableByItsType() = runKoreTest {
         val viewModel = SheetViewModel()
@@ -79,7 +78,10 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInsideWithTime_whenTimeHasNotPassed_thenStillEnabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Guardado", duration = 3.seconds)
+        viewModel.open(
+            message = "Guardado",
+            duration = 3.seconds,
+        )
 
         advanceTimeBy(2_000)
 
@@ -89,7 +91,10 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInsideWithTime_whenTimePasses_thenDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Guardado", duration = 3.seconds)
+        viewModel.open(
+            message = "Guardado",
+            duration = 3.seconds,
+        )
 
         advanceTimeBy(3_001)
 
@@ -131,7 +136,10 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenValueDeclaredWithSealedSupertypeAndTime_whenTimePasses_thenItsClassDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.openSheet(Sheet.Confirm, duration = 3.seconds)
+        viewModel.openSheet(
+            Sheet.Confirm,
+            duration = 3.seconds,
+        )
 
         advanceTimeBy(3_001)
 
@@ -148,12 +156,16 @@ class KoreViewModelSubstateTest {
         assertFalse(viewModel.isUiSubstateEnabled(Sheet.Confirm::class))
     }
 
-    private data class Dialog(val message: String) : UiSubstate
+    private data class Dialog(
+        val message: String,
+    ) : UiSubstate
 
     private sealed interface Sheet : UiSubstate {
         data object Confirm : Sheet
 
-        data class Progress(val percent: Int) : Sheet
+        data class Progress(
+            val percent: Int,
+        ) : Sheet
     }
 
     private data object Panel : UiSubstate
@@ -164,13 +176,26 @@ class KoreViewModelSubstateTest {
 
     private sealed interface SheetEffect : UiEffect
 
-    private class SheetViewModel : KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), { SheetState }) {
-        fun open(message: String, duration: Duration? = null) = Dialog(message).enable(duration)
+    private class SheetViewModel :
+        KoreViewModel<SheetState, SheetIntent, SheetEffect>(SavedStateHandle(), { SheetState }) {
+        fun open(
+            message: String,
+            duration: Duration? = null,
+        ) = Dialog(message).enable(duration)
+
         fun show(message: String) = Dialog(message).enableOrReplace()
+
         fun close() = disableUiSubstate<Dialog>()
+
         fun openPanel() = Panel.enable()
-        fun openSheet(sheet: Sheet, duration: Duration? = null) = sheet.enable(duration)
+
+        fun openSheet(
+            sheet: Sheet,
+            duration: Duration? = null,
+        ) = sheet.enable(duration)
+
         fun showSheet(sheet: Sheet) = sheet.enableOrReplace()
+
         fun closeConfirm() = disableUiSubstate<Sheet.Confirm>()
     }
 }

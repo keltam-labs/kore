@@ -12,14 +12,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import com.keltam.kore.UiSubstate
-import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
+import kotlin.reflect.KClass
 
 /** El receptor del contenido de un [BottomSheetUiSubstate]. */
 public interface UiSubstateBottomSheetScope {
@@ -54,7 +54,9 @@ public fun <E : UiSubstate> StatefulScope<*>.BottomSheetUiSubstate(
         val confirmValueChange = remember {
             { target: SheetValue ->
                 if (target == SheetValue.Hidden) {
-                    if (cancelable) focusManager.clearFocus()
+                    if (cancelable) {
+                        focusManager.clearFocus()
+                    }
                     cancelable
                 } else {
                     true
@@ -131,13 +133,27 @@ public fun <E : UiSubstate> StatefulScope<*>.FlexModalUiSubstate(
     onCancel: () -> Unit = {},
     content: @Composable UiSubstateFlexModalScope.(E) -> Unit,
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val windowWidth = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width
+            .toDp()
+    }
     if (windowWidth >= dialogMinWidth) {
-        DialogUiSubstate(kClass, isCancelable, maxWidth = maxWidth, onDismiss = onDismiss, onCancel = onCancel) { value ->
+        DialogUiSubstate(
+            kClass,
+            isCancelable,
+            maxWidth = maxWidth,
+            onDismiss = onDismiss,
+            onCancel = onCancel,
+        ) { value ->
             remember(this) { flexModalScope(::dismiss) }.content(value)
         }
     } else {
-        BottomSheetUiSubstate(kClass, isCancelable, onDismiss = onDismiss, onCancel = onCancel) { value ->
+        BottomSheetUiSubstate(
+            kClass,
+            isCancelable,
+            onDismiss = onDismiss,
+            onCancel = onCancel,
+        ) { value ->
             remember(this) { flexModalScope(::dismiss) }.content(value)
         }
     }

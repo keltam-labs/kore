@@ -54,7 +54,10 @@ class WakeWordDetectorTest {
         assertAwaitingCommand("Oye Luma", WakeWordMatch())
     }
 
-    private fun TestScope.assertAwaitingCommand(finalText: String, expected: WakeWordMatch) {
+    private fun TestScope.assertAwaitingCommand(
+        finalText: String,
+        expected: WakeWordMatch,
+    ) {
         val recognizer = FakeWakeWordRecognizer()
         val deliveries = mutableListOf<Pair<WakeWordState, WakeWordMatch>>()
         lateinit var detector: WakeWordDetector
@@ -78,7 +81,14 @@ class WakeWordDetectorTest {
         recognizer.emit(SpeechEvent.Final(finalText, finalAudio))
         runCurrent()
         assertEquals(WakeWordState.Off(), detector.state.value)
-        assertEquals(listOf<Pair<WakeWordState, WakeWordMatch>>(WakeWordState.Off() to expected.copy(audio = finalAudio)), deliveries)
+        assertEquals(
+            listOf<Pair<WakeWordState, WakeWordMatch>>(
+                WakeWordState.Off() to expected.copy(
+                    audio = finalAudio,
+                ),
+            ),
+            deliveries,
+        )
     }
 
     @Test
@@ -138,8 +148,10 @@ private class UnfilteredWakeWordRecognizer : WakeWordRecognizer {
     private val recognizer = FakeSpeechRecognizer()
     override val availability: SpeechAvailability get() = recognizer.availability
 
-    override fun listen(wakeWord: WakeWord, languageTag: String): Flow<SpeechEvent> =
-        recognizer.listen(languageTag)
+    override fun listen(
+        wakeWord: WakeWord,
+        languageTag: String,
+    ): Flow<SpeechEvent> = recognizer.listen(languageTag)
 
     fun emit(event: SpeechEvent) = recognizer.emit(event)
 }

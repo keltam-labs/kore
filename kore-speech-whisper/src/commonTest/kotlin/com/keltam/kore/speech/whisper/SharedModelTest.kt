@@ -18,7 +18,6 @@ import kotlin.test.fail
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SharedModelTest {
-
     @Test
     fun givenUnaDescargaEnCurso_whenSeCancelaLaEspera_thenLaDescargaSigueYElModeloQuedaGuardado() = runTest {
         // Arrange
@@ -93,7 +92,9 @@ class SharedModelTest {
             scope = appScope,
             prepare = { _ ->
                 attempts++
-                if (attempts == 1) throw IllegalStateException("La descarga se corto")
+                if (attempts == 1) {
+                    throw IllegalStateException("La descarga se corto")
+                }
                 MODEL
             },
         )

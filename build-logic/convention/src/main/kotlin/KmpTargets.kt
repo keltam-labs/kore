@@ -9,7 +9,10 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /** Targets compartidos por las librerías publicadas y las fixtures de KSP. */
-internal fun Project.configureKmpTargets(androidNamespace: String, headless: Boolean) {
+internal fun Project.configureKmpTargets(
+    androidNamespace: String,
+    headless: Boolean,
+) {
     val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
     val iosEnabled = koreIosEnabled()
     val hasWebTargets = extensions.extraProperties.properties["kore.webTargets"] != false
@@ -37,8 +40,10 @@ internal fun Project.configureKmpTargets(androidNamespace: String, headless: Boo
         jvm("desktop") {
             // Sin pantalla: el EDT de Swing (el Dispatchers.Main de escritorio) funciona igual, y en macOS no
             // hay que levantar AppKit, que en un runner de CI sin sesión gráfica puede tardar o colgarse.
-            if (headless) testRuns.named("test") {
-                executionTask.configure { systemProperty("java.awt.headless", "true") }
+            if (headless) {
+                testRuns.named("test") {
+                    executionTask.configure { systemProperty("java.awt.headless", "true") }
+                }
             }
         }
         if (hasWebTargets) {
@@ -57,6 +62,6 @@ internal fun Project.configureKmpTargets(androidNamespace: String, headless: Boo
  * La versión [alias] del catálogo, o un error que dice cuál falta: un `findVersion(alias).get()` solo diría
  * «No value present».
  */
-private fun VersionCatalog.versionOf(alias: String): String =
-    findVersion(alias).orElseThrow { IllegalStateException("Falta la versión '$alias' en gradle/libs.versions.toml") }
-        .requiredVersion
+private fun VersionCatalog.versionOf(alias: String): String = findVersion(alias)
+    .orElseThrow { IllegalStateException("Falta la versión '$alias' en gradle/libs.versions.toml") }
+    .requiredVersion

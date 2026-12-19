@@ -18,7 +18,10 @@ internal data class ModuleHint(
     val httpClients: List<ProvidedInstance> = emptyList(),
     val remoteClients: List<RemoteClientRequirement> = emptyList(),
 ) {
-    val specType: ClassName get() = ClassName(type.packageName, "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"))
+    val specType: ClassName get() = ClassName(
+        type.packageName,
+        "KoreSpec_" + type.simpleName.removePrefix("KoreModule_"),
+    )
 
     val destinationType: ClassName
         get() = ClassName(type.packageName, "KoreDestinations_" + type.simpleName.removePrefix("KoreModule_"))
@@ -45,9 +48,20 @@ internal data class ModuleHint(
     }
 }
 
-internal data class RemoteClientRequirement(val client: String?, val contract: String, val module: String)
+internal data class RemoteClientRequirement(
+    val client: String?,
+    val contract: String,
+    val module: String,
+)
 
+internal data class DestinationHint(
+    val module: String,
+    val route: String,
+    val serialName: String,
+)
 
-internal data class DestinationHint(val module: String, val route: String, val serialName: String)
-
-internal data class NavigationBindingHint(val key: String, val implementation: String, val module: String)
+internal data class NavigationBindingHint(
+    val key: String,
+    val implementation: String,
+    val module: String,
+)

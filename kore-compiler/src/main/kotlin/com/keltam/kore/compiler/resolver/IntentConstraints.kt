@@ -12,7 +12,10 @@ internal fun KSAnnotated.description(): String =
 internal val integerTypes = setOf("kotlin.Byte", "kotlin.Short", "kotlin.Int", "kotlin.Long")
 internal val decimalTypes = setOf("kotlin.Float", "kotlin.Double")
 internal val arrayTypes = setOf(
-    "kotlin.collections.List", "kotlin.collections.MutableList", "kotlin.collections.Set", "kotlin.collections.MutableSet",
+    "kotlin.collections.List",
+    "kotlin.collections.MutableList",
+    "kotlin.collections.Set",
+    "kotlin.collections.MutableSet",
 )
 
 // Char.isWhitespace(): categorías Zs, Zl y Zp, más U+0009–U+000D y U+001C–U+001F.
@@ -28,24 +31,33 @@ internal data class IntentRule(
     val runtimePattern: String? = null,
 )
 
-internal class IntentConstraints(private val logger: TrackingLogger, resolver: Resolver) {
+internal class IntentConstraints(
+    private val logger: TrackingLogger,
+    resolver: Resolver,
+) {
     private val sourceClasses by lazy { resolver.sourceClasses().toList() }
     private val warnedOpenTypes = mutableSetOf<String>()
 
     fun warnOpenPolymorphism(declaration: KSClassDeclaration) {
         val name = declaration.qualifiedName?.asString() ?: return
-        if (!warnedOpenTypes.add(name)) return
+        if (!warnedOpenTypes.add(name)) {
+            return
+        }
         val constrained = sourceClasses.firstOrNull { candidate ->
             candidate != declaration && candidate.isOrExtends(name) &&
                 candidate.getAllProperties().any { it.hasConstraints() }
         } ?: return
-        logger.warn("[Kore] El polimorfismo abierto de $name no valida las restricciones de ${constrained.displayName()}", declaration)
+        logger.warn(
+            "[Kore] El polimorfismo abierto de $name no valida las restricciones de ${constrained.displayName()}",
+            declaration,
+        )
     }
 
     private val resolved = mutableMapOf<KSPropertyDeclaration, List<IntentRule>>()
 
     fun validateLocal(resolver: Resolver) {
-        restrictionNames.asSequence()
+        restrictionNames
+            .asSequence()
             .flatMap { resolver.getSymbolsWithAnnotation("com.keltam.kore.$it") }
             .filterIsInstance<KSPropertyDeclaration>()
             .toList()
@@ -60,29 +72,51 @@ internal class IntentConstraints(private val logger: TrackingLogger, resolver: R
 private fun KSPropertyDeclaration.hasConstraints(): Boolean =
     restrictionNames.any { findAnnotation("com.keltam.kore.$it") != null }
 
-private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger): List<IntentRule> = buildList {
+private fun constraints(
+    property: KSPropertyDeclaration,
+    logger: TrackingLogger,
+): List<IntentRule> = buildList {
     val type = property.type.resolve()
+
     fun error(message: String) = logger.error("${property.simpleName.asString()}: $message", property)
     if (type.isError) {
-        if (property.hasConstraints()) error("no se puede resolver el tipo del campo con restricciones")
+        if (property.hasConstraints()) {
+            error("no se puede resolver el tipo del campo con restricciones")
+        }
         return@buildList
     }
     val name = type.declaration.expandedDeclaration().displayName()
 
-    fun annotation(shortName: String, types: Set<String>, expected: String) =
-        property.findAnnotation("com.keltam.kore.$shortName")?.takeIf {
-            (name in types).also { valid -> if (!valid) error("@$shortName requiere $expected") }
+    fun annotation(
+        shortName: String,
+        types: Set<String>,
+        expected: String,
+    ) = property.findAnnotation("com.keltam.kore.$shortName")?.takeIf {
+        (name in types).also { valid ->
+            if (!valid) {
+                error("@$shortName requiere $expected")
+            }
         }
+    }
 
     val min = annotation("Min", integerTypes, "un entero con signo")?.argument("value") as? Long
     val max = annotation("Max", integerTypes, "un entero con signo")?.argument("value") as? Long
-    if (min != null && max != null && min > max) error("@Min debe ser menor o igual que @Max")
+    if (min != null && max != null && min > max) {
+        error("@Min debe ser menor o igual que @Max")
+    }
     min?.let { add(IntentRule("minimum", JsonPrimitive(it), "Debe ser mayor o igual que $it")) }
     max?.let { add(IntentRule("maximum", JsonPrimitive(it), "Debe ser menor o igual que $it")) }
 
     fun decimal(shortName: String): Double? {
         val value = annotation(shortName, decimalTypes, "un Float o Double")?.argument("value") as? Double
-        return value?.takeIf { it.isFinite().also { finite -> if (!finite) error("@$shortName requiere un límite finito") } }
+        return value?.takeIf {
+            it.isFinite().also {
+                finite ->
+                if (!finite) {
+                    error("@$shortName requiere un límite finito")
+                }
+            }
+        }
     }
 
     val decimalMin = decimal("DecimalMin")
@@ -95,6 +129,7 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
 
     val strings = setOf("kotlin.String")
     val notBlank = annotation("NotBlank", strings, "un String") != null
+
     fun countLimits(
         shortName: String,
         types: Set<String>,
@@ -108,7 +143,9 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
         val lower = (bounds?.argument("min") as? Int) ?: 0
         val upper = (bounds?.argument("max") as? Int) ?: Int.MAX_VALUE
         val minimum = maxOf(lower, floor)
-        if (lower < 0 || minimum > upper) error("@$shortName requiere límites no negativos y min ≤ max")
+        if (lower < 0 || minimum > upper) {
+            error("@$shortName requiere límites no negativos y min ≤ max")
+        }
         if (minimum > 0) {
             val noun = if (minimum == 1) singular else plural
             add(IntentRule("min$suffix", JsonPrimitive(minimum), "Debe tener al menos $minimum $noun"))
@@ -128,36 +165,64 @@ private fun constraints(property: KSPropertyDeclaration, logger: TrackingLogger)
         }
         val portable = portablePattern(pattern)
         if (portable?.risky == true) {
-            error("@Pattern contiene una regex con riesgo de backtracking catastrófico: " +
-                "grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse")
+            error(
+                "@Pattern contiene una regex con riesgo de backtracking catastrófico: " +
+                    "grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse",
+            )
         } else if (portable == null) {
             error("@Pattern contiene una regex inválida o fuera del subconjunto común de Kotlin Regex y ECMA-262")
         } else {
-            add(IntentRule("pattern", JsonPrimitive(portable.regex), "Debe contener una coincidencia con $pattern", portable.regex))
+            add(
+                IntentRule(
+                    "pattern",
+                    JsonPrimitive(portable.regex),
+                    "Debe contener una coincidencia con $pattern",
+                    portable.regex,
+                ),
+            )
         }
     }
     if (notBlank) {
-        add(IntentRule("notBlank", JsonPrimitive(NOT_BLANK_PATTERN),
-            "Debe contener un carácter que no sea un espacio", NOT_BLANK_PATTERN))
+        add(
+            IntentRule(
+                "notBlank",
+                JsonPrimitive(NOT_BLANK_PATTERN),
+                "Debe contener un carácter que no sea un espacio",
+                NOT_BLANK_PATTERN,
+            ),
+        )
     }
 }
 
-private data class PortablePattern(val regex: String, val risky: Boolean)
+private data class PortablePattern(
+    val regex: String,
+    val risky: Boolean,
+)
 
-private class PatternGroup(var branchStart: Int) {
+private class PatternGroup(
+    var branchStart: Int,
+) {
     var hasQuantifier = false
     var hasOverlappingAlternatives = false
     private val prefixes = mutableListOf<String>()
 
-    fun endAlternative(pattern: String, end: Int) {
+    fun endAlternative(
+        pattern: String,
+        end: Int,
+    ) {
         prefixes += pattern.substring(branchStart, end).takeWhile { it !in "\\.^$|?*+()[]{}" }
         branchStart = end + 1
     }
 
     // Compara los prefijos literales. Un prefijo vacío (p. ej. una clase o un escape inicial)
     // se considera ambiguo, igual que un prefijo que puede iniciar otra alternativa.
-    fun finish(pattern: String, end: Int) {
-        if (prefixes.isEmpty()) return
+    fun finish(
+        pattern: String,
+        end: Int,
+    ) {
+        if (prefixes.isEmpty()) {
+            return
+        }
         endAlternative(pattern, end)
         hasOverlappingAlternatives = hasOverlappingAlternatives ||
             prefixes.sorted().zipWithNext().any { (first, second) -> second.startsWith(first) }
@@ -184,7 +249,9 @@ private fun portablePattern(pattern: String): PortablePattern? {
                 when (escape) {
                     'u' -> {
                         val digits = pattern.drop(index).take(4)
-                        if (digits.length != 4 || digits.any { it !in "0123456789abcdefABCDEF" }) return null
+                        if (digits.length != 4 || digits.any { it !in "0123456789abcdefABCDEF" }) {
+                            return null
+                        }
                         index += 4
                         portable.append("\\u").append(digits)
                     }
@@ -195,11 +262,17 @@ private fun portablePattern(pattern: String): PortablePattern? {
                             else -> WHITESPACE
                         }
                         // En una clase se usan rangos explícitos, evitando escapes ambiguos junto a un guion.
-                        if (inClass) return null
+                        if (inClass) {
+                            return null
+                        }
                         portable.append(if (escape.isUpperCase()) "[^$range]" else "[$range]")
                     }
                     'v' -> portable.append("\\u000B")
-                    '-' -> if (inClass) portable.append("\\-") else return null
+                    '-' -> if (inClass) {
+                        portable.append("\\-")
+                    } else {
+                        return null
+                    }
                     in "fnrt", in "\\.^$|?*+()[]{}" -> portable.append('\\').append(escape)
                     else -> return null
                 }
@@ -209,7 +282,9 @@ private fun portablePattern(pattern: String): PortablePattern? {
             inClass -> {
                 when (char) {
                     '[' -> return null
-                    '&' -> if (pattern.getOrNull(index) == '&') return null
+                    '&' -> if (pattern.getOrNull(index) == '&') {
+                        return null
+                    }
                     ']' -> {
                         inClass = false
                         canQuantify = true
@@ -225,7 +300,9 @@ private fun portablePattern(pattern: String): PortablePattern? {
             char == '(' -> {
                 portable.append(char)
                 if (pattern.getOrNull(index) == '?') {
-                    if (pattern.getOrNull(index + 1) != ':') return null
+                    if (pattern.getOrNull(index + 1) != ':') {
+                        return null
+                    }
                     portable.append("?:")
                     index += 2
                 }
@@ -234,7 +311,9 @@ private fun portablePattern(pattern: String): PortablePattern? {
                 quantified = false
             }
             char == ')' -> {
-                if (groups.isEmpty()) return null
+                if (groups.isEmpty()) {
+                    return null
+                }
                 val group = groups.removeAt(groups.lastIndex)
                 group.finish(pattern, index - 1)
                 groups.lastOrNull()?.let { parent ->
@@ -248,7 +327,9 @@ private fun portablePattern(pattern: String): PortablePattern? {
                 quantified = false
             }
             char in "^$|" -> {
-                if (char == '|') groups.lastOrNull()?.endAlternative(pattern, index - 1)
+                if (char == '|') {
+                    groups.lastOrNull()?.endAlternative(pattern, index - 1)
+                }
                 portable.append(if (char == '$') "(?![\\s\\S])" else char.toString())
                 canQuantify = false
                 quantified = false
@@ -260,17 +341,23 @@ private fun portablePattern(pattern: String): PortablePattern? {
                     canQuantify = false
                     continue
                 }
-                if (!canQuantify || quantified) return null
+                if (!canQuantify || quantified) {
+                    return null
+                }
                 var unbounded = char in "*+"
                 groups.lastOrNull()?.hasQuantifier = true
                 if (char == '{') {
                     val end = pattern.indexOf('}', index)
-                    if (end < 0 || !Regex("[0-9]+(,[0-9]*)?").matches(pattern.substring(index, end))) return null
+                    if (end < 0 || !Regex("[0-9]+(,[0-9]*)?").matches(pattern.substring(index, end))) {
+                        return null
+                    }
                     unbounded = pattern[end - 1] == ','
                     portable.append(pattern, index, end + 1)
                     index = end + 1
                 }
-                if (unbounded && (previousGroup?.hasQuantifier == true || previousGroup?.hasOverlappingAlternatives == true)) {
+                if (unbounded &&
+                    (previousGroup?.hasQuantifier == true || previousGroup?.hasOverlappingAlternatives == true)
+                ) {
                     risky = true
                 }
                 quantified = true
@@ -284,6 +371,8 @@ private fun portablePattern(pattern: String): PortablePattern? {
         }
     }
     val result = portable.toString()
-    if (inClass || groups.isNotEmpty() || runCatching { Regex(result) }.isFailure) return null
+    if (inClass || groups.isNotEmpty() || runCatching { Regex(result) }.isFailure) {
+        return null
+    }
     return PortablePattern(result, risky)
 }

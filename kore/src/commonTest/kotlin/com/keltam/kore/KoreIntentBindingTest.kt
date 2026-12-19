@@ -20,7 +20,6 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreIntentBindingTest {
-
     @AfterTest fun tearDown() = UncaughtIntentErrors.uninstall()
 
     @Test
@@ -89,7 +88,10 @@ class KoreIntentBindingTest {
     }
 
     private object EchoDecoder : KoreIntentDecoder<EchoIntent> {
-        override fun decode(type: String, json: String): EchoIntent {
+        override fun decode(
+            type: String,
+            json: String,
+        ): EchoIntent {
             require(type == "echo")
             require(json == """{"text":"serializado"}""")
             return EchoIntent.Echo("serializado")
@@ -159,7 +161,10 @@ class KoreIntentBindingTest {
         assertEquals(listOf("a tiempo"), viewModel.uiState.log)
     }
 
-    private suspend fun dispatch(viewModel: EchoViewModel, intent: EchoIntent) {
+    private suspend fun dispatch(
+        viewModel: EchoViewModel,
+        intent: EchoIntent,
+    ) {
         when (intent) {
             is EchoIntent.Ping -> viewModel.ping()
             is EchoIntent.Echo -> viewModel.echo(intent)
@@ -168,15 +173,22 @@ class KoreIntentBindingTest {
 
     private sealed interface EchoIntent : UiIntent {
         data object Ping : EchoIntent
-        data class Echo(val text: String) : EchoIntent
+
+        data class Echo(
+            val text: String,
+        ) : EchoIntent
     }
 
-    private data class EchoState(val log: List<String> = emptyList()) : UiState
+    private data class EchoState(
+        val log: List<String> = emptyList(),
+    ) : UiState
 
     private sealed interface EchoEffect : UiEffect
 
-    private class EchoViewModel : KoreViewModel<EchoState, EchoIntent, EchoEffect>(SavedStateHandle(), { EchoState() }) {
+    private class EchoViewModel :
+        KoreViewModel<EchoState, EchoIntent, EchoEffect>(SavedStateHandle(), { EchoState() }) {
         fun ping() = setUiState { copy(log = log + "ping") }
+
         fun echo(intent: EchoIntent.Echo) = setUiState { copy(log = log + intent.text) }
     }
 }

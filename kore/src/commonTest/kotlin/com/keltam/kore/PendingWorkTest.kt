@@ -21,7 +21,6 @@ import kotlin.test.assertTrue
  * corrutina, con lo que lanzó dentro.
  */
 class PendingWorkTest {
-
     /** La respuesta que espera el intent `Wait`. */
     private val answer = CompletableDeferred<Unit>()
 
@@ -81,16 +80,22 @@ class PendingWorkTest {
 
     private sealed interface WorkIntent : UiIntent {
         data object Wait : WorkIntent
+
         data object LoadInParallel : WorkIntent
+
         data object Chain : WorkIntent
     }
 
-    private data class WorkState(val log: List<String> = emptyList()) : UiState
+    private data class WorkState(
+        val log: List<String> = emptyList(),
+    ) : UiState
 
     private sealed interface WorkEffect : UiEffect
 
-    private inner class WorkViewModel : KoreViewModel<WorkState, WorkIntent, WorkEffect>(SavedStateHandle(), { WorkState() }) {
-
+    private inner class WorkViewModel :
+        KoreViewModel<WorkState, WorkIntent, WorkEffect>(SavedStateHandle(), {
+            WorkState()
+        }) {
         init {
             bindKoreIntents { intent ->
                 when (intent) {

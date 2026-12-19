@@ -1,7 +1,6 @@
 package com.keltam.kore.sample.app
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -9,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
@@ -19,6 +19,12 @@ import com.keltam.kore.sample.notes.NotesViewModel
 import com.keltam.kore.sample.notes.domain.AddNoteUC
 import com.keltam.kore.sample.notes.domain.NotesRepository
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.koin.core.parameter.parametersOf
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,12 +32,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.cancel
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import org.koin.core.parameter.parametersOf
 
 /**
  * La app entera, como corre: Koin con el registro que genera Kore, el servidor de mentira con demora controlada y las dos
@@ -40,7 +40,6 @@ import org.koin.core.parameter.parametersOf
  */
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
-
     @AfterTest
     fun tearDown() = stopApp()
 
@@ -65,20 +64,44 @@ class AppTest {
         awaitText("Comprar pan")
 
         val driver = koin.get<KoreDriver>()
-        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject
+        val screen = driver
+            .screens()
+            .getValue("screens")
+            .jsonArray
+            .single()
+            .jsonObject
         assertEquals(JsonPrimitive("com.keltam.kore.navigation.MainHost"), screen["host"])
         assertEquals(JsonPrimitive(true), screen["stateAvailable"])
-        val notes = screen.getValue("state").jsonObject.getValue("notes").jsonObject
+        val notes = screen
+            .getValue("state")
+            .jsonObject
+            .getValue("notes")
+            .jsonObject
         assertEquals(JsonPrimitive("success"), notes["variant"])
-        assertEquals(JsonPrimitive("Comprar pan"), notes.getValue("data").jsonArray.first().jsonObject["text"])
+        assertEquals(
+            JsonPrimitive("Comprar pan"),
+            notes
+                .getValue("data")
+                .jsonArray
+                .first()
+                .jsonObject["text"],
+        )
         assertTrue(screen.containsKey("stateShape"))
-        assertTrue(screen.getValue("intents").jsonArray.any {
-            it.jsonObject["type"] == JsonPrimitive("update-draft")
-        })
+        assertTrue(
+            screen.getValue("intents").jsonArray.any {
+                it.jsonObject["type"] == JsonPrimitive("update-draft")
+            },
+        )
         val edit = driver.dispatch("update-draft", """{"text":"Nota vía driver"}""")
         assertNull(edit.error)
         awaitText("Nota vía driver")
-        val added = driver.call("kore_dispatch", """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue("screen")}}""").jsonObject
+        val added = driver
+            .call(
+                "kore_dispatch",
+                """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue(
+                    "screen",
+                )}}""",
+            ).jsonObject
         assertNull(added["error"])
         awaitText("Nota agregada: Nota vía driver")
     }

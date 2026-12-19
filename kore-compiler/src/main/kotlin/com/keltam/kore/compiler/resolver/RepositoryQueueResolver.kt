@@ -36,9 +36,19 @@ internal class RepositoryQueueResolver(
     private val sharedKeys = mutableMapOf<String, List<KSType>>()
     private val wrapperOwners = mutableMapOf<ClassName, KSClassDeclaration>()
     private val structuralKeys = setOf(
-        "kotlin.Boolean", "kotlin.Char", "kotlin.String",
-        "kotlin.Byte", "kotlin.Short", "kotlin.Int", "kotlin.Long", "kotlin.Float", "kotlin.Double",
-        "kotlin.UByte", "kotlin.UShort", "kotlin.UInt", "kotlin.ULong",
+        "kotlin.Boolean",
+        "kotlin.Char",
+        "kotlin.String",
+        "kotlin.Byte",
+        "kotlin.Short",
+        "kotlin.Int",
+        "kotlin.Long",
+        "kotlin.Float",
+        "kotlin.Double",
+        "kotlin.UByte",
+        "kotlin.UShort",
+        "kotlin.UInt",
+        "kotlin.ULong",
     )
 
     fun validatePlacement() {
@@ -47,26 +57,30 @@ internal class RepositoryQueueResolver(
             KoreNames.QUEUE_KEY to "@QueueKey",
             KoreNames.SHARED_QUEUE to "@SharedQueue",
         )) {
-            resolver.getSymbolsWithAnnotation(annotation, inDepth = true).forEach { symbol ->
-                val repository = when (symbol) {
-                    is KSClassDeclaration -> symbol
-                    is KSFunctionDeclaration -> symbol.parentDeclaration
-                    is KSValueParameter -> (symbol.parent as? KSFunctionDeclaration)?.parentDeclaration
-                    else -> null
-                } as? KSClassDeclaration
-                if (repository?.findAnnotation(KoreNames.REPOSITORY) == null) {
-                    val declaration = when (symbol) {
-                        is KSClassDeclaration -> symbol.displayName()
-                        is KSFunctionDeclaration -> symbol.displayName()
-                        is KSValueParameter -> {
-                            val function = symbol.parent as? KSFunctionDeclaration
-                            "${function?.displayName().orEmpty()}(${symbol.name?.asString()})"
+            resolver
+                .getSymbolsWithAnnotation(
+                    annotation,
+                    inDepth = true,
+                ).forEach { symbol ->
+                    val repository = when (symbol) {
+                        is KSClassDeclaration -> symbol
+                        is KSFunctionDeclaration -> symbol.parentDeclaration
+                        is KSValueParameter -> (symbol.parent as? KSFunctionDeclaration)?.parentDeclaration
+                        else -> null
+                    } as? KSClassDeclaration
+                    if (repository?.findAnnotation(KoreNames.REPOSITORY) == null) {
+                        val declaration = when (symbol) {
+                            is KSClassDeclaration -> symbol.displayName()
+                            is KSFunctionDeclaration -> symbol.displayName()
+                            is KSValueParameter -> {
+                                val function = symbol.parent as? KSFunctionDeclaration
+                                "${function?.displayName().orEmpty()}(${symbol.name?.asString()})"
+                            }
+                            else -> symbol.toString()
                         }
-                        else -> symbol.toString()
+                        logger.error("$name $declaration va en una implementación @Repository", symbol)
                     }
-                    logger.error("$name $declaration va en una implementación @Repository", symbol)
                 }
-            }
         }
     }
 
@@ -77,7 +91,8 @@ internal class RepositoryQueueResolver(
         val repository = contract.declaration.expandedDeclaration() as KSClassDeclaration
         // asMemberOf necesita un tipo de clase. La implementación conserva la sustitución del alias.
         val owner = if (contract.declaration is KSTypeAlias) implementation.asStarProjectedType() else contract
-        val members = repository.getAllFunctions()
+        val members = repository
+            .getAllFunctions()
             .filter { it.getVisibility() != Visibility.PRIVATE }
             .toList()
         val overrides = implementation.declarations.filterIsInstance<KSFunctionDeclaration>().toList()
@@ -88,7 +103,10 @@ internal class RepositoryQueueResolver(
         overrides.filterNot { it in recognized }.forEach { function ->
             function.queueAnnotations().forEach { annotation ->
                 val declaration = "${implementation.displayName()}.${function.simpleName.asString()}"
-                logger.error("$annotation $declaration debe sobrescribir una función de ${repository.displayName()}", function)
+                logger.error(
+                    "$annotation $declaration debe sobrescribir una función de ${repository.displayName()}",
+                    function,
+                )
             }
         }
 
@@ -111,8 +129,12 @@ internal class RepositoryQueueResolver(
                 logger.error("@Concurrent $label sobra: la función ya pasa directo", node)
             }
             if (!queuedBySignature || concurrent || concurrentClass) {
-                if (keyParams.isNotEmpty()) logger.error("@QueueKey $label requiere una función en cola", node)
-                if (shared != null) logger.error("@SharedQueue $label requiere una función en cola", node)
+                if (keyParams.isNotEmpty()) {
+                    logger.error("@QueueKey $label requiere una función en cola", node)
+                }
+                if (shared != null) {
+                    logger.error("@SharedQueue $label requiere una función en cola", node)
+                }
                 return@mapNotNull null
             }
             if (!queuesAvailable) {
@@ -125,10 +147,17 @@ internal class RepositoryQueueResolver(
             for (index in keyParams) {
                 val parameter = checkNotNull(override).parameters[index]
                 if (parameter.isVararg || !parameter.type.resolve().hasStructuralEquality()) {
-                    logger.error("@QueueKey $label(${parameter.name?.asString()}) requiere un tipo con igualdad estructural", parameter)
+                    logger.error(
+                        "@QueueKey $label(${parameter.name?.asString()}) requiere un tipo con igualdad estructural",
+                        parameter,
+                    )
                 }
             }
-            val marker = (shared?.argument("marker") as? KSType)?.declaration?.expandedDeclaration()?.qualifiedName?.asString()
+            val marker = (
+                shared?.argument(
+                    "marker",
+                ) as? KSType
+            )?.declaration?.expandedDeclaration()?.qualifiedName?.asString()
             if (shared != null && marker == null) {
                 logger.error("@SharedQueue $label necesita una clase marcadora con nombre calificado", node)
                 return@mapNotNull null
@@ -136,9 +165,17 @@ internal class RepositoryQueueResolver(
 
             val queuedSignature = checkNotNull(signature)
             val function = runCatching {
-                member.queuedFunction(queuedSignature, repository.displayName(), marker?.let { "shared:$it" }, keyParams)
+                member.queuedFunction(
+                    queuedSignature,
+                    repository.displayName(),
+                    marker?.let { "shared:$it" },
+                    keyParams,
+                )
             }.getOrElse {
-                logger.error("@Repository $label tiene una firma que Kore no puede reproducir: marca la función con @Concurrent", node)
+                logger.error(
+                    "@Repository $label tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
+                    node,
+                )
                 return@mapNotNull null
             }
 
@@ -156,14 +193,24 @@ internal class RepositoryQueueResolver(
             function
         }
 
-        if (functions.isEmpty()) return null
-        val name = implementation.toClassName().simpleNames.joinToString("_").removeSuffix("Impl") + "Queued"
+        if (functions.isEmpty()) {
+            return null
+        }
+        val name = implementation
+            .toClassName()
+            .simpleNames
+            .joinToString("_")
+            .removeSuffix("Impl") + "Queued"
         val type = ClassName(implementation.packageName.asString(), name)
         val existing = resolver.getClassDeclarationByName(resolver.getKSNameFromString(type.canonicalName))
         val otherOwner = wrapperOwners.putIfAbsent(type, implementation)
         if (existing != null || otherOwner != null) {
-            val conflict = otherOwner?.let { "es el envoltorio de ${it.displayName()}" } ?: "ya existe una clase con ese nombre"
-            logger.error("@Repository ${implementation.displayName()} no puede generar ${type.canonicalName}: $conflict", implementation)
+            val conflict =
+                otherOwner?.let { "es el envoltorio de ${it.displayName()}" } ?: "ya existe una clase con ese nombre"
+            logger.error(
+                "@Repository ${implementation.displayName()} no puede generar ${type.canonicalName}: $conflict",
+                implementation,
+            )
         }
         val names = (members.asSequence() + repository.getAllProperties()).map { it.simpleName.asString() }.toSet()
         return QueuedRepositorySpec(type, contract.toTypeName(), functions, names)
@@ -187,21 +234,32 @@ internal class RepositoryQueueResolver(
             } else {
                 type.toTypeName(typeParameters)
             }
-            ParameterSpec.builder(checkNotNull(parameter.name).asString(), rendered)
-                .apply { if (parameter.isVararg) addModifiers(KModifier.VARARG) }
-                .build()
+            ParameterSpec
+                .builder(checkNotNull(parameter.name).asString(), rendered)
+                .apply {
+                    if (parameter.isVararg) {
+                        addModifiers(KModifier.VARARG)
+                    }
+                }.build()
         }
         val returnType = checkNotNull(signature.returnType)
         val returnReference = checkNotNull(this.returnType)
-        val result = if (returnType == returnReference.resolve()) returnReference.toTypeName(typeParameters)
-            else returnType.toTypeName(typeParameters)
+        val result = if (returnType == returnReference.resolve()) {
+            returnReference.toTypeName(typeParameters)
+        } else {
+            returnType.toTypeName(typeParameters)
+        }
         val name = simpleName.asString()
         val variables = signature.typeParameters.map { typeParameters[it.name.asString()] }
         val types = parameters.joinToString(",") {
             if (KModifier.VARARG in it.modifiers) "vararg ${it.type}" else it.type.toString()
         }
-        val bounds = if (variables.isEmpty()) "" else variables.joinToString(",", "<", ">") { variable ->
-            variable.name + ":" + variable.bounds.joinToString("&")
+        val bounds = if (variables.isEmpty()) {
+            ""
+        } else {
+            variables.joinToString(",", "<", ">") { variable ->
+                variable.name + ":" + variable.bounds.joinToString("&")
+            }
         }
         return QueuedFunctionSpec(
             name,
@@ -235,14 +293,22 @@ internal class RepositoryQueueResolver(
     private fun KSFunctionDeclaration.optInMarkers(signature: KSFunction): Set<ClassName> = buildSet {
         fun collect(symbol: KSAnnotated) {
             symbol.annotations.forEach { annotation ->
-                val marker = annotation.annotationType.resolve().declaration.expandedDeclaration() as? KSClassDeclaration
-                if (marker?.findAnnotation("kotlin.RequiresOptIn") != null) add(marker.toClassName())
+                val marker = annotation.annotationType
+                    .resolve()
+                    .declaration
+                    .expandedDeclaration() as? KSClassDeclaration
+                if (marker?.findAnnotation("kotlin.RequiresOptIn") != null) {
+                    add(marker.toClassName())
+                }
             }
         }
 
         val visited = mutableSetOf<KSType>()
+
         fun visit(type: KSType) {
-            if (!visited.add(type)) return
+            if (!visited.add(type)) {
+                return
+            }
             when (val declaration = type.declaration) {
                 is KSClassDeclaration -> collect(declaration)
                 is KSTypeAlias -> visit(declaration.type.resolve())

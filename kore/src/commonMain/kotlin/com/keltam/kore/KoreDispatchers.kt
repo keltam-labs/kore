@@ -1,8 +1,8 @@
 package com.keltam.kore
 
-import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlin.concurrent.Volatile
 
 /**
  * Los dispatchers de [KoreViewModel]: es la única fuente de la que el ViewModel toma dónde corre. `main` es el del

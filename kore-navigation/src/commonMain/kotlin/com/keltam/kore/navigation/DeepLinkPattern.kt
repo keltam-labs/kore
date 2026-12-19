@@ -13,28 +13,39 @@ private val scheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
 private val authority = Regex("^//[^/]*")
 private const val HEX = "0123456789ABCDEF"
 
-internal class DeepLinkUrl(url: String) {
+internal class DeepLinkUrl(
+    url: String,
+) {
     private val address = url.substringBefore('#')
-    private val protocol = scheme.find(address)?.value?.dropLast(1)?.lowercase()
+    private val protocol = scheme
+        .find(address)
+        ?.value
+        ?.dropLast(1)
+        ?.lowercase()
     private val pathAndAuthority = scheme.replaceFirst(address.substringBefore('?'), "")
     private val urlAuthority = authority.find(pathAndAuthority)?.value.orEmpty()
     private val pathname = pathAndAuthority.removePrefix(urlAuthority)
-    val path = (if (protocol == null || protocol == "http" || protocol == "https") {
-        pathname
-    } else {
-        val hostAndPort = urlAuthority.removePrefix("//").substringAfterLast('@')
-        val host = if (hostAndPort.startsWith('[')) {
-            hostAndPort.take(hostAndPort.indexOf(']') + 1)
+    val path = (
+        if (protocol == null || protocol == "http" || protocol == "https") {
+            pathname
         } else {
-            hostAndPort.substringBefore(':')
+            val hostAndPort = urlAuthority.removePrefix("//").substringAfterLast('@')
+            val host = if (hostAndPort.startsWith('[')) {
+                hostAndPort.take(hostAndPort.indexOf(']') + 1)
+            } else {
+                hostAndPort.substringBefore(':')
+            }
+            host + pathname
         }
-        host + pathname
-    }).removePrefix("/").split('/')
+    ).removePrefix("/").split('/')
     val query = address.substringAfter('?', "")
 }
 
 @OptIn(ExperimentalSerializationApi::class)
-internal class DeepLinkPattern(val destination: KoreDestination, val pattern: String) {
+internal class DeepLinkPattern(
+    val destination: KoreDestination,
+    val pattern: String,
+) {
     private val segments = pattern.split('/')
     private val fields = segments.map { it.takeIf { segment -> segment.startsWith('{') }?.removeSurrounding("{", "}") }
     val shape = segments.zip(fields).joinToString("/") { (segment, field) -> if (field == null) segment else "{}" }
@@ -42,37 +53,57 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
 
     fun matches(path: List<String>): Boolean = path.size == segments.size && segments.indices.all { index ->
         val decoded = runCatching { decodeComponent(path[index]) }.getOrNull()
-        if (fields[index] == null) decoded == segments[index]
-        else decoded == null || decoded.isLinkSegment()
+        if (fields[index] == null) {
+            decoded == segments[index]
+        } else {
+            decoded == null || decoded.isLinkSegment()
+        }
     }
 
     fun arguments(url: DeepLinkUrl): JsonObject {
         val values = mutableMapOf<String, JsonElement>()
         fields.forEachIndexed { index, field ->
-            if (field != null) values[field] = argument(field, decodeComponent(url.path[index]))
+            if (field != null) {
+                values[field] = argument(field, decodeComponent(url.path[index]))
+            }
         }
         for (part in url.query.split('&').filter { it.isNotEmpty() }) {
             val field = decodeComponent(part.substringBefore('=').replace('+', ' '))
             val descriptor = destination.routeDescriptor
-            if (descriptor != null && descriptor.getElementIndex(field) < 0) continue
+            if (descriptor != null && descriptor.getElementIndex(field) < 0) {
+                continue
+            }
             require(field.isNotEmpty()) { "La query contiene un nombre de argumento vacío" }
             require(field !in values) { "El argumento '$field' aparece más de una vez" }
             values[field] = if ('=' in part) {
                 argument(field, decodeComponent(part.substringAfter('=').replace('+', ' ')))
-            } else JsonNull
+            } else {
+                JsonNull
+            }
         }
         return JsonObject(values)
     }
 
-    fun url(arguments: JsonObject, queryArguments: JsonObject): String? {
-        val path = segments.mapIndexed { index, segment ->
-            val field = fields[index] ?: return@mapIndexed segment
-            val value = arguments[field] ?: return null
-            if (value == JsonNull) return null
-            val text = value.linkText()
-            if (!text.isLinkSegment()) return null
-            encodeComponent(text)
-        }.joinToString("/", prefix = "/")
+    fun url(
+        arguments: JsonObject,
+        queryArguments: JsonObject,
+    ): String? {
+        val path = segments
+            .mapIndexed { index, segment ->
+                val field = fields[index] ?: return@mapIndexed segment
+                val value = arguments[field] ?: return null
+                if (value == JsonNull) {
+                    return null
+                }
+                val text = value.linkText()
+                if (!text.isLinkSegment()) {
+                    return null
+                }
+                encodeComponent(text)
+            }.joinToString(
+                "/",
+                prefix = "/",
+            )
         val query = queryArguments.entries.filter { it.key !in fields }.joinToString("&") { (key, value) ->
             val name = encodeComponent(key)
             if (value == JsonNull) name else "$name=${encodeComponent(value.linkText())}"
@@ -80,20 +111,28 @@ internal class DeepLinkPattern(val destination: KoreDestination, val pattern: St
         return if (query.isEmpty()) path else "$path?$query"
     }
 
-    private fun argument(name: String, text: String): JsonElement {
+    private fun argument(
+        name: String,
+        text: String,
+    ): JsonElement {
         val descriptor = destination.routeDescriptor
         val index = descriptor?.getElementIndex(name) ?: -1
         var field = if (index >= 0) descriptor?.getElementDescriptor(index) else null
         while (field != null && field.isInline) field = field.getElementDescriptor(0)
         return when (field?.kind) {
             null, PrimitiveKind.STRING, PrimitiveKind.CHAR, SerialKind.ENUM -> JsonPrimitive(text)
-            PrimitiveKind.BOOLEAN -> JsonPrimitive(requireNotNull(text.toBooleanStrictOrNull()) {
-                "El argumento '$name' debe ser true o false"
-            })
+            PrimitiveKind.BOOLEAN -> JsonPrimitive(
+                requireNotNull(text.toBooleanStrictOrNull()) {
+                    "El argumento '$name' debe ser true o false"
+                },
+            )
             PrimitiveKind.BYTE, PrimitiveKind.SHORT, PrimitiveKind.INT, PrimitiveKind.LONG,
-            PrimitiveKind.FLOAT, PrimitiveKind.DOUBLE -> {
+            PrimitiveKind.FLOAT, PrimitiveKind.DOUBLE,
+            -> {
                 val value = Json.parseToJsonElement(text)
-                require(value is JsonPrimitive && !value.isString && value !== JsonNull && text.toDoubleOrNull() != null) {
+                require(
+                    value is JsonPrimitive && !value.isString && value !== JsonNull && text.toDoubleOrNull() != null,
+                ) {
                     "El argumento '$name' debe ser un número"
                 }
                 value
@@ -122,7 +161,9 @@ private fun encodeComponent(value: String): String = buildString {
 }
 
 private fun decodeComponent(value: String): String {
-    if ('%' !in value) return value
+    if ('%' !in value) {
+        return value
+    }
     val bytes = value.encodeToByteArray()
     var read = 0
     var write = 0
@@ -134,7 +175,12 @@ private fun decodeComponent(value: String): String {
             val low = bytes[read++].toInt().toChar().digitToIntOrNull(16)
             require(high != null && low != null) { "Codificación URL inválida" }
             (high * 16 + low).toByte()
-        } else byte
+        } else {
+            byte
+        }
     }
-    return bytes.decodeToString(endIndex = write, throwOnInvalidSequence = true)
+    return bytes.decodeToString(
+        endIndex = write,
+        throwOnInvalidSequence = true,
+    )
 }

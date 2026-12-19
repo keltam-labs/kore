@@ -30,9 +30,11 @@ import kotlinx.coroutines.launch
  * de hilos de `KoreViewModel`. El listener corre donde corre quien escucha: con `onSignal`, en el `viewModelScope`.
  */
 public interface AppSignal {
-
     /** Envía [data] a los oyentes de [key] suscritos ahora. Sin oyentes, la señal se descarta. */
-    public fun send(key: String, data: Any)
+    public fun send(
+        key: String,
+        data: Any,
+    )
 
     /** Envía una señal sin datos a los oyentes de [key] suscritos ahora. */
     public fun send(key: String)
@@ -42,18 +44,23 @@ public interface AppSignal {
      * corresponde a lo enviado o una `CancellationException` que no viene de cancelar a quien llama (la de un
      * `withTimeout` que vence), va a [UncaughtIntentErrors] y la escucha sigue.
      */
-    public suspend fun <T> receive(key: String, listener: suspend (T) -> Unit)
+    public suspend fun <T> receive(
+        key: String,
+        listener: suspend (T) -> Unit,
+    )
 
     /** El bus de la app: se usa como `AppSignal.send(...)`. Lo llaman la app y `onSignal`. */
     public companion object : AppSignal {
-
         /**
          * Un flow por clave. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico: se envía
          * y se escucha desde cualquier hilo. Sin `replay`, un flow sin oyentes no retiene ninguna señal.
          */
         private val flows = MutableStateFlow<Map<String, MutableSharedFlow<Any>>>(emptyMap())
 
-        override fun send(key: String, data: Any) {
+        override fun send(
+            key: String,
+            data: Any,
+        ) {
             // Sin flow no hay oyentes: no se crea uno solo para descartar la señal.
             flows.value[key]?.tryEmit(data)
         }
@@ -63,14 +70,19 @@ public interface AppSignal {
         }
 
         @Suppress("UNCHECKED_CAST")
-        override suspend fun <T> receive(key: String, listener: suspend (T) -> Unit) {
+        override suspend fun <T> receive(
+            key: String,
+            listener: suspend (T) -> Unit,
+        ) {
             flow(key).collect { data ->
                 try {
                     listener(data as T)
                 } catch (cancellation: CancellationException) {
                     // Solo se relanza la cancelación de quien escucha. Si sigue activo, la excepción vino de otra
                     // parte (un withTimeout que venció dentro del listener): es un error del listener.
-                    if (!currentCoroutineContext().isActive) throw cancellation
+                    if (!currentCoroutineContext().isActive) {
+                        throw cancellation
+                    }
                     UncaughtIntentErrors.report(cancellation)
                 } catch (error: Throwable) {
                     UncaughtIntentErrors.report(error)
@@ -106,13 +118,19 @@ public interface AppSignal {
  * inmediato de la plataforma, es enseguida: ya escucha cuando `onSignal` vuelve. Desde otro hilo, o con un `main` sin
  * despacho inmediato, una señal enviada antes de que arranque se pierde, como cualquier señal sin oyentes.
  */
-public fun <T> ViewModel.onSignal(key: String, listener: suspend (T) -> Unit) {
+public fun <T> ViewModel.onSignal(
+    key: String,
+    listener: suspend (T) -> Unit,
+) {
     viewModelScope.launch {
         AppSignal.receive(key, listener)
     }
 }
 
 /** Escucha la señal [key], sin datos, mientras viva el ViewModel. Empieza a escuchar como el otro `onSignal`. */
-public fun ViewModel.onSignal(key: String, listener: suspend () -> Unit) {
+public fun ViewModel.onSignal(
+    key: String,
+    listener: suspend () -> Unit,
+) {
     onSignal<Unit>(key = key) { listener() }
 }

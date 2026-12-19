@@ -12,7 +12,6 @@ import kotlin.math.sqrt
  * Llamatik, en cambio, lee un archivo WAV: [toWav] lo arma.
  */
 internal object WhisperAudio {
-
     const val SAMPLE_RATE = 16_000
 
     /** Lo mas que Whisper transcribe de una vez: 30 s. Una sesion mas larga se parte en ventanas. */
@@ -31,7 +30,10 @@ internal object WhisperAudio {
     const val MIN_SAMPLES = SAMPLE_RATE + SAMPLE_RATE / 10
 
     /** Convierte los primeros [length] bytes de PCM de 16 bits (little endian) a muestras en [-1, 1]. */
-    fun toFloat(pcm: ByteArray, length: Int = pcm.size): FloatArray {
+    fun toFloat(
+        pcm: ByteArray,
+        length: Int = pcm.size,
+    ): FloatArray {
         val count = minOf(length, pcm.size) / 2
         return FloatArray(count) { i ->
             val low = pcm[2 * i].toInt() and 0xFF
@@ -68,7 +70,9 @@ internal object WhisperAudio {
 
     /** El volumen RMS de [samples], de 0 a 1; 0 sin muestras. */
     fun rms(samples: FloatArray): Float {
-        if (samples.isEmpty()) return 0f
+        if (samples.isEmpty()) {
+            return 0f
+        }
         var sum = 0.0
         for (sample in samples) sum += sample * sample
         return sqrt(sum / samples.size).toFloat()
@@ -86,8 +90,11 @@ internal object WhisperAudio {
         val dataBytes = samples.size * BYTES_PER_SAMPLE
         val wav = ByteArray(WAV_HEADER_BYTES + dataBytes)
         var offset = 0
+
         fun text(value: String) = value.forEach { char -> wav[offset++] = char.code.toByte() }
+
         fun int(value: Int) = repeat(4) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
+
         fun short(value: Int) = repeat(2) { byte -> wav[offset++] = (value shr (8 * byte)).toByte() }
         text("RIFF")
         int(WAV_HEADER_BYTES - 8 + dataBytes)

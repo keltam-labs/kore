@@ -6,7 +6,9 @@ package com.keltam.kore.networking
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Get(val path: String = "")
+public annotation class Get(
+    val path: String = "",
+)
 
 /**
  * Declara una petición POST a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
@@ -14,7 +16,9 @@ public annotation class Get(val path: String = "")
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Post(val path: String = "")
+public annotation class Post(
+    val path: String = "",
+)
 
 /**
  * Declara una petición PUT a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
@@ -22,7 +26,9 @@ public annotation class Post(val path: String = "")
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Put(val path: String = "")
+public annotation class Put(
+    val path: String = "",
+)
 
 /**
  * Declara una petición PATCH a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
@@ -30,7 +36,9 @@ public annotation class Put(val path: String = "")
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Patch(val path: String = "")
+public annotation class Patch(
+    val path: String = "",
+)
 
 /**
  * Declara una petición DELETE a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
@@ -38,7 +46,9 @@ public annotation class Patch(val path: String = "")
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Delete(val path: String = "")
+public annotation class Delete(
+    val path: String = "",
+)
 
 /**
  * Sustituye un marcador de la ruta por un segmento codificado. Por ejemplo, `@Path id: String`.
@@ -46,7 +56,9 @@ public annotation class Delete(val path: String = "")
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Path(val name: String = "")
+public annotation class Path(
+    val name: String = "",
+)
 
 /**
  * Agrega un parámetro de consulta. Omite null y repite el nombre por cada elemento de un Iterable.
@@ -55,7 +67,9 @@ public annotation class Path(val name: String = "")
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Query(val name: String = "")
+public annotation class Query(
+    val name: String = "",
+)
 
 /**
  * Agrega una cabecera y omite null. Por ejemplo, `@Header("If-Match") etag: String?`.
@@ -63,7 +77,9 @@ public annotation class Query(val name: String = "")
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Header(val name: String = "")
+public annotation class Header(
+    val name: String = "",
+)
 
 /**
  * Envía el parámetro como JSON mediante ContentNegotiation. Por ejemplo, `@Body note: NewNote`.
@@ -84,4 +100,6 @@ public annotation class Url
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
-public annotation class Headers(vararg val value: String)
+public annotation class Headers(
+    vararg val value: String,
+)

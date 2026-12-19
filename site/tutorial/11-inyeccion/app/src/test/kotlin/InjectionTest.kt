@@ -8,16 +8,16 @@ import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
-import kotlin.test.assertSame
 import tutorial.tasks.Task
 import tutorial.tasks.TaskStore
 import tutorial.tasks.TasksIntent
 import tutorial.tasks.TasksRemoteDS
 import tutorial.tasks.TasksViewModel
 import tutorial.tasks.TitlePolicy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 class InjectionTest {
     @Test

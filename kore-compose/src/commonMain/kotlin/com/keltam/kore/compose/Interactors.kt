@@ -112,7 +112,11 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.UiSubstateIsEnabled(
  * Habilita el substate [kClass] con [value], desde la pantalla. Con [duration], se cierra solo al pasar ese tiempo.
  * Lo habitual es que lo habilite el ViewModel (`value.enable()`); desde la pantalla sirve para lo que no pasa por él.
  */
-public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(kClass: KClass<E>, value: E, duration: Duration? = null) {
+public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(
+    kClass: KClass<E>,
+    value: E,
+    duration: Duration? = null,
+) {
     if (duration == null) {
         substateHandler.enableUiSubstate(kClass, value)
     } else {
@@ -121,7 +125,10 @@ public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(kClass: KClass<E>,
 }
 
 /** Habilita el substate [E] con [value], desde la pantalla; con [duration], se cierra solo al pasar ese tiempo. */
-public inline fun <reified E : UiSubstate> StatefulScope<*>.enableUiSubstate(value: E, duration: Duration? = null) {
+public inline fun <reified E : UiSubstate> StatefulScope<*>.enableUiSubstate(
+    value: E,
+    duration: Duration? = null,
+) {
     enableUiSubstate(E::class, value, duration)
 }
 

@@ -12,14 +12,14 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Los dos servidores de la app, de mentira: un `MockEngine` de Ktor que responde en memoria, con una demora para que
@@ -32,10 +32,15 @@ internal class FakeServer(
     private val beforeReset: suspend () -> Unit = {},
 ) {
     @Serializable
-    private data class Note(val id: Int, val text: String)
+    private data class Note(
+        val id: Int,
+        val text: String,
+    )
 
     @Serializable
-    private data class NewNote(val text: String)
+    private data class NewNote(
+        val text: String,
+    )
 
     private val mutex = Mutex()
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
@@ -49,7 +54,9 @@ internal class FakeServer(
 
     val engine = MockEngine { request ->
         delay(latency)
-        if (request.url.host == "estado.example" && request.method == HttpMethod.Post) beforeReset()
+        if (request.url.host == "estado.example" && request.method == HttpMethod.Post) {
+            beforeReset()
+        }
         mutex.withLock { handle(request) }
     }
 
@@ -64,7 +71,10 @@ internal class FakeServer(
             "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
                 respond("Error de prueba", HttpStatusCode.InternalServerError)
             } else {
-                respond(Json.encodeToString(notes), headers = jsonHeaders)
+                respond(
+                    Json.encodeToString(notes),
+                    headers = jsonHeaders,
+                )
             }
             "notas.example" to HttpMethod.Post -> {
                 val body = request.body.toByteArray().decodeToString()
@@ -77,7 +87,10 @@ internal class FakeServer(
                 notes.removeAll { it.id == path.substringAfter('/').toInt() }
                 respond("", HttpStatusCode.NoContent)
             }
-            "estado.example" to HttpMethod.Get -> respond(Json.encodeToString("Servidor de prueba · ${notes.size} notas"), headers = jsonHeaders)
+            "estado.example" to HttpMethod.Get -> respond(
+                Json.encodeToString("Servidor de prueba · ${notes.size} notas"),
+                headers = jsonHeaders,
+            )
             "estado.example" to HttpMethod.Post -> {
                 reset()
                 respond("", HttpStatusCode.NoContent)

@@ -3,8 +3,8 @@ package tutorial.network
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
-import java.net.InetSocketAddress
 import kotlinx.serialization.json.Json
+import java.net.InetSocketAddress
 
 fun withDevServer(run: (HttpClientEngine, String) -> Unit) {
     val tasks = linkedMapOf(1 to "Comprar pan", 2 to "Regar las plantas")
@@ -12,9 +12,16 @@ fun withDevServer(run: (HttpClientEngine, String) -> Unit) {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext("/tasks") { exchange ->
         exchange.use {
-            val id = exchange.requestURI.path.substringAfterLast('/').toIntOrNull()
+            val id = exchange.requestURI.path
+                .substringAfterLast('/')
+                .toIntOrNull()
+
             fun title() = Json.decodeFromString<TaskTitle>(exchange.requestBody.reader(Charsets.UTF_8).readText()).title
-            fun respond(status: Int, json: String) {
+
+            fun respond(
+                status: Int,
+                json: String,
+            ) {
                 val body = json.toByteArray()
                 exchange.responseHeaders.set("Content-Type", "application/json")
                 exchange.sendResponseHeaders(status, body.size.toLong())

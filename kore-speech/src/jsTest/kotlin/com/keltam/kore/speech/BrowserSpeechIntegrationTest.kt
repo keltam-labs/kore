@@ -29,19 +29,36 @@ private fun fixture(): BrowserSpeechFixture {
 }
 
 private external interface BrowserFixtureHandle {
-    fun configure(kind: String, label: String, permission: String)
-    fun result(text: String, isFinal: Boolean)
+    fun configure(
+        kind: String,
+        label: String,
+        permission: String,
+    )
+
+    fun result(
+        text: String,
+        isFinal: Boolean,
+    )
+
     fun error(code: String)
+
     fun configuration(): String
+
     fun starts(): Int
+
     fun stops(): Int
+
     fun aborts(): Int
+
     fun hasHandlers(): Boolean
+
     fun deviceListeners(): Int
+
     fun restore()
 }
 
-private fun install(): BrowserFixtureHandle = js("""(function () {
+private fun install(): BrowserFixtureHandle = js(
+    """(function () {
     var navigator = globalThis.navigator;
     var recognitionDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'SpeechRecognition');
     var devicesDescriptor = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
@@ -112,4 +129,5 @@ private fun install(): BrowserFixtureHandle = js("""(function () {
             restore(navigator, 'permissions', permissionsDescriptor);
         }
     };
-})()""")
+})()""",
+)

@@ -14,18 +14,28 @@ internal class SpeechSession(
         private set
 
     fun preparing(progress: Float?) = report(SpeechEvent.Preparing(progress))
+
     fun ready() = report(SpeechEvent.Listening)
+
     fun speechEnded() = report(SpeechEvent.SpeechEnded)
 
-    fun partial(text: String, audio: SpeechAudio? = null) {
+    fun partial(
+        text: String,
+        audio: SpeechAudio? = null,
+    ) {
         val trimmed = text.trim()
-        if (isFinished || trimmed.isEmpty() || (trimmed == heard && audio == heardAudio)) return
+        if (isFinished || trimmed.isEmpty() || (trimmed == heard && audio == heardAudio)) {
+            return
+        }
         heard = trimmed
         heardAudio = audio
         emit(SpeechEvent.Partial(trimmed, audio))
     }
 
-    fun final(text: String, audio: SpeechAudio? = null) {
+    fun final(
+        text: String,
+        audio: SpeechAudio? = null,
+    ) {
         val result = text.trim()
         finish(if (result.isEmpty()) SpeechEvent.Failure(SpeechError.NoSpeech) else SpeechEvent.Final(result, audio))
     }
@@ -39,14 +49,20 @@ internal class SpeechSession(
     fun cancel() = finish(null)
 
     private fun report(event: SpeechEvent) {
-        if (!isFinished) emit(event)
+        if (!isFinished) {
+            emit(event)
+        }
     }
 
     private fun finish(event: SpeechEvent?) {
-        if (isFinished) return
+        if (isFinished) {
+            return
+        }
         isFinished = true
         try {
-            if (event != null) emit(event)
+            if (event != null) {
+                emit(event)
+            }
         } finally {
             onFinished()
         }

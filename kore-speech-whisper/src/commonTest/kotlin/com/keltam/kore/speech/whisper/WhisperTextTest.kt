@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WhisperTextTest {
-
     @Test
     fun givenSegmentosConEspacioAlInicio_whenSeLimpia_thenQuedaElTextoSinEspaciosDeMas() {
         // Act
@@ -69,7 +68,10 @@ class WhisperTextTest {
     fun givenUnComandoCortoQueTambienEstaEnLaPista_whenSeDijoDeVerdad_thenSeConserva() {
         // Act / Assert
         assertEquals("Crea un contacto.", WhisperText.withoutHintEcho("Crea un contacto.", HINT))
-        assertEquals("Crea un contacto para mi empresa hoy.", WhisperText.withoutHintEcho("Crea un contacto para mi empresa hoy.", HINT))
+        assertEquals(
+            "Crea un contacto para mi empresa hoy.",
+            WhisperText.withoutHintEcho("Crea un contacto para mi empresa hoy.", HINT),
+        )
     }
 
     @Test
@@ -82,7 +84,8 @@ class WhisperTextTest {
 
     private companion object {
         /** Una pista de Whisper como la de una app: frases como las que se dicen. */
-        const val HINT = "Crea un contacto. Créame un proveedor. Crea una cotización, un comprobante, una receta y una " +
-            "orden de producción. Almacén, inventario, ventas y compras."
+        const val HINT =
+            "Crea un contacto. Créame un proveedor. Crea una cotización, un comprobante, una receta y una " +
+                "orden de producción. Almacén, inventario, ventas y compras."
     }
 }

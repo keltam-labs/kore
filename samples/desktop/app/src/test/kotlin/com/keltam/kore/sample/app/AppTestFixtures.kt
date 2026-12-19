@@ -5,9 +5,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import com.keltam.kore.UncaughtIntentErrors
 import com.keltam.kore.agent.ui.AgentChatConfig
-import kotlin.time.Duration
 import org.koin.core.Koin
 import org.koin.core.context.stopKoin
+import kotlin.time.Duration
 
 internal fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)): Koin {
     val chatConfig = AgentChatConfig(voiceEnabled = false)
