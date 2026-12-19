@@ -354,7 +354,12 @@ public object AgentChatDefaults {
                             description = if (voice.dictating) strings.stopDictation else strings.startDictation,
                             enabled = !state.running,
                         ) {
-                            onIntent(if (voice.dictating) AgentChatUiIntent.StopDictation else AgentChatUiIntent.StartDictation)
+                            val intent = if (voice.dictating) {
+                                AgentChatUiIntent.StopDictation
+                            } else {
+                                AgentChatUiIntent.StartDictation
+                            }
+                            onIntent(intent)
                         }
                         ChatButton(
                             if (voice.modeActive) "■" else "◉",
@@ -363,7 +368,12 @@ public object AgentChatDefaults {
                             description = if (voice.modeActive) strings.disableVoiceMode else strings.enableVoiceMode,
                             enabled = !state.running || voice.modeActive,
                         ) {
-                            onIntent(if (voice.modeActive) AgentChatUiIntent.DisableVoiceMode else AgentChatUiIntent.EnableVoiceMode)
+                            val intent = if (voice.modeActive) {
+                                AgentChatUiIntent.DisableVoiceMode
+                            } else {
+                                AgentChatUiIntent.EnableVoiceMode
+                            }
+                            onIntent(intent)
                         }
                     }
                     val label = if (state.running) strings.cancel else strings.send

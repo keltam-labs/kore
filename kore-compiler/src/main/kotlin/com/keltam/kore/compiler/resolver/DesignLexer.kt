@@ -37,7 +37,7 @@ private class DesignLexer(private val source: String) {
                     if (peek() == '`') advance()
                 }
                 char.isLetter() || char == '_' -> scan(DesignTokenKind.Name) { it.isLetterOrDigit() || it == '_' }
-                char.isDigit() || char == '.' && peek(1).isDigit() -> number()
+                char.isDigit() || (char == '.' && peek(1).isDigit()) -> number()
                 else -> {
                     if (char == '{') braces++
                     if (char == '}') braces--
@@ -107,7 +107,7 @@ private class DesignLexer(private val source: String) {
             digits(radix)
         }
         if (peek() in "uU") advance()
-        if (peek() in "lL" || radix == 10 && peek() in "fF") advance()
+        if (peek() in "lL" || (radix == 10 && peek() in "fF")) advance()
         emit(source.substring(start, offset), DesignTokenKind.Number)
     }
 
@@ -126,7 +126,7 @@ private class DesignLexer(private val source: String) {
 
     private fun advance(count: Int = 1) {
         repeat(minOf(count, source.length - offset)) {
-            if (peek() == '\n' || peek() == '\r' && peek(1) != '\n') line++
+            if (peek() == '\n' || (peek() == '\r' && peek(1) != '\n')) line++
             offset++
         }
     }

@@ -23,6 +23,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "kore"
 
+// También como build incluido normal: Spotless resuelve de aquí las reglas propias de ktlint.
+includeBuild("build-logic")
+
 include(
     ":kore",
     ":kore-annotations",
@@ -54,20 +57,33 @@ include(
 )
 
 // Cada directorio con settings propios se puede probar también como parte de este build.
-if (providers.gradleProperty("kore.tutorial").orNull == "true") {
+if (providers
+        .gradleProperty("kore.tutorial")
+        .orNull == "true"
+) {
     val tutorial = file("site/tutorial")
     include(":tutorial")
     project(":tutorial").projectDir = tutorial
-    tutorial.listFiles().orEmpty()
-        .filter { it.isDirectory && it.resolve("settings.gradle.kts").isFile }
-        .sortedBy { it.name }
+    tutorial
+        .listFiles()
+        .orEmpty()
+        .filter {
+            it.isDirectory && it
+                .resolve("settings.gradle.kts")
+                .isFile
+        }.sortedBy { it.name }
         .forEach { step ->
             val path = ":tutorial:${step.name}"
             include(path)
             project(path).projectDir = step
-            step.listFiles().orEmpty()
-                .filter { it.isDirectory && it.resolve("build.gradle.kts").isFile }
-                .sortedBy { it.name }
+            step
+                .listFiles()
+                .orEmpty()
+                .filter {
+                    it.isDirectory && it
+                        .resolve("build.gradle.kts")
+                        .isFile
+                }.sortedBy { it.name }
                 .forEach { module ->
                     val modulePath = "$path:${module.name}"
                     include(modulePath)

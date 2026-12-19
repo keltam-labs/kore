@@ -75,7 +75,8 @@ public fun koreGraphSpec(
                         }
                         putJsonArray("guards") {
                             val inherited = graph.guards.map { nameOf(it::class) }
-                            val declared = (screen["guards"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
+                            val declared = (screen["guards"] as? JsonArray).orEmpty()
+                                .map { it.jsonPrimitive.content }
                             (inherited + declared).distinct().forEach { add(it) }
                         }
                         if (route in noShellRoutes && graphShell != null) put("shell", JsonNull)

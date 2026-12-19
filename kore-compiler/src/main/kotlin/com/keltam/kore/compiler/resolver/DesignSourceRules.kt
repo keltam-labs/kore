@@ -92,9 +92,9 @@ internal class DesignSourceRules(
         val ambiguous = matches.size > 1
         val shape = matches.firstOrNull { it in cornerShapes }
         when {
-            color in matches && concreteColor(arguments) ->
+            COLOR in matches && concreteColor(arguments) ->
                 emit(index, "Color(...) fija un color. Usa un color por rol de <Prefijo>Theme.colors.", ambiguous)
-            "$foundation.isSystemInDarkTheme" in matches ->
+            "$FOUNDATION.isSystemInDarkTheme" in matches ->
                 emit(index, "isSystemInDarkTheme() consulta el sistema. Lee <Prefijo>Theme.isDark.", ambiguous)
             shape != null -> checkShape(index, shape, arguments, ambiguous)
         }
@@ -114,8 +114,8 @@ internal class DesignSourceRules(
     private fun hasTypographyArgument(name: String, parameter: String): Boolean {
         if (name in textStyles) return true
         val pkg = name.substringBeforeLast('.')
-        if (pkg != material && pkg != "${material}3" && pkg != foundation && !pkg.startsWith("$foundation.")) return false
-        return name == "$foundation.text.BasicText" || name in materialText || names.takesTypographyArgument(name, parameter)
+        if (pkg != MATERIAL && pkg != "${MATERIAL}3" && pkg != FOUNDATION && !pkg.startsWith("$FOUNDATION.")) return false
+        return name == "$FOUNDATION.text.BasicText" || name in materialText || names.takesTypographyArgument(name, parameter)
     }
 
     private fun emitTypography(argument: DesignArgument, ambiguous: Boolean) =
@@ -131,7 +131,7 @@ internal class DesignSourceRules(
     private fun resolve(path: List<String>, at: Int): Set<String> {
         val binding = scopes.binding(path.first(), at) ?: return names.candidates(path)
         val symbol = binding.symbol
-        return if (symbol is KSTypeAlias || symbol?.parentDeclaration == null && symbol?.qualifiedName != null) {
+        return if (symbol is KSTypeAlias || (symbol?.parentDeclaration == null && symbol?.qualifiedName != null)) {
             setOfNotNull(symbol.designName()?.let { (listOf(it) + path.drop(1)).joinToString(".") })
         } else emptySet()
     }
@@ -139,13 +139,13 @@ internal class DesignSourceRules(
     private fun valueKind(range: IntRange, visited: Set<Int> = emptySet()): ValueKind {
         val expression = syntax.unwrap(range)
         if (expression.isEmpty() || expression.first in visited) return ValueKind.Unknown
-        if (isNumber(expression) || syntax.isNumber(expression.first) && syntax.isDot(expression.first + 1)) {
+        if (isNumber(expression) || (syntax.isNumber(expression.first) && syntax.isDot(expression.first + 1))) {
             return ValueKind.Other
         }
         val path = syntax.path(expression)
         if (path != null) {
             val matches = resolve(path, expression.first)
-            if (matches.isNotEmpty() && matches.all { it.startsWith("$color.") }) return ValueKind.Color
+            if (matches.isNotEmpty() && matches.all { it.startsWith("$COLOR.") }) return ValueKind.Color
             val binding = scopes.binding(path.first(), expression.first)
             if (path.size == 1 && binding != null) {
                 val initializer = binding.initializer?.let { valueKind(it, visited + expression.first) }
@@ -204,24 +204,24 @@ internal class DesignSourceRules(
 private enum class ValueKind { Color, Typography, Shape, Other, Unknown }
 
 private fun kindOfType(name: String): ValueKind = when (name) {
-    color -> ValueKind.Color
-    textStyle -> ValueKind.Typography
+    COLOR -> ValueKind.Color
+    TEXT_STYLE -> ValueKind.Typography
     else -> ValueKind.Other
 }
 
-private const val foundation = "androidx.compose.foundation"
-private const val material = "androidx.compose.material"
-private const val color = "androidx.compose.ui.graphics.Color"
+private const val FOUNDATION = "androidx.compose.foundation"
+private const val MATERIAL = "androidx.compose.material"
+private const val COLOR = "androidx.compose.ui.graphics.Color"
 private val materialRoles = mapOf("colorScheme" to "los colores", "typography" to "la tipografía", "shapes" to "las formas")
-private val materialThemes = setOf("$material.MaterialTheme", "${material}3.MaterialTheme")
+private val materialThemes = setOf("$MATERIAL.MaterialTheme", "${MATERIAL}3.MaterialTheme")
 private val materialMembers = materialThemes.flatMap { theme -> materialRoles.keys.map { "$theme.$it" } }.toSet()
 private val namedColors = setOf("Black", "DarkGray", "Gray", "LightGray", "White", "Red", "Green", "Blue", "Yellow", "Cyan", "Magenta")
-private val composeColors = namedColors.flatMap { listOf("$color.$it", "$color.Companion.$it") }.toSet()
+private val composeColors = namedColors.flatMap { listOf("$COLOR.$it", "$COLOR.Companion.$it") }.toSet()
 private val typographyArguments = setOf("fontSize", "lineHeight", "fontFamily", "letterSpacing")
-private val cornerShapes = setOf("$foundation.shape.RoundedCornerShape", "$foundation.shape.CutCornerShape")
-private const val textStyle = "androidx.compose.ui.text.TextStyle"
-private val textStyles = setOf(textStyle, "androidx.compose.ui.text.SpanStyle", "androidx.compose.ui.text.ParagraphStyle")
-private val materialText = setOf("$material.Text", "${material}3.Text")
+private val cornerShapes = setOf("$FOUNDATION.shape.RoundedCornerShape", "$FOUNDATION.shape.CutCornerShape")
+private const val TEXT_STYLE = "androidx.compose.ui.text.TextStyle"
+private val textStyles = setOf(TEXT_STYLE, "androidx.compose.ui.text.SpanStyle", "androidx.compose.ui.text.ParagraphStyle")
+private val materialText = setOf("$MATERIAL.Text", "${MATERIAL}3.Text")
 
 private fun themeRole(name: String): ValueKind? {
     val path = name.split('.')

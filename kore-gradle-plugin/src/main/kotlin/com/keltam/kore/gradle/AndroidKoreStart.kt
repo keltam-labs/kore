@@ -36,7 +36,7 @@ internal object AndroidKoreStart {
                 project.guardMcpDistribution { task ->
                     task.equals("assemble$suffix", ignoreCase = true) ||
                         task.equals("bundle$suffix", ignoreCase = true) ||
-                        task.startsWith("package", ignoreCase = true) && task.contains(suffix, ignoreCase = true)
+                        (task.startsWith("package", ignoreCase = true) && task.contains(suffix, ignoreCase = true))
                 }
             }
             val generateSources = "generate${suffix}Sources"

@@ -94,16 +94,16 @@ private class DefaultUiStateHandler<S : UiState>(
     private var initialized = false
     @KoreInternalApi
     override val isInitialized: Boolean get() = initialized
-    private val _state = MutableStateFlow(savedStateHandle.defaultUiState())
-    override val uiStateFlow: StateFlow<S> = _state.asStateFlow()
-    override val uiState get() = _state.value
+    private val mutableState = MutableStateFlow(savedStateHandle.defaultUiState())
+    override val uiStateFlow: StateFlow<S> = mutableState.asStateFlow()
+    override val uiState get() = mutableState.value
 
     override fun setUiState(uiState: S) {
-        if (uiState == _state.value) return
-        _state.tryEmit(uiState)
+        if (uiState == mutableState.value) return
+        mutableState.tryEmit(uiState)
     }
 
-    override fun compareAndSetUiState(expect: S, update: S): Boolean = _state.compareAndSet(expect, update)
+    override fun compareAndSetUiState(expect: S, update: S): Boolean = mutableState.compareAndSet(expect, update)
 
     @KoreInternalApi
     override fun markInitialized() {

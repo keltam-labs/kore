@@ -116,7 +116,7 @@ class KoreMcpTest {
 
     @Test
     fun versionedHelloAndNavigationRoundTrip() {
-        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, nonce = "ab".repeat(32),
+        val hello = BridgeMessage(type = "hello", protocol = BRIDGE_PROTOCOL, nonce = "ab".repeat(32),
             project = "0123456789abcdef0123456789abcdef", name = "demo", platform = "desktop", version = "1")
         val encoded = bridgeJson.encodeToString(hello)
         assertTrue("\"protocol\":3" in encoded)
@@ -135,8 +135,8 @@ class KoreMcpTest {
         val project = "0123456789abcdef0123456789abcdef"
         val key = "70865f3cef00e07c7a82c5f27b578b1ec8d4c9089391ab077c2bb2e1d270c229".hexToByteArray()
         val nonceCli = "01".repeat(32)
-        val challenge = BridgeMessage(type = "challenge", protocol = BridgeProtocol, nonce = nonceCli)
-        val hello = BridgeMessage(type = "hello", protocol = BridgeProtocol, project = project)
+        val challenge = BridgeMessage(type = "challenge", protocol = BRIDGE_PROTOCOL, nonce = nonceCli)
+        val hello = BridgeMessage(type = "hello", protocol = BRIDGE_PROTOCOL, project = project)
         assertEquals(
             "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541",
             bridgeProof(key, "app|$nonceCli|${"02".repeat(32)}"),
@@ -161,11 +161,11 @@ class KoreMcpTest {
         }
 
         handshake { nonce ->
-            BridgeMessage(type = "hello_ok", protocol = BridgeProtocol, id = "app-1",
+            BridgeMessage(type = "hello_ok", protocol = BRIDGE_PROTOCOL, id = "app-1",
                 proof = bridgeProof(key, "cli|$nonce|$nonceCli")).also { previousReply = it }
         }
         val rejected = assertFailsWith<IllegalStateException> {
-            handshake { BridgeMessage(type = "hello_error", protocol = BridgeProtocol,
+            handshake { BridgeMessage(type = "hello_error", protocol = BRIDGE_PROTOCOL,
                 error = BridgeError("wrong_project", "la app pertenece a otro proyecto")) }
         }
         assertEquals("la CLI está conectada a otro proyecto", bridgeFailureReason(rejected))

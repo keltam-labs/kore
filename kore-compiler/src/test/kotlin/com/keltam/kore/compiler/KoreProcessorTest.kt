@@ -287,7 +287,8 @@ class KoreProcessorTest {
         assertError(
             "app.f.Vm tiene @KoreModel y @KoinViewModel",
             feature(
-                viewModel = "@org.koin.core.annotation.KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
+                viewModel = "@org.koin.core.annotation.KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : " +
+                    "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
             ),
             SourceFile.kotlin("KoinViewModel.kt", "package org.koin.core.annotation\nannotation class KoinViewModel"),
         )
@@ -297,7 +298,8 @@ class KoreProcessorTest {
         assertError(
             "app.f.Vm tiene @KoreModel y @KoinViewModel",
             feature(
-                viewModel = "@KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
+                viewModel = "@KoinViewModel @KoreModel class Vm(h: SavedStateHandle) : " +
+                    "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }",
             ),
         )
 
@@ -316,7 +318,8 @@ class KoreProcessorTest {
     fun givenPrivateModelConstructor_whenProcessed_thenReportsIt() =
         assertError(
             "El constructor de @KoreModel app.f.Vm debe ser público o internal",
-            feature(viewModel = "@KoreModel class Vm private constructor(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }"),
+            feature(viewModel = "@KoreModel class Vm private constructor(h: SavedStateHandle) : " +
+                "KoreViewModel<S, I, E>(h, { S() }) { $FULL_COVERAGE }"),
         )
 
     @Test
@@ -432,7 +435,8 @@ class KoreProcessorTest {
 
     private companion object {
         /** Las `@Action` que cubren todo el intent `I` de [feature]. */
-        const val FULL_COVERAGE = "@Action(I.A::class, I.B::class) fun ab() {}\n@Action(I.G::class) fun g(intent: I.G) {}"
+        const val FULL_COVERAGE = "@Action(I.A::class, I.B::class) fun ab() {}\n" +
+            "@Action(I.G::class) fun g(intent: I.G) {}"
 
         /**
          * Una feature con el intent `I` (`A`, `B` y el sealed `G` con `C`) y un `@KoreModel` `Vm`; cada test cambia lo
@@ -440,7 +444,8 @@ class KoreProcessorTest {
          */
         fun feature(
             actions: String = FULL_COVERAGE,
-            viewModel: String = "@KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) {\n$actions\n}",
+            viewModel: String = "@KoreModel class Vm(h: SavedStateHandle) : " +
+                "KoreViewModel<S, I, E>(h, { S() }) {\n$actions\n}",
             entry: String = "@KoreModule class FKore",
             extra: String = "",
         ): SourceFile = SourceFile.kotlin(

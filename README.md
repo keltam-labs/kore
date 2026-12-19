@@ -464,6 +464,10 @@ y el directorio de caché del usuario en Desktop. El audio se procesa localmente
 
 ## Desarrollo
 
+Consulta el [estilo de Kotlin](doc/estilo.md#configuración). Antes de enviar cambios, aplica el formato con
+`./gradlew spotlessApply` y compruébalo con `./gradlew spotlessCheck`. Si cambias las reglas, corre también
+`./gradlew :build-logic:ktlint-rules:test`.
+
 ```bash
 ./gradlew build                    # todos los targets (iOS solo en macOS)
 ./gradlew build -Pkore.ios=false   # sin iOS, como el job rápido del CI

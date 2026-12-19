@@ -51,7 +51,7 @@ public fun requireLanguageTag(languageTag: String) {
     }
 }
 
-private const val PrivateUse = "[xX](?:-[A-Za-z0-9]{1,8})+"
+private const val PRIVATE_USE = "[xX](?:-[A-Za-z0-9]{1,8})+"
 
 private val LanguageTagShape = Regex(
     // Anclada: en JS `matches` no ancla y la primera coincidencia de una alternativa puede quedarse corta.
@@ -60,7 +60,7 @@ private val LanguageTagShape = Regex(
         "(?:-(?:[A-Za-z]{2}|[0-9]{3}))?" + // región
         "(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*" + // variantes
         "(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*" + // extensiones
-        "(?:-$PrivateUse)?|$PrivateUse)$",
+        "(?:-$PRIVATE_USE)?|$PRIVATE_USE)$",
 )
 
 private val GrandfatheredLanguageTags = setOf(

@@ -157,7 +157,7 @@ internal class DictationEditingTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoEnCurso_whenLleganParcialesYElNivel_thenLoOidoLlegaAlEstadoSinLoQueHabiaEnElCampoNiPerderElNivel() = runTest {
+    fun givenDictadoEnCurso_whenLleganParcialesYNivel_thenReemplazaElTextoYConservaElNivel() = runTest {
         // Arrange
         field = "Saco harina,"
         val controller = controller()

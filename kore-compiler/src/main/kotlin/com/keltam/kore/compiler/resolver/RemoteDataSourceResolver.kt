@@ -110,7 +110,8 @@ internal class RemoteDataSourceResolver(
 
         val signature = function.asMemberOf(contract.asStarProjectedType())
         val result = signature.returnType?.expandedType() as? ParameterizedTypeName
-        if (result == null || result.isNullable || result.rawType != KoreNames.OUTPUT || result.typeArguments.size != 2 ||
+        if (result == null || result.isNullable || result.rawType != KoreNames.OUTPUT ||
+            result.typeArguments.size != 2 ||
             result.typeArguments[1] != KoreNames.NETWORK_ERROR
         ) return invalid("debe devolver ${KoreNames.NETWORK_OUTPUT.simpleName}<T>")
         val payload = result.typeArguments.first()

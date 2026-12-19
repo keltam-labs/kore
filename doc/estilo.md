@@ -21,9 +21,10 @@ errorResource(
 )
 ```
 
-Si una llamada de un solo argumento no entra en la línea, se parte como en el caso de varios.
+Si una llamada de un solo argumento no entra en la línea, se parte como en el caso de varios. El formateador
+conserva los saltos si el autor ya separó el argumento.
 
-Formateador: ktlint no trae esta regla; requiere una regla propia.
+Formateador: regla propia `kore:named-argument-wrapping`. Se activa si al menos un argumento es nombrado.
 
 ### E2 · Parámetros de una función: uno por línea desde dos
 
@@ -63,7 +64,7 @@ Solo quedan sin nombre: la lambda final fuera de los paréntesis (`Column(…) {
 de un `vararg` (`listOf("a", "b")`, `@Action(A::class, B::class)`) y lo que Kotlin no permite nombrar (funciones de
 Java). Todo lo demás se nombra, también la biblioteca estándar: `error(message = "…")`, `require(value = …)`.
 
-Formateador: requiere una regla propia (solo comprueba; no puede corregir sin conocer los nombres).
+Formateador: manual hasta que el compilador compruebe los nombres y las excepciones de E3.
 
 ### E5 · Constructores de clase: siempre un parámetro por línea
 
@@ -109,7 +110,7 @@ if (loadId == latestLoad) {
 
 Un `if`-`else` usado como expresión de una línea queda sin llaves: `draft = if (draft == text) "" else draft`.
 
-Formateador: ktlint `multiline-if-else` cubre los de varias líneas; los de una línea requieren una regla propia.
+Formateador: ktlint `multiline-if-else` y la regla propia `kore:if-statement-braces` para las sentencias.
 
 ### E9 · Un `when` no va como argumento
 
@@ -186,14 +187,14 @@ Snackbar(modifier = Modifier.padding(all = 16.dp)) {
 }
 ```
 
-Formateador: ktlint `chain-method-continuation` con
-`ktlint_chain_method_rule_force_multiline_when_chain_operator_count_greater_or_equal_than = 2` (aplica a toda
-cadena, no solo a `Modifier`); el corte del argumento único requiere una regla propia.
+Formateador: `kore:modifier-chain-argument` separa las llamadas de `Modifier` y parte la lista de argumentos que
+recibe la cadena. Las demás cadenas conservan el umbral predeterminado de ktlint.
 
 ### E13 · El contenido de un composable siempre en su propio bloque
 
 La lambda de contenido de un composable (la final y los slots como `title` o `label`) abre un bloque, aunque tenga
-una sola llamada. Los lambdas de eventos (`onClick`, `onValueChange`) quedan en línea si caben.
+una sola llamada. Las lambdas de eventos (`onClick`, `onValueChange`) pueden quedar en línea si caben.
+El formateador conserva los bloques que el autor escribió en varias líneas.
 
 ```kotlin
 TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
@@ -201,7 +202,9 @@ TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
 }
 ```
 
-Formateador: regla propia.
+Formateador: `kore:composable-content-block` reconoce una sola llamada en PascalCase en una lambda final o
+nombrada dentro del cuerpo de una función anotada con `@Composable`, incluso en lambdas anidadas. Dentro de ese
+cuerpo, la convención de nombres también puede coincidir con un constructor.
 
 ### E14 · Los argumentos nombrados siguen el orden de la declaración
 
@@ -222,8 +225,39 @@ Formateador: manual.
 `<X>Screen`, `<X>ViewModel` y `<X>Contract` viven cada uno en su archivo, con su nombre. Los composables privados de
 una pantalla quedan en el archivo de la Screen.
 
-Formateador: manual (ktlint `filename` comprueba el nombre cuando el archivo tiene una sola declaración).
+Formateador: manual.
 
 ## Configuración
 
-_Se arma al cerrar las reglas._
+Con los [requisitos de desarrollo](../README.md#desarrollo) instalados, corre estos comandos desde la raíz.
+
+```bash
+./gradlew :build-logic:ktlint-rules:test   # prueba las reglas propias y su combinación con las estándar
+./gradlew spotlessApply                    # corrige los archivos
+./gradlew spotlessCheck                    # comprueba el resultado sin editarlo
+```
+
+El test de referencia formatea en memoria los seis archivos de pantalla, ViewModel y contrato de Notas y Ayuda
+del sample de escritorio con el `.editorconfig` del repo. Deben quedar idénticos y sin avisos.
+
+Revisa el diff después de aplicar el formato. Los avisos que ktlint no corrige, por ejemplo una línea demasiado
+larga que no sabe partir, se resuelven a mano. El job `build` de CI comprueba el formato antes de compilar Kore.
+
+Spotless toma los `.kt` y `.kts` de los módulos, los builds incluidos y el tutorial. Excluye los directorios de
+compilación, las fuentes generadas por KSP, las copias generadas para el sitio y la CLI con sus plantillas.
+Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo en
+[.editorconfig](../.editorconfig).
+
+- **ktlint estándar** aplica las firmas de E2 y E5, el orden de imports de E4, las anotaciones de E6, la separación
+  de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de 120 caracteres.
+  Las ramas de un `when` pueden ir seguidas y combinar expresiones con bloques.
+- **Las reglas de Kore** autocorrigen E1, las llaves de E8, las cadenas de `Modifier` y sus argumentos en E12, y las
+  lambdas de E13. `kore:chain-method-continuation` delega las demás cadenas en ktlint. `kore:indent` usa la sangría
+  estándar de cuatro espacios sin agregar un nivel al llamar al supertipo. Sus argumentos van un nivel por debajo
+  de la declaración y el paréntesis de cierre se alinea con ella.
+  Viven en [build-logic/ktlint-rules](../build-logic/ktlint-rules), junto a los plugins del build. Gradle sustituye
+  la dependencia de Spotless por el JAR local. No hace falta publicarlo ni instalar ktlint.
+- **Revisión manual** para E3, los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la
+  API explícita en las librerías. Revisa el código de los samples y de la CLI a mano. En E6 revisa también las
+  anotaciones sin argumentos que ktlint permite dejar junto a la declaración. En E8 el formateador conserva el
+  último `if` con `else` de una lambda porque puede devolver un valor.

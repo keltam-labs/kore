@@ -452,7 +452,7 @@ class DiscoveryProcessorTest {
     }
 
     @Test
-    fun givenDuplicateLocalHttpClientInstancesInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
+    fun givenDuplicateLocalClientsInDiscoveryApp_whenCompiled_thenReportsTheirFunctionsOncePerDeclaration() {
         val app = compile(
             SourceFile.kotlin(
                 "Instances.kt",

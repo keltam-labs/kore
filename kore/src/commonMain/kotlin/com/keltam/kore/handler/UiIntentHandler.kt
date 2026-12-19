@@ -58,7 +58,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
 ) : UiIntentHandler<I> {
 
     /** Un intent que la cola descarta sin entregar (al cancelarse) cierra aquí el `begin` de [execUiIntent]. */
-    private val _intent = Channel<suspend (suspend (I) -> Unit) -> Unit>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
+    private val intentChannel = Channel<suspend (suspend (I) -> Unit) -> Unit>(UNLIMITED, onUndeliveredElement = { pendingWork?.end() })
 
     /** Si ya se llamó a [initialize]. Es un `MutableStateFlow` por su `compareAndSet` atómico. */
     private val started = MutableStateFlow(false)
@@ -71,7 +71,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
         pendingWork?.begin()
         // Sin tope, trySend solo falla con la cola cancelada, y entonces no llama a onUndeliveredElement: la cuenta
         // se cierra aquí.
-        if (_intent.trySend(work).isFailure) pendingWork?.end()
+        if (intentChannel.trySend(work).isFailure) pendingWork?.end()
     }
 
     override fun I.exec() {
@@ -84,7 +84,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
             "Este UiIntentHandler ya atiende intents: initialize se llama una sola vez"
         }
         scope.launch(dispatchers.main) {
-            for (intent in _intent) {
+            for (intent in intentChannel) {
                 scope.launch(dispatchers.main) {
                     try {
                         intent(handle)
@@ -102,7 +102,7 @@ internal class DefaultIntentHandler<I : UiIntent>(
         }.invokeOnCompletion {
             // También si el lector se cancela antes de empezar: los intents que quedan se descartan y cierran su
             // cuenta.
-            _intent.cancel()
+            intentChannel.cancel()
         }
     }
 }

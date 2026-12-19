@@ -395,7 +395,11 @@ class TasksTest {
                     is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
                     is TasksIntent.AskDelete -> mapOf("task" to intent.task.json())
                     is TasksIntent.Delete -> mapOf("id" to intent.id)
-                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.ReloadFromSignal, TasksIntent.Add, TasksIntent.OpenRefresh -> emptyMap()
+                    TasksIntent.Init,
+                    TasksIntent.Reload,
+                    TasksIntent.ReloadFromSignal,
+                    TasksIntent.Add,
+                    TasksIntent.OpenRefresh -> emptyMap()
                 }
             },
         )

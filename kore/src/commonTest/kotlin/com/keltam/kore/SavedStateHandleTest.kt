@@ -23,7 +23,7 @@ class SavedStateHandleTest {
     }
 
     @Test
-    fun givenInitializedViewModelWithChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() =
+    fun givenChangedState_whenNewViewModelWithSameHandle_thenStartsWithDefaultStateAndNotInitialized() =
         runKoreTest {
             val handle = SavedStateHandle(mapOf(ID_ARGUMENT to "42"))
             val previous = DetailViewModel(handle)

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-internal const val BridgeProtocol = 3
+internal const val BRIDGE_PROTOCOL = 3
 internal val bridgeJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -59,7 +59,7 @@ internal suspend fun authenticateBridge(
     send: suspend (BridgeMessage) -> Unit,
 ) {
     val challenge = receive()
-    requireHandshake(challenge.type == "challenge" && challenge.protocol == BridgeProtocol, "challenge incompatible")
+    requireHandshake(challenge.type == "challenge" && challenge.protocol == BRIDGE_PROTOCOL, "challenge incompatible")
     val nonceCli = challenge.nonce.orEmpty()
     requireHandshake(nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" }, "nonce de la CLI inválido")
     val nonceApp = CryptographyRandom.nextBytes(32).toHexString()
@@ -77,7 +77,7 @@ internal suspend fun authenticateBridge(
         })
     }
     requireHandshake(
-        response.type == "hello_ok" && response.protocol == BridgeProtocol && !response.id.isNullOrEmpty(),
+        response.type == "hello_ok" && response.protocol == BRIDGE_PROTOCOL && !response.id.isNullOrEmpty(),
         "hello_ok inválido",
     )
     val expected = bridgeProof(projectKey, "cli|$nonceApp|$nonceCli")

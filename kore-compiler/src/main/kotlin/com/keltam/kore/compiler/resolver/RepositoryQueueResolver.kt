@@ -147,8 +147,8 @@ internal class RepositoryQueueResolver(
                 val previous = sharedKeys.putIfAbsent(marker, shape)
                 if (previous != null && previous != shape) {
                     logger.error(
-                        "@SharedQueue $label: las funciones con $marker comparten cola solo si usan los mismos @QueueKey " +
-                            "(cantidad y tipos en el mismo orden) o ninguno",
+                        "@SharedQueue $label: las funciones con $marker comparten cola solo si usan " +
+                            "los mismos @QueueKey (cantidad y tipos en el mismo orden) o ninguno",
                         node,
                     )
                 }

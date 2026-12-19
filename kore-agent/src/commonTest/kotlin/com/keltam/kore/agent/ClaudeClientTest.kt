@@ -32,7 +32,8 @@ class ClaudeClientTest {
 
     @Test
     fun givenClaudeRequest_whenCompleted_thenSendsExactPayloadAndParsesBlocks() = runTest {
-        val wireBlocks = """[$opaque,{"type":"text","text":"Voy","citations":[]},{"type":"tool_use","id":"t","name":"crear","input":$input}]"""
+        val wireBlocks = """[$opaque,{"type":"text","text":"Voy","citations":[]},""" +
+            """{"type":"tool_use","id":"t","name":"crear","input":$input}]"""
         var calls = 0
         HttpClient(MockEngine { http ->
             calls++

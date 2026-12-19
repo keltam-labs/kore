@@ -1,5 +1,5 @@
-/**
- * Los convention plugins de Kore. Es un included build: el build principal lo incluye desde `pluginManagement`
+/*
+ * Los convention plugins de Kore. Es un included build: el build principal lo incluye desde sus settings
  * y comparte su catálogo de versiones.
  */
 dependencyResolutionManagement {
@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "build-logic"
-include(":convention")
+include(":convention", ":ktlint-rules")

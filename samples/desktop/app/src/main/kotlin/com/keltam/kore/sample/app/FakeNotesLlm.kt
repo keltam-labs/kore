@@ -44,7 +44,9 @@ internal class FakeNotesLlm : LlmClient {
         val screen = Json.parseToJsonElement(results.first().content).jsonObject.getValue("screens").jsonArray
             .map { it.jsonObject }
             .firstOrNull { candidate ->
-                candidate["intents"]?.jsonArray?.any { it.jsonObject["type"]?.jsonPrimitive?.content == "update-draft" } == true
+                candidate["intents"]?.jsonArray?.any {
+                    it.jsonObject["type"]?.jsonPrimitive?.content == "update-draft"
+                } == true
             } ?: return answer("Abre la pantalla de Notas.")
         val resource = screen["state"] as? JsonObject
         val notes = resource?.get("notes") as? JsonObject ?: return answer("El estado de Notas aún no está disponible.")

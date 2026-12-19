@@ -46,19 +46,19 @@ internal fun checkBridgeMain(dispatcher: CoroutineDispatcher): Boolean = try {
     false
 }
 
-private const val bridgeFrameLimit = 16 * 1024 * 1024
+private const val BRIDGE_FRAME_LIMIT = 16 * 1024 * 1024
 
 /**
  * Solo CIO admite cambiar el tamaño máximo de frame: OkHttp y el motor Js lanzan al abrir la sesión. Los demás motores
  * dependen de la comprobación común de [decodeBridgeMessage].
  */
 internal fun HttpClientConfig<*>.configureBridge(engineFrameLimit: Boolean) {
-    install(WebSockets) { if (engineFrameLimit) maxFrameSize = bridgeFrameLimit.toLong() }
+    install(WebSockets) { if (engineFrameLimit) maxFrameSize = BRIDGE_FRAME_LIMIT.toLong() }
     install(HttpTimeout) { connectTimeoutMillis = 5_000 }
 }
 
 private fun Frame.Text.decodeBridgeMessage(): BridgeMessage {
-    require(data.size <= bridgeFrameLimit)
+    require(data.size <= BRIDGE_FRAME_LIMIT)
     return bridgeJson.decodeFromString<BridgeMessage>(readText())
 }
 
@@ -143,7 +143,7 @@ public fun startKoreMcp(
                 withTimeout(5_000) {
                     authenticateBridge(
                         key,
-                        BridgeMessage(type = "hello", protocol = BridgeProtocol, project = projectId, name = name,
+                        BridgeMessage(type = "hello", protocol = BRIDGE_PROTOCOL, project = projectId, name = name,
                             platform = bridgePlatform, version = version, hasJvm = hasJvm),
                         receive = {
                             val frame = session.incoming.receive() as Frame.Text

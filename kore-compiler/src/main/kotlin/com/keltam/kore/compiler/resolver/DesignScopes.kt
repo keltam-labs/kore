@@ -80,7 +80,7 @@ internal class DesignScopes(
         val parameters = mutableListOf<Int>()
         if (keyword == "fun") {
             val open = syntax.direct(name..limit).firstOrNull {
-                syntax[it] in setOf("(", "{", "=", ";") || it > name && syntax[it] in declarationKeywords
+                syntax[it] in setOf("(", "{", "=", ";") || (it > name && syntax[it] in declarationKeywords)
             } ?: return null
             if (syntax[open] != "(") return null
             name = open - 1
@@ -101,7 +101,7 @@ internal class DesignScopes(
                     return SourceDeclaration(index, name, declarationEnd, parameters, type, part + 1..end)
                 }
                 part > name && (token in declarationKeywords || token in setOf(";", "@", "}") ||
-                    syntax.line(part) > syntax.line(part - 1) && (keyword in properties || keyword == "typealias")) ->
+                    (syntax.line(part) > syntax.line(part - 1) && (keyword in properties || keyword == "typealias"))) ->
                     return SourceDeclaration(index, name, part - 1, parameters, type)
             }
         }
@@ -138,10 +138,10 @@ internal class DesignScopes(
 
     private fun expressionEnd(start: Int, limit: Int, stopAtAccessor: Boolean = false): Int {
         for (part in syntax.direct(start..limit)) {
-            if (part > start && (stopAtAccessor && accessorAt(part) != null || syntax[part] in setOf(";", ",", "@") ||
-                    syntax.line(part) > syntax.line(part - 1) && !syntax.isDot(part) && !syntax.isDot(part - 1) &&
-                    syntax[part] !in setOf("{", "(", "?:", "else")
-                    && syntax[part - 1] !in setOf("+", "-", "*", "/", "?:", "=", "->")
+            if (part > start && ((stopAtAccessor && accessorAt(part) != null) || syntax[part] in setOf(";", ",", "@") ||
+                    (syntax.line(part) > syntax.line(part - 1) && !syntax.isDot(part) && !syntax.isDot(part - 1) &&
+                    syntax[part] !in setOf("{", "(", "?:", "else") &&
+                    syntax[part - 1] !in setOf("+", "-", "*", "/", "?:", "=", "->"))
                 )
             ) return part - 1
         }
@@ -157,7 +157,7 @@ internal class DesignScopes(
             if (syntax[open] != "{") continue
             val before = open - 1
             if (syntax[before] == "when" ||
-                syntax[before] == ")" && syntax[syntax.pair(before) - 1] == "when"
+                (syntax[before] == ")" && syntax[syntax.pair(before) - 1] == "when")
             ) continue
             val header = syntax.direct(open + 1 until arrow).toList()
             if (header.isEmpty() || header.any { syntax[it] in setOf("=", ";", "val", "when", "is", "else", "->") }) continue

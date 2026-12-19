@@ -16,7 +16,8 @@ internal val arrayTypes = setOf(
 )
 
 // Char.isWhitespace(): categorías Zs, Zl y Zp, más U+0009–U+000D y U+001C–U+001F.
-private const val WHITESPACE = "\\u0009-\\u000D\\u001C-\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000"
+private const val WHITESPACE = "\\u0009-\\u000D\\u001C-\\u0020\\u00A0\\u1680" +
+    "\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000"
 private const val NOT_BLANK_PATTERN = "[^$WHITESPACE]"
 private val restrictionNames = listOf("Min", "Max", "DecimalMin", "DecimalMax", "Length", "Size", "Pattern", "NotBlank")
 
