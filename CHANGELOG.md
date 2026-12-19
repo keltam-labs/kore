@@ -48,6 +48,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Corregido
 
+- El ensamblado elimina `action.description` de módulos anteriores y la aprobación de `kore_dispatch` identifica por tipo los intents sin descripción.
 - El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
 - Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.

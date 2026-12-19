@@ -345,8 +345,7 @@ public class KoreDriver(
     public suspend fun toolDescription(name: String, arguments: JsonObject): String =
         withContext(Dispatchers.Main.immediate) {
             val description = if (name == "kore_dispatch") dispatchDescription(arguments) else null
-            description?.takeUnless { it.isBlank() }
-                ?: tools().firstOrNull { it.name == name }?.description
+            description ?: tools().firstOrNull { it.name == name }?.description
                 ?: name
         }
 
@@ -364,7 +363,8 @@ public class KoreDriver(
         val active = navigation.activeScreen(key) ?: return null
         val route = active.route.type
         if (active.id != screen || active.viewModel == null || !visible(route)) return null
-        return intents(route).firstOrNull { it.string("type") == type }?.let(::intentDescription)
+        val intent = intents(route).firstOrNull { it.string("type") == type } ?: return null
+        return intentDescription(intent)?.takeIf { it.isNotBlank() } ?: "Ejecuta el intent `$type`."
     }
 
     /** Ejecuta una herramienta con un objeto JSON. Los fallos se devuelven con un código estable. */

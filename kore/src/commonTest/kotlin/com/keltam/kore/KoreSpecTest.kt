@@ -10,6 +10,31 @@ import kotlin.test.assertFalse
 
 class KoreSpecTest {
     @Test
+    fun givenLegacyActions_whenNormalizingModule_thenRemovesOnlyActionDescriptions() {
+        val current = """
+            {"viewModels":[
+                {"intents":[
+                    {"type":"open","description":"Abre","action":{"driver":false}},
+                    {"type":"close","action":{}}
+                ]},
+                {"intents":[{"type":"save","action":{"name":"save"}}]}
+            ]}
+        """.trimIndent()
+        val legacy = """
+            {"viewModels":[
+                {"intents":[
+                    {"type":"open","description":"Abre","action":{"driver":false,"description":"Anterior"}},
+                    {"type":"close","action":{"description":"Cierra"}}
+                ]},
+                {"intents":[{"type":"save","action":{"name":"save","description":"Guarda"}}]}
+            ]}
+        """.trimIndent()
+        val expected = Json.parseToJsonElement(current).jsonObject
+        assertEquals(expected, normalizeKoreSpecModule(legacy))
+        assertEquals(expected, normalizeKoreSpecModule(current))
+    }
+
+    @Test
     fun givenDependencyFragmentsFromBothVersions_whenAssemblingSpec_thenUsesClient() {
         val fragments = mapOf(
             ":a" to """{"id":":a","apis":[{"name":"Legacy","ktorfit":"old","endpoints":[]}]}""",

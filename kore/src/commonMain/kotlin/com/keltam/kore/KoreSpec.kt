@@ -9,17 +9,26 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** Lee un fragmento de módulo y normaliza el nombre del cliente del spec v2. */
+/** Normaliza el cliente del spec v2 y retira las descripciones antiguas de las acciones. */
 @KoreInternalApi
 public fun normalizeKoreSpecModule(json: String): JsonObject {
     val module = Json.parseToJsonElement(json).jsonObject
-    val apis = module["apis"] as? JsonArray ?: return module
-    if (apis.none { "ktorfit" in it.jsonObject }) return module
-    return JsonObject(module + ("apis" to JsonArray(apis.map { element ->
-        val api = element.jsonObject
-        val client = api["client"] ?: api["ktorfit"]
-        if (client == null) api else JsonObject((api - "ktorfit") + ("client" to client))
-    })))
+    return module.mapObjects("apis") { api ->
+        val legacy = api["ktorfit"]
+        if (legacy == null) api else JsonObject((api - "ktorfit") + ("client" to (api["client"] ?: legacy)))
+    }.mapObjects("viewModels") { model ->
+        model.mapObjects("intents") { intent ->
+            val action = intent["action"] as? JsonObject
+            if (action == null || "description" !in action) intent
+            else JsonObject(intent + ("action" to JsonObject(action - "description")))
+        }
+    }
+}
+
+private fun JsonObject.mapObjects(key: String, transform: (JsonObject) -> JsonObject): JsonObject {
+    val items = this[key] as? JsonArray ?: return this
+    val updated = items.map { if (it is JsonObject) transform(it) else it }
+    return if (updated == items) this else JsonObject(this + (key to JsonArray(updated)))
 }
 
 /** Arma el spec v3 de la app a partir de los fragmentos transitivos. */

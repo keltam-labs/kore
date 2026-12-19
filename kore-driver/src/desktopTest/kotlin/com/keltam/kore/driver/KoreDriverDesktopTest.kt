@@ -228,6 +228,38 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenUndescribedIntents_whenDescribingDispatch_thenNamesOnlyVisibleIntents() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
+        val navigation = startNavigation()
+        val spec = """
+            {"schemaVersion":3,"modules":[{
+                "screens":[{"route":{"type":"main"},"viewModel":"Model"}],
+                "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+                    {"type":"open","action":{"description":"Anterior"}},
+                    {"type":"close","description":"  ","action":{}},
+                    {"type":"secret","action":{"driver":false}}
+                ]}]
+            }]}
+        """.trimIndent()
+        val driver = KoreDriver(navigation, spec)
+        setContent {
+            KoreNavigationScope(registry) { KoreNavHost(Home) }
+        }
+        onNodeWithText("main").assertIsDisplayed()
+        val screen = driver.screens().getValue("screens").jsonArray.single().jsonObject.getValue("screen")
+        suspend fun describe(type: String): String {
+            val arguments = Json.parseToJsonElement("""{"type":"$type","json":{},"screen":$screen}""").jsonObject
+            return driver.toolDescription("kore_dispatch", arguments)
+        }
+
+        assertEquals("Ejecuta el intent `open`.", describe("open"))
+        assertEquals("Ejecuta el intent `close`.", describe("close"))
+        val generic = driver.tools().single { it.name == "kore_dispatch" }.description
+        assertEquals(generic, describe("secret"))
+        assertEquals(generic, describe("unknown"))
+    }
+
+    @Test
     fun givenMalformedDispatch_whenDescribingIt_thenUsesTheGenericDescription() = runComposeUiTest {
         val registry = KoreDestinationRegistry(listOf(destination<Home>("main")))
         val navigation = startNavigation()
