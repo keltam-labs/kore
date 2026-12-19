@@ -17,7 +17,7 @@ public annotation class NoShell
 @Retention(AnnotationRetention.SOURCE)
 public annotation class WithTransition(val key: KClass<out KoreTransitionKey>)
 
-/** Registra un composable que envuelve al host. */
+/** Registra un composable sin parámetros de contexto que envuelve al host. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)
 public annotation class KoreShell(val key: KClass<out KoreShellKey>)

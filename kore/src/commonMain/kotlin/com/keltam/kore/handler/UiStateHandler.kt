@@ -65,10 +65,7 @@ public interface UiStateHandler<S : UiState> {
      * efectos). Si el resultado es igual al estado actual, no emite.
      */
     public fun updateUiState(reducer: S.() -> S) {
-        while (true) {
-            val current = uiState
-            if (compareAndSetUiState(current, current.reducer())) return
-        }
+        updateAtomically(reducer)
     }
 
     /**
@@ -124,3 +121,11 @@ public fun <S : UiState> uiStateHandler(
     savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
 ): UiStateHandler<S> = DefaultUiStateHandler(savedStateHandle, defaultUiState)
+
+/** Reintenta sobre el receptor para respetar su implementación de [UiStateHandler.compareAndSetUiState]. */
+internal fun <S : UiState> UiStateHandler<S>.updateAtomically(reducer: S.() -> S) {
+    while (true) {
+        val current = uiState
+        if (compareAndSetUiState(current, current.reducer())) return
+    }
+}

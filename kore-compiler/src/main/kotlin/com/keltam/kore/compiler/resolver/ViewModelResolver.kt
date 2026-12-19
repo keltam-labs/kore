@@ -7,7 +7,6 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -54,18 +53,11 @@ internal object ViewModelResolver {
 
     fun resolve(declaration: KSClassDeclaration, resolver: Resolver, logger: TrackingLogger): ResolvedViewModel? {
         val name = declaration.qualifiedName?.asString() ?: declaration.simpleName.asString()
-        if (!declaration.isConcreteClass()) {
-            logger.error("@KoreModel $name debe ser una clase concreta", declaration)
-            return null
-        }
-        if (declaration.isGenericOrInner()) {
-            logger.error("@KoreModel $name no puede ser genérica ni inner: Koin la crea con su constructor", declaration)
-            return null
-        }
-        if (!declaration.isVisibleInModule()) {
-            logger.error("@KoreModel $name debe ser pública o internal: la crea el módulo de Koin generado", declaration)
-            return null
-        }
+        val validShape = declaration.validateClassShape("@KoreModel", logger)
+        val params = declaration.primaryConstructorParams("@KoreModel", logger)
+        if (!validShape) return null
+
+        // Un constructor inválido no impide comprobar las acciones y la cobertura de intents.
         val koreViewModel = declaration.koreViewModelType()
         if (koreViewModel == null) {
             logger.error("@KoreModel $name debe extender KoreViewModel", declaration)
@@ -81,17 +73,7 @@ internal object ViewModelResolver {
             return null
         }
 
-        val constructor = declaration.primaryConstructor
-        if (constructor == null) {
-            logger.error("@KoreModel $name necesita un constructor primario: con él lo crea Koin", declaration)
-            return null
-        }
         var valid = true
-        if (!constructor.isVisibleInModule()) {
-            logger.error("El constructor de @KoreModel $name debe ser público o internal: lo llama el módulo de Koin generado", constructor)
-            valid = false
-        }
-
         val intentFiles = mutableListOf<KSFile>()
         val intentDeclarations = mutableListOf<KSClassDeclaration>()
         val intentTree = intentNode(intentDeclaration, intentFiles, intentDeclarations)
@@ -127,7 +109,7 @@ internal object ViewModelResolver {
             logger.error("La @Action de $intent nunca se llamaría: ya la atiende la @Action de un sealed que lo contiene", function ?: declaration)
             valid = false
         }
-        if (!valid) return null
+        if (!valid || params == null) return null
 
         val order = intentTree.preOrder()
         val mviTypes = koreViewModel.arguments.map { it.type?.resolve() }
@@ -137,7 +119,7 @@ internal object ViewModelResolver {
                 intent = intentDeclaration.toClassName(),
                 actions = actions.map { it.first }.sortedBy { order.indexOf(it.intent.canonicalName) },
                 dispatchable = serializableIntents(intentDeclaration, intentDeclarations, resolver, logger),
-                constructorParams = constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf),
+                constructorParams = params,
             ),
             declaration = declaration,
             mviTypes = mviTypes,
@@ -174,6 +156,8 @@ internal object ViewModelResolver {
             logger.error("La @Action $name no puede ser de extensión ni genérica", function)
             valid = false
         }
+
+        if (function.reportContextParameters("La @Action $name", logger)) valid = false
 
         val actionIntents = function.actionIntents()
         if (actionIntents.isEmpty()) {
@@ -233,7 +217,7 @@ internal object ViewModelResolver {
         val results = annotation.classArguments("returnsResult")
         for ((argument, classes) in listOf("navigatesTo" to routes, "returnsResult" to results)) {
             for (type in classes) {
-                if (generateSequence<KSDeclaration>(type) { it.parentDeclaration }.any { !it.isVisibleInModule() }) {
+                if (!type.isAccessibleInModule()) {
                     logger.error(
                         "El tipo ${type.displayName()} de $argument en la @Action $name debe ser accesible desde el despacho generado",
                         annotation,

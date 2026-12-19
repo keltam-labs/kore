@@ -2,6 +2,7 @@ package com.keltam.kore.compiler
 
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
+import java.io.File
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -19,11 +20,105 @@ import kotlin.test.assertTrue
 class KoreProcessorTest {
 
     @Test
+    fun givenGenerationContracts_whenUsedDirectly_thenRequireOptIn() {
+        val uses = mapOf(
+            "Hint" to "@KoreModuleHint(id = \"test\") object Hint",
+            "Manifest" to "@KoreManifest class Manifest",
+            "Decoder" to "fun decoder(value: KoreIntentDecoder<UiIntent>) = Unit",
+            "Graph" to "fun graph() = koreGraphSpec(\"{}\", emptyMap())",
+            "Mcp" to """
+                fun start(koin: org.koin.core.Koin) =
+                    com.keltam.kore.mcp.startKoreMcp(koin, "app", "1", 1234, "id", "key", true)
+            """,
+            "App" to "fun app() = koreAppSpec(emptyMap())",
+        )
+        val sources = uses.map { (name, declaration) ->
+            SourceFile.kotlin("$name.kt", """
+                package contracts
+                import com.keltam.kore.*
+                import com.keltam.kore.navigation.*
+                $declaration
+            """)
+        }
+        val result = compile(*sources.toTypedArray(), classpath = listOf(File(System.getProperty("kore.mcp.fixture"))))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        for (name in uses.keys) {
+            assertTrue(result.messages.lineSequence().any {
+                "$name.kt" in it && it.contains("parte del funcionamiento interno de Kore", ignoreCase = true)
+            }, result.messages)
+        }
+    }
+
+    @Test
+    fun givenPrivateContainer_whenResolvingModel_thenReportsInaccessibleModel() {
+        assertError("@KoreModel app.f.Hidden.Vm debe ser pública o internal", feature(viewModel = """
+            private class Hidden {
+                @KoreModel class Vm(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) {
+                    $FULL_COVERAGE
+                }
+            }
+        """))
+    }
+
+    @Test
+    fun givenCollidingModels_whenGeneratingDispatch_thenReportsBothWithoutWritingFiles() {
+        val result = compile(feature(viewModel = """
+            class Notes {
+                @KoreModel class Editor(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) {
+                    $FULL_COVERAGE
+                }
+            }
+            @KoreModel class NotesEditor(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) {
+                $FULL_COVERAGE
+            }
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages,
+            "[Kore] Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor generan el mismo archivo NotesEditorDispatch.kt")
+        assertTrue(result.generatedFiles().isEmpty())
+    }
+
+    @Test
+    fun givenContextAction_whenResolvingModel_thenReportsMissingContext() {
+        assertError("La @Action all no admite parámetros de contexto", feature(actions = """
+            context(label: String)
+            @Action(I::class) fun all() {}
+        """))
+    }
+
+    @Test
+    fun givenSameModelNameInTwoPackages_whenReadingDispatches_thenKeepsBothPaths() =
+        assertDispatchPaths("notes", "tasks")
+
+    @Test
+    fun givenKotlinInPackageNames_whenReadingDispatches_thenKeepsBothPaths() =
+        assertDispatchPaths("a.kotlin.notes", "b.kotlin.notes")
+
+    private fun assertDispatchPaths(first: String, second: String) {
+        fun model(pkg: String) = SourceFile.kotlin("$pkg.kt", """
+            package $pkg
+            import androidx.lifecycle.SavedStateHandle
+            import com.keltam.kore.*
+            object State : UiState
+            sealed interface Intent : UiIntent
+            @KoreModel class Editor(h: SavedStateHandle) : KoreViewModel<State, Intent, UiEffect>(h, { State })
+        """)
+        val result = compile(model(first), model(second), options = mapOf("kore.moduleId" to "editors"))
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        val files = result.generatedFiles()
+        for (pkg in listOf(first, second)) {
+            assertContains(files.getValue("${pkg.replace('.', '/')}/EditorDispatch.kt"), "package $pkg")
+        }
+        val error = kotlin.test.assertFailsWith<IllegalStateException> { result.generatedFilesByName() }
+        assertContains(error.message.orEmpty(), "EditorDispatch.kt")
+    }
+
+    @Test
     fun givenFeature_whenProcessed_thenGeneratesDispatchKoinModuleAndManifest() {
         val result = compile(sessionsFeature, sessionsCheck)
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val generated = result.generatedFiles()
+        val generated = result.generatedFilesByName()
         assertEquals(
             setOf(
                 "SessionViewModelDispatch.kt", "SessionsKoreKoin.kt", "SessionsKoreManifest.kt",
@@ -78,9 +173,9 @@ class KoreProcessorTest {
         )
 
         assertEquals(ExitCode.OK, app.exitCode, app.messages)
-        assertContains(app.generatedFiles().getValue("AppKoreKoin.kt"), "internal val AppKore.koinModules: List<Module>")
-        assertFalse("KoreModules.kt" in app.generatedFiles())
-        assertFalse("startKore" in app.generatedFiles().getValue("AppKoreKoin.kt"))
+        assertContains(app.generatedFilesByName().getValue("AppKoreKoin.kt"), "internal val AppKore.koinModules: List<Module>")
+        assertFalse("KoreModules.kt" in app.generatedFilesByName())
+        assertFalse("startKore" in app.generatedFilesByName().getValue("AppKoreKoin.kt"))
         assertContains(app.messages, "modules y @KoreModule están obsoletos")
         assertEquals("2 SessionViewModel", app.run("app.AppCheck"))
     }
@@ -103,7 +198,7 @@ class KoreProcessorTest {
         )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val koin = result.generatedFiles().getValue("KoreModule_app_x002ef_x002eFKore.kt")
+        val koin = result.generatedFilesByName().getValue("KoreModule_app_x002ef_x002eFKore.kt")
         assertContains(koin, "handle = get(),")
         assertContains(koin, "baseUrl = get(named(\"baseUrl\")),")
         assertContains(koin, "analytics = getOrNull(),")
@@ -118,7 +213,23 @@ class KoreProcessorTest {
         )
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        assertContains(result.generatedFiles().getValue("KoreModule__cplain.kt"), "public val module: Module = module {}")
+        val module = result.generatedFilesByName().getValue("KoreModule__cplain.kt")
+        assertContains(module, "@file:OptIn(KoreInternalApi::class)")
+        assertContains(module, "public val module: Module = module {}")
+    }
+
+    @Test
+    fun givenPrivateConstructorAndMissingAction_whenProcessed_thenReportsBothErrors() {
+        val result = compile(feature(viewModel = """
+            @KoreModel class Vm private constructor(h: SavedStateHandle) : KoreViewModel<S, I, E>(h, { S() }) {
+                @Action(I.A::class, I.G::class) fun a() {}
+            }
+        """))
+
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "[Kore] El constructor de @KoreModel app.f.Vm debe ser público o internal")
+        assertContains(result.messages, "[Kore] Falta la @Action del intent app.f.I.B en app.f.Vm")
+        assertTrue(result.generatedFiles().isEmpty())
     }
 
     @Test
@@ -248,7 +359,7 @@ class KoreProcessorTest {
         """.trimIndent()))
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
-        val dispatch = result.generatedFiles().getValue("VmDispatch.kt").replace(Regex("\\s+"), "")
+        val dispatch = result.generatedFilesByName().getValue("VmDispatch.kt").replace(Regex("\\s+"), "")
         assertContains(dispatch, "isI.A->viewModel.ab(intent,viewModel.navigatorForAction(")
         assertContains(dispatch, "isI.B->viewModel.ab(intent,viewModel.navigatorForAction(")
         assertContains(dispatch, "isI.G->viewModel.g(viewModel.navigatorForAction(")

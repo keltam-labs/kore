@@ -47,10 +47,23 @@ internal fun assertError(expected: String, vararg sources: SourceFile, classpath
     assertContains(result.messages, "[Kore] $expected")
 }
 
-/** Los archivos que generó Kore, por nombre. */
+/** Los archivos que genera Kore, por ruta relativa a la raíz de fuentes de Kotlin. */
 @OptIn(ExperimentalCompilerApi::class)
-internal fun JvmCompilationResult.generatedFiles(): Map<String, String> =
-    sourcesGeneratedBySymbolProcessor.associate { it.name to it.readText() }
+internal fun JvmCompilationResult.generatedFiles(): Map<String, String> {
+    // kctfork ubica ksp/sources junto al directorio de clases de la compilación.
+    val root = outputDirectory.parentFile.resolve("ksp/sources/kotlin")
+    return sourcesGeneratedBySymbolProcessor.associate { file ->
+        file.relativeTo(root).invariantSeparatorsPath to file.readText()
+    }
+}
+
+/** Atajo para compilaciones sin homónimos. Si los hay, muestra las rutas para elegir explícitamente. */
+@OptIn(ExperimentalCompilerApi::class)
+internal fun JvmCompilationResult.generatedFilesByName(): Map<String, String> =
+    generatedFiles().entries.groupBy { it.key.substringAfterLast('/') }.mapValues { (name, files) ->
+        check(files.size == 1) { "Nombre ambiguo $name en ${files.map { it.key }}" }
+        files.single().value
+    }
 
 /** Corre `run()` del `object` [className] compilado y devuelve lo que retorna. */
 @OptIn(ExperimentalCompilerApi::class)

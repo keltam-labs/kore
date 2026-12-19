@@ -40,8 +40,8 @@ La documentación:
 
 | Artefacto | Estado | Qué trae |
 |---|---|---|
-| `com.keltam.kore:kore-annotations` | Con tests | Las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
-| `com.keltam.kore:kore` | Con tests | Las anotaciones de presentación, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiIntent`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.keltam.kore:kore-annotations` | Con tests | `@Action`, `UiIntent` y las anotaciones de capa, de registro en Koin, de navegación y de campos del Kore spec |
+| `com.keltam.kore:kore` | Con tests | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
 | `com.keltam.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
 | `com.keltam.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
 | `com.keltam.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Incluye `fakeHttpClient` para pruebas HTTP sin red. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |

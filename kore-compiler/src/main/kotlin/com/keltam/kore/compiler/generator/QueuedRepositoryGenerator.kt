@@ -54,8 +54,13 @@ internal object QueuedRepositoryGenerator {
             if (function.typeVariables.isNotEmpty()) {
                 call.add("<").add(function.typeVariables.map { CodeBlock.of("%N", it.name) }.joinCode()).add(">")
             }
-            call.add("(").add(function.parameters.map {
-                CodeBlock.of(if (KModifier.VARARG in it.modifiers) "*%N" else "%N", it)
+            val varargIndex = function.parameters.indexOfFirst { KModifier.VARARG in it.modifiers }
+            call.add("(").add(function.parameters.mapIndexed { index, parameter ->
+                when {
+                    index == varargIndex -> CodeBlock.of("*%N", parameter)
+                    varargIndex >= 0 && index > varargIndex -> CodeBlock.of("%N = %N", parameter, parameter)
+                    else -> CodeBlock.of("%N", parameter)
+                }
             }.joinCode()).add(")")
             wrapper.addFunction(
                 FunSpec.builder(function.name)

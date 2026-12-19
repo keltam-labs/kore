@@ -79,6 +79,7 @@ internal object KoreSpecGenerator {
             .build()
         return FileSpec.builder(hint.specType)
             .addFileComment(GENERATED_FILE_COMMENT)
+            .apply { if (graphs.isNotEmpty()) addAnnotation(internalApiOptIn) }
             .addType(type)
             .build()
     }

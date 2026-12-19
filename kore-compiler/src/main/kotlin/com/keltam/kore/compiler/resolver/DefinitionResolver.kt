@@ -6,7 +6,6 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
-import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Nullability
 import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.DefinitionSpec
@@ -35,7 +34,7 @@ internal object DefinitionResolver {
             DefinitionSpec.Kind.FACTORY
         }
         val label = "@${annotation.shortName.asString()}"
-        val name = (annotation.argument("name") as? String)?.ifEmpty { null }
+        val name = (annotation.argument("name") as? String)?.takeIf { it.isNotBlank() }
         val binds = (annotation.argument("binds") as? List<*>).orEmpty().filterIsInstance<KSType>()
 
         return when (declaration) {
@@ -83,23 +82,7 @@ internal object DefinitionResolver {
         logger: TrackingLogger,
     ): ResolvedDefinition? {
         val label = "$annotation ${function.displayName()}"
-        var valid = true
-        if (function.parentDeclaration != null || function.qualifiedName == null) {
-            logger.error("$label debe ser una función de primer nivel", function)
-            valid = false
-        }
-        if (!function.isVisibleInModule()) {
-            logger.error("$label debe ser pública o internal: la llama el módulo de Koin generado", function)
-            valid = false
-        }
-        if (function.extensionReceiver != null || function.typeParameters.isNotEmpty()) {
-            logger.error("$label no puede ser de extensión ni genérica", function)
-            valid = false
-        }
-        if (Modifier.SUSPEND in function.modifiers) {
-            logger.error("$label no puede ser suspend: Koin la llama desde un bloque sin suspensión", function)
-            valid = false
-        }
+        var valid = function.isValidKoinProvider(label, logger)
         if (binds.isNotEmpty()) {
             logger.error("$label no admite binds en una función", function)
             valid = false

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.reflect.KClass
 
 /** Incorpora al fragmento del spec las claves declaradas en los objetos de grafo. */
+@KoreInternalApi
 public fun koreGraphSpec(
     moduleJson: String,
     graphs: Map<String, KoreGraph>,
@@ -86,7 +87,7 @@ public fun koreGraphSpec(
 }
 
 /** Arma el spec de la app y aplica las descripciones de pantalla a ViewModels de cualquier módulo. */
-@OptIn(KoreInternalApi::class)
+@KoreInternalApi
 public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
     val modules = moduleSpecs.entries.sortedBy { it.key }.map { normalizeKoreSpecModule(it.value) }
     val descriptions = buildMap {

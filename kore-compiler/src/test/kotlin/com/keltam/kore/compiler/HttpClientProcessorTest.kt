@@ -10,6 +10,15 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCompilerApi::class)
 class HttpClientProcessorTest {
     @Test
+    fun givenContextClient_whenRegistering_thenReportsMissingContext() {
+        assertError("@HttpClientInstance notes.client no admite parámetros de contexto", source("notes", """
+            @KoreModule class NotesKore
+            context(label: String)
+            @HttpClientInstance fun client(): HttpClient = error(label)
+        """))
+    }
+
+    @Test
     fun givenDefaultAndNamedClients_whenLoadedInKoin_thenRegistersBothAndInjectsParameters() {
         val result = compile(
             source("notes", """

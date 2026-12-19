@@ -1,5 +1,6 @@
 package com.keltam.kore.mcp
 
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.driver.KoreDriver
 import com.keltam.kore.driver.KoreDriverException
 import io.ktor.client.HttpClient
@@ -76,6 +77,7 @@ internal suspend fun <T> openBridge(
 }
 
 /** Punto de entrada del build de desarrollo. Comparte el ámbito de navegación de Koin. */
+@KoreInternalApi
 public fun startKoreMcp(
     koin: Koin,
     name: String,

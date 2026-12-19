@@ -1,19 +1,23 @@
 package com.keltam.kore.compiler.resolver
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.keltam.kore.compiler.model.DefinitionSpec
 import com.keltam.kore.compiler.model.InjectedParamSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 
-/** Valida la forma de una clase que Koin crea llamando a su constructor primario. */
+/** Comprueba la clase y su constructor antes de registrar la definición en Koin. */
 internal fun KSClassDeclaration.constructorParams(annotation: String, logger: TrackingLogger): List<InjectedParamSpec>? {
+    val valid = validateClassShape(annotation, logger)
+    return primaryConstructorParams(annotation, logger)?.takeIf { valid }
+}
+
+/** Valida la forma de una clase que Koin crea llamando a su constructor primario. */
+internal fun KSClassDeclaration.validateClassShape(annotation: String, logger: TrackingLogger): Boolean {
     val label = "$annotation ${displayName()}"
     var valid = true
-    val concrete = isConcreteClass()
-    if (!concrete) {
+    if (!isConcreteClass()) {
         logger.error("$label debe ser una clase concreta", this)
         valid = false
     }
@@ -21,21 +25,27 @@ internal fun KSClassDeclaration.constructorParams(annotation: String, logger: Tr
         logger.error("$label no puede ser genérica ni inner: Koin la crea con su constructor", this)
         valid = false
     }
-    if (generateSequence<KSDeclaration>(this) { it.parentDeclaration }.any { !it.isVisibleInModule() }) {
+    if (!isAccessibleInModule()) {
         logger.error("$label debe ser pública o internal: la crea el módulo de Koin generado", this)
         valid = false
     }
 
+    return valid
+}
+
+/** Resuelve los parámetros que Koin inyecta en el constructor primario. */
+internal fun KSClassDeclaration.primaryConstructorParams(annotation: String, logger: TrackingLogger): List<InjectedParamSpec>? {
+    val label = "$annotation ${displayName()}"
     val constructor = primaryConstructor
     if (constructor == null) {
-        if (concrete) logger.error("$label necesita un constructor primario: con él lo crea Koin", this)
+        if (isConcreteClass()) logger.error("$label necesita un constructor primario: con él lo crea Koin", this)
         return null
     }
     if (!constructor.isVisibleInModule()) {
         logger.error("El constructor de $label debe ser público o internal: lo llama el módulo de Koin generado", constructor)
-        valid = false
+        return null
     }
-    return if (valid) constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf) else null
+    return constructor.parameters.filterNot { it.hasDefault }.map(::injectedParamOf)
 }
 
 /** Una clase de capa se crea cada vez que alguien la pide. */

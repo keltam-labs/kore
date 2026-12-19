@@ -91,7 +91,7 @@ class DiscoveryProcessorTest {
         )
 
         assertOk(app)
-        val generated = app.generatedFiles().getValue("KoreModules.kt")
+        val generated = app.generatedFilesByName().getValue("KoreModules.kt")
         assertContains(generated, "public fun startKore(config: KoinAppDeclaration): KoinApplication")
         assertContains(generated, "public fun startKore(): KoinApplication")
         assertTrue(generated.indexOf("config()") in 0 until generated.indexOf("modules(koreModules)"))
@@ -169,7 +169,7 @@ class DiscoveryProcessorTest {
 
         assertOk(app)
         assertEquals("AppService null", app.run("app.Check"))
-        assertFalse("KoreModule__cfeature_cnotes" in app.generatedFiles().getValue("KoreModules.kt"))
+        assertFalse("KoreModule__cfeature_cnotes" in app.generatedFilesByName().getValue("KoreModules.kt"))
     }
 
     @Test
@@ -178,7 +178,7 @@ class DiscoveryProcessorTest {
         val b = intermediate(a)
         val app = discoveryApp(b.outputDirectory)
         assertOk(app)
-        assertFalse("KoreModule__cfeature_cnotes" in app.generatedFiles().getValue("KoreModules.kt"))
+        assertFalse("KoreModule__cfeature_cnotes" in app.generatedFilesByName().getValue("KoreModules.kt"))
 
         // A queda fuera del classpath de compilación de la app y entra en el de ejecución, como con implementation.
         val urls = listOf(app.outputDirectory, b.outputDirectory, a.outputDirectory).map { it.toURI().toURL() }
@@ -195,7 +195,7 @@ class DiscoveryProcessorTest {
         val app = discoveryApp(b.outputDirectory, a.outputDirectory)
         assertOk(app)
 
-        val exported = app.generatedFiles().getValue("KoreModules.kt")
+        val exported = app.generatedFilesByName().getValue("KoreModules.kt")
         assertContains(exported, "KoreModule__cfeature_cnotes.module,\n    KoreModule__csummary.module,")
         assertEquals("AppService Summary Notes", app.run("app.Check"))
     }
@@ -230,8 +230,8 @@ class DiscoveryProcessorTest {
         )
         assertOk(app)
         assertEquals("true", app.run("app.Check"))
-        assertFalse("KoreModules.kt" in app.generatedFiles())
-        assertFalse("startKore" in app.generatedFiles().getValue("AppKoreKoin.kt"))
+        assertFalse("KoreModules.kt" in app.generatedFilesByName())
+        assertFalse("startKore" in app.generatedFilesByName().getValue("AppKoreKoin.kt"))
     }
 
     @Test
@@ -327,7 +327,7 @@ class DiscoveryProcessorTest {
         val result = compile(empty, options = appOptions + ("kore.start" to "false"))
 
         assertOk(result)
-        val generated = result.generatedFiles().getValue("KoreModules.kt")
+        val generated = result.generatedFilesByName().getValue("KoreModules.kt")
         assertContains(generated, "val koreModules")
         assertFalse(result.generatedFiles().values.any { "fun startKore" in it })
     }
@@ -338,7 +338,7 @@ class DiscoveryProcessorTest {
         val result = compile(source, options = appOptions + ("kore.start" to "false"))
 
         assertOk(result)
-        val generated = result.generatedFiles()
+        val generated = result.generatedFilesByName()
         assertContains(generated.getValue("AppKoreKoin.kt"), "val AppKore.koinModules")
         assertContains(generated.getValue("KoreModules.kt"), "internal val koreModules")
         assertFalse(generated.values.any { "fun startKore" in it })
@@ -372,7 +372,7 @@ class DiscoveryProcessorTest {
         )
 
         assertOk(app)
-        val export = app.generatedFiles().getValue("KoreModules.kt")
+        val export = app.generatedFilesByName().getValue("KoreModules.kt")
         assertContains(export, "KoreModule__cfeature_cnotes.module")
         assertContains(export, "KoreModule__cfeature_x002dnotes.module")
         assertContains(export, "KoreModule__cfeature__notes.module")
@@ -384,6 +384,7 @@ class DiscoveryProcessorTest {
             SourceFile.kotlin(
                 "Hints.kt",
                 """
+                @file:OptIn(com.keltam.kore.KoreInternalApi::class)
                 package com.keltam.kore.generated
 
                 import com.keltam.kore.KoreModuleHint
@@ -406,6 +407,7 @@ class DiscoveryProcessorTest {
             SourceFile.kotlin(
                 "Hint.kt",
                 """
+                @file:OptIn(com.keltam.kore.KoreInternalApi::class)
                 package com.keltam.kore.generated
 
                 @com.keltam.kore.KoreModuleHint(id = ":other")

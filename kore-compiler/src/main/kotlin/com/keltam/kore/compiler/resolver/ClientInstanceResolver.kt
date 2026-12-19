@@ -3,7 +3,6 @@ package com.keltam.kore.compiler.resolver
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
-import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Nullability
 import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.ClientInstanceSpec
@@ -34,23 +33,7 @@ internal object ClientInstanceResolver {
     ): ResolvedClientInstance? {
         val name = function.qualifiedName?.asString() ?: function.simpleName.asString()
         val label = "@HttpClientInstance $name"
-        var valid = true
-        if (Modifier.SUSPEND in function.modifiers) {
-            logger.error("$label no puede ser suspend: Koin la llama desde un bloque sin suspensión", function)
-            valid = false
-        }
-        if (function.parentDeclaration != null) {
-            logger.error("$label debe ser una función de primer nivel", function)
-            valid = false
-        }
-        if (!function.isVisibleInModule()) {
-            logger.error("$label debe ser pública o internal: la llama el módulo de Koin generado", function)
-            valid = false
-        }
-        if (function.extensionReceiver != null || function.typeParameters.isNotEmpty()) {
-            logger.error("$label no puede ser de extensión ni genérica", function)
-            valid = false
-        }
+        var valid = function.isValidKoinProvider(label, logger)
         val returnType = function.returnType?.resolve()
         if (returnType == null || returnType.nullability != Nullability.NOT_NULL ||
             returnType.declaration.expandedDeclaration().qualifiedName?.asString() != KoreNames.HTTP_CLIENT.canonicalName

@@ -196,7 +196,9 @@ class KoreSpecProcessorTest {
             intents.getValue("save-note").objects("fields").associate { it.string("name") to it.getValue("required") },
         )
         assertEquals("ping,Nota:general", feature.run("serial.DispatchCheck"))
-        assertContains(feature.generatedFiles().getValue("SerialViewModelDispatch.kt"), "serializer<Intent>()")
+        val dispatch = feature.generatedFilesByName().getValue("SerialViewModelDispatch.kt")
+        assertContains(dispatch, "@file:OptIn(KoreInternalApi::class)")
+        assertContains(dispatch, "serializer<Intent>()")
         assertTrue(feature.generatedFiles().values.any { "bindKoreIntents(decodeSerialViewModelIntent," in it })
     }
 
@@ -539,7 +541,7 @@ class KoreSpecProcessorTest {
         }
         assertFalse("oneOf" in property("extension"))
         assertContains(feature.messages, "[Kore] El polimorfismo abierto de limits.Extension no valida las restricciones")
-        val generated = feature.generatedFiles().getValue("FormViewModelDispatch.kt")
+        val generated = feature.generatedFilesByName().getValue("FormViewModelDispatch.kt")
         assertEquals(1, Regex("""= Regex\("X"\)""").findAll(generated).count())
         assertEquals("ok", feature.run("limits.DispatchCheck"))
     }

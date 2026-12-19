@@ -1,9 +1,7 @@
 package com.keltam.kore.compiler.generator
 
-import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.ViewModelSpec
 import com.keltam.kore.compiler.resolver.IntentPayload
-import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -48,11 +46,6 @@ internal object DispatchGenerator {
                     addComment("%T no tiene subtipos: no hay intents que despachar.", spec.intent)
                     return@apply
                 }
-                if (spec.actions.any { it.takesNavigator }) {
-                    addAnnotation(AnnotationSpec.builder(KoreNames.OPT_IN)
-                        .addMember("%T::class", KoreNames.KORE_INTERNAL_API)
-                        .build())
-                }
                 beginControlFlow("when (intent)")
                 spec.actions.forEach { action ->
                     val arguments = buildList {
@@ -75,8 +68,9 @@ internal object DispatchGenerator {
             }
             .build()
 
-        return FileSpec.builder(spec.viewModel.packageName, "${spec.viewModel.simpleNames.joinToString("")}Dispatch")
+        return FileSpec.builder(spec.viewModel.packageName, spec.dispatchFileName)
             .addFileComment(GENERATED_FILE_COMMENT)
+            .apply { if (spec.dispatchable || spec.actions.any { it.takesNavigator }) addAnnotation(internalApiOptIn) }
             .addFunction(function)
             .apply {
                 if (spec.dispatchable) addProperty(decoder(spec, validators))

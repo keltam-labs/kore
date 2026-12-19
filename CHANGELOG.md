@@ -24,9 +24,22 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y
+  `startKoreMcp` requieren `@OptIn(KoreInternalApi::class)` para su uso directo. KSP y el plugin
+  de Gradle incluyen el opt-in en el código generado.
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
   de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
   que llamen a ese método.
+
+### Corregido
+
+- KSP reporta juntos los errores del constructor de un `@KoreModel`, sus acciones y la cobertura de intents.
+- KSP detecta los ViewModels con contenedores inaccesibles y las colisiones de nombres de despacho
+  en un mismo paquete. El diagnóstico identifica las declaraciones afectadas.
+- Las llamadas generadas para repositorios en cola nombran los argumentos que siguen a un `vararg`.
+- KSP rechaza parámetros de contexto en funciones `@Single`, `@Factory`, `@HttpClientInstance`,
+  `@Action`, `@KoreScreen` y `@KoreShell`.
+- `@Single` y `@Factory` registran sin calificador los nombres formados solo por espacios, igual que `@Named`.
 
 ## [0.2.0] - 2026-12-13
 

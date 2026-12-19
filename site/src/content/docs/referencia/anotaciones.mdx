@@ -8,22 +8,22 @@ adicionales, como exigir que una clase sea concreta o que una función sea de pr
 
 ## Runtime y registro en Koin
 
-Estas anotaciones se importan desde `com.keltam.kore`. `kore-annotations` contiene las de capa,
-registro en Koin y campos del Kore spec. El artefacto `kore` lo expone como dependencia de API
-y contiene `@KoreModel`, `@Action` y el runtime MVI.
+Estas anotaciones se importan desde `com.keltam.kore`. `kore-annotations` declara `@Action`,
+`UiIntent` y las anotaciones de capa, registro en Koin y campos del Kore spec. El artefacto `kore`
+expone `kore-annotations` mediante `api` y contiene `@KoreModel` y el runtime MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
 | `@KoreModel` | `CLASS` | `BINARY` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. Para describir un destino, usa el parámetro `description` de `@KoreScreen`. |
-| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `description` explica la acción en el spec. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. La función no admite parámetros de contexto. |
 | `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
 | `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
 | `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
 | `@LocalDS` | `CLASS` | `BINARY` | Registra una fuente local como factory. |
 | `@RemoteDS` | `CLASS` | `BINARY` | Registra una fuente remota como factory. En interfaces genera la implementación HTTP y `client` selecciona el cliente. En clases registra el constructor. |
-| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. |
-| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. |
-| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. |
+| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
+| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
+| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. En `@Named`, `@Single` y `@Factory`, los nombres vacíos o solo con espacios equivalen a no indicar nombre. |
 
 ## Navegación
 
@@ -32,12 +32,12 @@ esta tabla se importan desde `com.keltam.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`), `kind` (`Screen`, `Dialog` o `BottomSheet`) y `description`. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Requiere un parámetro de ViewModel concreto anotado con `@KoreModel` y valores por defecto para los demás parámetros. La función no admite parámetros de contexto. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |
 | `@Guarded` | `FUNCTION` | `SOURCE` | Añade un guard después de los guards del grafo. Se puede repetir con claves distintas. |
-| `@KoreShell` | `FUNCTION` | `SOURCE` | Vincula una clave a un composable de nivel superior con `content: @Composable () -> Unit` y valores por defecto en los demás parámetros. |
+| `@KoreShell` | `FUNCTION` | `SOURCE` | Vincula una clave a un composable de nivel superior con `content: @Composable () -> Unit` y valores por defecto en los demás parámetros. La función no admite parámetros de contexto. |
 | `@KoreGuard` | `CLASS` | `SOURCE` | Vincula una clave a una clase concreta que implementa `Guard` y que Koin construye. |
 | `@KoreTransition` | `CLASS` | `SOURCE` | Vincula una clave propia a un objeto que implementa `NavTransition`. |
 
@@ -76,7 +76,7 @@ Importa estas anotaciones desde `com.keltam.kore.networking` y `@RemoteDS` desde
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@HttpClientInstance` | `FUNCTION` | `SOURCE` | Registra la función que devuelve `HttpClient`. `name` vacío selecciona el cliente por defecto. |
+| `@HttpClientInstance` | `FUNCTION` | `SOURCE` | Registra la función que devuelve `HttpClient`. `name` vacío o solo con espacios selecciona el cliente por defecto. La función no admite parámetros de contexto. |
 | `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | `FUNCTION` | `BINARY` | Declaran el método HTTP y una ruta relativa sin `/` inicial. La ruta queda vacía al usar `@Url`. |
 | `@Path` | `VALUE_PARAMETER` | `BINARY` | Sustituye un marcador de ruta con un segmento codificado. |
 | `@Query` | `VALUE_PARAMETER` | `BINARY` | Agrega un parámetro de consulta, lo repite para cada elemento de un `Iterable` y omite valores nulos. |

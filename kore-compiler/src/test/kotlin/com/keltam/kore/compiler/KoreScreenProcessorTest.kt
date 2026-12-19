@@ -4,6 +4,7 @@ import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.KoreModuleHint
 import com.keltam.kore.KoreViewModel
 import com.tschuchort.compiletesting.JvmCompilationResult
@@ -26,8 +27,22 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-@OptIn(ExperimentalCompilerApi::class)
+@OptIn(ExperimentalCompilerApi::class, KoreInternalApi::class)
 class KoreScreenProcessorTest {
+    @Test
+    fun givenContextComposables_whenResolvingNavigation_thenRejectsScreenAndShell() {
+        val result = module("pantallas", source("demo", """
+            object Marco : KoreShellKey
+            context(label: String)
+            @KoreShell(Marco::class) @Composable fun marco(content: @Composable () -> Unit) { content() }
+            context(label: String)
+            @KoreScreen(Ruta::class, deepLink = KoreScreen.NO_LINK) @Composable fun inicio(model: Modelo) {}
+        """))
+        assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
+        assertContains(result.messages, "[Kore] @KoreScreen no admite parámetros de contexto")
+        assertContains(result.messages, "[Kore] @KoreShell no admite parámetros de contexto")
+    }
+
     @Test
     fun givenScreens_whenCompiledWithDriver_thenRegistersDriverAndEncoderAndKeepsExclusions() {
         val fixture = source("demo", """
@@ -61,16 +76,17 @@ class KoreScreenProcessorTest {
         assertEquals(ExitCode.OK, with.exitCode, with.messages)
         assertFalse(without.messages.contains(warning))
         assertEquals(1, with.messages.lineSequence().count { warning in it }, with.messages)
-        val changed = with.generatedFiles().filter { (name, code) -> without.generatedFiles()[name] != code }
+        val baseline = without.generatedFilesByName()
+        val changed = with.generatedFilesByName().filter { (name, code) -> baseline[name] != code }
         val module = "KoreModule_driverfixture.kt"
         assertEquals(setOf(module, "KoreModules.kt"), changed.keys)
-        assertFalse("KoreNavigation" in without.generatedFiles().getValue(module))
+        assertFalse("KoreNavigation" in baseline.getValue(module))
         assertContains(changed.getValue(module), "single { KoreNavigation() }")
-        assertFalse(without.generatedFiles().values.any { "KoreDriver" in it || "bindDriverState" in it })
+        assertFalse(baseline.values.any { "KoreDriver" in it || "bindDriverState" in it })
         assertContains(changed.getValue(module), "val stateJson = Json { encodeDefaults = true }; it.bindDriverState { state -> stateJson.encodeToString(state) }")
         assertContains(changed.getValue(module), "single { KoreDriver(get(), koreSpec, getOrNull<KoreDriverPolicy>()) }")
         assertContains(changed.getValue("KoreModules.kt"), "KoreModule_driverfixture.module")
-        val spec = with.generatedFiles().getValue("KoreSpec_driverfixture.kt")
+        val spec = with.generatedFilesByName().getValue("KoreSpec_driverfixture.kt")
         assertEquals(2, Regex("""driver[^a-zA-Z]+false""").findAll(spec).count())
     }
 
@@ -207,7 +223,7 @@ class KoreScreenProcessorTest {
             it.getValue("key").jsonPrimitive.content to it.getValue("function").jsonPrimitive.content
         }
         assertEquals(mapOf("demo.Marco" to "demo.marco", "demo.Otro.Marco" to "demo.otroMarco"), shells)
-        assertContains(result.generatedFiles().getValue("KoreDestinations_pantallas.kt"), "koreDestination<Ruta, Modelo>")
+        assertContains(result.generatedFilesByName().getValue("KoreDestinations_pantallas.kt"), "koreDestination<Ruta, Modelo>")
     }
 
     @Test
@@ -239,8 +255,8 @@ class KoreScreenProcessorTest {
         }
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         assertContains(result.messages, "Falta kore-navigation")
-        assertContains(result.generatedFiles().getValue("KoreSpec_simple.kt"), "simple.Ruta")
-        assertFalse("KoreDestinations_simple.kt" in result.generatedFiles())
+        assertContains(result.generatedFilesByName().getValue("KoreSpec_simple.kt"), "simple.Ruta")
+        assertFalse("KoreDestinations_simple.kt" in result.generatedFilesByName())
     }
 
     @Test

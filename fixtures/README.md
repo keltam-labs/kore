@@ -15,7 +15,8 @@ Dos módulos Gradle que no se publican: una feature (`:fixtures:feature`, con un
   generado;
 - que, al correr, el registro generado crea los ViewModels de los dos módulos y sus intents llegan a cada `@Action` (`WiringTest`, en `commonTest`, que corre en cada target).
 
-La configuración de KSP de cada `build.gradle.kts` es la que documenta el README en «El procesador» y «Fuentes de datos remotas». El
+La convención `kore.kmp-fixture` comparte los targets, las fuentes generadas y las dependencias entre tareas.
+Cada módulo aplica KSP y declara el procesador en `kspCommonMainMetadata`. El
 `karma.config.d` de la app es el ajuste para probar en el navegador un módulo que trae Ktor (ver «Fuentes de datos remotas»).
 
 `agent-chat-consumer` aporta las fuentes que el script `.github/scripts/check-agent-chat-consumers.sh`

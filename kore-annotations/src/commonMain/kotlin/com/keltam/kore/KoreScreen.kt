@@ -7,6 +7,8 @@ import kotlin.reflect.KClass
 /**
  * Registra un composable como destino. Recibe un ViewModel y puede tener otros parámetros con valor por defecto.
  *
+ * El composable no admite parámetros de contexto.
+ *
  * @property deepLink patrón relativo con segmentos literales y marcadores `{campo}`. Es obligatorio en
  * pantallas de tipo [DestinationKind.Screen], que también pueden optar por [NO_LINK].
  * Los campos sin valor por defecto deben aparecer como marcadores en el camino. La query admite

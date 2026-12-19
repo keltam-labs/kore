@@ -152,6 +152,12 @@ internal class KoreProcessor(
                 ViewModelResolver.resolve(declaration, resolver, logger)
             }
         }
+        viewModels.groupBy { it.spec.viewModel.packageName to it.spec.dispatchFileName }
+            .filterValues { it.size > 1 }.forEach { (_, models) ->
+                val names = models.map { it.spec.viewModel.canonicalName }.sorted().joinToString()
+                val first = models.first()
+                logger.error("Los @KoreModel $names generan el mismo archivo ${first.spec.dispatchFileName}.kt", first.declaration)
+            }
         val httpClients = ClientInstanceResolver.resolve(
             annotated, resolver, logger,
         )

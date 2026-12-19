@@ -41,6 +41,18 @@ test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () 
 	}
 });
 
+test('givenDispatchAndContextErrors_whenSearching_thenFindsOneCorrectionPerMessage', () => {
+	for (const message of [
+		'Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor generan el mismo archivo NotesEditorDispatch.kt',
+		...['@Single app.text', '@Factory app.size', '@HttpClientInstance notes.client', 'La @Action all',
+			'@KoreScreen', '@KoreShell'].map((label) => `${label} no admite parámetros de contexto`),
+	]) {
+		const matches = find(`[Kore] ${message}`);
+		assert.equal(matches.length, 1, message);
+		assert.match(matches[0].anchor, /^kore-[a-f0-9]{12}$/);
+	}
+});
+
 test('givenColorDiagnostic_whenSearchingWithFileAndLine_thenFindsTemplate', () => {
 	const query = '[Kore] Screen.kt:12 Color.Black fija un color. Usa un color por rol de <Prefijo>Theme.colors.';
 	assert.deepEqual(find(query).map(({ message }) => message), [

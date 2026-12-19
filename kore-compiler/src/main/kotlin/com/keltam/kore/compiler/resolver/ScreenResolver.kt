@@ -43,6 +43,7 @@ internal object ScreenResolver {
             logger.error("@KoreScreen requiere una función @Composable", symbol)
             return null
         }
+        if (function.reportContextParameters("@KoreScreen", logger)) return null
         if (function.parentDeclaration != null || function.extensionReceiver != null ||
             function.typeParameters.isNotEmpty() || !function.isVisibleInModule()
         ) {
@@ -57,7 +58,7 @@ internal object ScreenResolver {
             return null
         }
         val model = viewModel.declaration.expandedDeclaration() as KSClassDeclaration
-        if (viewModel.isMarkedNullable || parameter.isVararg || !accessible(model)) {
+        if (viewModel.isMarkedNullable || parameter.isVararg || !model.isAccessibleInModule()) {
             logger.error("El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable", parameter)
             return null
         }
@@ -70,7 +71,7 @@ internal object ScreenResolver {
         }
         val annotation = checkNotNull(function.findAnnotation(ANNOTATION))
         val route = annotation.classArgument("route")
-        if (route == null || !accessible(route)) {
+        if (route == null || !route.isAccessibleInModule()) {
             logger.error("La ruta de @KoreScreen debe ser accesible desde el registro generado", function)
             return null
         }
@@ -84,7 +85,7 @@ internal object ScreenResolver {
         }
         val graph = annotation.classArgument("graph")
             ?: resolver.getClassDeclarationByName(resolver.getKSNameFromString(MAIN_GRAPH))
-        if (graph == null || graph.classKind != ClassKind.OBJECT || !accessible(graph)) {
+        if (graph == null || graph.classKind != ClassKind.OBJECT || !graph.isAccessibleInModule()) {
             logger.error("El grafo de @KoreScreen debe ser un objeto KoreGraph accesible", function)
             return null
         }
@@ -184,9 +185,6 @@ internal object ScreenResolver {
         }
         return key
     }
-
-    private fun accessible(declaration: KSDeclaration): Boolean =
-        generateSequence(declaration) { it.parentDeclaration }.all { it.isVisibleInModule() }
 
     private fun KSAnnotation.classArgument(name: String): KSClassDeclaration? =
         (argument(name) as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration

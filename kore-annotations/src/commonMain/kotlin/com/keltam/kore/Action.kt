@@ -14,6 +14,7 @@ import kotlin.reflect.KClass
  * suspend fun load() { ... }
  * ```
  *
+ * La función no admite parámetros de contexto.
  * Cada intent puede ser un sealed intermedio: cubre a todos sus subtipos. Si la función atiende varios intents y
  * recibe el intent, el parámetro es un supertipo común a todos.
  *

@@ -202,6 +202,7 @@ class KorePluginTest {
         val debugStart = generated.resolve("start/debug/kotlin/com/ejemplo/android/KoreStart.kt").readText()
         assertContains(debug, "package `com`.`ejemplo`.`android`")
         assertContains(debugStart, "package `com`.`ejemplo`.`android`")
+        assertContains(debug, "@OptIn(com.keltam.kore.KoreInternalApi::class)")
         assertContains(debugStart, "startKoreBridge(")
         val releaseStart = generated.resolve("start/kotlin/com/ejemplo/android/KoreStart.kt").readText()
         assertContains(releaseStart, "package `com`.`ejemplo`.`android`")

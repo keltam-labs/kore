@@ -956,6 +956,7 @@ class KoreNavigationTest {
     }
 
     @Test
+    @OptIn(KoreInternalApi::class)
     fun `el spec califica dos claves que comparten nombre simple`() {
         val graph = object : KoreGraph(guards = listOf(Primero.Sesion, Segundo.Sesion)) {}
         val names = mapOf<KClass<*>, String>(
@@ -969,6 +970,7 @@ class KoreNavigationTest {
     }
 
     @Test
+    @OptIn(KoreInternalApi::class)
     fun `el spec usa nombres integrados y recurre al nombre simple para claves sin registrar`() {
         val graph = object : KoreGraph(guards = listOf(Primero.Sesion)) {}
         val json = koreGraphSpec("""{"graphs":[{"name":"Principal"}]}""", mapOf("Principal" to graph))
@@ -978,6 +980,7 @@ class KoreNavigationTest {
     }
 
     @Test
+    @OptIn(KoreInternalApi::class)
     fun `el spec rechaza claves sin registrar con el mismo nombre simple`() {
         val graph = object : KoreGraph(guards = listOf(Primero.Sesion, Segundo.Sesion)) {}
         val error = assertFailsWith<IllegalStateException> {
