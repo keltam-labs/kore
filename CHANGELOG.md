@@ -13,10 +13,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Activación local con Whisper en Android, iOS y Desktop. Comparte el filtro de voz y el límite de lectura
   del dictado, prepara el modelo al detectar voz y transcribe sin pista. Si la frase llega sola,
   espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
-  termina la escucha si Whisper falla de forma persistente. Si la preparación o la inferencia
-  tarda y la frase llega sola, conserva los tramos más recientes hasta 20 s de PCM y 32 tramos.
-  Si se pierde la posible continuación de una orden ya iniciada o se desborda la cola durante
-  la ventana de la orden, libera el micrófono y termina con `SpeechError.Failed`.
+  termina la escucha si Whisper falla de forma persistente.
 - `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
   de la última ventana transcrita del dictado (hasta 30 s). En la activación, el parcial lleva
   el tramo de la frase y el final añade los tramos que aportan la orden reconocida.
@@ -27,10 +24,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
-- Cada motor de Whisper comparte un bloqueo entre dictado, activación y transcripción de grabaciones.
-  La activación espera como máximo diez segundos para iniciar una inferencia, incluso al recrear el detector.
-  Si vence, la activación libera el micrófono y termina con `SpeechError.Failed`. La inferencia
-  nativa en curso mantiene el bloqueo hasta que vuelve.
+- Todos los motores de Whisper comparten la cola nativa. La activación espera hasta diez segundos
+  por turno para cargar el modelo o inferir. Si vence el plazo, libera el micrófono y termina
+  con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
   `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
 - La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
@@ -52,9 +48,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
 - Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.
   Conserva en orden hasta 20 segundos de PCM y 32 tramos posteriores. Solo al descartar
-  la candidata retoma la búsqueda con los dos más recientes. Si la activación se confirma
-  sin orden y se ha superado algún límite, o si se supera durante la orden, la escucha libera
-  el micrófono y entrega `SpeechError.Failed` sin esperar a que termine la inferencia pendiente.
+  la candidata retoma la búsqueda con los dos más recientes. Si la cola se desborda y la frase
+  llega sola, descarta todo el audio pendiente y espera una orden nueva durante tres segundos.
+  Si se pierde audio de una orden ya iniciada o se desborda la cola durante la espera,
+  libera el micrófono y termina con `SpeechError.Failed`.
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.

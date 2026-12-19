@@ -7,16 +7,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Comparte la admisión de inferencias entre dictado, activación y audio grabado del mismo motor. */
-internal abstract class WhisperEngine {
-    private val inferenceLock = Mutex()
-
+/** Los motores que usan la misma cola nativa comparten [nativeLock] para cargar e inferir. */
+internal abstract class WhisperEngine(private val nativeLock: Mutex) {
     abstract val isSupported: Boolean
-    abstract suspend fun prepare(onPreparing: (Float?) -> Unit)
+
+    /** La descarga compartida queda fuera del plazo de admisión a la cola nativa. */
+    suspend fun prepare(onPreparing: (Float?) -> Unit, forActivation: Boolean = false) {
+        prepareFiles(onPreparing)
+        withNativeAccess(if (forActivation) CLIP_WAIT_LIMIT else Duration.INFINITE) { loadModel() }
+    }
+
+    protected abstract suspend fun prepareFiles(onPreparing: (Float?) -> Unit)
+    protected abstract suspend fun loadModel()
     abstract suspend fun cancelPreparation()
 
     suspend fun transcribe(samples: FloatArray, language: String, prompt: String): String = try {
-        infer(samples, language, prompt, wait = Duration.INFINITE)
+        withNativeAccess(Duration.INFINITE) { runInference(samples, language, prompt) }
     } catch (error: WhisperWavWriteException) {
         throw error.ioError
     }
@@ -27,26 +33,26 @@ internal abstract class WhisperEngine {
      * nativa que no vuelve.
      */
     suspend fun transcribeClip(samples: FloatArray, language: String): String =
-        infer(samples, language, prompt = "", wait = CLIP_WAIT_LIMIT)
+        withNativeAccess(CLIP_WAIT_LIMIT) { runInference(samples, language, prompt = "") }
 
     /** El plazo limita solo la espera. La llamada nativa conserva el bloqueo hasta que vuelve. */
-    private suspend fun infer(samples: FloatArray, language: String, prompt: String, wait: Duration): String {
+    private suspend fun <T> withNativeAccess(wait: Duration, operation: suspend () -> T): T {
         var acquired = false
         try {
             withTimeoutOrNull(wait) {
-                inferenceLock.lock()
+                nativeLock.lock()
                 acquired = true
             } ?: throw WhisperException("Se agotó la espera del motor de Whisper")
             currentCoroutineContext().ensureActive()
-            return runInference(samples, language, prompt)
+            return operation()
         } finally {
             // El plazo puede vencer justo después de adquirir el bloqueo.
-            if (acquired) inferenceLock.unlock()
+            if (acquired) nativeLock.unlock()
         }
     }
 
     private companion object {
-        /** Espera máxima de un tramo de activación a que la inferencia anterior libere el motor. */
+        /** Espera máxima de un tramo de activación para cargar el modelo o inferir. */
         val CLIP_WAIT_LIMIT = 10.seconds
     }
 

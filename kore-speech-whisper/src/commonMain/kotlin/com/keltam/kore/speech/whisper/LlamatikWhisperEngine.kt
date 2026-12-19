@@ -4,6 +4,7 @@ import com.llamatik.core.platform.WhisperBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Path
@@ -16,8 +17,8 @@ internal class LlamatikWhisperEngine(
     private val store: WhisperModelStore,
     scope: CoroutineScope,
     override val isSupported: Boolean,
-) : WhisperEngine() {
-    private val model = SharedModel(scope) { onProgress ->
+) : WhisperEngine(nativeLock) {
+    private val filesReady = SharedModel(scope) { onProgress ->
         if (!isSupported) throw WhisperUnsupportedException()
         var downloaded = false
         store.prepare { progress ->
@@ -25,18 +26,19 @@ internal class LlamatikWhisperEngine(
             onProgress(ModelPreparation.Downloading(progress))
         }
         onProgress(ModelPreparation.Loading(downloaded))
-        withContext(nativeDispatcher) { loadModel() }
     }
 
-    override suspend fun prepare(onPreparing: (Float?) -> Unit) = model.get { stage ->
+    override suspend fun prepareFiles(onPreparing: (Float?) -> Unit) = filesReady.get { stage ->
         onPreparing((stage as? ModelPreparation.Downloading)?.progress)
     }
-    override suspend fun cancelPreparation() = model.cancel()
+
+    override suspend fun cancelPreparation() = filesReady.cancel()
+
+    override suspend fun loadModel() = withContext(nativeDispatcher) { ensureModelLoaded() }
 
     override suspend fun runInference(samples: FloatArray, language: String, prompt: String): String {
-        prepare {}
         return withContext(nativeDispatcher) {
-            loadModel()
+            ensureModelLoaded()
             val files = store.files
             val wav = store.temporaryDirectory / "${Random.nextLong().toULong()}.wav"
             try {
@@ -61,7 +63,7 @@ internal class LlamatikWhisperEngine(
         }
     }
 
-    private fun loadModel() {
+    private fun ensureModelLoaded() {
         if (loadedPath == store.modelPath) return
         bridgeCall {
             if (loadedPath != null) WhisperBridge.release()
@@ -82,6 +84,7 @@ internal class LlamatikWhisperEngine(
 
     private companion object {
         // El contexto nativo es global. Cargar y transcribir deben compartir la misma cola.
+        val nativeLock = Mutex()
         val nativeDispatcher = Dispatchers.IO.limitedParallelism(1)
         var loadedPath: Path? = null
     }

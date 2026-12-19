@@ -33,9 +33,14 @@ internal class WakeWordClipQueue {
         return receiveCandidate()
     }
 
-    /** La frase sola abre la ventana con el audio reciente. Una orden ya iniciada puede haber perdido su continuación. */
+    /** Tras un desborde, solo la frase sin orden permite empezar de nuevo con la cola vacía. */
     suspend fun confirmActivation(hasCommand: Boolean) = lock.withLock {
-        if (hasCommand && overflow) throw CommandAudioOverflowException()
+        if (overflow) {
+            if (hasCommand) throw CommandAudioOverflowException()
+            pending.clear()
+            pendingSamples = 0
+            overflow = false
+        }
         capturingCommand = !hasCommand
     }
 

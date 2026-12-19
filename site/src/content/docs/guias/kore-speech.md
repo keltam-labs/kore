@@ -152,18 +152,15 @@ Si un tramo cruza ese límite, se conserva entero y cierra la unión.
 La cola reserva el tramo que Whisper va a evaluar, aunque lleguen más tramos antes de
 que empiece a transcribirlo. Solo los tramos siguientes cuentan para el límite de
 20 segundos de PCM y 32 tramos pendientes. Si la frase no coincide, la búsqueda continúa
-con los dos tramos más recientes. Si la frase llega sola, la ventana de la orden se abre
-con los tramos más recientes que quepan en ambos límites, incluso si la preparación del
-modelo tardó y hubo que descartar audio. Si la activación ya incluía una orden y se perdió
-audio posterior, la escucha falla para evitar entregar una orden incompleta. También falla
-si se supera el límite una vez abierta la ventana de la orden. En ambos casos libera el
-micrófono y devuelve `SpeechError.Failed`.
+con los dos tramos más recientes. Si la frase llega sola y la cola se desborda antes de
+confirmarla, Whisper descarta todo el audio pendiente y abre una ventana de tres segundos
+para que empieces de nuevo la orden. Si la frase ya incluye el inicio de la orden o la cola
+se desborda durante la ventana, la pérdida de audio termina la escucha con `SpeechError.Failed`.
 
-El dictado, la activación y la transcripción de grabaciones comparten un turno de inferencia
-por motor. Cada tramo de la activación espera hasta diez segundos para entrar. Cancelar la escucha libera
-el micrófono, pero una llamada nativa en curso conserva el turno hasta que vuelve. Si la
-espera vence, la nueva escucha de activación libera el micrófono y termina con
-`SpeechError.Failed`, incluso si se creó con otra llamada a `wakeWordRecognizer()`.
+Todos los motores de Whisper comparten la cola nativa. La activación espera hasta diez segundos
+por turno para cargar el modelo o transcribir un tramo. Si vence el plazo, libera el micrófono
+y termina con `SpeechError.Failed`. El dictado y las grabaciones esperan sin límite. Cancelar
+la escucha libera el micrófono, pero la operación nativa conserva el turno hasta que termina.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma
