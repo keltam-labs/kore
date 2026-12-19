@@ -9,6 +9,8 @@ fun startApp() {
     startKore()
 }
 
-{{if .ReceiveLinks}}fun openDeepLink(url: String) = KoreDeepLinks.open(url)
+{{if .ReceiveLinks}}fun openDeepLink(url: String) = KoreDeepLinks.open(
+    url = url,
+)
 
 {{end}}fun MainViewController(): UIViewController = ComposeUIViewController { App() }

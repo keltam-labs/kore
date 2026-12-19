@@ -8,6 +8,8 @@ import {{.FeaturePackage}}.domain.model.{{apiBase .Name}}
 // kore:test api
 @RemoteDS
 interface {{.Name}} {
-    @Get("items")
+    @Get(
+        path = "items",
+    )
     suspend fun items(): NetworkOutput<List<{{apiBase .Name}}>>
 }

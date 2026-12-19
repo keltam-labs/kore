@@ -23,6 +23,7 @@ import (
 var files embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"shortName":          shortName,
 	"htmlEscape":         html.EscapeString,
 	"quote":              kotlinString,
 	"split":              strings.Fields,
@@ -105,6 +106,19 @@ func (p *plan) render(path, name string, data any) {
 		trimmed := strings.TrimRight(line, " \t")
 		if trimmed != "" || line == "" {
 			lines = append(lines, trimmed)
+		}
+	}
+	if strings.HasSuffix(path, ".kt") {
+		// El paquete de la app puede ir antes o después de los imports de Kore.
+		for i, line := range lines {
+			if strings.HasPrefix(line, "import ") {
+				end := i + 1
+				for end < len(lines) && strings.HasPrefix(lines[end], "import ") {
+					end++
+				}
+				slices.Sort(lines[i:end])
+				break
+			}
 		}
 	}
 	body := strings.TrimRight(strings.Join(lines, "\n"), "\n") + "\n"

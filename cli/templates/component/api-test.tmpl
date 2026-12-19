@@ -15,15 +15,33 @@ class {{.Name}}Test {
     @Test
     fun `Dada una respuesta JSON cuando se consultan los elementos entonces se convierten al modelo de dominio`() = runTest {
         val client = fakeHttpClient { request ->
-            assertEquals("/items", request.url.encodedPath)
+            assertEquals(
+                expected = "/items",
+                actual = request.url.encodedPath,
+            )
             respond(
                 content = """[{"text":"Comprar pan"}]""",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }
         try {
-            val remote = {{.Name}}Impl(client, null)
-            assertEquals(Output.Success(listOf({{apiBase .Name}}("Comprar pan"))), remote.items())
+            val remote = {{.Name}}Impl(
+                client = client,
+                errorMapper = null,
+            )
+            assertEquals(
+                expected = Output.Success(
+                    data = listOf(
+                        {{apiBase .Name}}(
+                            text = "Comprar pan",
+                        ),
+                    ),
+                ),
+                actual = remote.items(),
+            )
         } finally {
             client.close()
         }

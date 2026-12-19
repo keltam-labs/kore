@@ -15,7 +15,9 @@ data class NoteDetailUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface NoteDetailUiIntent : UiIntent {
     @Serializable
-    @Description("Incrementa el contador")
+    @Description(
+        value = "Incrementa el contador",
+    )
     data object Increment : NoteDetailUiIntent
 }
 
@@ -35,23 +37,44 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
-import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
+import com.keltam.kore.navigation.Main
 
-@KoreScreen(route = NoteDetailRoute::class, graph = com.keltam.kore.navigation.Main::class, deepLink = "mi-perfil/note-detail/{id}/{note-title}")
+@KoreScreen(
+    route = NoteDetailRoute::class,
+    graph = Main::class,
+    deepLink = "mi-perfil/note-detail/{id}/{note-title}",
+)
 @Composable
-fun NoteDetailScreen(viewModel: NoteDetailViewModel) = NoteDetailContent { viewModel }
-
-@Composable
-private fun NoteDetailContent(viewModel: @Composable () -> NoteDetailViewModel) = Stateful(handlerFactory = viewModel) {
+fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
     val state by uiState()
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Contador: ${state.count}")
-        Button(onClick = { execUiIntent(NoteDetailUiIntent.Increment) }) { Text("Incrementar") }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(
+            all = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+        ),
+    ) {
+        Text(
+            text = "Contador: ${state.count}",
+        )
+        Button(
+            onClick = {
+                execUiIntent(
+                    intent = NoteDetailUiIntent.Increment,
+                )
+            },
+        ) {
+            Text(
+                text = "Incrementar",
+            )
+        }
     }
 }
 
@@ -59,8 +82,10 @@ private fun NoteDetailContent(viewModel: @Composable () -> NoteDetailViewModel) 
 @Composable
 private fun NoteDetailPreview() {
     MaterialTheme {
-        ScreenPreview(NoteDetailUiState()) {
-            NoteDetailContent { error("La preview usa sus propios handlers") }
+        ScreenPreview(
+            uiState = NoteDetailUiState(),
+        ) {
+            NoteDetailScreen()
         }
     }
 }
@@ -82,15 +107,20 @@ class NoteDetailViewModel(
 ) {
     @Action(NoteDetailUiIntent.Increment::class)
     fun increment() {
-        setUiState { copy(count = count + 1) }
+        setUiState {
+            copy(
+                count = count + 1,
+            )
+        }
     }
 }
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailViewModelTest.kt ===
-@file:OptIn(com.keltam.kore.KoreInternalApi::class)
+@file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.notedetail
 
 import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
@@ -99,23 +129,44 @@ import kotlin.test.assertEquals
 class NoteDetailViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = NoteDetailViewModel(SavedStateHandle())
-        vm.bindKoreIntents { dispatchNoteDetailViewModelIntent(vm, it) }
-        vm.execUiIntent(NoteDetailUiIntent.Increment)
-        awaitIdle(vm)
+        val vm = NoteDetailViewModel(
+            savedStateHandle = SavedStateHandle(),
+        )
+        vm.bindKoreIntents {
+            dispatchNoteDetailViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
 
-        assertEquals(1, vm.uiState.count)
+        vm.execUiIntent(
+            intent = NoteDetailUiIntent.Increment,
+        )
+        awaitIdle(
+            owner = vm,
+        )
+
+        assertEquals(
+            expected = 1,
+            actual = vm.uiState.count,
+        )
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/NoteDetailRoute.kt ===
 package com.ejemplo.notas.navigation.routes.mi_perfil
 
 import com.keltam.kore.Description
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description("Actualiza la pantalla NoteDetail")
+@Description(
+    value = "Actualiza la pantalla NoteDetail",
+)
 data class NoteDetailRoute(
     val id: String,
-    @kotlinx.serialization.SerialName("note-title") val _arg2: String,
+    @SerialName(
+        value = "note-title",
+    )
+    val _arg2: String,
 )

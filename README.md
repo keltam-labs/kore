@@ -351,12 +351,15 @@ La guía está en [Testear un ViewModel](doc/testear.md).
 
 ### La capa de Compose
 
-`kore-compose` une cada pantalla con su ViewModel. `Stateful<VM> { }` lo pide a Koin con `koinViewModel()` y, dentro,
-están los interactores: `uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
+Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
+La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+
+`Stateful` usa la instancia de la entrada. Fuera del host la pide a Koin. Dentro están los interactores `uiState()`, `execUiIntent(intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
 (`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,
 `disableUiSubstate<T>()`, `disableAllUiSubstates()`) y `OnInit { }`, que corre una sola vez por ViewModel:
 
 ```kotlin
+@KoreScreen(route = SessionRoute::class, deepLink = "session")
 @Composable
 fun SessionScreen() = Stateful<SessionViewModel> {
     val state by uiState()

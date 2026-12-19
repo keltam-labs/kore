@@ -23,6 +23,8 @@ class PerfilRemoteDSTest {
 
         val items = source.read()
 
-        assertTrue(items.isEmpty())
+        assertTrue(
+            actual = items.isEmpty(),
+        )
     }
 }

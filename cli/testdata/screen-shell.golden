@@ -15,7 +15,9 @@ data class CuentaUiState(val count: Int = 0) : UiState
 @Serializable
 sealed interface CuentaUiIntent : UiIntent {
     @Serializable
-    @Description("Incrementa el contador")
+    @Description(
+        value = "Incrementa el contador",
+    )
     data object Increment : CuentaUiIntent
 }
 
@@ -35,25 +37,49 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.navigation.routes.Cuenta
+import com.ejemplo.notas.navigation.routes.PerfilShell
+import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.keltam.kore.navigation.InShell
-import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
 
-@KoreScreen(route = CuentaRoute::class, graph = com.ejemplo.notas.navigation.routes.Cuenta::class, deepLink = "mi-perfil/cuenta")
-@InShell(com.ejemplo.notas.navigation.routes.PerfilShell::class)
+@KoreScreen(
+    route = CuentaRoute::class,
+    graph = Cuenta::class,
+    deepLink = "mi-perfil/cuenta",
+)
+@InShell(
+    key = PerfilShell::class,
+)
 @Composable
-fun CuentaScreen(viewModel: CuentaViewModel) = CuentaContent { viewModel }
-
-@Composable
-private fun CuentaContent(viewModel: @Composable () -> CuentaViewModel) = Stateful(handlerFactory = viewModel) {
+fun CuentaScreen() = Stateful<CuentaViewModel> {
     val state by uiState()
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Contador: ${state.count}")
-        Button(onClick = { execUiIntent(CuentaUiIntent.Increment) }) { Text("Incrementar") }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(
+            all = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+        ),
+    ) {
+        Text(
+            text = "Contador: ${state.count}",
+        )
+        Button(
+            onClick = {
+                execUiIntent(
+                    intent = CuentaUiIntent.Increment,
+                )
+            },
+        ) {
+            Text(
+                text = "Incrementar",
+            )
+        }
     }
 }
 
@@ -61,8 +87,10 @@ private fun CuentaContent(viewModel: @Composable () -> CuentaViewModel) = Statef
 @Composable
 private fun CuentaPreview() {
     MaterialTheme {
-        ScreenPreview(CuentaUiState()) {
-            CuentaContent { error("La preview usa sus propios handlers") }
+        ScreenPreview(
+            uiState = CuentaUiState(),
+        ) {
+            CuentaScreen()
         }
     }
 }
@@ -84,15 +112,20 @@ class CuentaViewModel(
 ) {
     @Action(CuentaUiIntent.Increment::class)
     fun increment() {
-        setUiState { copy(count = count + 1) }
+        setUiState {
+            copy(
+                count = count + 1,
+            )
+        }
     }
 }
 === features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModelTest.kt ===
-@file:OptIn(com.keltam.kore.KoreInternalApi::class)
+@file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.mi_perfil.ui.cuenta
 
 import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
@@ -101,12 +134,27 @@ import kotlin.test.assertEquals
 class CuentaViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = CuentaViewModel(SavedStateHandle())
-        vm.bindKoreIntents { dispatchCuentaViewModelIntent(vm, it) }
-        vm.execUiIntent(CuentaUiIntent.Increment)
-        awaitIdle(vm)
+        val vm = CuentaViewModel(
+            savedStateHandle = SavedStateHandle(),
+        )
+        vm.bindKoreIntents {
+            dispatchCuentaViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
 
-        assertEquals(1, vm.uiState.count)
+        vm.execUiIntent(
+            intent = CuentaUiIntent.Increment,
+        )
+        awaitIdle(
+            owner = vm,
+        )
+
+        assertEquals(
+            expected = 1,
+            actual = vm.uiState.count,
+        )
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/CuentaRoute.kt ===
@@ -116,5 +164,7 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description("Actualiza la pantalla Cuenta")
+@Description(
+    value = "Actualiza la pantalla Cuenta",
+)
 data object CuentaRoute

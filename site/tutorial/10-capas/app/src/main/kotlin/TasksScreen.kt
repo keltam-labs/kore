@@ -41,7 +41,7 @@ fun TasksApp() = KoreNavHost(start = TasksRoute)
 
 @KoreScreen(route = TasksRoute::class, deepLink = "tasks")
 @Composable
-internal fun TasksScreen(viewModel: TasksViewModel) = Stateful(handlerFactory = { viewModel }) {
+internal fun TasksScreen() = Stateful<TasksViewModel> {
     val state by uiState()
     val loading by isLoading()
     val draftFocus = remember { FocusRequester() }
@@ -116,7 +116,7 @@ internal fun TasksScreen(viewModel: TasksViewModel) = Stateful(handlerFactory = 
 
 @KoreScreen(route = RefreshRoute::class, deepLink = KoreScreen.NO_LINK)
 @Composable
-internal fun RefreshScreen(viewModel: RefreshViewModel) = Stateful(handlerFactory = { viewModel }) {
+internal fun RefreshScreen() = Stateful<RefreshViewModel> {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Button(onClick = { execUiIntent(RefreshIntent.Request) }) { Text("Recargar tareas") }
         Button(onClick = { execUiIntent(RefreshIntent.Back) }) { Text("Volver a tareas") }

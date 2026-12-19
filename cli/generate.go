@@ -412,6 +412,10 @@ var kotlinLinkName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 var linkAcronymBoundary = regexp.MustCompile(`([A-Z])([A-Z][a-z])`)
 var linkWordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
+func (m model) NeedsSerialName() bool {
+	return slices.ContainsFunc(m.LinkFields, func(field linkField) bool { return field.SerialName != "" })
+}
+
 func (g *generator) screen(m model) {
 	if m.DeepLink == "" {
 		name := linkAcronymBoundary.ReplaceAllString(m.Name, "${1}-${2}")

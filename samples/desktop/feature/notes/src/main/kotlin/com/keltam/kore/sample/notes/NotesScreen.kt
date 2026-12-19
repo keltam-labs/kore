@@ -47,17 +47,14 @@ import com.keltam.kore.successResource
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * La pantalla de notas recibe el ViewModel de su destino; dentro están los interactores: el
+ * La pantalla de notas usa el ViewModel de la entrada. Sus interactores exponen el
  * estado, los intents, los efectos, la carga y los substates (el diálogo de borrar, el detalle, el snackbar y el aviso
  * de error de carga).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @KoreScreen(route = NotesRoute::class, deepLink = "notes", graph = NotesGraph::class)
 @Composable
-public fun NotesScreen(viewModel: NotesViewModel): Unit = NotesContent { viewModel }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NotesContent(viewModel: @Composable () -> NotesViewModel): Unit = Stateful(handlerFactory = viewModel) {
+public fun NotesScreen(): Unit = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
 
@@ -178,16 +175,16 @@ fun NotesScreenPreview() = MaterialTheme {
             on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(intent.note).enable() }
         },
     ) {
-        NotesContent { error("La preview usa sus propios handlers") }
+        NotesScreen()
     }
 }
 
 @KoreScreen(route = NotesHelpRoute::class, deepLink = "notes/help", graph = NotesGraph::class)
 @Composable
-internal fun NotesHelpScreen(viewModel: NotesViewModel) = Stateful(handlerFactory = { viewModel }) {
+internal fun NotesHelpScreen() = Stateful<NotesHelpViewModel> {
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Ayuda de notas", style = MaterialTheme.typography.headlineSmall)
         Text("Escribe una nota y pulsa Agregar. Puedes filtrar la lista por el texto de la nota.")
-        TextButton(onClick = { execUiIntent(NotesUiIntent.Back) }) { Text("← Volver") }
+        TextButton(onClick = { execUiIntent(NotesHelpUiIntent.Back) }) { Text("← Volver") }
     }
 }

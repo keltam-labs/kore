@@ -1,9 +1,13 @@
 package {{.Package}}
 
-import com.keltam.kore.navigation.KoreGraph
-
+{{define "graph-imports"}}import com.keltam.kore.navigation.KoreGraph
+{{end -}}
+{{$imports := .NavigationImports "graph" -}}
+{{$imports.Fixed}}{{if .Shell}}{{$imports.Add .Shell "Shell"}}
+{{end}}{{if .Host}}{{$imports.Add .Host "Host"}}
+{{end}}
 object {{.Name}} : KoreGraph({{if or .Shell .Host}}
-    {{if .Shell}}shell = {{.Shell}},
-    {{end}}{{if .Host}}host = {{.Host}},
+    {{if .Shell}}shell = {{or ($imports.Alias .Shell) (shortName .Shell)}},
+    {{end}}{{if .Host}}host = {{or ($imports.Alias .Host) (shortName .Host)}},
     {{end}}
 {{end}})

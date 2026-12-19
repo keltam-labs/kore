@@ -9,8 +9,12 @@ class {{.Name}} {
     {{end}}{{if .Result}}data class Result({{if .Example}}val text: String?{{else}}val text: String{{end}})
     {{end}}
     {{if .Example}}operator fun invoke(params: Params): Result =
-        Result(params.text.trim().takeIf { it.isNotEmpty() })
+        Result(
+            text = params.text.trim().takeIf { it.isNotEmpty() },
+        )
     {{else}}operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result{{else}}String{{end}} =
-        {{if .Result}}Result({{end}}{{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{if .Result}}){{end}}
+        {{if .Result}}Result(
+            text = {{end}}{{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{if .Result}},
+        ){{end}}
     {{end}}
 }

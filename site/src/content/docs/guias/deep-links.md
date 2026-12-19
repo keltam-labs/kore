@@ -17,13 +17,13 @@ data class NoteRoute(
 
 @Composable
 @KoreScreen(route = NoteRoute::class, deepLink = "notes/{id}")
-fun NoteScreen(viewModel: NoteViewModel) {
+fun NoteScreen() = Stateful<NoteViewModel> {
     // Contenido de la pantalla.
 }
 
 @Composable
 @KoreScreen(route = OnboardingRoute::class, deepLink = KoreScreen.NO_LINK)
-fun OnboardingScreen(viewModel: OnboardingViewModel) {
+fun OnboardingScreen() = Stateful<OnboardingViewModel> {
     // Contenido de la pantalla.
 }
 ```

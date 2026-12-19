@@ -21,8 +21,9 @@ data class NoteDetailRoute(val id: Long)
 
 ## Registra el destino
 
-`@KoreScreen` conecta la ruta a un composable de nivel superior. El host resuelve el ViewModel
-de la entrada y lo entrega a la pantalla. Pásalo a `Stateful` con `handlerFactory`.
+Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
+La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+El host crea la instancia de la entrada después de los guards. La pantalla expone el identificador mediante el estado.
 
 ```kotlin title="NoteDetailScreen.kt"
 @KoreScreen(
@@ -32,18 +33,32 @@ de la entrada y lo entrega a la pantalla. Pásalo a `Stateful` con `handlerFacto
     kind = DestinationKind.Screen,
 )
 @Composable
-fun NoteDetailScreen(viewModel: NoteDetailViewModel) = Stateful(handlerFactory = { viewModel }) {
-    Text("Nota ${viewModel.noteId}")
+fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
+    val state by uiState()
+    Text("Nota ${state.noteId}")
 }
 ```
 
 `Main` y `Screen` son los valores por defecto. `Dialog` y `BottomSheet` abren destinos superpuestos
-con su propia entrada en la pila. Dentro de `NoteDetailViewModel`, lee el argumento del destino con
-`route<R>()`, de `com.keltam.kore.navigation`.
+con su propia entrada en la pila. El bloque `defaultUiState` recibe el `SavedStateHandle` de esa entrada.
+Usa `toRoute` de `androidx.navigation` para leer la ruta y guardar su `id` en el estado que observa la pantalla.
 
-```kotlin
-val noteId = route<NoteDetailRoute>().id
+```kotlin title="NoteDetailViewModel.kt"
+@Serializable
+data class NoteDetailUiState(val noteId: Long) : UiState
+
+sealed interface NoteDetailUiIntent : UiIntent
+
+@KoreModel
+class NoteDetailViewModel(savedStateHandle: SavedStateHandle) :
+    KoreViewModel<NoteDetailUiState, NoteDetailUiIntent, UiEffect>(
+        savedStateHandle = savedStateHandle,
+        defaultUiState = { NoteDetailUiState(noteId = toRoute<NoteDetailRoute>().id) },
+    )
 ```
+
+Dentro de una acción del ViewModel también puedes leer la ruta con `route<NoteDetailRoute>()`,
+de `com.keltam.kore.navigation`.
 
 ## Navega desde una acción
 

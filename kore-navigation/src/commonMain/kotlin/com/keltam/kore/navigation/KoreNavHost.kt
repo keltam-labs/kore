@@ -41,6 +41,7 @@ import androidx.navigation.toRoute
 import com.keltam.kore.DestinationKind
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.KoreViewModel
+import com.keltam.kore.compose.LocalEntryViewModel
 import com.keltam.kore.compose.OnNavigation
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -381,7 +382,7 @@ private fun NavController.navigateKore(route: Any, options: NavOptions) {
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
     navController: NavController,
-    noinline screen: @Composable (VM) -> Unit,
+    noinline screen: @Composable () -> Unit,
 ): Unit = koreDestination<R, VM>(kind, navController, null, screen)
 
 /** Instala el destino con la transición resuelta por el registro. */
@@ -390,17 +391,17 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
     kind: DestinationKind,
     navController: NavController,
     transition: NavTransition?,
-    noinline screen: @Composable (VM) -> Unit,
+    noinline screen: @Composable () -> Unit,
 ): Unit = koreDestination<R, VM>(kind, navController, transition, null, screen)
 
-/** Instala un destino registrado, también en un NavHost que la app construye directamente. */
-@OptIn(KoreInternalApi::class)
+/** Instala el destino con el registro que proporciona el código generado. */
+@KoreInternalApi
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
     navController: NavController,
     transition: NavTransition?,
     registry: KoreDestinationRegistry?,
-    noinline screen: @Composable (VM) -> Unit,
+    noinline screen: @Composable () -> Unit,
 ): Unit {
     val content: @Composable (NavBackStackEntry) -> Unit = letContent@{ entry ->
         val router = rememberDestinationRouter(navController, registry)
@@ -421,7 +422,10 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
                 }
             }
         }
-        screen(viewModel)
+        val route = R::class.simpleName ?: entry.destination.route ?: "Destino"
+        CompositionLocalProvider(LocalEntryViewModel provides (route to viewModel)) {
+            screen()
+        }
     }
     when (kind) {
         DestinationKind.Screen -> composable<R>(

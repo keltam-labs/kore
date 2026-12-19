@@ -7,19 +7,37 @@ class {{.Name}}Test {
     @Test
     {{if .Example}}fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
         val useCase = {{.Name}}()
-        val params = {{.Name}}.Params(" Comprar pan ")
+        val params = {{.Name}}.Params(
+            text = " Comprar pan ",
+        )
 
-        val result = useCase(params)
+        val result = useCase(
+            params = params,
+        )
 
-        assertEquals({{.Name}}.Result("Comprar pan"), result)
+        assertEquals(
+            expected = {{.Name}}.Result(
+                text = "Comprar pan",
+            ),
+            actual = result,
+        )
     }
     {{else}}fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
         val useCase = {{.Name}}()
-        {{if .Params}}val params = {{.Name}}.Params(" Listo ")
+        {{if .Params}}val params = {{.Name}}.Params(
+            text = " Listo ",
+        )
         {{end}}
-        val result = useCase({{if .Params}}params{{end}})
+        val result = useCase({{if .Params}}
+            params = params,
+        {{end}})
 
-        assertEquals({{if .Result}}{{.Name}}.Result("Listo"){{else}}"Listo"{{end}}, result)
+        assertEquals(
+            expected = {{if .Result}}{{.Name}}.Result(
+                text = "Listo",
+            ){{else}}"Listo"{{end}},
+            actual = result,
+        )
     }
     {{end}}
 }

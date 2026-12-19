@@ -32,6 +32,10 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 
 ## Lo que genera
 
+Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
+La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+La clase puede proceder de otro módulo del classpath. Su nombre calificado aparece en `screens[].viewModel`.
+
 KSP lee `@Description` en la clase de la ruta y publica el texto en `screens[].description`
 y en el `inputSchema` del destino. Para `viewModels[].description` usa la primera ruta con
 descripción en orden por nombre calificado. Sin descripción, los campos de pantalla y ViewModel
@@ -252,9 +256,13 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 | @KoreScreen requiere una función @Composable | Agregar `@Composable` a la función que registra el destino. |
 | @KoreScreen no admite parámetros de contexto | Obtener el contexto dentro del composable. |
 | @KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo | Declarar una función de nivel superior pública o internal, sin receptor ni genéricos. |
-| @KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron `<N>` | Declarar un solo parámetro de ViewModel. |
-| El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable | Hacer visible el tipo y evitar parámetros anulables o vararg. |
-| El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel | Usar el ViewModel concreto y anotarlo con `@KoreModel`. |
+| @KoreScreen tiene sobrecargas: Kore la llama por su nombre y no puede elegir la anotada. Cámbiale el nombre | Darle a la pantalla un nombre único en el paquete y conservar el sufijo `Screen`. |
+| @KoreScreen requiere un nombre con el formato `<X>Screen`, con una base no vacía | Usar, por ejemplo, `NotesScreen` para cualquier tipo de destino. |
+| @KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre | Quitar el parámetro y usar `Stateful<XViewModel> { … }`. |
+| No se encontró `<VM>`. Declara el ViewModel en el mismo paquete que `<pantalla>` | Declarar `<X>ViewModel` en el paquete de `<X>Screen`. |
+| El ViewModel `<VM>` debe ser accesible desde el registro generado | Usar una clase pública o interna del módulo. |
+| `<VM>` debe ser una clase concreta sin genéricos que extienda KoreViewModel | Declarar una subclase concreta sin parámetros de tipo. |
+| Falta @KoreModel en `<VM>` | Anotar el ViewModel con `@KoreModel`. |
 | El parámetro `<P>` de @KoreScreen necesita un valor por defecto | Agregar un valor por defecto al parámetro. |
 | La ruta de @KoreScreen debe ser accesible desde el registro generado | Declarar un tipo que el registro pueda referenciar. |
 | La ruta `<R>` de @KoreScreen debe ser @Serializable | Anotar la ruta y activar la serialización de Kotlin. |

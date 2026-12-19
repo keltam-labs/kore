@@ -37,17 +37,20 @@ class KoreNavigationHistoryTest {
         lateinit var panelModel: Modelo
         val registry = KoreDestinationRegistry(
             listOf(
-                destino<Inicio>("inicio") { model ->
+                destino<Inicio>("inicio") {
+                    val model = modeloDeEntrada()
                     mainModel = model
                     BasicText("Inicio", Modifier.clickable { model.abrir(DetallePanel) })
                 },
-                destino<Ficha>("ficha") { model ->
+                destino<Ficha>("ficha") {
+                    val model = modeloDeEntrada()
                     BasicText("Ficha", Modifier.clickable { model.volver() })
                 },
                 destino<Seccion>("seccion", guards = listOf(Pantalla::class)) { BasicText("Protegida") },
                 destino<Salida>("salida") { BasicText("Salida") },
                 destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
-                destino<DetallePanel>("detalle", graph = GrafoPanel) { model ->
+                destino<DetallePanel>("detalle", graph = GrafoPanel) {
+                    val model = modeloDeEntrada()
                     panelModel = model
                     BasicText("Detalle", Modifier.clickable { model.volver() })
                 },

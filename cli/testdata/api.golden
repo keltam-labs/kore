@@ -3,56 +3,78 @@ Modificados: 1
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
-import com.keltam.kore.networking.DtoMapper
 import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
+import com.keltam.kore.networking.DtoMapper
 import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class PerfilDto(val text: String)
 
 @DtoMapper
-internal fun PerfilDto.toPerfil(): Perfil = Perfil(text)
+internal fun PerfilDto.toPerfil(): Perfil = Perfil(
+    text = text,
+)
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
+import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import com.keltam.kore.RemoteDS
 import com.keltam.kore.networking.Get
 import com.keltam.kore.networking.NetworkOutput
-import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 
 // kore:test api
 @RemoteDS
 interface PerfilRemoteDS {
-    @Get("items")
+    @Get(
+        path = "items",
+    )
     suspend fun items(): NetworkOutput<List<Perfil>>
 }
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDSTest.kt ===
 package com.ejemplo.notas.features.mi_perfil.data.api
 
+import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import com.keltam.kore.output.Output
 import com.keltam.kore.test.fakeHttpClient
-import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runTest
 
 class PerfilRemoteDSTest {
     @Test
     fun `Dada una respuesta JSON cuando se consultan los elementos entonces se convierten al modelo de dominio`() = runTest {
         val client = fakeHttpClient { request ->
-            assertEquals("/items", request.url.encodedPath)
+            assertEquals(
+                expected = "/items",
+                actual = request.url.encodedPath,
+            )
             respond(
                 content = """[{"text":"Comprar pan"}]""",
-                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
             )
         }
         try {
-            val remote = PerfilRemoteDSImpl(client, null)
-            assertEquals(Output.Success(listOf(Perfil("Comprar pan"))), remote.items())
+            val remote = PerfilRemoteDSImpl(
+                client = client,
+                errorMapper = null,
+            )
+            assertEquals(
+                expected = Output.Success(
+                    data = listOf(
+                        Perfil(
+                            text = "Comprar pan",
+                        ),
+                    ),
+                ),
+                actual = remote.items(),
+            )
         } finally {
             client.close()
         }

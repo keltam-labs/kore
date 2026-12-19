@@ -5,7 +5,8 @@ import com.keltam.kore.navigation.Main
 import kotlin.reflect.KClass
 
 /**
- * Registra un composable como destino. Recibe un ViewModel y puede tener otros parámetros con valor por defecto.
+ * Registra un composable como destino. La función `<X>Screen` usa `Stateful<XViewModel>` y solo admite
+ * parámetros con valor por defecto. En el mismo paquete, `<X>ViewModel` lleva `@KoreModel`.
  *
  * Usa [Description] en la clase de [route] para describir la pantalla.
  * El composable no admite parámetros de contexto.

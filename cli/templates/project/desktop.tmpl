@@ -8,13 +8,20 @@ import java.net.URI
 fun main(args: Array<String>) {
     startKore()
     args.firstOrNull()?.let { url ->
-        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) KoreDeepLinks.open(url)
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) {
+            KoreDeepLinks.open(
+                url = url,
+            )
+        }
     }
 {{else}}
 fun main() {
     startKore()
 {{end}}    application {
-        Window(onCloseRequest = ::exitApplication, title = {{quote .Project}}) {
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = {{quote .Project}},
+        ) {
             App()
         }
     }

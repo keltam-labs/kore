@@ -17,7 +17,6 @@ import com.keltam.kore.compiler.resolver.KoreSpecResolver
 import com.keltam.kore.compiler.resolver.NavigationBindings
 import com.keltam.kore.compiler.resolver.ResolvedViewModel
 import com.keltam.kore.compiler.resolver.ViewModelResolver
-import com.keltam.kore.compiler.resolver.expandedDeclaration
 import com.squareup.kotlinpoet.ksp.writeTo
 
 /** Escribe las salidas solo después de validar el grafo y los payloads, con sus dependencias incrementales. */
@@ -50,8 +49,7 @@ internal fun ProcessorRound.generateFiles(
     val stateEncoders = if (driverAvailable) {
         val modelsByName = viewModels.associateBy { it.spec.viewModel.canonicalName }
         screens.filter { it.driver }.forEach { screen ->
-            val model = screen.viewModel.declaration.expandedDeclaration() as? KSClassDeclaration
-                ?: return@forEach
+            val model = screen.viewModel
             val local = modelsByName[model.qualifiedName?.asString()]
             if (local == null && model.containingFile == null) {
                 logger.warn(

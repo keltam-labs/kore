@@ -41,7 +41,8 @@ node_modules/
 - `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
 - Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla con `@Description("…")` en la clase de la ruta. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Describe la pantalla con `@Description("…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
+  sin recibir el ViewModel. Declara `<X>ViewModel` con `@KoreModel` en el mismo paquete, también para diálogos y hojas.
   Usa `--shell <Clave>` para agregar `@InShell`.
   Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
   `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
@@ -147,8 +148,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.keltam.kore.navigation.KoreDeepLinks
 import com.ejemplo.notas.android.startKore as startAndroidKore
+import com.keltam.kore.navigation.KoreDeepLinks
 
 class KoreApplication : Application() {
     override fun onCreate() {
@@ -159,7 +160,9 @@ class KoreApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(
+            savedInstanceState = savedInstanceState,
+        )
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             intent.dataString?.let(KoreDeepLinks::open)
         }
@@ -167,7 +170,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
+        super.onNewIntent(
+            intent = intent,
+        )
         setIntent(intent)
         intent.dataString?.let(KoreDeepLinks::open)
     }
@@ -508,13 +513,15 @@ package com.ejemplo.notas
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.keltam.kore.navigation.KoreNavHost
 import com.ejemplo.notas.navigation.routes.notes.NotesRoute
+import com.keltam.kore.navigation.KoreNavHost
 
 @Composable
 fun App() {
     MaterialTheme {
-        KoreNavHost(start = NotesRoute)
+        KoreNavHost(
+            start = NotesRoute,
+        )
     }
 }
 === apps/main/src/commonMain/kotlin/com/ejemplo/notas/SessionShellFrame.kt ===
@@ -527,14 +534,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.keltam.kore.navigation.KoreShell
 import com.ejemplo.notas.navigation.routes.SessionShell
+import com.keltam.kore.navigation.KoreShell
 
-@KoreShell(SessionShell::class)
+@KoreShell(
+    key = SessionShell::class,
+)
 @Composable
 internal fun SessionShellFrame(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(8.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier.padding(
+                all = 8.dp,
+            ),
+        ) {
             content()
         }
     }
@@ -550,10 +565,17 @@ import java.net.URI
 fun main(args: Array<String>) {
     startKore()
     args.firstOrNull()?.let { url ->
-        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) KoreDeepLinks.open(url)
+        if (runCatching { URI(url).isAbsolute }.getOrDefault(false)) {
+            KoreDeepLinks.open(
+                url = url,
+            )
+        }
     }
     application {
-        Window(onCloseRequest = ::exitApplication, title = "Notas") {
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Notas",
+        ) {
             App()
         }
     }
@@ -565,9 +587,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
-import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import org.koin.core.context.stopKoin
 
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
@@ -580,7 +602,9 @@ class AppTest {
     fun `Dado el inicio de la app cuando se muestra la pantalla entonces aparece Notas`() = runComposeUiTest {
         startKore()
         setContent { App() }
-        onNodeWithText("Notas").assertIsDisplayed()
+        onNodeWithText(
+            text = "Notas",
+        ).assertIsDisplayed()
     }
 }
 === apps/main/src/iosMain/kotlin/com/ejemplo/notas/MainViewController.kt ===
@@ -594,7 +618,9 @@ fun startApp() {
     startKore()
 }
 
-fun openDeepLink(url: String) = KoreDeepLinks.open(url)
+fun openDeepLink(url: String) = KoreDeepLinks.open(
+    url = url,
+)
 
 fun MainViewController(): UIViewController = ComposeUIViewController { App() }
 === apps/main/src/jsMain/kotlin/com/ejemplo/notas/Main.kt ===
@@ -607,7 +633,9 @@ import kotlinx.browser.document
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     startKore()
-    ComposeViewport(document.body!!) { App() }
+    ComposeViewport(
+        viewportContainer = document.body!!,
+    ) { App() }
 }
 === apps/main/src/jsMain/resources/index.html ===
 <!doctype html>
@@ -632,7 +660,9 @@ import kotlinx.browser.document
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     startKore()
-    ComposeViewport(document.body!!) { App() }
+    ComposeViewport(
+        viewportContainer = document.body!!,
+    ) { App() }
 }
 === apps/main/src/wasmJsMain/resources/index.html ===
 <!doctype html>
@@ -762,8 +792,14 @@ private const val ApiBaseUrl = "https://api.example.com/"
 @HttpClientInstance
 fun apiClient(): HttpClient = HttpClient {
     expectSuccess = true
-    defaultRequest { url(ApiBaseUrl) }
-    install(ContentNegotiation) { json() }
+    defaultRequest {
+        url(
+            urlString = ApiBaseUrl,
+        )
+    }
+    install(
+        plugin = ContentNegotiation,
+    ) { json() }
 }
 === features/notes/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -833,8 +869,8 @@ kotlin {
 === features/notes/data/src/commonMain/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImpl.kt ===
 package com.ejemplo.notas.features.notes.data.repository
 
-import com.keltam.kore.Repository
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.keltam.kore.Repository
 
 // kore:test repository
 @Repository
@@ -859,9 +895,14 @@ class NotesRepositoryImplTest {
         val repository = NotesRepositoryImpl()
         val text = "Comprar pan"
 
-        repository.add(text)
+        repository.add(
+            text = text,
+        )
 
-        assertEquals(listOf(text), repository.list())
+        assertEquals(
+            expected = listOf(text),
+            actual = repository.list(),
+        )
     }
 }
 === features/notes/domain/build.gradle.kts ===
@@ -929,7 +970,9 @@ class AddNoteUC {
     data class Params(val text: String)
     data class Result(val text: String?)
     operator fun invoke(params: Params): Result =
-        Result(params.text.trim().takeIf { it.isNotEmpty() })
+        Result(
+            text = params.text.trim().takeIf { it.isNotEmpty() },
+        )
 }
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
@@ -941,11 +984,20 @@ class AddNoteUCTest {
     @Test
     fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
         val useCase = AddNoteUC()
-        val params = AddNoteUC.Params(" Comprar pan ")
+        val params = AddNoteUC.Params(
+            text = " Comprar pan ",
+        )
 
-        val result = useCase(params)
+        val result = useCase(
+            params = params,
+        )
 
-        assertEquals(AddNoteUC.Result("Comprar pan"), result)
+        assertEquals(
+            expected = AddNoteUC.Result(
+                text = "Comprar pan",
+            ),
+            actual = result,
+        )
     }
 }
 === features/notes/fixture/build.gradle.kts ===
@@ -1096,15 +1148,21 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
-    @Description("Carga las notas guardadas")
+    @Description(
+        value = "Carga las notas guardadas",
+    )
     data object Load : NotesUiIntent
 
     @Serializable
-    @Description("Actualiza el texto del borrador")
+    @Description(
+        value = "Actualiza el texto del borrador",
+    )
     data class Edit(val text: String) : NotesUiIntent
 
     @Serializable
-    @Description("Guarda el borrador y actualiza la lista")
+    @Description(
+        value = "Guarda el borrador y actualiza la lista",
+    )
     data object Add : NotesUiIntent
 }
 
@@ -1125,34 +1183,72 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ejemplo.notas.navigation.routes.Session
+import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.OnInit
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
 
-@KoreScreen(route = NotesRoute::class, graph = com.ejemplo.notas.navigation.routes.Session::class, deepLink = "notes/notes")
+@KoreScreen(
+    route = NotesRoute::class,
+    graph = Session::class,
+    deepLink = "notes/notes",
+)
 @Composable
-fun NotesScreen(viewModel: NotesViewModel) = NotesContent { viewModel }
-
-@Composable
-private fun NotesContent(viewModel: @Composable () -> NotesViewModel) = Stateful(handlerFactory = viewModel) {
+fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
-    OnInit { execUiIntent(NotesUiIntent.Load) }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Notas", style = MaterialTheme.typography.headlineSmall)
+    OnInit {
+        execUiIntent(
+            intent = NotesUiIntent.Load,
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(
+            all = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+        ),
+    ) {
+        Text(
+            text = "Notas",
+            style = MaterialTheme.typography.headlineSmall,
+        )
         OutlinedTextField(
             value = state.draft,
-            onValueChange = { execUiIntent(NotesUiIntent.Edit(it)) },
-            label = { Text("Nueva nota") },
+            onValueChange = {
+                execUiIntent(
+                    intent = NotesUiIntent.Edit(
+                        text = it,
+                    ),
+                )
+            },
+            label = {
+                Text(
+                    text = "Nueva nota",
+                )
+            },
         )
         Button(
-            onClick = { execUiIntent(NotesUiIntent.Add) },
+            onClick = {
+                execUiIntent(
+                    intent = NotesUiIntent.Add,
+                )
+            },
             enabled = state.draft.isNotBlank(),
-        ) { Text("Agregar") }
-        state.notes.forEach { Text(it) }
+        ) {
+            Text(
+                text = "Agregar",
+            )
+        }
+        state.notes.forEach {
+            Text(
+                text = it,
+            )
+        }
     }
 }
 
@@ -1160,8 +1256,12 @@ private fun NotesContent(viewModel: @Composable () -> NotesViewModel) = Stateful
 @Composable
 private fun NotesPreview() {
     MaterialTheme {
-        ScreenPreview(NotesUiState(notes = listOf("Comprar pan"))) {
-            NotesContent { error("La preview usa sus propios handlers") }
+        ScreenPreview(
+            uiState = NotesUiState(
+                notes = listOf("Comprar pan"),
+            ),
+        ) {
+            NotesScreen()
         }
     }
 }
@@ -1169,11 +1269,11 @@ private fun NotesPreview() {
 package com.ejemplo.notas.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
+import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
-import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
 
 // kore:test viewmodel example
 @KoreModel
@@ -1188,32 +1288,52 @@ class NotesViewModel(
     @Action(NotesUiIntent.Load::class)
     fun load() {
         val notes = repository.list()
-        setUiState { copy(notes = notes) }
+        setUiState {
+            copy(
+                notes = notes,
+            )
+        }
     }
 
     @Action(NotesUiIntent.Edit::class)
     fun edit(intent: NotesUiIntent.Edit) {
-        setUiState { copy(draft = intent.text) }
+        setUiState {
+            copy(
+                draft = intent.text,
+            )
+        }
     }
 
     @Action(NotesUiIntent.Add::class)
     fun add() {
-        val text = addNote(AddNoteUC.Params(uiState.draft)).text ?: return
-        repository.add(text)
+        val text = addNote(
+            params = AddNoteUC.Params(
+                text = uiState.draft,
+            ),
+        ).text ?: return
+        repository.add(
+            text = text,
+        )
         val notes = repository.list()
-        setUiState { copy(notes = notes, draft = "") }
+        setUiState {
+            copy(
+                notes = notes,
+                draft = "",
+            )
+        }
     }
 }
 === features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModelTest.kt ===
-@file:OptIn(com.keltam.kore.KoreInternalApi::class)
+@file:OptIn(KoreInternalApi::class)
 
 package com.ejemplo.notas.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
-import com.keltam.kore.test.awaitIdle
-import com.keltam.kore.test.runKoreTest
 import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
 import com.ejemplo.notas.features.notes.fixture.FakeNotesRepository
+import com.keltam.kore.KoreInternalApi
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -1221,15 +1341,41 @@ class NotesViewModelTest {
     @Test
     fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
         val repository = FakeNotesRepository()
-        val vm = NotesViewModel(SavedStateHandle(), repository, AddNoteUC())
-        vm.bindKoreIntents { dispatchNotesViewModelIntent(vm, it) }
-        vm.execUiIntent(NotesUiIntent.Edit("Comprar pan"))
-        awaitIdle(vm)
-        vm.execUiIntent(NotesUiIntent.Add)
-        awaitIdle(vm)
+        val vm = NotesViewModel(
+            savedStateHandle = SavedStateHandle(),
+            repository = repository,
+            addNote = AddNoteUC(),
+        )
+        vm.bindKoreIntents {
+            dispatchNotesViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
+        vm.execUiIntent(
+            intent = NotesUiIntent.Edit(
+                text = "Comprar pan",
+            ),
+        )
+        awaitIdle(
+            owner = vm,
+        )
 
-        assertEquals(listOf("Comprar pan"), vm.uiState.notes)
-        assertEquals("", vm.uiState.draft)
+        vm.execUiIntent(
+            intent = NotesUiIntent.Add,
+        )
+        awaitIdle(
+            owner = vm,
+        )
+
+        assertEquals(
+            expected = listOf("Comprar pan"),
+            actual = vm.uiState.notes,
+        )
+        assertEquals(
+            expected = "",
+            actual = vm.uiState.draft,
+        )
     }
 }
 === gradle.properties ===
@@ -1394,10 +1540,11 @@ object Public : KoreGraph()
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Session.kt ===
 package com.ejemplo.notas.navigation.routes
 
+import com.ejemplo.notas.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreGraph
 
 object Session : KoreGraph(
-    shell = com.ejemplo.notas.navigation.routes.SessionShell,
+    shell = SessionShell,
 )
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/SessionShell.kt ===
 package com.ejemplo.notas.navigation.routes
@@ -1412,7 +1559,9 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description("Muestra las notas y permite agregar una nueva")
+@Description(
+    value = "Muestra las notas y permite agregar una nueva",
+)
 data object NotesRoute
 === settings.gradle.kts ===
 pluginManagement {

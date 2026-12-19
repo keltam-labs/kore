@@ -1,6 +1,6 @@
 package {{.Package}}
 
-import androidx.compose.foundation.layout.Arrangement
+{{define "screen-imports"}}import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,31 +21,86 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 {{if .Shell}}import com.keltam.kore.navigation.InShell
 {{end}}import {{.BasePackage}}.navigation.routes.{{featurePackageName .Feature}}.{{.Name}}Route
-
-@KoreScreen(route = {{.Name}}Route::class, graph = {{.Graph}}::class{{if .DeepLink}}, deepLink = {{quote .DeepLink}}{{end}})
-{{if .Shell}}@InShell({{.Shell}}::class)
+{{end -}}
+{{$imports := .NavigationImports "screen" -}}
+{{$imports.Fixed}}{{$imports.Add .Graph "Graph"}}
+{{if .Shell}}{{$imports.Add .Shell "Shell"}}
+{{end}}
+@KoreScreen(
+    route = {{.Name}}Route::class,
+    graph = {{or ($imports.Alias .Graph) (shortName .Graph)}}::class,
+{{if .DeepLink}}    deepLink = {{quote .DeepLink}},
+{{end}})
+{{if .Shell}}@InShell(
+    key = {{or ($imports.Alias .Shell) (shortName .Shell)}}::class,
+)
 {{end}}@Composable
-fun {{.Name}}Screen(viewModel: {{.Name}}ViewModel) = {{.Name}}Content { viewModel }
-
-@Composable
-private fun {{.Name}}Content(viewModel: @Composable () -> {{.Name}}ViewModel) = Stateful(handlerFactory = viewModel) {
+fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
     val state by uiState()
-    {{if .Example}}OnInit { execUiIntent({{.Name}}UiIntent.Load) }
+    {{if .Example}}OnInit {
+        execUiIntent(
+            intent = {{.Name}}UiIntent.Load,
+        )
+    }
     {{end}}
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        {{if .Example}}Text("Notas", style = MaterialTheme.typography.headlineSmall)
+    Column(
+        modifier = Modifier.fillMaxSize().padding(
+            all = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(
+            space = 8.dp,
+        ),
+    ) {
+        {{if .Example}}Text(
+            text = "Notas",
+            style = MaterialTheme.typography.headlineSmall,
+        )
         OutlinedTextField(
             value = state.draft,
-            onValueChange = { execUiIntent({{.Name}}UiIntent.Edit(it)) },
-            label = { Text("Nueva nota") },
+            onValueChange = {
+                execUiIntent(
+                    intent = {{.Name}}UiIntent.Edit(
+                        text = it,
+                    ),
+                )
+            },
+            label = {
+                Text(
+                    text = "Nueva nota",
+                )
+            },
         )
         Button(
-            onClick = { execUiIntent({{.Name}}UiIntent.Add) },
+            onClick = {
+                execUiIntent(
+                    intent = {{.Name}}UiIntent.Add,
+                )
+            },
             enabled = state.draft.isNotBlank(),
-        ) { Text("Agregar") }
-        state.notes.forEach { Text(it) }
-        {{else}}Text("Contador: ${state.count}")
-        Button(onClick = { execUiIntent({{.Name}}UiIntent.Increment) }) { Text("Incrementar") }
+        ) {
+            Text(
+                text = "Agregar",
+            )
+        }
+        state.notes.forEach {
+            Text(
+                text = it,
+            )
+        }
+        {{else}}Text(
+            text = "Contador: ${state.count}",
+        )
+        Button(
+            onClick = {
+                execUiIntent(
+                    intent = {{.Name}}UiIntent.Increment,
+                )
+            },
+        ) {
+            Text(
+                text = "Incrementar",
+            )
+        }
         {{end}}
     }
 }
@@ -54,8 +109,12 @@ private fun {{.Name}}Content(viewModel: @Composable () -> {{.Name}}ViewModel) = 
 @Composable
 private fun {{.Name}}Preview() {
     MaterialTheme {
-        ScreenPreview({{.Name}}UiState({{if .Example}}notes = listOf("Comprar pan"){{end}})) {
-            {{.Name}}Content { error("La preview usa sus propios handlers") }
+        ScreenPreview(
+            uiState = {{.Name}}UiState({{if .Example}}
+                notes = listOf("Comprar pan"),
+            {{end}}),
+        ) {
+            {{.Name}}Screen()
         }
     }
 }

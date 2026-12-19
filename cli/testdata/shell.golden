@@ -10,14 +10,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.keltam.kore.navigation.KoreShell
 import com.ejemplo.notas.navigation.routes.PerfilShell
+import com.keltam.kore.navigation.KoreShell
 
-@KoreShell(PerfilShell::class)
+@KoreShell(
+    key = PerfilShell::class,
+)
 @Composable
 internal fun PerfilShellFrame(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(8.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier.padding(
+                all = 8.dp,
+            ),
+        ) {
             content()
         }
     }

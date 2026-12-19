@@ -4,7 +4,8 @@
 - `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
 - Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
 - Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla con `@Description("…")` en la clase de la ruta. El composable recibe su ViewModel anotado con `@KoreModel`.
+  Describe la pantalla con `@Description("…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
+  sin recibir el ViewModel. Declara `<X>ViewModel` con `@KoreModel` en el mismo paquete, también para diálogos y hojas.
   Usa `--shell <Clave>` para agregar `@InShell`.
 {{if .ReceiveLinks}}  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
   `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado

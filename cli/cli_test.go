@@ -265,6 +265,10 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
 			initial := read(t, root, screenDir+"notes/NotesScreen.kt")
+			if !bytes.Contains(initial, []byte("fun NotesScreen() = Stateful<NotesViewModel> {")) ||
+				!bytes.Contains(initial, []byte("            NotesScreen()")) || bytes.Contains(initial, []byte("NotesContent")) {
+				t.Fatal("la pantalla y la preview deben compartir NotesScreen()")
+			}
 			if !bytes.Contains(initial, []byte(`deepLink = "notes/notes"`)) {
 				t.Fatal("falta deepLink en NotesScreen")
 			}
@@ -453,7 +457,7 @@ func TestNewGolden(t *testing.T) {
 	})
 }
 
-func TestScreenDefaultDeepLink(t *testing.T) {
+func TestScreenDefaultDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	invoke(t, root, "new", "feature", "mi-perfil")
@@ -464,7 +468,7 @@ func TestScreenDefaultDeepLink(t *testing.T) {
 		"--route-args", "id,note-title,id")
 }
 
-func TestScreenDeepLink(t *testing.T) {
+func TestScreenDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 
@@ -849,13 +853,60 @@ func checkScreenGraph(t *testing.T, root string, result report, graph string) {
 	t.Helper()
 	for _, file := range result.Created {
 		if strings.HasSuffix(file, "Screen.kt") {
-			if !strings.Contains(string(read(t, root, file)), "graph = "+graph+"::class") {
+			body := string(read(t, root, file))
+			if !strings.Contains(body, "import "+graph+"\n") ||
+				!strings.Contains(body, "graph = "+shortName(graph)+"::class,") {
 				t.Fatalf("%s debe usar el grafo %s", file, graph)
 			}
 			return
 		}
 	}
 	t.Fatal("falta la pantalla generada")
+}
+
+func TestScreenImportCollisions(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
+
+object Button : KoreGraph()
+object Grafos {
+    object Cuenta : KoreGraph()
+}
+object Paneles {
+    object Cuenta : KoreShellKey
+}
+`)
+	for _, tc := range []struct {
+		name, graph, shell string
+		expected           []string
+	}{
+		{"Compose", "Button", "", []string{
+			"import androidx.compose.material3.Button\n",
+			"import ejemplo.nav.Button as ButtonGraph\n",
+			"graph = ButtonGraph::class,",
+		}},
+		{"Anidadas", "Grafos.Cuenta", "Paneles.Cuenta", []string{
+			"import ejemplo.nav.Grafos.Cuenta\n",
+			"import ejemplo.nav.Paneles.Cuenta as CuentaShell\n",
+			"graph = Cuenta::class,",
+			"@InShell(\n    key = CuentaShell::class,\n)",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{"new", "screen", "notes", tc.name, "--graph", tc.graph}
+			if tc.shell != "" {
+				args = append(args, "--shell", tc.shell)
+			}
+			result := invoke(t, root, args...)
+			generated := snapshot(t, root, result.Created)
+			for _, want := range tc.expected {
+				if !strings.Contains(generated, want) {
+					t.Errorf("falta %q en la pantalla generada", want)
+				}
+			}
+		})
+	}
 }
 
 func TestNestedNavigationObjects(t *testing.T) {
@@ -876,8 +927,10 @@ object Otro : KoreGraph()
 	result := invoke(t, root, "new", "screen", "notes", "Detalle",
 		"--graph", "Contenedor.Graphs.Cuenta", "--shell", "ejemplo.nav.Contenedor.PanelShell")
 	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
-	if !strings.Contains(snapshot(t, root, result.Created), "@InShell(ejemplo.nav.Contenedor.PanelShell::class)") {
-		t.Fatal("la pantalla debe usar el nombre calificado de la Shell anidada")
+	generated := snapshot(t, root, result.Created)
+	if !strings.Contains(generated, "import ejemplo.nav.Contenedor.PanelShell\n") ||
+		!strings.Contains(generated, "@InShell(\n    key = PanelShell::class,\n)") {
+		t.Fatal("la pantalla debe importar la Shell anidada")
 	}
 	invoke(t, root, "new", "feature", "perfil")
 	put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existente.kt", `package ejemplo

@@ -56,11 +56,6 @@ class AboutViewModel(
         nav.navigate(ServerInfoRoute)
     }
 
-    @Action(AboutUiIntent.ConfirmServerInfo::class, returnsResult = [AboutUiIntent.ServerInfoRead::class])
-    fun confirmServerInfo(nav: Navigator) {
-        nav.back(result = AboutUiIntent.ServerInfoRead("Detalles del servidor leídos"))
-    }
-
     @Action(AboutUiIntent.ServerInfoRead::class)
     fun showServerInfoResult(intent: AboutUiIntent.ServerInfoRead) {
         setUiState { copy(serverInfo = intent.message) }
@@ -100,7 +95,6 @@ sealed interface AboutUiIntent : UiIntent {
     data object ResetNotes : AboutUiIntent
     data object Back : AboutUiIntent
     data object OpenServerInfo : AboutUiIntent
-    data object ConfirmServerInfo : AboutUiIntent
     data class ServerInfoRead(val message: String) : AboutUiIntent
 }
 

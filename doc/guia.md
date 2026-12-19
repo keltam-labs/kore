@@ -126,17 +126,15 @@ Para dos casos especiales, `kore` trae dos ayudas más:
 
 ## 3. La pantalla
 
-`kore-compose` une la pantalla con su ViewModel. El host resuelve el ViewModel de la entrada y la pantalla
-lo pasa a `Stateful` mediante `handlerFactory`. Dentro están los interactores.
+Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
+La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+El host crea la instancia de la entrada después de los guards. Los demás parámetros necesitan un valor por defecto.
 Los composables con `@KoreScreen` o `@KoreShell` no admiten parámetros de contexto.
 
 ```kotlin
 @KoreScreen(route = NotesRoute::class, deepLink = "notes")
 @Composable
-fun NotesScreen(viewModel: NotesViewModel) = NotesBody { viewModel }
-
-@Composable
-private fun NotesBody(viewModel: @Composable () -> NotesViewModel) = Stateful(handlerFactory = viewModel) {
+fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
 
@@ -170,8 +168,8 @@ private fun NotesBody(viewModel: @Composable () -> NotesViewModel) = Stateful(ha
   ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
   dibuja con el suyo.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
-  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesBody { error("Solo para el destino") } }`.
-  En la preview, `Stateful` usa el estado y los handlers simulados sin ejecutar la lambda del ViewModel.
+  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen() }`.
+  En la preview, `Stateful` usa el estado y los handlers simulados sin consultar a Koin.
 
 ### Navegación
 
@@ -197,7 +195,7 @@ data object AboutRoute
 
 @KoreScreen(route = AboutRoute::class, deepLink = "notes/about")
 @Composable
-fun AboutScreen(viewModel: AboutViewModel) = Stateful(handlerFactory = { viewModel }) {
+fun AboutScreen() = Stateful<AboutViewModel> {
     Text("Acerca de Notas")
 }
 

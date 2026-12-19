@@ -3,6 +3,7 @@ package com.keltam.kore.compose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,18 +13,26 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.ViewModel
 import com.keltam.kore.DispatcherProvider
 import com.keltam.kore.KoreDispatchers
+import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.handler.enableUiSubstate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 /** Los interactores de [StatefulScope] con un `KoreViewModel` real. */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class StatefulTest {
 
     private val previous = KoreDispatchers.provider
@@ -36,14 +45,16 @@ class StatefulTest {
     }
 
     @AfterTest fun tearDown() {
+        stopKoin()
         KoreDispatchers.provider = previous
     }
 
     @Test
     fun givenStateful_whenIntentChangesState_thenScreenShowsNewState() = runComposeUiTest {
         val viewModel = CounterViewModel()
+        startCounterKoin(viewModel)
         setContent {
-            Stateful(handlerFactory = { viewModel }) {
+            Stateful<CounterViewModel> {
                 val state by uiState()
                 Text("count=${state.count}", Modifier.clickable { execUiIntent(CounterUiIntent.Increment) })
             }
@@ -59,8 +70,9 @@ class StatefulTest {
     fun givenOnUiEffect_whenViewModelSendsEffects_thenReceivesEachOnceInOrder() = runComposeUiTest {
         val viewModel = CounterViewModel()
         val received = mutableStateListOf<CounterUiEffect>()
+        startCounterKoin(viewModel)
         setContent {
-            Stateful(handlerFactory = { viewModel }) {
+            Stateful<CounterViewModel> {
                 OnUiEffect { received += it }
             }
         }
@@ -78,9 +90,10 @@ class StatefulTest {
     fun givenOnInit_whenScreenLeavesAndComesBack_thenRunsOncePerViewModel() = runComposeUiTest {
         val viewModel = CounterViewModel()
         var shown by mutableStateOf(true)
+        startCounterKoin(viewModel)
         setContent {
             if (shown) {
-                Stateful(handlerFactory = { viewModel }) {
+                Stateful<CounterViewModel> {
                     OnInit { execUiIntent(CounterUiIntent.Load) }
                 }
             }
@@ -97,8 +110,9 @@ class StatefulTest {
     @Test
     fun givenLoader_whenViewModelStartsAndStopsLoading_thenScreenFollows() = runComposeUiTest {
         val viewModel = CounterViewModel()
+        startCounterKoin(viewModel)
         setContent {
-            Stateful(handlerFactory = { viewModel }) {
+            Stateful<CounterViewModel> {
                 val loading by isLoading()
                 Text(if (loading) "cargando" else "listo")
             }
@@ -115,8 +129,9 @@ class StatefulTest {
     @Test
     fun givenSubstateInteractors_whenScreenEnablesAndDisables_thenViewModelAndScreenAgree() = runComposeUiTest {
         val viewModel = CounterViewModel()
+        startCounterKoin(viewModel)
         setContent {
-            Stateful(handlerFactory = { viewModel }) {
+            Stateful<CounterViewModel> {
                 val enabled by uiSubstateIsEnabled<Confirm>()
                 Column {
                     Text(if (enabled) "abierto" else "cerrado")
@@ -139,4 +154,49 @@ class StatefulTest {
         viewModel.enableUiSubstate(Confirm("desde el ViewModel"))
         onNodeWithText("texto=desde el ViewModel").assertExists()
     }
+
+    @Test
+    fun givenEntryWithoutKoin_whenComposing_thenUsesSameInstance() = runComposeUiTest {
+        val model = CounterViewModel()
+        setContent {
+            CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to model)) {
+                Stateful<CounterViewModel> { assertSame(model, handler) }
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun givenDifferentEntryModel_whenComposing_thenReportsRouteAndBothTypes() {
+        val failure = assertFailsWith<IllegalStateException> {
+            runComposeUiTest {
+                setContent {
+                    CompositionLocalProvider(LocalEntryViewModel provides ("Contador" to OtherViewModel())) {
+                        Stateful<CounterViewModel> {}
+                    }
+                }
+                waitForIdle()
+            }
+        }
+        assertEquals("[Kore] Contador resuelve OtherViewModel, pero Stateful pide CounterViewModel", failure.message)
+    }
+
+    @Test
+    fun givenPreviewInsideEntry_whenComposing_thenIgnoresEntryAndKoin() = runComposeUiTest {
+        val model = OtherViewModel()
+        setContent {
+            CompositionLocalProvider(LocalEntryViewModel provides ("Otra" to model)) {
+                ScreenPreview(CounterUiState(count = 7)) {
+                    Stateful<CounterViewModel> { Text("count=${uiState().value.count}") }
+                }
+            }
+        }
+        onNodeWithText("count=7").assertExists()
+    }
+
+    private class OtherViewModel : ViewModel()
+}
+
+internal fun startCounterKoin(model: CounterViewModel) {
+    startKoin { modules(module { viewModel { model } }) }
 }

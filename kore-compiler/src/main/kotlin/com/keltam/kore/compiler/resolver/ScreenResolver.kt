@@ -8,12 +8,12 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.Modifier
 import com.keltam.kore.compiler.KoreNames
 
 internal data class ResolvedScreen(
     val function: KSFunctionDeclaration,
-    val parameter: String,
-    val viewModel: KSType,
+    val viewModel: KSClassDeclaration,
     val route: KSClassDeclaration,
     val graph: KSClassDeclaration,
     val kind: String,
@@ -51,23 +51,41 @@ internal object ScreenResolver {
             logger.error("@KoreScreen requiere un composable de nivel superior accesible, sin receptor ni parámetros de tipo", function)
             return null
         }
-        val viewModels = function.parameters.map { it to it.type.resolve() }.filter { (_, type) ->
-            (type.declaration.expandedDeclaration() as? KSClassDeclaration)?.isOrExtends(KoreNames.KORE_VIEW_MODEL) == true
-        }
-        val (parameter, viewModel) = viewModels.singleOrNull() ?: run {
-            logger.error("@KoreScreen requiere exactamente un parámetro KoreViewModel. Se encontraron ${viewModels.size}", function)
+        if (function.reportOverloads("@KoreScreen", resolver, logger)) return null
+        val name = function.simpleName.asString()
+        val base = name.removeSuffix("Screen")
+        if (base == name || base.isEmpty()) {
+            logger.error("@KoreScreen requiere un nombre con el formato <X>Screen, con una base no vacía", function)
             return null
         }
-        val model = viewModel.declaration.expandedDeclaration() as KSClassDeclaration
-        if (viewModel.isMarkedNullable || parameter.isVararg || !model.isAccessibleInModule()) {
-            logger.error("El parámetro KoreViewModel de @KoreScreen debe ser accesible y no anulable", parameter)
+        val hasModelParameter = function.parameters.any {
+            val type = it.type.resolve().declaration.expandedDeclaration()
+            (type as? KSClassDeclaration)?.isOrExtends(KoreNames.KORE_VIEW_MODEL) == true
+        }
+        if (hasModelParameter) {
+            logger.error("@KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre", function)
             return null
         }
-        if (!model.isConcreteClass() || model.findAnnotation(KoreNames.KORE_MODEL) == null) {
-            logger.error("El parámetro KoreViewModel de @KoreScreen debe ser una clase concreta con @KoreModel", parameter)
+        val packageName = function.packageName.asString()
+        val modelName = if (packageName.isEmpty()) "${base}ViewModel" else "$packageName.${base}ViewModel"
+        val model = resolver.getClassDeclarationByName(resolver.getKSNameFromString(modelName))
+        if (model == null) {
+            logger.error("No se encontró $modelName. Declara el ViewModel en el mismo paquete que $name", function)
             return null
         }
-        function.parameters.filter { it != parameter && !it.hasDefault }.forEach {
+        if (!model.isAccessibleInModule() || (model.containingFile == null && Modifier.INTERNAL in model.modifiers)) {
+            logger.error("El ViewModel $modelName debe ser accesible desde el registro generado", function)
+            return null
+        }
+        if (!model.isConcreteClass() || model.isGenericOrInner() || !model.isOrExtends(KoreNames.KORE_VIEW_MODEL)) {
+            logger.error("$modelName debe ser una clase concreta sin genéricos que extienda KoreViewModel", function)
+            return null
+        }
+        if (model.findAnnotation(KoreNames.KORE_MODEL) == null) {
+            logger.error("Falta @KoreModel en $modelName", function)
+            return null
+        }
+        function.parameters.filterNot { it.hasDefault }.forEach {
             logger.error("El parámetro ${it.name?.asString()} de @KoreScreen necesita un valor por defecto", it)
         }
         val annotation = checkNotNull(function.findAnnotation(ANNOTATION))
@@ -131,7 +149,7 @@ internal object ScreenResolver {
             logger.error("@Guarded repite la clave $it en la misma pantalla", function)
         }
         return ResolvedScreen(
-            function, checkNotNull(parameter.name).asString(), viewModel, route, graph, kind,
+            function, model, route, graph, kind,
             payload, deepLink,
             shell, noShell, transition, guards, annotation.argument("driver") != false,
         )

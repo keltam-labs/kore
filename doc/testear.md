@@ -6,6 +6,19 @@ plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cam
 un mensaje claro si no pasa, y `collectUiEffects`, que junta los efectos que envía el ViewModel.
 Los tests de Kore usan este mismo artefacto.
 
+## Probar la pantalla
+
+Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
+La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+En un test de Compose sin host, registra el ViewModel en un módulo de Koin. Para probar solo la UI,
+usa el estado de `ScreenPreview` sin iniciar Koin.
+
+```kotlin
+setContent {
+    ScreenPreview(NotesUiState()) { NotesScreen() }
+}
+```
+
 ## La dependencia
 
 ```kotlin

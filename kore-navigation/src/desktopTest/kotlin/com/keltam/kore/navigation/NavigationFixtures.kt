@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.toRoute
 import com.keltam.kore.DestinationKind
+import com.keltam.kore.compose.LocalEntryViewModel
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.UncaughtIntentErrors
 import com.keltam.kore.KoreViewModel
@@ -35,7 +36,8 @@ internal fun iniciarKoin(registry: KoreDestinationRegistry = registro(), bind: (
 internal fun registro(onFicha: @Composable (Modelo) -> Unit = {}) = KoreDestinationRegistry(
     listOf(
         destino<Inicio>("inicio") { BasicText("Inicio") },
-        destino<Ficha>("ficha", deepLink = "fichas/{id}") { model ->
+        destino<Ficha>("ficha", deepLink = "fichas/{id}") {
+            val model = modeloDeEntrada()
             onFicha(model)
             val ficha = model.route<Ficha>()
             BasicText("${ficha.id}: ${ficha.titulo}")
@@ -46,6 +48,11 @@ internal fun registro(onFicha: @Composable (Modelo) -> Unit = {}) = KoreDestinat
     ),
 )
 
+@OptIn(KoreInternalApi::class)
+@Composable
+internal fun modeloDeEntrada(): Modelo = checkNotNull(LocalEntryViewModel.current).second as Modelo
+
+@OptIn(KoreInternalApi::class)
 internal inline fun <reified R : Any> destino(
     serialName: String,
     kind: DestinationKind = DestinationKind.Screen,
@@ -54,7 +61,7 @@ internal inline fun <reified R : Any> destino(
     transition: KClass<out KoreTransitionKey>? = null,
     guards: List<KClass<out KoreGuardKey>> = emptyList(),
     deepLink: String? = null,
-    noinline screen: @Composable (Modelo) -> Unit,
+    noinline screen: @Composable () -> Unit,
 ): KoreDestination = KoreDestination(
     route = R::class,
     name = requireNotNull(R::class.qualifiedName),

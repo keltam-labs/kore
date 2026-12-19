@@ -17,7 +17,9 @@ class KoreApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(
+            savedInstanceState = savedInstanceState,
+        )
 {{if .ReceiveLinks}}        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             intent.dataString?.let(KoreDeepLinks::open)
         }
@@ -25,7 +27,9 @@ class MainActivity : ComponentActivity() {
     }
 {{if .ReceiveLinks}}
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
+        super.onNewIntent(
+            intent = intent,
+        )
         setIntent(intent)
         intent.dataString?.let(KoreDeepLinks::open)
     }

@@ -701,8 +701,8 @@ class KoreNavigationHostsTest {
 
     private fun registroHosts(onInicio: (Modelo) -> Unit) = KoreDestinationRegistry(
         listOf(
-            destino<Inicio>("inicio") { model -> onInicio(model); BasicText("Inicio") },
-            destino<Ficha>("ficha") { model -> onInicio(model); BasicText("Ficha") },
+            destino<Inicio>("inicio") { onInicio(modeloDeEntrada()); BasicText("Inicio") },
+            destino<Ficha>("ficha") { onInicio(modeloDeEntrada()); BasicText("Ficha") },
             destino<Seccion>("seccion") { BasicText("Sección") },
             destino<PanelInicio>("panel", graph = GrafoPanel) { BasicText("Panel") },
             destino<DetallePanel>("detalle-panel", graph = GrafoPanel) { BasicText("Detalle del panel") },
