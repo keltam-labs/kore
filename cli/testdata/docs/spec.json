@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 4,
   "modules": [
     {
       "id": ":apps:main",
@@ -27,7 +27,6 @@
               "fields": [],
               "action": {
                 "name": "signOut",
-                "description": "Cierra sesión y vuelve al acceso.",
                 "handles": "com.ejemplo.shell.SessionIntent.SignOut",
                 "navigatesTo": [
                   {
@@ -104,7 +103,6 @@
               "action": {
                 "name": "open",
                 "handles": "com.ejemplo.notes.NotesIntent.Open",
-                "description": "Abre el detalle de la nota.",
                 "navigatesTo": [
                   {
                     "name": "com.ejemplo.routes.DetailRoute",

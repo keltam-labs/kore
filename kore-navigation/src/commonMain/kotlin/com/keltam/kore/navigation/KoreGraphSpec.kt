@@ -101,7 +101,7 @@ public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
             }
     }
     return buildJsonObject {
-        put("schemaVersion", 3)
+        put("schemaVersion", 4)
         putJsonArray("modules") {
             modules.forEach { module ->
                 add(buildJsonObject {

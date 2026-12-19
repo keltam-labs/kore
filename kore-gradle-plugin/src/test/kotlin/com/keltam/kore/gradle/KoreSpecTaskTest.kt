@@ -50,7 +50,7 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
         val expectedLine = "kore-spec: ${specFile.canonicalPath}"
         assertContains(result.output.lineSequence().toList(), expectedLine)
         val spec = specFile.readText()
-        assertContains(spec, "\"schemaVersion\":3")
+        assertContains(spec, "\"schemaVersion\":4")
         assertContains(spec, "\"id\":\":consumer\"")
         assertTrue(spec.trim().startsWith("{") && spec.trim().endsWith("}"))
 

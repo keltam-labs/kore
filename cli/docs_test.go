@@ -171,17 +171,18 @@ func TestDocsCheck(t *testing.T) {
 	}
 }
 
-func TestGivenV2AndV3_whenReadingSpec_thenValidatesApiClients(t *testing.T) {
+func TestGivenSupportedVersions_whenReadingSpec_thenValidatesApiClients(t *testing.T) {
 	for _, tc := range []struct {
 		version int
 		field   string
-	}{{2, "ktorfit"}, {3, "client"}} {
+	}{{2, "ktorfit"}, {3, "client"}, {4, "client"}} {
 		data := fmt.Appendf(nil, `{"schemaVersion":%d,"modules":[{
 			"id":":feature:notes","screens":[],"shells":[],"graphs":[],"viewModels":[],
 			"useCases":[],"repositories":[],"dataSources":[],"substates":[],
 			"apis":[{"name":"notes.NotesRemoteDS","%s":"notes","endpoints":[]}]
 		}]}`, tc.version, tc.field)
-		if _, err := readSpec(data); err != nil {
+		spec, err := readSpec(data)
+		if err != nil {
 			t.Fatalf("spec v%d: %v", tc.version, err)
 		}
 		invalid := bytes.Replace(data, []byte(`"notes"`), []byte("42"), 1)
@@ -190,40 +191,46 @@ func TestGivenV2AndV3_whenReadingSpec_thenValidatesApiClients(t *testing.T) {
 		}
 		if tc.version == 2 {
 			var root map[string]any
-			if err := json.Unmarshal(data, &root); err != nil {
+			if err := json.Unmarshal(spec.raw, &root); err != nil {
 				t.Fatal(err)
 			}
-			upgradeSpecV2(root)
 			module := root["modules"].([]any)[0].(map[string]any)
 			api := module["apis"].([]any)[0].(map[string]any)
-			if _, legacy := api["ktorfit"]; legacy || api["client"] != "notes" || root["schemaVersion"] != 3 {
+			if _, legacy := api["ktorfit"]; legacy || api["client"] != "notes" || root["schemaVersion"] != float64(4) {
 				t.Fatalf("normalización v2: %v", root)
 			}
 		}
 	}
 }
 
-func TestDocsV3IgnoresActionDescription(t *testing.T) {
+func TestDocsMigratesLegacyActionDescription(t *testing.T) {
 	data, err := os.ReadFile("testdata/docs/spec.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	v3 := bytes.Replace(data, []byte(`"schemaVersion": 2`), []byte(`"schemaVersion": 3`), 1)
-	if bytes.Equal(v3, data) || !bytes.Contains(v3, []byte("Abre el detalle de la nota.")) {
-		t.Fatal("se esperaba un spec v2 con la descripción de la acción open")
+	invalidV4 := bytes.Replace(data, []byte(`"name": "open",`),
+		[]byte(`"name": "open", "description": "Abre el detalle de la nota.",`), 1)
+	if _, err := readSpec(invalidV4); err == nil {
+		t.Fatal("v4 aceptó action.description")
 	}
-	spec, err := readSpec(v3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := renderDocs(spec, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"feature-notes.md", "index.jsonl"} {
-		content := string(files[name])
-		if !strings.Contains(content, "Selecciona la nota indicada.") || strings.Contains(content, "Abre el detalle de la nota.") {
-			t.Errorf("%s debe usar solo la descripción del intent Open", name)
+	for _, version := range []int{2, 3} {
+		legacy := bytes.Replace(invalidV4, []byte(`"schemaVersion": 4`), fmt.Appendf(nil, `"schemaVersion": %d`, version), 1)
+		spec, err := readSpec(legacy)
+		if err != nil {
+			t.Fatalf("spec v%d: %v", version, err)
+		}
+		if !bytes.Contains(spec.raw, []byte(`"schemaVersion":4`)) || bytes.Contains(spec.raw, []byte("Abre el detalle de la nota.")) {
+			t.Fatalf("spec v%d: se esperaba v4 sin la descripción de la acción", version)
+		}
+		files, err := renderDocs(spec, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"feature-notes.md", "index.jsonl"} {
+			content := string(files[name])
+			if !strings.Contains(content, "Selecciona la nota indicada.") || strings.Contains(content, "Abre el detalle de la nota.") {
+				t.Errorf("%s debe usar solo la descripción del intent Open", name)
+			}
 		}
 	}
 }
@@ -231,9 +238,10 @@ func TestDocsV3IgnoresActionDescription(t *testing.T) {
 func TestDocsInvalidSpec(t *testing.T) {
 	for _, invalid := range []string{
 		`{"schemaVersion":1,"modules":[]}`,
+		`{"schemaVersion":5,"modules":[]}`,
 		`{"schemaVersion":2,"modules":[{"id":":app"}]}`,
-		`{"schemaVersion":2,"modules":[], "extra":true}`,
-		`{"schemaVersion":2,"modules":[]} null`,
+		`{"schemaVersion":4,"modules":[], "extra":true}`,
+		`{"schemaVersion":4,"modules":[]} null`,
 	} {
 		root := tempProject(t)
 		writeDocsFixture(t, filepath.Join(root, "spec.json"), []byte(invalid))
@@ -279,7 +287,7 @@ func TestDocsOwnership(t *testing.T) {
 	}
 	manual := filepath.Join(out, "feature-manual.md")
 	writeDocsFixture(t, manual, []byte("página manual"))
-	writeDocsFixture(t, specPath, []byte(`{"schemaVersion":2,"modules":[]}`))
+	writeDocsFixture(t, specPath, []byte(`{"schemaVersion":4,"modules":[]}`))
 	stderr.Reset()
 	if Run(append(args, "--check"), root, &stdout, &stderr) == 0 ||
 		!strings.Contains(stderr.String(), "sobra feature-notes.md") ||
@@ -411,7 +419,7 @@ func TestDocsProtectsRetiredPages(t *testing.T) {
 			} else {
 				put(t, out, page, "edición manual")
 			}
-			put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+			put(t, root, "spec.json", `{"schemaVersion":4,"modules":[]}`)
 			before := snapshot(t, out, pathsIn(t, out))
 			runDocsError(t, root, "no se pudo eliminar "+page, args...)
 			runDocsError(t, root, "--force", args...)
@@ -434,7 +442,7 @@ func TestDocsInvalidManifestRecovery(t *testing.T) {
 		`{"version":2,"files":["feature-ajena.md"],"sha256":{}}`,
 	} {
 		root := tempProject(t)
-		put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+		put(t, root, "spec.json", `{"schemaVersion":4,"modules":[]}`)
 		args := []string{"docs", "--spec", "spec.json"}
 		runDocsOK(t, root, args...)
 		out := filepath.Join(root, "docs", "kore")
@@ -455,7 +463,7 @@ func TestDocsInvalidManifestRecovery(t *testing.T) {
 
 func TestDocsExplicitSpecReturnsProjectErrors(t *testing.T) {
 	root := tempProject(t)
-	put(t, root, "spec.json", `{"schemaVersion":2,"modules":[]}`)
+	put(t, root, "spec.json", `{"schemaVersion":4,"modules":[]}`)
 	args := []string{"docs", "--spec", "spec.json"}
 	runDocsOK(t, root, args...)
 	put(t, root, "kore.json", "{")

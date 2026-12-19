@@ -194,7 +194,7 @@ func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile
 	if err != nil {
 		return projectFile{}, nil, fmt.Errorf("spec inválido: %w", err)
 	}
-	return file, &projectSpec{data: data, doc: doc}, nil
+	return file, &projectSpec{data: doc.raw, doc: doc}, nil
 }
 
 type projectFile struct {

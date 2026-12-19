@@ -143,6 +143,7 @@ class KoreSpecProcessorTest {
             val check = loader.loadClass("app.Check")
             check.getMethod("run").invoke(check.getField("INSTANCE").get(null)) as String
         }
+        assertEquals(JsonPrimitive(4), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
         val modules = modules(json)
         assertEquals(listOf("app", "notes", "profile"), modules.map { it.string("id") })
         modules.drop(1).forEach { module ->
@@ -212,7 +213,7 @@ class KoreSpecProcessorTest {
 
         assertEquals(ExitCode.OK, result.exitCode, result.messages)
         val json = result.run("nav.Check")
-        assertEquals(JsonPrimitive(3), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
+        assertEquals(JsonPrimitive(4), Json.parseToJsonElement(json).jsonObject.getValue("schemaVersion"))
         val intents = modules(json).single().objects("viewModels").single().objects("intents")
         val actions = intents.associate { it.string("name") to it.getValue("action").jsonObject }
         val open = actions.getValue("nav.Intent.Open")

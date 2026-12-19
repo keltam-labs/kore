@@ -13,7 +13,10 @@ Sin descripción, `screens[].description` y `viewModels[].description` valen `""
 
 KSP genera un spec por módulo. La app reúne los specs descubiertos, incluidos los módulos
 indirectos, y expone `koreSpec` y `koreSpecToJson()` en su paquete. Ambos devuelven el mismo JSON.
-El Kore spec usa `schemaVersion: 3`. La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
+El Kore spec usa `schemaVersion: 4`. La CLI también lee v2 y v3. Al migrar esas versiones, descarta
+`action.description` y conserva la descripción del intent. En v2 también cambia `ktorfit` por `client`.
+
+La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
 repositorios, fuentes de datos, APIs y substates.
 
 ## Fuentes remotas

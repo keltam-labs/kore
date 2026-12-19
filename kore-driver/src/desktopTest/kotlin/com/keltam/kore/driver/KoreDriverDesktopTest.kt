@@ -186,7 +186,7 @@ class KoreDriverDesktopTest {
         onNodeWithText("panel").assertIsDisplayed()
         assertEquals(Target, assertIs<KoreNavigationResult.Navigated>(driver.back(Panel).outcome).route)
         assertEquals(KoreNavigationCause.Back, driver.history().value.last().cause)
-        assertEquals(JsonPrimitive(2), driver.spec()["schemaVersion"])
+        assertEquals(JsonPrimitive(4), driver.spec()["schemaVersion"])
 
         // Un intent permitido puede pedir una ruta que la política oculta.
         redirect = null

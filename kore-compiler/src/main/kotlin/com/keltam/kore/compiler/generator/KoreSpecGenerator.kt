@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
 
 /** Escribe el JSON del módulo y las referencias a los fragmentos transitivos. */
 internal object KoreSpecGenerator {
-    private const val PREFIX = "{\"schemaVersion\":3,\"modules\":["
+    private const val PREFIX = "{\"schemaVersion\":4,\"modules\":["
     private const val SUFFIX = "]}"
 
     fun generate(
@@ -63,12 +63,12 @@ internal object KoreSpecGenerator {
                     .build())
                 .build())
             .addProperty(PropertySpec.builder("moduleSpecs", MAP.parameterizedBy(STRING, STRING))
-                .addKdoc("Fragmentos JSON por id de módulo, incluidos los de las dependencias transitivas.")
+                .addKdoc("Specs JSON con versión por id de módulo, incluidos los de las dependencias transitivas.")
                 .delegate(CodeBlock.builder()
                     .beginControlFlow("lazy")
                     .beginControlFlow("buildMap")
                     .apply { dependencies.forEach { addStatement("putAll(%T.moduleSpecs)", it.specType) } }
-                    .addStatement("put(%S, localJson)", hint.id)
+                    .addStatement("put(%S, json)", hint.id)
                     .endControlFlow()
                     .endControlFlow()
                     .build())

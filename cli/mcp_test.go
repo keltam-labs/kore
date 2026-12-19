@@ -659,7 +659,7 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	}
 	check("kore_spec", nil, "CapturedRoute")
 
-	app := &bridgeApp{ID: "app-1", spec: json.RawMessage(`{"schemaVersion":2,"modules":[]}`)}
+	app := &bridgeApp{ID: "app-1", spec: json.RawMessage(`{"schemaVersion":4,"modules":[]}`)}
 	bridge.mu.Lock()
 	bridge.apps[app.ID] = app
 	bridge.mu.Unlock()

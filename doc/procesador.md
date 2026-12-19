@@ -390,7 +390,7 @@ Kore envuelve la petición en `safeApiCall` con el `NetworkErrorMapper` opcional
 Comprueba el estado antes de decodificar la respuesta. Para `NetworkOutput<Unit>`, omite la
 decodificación.
 
-El Kore spec v3 publica el nombre del cliente en `apis[].client`.
+El Kore spec v4 publica el nombre del cliente en `apis[].client`. La CLI también lee v2 y v3.
 
 `@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo
 que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que

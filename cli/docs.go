@@ -25,7 +25,7 @@ import (
 const docsUsage = `Uso:
   kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
 
-  --spec       Kore spec v2 o v3. Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
+  --spec       Kore spec v4 (también lee v2 y v3). Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
   --out        Directorio de salida. Por defecto, docs/kore en la raíz del proyecto.
   --observed   Agrega navegaciones JSONL. Usa --observed=<archivo> para indicar la ruta.
                Sin valor, lee build/kore/observed.jsonl de la app si existe.
@@ -38,6 +38,7 @@ const docsUsage = `Uso:
 var specSchema []byte
 
 type specDocument struct {
+	raw     json.RawMessage
 	Modules []specModule
 }
 
@@ -110,20 +111,33 @@ func readSpec(data []byte) (specDocument, error) {
 	if err != nil {
 		return document, err
 	}
-	if root, ok := value.(map[string]any); ok {
-		if version, ok := root["schemaVersion"].(json.Number); ok && version == "2" {
-			upgradeSpecV2(root)
+	if root, ok := value.(map[string]any); ok && upgradeLegacySpec(root) {
+		data, err = json.Marshal(root)
+		if err != nil {
+			return document, err
 		}
-		removeActionDescriptions(root)
 	}
 	if err := compiled.Validate(value); err != nil {
 		return document, err
 	}
 	err = json.Unmarshal(data, &document)
+	document.raw = data
 	return document, err
 }
 
-// Kore 0.2.0 y los specs v2 también describían la acción.
+func upgradeLegacySpec(document map[string]any) bool {
+	switch document["schemaVersion"] {
+	case json.Number("2"):
+		upgradeV2Clients(document)
+		fallthrough
+	case json.Number("3"):
+		removeActionDescriptions(document)
+		document["schemaVersion"] = 4
+		return true
+	}
+	return false
+}
+
 func removeActionDescriptions(document map[string]any) {
 	modules, _ := document["modules"].([]any)
 	for _, item := range modules {
@@ -141,8 +155,7 @@ func removeActionDescriptions(document map[string]any) {
 	}
 }
 
-func upgradeSpecV2(document map[string]any) {
-	document["schemaVersion"] = 3
+func upgradeV2Clients(document map[string]any) {
 	modules, _ := document["modules"].([]any)
 	for _, item := range modules {
 		module, _ := item.(map[string]any)

@@ -139,7 +139,7 @@ internal fun assertForbidden(error: Throwable?) {
 
 internal val driverSpec = """
     {
-      "schemaVersion":2,
+      "schemaVersion":4,
       "modules":[{
         "graphs":[{"name":"OtherGraph","host":"com.keltam.kore.driver.second.Panel"}],
         "screens":[

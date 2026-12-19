@@ -183,7 +183,7 @@ class KoreMcpTest {
     fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {
         val driver = KoreDriver(
             KoreNavigation(),
-            """{"schemaVersion":2,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
+            """{"schemaVersion":4,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
             KoreDriverPolicy { it != KoreOperation.History && it != KoreOperation.Spec },
         )
         assertNull(driver.historyJson())

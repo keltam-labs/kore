@@ -28,7 +28,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - **Rompe compatibilidad.** Se elimina `description` de `@Action` y `@KoreScreen`.
   Mueve el texto a `@Description` en la clase del intent y en la clase de la ruta, respectivamente.
-  El Kore spec publica la descripción del intent en `intents[].description` y elimina `action.description`.
+- El Kore spec pasa a `schemaVersion: 4` y conserva `intents[].description` sin `action.description`.
 - La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
   libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
 - El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
