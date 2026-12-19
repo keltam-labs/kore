@@ -28,9 +28,12 @@ import kotlin.test.assertIs
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WhisperSpeechRecognizerTest {
     @Test
-    fun givenTwoActiveCallers_whenPreparationIsCancelled_thenBothReceiveFailures() = runTest {
+    fun givenTwoCallersWaitingForModelLoad_whenPreparationIsCancelled_thenBothReceiveFailures() = runTest {
         val fixture = fixture()
-        fixture.engine.sharedModel = SharedModel<Unit>(backgroundScope) { awaitCancellation() }
+        fixture.engine.sharedModel = SharedModel<Unit>(backgroundScope) { report ->
+            report(ModelPreparation.Loading(downloaded = true))
+            awaitCancellation()
+        }
         val listening = async { fixture.recognizer.listen("es").toList() }
         val transcribing = async { fixture.recognizer.transcriber.transcribe(floatArrayOf(0.1f), "es") }
         runCurrent()

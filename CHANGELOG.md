@@ -24,6 +24,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
+  libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
+- El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
+  `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
 - La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
   sin guiones bajos, con el formato «Dado … cuando … entonces …».
 - `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
@@ -41,10 +45,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 - El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
   del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
-- La cola de órdenes de Whisper admite hasta 20 segundos de PCM y 32 tramos pendientes.
-  Ambos límites incluyen los tramos que siguen en la cola al detectar la activación; mientras
-  busca la frase, la cola conserva solo los dos más recientes.
-  Si se excede un límite, libera el micrófono y entrega `SpeechError.Failed`.
+- Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.
+  Conserva en orden hasta 20 segundos de PCM y 32 tramos posteriores. Solo al descartar
+  la candidata retoma la búsqueda con los dos más recientes. Si la cola se desborda antes
+  de confirmar la frase, descarta el audio pendiente y la voz en curso hasta la pausa.
+  Si la frase llega sola, abre una ventana vacía de tres segundos. Un desborde durante
+  la espera o la captura de la orden libera el micrófono de inmediato y termina la escucha
+  con `SpeechError.Failed`.
 - Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
 - `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
   incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.

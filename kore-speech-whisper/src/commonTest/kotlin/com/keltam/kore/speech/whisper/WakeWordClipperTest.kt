@@ -24,6 +24,20 @@ class WakeWordClipperTest {
     }
 
     @Test
+    fun givenDiscardAtDurationLimit_whenVoiceResumesBeforeFullPause_thenDropsTheSuffix() {
+        val clipper = WakeWordClipper(maxBlocks = 6)
+        repeat(6) { clipper.append(floatArrayOf(1f), true) }
+        clipper.discard()
+
+        repeat(4) { assertNull(clipper.append(floatArrayOf(0f), false)) }
+        repeat(12) { assertNull(clipper.append(floatArrayOf(2f), true)) }
+        repeat(5) { assertNull(clipper.append(floatArrayOf(0f), false)) }
+        clipper.append(floatArrayOf(3f), true)
+
+        assertContentEquals(floatArrayOf(3f), clipper.finish())
+    }
+
+    @Test
     fun givenContinuousVoice_whenReachingTheLimit_thenCutsAndStartsAgain() {
         val clipper = WakeWordClipper(preRollBlocks = 0, maxBlocks = 6)
         val clips = (1..13).mapNotNull { clipper.append(floatArrayOf(it.toFloat()), true) }

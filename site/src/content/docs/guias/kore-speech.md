@@ -37,8 +37,10 @@ Conserva una instancia del reconocedor por app. El audio se procesa localmente. 
 sesión puede descargar el modelo. Observa `SpeechEvent.Preparing` para informar el progreso
 o llama a `prepare { progress -> … }` al habilitar voz. El backend comprueba el tamaño y SHA-256
 del modelo y reutiliza la caché válida. `WhisperConfig` permite elegir el modelo y su caché.
-Cancelar la escucha libera el micrófono. Usa `cancelPreparation()` si también quieres cancelar
-la descarga.
+La descarga, la verificación y la carga nativa forman una sola tarea compartida. Cancelar la
+escucha libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la
+tarea para todos los que la esperan. Si la carga nativa ya empezó, la cancelación de la tarea
+espera a que termine esa llamada.
 
 ## Dictar y recoger frases
 
@@ -79,6 +81,11 @@ cancela la colección para liberar la captura.
 Si el motor reconoce voz baja sin superar el umbral de nivel, el primer parcial inicia
 la espera de silencio y el límite de duración de la frase. Con niveles y parciales por
 tramos, las transcripciones tardías no prolongan esa espera.
+
+El primer `Transcribing` inicia el plazo para recibir el resultado final. Si el motor vuelve
+a `Listening` y el modo voz pide la parada por silencio, dispone de un `finalTimeout`
+completo desde esa petición. En dictado, pedir la parada después de `Transcribing`
+conserva el plazo que ya estaba en curso.
 
 Cuando el motor adjunta audio, `DictationUpdate.audio` y `VoiceModeUpdate.audio` entregan
 el PCM del evento. El modo voz publica el audio nuevo aunque se repita el texto, sin
@@ -142,11 +149,20 @@ Solo cuando la frase llega sola, la escucha añade al primer tramo de la orden l
 de un segundo de la última voz aceptada. Si vuelve a detectar la frase con otra orden
 durante esa captura, la nueva orden reemplaza a la anterior. La unión admite tramos
 que empiezan en los primeros diez segundos desde el inicio del primer tramo de la orden.
-Si un tramo cruza ese límite, se conserva entero y cierra la unión. Mientras busca la
-frase, la cola descarta el tramo más antiguo cuando se llena. Durante la captura de la
-orden, la cola admite hasta 20 segundos de PCM pendiente y un máximo de 32 tramos.
-Si se supera cualquiera de esos límites, Whisper libera el micrófono y la escucha
-termina con `SpeechError.Failed`.
+Si un tramo cruza ese límite, se conserva entero y cierra la unión.
+
+La cola reserva el tramo que Whisper va a evaluar, aunque lleguen más tramos antes de
+que empiece a transcribirlo. Solo los tramos siguientes cuentan para el límite de
+20 segundos de PCM y 32 tramos pendientes. Si la frase no coincide, la búsqueda continúa
+con los dos tramos más recientes. Si la cola se desborda antes de confirmar la frase,
+Whisper descarta el audio pendiente, incluido el tramo en curso. Entrega enseguida la orden
+que viene con la frase. Si la frase llega sola, abre una ventana de tres segundos con la cola
+vacía. Si todavía hablas, espera una pausa de cinco bloques antes de aceptar una orden nueva.
+Un desborde durante la espera o la captura de la orden libera el micrófono de inmediato
+y termina la escucha con `SpeechError.Failed`.
+
+Si cancelas la escucha durante una inferencia, el micrófono queda libre sin esperar
+a que termine la llamada nativa.
 
 El texto final puede incluir el saludo y el nombre configurados para identificar la orden.
 Por ejemplo, si se oye «Luma» y luego «Abre la lista», el final puede decir «Oye Luma

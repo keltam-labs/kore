@@ -222,23 +222,10 @@ public class WhisperSpeechRecognizer internal constructor(
         live: LiveTranscription,
         emit: suspend (SpeechEvent) -> Unit,
     ) {
-        val silence = SilenceWatch()
-        val voice = WhisperVoiceActivity()
-        val buffer = ByteArray(PcmMicrophone.CHUNK_BYTES)
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val read = audio.readWithTimeout(buffer)
-            if (read < 0) return
-            if (read == 0) {
-                delay(10)
-                continue
-            }
-            if (silence.isSilentTooLong(buffer, read)) throw MicrophoneSilentException()
-            val samples = WhisperAudio.toFloat(buffer, read)
-            val level = WhisperAudio.level(samples)
-            val hasVoice = voice.isVoice(buffer, read, level)
+        audio.readBlocks { samples, level, hasVoice ->
             live.append(samples, hasVoice)
             emit(SpeechEvent.Level(level))
+            true
         }
     }
 }
