@@ -511,6 +511,57 @@ func (g *generator) ensureOutputAlias() {
 	g.changes[catalog] = entry
 }
 
+var fixtureMain = regexp.MustCompile(`(?m)^[ \t]*commonMain\.dependencies[ \t]*\{[ \t]*\r?$`)
+var fixtureOutput = regexp.MustCompile(`^(?:implementation|api)\s*\(\s*libs\.kore\.output\s*\)\s*;?$`)
+
+// Solo se edita el bloque plano que generaba la CLI anterior.
+func (g *generator) ensureFixtureOutput(path, feature string) {
+	entry := g.editable(path, "commonMain.dependencies")
+	if entry == nil {
+		return
+	}
+	original := string(entry.data)
+	code := kotlinCode(original)
+	blocks := fixtureMain.FindAllStringIndex(code, 2)
+	if len(blocks) != 1 {
+		g.err = fmt.Errorf("se esperaba un único bloque commonMain.dependencies en %s", path)
+		return
+	}
+	domain := fmt.Sprintf(`implementation(project(":features:%s:domain"))`, feature)
+	lines := strings.Split(original, "\n")
+	start := strings.Count(code[:blocks[0][1]], "\n") + 1
+	anchor := -1
+	closed, declared := false, false
+	codeLines := strings.Split(code, "\n")
+	for i := start; i < len(codeLines); i++ {
+		line := strings.TrimSpace(codeLines[i])
+		if line == "}" {
+			closed = true
+			break
+		}
+		if fixtureOutput.MatchString(line) {
+			declared = true
+		} else if strings.ContainsAny(line, "{}") || strings.Contains(line, "libs.kore.output") {
+			break
+		} else if line != "" && strings.TrimSpace(lines[i]) == domain {
+			if anchor >= 0 {
+				break
+			}
+			anchor = i
+		}
+	}
+	if closed && declared {
+		return
+	}
+	if !closed || anchor < 0 {
+		g.err = fmt.Errorf("no se pudo agregar libs.kore.output en %s: revisa %s en commonMain.dependencies", path, domain)
+		return
+	}
+	dependency := strings.Replace(lines[anchor], domain, "implementation(libs.kore.output)", 1)
+	entry.data = []byte(strings.Join(slices.Insert(lines, anchor+1, dependency), "\n"))
+	g.changes[path] = entry
+}
+
 func (g *generator) repository(m model) {
 	g.ensureOutputAlias()
 	dir := "features/" + m.Feature
@@ -518,13 +569,16 @@ func (g *generator) repository(m model) {
 	domain.Package += ".repository"
 	g.kotlin(dir+"/domain", "commonMain", m.Name+"Repository", "repository", domain)
 	fixture := g.model(m.Feature, "fixture", m.Name)
-	if _, pending := g.changes[dir+"/fixture/build.gradle.kts"]; !pending {
-		_, err := os.Stat(filepath.Join(g.root, dir, "fixture", "build.gradle.kts"))
+	build := dir + "/fixture/build.gradle.kts"
+	if _, pending := g.changes[build]; !pending {
+		_, err := os.Stat(filepath.Join(g.root, build))
 		if errors.Is(err, os.ErrNotExist) {
 			g.module(dir+"/fixture", "fixture", fixture)
 		} else if err != nil {
 			g.err = fmt.Errorf("no se pudo revisar el módulo fixture: %w", err)
 			return
+		} else {
+			g.ensureFixtureOutput(build, m.Feature)
 		}
 	}
 	id := ":features:" + m.Feature + ":fixture"

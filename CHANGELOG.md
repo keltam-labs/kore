@@ -37,7 +37,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - Los nuevos snackbars usan la duración individual vigente al entrar en la cola.
 - El módulo `fixture` que genera la CLI depende de `kore-output`, así un repositorio del dominio que
   devuelve `Output` compila también en su fake. Tanto `kore init` como
-  `kore new repository` agregan `kore-output` al catálogo si falta.
+  `kore new repository` agregan `kore-output` al catálogo si falta. Al crear otro repositorio,
+  la CLI también agrega la dependencia al `fixture` generado por versiones anteriores.
 - El puente MCP cierra la sesión y vuelve a conectarse si vence el plazo de envío de una respuesta.
 - La guía MCP distingue los errores de navegación de los despachos con resultados parciales.
   La referencia del spec aclara que el cliente HTTP predeterminado se representa omitiendo `client`.
