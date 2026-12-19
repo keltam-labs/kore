@@ -1,0 +1,24 @@
+package com.keltam.kore.sample.app
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import com.keltam.kore.UncaughtIntentErrors
+import com.keltam.kore.agent.ui.AgentChatConfig
+import kotlin.time.Duration
+import org.koin.core.Koin
+import org.koin.core.context.stopKoin
+
+internal fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)): Koin {
+    val chatConfig = AgentChatConfig(voiceEnabled = false)
+    return startKore { modules(serverModule(server), notesChatModule(FakeNotesLlm(), chatConfig)) }.koin
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.awaitText(text: String) =
+    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+internal fun stopApp() {
+    UncaughtIntentErrors.uninstall()
+    stopKoin()
+}
