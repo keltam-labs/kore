@@ -48,7 +48,7 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 	for _, module := range doc.Modules {
 		if len(module.Screens) > 0 {
 			module.Screens[0].InputSchema = json.RawMessage("{")
-			p.indexCache = nil
+			load.index = nil
 			entries, err = p.index(t.Context(), false)
 			if err != nil {
 				t.Fatal(err)
@@ -160,8 +160,8 @@ func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T)
 		if calls != 1 {
 			t.Errorf("se reconstruyó el índice %d veces", calls)
 		}
-		if p.indexCache == nil || len(p.indexCache.entries) != 1 || p.indexCache.entries[0].ID != "nuevo" {
-			t.Fatalf("índice obsoleto: %v", p.indexCache)
+		if p.jsonlIndex == nil || len(p.jsonlIndex.entries) != 1 || p.jsonlIndex.entries[0].ID != "nuevo" {
+			t.Fatalf("índice obsoleto: %v", p.jsonlIndex)
 		}
 	})
 }
@@ -184,27 +184,32 @@ func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.indexCache != nil {
+	if p.current.index != nil || p.jsonlIndex != nil {
 		t.Fatal("se publicó el índice de un spec sustituido")
 	}
 }
 
 func TestProjectIndexColdCache(t *testing.T) {
-	for _, source := range []string{"jsonl", "spec"} {
+	for _, source := range []string{"jsonl", "spec", "spec sustituido"} {
 		t.Run(source, func(t *testing.T) {
 			file, err := statProjectFile("testdata/docs/spec.json")
 			if err != nil {
 				t.Fatal(err)
 			}
 			var p mcpProject
-			if source == "spec" {
+			if source != "jsonl" {
+				p.current = &specLoad{file: file}
+			}
+			load := p.current
+			if source == "spec sustituido" {
+				// El refresco ocurre entre diskSpec y la primera consulta del índice.
 				p.current = &specLoad{file: file}
 			}
 			synctest.Test(t, func(t *testing.T) {
 				release := make(chan struct{})
 				calls := 0
 				query := func() {
-					entries, err := p.cachedIndex(t.Context(), file, p.current, false, func() ([]docsEntry, error) {
+					entries, err := p.cachedIndex(t.Context(), file, load, false, func() ([]docsEntry, error) {
 						calls++
 						<-release
 						return []docsEntry{{ID: "compartido"}}, nil
@@ -220,6 +225,9 @@ func TestProjectIndexColdCache(t *testing.T) {
 				close(release)
 				synctest.Wait()
 				query()
+				if load != p.current && (p.current.index != nil || p.jsonlIndex != nil) {
+					t.Error("se publicó el índice de la generación anterior")
+				}
 				if calls != 1 {
 					t.Fatalf("se construyó el índice %d veces", calls)
 				}

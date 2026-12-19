@@ -19,15 +19,15 @@ type projectSpec struct {
 }
 
 type specLoad struct {
-	done chan struct{}
-	file projectFile
-	spec *projectSpec
-	err  error
+	done  chan struct{}
+	file  projectFile
+	spec  *projectSpec
+	err   error
+	index *indexLoad
 }
 
 type indexLoad struct {
 	file     projectFile
-	spec     *specLoad
 	done     chan struct{}
 	previous <-chan struct{}
 	entries  []docsEntry
@@ -38,7 +38,7 @@ type mcpProject struct {
 	root, build, task string
 	mu                sync.Mutex
 	loading, current  *specLoad
-	indexCache        *indexLoad
+	jsonlIndex        *indexLoad
 }
 
 func (p *mcpProject) diskSpec(ctx context.Context, refresh bool) (*specLoad, error) {
@@ -58,9 +58,6 @@ func (p *mcpProject) diskSpec(ctx context.Context, refresh bool) (*specLoad, err
 	}
 	load := &specLoad{done: make(chan struct{})}
 	p.loading = load
-	if p.indexCache != nil && p.indexCache.spec != nil {
-		p.indexCache = nil
-	}
 	p.current = nil
 	p.mu.Unlock()
 
@@ -115,18 +112,21 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 
 func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *specLoad, refresh bool, build func() ([]docsEntry, error)) ([]docsEntry, error) {
 	p.mu.Lock()
-	index := p.indexCache
+	cache := &p.jsonlIndex
+	if load != nil {
+		// Quienes recibieron la misma generación comparten el índice incluso tras un refresco.
+		cache = &load.index
+	}
+	index := *cache
 	switch {
-	case index == nil || index.file != file || index.spec != load:
-		index = &indexLoad{file: file, spec: load, done: make(chan struct{})}
-		if load == nil || load == p.current {
-			p.indexCache = index
-		}
+	case index == nil || index.file != file:
+		index = &indexLoad{file: file, done: make(chan struct{})}
+		*cache = index
 	case index.previous != nil:
 		// La recarga pendiente aún no empezó y sirve para este refresco.
 	case refresh:
-		index = &indexLoad{file: file, spec: load, done: make(chan struct{}), previous: index.done}
-		p.indexCache = index
+		index = &indexLoad{file: file, done: make(chan struct{}), previous: index.done}
+		*cache = index
 	default:
 		p.mu.Unlock()
 		return index.wait(ctx)
@@ -151,12 +151,11 @@ func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *sp
 	p.mu.Unlock()
 
 	index.entries, index.err = build()
-	valid := index.err == nil && file.current()
+	valid := index.err == nil && (load != nil || file.current())
 
 	p.mu.Lock()
-	// Un refresco o un cambio de fuente puede haber instalado otra carga.
-	if p.indexCache == index && (!valid || (load != nil && load != p.current)) {
-		p.indexCache = nil
+	if *cache == index && !valid {
+		*cache = nil
 	}
 	close(index.done)
 	p.mu.Unlock()
