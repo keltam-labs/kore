@@ -85,12 +85,12 @@ internal suspend fun authenticateBridge(
     val challenge = receive()
     requireHandshake(
         condition = challenge.type == "challenge" && challenge.protocol == BRIDGE_PROTOCOL,
-        reason = "challenge incompatible",
+        reason = "incompatible challenge",
     )
     val nonceCli = challenge.nonce.orEmpty()
     requireHandshake(
         condition = nonceCli.length == 64 && nonceCli.all { it in "0123456789abcdefABCDEF" },
-        reason = "nonce de la CLI inválido",
+        reason = "invalid CLI nonce",
     )
     val nonceApp = CryptographyRandom.nextBytes(size = 32).toHexString()
     requireHandshake(
@@ -98,7 +98,7 @@ internal suspend fun authenticateBridge(
             other = nonceCli,
             ignoreCase = true,
         ),
-        reason = "nonce repetido",
+        reason = "repeated nonce",
     )
     send(
         hello.copy(
@@ -114,17 +114,17 @@ internal suspend fun authenticateBridge(
     if (response.type == "hello_error") {
         throw BridgeHandshakeException(
             reason = when (response.error?.code) {
-                BridgeErrorCode.UnsupportedProtocol.wire -> "la CLI rechazó la versión del protocolo"
-                BridgeErrorCode.WrongProject.wire -> "la CLI está conectada a otro proyecto"
-                BridgeErrorCode.Unauthorized.wire -> "la CLI rechazó la prueba de la app"
-                BridgeErrorCode.InvalidHello.wire -> "la CLI rechazó los metadatos de la app"
-                else -> "la CLI rechazó hello"
+                BridgeErrorCode.UnsupportedProtocol.wire -> "the CLI rejected the protocol version"
+                BridgeErrorCode.WrongProject.wire -> "the CLI is connected to another project"
+                BridgeErrorCode.Unauthorized.wire -> "the CLI rejected the app's proof"
+                BridgeErrorCode.InvalidHello.wire -> "the CLI rejected the app's metadata"
+                else -> "the CLI rejected hello"
             },
         )
     }
     requireHandshake(
         condition = response.type == "hello_ok" && response.protocol == BRIDGE_PROTOCOL && !response.id.isNullOrEmpty(),
-        reason = "hello_ok inválido",
+        reason = "invalid hello_ok",
     )
     val expected = bridgeProof(
         projectKey = projectKey,
@@ -133,7 +133,7 @@ internal suspend fun authenticateBridge(
     val proof = response.proof.orEmpty()
     requireHandshake(
         condition = proof.length == expected.length,
-        reason = "prueba de la CLI inválida",
+        reason = "invalid CLI proof",
     )
     var mismatch = 0
     for (i in expected.indices) {
@@ -141,7 +141,7 @@ internal suspend fun authenticateBridge(
     }
     requireHandshake(
         condition = mismatch == 0,
-        reason = "prueba de la CLI inválida",
+        reason = "invalid CLI proof",
     )
 }
 
@@ -167,7 +167,7 @@ internal suspend fun handleBridgeCall(
         id = id,
         error = BridgeError(
             code = BridgeErrorCode.InvalidCall.wire,
-            message = "Falta name",
+            message = "Missing name",
         ),
     )
     return try {
@@ -195,7 +195,7 @@ internal suspend fun handleBridgeCall(
             id = id,
             error = BridgeError(
                 code = BridgeErrorCode.TimedOut.wire,
-                message = "Venció el plazo de la herramienta",
+                message = "Tool timed out",
             ),
         )
     } catch (cancelled: CancellationException) {
@@ -205,7 +205,7 @@ internal suspend fun handleBridgeCall(
             id = id,
             error = BridgeError(
                 code = BridgeErrorCode.ToolFailed.wire,
-                message = "Falló la herramienta",
+                message = "Tool failed",
             ),
         )
     }
@@ -215,12 +215,12 @@ internal class BridgeReplyTimeout : IllegalStateException()
 
 internal class BridgeEventTimeout : IllegalStateException()
 
-// Los mensajes de excepciones y las respuestas remotas pueden contener datos sensibles.
+// Exception messages and remote responses may contain sensitive data.
 internal fun bridgeFailureReason(error: Throwable): String = when (error) {
     is BridgeHandshakeException -> error.reason
-    is BridgeReplyTimeout -> "venció el plazo de envío de una respuesta"
-    is BridgeEventTimeout -> "venció el plazo de envío de un evento de navegación"
-    is TimeoutCancellationException -> "venció el plazo"
+    is BridgeReplyTimeout -> "timed out sending a response"
+    is BridgeEventTimeout -> "timed out sending a navigation event"
+    is TimeoutCancellationException -> "timed out"
     else -> generateSequence(seed = error) { it.cause }
         .take(n = 5)
         .joinToString(separator = " / ") { it::class.simpleName ?: "error" }
@@ -237,9 +237,9 @@ internal suspend fun retryBridge(
     while (true) {
         val reason = try {
             connect { backoff = 250L }
-            "conexión cerrada"
+            "connection closed"
         } catch (error: Exception) {
-            // Una cancelación del motor permite reintentar. La del dueño del puente termina el bucle.
+            // Engine cancellation allows a retry. Cancellation by the bridge owner ends the loop.
             currentCoroutineContext().ensureActive()
             bridgeFailureReason(error = error)
         }

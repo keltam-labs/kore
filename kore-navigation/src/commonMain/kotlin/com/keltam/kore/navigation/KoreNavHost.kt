@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.mp.KoinPlatform
 
-/** Registra los destinos de [graph] y aplica sus guards en el host de la app. */
+/** Registers the destinations of [graph] and applies their guards on the app host. */
 public fun NavGraphBuilder.koreDestinations(
     graph: KoreGraph,
     navController: NavController,
@@ -61,7 +61,7 @@ public fun NavGraphBuilder.koreDestinations(
     registry = KoinPlatform.getKoin().get(),
 )
 
-/** Registra los destinos de [graph] desde un registro explícito, con sus guards. */
+/** Registers the destinations of [graph] from an explicit registry, including their guards. */
 public fun NavGraphBuilder.koreDestinations(
     graph: KoreGraph,
     navController: NavController,
@@ -72,18 +72,18 @@ public fun NavGraphBuilder.koreDestinations(
     }
 }
 
-/** Permite que todos los hosts de una ventana compartan la configuración compacta. */
+/** Lets all hosts in a window share the compact layout setting. */
 public val LocalKoreCompact: ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf { false }
 
-/** Aplica órdenes desde el host que contiene al composable, incluida su Shell. */
+/** Applies commands from the host containing the composable, including its shell. */
 public val LocalKoreNavigation: ProvidableCompositionLocal<(NavCommand) -> Unit> =
-    staticCompositionLocalOf { error(message = "La navegación requiere KoreNavHost o KoreShellHost") }
+    staticCompositionLocalOf { error(message = "Navigation requires KoreNavHost or KoreShellHost") }
 
 /**
- * Conecta las órdenes de este ViewModel al router del host actual mientras el composable esté montado.
- * Las rutas eligen el host según su grafo y Atrás sin ruta actúa sobre el host actual.
- * Usa una sola conexión por ViewModel. Los destinos generados ya tienen su propio consumidor.
+ * Connects this ViewModel's commands to the current host's router while the composable is mounted.
+ * Routes select a host by graph. Back without a route acts on the current host.
+ * Use one connection per ViewModel. Generated destinations already have their own consumer.
  */
 @Composable
 public fun KoreViewModel<*, *, *>.NavigateWithKore(): Unit = OnNavigation(handle = LocalKoreNavigation.current)
@@ -103,8 +103,8 @@ private val LocalKoreBrowserHistoryBound = staticCompositionLocalOf { false }
 private val LocalMountedHostKeys = staticCompositionLocalOf<Set<KoreHostKey>> { emptySet() }
 
 /**
- * Comparte un router entre hosts hermanos de una ventana. Lee [LocalKoreCompact] en esta raíz.
- * El ámbito exterior conecta el acceso de Koin si está libre. Cada ventana adicional conserva su propio router.
+ * Shares a router among sibling hosts in a window. Reads [LocalKoreCompact] at this root.
+ * The outer scope connects the Koin access point if available. Each additional window keeps its own router.
  */
 @Composable
 public fun KoreNavigationScope(
@@ -116,7 +116,7 @@ public fun KoreNavigationScope(
     content = content,
 )
 
-/** Conecta un acceso al router que la app también puede usar fuera de la composición. */
+/** Connects a router access point the app can also use outside the composition. */
 @Composable
 public fun KoreNavigationScope(
     registry: KoreDestinationRegistry = KoinPlatform.getKoin().get(),
@@ -128,7 +128,7 @@ public fun KoreNavigationScope(
     val outer = LocalKoreHostRouter.current == null
     val shared = KoinPlatform.getKoinOrNull()?.getOrNull<KoreNavigation>()
     check(value = navigation == null || shared == null || navigation === shared) {
-        "[Kore] Pasa koinInject<KoreNavigation>() o llama a KoreNavigationScope sin el parámetro navigation."
+        "[Kore] Pass koinInject<KoreNavigation>() or call KoreNavigationScope without the navigation parameter."
     }
     val access = navigation ?: shared.takeIf { outer }
     val router = remember(
@@ -146,7 +146,7 @@ public fun KoreNavigationScope(
         key3 = outer,
     ) {
         if (!outer || access !== shared) {
-            check(value = access?.router == null) { "[Kore] KoreNavigation ya está conectado a un ámbito" }
+            check(value = access?.router == null) { "[Kore] KoreNavigation is already connected to a scope" }
         }
         val detach = access?.attach(router = router)
         onDispose { detach?.invoke() }
@@ -170,13 +170,13 @@ private fun ProvideKoreHostRouter(
 }
 
 /**
- * Instala los destinos que pueden llegar a [host] en cualquier tamaño, incluido su [start].
- * La app suele ocultar el panel en compacto. Puede mantenerlo montado con su inicio y su pila.
+ * Installs all destinations that can reach [host] at any size, including its [start] destination.
+ * The app usually hides the panel in compact mode. It can stay mounted with its start destination and back stack.
  *
- * El host exterior crea un ámbito de navegación. Usa [KoreNavigationScope] para compartirlo
- * entre hermanos. Un host anidado que repite una clave abre su propio ámbito.
+ * The outer host creates a navigation scope. Use [KoreNavigationScope] to share it
+ * among siblings. A nested host that reuses a key opens its own scope.
  *
- * Las órdenes del router que fallan se reportan a [com.keltam.kore.UncaughtIntentErrors].
+ * Router command failures are reported to [com.keltam.kore.UncaughtIntentErrors].
  */
 @Composable
 public fun KoreNavHost(
@@ -255,7 +255,7 @@ private fun MountedKoreNavHost(
         }
     }
     require(value = destinations.any { it.route == start::class }) {
-        "El destino inicial ${start::class} no pertenece al host $host"
+        "Start destination ${start::class} does not belong to host $host"
     }
 
     val router = checkNotNull(value = LocalKoreHostRouter.current)
@@ -305,7 +305,7 @@ private fun MountedKoreNavHost(
             key3 = bindHistory,
             key4 = deepLinks,
         ) {
-            // Lee la URL de arranque antes de que el historial escriba en la barra.
+            // Read the startup URL before history writes to the address bar.
             launch(start = CoroutineStart.UNDISPATCHED) { deepLinks.deliverInitialTo(router = router) }
             launch(start = CoroutineStart.UNDISPATCHED) { bindHistory(navController, router) }
             deepLinks.deliverTo(router = router)
@@ -363,7 +363,7 @@ private fun MountedKoreNavHost(
     }
 }
 
-/** Envuelve un host propio según la Shell del destino activo, conservando la composición del host. */
+/** Wraps a custom host in the active destination's shell while preserving the host composition. */
 @Composable
 public fun KoreShellHost(
     navController: NavController,
@@ -465,14 +465,14 @@ internal fun KoreHostRouter.authorizes(
     )
 }
 
-/** Lee la ruta tipada para los guards de una entrada generada. */
+/** Reads the typed route for the guards of a generated entry. */
 public inline fun <reified R : Any> koreEntryRoute(entry: NavBackStackEntry): R = entry.toRoute()
 
-/** Lee los argumentos tipados de la entrada que creó este ViewModel. */
+/** Reads the typed arguments of the entry that created this ViewModel. */
 @OptIn(KoreInternalApi::class)
 public inline fun <reified R : Any> KoreViewModel<*, *, *>.route(): R = koreSavedStateHandle.toRoute()
 
-/** Aplica directamente una orden al controlador. Llama a esta función en el hilo de UI. */
+/** Applies a command directly to the controller. Call this on the UI thread. */
 @MainThread
 public fun NavController.apply(command: NavCommand): Unit = apply(
     command = command,
@@ -502,7 +502,7 @@ internal fun NavController.apply(
             inclusive = command.inclusive,
         )
         is NavCommand.ReplaceAll -> navigate(route = command.route) {
-            // Navigation llama al parámetro id en Android y route en los demás targets.
+            // Navigation names the parameter id on Android and route on other targets.
             @Suppress("KORE_POSITIONAL_ARGUMENT")
             popUpTo(graph.id) { inclusive = true }
         }
@@ -516,7 +516,7 @@ private fun NavController.navigateKore(
     val pop = options.popUpTo
     if (pop == null && options.restoreStack) {
         navigate(route = route) {
-            // Navigation llama al parámetro id en Android y route en los demás targets.
+            // Navigation names the parameter id on Android and route on other targets.
             @Suppress("KORE_POSITIONAL_ARGUMENT")
             popUpTo(graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -542,11 +542,11 @@ private fun NavController.navigateKore(
     }
 
     navigate(route = route) {
-        // La entrada anterior puede tener el mismo tipo de ruta. Al reemplazar, siempre se crea una nueva.
+        // The previous entry may have the same route type. Replacement always creates a new entry.
         launchSingleTop = singleTop && !replaceTop
         restoreState = options.restoreStack
         if (replaceTop) {
-            // Navigation llama al parámetro id en Android y route en los demás targets.
+            // Navigation names the parameter id on Android and route on other targets.
             @Suppress("KORE_POSITIONAL_ARGUMENT")
             popUpTo(checkNotNull(value = top).destination.id) { inclusive = true }
         } else if (pop != null && !singleTop) {
@@ -558,7 +558,7 @@ private fun NavController.navigateKore(
     }
 }
 
-/** Instala el composable generado y resuelve su ViewModel con los argumentos de la entrada. */
+/** Installs the generated composable and resolves its ViewModel with the entry arguments. */
 @OptIn(KoreInternalApi::class)
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
@@ -571,7 +571,7 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
     screen = screen,
 )
 
-/** Instala el destino con la transición resuelta por el registro. */
+/** Installs the destination with the transition resolved by the registry. */
 @OptIn(KoreInternalApi::class)
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
@@ -586,7 +586,7 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
     screen = screen,
 )
 
-/** Instala el destino con el registro que proporciona el código generado. */
+/** Installs the destination with the registry supplied by generated code. */
 @KoreInternalApi
 public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGraphBuilder.koreDestination(
     kind: DestinationKind,
@@ -632,7 +632,7 @@ public inline fun <reified R : Any, reified VM : KoreViewModel<*, *, *>> NavGrap
                 }
             }
         }
-        val route = R::class.simpleName ?: entry.destination.route ?: "Destino"
+        val route = R::class.simpleName ?: entry.destination.route ?: "Destination"
         val shared =
             remember(
                 key1 = route,

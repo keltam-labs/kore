@@ -14,10 +14,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
 /**
- * Presenta el estado del chat y emite intents. Los slots de mensajes pueden sustituirse
- * individualmente o en conjunto mediante [messages]. [approval] se presenta junto a la entrada
- * para conservar las acciones visibles aunque el historial no tenga altura. La cabecera se oculta
- * cuando el alto disponible es menor que 160 dp. El historial requiere un alto acotado.
+ * Displays chat state and emits intents. Replace message slots individually
+ * or together via [messages]. The [approval] slot appears next to the input
+ * to keep actions visible even when the history has zero height. The header disappears
+ * when the available height is below 160 dp. The history requires a bounded height.
  */
 @Composable
 public fun AgentChatScaffold(
@@ -120,7 +120,7 @@ public fun AgentChatScaffold(
                 val inputHeight = if (request == null) {
                     available
                 } else {
-                    // En el modo compacto se conserva el reparto que deja sitio a ambas acciones.
+                    // Compact mode keeps the layout that leaves room for both actions.
                     val minimum = if (compact) {
                         minOf(
                             a = style.controlSize,

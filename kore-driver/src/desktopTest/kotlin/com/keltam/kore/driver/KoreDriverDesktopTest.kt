@@ -73,7 +73,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class KoreDriverDesktopTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun closeKoin() {
         stopKoin()
     }
 
@@ -198,7 +198,7 @@ class KoreDriverDesktopTest {
         )
         val toolsBefore = driver.tools()
         assertEquals(
-            expected = JsonPrimitive(value = "Panel lateral"),
+            expected = JsonPrimitive(value = "Side panel"),
             actual = panel["description"],
         )
         assertNull(actual = screens.getValue(key = JsonPrimitive(value = otherName)).jsonObject["description"])
@@ -222,7 +222,7 @@ class KoreDriverDesktopTest {
             actual = destination.string(key = "type"),
         )
         assertEquals(
-            expected = "Panel protegido",
+            expected = "Protected panel",
             actual = destination.string(key = "description"),
         )
         assertEquals(
@@ -230,7 +230,7 @@ class KoreDriverDesktopTest {
             actual = intent["type"],
         )
         assertEquals(
-            expected = JsonPrimitive(value = "Abre el panel protegido"),
+            expected = JsonPrimitive(value = "Open the protected panel"),
             actual = intent["description"],
         )
 
@@ -274,7 +274,7 @@ class KoreDriverDesktopTest {
                     ).error,
             )
         assertEquals(
-            expected = "JSON incorrecto (type: open)",
+            expected = "Invalid JSON (type: open)",
             actual = decoding.message,
         )
         val validation =
@@ -287,7 +287,7 @@ class KoreDriverDesktopTest {
                     ).error,
             )
         assertEquals(
-            expected = "Intent 'open' violates its constraints: /value: Debe ser positivo",
+            expected = "Intent 'open' violates its constraints: /value: Must be positive",
             actual = validation.message,
         )
 
@@ -301,7 +301,7 @@ class KoreDriverDesktopTest {
                     ).error,
             )
         assertEquals(
-            expected = "Fallo de la acción de prueba",
+            expected = "Test action failed",
             actual = execution.message,
         )
 
@@ -401,7 +401,7 @@ class KoreDriverDesktopTest {
             actual = driver.spec()["schemaVersion"],
         )
 
-        // Un intent permitido puede pedir una ruta que la política oculta.
+        // An allowed intent can request a route hidden by the policy.
         redirect = null
         driver.navigate(
             type = "panel",
@@ -435,7 +435,7 @@ class KoreDriverDesktopTest {
             actual = excludedDispatch.error?.driverCode(),
         )
         assertEquals(
-            expected = "Fallo después de encolar la navegación",
+            expected = "Failure after queuing navigation",
             actual = excludedDispatch.error?.message,
         )
         assertNull(actual = excludedDispatch.navigation.single().command)
@@ -456,7 +456,7 @@ class KoreDriverDesktopTest {
                 ).error,
         )
 
-        // Los redirects guardan el éxito y ocultan el destino final.
+        // Redirects preserve the success status and hide the final destination.
         redirect = Hidden
         assertTrue(
             actual = driver
@@ -483,7 +483,7 @@ class KoreDriverDesktopTest {
             actual = excludedJson["excluded"],
         )
 
-        // Atrás puede volver a una entrada que la política excluyó tras montarla.
+        // Back can return to an entry the policy excluded after it was mounted.
         redirect = null
         allowTarget = true
         assertIs<KoreNavigationResult.Navigated>(
@@ -517,7 +517,7 @@ class KoreDriverDesktopTest {
             {"schemaVersion":3,"modules":[{
                 "screens":[{"route":{"type":"main"},"viewModel":"Model"}],
                 "viewModels":[{"name":"Model","dispatchable":true,"intents":[
-                    {"type":"open","action":{"description":"Anterior"}},
+                    {"type":"open","action":{"description":"Previous"}},
                     {"type":"close","description":"  ","action":{}},
                     {"type":"secret","action":{"driver":false}}
                 ]}]
@@ -550,11 +550,11 @@ class KoreDriverDesktopTest {
         }
 
         assertEquals(
-            expected = "Ejecuta el intent `open`.",
+            expected = "Execute the `open` intent.",
             actual = describe(type = "open"),
         )
         assertEquals(
-            expected = "Ejecuta el intent `close`.",
+            expected = "Execute the `close` intent.",
             actual = describe(type = "close"),
         )
         val generic = driver.tools().single { it.name == "kore_dispatch" }.description
@@ -589,7 +589,7 @@ class KoreDriverDesktopTest {
             .getValue(key = "screen")
         val valid = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$screen}""").jsonObject
         assertEquals(
-            expected = "Abre el panel protegido",
+            expected = "Open the protected panel",
             actual = driver.toolDescription(
                 name = "kore_dispatch",
                 arguments = valid,
@@ -721,7 +721,7 @@ class KoreDriverDesktopTest {
             )
         }
 
-        // La ruta anterior carece de guard y lector generado.
+        // The previous route has no guard or generated reader.
         val back = driver.call(name = "kore_back").jsonObject
         assertEquals(
             expected = "navigated",
@@ -949,7 +949,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"desconocido"}""",
+                    argumentsJson = """{"host":"unknown"}""",
                 ),
             ),
         )
@@ -1140,7 +1140,7 @@ class KoreDriverDesktopTest {
                     if (json == "{") {
                         throw KoreIntentDecodingException(
                             type = type,
-                            message = "JSON incorrecto",
+                            message = "Invalid JSON",
                         )
                     }
                     if (json == """{"value":0}""") {
@@ -1150,7 +1150,7 @@ class KoreDriverDesktopTest {
                                 element = KoreIntentViolation(
                                     field = "/value",
                                     rule = "min",
-                                    message = "Debe ser positivo",
+                                    message = "Must be positive",
                                 ),
                             ),
                         )
@@ -1165,7 +1165,7 @@ class KoreDriverDesktopTest {
                 },
                 acceptsResult = { it is Open },
             ) { intent ->
-                check(value = !intent.fail) { "Fallo de la acción de prueba" }
+                check(value = !intent.fail) { "Test action failed" }
                 setUiState { copy(count = count + 1) }
                 sendUiEffect(effect = Changed)
                 val navigator = navigatorForAction(
@@ -1180,7 +1180,7 @@ class KoreDriverDesktopTest {
                     awaitCancellation()
                 }
                 navigator.navigate(route = if (intent.hidden) Target else Protected)
-                check(value = !intent.failAfterNavigation) { "Fallo después de encolar la navegación" }
+                check(value = !intent.failAfterNavigation) { "Failure after queuing navigation" }
             }
         }
     }

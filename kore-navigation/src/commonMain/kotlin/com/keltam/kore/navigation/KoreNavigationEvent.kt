@@ -6,50 +6,50 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.time.Instant
 
 /**
- * Una ruta observada en la pila de un host.
+ * A route observed on a host's back stack.
  *
- * @property type nombre serial de la ruta.
- * @property arguments argumentos de la entrada como objeto JSON.
+ * @property type Route serial name.
+ * @property arguments Entry arguments as a JSON object.
  */
 public data class KoreObservedRoute(
     public val type: String,
     public val arguments: JsonObject,
 )
 
-/** Qué originó un cambio efectivo de entrada. */
+/** What caused the active entry to change. */
 public enum class KoreNavigationCause {
-    /** Orden de navegación emitida por una acción de ViewModel. */
+    /** Navigation command issued by a ViewModel action. */
     Action,
 
-    /** Un guard desvió la navegación a otra ruta. */
+    /** A guard redirected navigation to another route. */
     GuardRedirect,
 
-    /** Orden de retroceso emitida por una acción de ViewModel. */
+    /** Back command issued by a ViewModel action. */
     Back,
 
-    /** Retroceso sin una orden del router a una entrada de la pila previa, como Atrás del sistema o del navegador. */
+    /** Return to a previous back stack entry without a router command, such as system or browser Back. */
     SystemBack,
 
-    /** Cambio externo hacia una entrada ausente de la pila previa, como Adelante o una llamada directa al controlador. */
+    /** External change to an entry absent from the previous stack, such as Forward or a direct controller call. */
     External,
 
-    /** Navegación solicitada mediante [KoreNavigation.navigate]. */
+    /** Navigation requested through [KoreNavigation.navigate]. */
     Text,
 
-    /** Navegación solicitada mediante un enlace. */
+    /** Navigation requested through a link. */
     DeepLink,
 }
 
 /**
- * Cambio efectivo de entrada, con la ruta de origen y la ruta final.
+ * Change of active entry, including the original and final routes.
  *
- * @property host host en el que quedó activa la ruta final.
- * @property from ruta de la entrada que originó el cambio, incluso si estaba en otro host.
- * @property to ruta final.
- * @property cause origen del cambio.
- * @property moment instante del cambio.
- * @property viewModel ViewModel que emitió la orden, si corresponde.
- * @property action acción que emitió la orden, si corresponde.
+ * @property host Host where the final route became active.
+ * @property from Route of the entry that triggered the change, even if it was on another host.
+ * @property to Final route.
+ * @property cause Source of the change.
+ * @property moment Time of the change.
+ * @property viewModel ViewModel that issued the command, if applicable.
+ * @property action Action that issued the command, if applicable.
  */
 public data class KoreNavigationEvent(
     public val host: KoreHostKey,
@@ -61,7 +61,7 @@ public data class KoreNavigationEvent(
     public val action: String? = null,
 )
 
-/** Entrada activa y su ViewModel si ya existe en el almacén de la entrada. */
+/** Active entry and its ViewModel if already present in the entry's store. */
 @KoreInternalApi
 public data class KoreActiveScreen(
     public val id: String,

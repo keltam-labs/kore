@@ -9,13 +9,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.reflect.KClass
 
-/** Acceso al router de una ventana desde código que no participa en la composición. */
+/** Access to a window's router from code outside the composition. */
 public class KoreNavigation {
     private val mountedRouters = mutableListOf<KoreHostRouter>()
     internal val router: KoreHostRouter? get() = mountedRouters.firstOrNull()
     private val historyBuffer = MutableStateFlow<List<KoreNavigationEvent>>(value = emptyList())
 
-    /** Últimas 50 navegaciones efectivas del ámbito, con la más reciente al final. */
+    /** Last 50 completed navigations in the scope, most recent last. */
     public val history: StateFlow<List<KoreNavigationEvent>> = historyBuffer.asStateFlow()
 
     internal fun attach(router: KoreHostRouter): () -> Unit {
@@ -33,26 +33,26 @@ public class KoreNavigation {
         }
     }
 
-    /** Lee en el hilo de UI la entrada activa del [host], o devuelve null si no está disponible. */
+    /** Reads the active entry of [host] on the UI thread or returns null if unavailable. */
     @KoreInternalApi
     public suspend fun activeScreen(host: KoreHostKey): KoreActiveScreen? =
         withContext(context = Dispatchers.Main.immediate) {
             router?.activeScreen(host = host)
         }
 
-    /** Identifica la entrada activa y autorizada sin decodificar sus argumentos. */
+    /** Identifies the active, authorized entry without decoding its arguments. */
     @KoreInternalApi
     public suspend fun activeScreenId(host: KoreHostKey): String? = withContext(context = Dispatchers.Main.immediate) {
         router?.activeEntry(host = host)?.id
     }
 
-    /** Devuelve las claves de los hosts montados en este ámbito. */
+    /** Returns the keys of hosts mounted in this scope. */
     @KoreInternalApi
     public suspend fun activeHosts(): List<KoreHostKey> = withContext(context = Dispatchers.Main.immediate) {
         router?.activeHosts().orEmpty()
     }
 
-    /** Grafos registrados por nombre serial de ruta. */
+    /** Registered graphs by route serial name. */
     @KoreInternalApi
     public suspend fun routeGraphs(): Map<String, KoreGraph> = withContext(context = Dispatchers.Main.immediate) {
         router
@@ -62,13 +62,13 @@ public class KoreNavigation {
             .orEmpty()
     }
 
-    /** Identifica una ruta registrada sin codificar sus argumentos. */
+    /** Identifies a registered route without encoding its arguments. */
     @KoreInternalApi
     public suspend fun routeType(route: KClass<*>): String? = withContext(context = Dispatchers.Main.immediate) {
         router?.registry?.destination(route = route)?.serialName
     }
 
-    /** Codifica una ruta resuelta con el registro del ámbito. */
+    /** Encodes a resolved route using the scope's registry. */
     @KoreInternalApi
     public suspend fun describeRoute(route: Any): KoreObservedRoute? =
         withContext(context = Dispatchers.Main.immediate) {
@@ -81,14 +81,14 @@ public class KoreNavigation {
             }
         }
 
-    /** Retrocede en el host indicado pasando por los guards. */
+    /** Goes back on the specified host through its guards. */
     public suspend fun back(host: KoreHostKey = MainHost): KoreNavigationResult = withRouter { back(host = host) }
 
     /**
-     * Resuelve y aplica una ruta por nombre serial. [KoreNavigationResult.Navigated] contiene la ruta
-     * final, incluidos los redirects. Los fallos operativos devuelven [KoreNavigationResult.Failed].
-     * Si otra navegación invalida la orden durante un check, devuelve [KoreNavigationResult.Cancelled].
-     * La cancelación de la corrutina se propaga.
+     * Resolves and applies a route by serial name. [KoreNavigationResult.Navigated] contains the final
+     * route after any redirects. Operational failures return [KoreNavigationResult.Failed].
+     * If another navigation invalidates the command during a check, returns [KoreNavigationResult.Cancelled].
+     * Coroutine cancellation propagates.
      */
     public suspend fun navigate(
         type: String,
@@ -101,15 +101,15 @@ public class KoreNavigation {
     }
 
     /**
-     * Abre una URL registrada, valida sus argumentos y ejecuta los guards del destino.
-     * Con un esquema propio, `notasapp://notes/42` y `notasapp:///notes/42` abren el mismo camino.
+     * Opens a registered URL, validates its arguments and runs the destination's guards.
+     * With a custom scheme, `notesapp://notes/42` and `notesapp:///notes/42` open the same path.
      */
     public suspend fun open(url: String): KoreNavigationResult = withRouter { open(url = url) }
 
     private suspend fun withRouter(action: suspend KoreHostRouter.() -> KoreNavigationResult): KoreNavigationResult =
         try {
             withContext(context = Dispatchers.Main.immediate) {
-                checkNotNull(value = router) { "El ámbito de navegación no está montado" }.action()
+                checkNotNull(value = router) { "The navigation scope is not mounted" }.action()
             }
         } catch (error: CancellationException) {
             throw error
@@ -117,12 +117,12 @@ public class KoreNavigation {
             KoreNavigationResult.Failed(error = error)
         }
 
-    /** Encola una revalidación desde el hilo de UI, incluso durante el check de un guard. */
+    /** Queues revalidation from the UI thread, even during a guard check. */
     public fun requestRevalidation() {
         router?.requestRevalidation()
     }
 
-    /** Solicita una comprobación de la entrada activa de cada host de este ámbito. */
+    /** Requests a check of the active entry of each host in this scope. */
     public suspend fun revalidate(): Unit = withContext(context = Dispatchers.Main.immediate) {
         router?.revalidate()
     }

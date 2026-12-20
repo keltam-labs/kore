@@ -17,7 +17,7 @@ class McpPlatformTest {
             override fun dispatch(
                 context: CoroutineContext,
                 block: Runnable,
-            ) = error(message = "El puente no debería llegar a ejecutarse")
+            ) = error(message = "The bridge should never run")
         }
 
         assertFalse(actual = checkBridgeMain(dispatcher = missing))

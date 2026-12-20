@@ -32,7 +32,7 @@ internal const val KORE_ENTRY_WAS_AUTHORIZED = "com.keltam.kore.navigation.autho
 
 internal fun KoreGraph.hostFor(compact: Boolean): KoreHostKey = if (compact) compactHost ?: host else host
 
-/** Las operaciones del controlador y los montajes se ejecutan en el hilo de Compose. */
+/** Controller operations and mounting run on the Compose thread. */
 @PublishedApi
 internal class KoreHostRouter(
     internal val registry: KoreDestinationRegistry,
@@ -100,7 +100,7 @@ internal class KoreHostRouter(
                     sawEntry = true
                 }
                 if (previous != null && previous.id != entry?.id && !applyingOrder) {
-                    // NavController publica la nueva pila después de avisar a sus listeners.
+                    // NavController publishes the new back stack after notifying its listeners.
                     val cause = if (nav.currentBackStack.value.any { it.id == entry?.id }) {
                         KoreNavigationCause.SystemBack
                     } else {
@@ -160,7 +160,7 @@ internal class KoreHostRouter(
         controller: NavController,
         start: Any? = null,
     ): () -> Unit {
-        require(value = host !in hosts) { "Ya hay un controlador montado para $host en este ámbito" }
+        require(value = host !in hosts) { "A controller is already mounted for $host in this scope" }
         hosts[host] = MountedHost(
             controller = controller,
             start = start,
@@ -205,7 +205,7 @@ internal class KoreHostRouter(
             }
             return
         }
-        // Se da tiempo a los hosts hermanos para completar su montaje.
+        // Give sibling hosts time to finish mounting.
         active.checking = true
         scope.launch(context = uiContext) {
             try {
@@ -253,7 +253,7 @@ internal class KoreHostRouter(
     }
 
     internal fun requestRevalidation() {
-        // Se conserva el contexto de un check síncrono mediante la marca de la activación.
+        // Preserve the context of a synchronous check using the activation marker.
         val activeChecks = controllers.value.values
             .mapNotNull { it.active?.takeIf(predicate = Activation::checking) }
             .toSet()
@@ -305,7 +305,7 @@ internal class KoreHostRouter(
     fun activeHosts(): List<KoreHostKey> = hosts.keys.toList()
 
     internal suspend fun back(host: KoreHostKey): KoreNavigationResult {
-        val controller = checkNotNull(value = hosts[host]?.controller) { "El host no está montado" }
+        val controller = checkNotNull(value = hosts[host]?.controller) { "The host is not mounted" }
         val actual = execute(
             source = controller,
             command = NavCommand.Back(
@@ -319,7 +319,7 @@ internal class KoreHostRouter(
             return KoreNavigationResult.Cancelled
         }
         if (!actual.applied) {
-            return KoreNavigationResult.Failed(error = IllegalStateException("No hay un destino al que volver"))
+            return KoreNavigationResult.Failed(error = IllegalStateException("No destination to go back to"))
         }
         return actual.route?.let { KoreNavigationResult.Navigated(route = it) } ?: KoreNavigationResult.Applied
     }
@@ -351,8 +351,8 @@ internal class KoreHostRouter(
             if (mounted == null) {
                 return@withContext KoreNavigationResult.Failed(
                     error = IllegalStateException(
-                        "El host de la ruta ${resolved.route::class} " +
-                            "no se montó en ${DEEP_LINK_HOST_TIMEOUT_MS} ms",
+                        "The host for route ${resolved.route::class} " +
+                            "was not mounted within ${DEEP_LINK_HOST_TIMEOUT_MS} ms",
                     ),
                 )
             }
@@ -449,7 +449,7 @@ internal class KoreHostRouter(
                             active.deny()
                         }
                     } else {
-                        // El host de destino cambió durante el check. Se conserva la autorización anterior.
+                        // The target host changed during the check. Keep the previous authorization.
                         if (active.approval == Approval.Pending) {
                             active.approval = Approval.Failed
                         }
@@ -462,7 +462,7 @@ internal class KoreHostRouter(
             if (snapshot.isCurrent(controller = controller)) {
                 report(error = error)
                 if (active.approval == Approval.Pending) {
-                    // Un NavHost propio ya montó su inicio cuando se comprueba su primer destino.
+                    // A custom NavHost has already mounted its start destination by the time the first check runs.
                     if (active.initial && active.entry.destination === controller.graph.findStartDestination()) {
                         active.allow()
                     } else {
@@ -517,7 +517,7 @@ internal class KoreHostRouter(
                 type = type,
             ),
         ) {
-            "$origin: el host ${type?.let(block = ::hostForRoute)} de la ruta $type no está montado"
+            "$origin: host ${type?.let(block = ::hostForRoute)} for route $type is not mounted"
         }
 
         private fun target(
@@ -574,7 +574,7 @@ internal class KoreHostRouter(
             val checked = route?.let { guarded(initial = it) }
             if (cause == KoreNavigationCause.DeepLink && checked != null && checked === route) {
                 require(value = target.graph.findNode(route = checked::class) != null) {
-                    "El destino ${checked::class} no está instalado en el host del enlace"
+                    "Destination ${checked::class} is not installed on the link's host"
                 }
                 val start = hosts.values.firstOrNull { it.controller === target }?.start
                 if (start != null && target.graph.findNode(route = start::class) != null &&
@@ -639,7 +639,7 @@ internal class KoreHostRouter(
                 if (result != null) {
                     report(
                         error = IllegalStateException(
-                            "$origin: el redirect descartó el resultado ${result::class}",
+                            "$origin: the redirect discarded result ${result::class}",
                         ),
                     )
                 }
@@ -834,15 +834,15 @@ internal class KoreHostRouter(
         val visited = mutableSetOf<Any>()
         while (true) {
             check(value = route !in nested && visited.add(element = route)) {
-                "Ciclo de redirects de guards: ${(visited.toList() + route).joinToString(
+                "Redirect cycle in navigation guards: ${(visited.toList() + route).joinToString(
                     separator = " → ",
                 ) { it::class.toString() }}"
             }
-            check(value = visited.size <= 32) { "Se superó el límite de redirects de guards para ${initial::class}" }
+            check(value = visited.size <= 32) { "Guard redirect limit exceeded for ${initial::class}" }
             val destination = registry.destination(route = route::class)
             check(
                 value = destination != null || route === initial,
-            ) { "El destino del redirect ${route::class} no está registrado" }
+            ) { "Redirect destination ${route::class} is not registered" }
             val redirect = withContext(context = GuardChecks(routes = nested + visited)) {
                 destination?.guards.orEmpty().firstNotNullOfOrNull { key ->
                     registry.guardsByKey

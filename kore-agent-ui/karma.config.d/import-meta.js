@@ -1,6 +1,6 @@
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+// Ktor brings in kotlinx-io, whose Node code reads `import.meta`. Browsers never run that code,
+// but Karma loads the test bundle as a classic script, where even parsing `import.meta` fails.
+// Replace it with an empty object here so the entire bundle can load.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));

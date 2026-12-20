@@ -33,13 +33,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Conserva la sesión del agente en el ámbito del propietario que monta el chat.
- * Koin obtiene [config] si la app la registró. Cuando falta usa [AgentChatConfig].
- * Koin puede aportar [speechRecognizer]. Por defecto se usa [KoreSpeech.recognizer].
- * El dictado añade al final del borrador. Escribir durante el dictado solicita su final.
- * La captura se cancela al limpiar el propietario del ViewModel.
- * Cancel y Clear mantienen el turno ocupado hasta publicar el resultado de una herramienta
- * que ya empezó a modificar la app. Clear reinicia la conversación después.
+ * Keeps the agent session in the scope of the owner that hosts the chat.
+ * Koin supplies [config] if the app registered it. Otherwise, the chat uses [AgentChatConfig].
+ * Koin can supply [speechRecognizer]. The default is [KoreSpeech.recognizer].
+ * Dictation appends to the draft. Typing during dictation requests a final result.
+ * Capture is cancelled when the ViewModel owner is cleared.
+ * Cancel and Clear keep the turn busy until a tool that has started modifying the app
+ * publishes its result. Clear then resets the conversation.
  */
 @KoreModel
 public class AgentChatViewModel(
@@ -188,7 +188,7 @@ public class AgentChatViewModel(
 
     @Action(AgentChatUiIntent.CancelDictation::class)
     public fun cancelDictation() {
-        // Al ocultar el chat, el final puede haberse descartado y la UI seguir mostrando el dictado.
+        // Hiding the chat may discard the final result while the UI still shows dictation as active.
         if (dictation?.state?.isListening != true && !uiState.voice.dictating) {
             return
         }
@@ -211,7 +211,7 @@ public class AgentChatViewModel(
         voiceMode?.stop()
     }
 
-    /** Invalida la captura al ocultar o desmontar el chat. Llámalo desde el hilo de UI. */
+    /** Invalidates capture when the chat is hidden or unmounted. Call this on the UI thread. */
     public fun onChatHidden() {
         captureGeneration++
         execUiIntent(intent = AgentChatUiIntent.StopListening)

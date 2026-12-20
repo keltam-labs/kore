@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-description = "Kore: destinos tipados y hosts de Navigation Compose"
+description = "Kore: typed destinations and Navigation Compose hosts"
 
 kotlin {
     sourceSets {

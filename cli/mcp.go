@@ -118,13 +118,13 @@ var stringInput = map[string]any{"type": "string"}
 var objectInput = map[string]any{"type": "object"}
 
 var appTools = []mcpTool{
-	{"kore_screen", "Consulta las pantallas activas, sus descripciones, intents y destinos.", nil, nil},
-	{"kore_dispatch", "Ejecuta un intent de la pantalla activa del host.",
+	{"kore_screen", "Query active screens, their descriptions, intents and destinations.", nil, nil},
+	{"kore_dispatch", "Dispatch an intent on the host's active screen.",
 		map[string]any{"type": stringInput, "json": objectInput, "screen": stringInput, "host": stringInput}, []string{"type", "json", "screen"}},
-	{"kore_navigate", "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
+	{"kore_navigate", "Open a destination by serial name and arguments. See type for the list of destinations.",
 		map[string]any{"type": stringInput, "json": objectInput}, []string{"type", "json"}},
-	{"kore_back", "Retrocede en el host indicado.", map[string]any{"host": stringInput}, nil},
-	{"kore_history", "Consulta las últimas navegaciones del ámbito.", nil, nil},
+	{"kore_back", "Go back on the specified host.", map[string]any{"host": stringInput}, nil},
+	{"kore_history", "Query the most recent navigations in the scope.", nil, nil},
 }
 
 func (t mcpTool) mutates() bool {
@@ -344,7 +344,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				return screen, nil
 			})
 		}
-		tool := mcpTool{name: "kore_spec", description: "Consulta el Kore spec de la app o el proyecto.", properties: map[string]any{"refresh": booleanInput}}
+		tool := mcpTool{name: "kore_spec", description: "Query the Kore spec for the app or project.", properties: map[string]any{"refresh": booleanInput}}
 		add(tool, tool.appSchema(apps),
 			func(ctx context.Context, args map[string]json.RawMessage) (any, error) {
 				id, err := mcpString(args, "app")
@@ -359,7 +359,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			})
 	}
 	bridge.changed()
-	add(mcpTool{name: "kore_apps", description: "Lista las sesiones de apps conectadas."}, nil,
+	add(mcpTool{name: "kore_apps", description: "List connected app sessions."}, nil,
 		func(context.Context, map[string]json.RawMessage) (any, error) {
 			if err := bridge.unavailable(); err != nil {
 				return nil, err
@@ -367,8 +367,8 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			return bridge.listApps(), nil
 		})
 	for _, tool := range []mcpTool{
-		{"kore_find", "Busca en el índice del proyecto.", map[string]any{"query": stringInput, "refresh": booleanInput}, []string{"query"}},
-		{"kore_explain", "Lee una entrada del índice por ID.", map[string]any{"id": stringInput}, []string{"id"}},
+		{"kore_find", "Search the project index.", map[string]any{"query": stringInput, "refresh": booleanInput}, []string{"query"}},
+		{"kore_explain", "Read a project index entry by ID.", map[string]any{"id": stringInput}, []string{"id"}},
 	} {
 		add(tool, nil, func(ctx context.Context, args map[string]json.RawMessage) (any, error) {
 			key := tool.required[0]

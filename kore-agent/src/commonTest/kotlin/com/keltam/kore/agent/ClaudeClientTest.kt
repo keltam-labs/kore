@@ -25,21 +25,21 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ClaudeClientTest {
-    private val input = json(value = """{"name":"Compras","nested":{"count":2}}""")
+    private val input = json(value = """{"name":"Shopping","nested":{"count":2}}""")
     private val tool =
         KoreTool(
-            name = "crear",
-            description = "Agrega una nota",
+            name = "create",
+            description = "Add a note",
             inputSchema = json(value = """{"type":"object"}"""),
         )
-    private val opaque = json(value = """{"type":"thinking","signature":"firma","thinking":"plan"}""")
+    private val opaque = json(value = """{"type":"thinking","signature":"signature","thinking":"plan"}""")
     private val request =
         LlmRequest(
-            system = "Sistema",
+            system = "System",
             messages = listOf(
                 element = LlmMessage(
                     role = LlmRole.User,
-                    content = listOf(element = LlmBlock.Text(text = "Hola")),
+                    content = listOf(element = LlmBlock.Text(text = "Hello")),
                 ),
             ),
             tools = listOf(element = tool),
@@ -47,8 +47,8 @@ class ClaudeClientTest {
 
     @Test
     fun givenClaudeRequest_whenCompleted_thenSendsExactPayloadAndParsesBlocks() = runTest {
-        val wireBlocks = """[$opaque,{"type":"text","text":"Voy","citations":[]},""" +
-            """{"type":"tool_use","id":"t","name":"crear","input":$input}]"""
+        val wireBlocks = """[$opaque,{"type":"text","text":"On it","citations":[]},""" +
+            """{"type":"tool_use","id":"t","name":"create","input":$input}]"""
         var calls = 0
         HttpClient(
             engine = MockEngine { http ->
@@ -70,7 +70,7 @@ class ClaudeClientTest {
                     actual = http.headers["anthropic-version"],
                 )
                 assertEquals(
-                    expected = "clave-de-prueba",
+                    expected = "test-key",
                     actual = http.headers["x-api-key"],
                 )
                 assertEquals(
@@ -78,7 +78,7 @@ class ClaudeClientTest {
                     actual = http.headers["anthropic-dangerous-direct-browser-access"],
                 )
                 assertEquals(
-                    expected = "Bearer sesión",
+                    expected = "Bearer session",
                     actual = http.headers[HttpHeaders.Authorization],
                 )
                 assertEquals(
@@ -86,18 +86,18 @@ class ClaudeClientTest {
                     actual = http.headers["anthropic-beta"],
                 )
                 val expectedMessages = if (calls == 1) {
-                    """[{"role":"user","content":[{"type":"text","text":"Hola"}]}]"""
+                    """[{"role":"user","content":[{"type":"text","text":"Hello"}]}]"""
                 } else {
-                    """[{"role":"user","content":[{"type":"text","text":"Hola"}]},
+                    """[{"role":"user","content":[{"type":"text","text":"Hello"}]},
                     {"role":"assistant","content":$wireBlocks},
                     {"role":"user","content":[{"type":"tool_result","tool_use_id":"t",""" +
-                        """"content":"creada","is_error":false}]}]"""
+                        """"content":"created","is_error":false}]}]"""
                 }
                 assertEquals(
                     expected = json(
                         value = """{
-                    "model":"claude-opus-5-5","max_tokens":16000,"system":"Sistema",
-                    "tools":[{"name":"crear","description":"Agrega una nota","input_schema":{"type":"object"}}],
+                    "model":"claude-opus-5-5","max_tokens":16000,"system":"System",
+                    "tools":[{"name":"create","description":"Add a note","input_schema":{"type":"object"}}],
                     "messages":$expectedMessages,
                     "output_config":{"effort":"high"},"cache_control":{"type":"ephemeral"},"fallbacks":"default"
                 }""",
@@ -113,8 +113,8 @@ class ClaudeClientTest {
         ).use { http ->
             val client = ClaudeClient(
                 baseUrl = "https://app.example/llm/",
-                headers = { mapOf(pair = HttpHeaders.Authorization to "Bearer sesión") },
-                apiKey = "clave-de-prueba",
+                headers = { mapOf(pair = HttpHeaders.Authorization to "Bearer session") },
+                apiKey = "test-key",
                 effort = "high",
                 httpClient = http,
             )
@@ -123,10 +123,10 @@ class ClaudeClientTest {
                 expected = LlmResponse(
                     content = listOf(
                         LlmBlock.Opaque(json = opaque),
-                        LlmBlock.Text(text = "Voy"),
+                        LlmBlock.Text(text = "On it"),
                         LlmBlock.ToolUse(
                             id = "t",
-                            name = "crear",
+                            name = "create",
                             input = input,
                         ),
                     ),
@@ -145,7 +145,7 @@ class ClaudeClientTest {
                         content = listOf(
                             element = LlmBlock.ToolResult(
                                 toolUseId = "t",
-                                content = "creada",
+                                content = "created",
                                 isError = false,
                             ),
                         ),
@@ -204,7 +204,7 @@ class ClaudeClientTest {
                 )
                 when (++calls) {
                     1 -> {
-                        sessionHeaders[HttpHeaders.Authorization] = "Bearer nueva"
+                        sessionHeaders[HttpHeaders.Authorization] = "Bearer new"
                         respond(
                             content = "{}",
                             status = HttpStatusCode.TooManyRequests,
@@ -257,7 +257,7 @@ class ClaudeClientTest {
         HttpClient(
             engine = MockEngine { http ->
                 when (++calls) {
-                    1 -> throw IOException("Conexión interrumpida")
+                    1 -> throw IOException("Connection interrupted")
                     2 -> throw HttpRequestTimeoutException(request = http)
                     else -> respond(content = """{"content":[],"stop_reason":"end_turn"}""")
                 }
@@ -284,7 +284,7 @@ class ClaudeClientTest {
         HttpClient(
             engine = MockEngine {
                 calls++
-                throw CancellationException("Petición cancelada")
+                throw CancellationException("Request cancelled")
             },
         ).use { http ->
             assertFailsWith<CancellationException> { ClaudeClient(httpClient = http).complete(request = request) }
@@ -336,7 +336,7 @@ class ClaudeClientTest {
                 calls++
                 respond(
                     content = """{"type":"error","error":{"type":"invalid_request_error",""" +
-                        """"message":"Petición inválida"}}""",
+                        """"message":"Invalid request"}}""",
                     status = HttpStatusCode.BadRequest,
                 )
             },
@@ -352,7 +352,7 @@ class ClaudeClientTest {
                 actual = error.type,
             )
             assertEquals(
-                expected = "Petición inválida",
+                expected = "Invalid request",
                 actual = error.message,
             )
         }
@@ -367,7 +367,7 @@ class ClaudeClientTest {
         for ((reason, expected) in mapOf(
             "max_tokens" to LlmStopReason.MaxTokens,
             "refusal" to LlmStopReason.Refusal,
-            "nuevo" to LlmStopReason.Other,
+            "new" to LlmStopReason.Other,
         )) {
             HttpClient(engine = MockEngine { respond(content = """{"content":[],"stop_reason":"$reason"}""") }).use {
                 http ->

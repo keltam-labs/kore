@@ -46,15 +46,15 @@ internal fun checkBridgeMain(dispatcher: CoroutineDispatcher): Boolean = try {
     dispatcher.isDispatchNeeded(context = EmptyCoroutineContext)
     true
 } catch (error: IllegalStateException) {
-    bridgeWarning(message = "Dispatchers.Main no está disponible (${bridgeFailureReason(error = error)}).")
+    bridgeWarning(message = "Dispatchers.Main is unavailable (${bridgeFailureReason(error = error)}).")
     false
 }
 
 private const val BRIDGE_FRAME_LIMIT = 16 * 1024 * 1024
 
 /**
- * Solo CIO admite cambiar el tamaño máximo de frame: OkHttp y el motor Js lanzan al abrir la sesión. Los demás motores
- * dependen de la comprobación común de [decodeBridgeMessage].
+ * Only CIO supports changing the maximum frame size. OkHttp and Js throw when opening the session.
+ * Other engines rely on the shared check in [decodeBridgeMessage].
  */
 internal fun HttpClientConfig<*>.configureBridge(engineFrameLimit: Boolean) {
     install(plugin = WebSockets) {
@@ -84,7 +84,7 @@ internal suspend fun <T> openBridge(
     return open(hosts.last())
 }
 
-/** Punto de entrada del build de desarrollo. Comparte el ámbito de navegación de Koin. */
+/** Development build entry point. Shares the Koin navigation scope. */
 @KoreInternalApi
 public fun startKoreMcp(
     koin: Koin,
@@ -102,12 +102,12 @@ public fun startKoreMcp(
         val driver = try {
             koin.get<KoreDriver>()
         } catch (_: NoDefinitionFoundException) {
-            bridgeWarning(message = "Koin no tiene una definición de KoreDriver.")
+            bridgeWarning(message = "Koin has no definition for KoreDriver.")
             return@launch
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            bridgeWarning(message = "Koin no pudo crear KoreDriver (${bridgeFailureReason(error = error)}).")
+            bridgeWarning(message = "Koin could not create KoreDriver (${bridgeFailureReason(error = error)}).")
             return@launch
         }
         val client = try {
@@ -115,30 +115,30 @@ public fun startKoreMcp(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            bridgeWarning(message = "No se pudo crear el cliente WebSocket (${bridgeFailureReason(error = error)}).")
+            bridgeWarning(message = "Could not create the WebSocket client (${bridgeFailureReason(error = error)}).")
             return@launch
         }
         try {
-            // Se conserva entre conexiones para no volver a publicar el búfer del router.
+            // Keep this across connections to avoid republishing the router buffer.
             var seen: List<JsonElement> = try {
                 driver.historyJson().orEmpty()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                bridgeWarning(message = "No se pudo leer el historial inicial (${bridgeFailureReason(error = error)}).")
+                bridgeWarning(message = "Could not read the initial history (${bridgeFailureReason(error = error)}).")
                 emptyList()
             }
             val hosts = bridgeHosts()
             val checkedHosts = mutableSetOf<String>()
             var endpoint = ""
-            var stage = "apertura del WebSocket"
+            var stage = "opening the WebSocket"
             retryBridge(
                 onFailure = { reason, count ->
-                    bridgeWarning(message = "Fallo en $stage en $endpoint ($reason, ocurrencia $count).")
+                    bridgeWarning(message = "Failure during $stage at $endpoint ($reason, occurrence $count).")
                 },
                 stage = { stage },
             ) { connected ->
-                stage = "apertura del WebSocket"
+                stage = "opening the WebSocket"
                 val session = openBridge(hosts = hosts) { host ->
                     endpoint = "ws://$host:$port/"
                     if (checkedHosts.add(element = host)) {
@@ -147,7 +147,7 @@ public fun startKoreMcp(
                     withTimeout(timeMillis = 5_000) { client.webSocketSession(urlString = endpoint) }
                 }
                 try {
-                    stage = "autenticación"
+                    stage = "authentication"
 
                     suspend fun send(message: BridgeMessage) {
                         session.send(frame = Frame.Text(text = bridgeJson.encodeToString(value = message)))
@@ -172,9 +172,9 @@ public fun startKoreMcp(
                         )
                     }
                     connected()
-                    stage = "envío del catálogo"
+                    stage = "sending the catalog"
                     withTimeout(timeMillis = 5_000) { send(message = driver.bridgeCatalog()) }
-                    stage = "sesión WebSocket"
+                    stage = "WebSocket session"
                     coroutineScope {
                         val calls = Semaphore(permits = 16)
                         val events = launch historyEvents@{
@@ -182,9 +182,7 @@ public fun startKoreMcp(
                                 driver.history()
                             } catch (error: KoreDriverException) {
                                 bridgeWarning(
-                                    message = "Historial de navegación no disponible (${bridgeFailureReason(
-                                        error = error,
-                                    )}).",
+                                    message = "Navigation history unavailable (${bridgeFailureReason(error = error)}).",
                                 )
                                 return@historyEvents
                             }
@@ -209,9 +207,7 @@ public fun startKoreMcp(
                                 }
                             } catch (error: KoreDriverException) {
                                 bridgeWarning(
-                                    message = "Se interrumpió el historial de navegación (${bridgeFailureReason(
-                                        error = error,
-                                    )}).",
+                                    message = "Navigation history interrupted (${bridgeFailureReason(error = error)}).",
                                 )
                             }
                         }
@@ -231,7 +227,7 @@ public fun startKoreMcp(
                                                 id = request.id,
                                                 error = BridgeError(
                                                     code = BridgeErrorCode.Busy.wire,
-                                                    message = "Demasiadas llamadas pendientes",
+                                                    message = "Too many pending calls",
                                                 ),
                                             ),
                                         )
@@ -262,7 +258,7 @@ public fun startKoreMcp(
     }
 }
 
-/** Responde con el permiso adquirido por la sesión. Un envío vencido invalida toda la conexión. */
+/** Respond with the permit acquired by the session. A send timeout invalidates the entire connection. */
 internal suspend fun replyToBridgeCall(
     request: BridgeMessage,
     calls: Semaphore,

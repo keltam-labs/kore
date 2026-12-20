@@ -1,7 +1,7 @@
 [
   {
     "name": "kore_screen",
-    "description": "Consulta las pantallas activas, sus descripciones, intents y destinos.",
+    "description": "Query active screens, their descriptions, intents and destinations.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -12,21 +12,21 @@
   },
   {
     "name": "kore_dispatch",
-    "description": "Ejecuta un intent de la pantalla activa del host.",
+    "description": "Dispatch an intent on the host's active screen.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
         "type": {
           "type": "string",
-          "description": "Uno de los intents que kore_screen devuelve para el host."
+          "description": "One of the intents returned by kore_screen for the host."
         },
         "json": {
           "type": "object"
         },
         "screen": {
           "type": "string",
-          "description": "El identificador screen que kore_screen devuelve para el host."
+          "description": "The screen ID returned by kore_screen for the host."
         },
         "host": {
           "type": "string"
@@ -42,7 +42,7 @@
   },
   {
     "name": "kore_navigate",
-    "description": "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
+    "description": "Open a destination by serial name and arguments. See type for the list of destinations.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -56,7 +56,7 @@
             "protected",
             "target"
           ],
-          "description": "main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final"
+          "description": "main\nother\npanel: Side panel\nprotected: Protected panel\ntarget: Final destination"
         },
         "json": {
           "type": "object"
@@ -71,7 +71,7 @@
   },
   {
     "name": "kore_back",
-    "description": "Retrocede en el host indicado.",
+    "description": "Go back on the specified host.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -86,7 +86,7 @@
   },
   {
     "name": "kore_history",
-    "description": "Consulta las últimas navegaciones del ámbito.",
+    "description": "Query the most recent navigations in the scope.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -97,7 +97,7 @@
   },
   {
     "name": "kore_spec",
-    "description": "Consulta el Kore spec de la app.",
+    "description": "Query the app's Kore spec.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

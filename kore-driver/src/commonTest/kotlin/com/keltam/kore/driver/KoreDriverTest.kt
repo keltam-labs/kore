@@ -27,12 +27,12 @@ import kotlin.time.Duration
 @OptIn(ExperimentalCoroutinesApi::class, KoreInternalApi::class)
 class KoreDriverTest {
     @BeforeTest
-    fun configurarMain() {
+    fun setUpMain() {
         Dispatchers.setMain(dispatcher = UnconfinedTestDispatcher())
     }
 
     @AfterTest
-    fun restaurarMain() {
+    fun restoreMain() {
         Dispatchers.resetMain()
     }
 
@@ -79,7 +79,7 @@ class KoreDriverTest {
             actual = type["type"],
         )
         assertEquals(
-            expected = JsonPrimitive(value = "Uno de los intents que kore_screen devuelve para el host."),
+            expected = JsonPrimitive(value = "One of the intents returned by kore_screen for the host."),
             actual = type["description"],
         )
         assertEquals(
@@ -95,7 +95,7 @@ class KoreDriverTest {
             actual = properties.getValue(key = "screen").jsonObject["type"],
         )
         assertEquals(
-            expected = JsonPrimitive(value = "El identificador screen que kore_screen devuelve para el host."),
+            expected = JsonPrimitive(value = "The screen ID returned by kore_screen for the host."),
             actual = properties.getValue(key = "screen").jsonObject["description"],
         )
         assertEquals(
@@ -137,7 +137,7 @@ class KoreDriverTest {
             .getValue(key = "type")
             .jsonObject
         assertEquals(
-            expected = "main\nother\npanel: Panel lateral\nprotected: Panel protegido\ntarget: Destino final",
+            expected = "main\nother\npanel: Side panel\nprotected: Protected panel\ntarget: Final destination",
             actual = type.string(key = "description"),
         )
         assertEquals(
@@ -209,7 +209,7 @@ class KoreDriverTest {
             .getValue(key = "type")
             .jsonObject
         assertEquals(
-            expected = "main\nother\npanel: Panel lateral\nprotected: Panel protegido",
+            expected = "main\nother\npanel: Side panel\nprotected: Protected panel",
             actual = type.string(key = "description"),
         )
         assertFalse(actual = JsonPrimitive(value = "target") in type.getValue(key = "enum").jsonArray)
@@ -282,7 +282,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"Otro"}""",
+                    argumentsJson = """{"host":"Other"}""",
                 ),
             ),
         )
@@ -291,7 +291,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_navigate",
-                    argumentsJson = """{"type":"otro","json":{}}""",
+                    argumentsJson = """{"type":"unknown","json":{}}""",
                 ),
             ),
         )
@@ -318,7 +318,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":"anterior"}""",
+                    argumentsJson = """{"type":"open","json":{},"screen":"previous"}""",
                 ),
             ),
         )
@@ -339,7 +339,7 @@ internal fun assertForbidden(error: Throwable?) {
         actual = denied.code,
     )
     assertEquals(
-        expected = "La operación no está permitida por el driver",
+        expected = "The driver does not allow this operation",
         actual = denied.message,
     )
 }
@@ -351,16 +351,16 @@ internal val driverSpec = """
         "graphs":[{"name":"OtherGraph","host":"com.keltam.kore.driver.second.Panel"}],
         "screens":[
           {"route":{"type":"main"},"viewModel":"Model"},
-          {"route":{"type":"panel"},"description":"Panel lateral","viewModel":"Model"},
-          {"route":{"type":"protected"},"description":"Panel protegido","viewModel":"Model"},
-          {"route":{"type":"target"},"description":"Destino final","viewModel":"Model"},
-          {"route":{"type":"hidden"},"description":"Privado","viewModel":"Model","driver":false},
+          {"route":{"type":"panel"},"description":"Side panel","viewModel":"Model"},
+          {"route":{"type":"protected"},"description":"Protected panel","viewModel":"Model"},
+          {"route":{"type":"target"},"description":"Final destination","viewModel":"Model"},
+          {"route":{"type":"hidden"},"description":"Private","viewModel":"Model","driver":false},
           {"route":{"type":"other"},"description":"","viewModel":"Model","graph":"OtherGraph"}
         ],
         "viewModels":[{
           "name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
           "intents":[
-            {"type":"open","description":"Abre el panel protegido","inputSchema":{"type":"object"},"action":{"navigatesTo":[{"type":"protected"},{"type":"target"}]}},
+            {"type":"open","description":"Open the protected panel","inputSchema":{"type":"object"},"action":{"navigatesTo":[{"type":"protected"},{"type":"target"}]}},
             {"type":"secret","inputSchema":{"type":"object"},"action":{"driver":false}}
           ]
         }]

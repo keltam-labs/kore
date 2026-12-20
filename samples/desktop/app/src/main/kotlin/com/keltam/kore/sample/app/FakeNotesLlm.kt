@@ -164,7 +164,7 @@ internal class FakeNotesLlm : LlmClient {
                 val status = when {
                     result == null -> "Sin resultado"
                     !result.isError -> "Borrada"
-                    result.content == "El usuario no permitió la herramienta" -> "Borrado rechazado"
+                    result.content == "The user denied permission to use the tool" -> "Borrado rechazado"
                     else -> "Borrado fallido"
                 }
                 "$status: ${note.jsonObject.getValue(key = "text").jsonPrimitive.content}"

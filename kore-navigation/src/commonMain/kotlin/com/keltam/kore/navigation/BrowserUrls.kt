@@ -3,7 +3,7 @@ package com.keltam.kore.navigation
 internal fun browserBasePath(pathname: String): String = pathname.substringBeforeLast(delimiter = '/') + "/"
 
 internal fun browserInitialBasePath(pathname: String): String =
-    // Una URL de entrada como /notes/42 puede ser un enlace directo desde la raíz.
+    // An incoming URL such as /notes/42 can be a direct link from the root.
     if (pathname.endsWith(char = '/') || pathname.endsWith(
             suffix = ".html",
             ignoreCase = true,

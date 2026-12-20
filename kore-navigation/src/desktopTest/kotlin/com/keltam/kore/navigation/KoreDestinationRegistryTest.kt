@@ -15,45 +15,45 @@ import kotlin.test.assertTrue
 
 class KoreDestinationRegistryTest {
     @AfterTest
-    fun cerrarKoin() = cerrarNavegacion()
+    fun closeKoin() = closeNavigation()
 
     @Test
     fun givenNoShellScreen_whenGraphShellIsMissing_thenRegistryRejectsGraph() {
         val error = assertFailsWith<IllegalArgumentException> {
             KoreDestinationRegistry(
                 destinations = listOf(
-                    element = destino<Inicio>(
-                        serialName = "inicio",
-                        graph = ConMarco,
+                    element = testDestination<Home>(
+                        serialName = "home",
+                        graph = WithFrame,
                         shell = null,
                     ) {},
                 ),
             )
         }
-        assertTrue(actual = error.message.orEmpty().contains(other = "Falta la implementación de Shell"))
+        assertTrue(actual = error.message.orEmpty().contains(other = "Missing shell implementation"))
     }
 
     @Test
     fun givenSerialRoutes_whenResolving_thenDistinguishesUnknownTypeFromInvalidJson() {
-        val registry = registro()
+        val registry = testRegistry()
         assertEquals(
-            expected = KoreNavigationResult.Navigated(route = Ficha(id = 7)),
+            expected = KoreNavigationResult.Navigated(route = RecordRoute(id = 7)),
             actual = registry.resolveRoute(
-                type = "ficha",
+                type = "record",
                 json = """{"id":7}""",
             ),
         )
         assertEquals(
             expected = KoreNavigationResult.UnknownRoute,
             actual = registry.resolveRoute(
-                type = "desconocida",
+                type = "unknown",
                 json = "{",
             ),
         )
         val error =
             assertIs<KoreNavigationResult.InvalidArguments>(
                 value = registry.resolveRoute(
-                    type = "ficha",
+                    type = "record",
                     json = "{",
                 ),
             )
@@ -65,13 +65,13 @@ class KoreDestinationRegistryTest {
 
     @Test
     fun givenConstructorCheck_whenResolvingInvalidRoute_thenReportsInvalidArguments() {
-        val result = registro().resolveRoute(
-            type = "ficha",
+        val result = testRegistry().resolveRoute(
+            type = "record",
             json = """{"id":-1}""",
         )
         assertIs<KoreNavigationResult.InvalidArguments>(value = result)
         assertEquals(
-            expected = "El id debe ser positivo o cero",
+            expected = "id must be positive or zero",
             actual = result.violations.single().message,
         )
     }
@@ -79,16 +79,16 @@ class KoreDestinationRegistryTest {
     @Test
     @OptIn(KoreInternalApi::class)
     fun givenKeysWithSameSimpleName_whenGeneratingSpec_thenUsesQualifiedNames() {
-        val graph = object : KoreGraph(guards = listOf(Primero.Sesion, Segundo.Sesion)) {}
+        val graph = object : KoreGraph(guards = listOf(First.Session, Second.Session)) {}
         val names = mapOf<KClass<*>, String>(
-            Primero.Sesion::class to "Primero.Sesion",
-            Segundo.Sesion::class to "Segundo.Sesion",
+            First.Session::class to "First.Session",
+            Second.Session::class to "Second.Session",
         )
         val json = koreGraphSpec(
-            moduleJson = """{"graphs":[{"name":"Principal"}]}""",
+            moduleJson = """{"graphs":[{"name":"Main"}]}""",
             graphs = mapOf(
                 pair =
-                    "Principal" to graph,
+                    "Main" to graph,
             ),
             keyNames = names,
         )
@@ -103,7 +103,7 @@ class KoreDestinationRegistryTest {
             .jsonArray
             .map { it.jsonPrimitive.content }
         assertEquals(
-            expected = listOf("Primero.Sesion", "Segundo.Sesion"),
+            expected = listOf("First.Session", "Second.Session"),
             actual = guards,
         )
     }
@@ -111,12 +111,12 @@ class KoreDestinationRegistryTest {
     @Test
     @OptIn(KoreInternalApi::class)
     fun givenUnregisteredKey_whenGeneratingSpec_thenUsesSimpleNameAndBuiltInHostName() {
-        val graph = object : KoreGraph(guards = listOf(element = Primero.Sesion)) {}
+        val graph = object : KoreGraph(guards = listOf(element = First.Session)) {}
         val json = koreGraphSpec(
-            moduleJson = """{"graphs":[{"name":"Principal"}]}""",
+            moduleJson = """{"graphs":[{"name":"Main"}]}""",
             graphs = mapOf(
                 pair =
-                    "Principal" to graph,
+                    "Main" to graph,
             ),
         )
         val result = Json
@@ -131,7 +131,7 @@ class KoreDestinationRegistryTest {
             actual = result.getValue(key = "host").jsonPrimitive.content,
         )
         assertEquals(
-            expected = "Sesion",
+            expected = "Session",
             actual = result
                 .getValue(key = "guards")
                 .jsonArray
@@ -143,20 +143,18 @@ class KoreDestinationRegistryTest {
     @Test
     @OptIn(KoreInternalApi::class)
     fun givenUnregisteredKeysWithSameName_whenGeneratingSpec_thenRejectsAmbiguity() {
-        val graph = object : KoreGraph(guards = listOf(Primero.Sesion, Segundo.Sesion)) {}
+        val graph = object : KoreGraph(guards = listOf(First.Session, Second.Session)) {}
         val error = assertFailsWith<IllegalStateException> {
             koreGraphSpec(
-                moduleJson = """{"graphs":[{"name":"Principal"}]}""",
+                moduleJson = """{"graphs":[{"name":"Main"}]}""",
                 graphs = mapOf(
                     pair =
-                        "Principal" to graph,
+                        "Main" to graph,
                 ),
             )
         }
         assertTrue(
-            actual = error.message.orEmpty().contains(
-                other = "claves de navegación distintas con el mismo nombre: Sesion",
-            ),
+            actual = error.message.orEmpty().contains(other = "Distinct navigation keys share the same name: Session"),
         )
     }
 
@@ -165,22 +163,22 @@ class KoreDestinationRegistryTest {
         val error = assertFailsWith<IllegalArgumentException> {
             KoreDestinationRegistry(
                 destinations = listOf(
-                    element = destino<Inicio>(
-                        serialName = "inicio",
-                        graph = Protegido,
+                    element = testDestination<Home>(
+                        serialName = "home",
+                        graph = ProtectedGraph,
                     ) {},
                 ),
             )
         }
-        assertTrue(actual = "Protegido" in error.message.orEmpty())
-        assertTrue(actual = "Grafo" in error.message.orEmpty())
+        assertTrue(actual = "ProtectedGraph" in error.message.orEmpty())
+        assertTrue(actual = "GraphGuard" in error.message.orEmpty())
     }
 
-    private object Primero {
-        object Sesion : KoreGuardKey
+    private object First {
+        object Session : KoreGuardKey
     }
 
-    private object Segundo {
-        object Sesion : KoreGuardKey
+    private object Second {
+        object Session : KoreGuardKey
     }
 }

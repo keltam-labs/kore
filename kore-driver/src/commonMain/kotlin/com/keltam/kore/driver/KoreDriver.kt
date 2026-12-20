@@ -37,36 +37,36 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Filtro opcional de Koin, evaluado en cada consulta u operación del driver. */
+/** Optional Koin filter evaluated on every driver query or operation. */
 public fun interface KoreDriverPolicy {
     public fun allow(operation: KoreOperation): Boolean
 }
 
-/** Operaciones que la app puede permitir o denegar en cada llamada. */
+/** Operations the app can allow or deny on each call. */
 public sealed interface KoreOperation {
-    /** Consulta de una pantalla concreta por su ruta serial. */
+    /** Query for a specific screen by route serial name. */
     public data class Screen(
         public val type: String,
     ) : KoreOperation
 
-    /** Despacho de un intent de la ruta indicada. */
+    /** Intent dispatch for the specified route. */
     public data class Dispatch(
         public val route: String,
         public val type: String,
     ) : KoreOperation
 
-    /** Apertura de un destino por su ruta serial. */
+    /** Opening a destination by route serial name. */
     public data class Navigate(
         public val type: String,
     ) : KoreOperation
 
-    /** Retroceso por el router. */
+    /** Going back through the router. */
     public data object Back : KoreOperation
 
-    /** Consulta del historial de navegación. */
+    /** Navigation history query. */
     public data object History : KoreOperation
 
-    /** Consulta del spec de la app. */
+    /** App spec query. */
     public data object Spec : KoreOperation
 }
 
@@ -88,20 +88,20 @@ internal enum class DriverErrorCode(
     Validation(wire = "validation"),
 }
 
-/** Fallo del driver con un código apto para consumidores de las herramientas. */
+/** Driver failure with a code that tool consumers can use. */
 public class KoreDriverException(
     public val code: String,
     message: String,
 ) : IllegalStateException(message)
 
-/** Resultado de navegar o retroceder. [outcome] se omite si el destino final está excluido. */
+/** Result of navigating or going back. Excluded final destinations omit [outcome]. */
 public class KoreDriverNavigationResult internal constructor(
     public val outcome: KoreNavigationResult?,
 ) {
     public val excluded: Boolean get() = outcome == null
 }
 
-/** Desenlace de una orden de navegación encolada por el intent. */
+/** Outcome of a navigation command queued by the intent. */
 public enum class KoreOrderStatus {
     Applied,
     Redirected,
@@ -110,14 +110,14 @@ public enum class KoreOrderStatus {
     TimedOut,
 }
 
-/** Confirmación individual del router. Una orden excluida conserva solo su desenlace. */
+/** Individual router confirmation. An excluded command retains only its outcome. */
 public data class KoreDriverOrder(
     public val command: NavCommand?,
     public val status: KoreOrderStatus,
     public val error: Throwable? = null,
 )
 
-/** Estado posterior, efectos y órdenes emitidos por el despacho. */
+/** Resulting state, effects and commands emitted by dispatch. */
 public data class KoreDriverDispatchResult(
     public val state: JsonElement? = null,
     public val stateShape: JsonObject? = null,
@@ -125,20 +125,20 @@ public data class KoreDriverDispatchResult(
     public val navigation: List<KoreDriverOrder> = emptyList(),
     public val error: Throwable? = null,
 ) {
-    /** Indica que el estado pudo codificarse. */
+    /** Indicates whether the state could be encoded. */
     public val stateAvailable: Boolean get() = state != null
 }
 
 /**
- * Consulta y opera el ámbito de navegación de una app en proceso.
+ * Queries and operates the navigation scope of an in-process app.
  *
- * Las exclusiones limitan la consulta de pantallas y las solicitudes directas del driver.
- * Una acción permitida, un redirect o Atrás pueden activar un destino excluido. En ese caso
- * el host aparece marcado como excluido y los resultados omiten la ruta y el estado.
+ * Exclusions limit screen queries and direct driver requests.
+ * An allowed action, a redirect or Back can activate an excluded destination. In that case,
+ * the host is marked as excluded and results omit the route and state.
  *
- * @param navigation acceso al mismo ámbito que usa la UI.
- * @param specJson JSON que produce `koreSpecToJson()` en la app.
- * @param policy filtro evaluado al consultar y ejecutar operaciones. Puede cambiar durante la sesión.
+ * @param navigation Access to the same scope the UI uses.
+ * @param specJson JSON produced by `koreSpecToJson()` in the app.
+ * @param policy Filter evaluated on queries and operations. It can change during the session.
  */
 @OptIn(KoreInternalApi::class)
 public class KoreDriver(
@@ -154,7 +154,7 @@ public class KoreDriver(
     private val graphs = modules.flatMap { it.objects(key = "graphs") }.associateBy { it.string(key = "name") }
     private val models = modules.flatMap { it.objects(key = "viewModels") }.associateBy { it.string(key = "name") }
 
-    /** Devuelve los hosts activos. Si la pantalla está excluida, expone solo el host y la marca de exclusión. */
+    /** Returns active hosts. For excluded screens, exposes only the host and the exclusion flag. */
     public suspend fun screens(): JsonObject = withContext(context = Dispatchers.Main.immediate) {
         val screens = navigation.activeHosts().mapNotNull { host ->
             val name = driverName(host = host) ?: return@mapNotNull null
@@ -261,12 +261,12 @@ public class KoreDriver(
     }
 
     /**
-     * Espera la acción y las confirmaciones del router dentro de un plazo compartido.
-     * Si se indica [screen], usa el identificador devuelto por [screens]. Si la entrada cambió
-     * antes de empezar a atender el intent, devuelve `stale`.
-     * Con `timeout_not_started` se puede reintentar. Con `timeout_running`, evita reintentar:
-     * el intent sigue en curso y sus fallos posteriores llegan a `UncaughtIntentErrors`.
-     * Las órdenes de navegación ya encoladas conservan su turno.
+     * Waits for the action and router confirmations within a shared timeout.
+     * For [screen], use the ID returned by [screens]. If the entry changes
+     * before intent handling starts, dispatch returns `stale`.
+     * You can retry after `timeout_not_started`. Avoid retrying after `timeout_running`.
+     * The intent is still running and subsequent failures go to `UncaughtIntentErrors`.
+     * Navigation commands already in the queue keep their place.
      */
     public suspend fun dispatch(
         type: String,
@@ -296,7 +296,7 @@ public class KoreDriver(
         }
     }
 
-    /** Despacha en el host identificado por el nombre que devuelve [screens]. */
+    /** Dispatches to the host identified by the name returned by [screens]. */
     public suspend fun dispatch(
         type: String,
         json: String,
@@ -311,7 +311,7 @@ public class KoreDriver(
         timeout = timeout,
     )
 
-    /** Despacha con un plazo explícito en el host dado. */
+    /** Dispatches with an explicit timeout on the given host. */
     public suspend fun dispatch(
         type: String,
         json: String,
@@ -325,7 +325,7 @@ public class KoreDriver(
         timeout = timeout,
     )
 
-    /** Despacha con un plazo explícito en el host identificado por nombre. */
+    /** Dispatches with an explicit timeout on the host identified by name. */
     public suspend fun dispatch(
         type: String,
         json: String,
@@ -346,7 +346,7 @@ public class KoreDriver(
         if (screen != null && screen != navigation.activeScreenId(host = host)) {
             throw KoreDriverException(
                 code = DriverErrorCode.Stale.wire,
-                message = "La instancia de pantalla ya no está activa en el host",
+                message = "The screen instance is no longer active on the host",
             )
         }
     }
@@ -372,7 +372,7 @@ public class KoreDriver(
         val intent = declaredIntents(route = route).firstOrNull { it.string(key = "type") == type }
             ?: throw KoreDriverException(
                 code = DriverErrorCode.UnknownIntent.wire,
-                message = "El intent «$type» no está disponible en la pantalla activa",
+                message = "Intent '$type' is unavailable on the active screen",
             )
         if (!dispatchable(
                 route = route,
@@ -486,7 +486,7 @@ public class KoreDriver(
         KoreDriverDispatchResult(error = error)
     }
 
-    /** Abre un destino visible por nombre serial y argumentos JSON mediante sus guards. */
+    /** Opens a visible destination by serial name and JSON arguments through its guards. */
     public suspend fun navigate(
         type: String,
         json: String,
@@ -502,7 +502,7 @@ public class KoreDriver(
         return result.redacted()
     }
 
-    /** Retrocede en el host indicado mediante los guards del router. */
+    /** Goes back on the specified host through the router's guards. */
     public suspend fun back(host: KoreHostKey = MainHost): KoreDriverNavigationResult {
         val result = if (allow(operation = KoreOperation.Back)) {
             navigation.back(host = host)
@@ -512,10 +512,10 @@ public class KoreDriver(
         return result.redacted()
     }
 
-    /** Retrocede en el host identificado por el nombre que devuelve [screens]. */
+    /** Goes back on the host identified by the name returned by [screens]. */
     public suspend fun back(host: String): KoreDriverNavigationResult = back(host = host(name = host))
 
-    /** Flujo de las navegaciones efectivas cuyos destinos de origen y llegada son visibles. */
+    /** Flow of completed navigations whose source and target destinations are visible. */
     @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
     public fun history(): StateFlow<List<KoreNavigationEvent>> {
         if (!allow(operation = KoreOperation.History)) {
@@ -548,7 +548,7 @@ public class KoreDriver(
         }
     }
 
-    /** Devuelve el Kore spec que generó la app. */
+    /** Returns the Kore spec generated by the app. */
     public fun spec(): JsonObject {
         if (!allow(operation = KoreOperation.Spec)) {
             throw denied()
@@ -556,7 +556,7 @@ public class KoreDriver(
         return appSpec
     }
 
-    /** Herramientas fijas habilitadas por el spec y el filtro actual. */
+    /** Fixed tools enabled by the spec and the current filter. */
     public fun tools(): List<KoreTool> {
         val visible = destinations.keys.filterNotNull().filter(predicate = ::visible)
         return driverTools(
@@ -570,8 +570,8 @@ public class KoreDriver(
     }
 
     /**
-     * Describe una llamada sin ejecutarla. Para un despacho usa el intent de la pantalla activa
-     * si los argumentos identifican esa misma entrada y el driver permite consultar el intent.
+     * Describes a call without executing it. For dispatch, uses the active screen's intent
+     * if the arguments identify that same entry and the driver allows querying the intent.
      */
     public suspend fun toolDescription(
         name: String,
@@ -601,10 +601,10 @@ public class KoreDriver(
             return null
         }
         val intent = intents(route = route).firstOrNull { it.string(key = "type") == type } ?: return null
-        return intentDescription(intent = intent)?.takeIf { it.isNotBlank() } ?: "Ejecuta el intent `$type`."
+        return intentDescription(intent = intent)?.takeIf { it.isNotBlank() } ?: "Execute the `$type` intent."
     }
 
-    /** Ejecuta una herramienta con un objeto JSON. Los fallos se devuelven con un código estable. */
+    /** Runs a tool with a JSON object. Failures include a stable code. */
     public suspend fun call(
         name: String,
         argumentsJson: JsonElement = JsonObject(content = emptyMap()),
@@ -619,7 +619,7 @@ public class KoreDriver(
         error.toDriverJson()
     }
 
-    /** Decodifica los argumentos de texto y ejecuta la herramienta. */
+    /** Decodes text arguments and runs the tool. */
     public suspend fun call(
         name: String,
         argumentsJson: String,
@@ -629,7 +629,7 @@ public class KoreDriver(
         } catch (error: IllegalArgumentException) {
             return KoreDriverException(
                 code = DriverErrorCode.InvalidArguments.wire,
-                message = "Los argumentos deben formar un objeto JSON válido",
+                message = "Arguments must form a valid JSON object",
             ).toDriverJson()
         }
         return call(
@@ -645,7 +645,7 @@ public class KoreDriver(
         return navigation.activeHosts().singleOrNull { driverName(host = it) == name }
             ?: throw KoreDriverException(
                 code = DriverErrorCode.UnknownHost.wire,
-                message = "El host «$name» no está disponible o su nombre es ambiguo",
+                message = "Host '$name' is unavailable or its name is ambiguous",
             )
     }
 
@@ -744,12 +744,12 @@ public class KoreDriver(
 
 internal fun denied() = KoreDriverException(
     code = DriverErrorCode.Forbidden.wire,
-    message = "La operación no está permitida por el driver",
+    message = "The driver does not allow this operation",
 )
 
 private fun unavailable() = KoreDriverException(
     code = DriverErrorCode.Unavailable.wire,
-    message = "No hay un ViewModel activo para este host",
+    message = "There is no active ViewModel for this host",
 )
 
 @OptIn(KoreInternalApi::class)

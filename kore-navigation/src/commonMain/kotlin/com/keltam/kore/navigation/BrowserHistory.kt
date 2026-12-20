@@ -110,7 +110,7 @@ internal class KoreBrowserHistory(
         restoring = true
         try {
             if (common == 0) {
-                // Navigation llama al parámetro destinationId en Android y route en los demás targets.
+                // Navigation names the parameter destinationId on Android and route on other targets.
                 @Suppress("KORE_POSITIONAL_ARGUMENT")
                 controller.popBackStack(
                     controller.graph.id,
@@ -120,7 +120,7 @@ internal class KoreBrowserHistory(
                 repeat(times = current.size - common) { controller.popBackStack() }
             }
             routes.forEach { controller.navigate(route = it) }
-            // El guard puede suspender. La marca pertenece solo a la activación restaurada.
+            // The guard can suspend. The marker belongs only to the restored activation.
             router.activation(controller = controller)?.takeIf { it !== previousActivation }?.let { restored ->
                 restored.onBrowserRedirect = { replaceAfterRedirect = true }
             }

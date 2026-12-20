@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-description = "Kore: consulta y operación de la app en proceso"
+description = "Kore: query and operate an in-process app"
 
 kotlin {
     sourceSets {

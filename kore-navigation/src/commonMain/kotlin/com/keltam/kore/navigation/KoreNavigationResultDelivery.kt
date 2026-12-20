@@ -58,7 +58,7 @@ internal fun NavBackStackEntry.deliverKoreResult(
     }
 }
 
-/** El registro describe el mismo tipo con el que Koin accede al almacén de la entrada. */
+/** The registry describes the same type Koin uses to access the entry's store. */
 @Suppress("UNCHECKED_CAST")
 internal fun NavBackStackEntry.liveKoreViewModel(model: KClass<*>): KoreViewModel<*, *, *>? {
     if (!lifecycle.currentState.isAtLeast(state = Lifecycle.State.CREATED)) {
@@ -89,8 +89,8 @@ private fun NavBackStackEntry.drainResults(
         if (!receiver.enqueueKoreResult(result = result)) {
             UncaughtIntentErrors.reportNavigationError(
                 error = IllegalArgumentException(
-                    "${command.viewModel}.${command.action}: la entrada ${destination.route} " +
-                        "no acepta el intent ${result::class}",
+                    "${command.viewModel}.${command.action}: entry ${destination.route} " +
+                        "does not accept intent ${result::class}",
                 ),
             )
         }

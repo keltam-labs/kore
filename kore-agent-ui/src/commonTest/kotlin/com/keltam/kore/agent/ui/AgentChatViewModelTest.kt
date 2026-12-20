@@ -38,27 +38,27 @@ class AgentChatViewModelTest {
                 response.await()
             },
         ) {
-            sendText(text = "Hola")
+            sendText(text = "Hello")
             awaitCondition { uiState.items.isNotEmpty() }
             assertTrue(actual = uiState.running)
             assertTrue(actual = uiState.thinking)
             assertEquals(
-                expected = listOf(element = AgentChatItem.User(text = "Hola")),
+                expected = listOf(element = AgentChatItem.User(text = "Hello")),
                 actual = uiState.items,
             )
-            sendText(text = "Siguiente")
-            response.complete(value = reply(text = "Respuesta"))
+            sendText(text = "Next")
+            response.complete(value = reply(text = "Response"))
             awaitCondition { !uiState.running }
             assertEquals(
                 expected = 1,
                 actual = requests,
             )
             assertEquals(
-                expected = "Siguiente",
+                expected = "Next",
                 actual = uiState.input,
             )
             assertEquals(
-                expected = AgentChatItem.Assistant(text = "Respuesta"),
+                expected = AgentChatItem.Assistant(text = "Response"),
                 actual = uiState.items.last(),
             )
             assertFalse(actual = uiState.running)
@@ -68,12 +68,12 @@ class AgentChatViewModelTest {
 
     @Test
     fun givenQueuedSend_whenCancelledBeforeStarting_thenStaysIdleAndKeepsTheInput(): TestResult {
-        val llm = ScriptedClient(reply(text = "No debe llegar"))
+        val llm = ScriptedClient(reply(text = "Should never arrive"))
         return withChat(
             llm = llm,
             queueActions = true,
         ) {
-            execUiIntent(intent = UpdateInput(text = "Hola"))
+            execUiIntent(intent = UpdateInput(text = "Hello"))
             execUiIntent(intent = Send)
             execUiIntent(intent = Cancel)
             awaitIdle(owner = this)
@@ -82,7 +82,7 @@ class AgentChatViewModelTest {
             assertTrue(actual = uiState.items.isEmpty())
             assertTrue(actual = llm.requests.isEmpty())
             assertEquals(
-                expected = "Hola",
+                expected = "Hello",
                 actual = uiState.input,
             )
         }
@@ -94,13 +94,13 @@ class AgentChatViewModelTest {
             navigation = KoreNavigation(),
             specJson = """{"modules":[]}""",
         )
-        val llm = ScriptedClient(reply(text = "Listo"))
+        val llm = ScriptedClient(reply(text = "Ready"))
         return withChat(
             llm = llm,
             driver = driver,
         ) {
-            sendText(text = "Consulta")
-            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant(text = "Listo") }
+            sendText(text = "Query")
+            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant(text = "Ready") }
             val names = llm.requests
                 .single()
                 .tools
@@ -130,18 +130,18 @@ class AgentChatViewModelTest {
                     }
                 }
             }
-            reply(text = "Nueva sesión")
+            reply(text = "New session")
         }
         return withChat(llm = llm) {
             val scope = assertNotNull(actual = viewModelScope.coroutineContext[Job])
             val existingJobs = scope.children.toSet()
-            sendText(text = "Antes")
+            sendText(text = "Before")
             awaitCondition { uiState.items.isNotEmpty() }
             val activeTurn = scope.children.single { it !in existingJobs }
             var inputAtCompletion: String? = null
-            // Corre al completar el turno, antes de que se reanude el join de Clear.
+            // Runs when the turn completes, before Clear resumes from join.
             activeTurn.invokeOnCompletion {
-                updateInput(intent = UpdateInput(text = "Al terminar"))
+                updateInput(intent = UpdateInput(text = "On completion"))
                 send()
                 inputAtCompletion = uiState.input
             }
@@ -150,12 +150,12 @@ class AgentChatViewModelTest {
                 cleaning.await()
                 assertTrue(actual = uiState.running)
                 assertEquals(
-                    expected = listOf(element = AgentChatItem.User(text = "Antes")),
+                    expected = listOf(element = AgentChatItem.User(text = "Before")),
                     actual = uiState.items,
                 )
-                execUiIntent(intent = UpdateInput(text = "Durante"))
+                execUiIntent(intent = UpdateInput(text = "During"))
                 execUiIntent(intent = Send)
-                awaitCondition { uiState.input == "Durante" }
+                awaitCondition { uiState.input == "During" }
                 assertEquals(
                     expected = 1,
                     actual = requests.size,
@@ -165,7 +165,7 @@ class AgentChatViewModelTest {
             }
             awaitIdle(owner = this)
             assertEquals(
-                expected = "Al terminar",
+                expected = "On completion",
                 actual = inputAtCompletion,
             )
             assertEquals(
@@ -176,10 +176,10 @@ class AgentChatViewModelTest {
                 expected = 1,
                 actual = requests.size,
             )
-            sendText(text = "Después")
+            sendText(text = "After")
             awaitCondition { !uiState.running }
             assertEquals(
-                expected = listOf(element = LlmBlock.Text(text = "Después")),
+                expected = listOf(element = LlmBlock.Text(text = "After")),
                 actual = requests
                     .last()
                     .messages
@@ -187,7 +187,7 @@ class AgentChatViewModelTest {
                     .content,
             )
             assertEquals(
-                expected = listOf(AgentChatItem.User(text = "Después"), AgentChatItem.Assistant(text = "Nueva sesión")),
+                expected = listOf(AgentChatItem.User(text = "After"), AgentChatItem.Assistant(text = "New session")),
                 actual = uiState.items,
             )
         }

@@ -33,7 +33,7 @@ class AgentChatVoiceTurnTest {
                 navigation = KoreNavigation(),
                 specJson = """{"modules":[]}""",
             ),
-            llm = LlmClient { error(message = "La frase rechazada no debe llegar al modelo") },
+            llm = LlmClient { error(message = "The rejected phrase must never reach the model") },
             config = null,
             speechRecognizer = speech,
         )
@@ -45,7 +45,7 @@ class AgentChatVoiceTurnTest {
             try {
                 chat.enableVoiceMode()
                 runCurrent()
-                speech.emit(event = SpeechEvent.Final(text = "Consulta"))
+                speech.emit(event = SpeechEvent.Final(text = "Query"))
                 runCurrent()
 
                 assertEquals(

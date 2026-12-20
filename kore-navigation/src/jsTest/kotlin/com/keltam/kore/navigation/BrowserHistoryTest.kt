@@ -55,7 +55,7 @@ class BrowserHistoryTest {
         val history = window.history
         val originalUrl = window.location.href
         val originalState = history.state
-        base.href = "/notas/"
+        base.href = "/app/"
         val controller = NavHostController()
         controller.navigatorProvider.addNavigator(navigator = ComposeNavigator())
         controller.graph = controller.createGraph(startDestination = Home) {
@@ -97,25 +97,25 @@ class BrowserHistoryTest {
             history.replaceState(
                 data = null,
                 title = "",
-                url = "/notas/notes/42?title=Entrada#ignorado",
+                url = "/app/notes/42?title=Entry#ignored",
             )
             val initialUrl = checkNotNull(value = browserInitialUrl).invoke()
             assertEquals(
-                expected = "/notes/42?title=Entrada",
+                expected = "/notes/42?title=Entry",
                 actual = initialUrl,
             )
             assertEquals(
                 expected = KoreNavigationResult.Navigated(
                     route = Note(
                         id = 42,
-                        title = "Entrada",
+                        title = "Entry",
                     ),
                 ),
                 actual = router.open(url = initialUrl),
             )
             runCurrent()
             assertEquals(
-                expected = "/notas/notes/42?title=Entrada",
+                expected = "/app/notes/42?title=Entry",
                 actual =
                     window.location.pathname + window.location.search,
             )
@@ -123,7 +123,7 @@ class BrowserHistoryTest {
             controller.navigate(route = Hidden) { popUpTo(id = controller.graph.id) { inclusive = true } }
             runCurrent()
             assertEquals(
-                expected = "/notas/",
+                expected = "/app/",
                 actual = window.location.pathname,
             )
             assertEquals(
@@ -159,7 +159,7 @@ class BrowserHistoryTest {
                     ),
                     destination<Exit>(
                         name = "exit",
-                        pattern = "salida",
+                        pattern = "exit",
                     ),
                 ),
             ),
@@ -182,12 +182,12 @@ class BrowserHistoryTest {
             history.pushState(
                 data = """kore:[["unknown",{}]]""",
                 title = "",
-                url = "/desconocida",
+                url = "/unknown",
             )
             history.pushState(
                 data = """kore:[["exit",{}]]""",
                 title = "",
-                url = "/salida",
+                url = "/exit",
             )
             history.pushState(
                 data = currentState,
@@ -267,7 +267,7 @@ class BrowserHistoryTest {
                 ),
                 destination<Exit>(
                     name = "exit",
-                    pattern = "salida",
+                    pattern = "exit",
                 ),
                 destination<Hidden>(
                     name = "hidden",
@@ -280,7 +280,7 @@ class BrowserHistoryTest {
                 ),
                 destination<Protected>(
                     name = "protected",
-                    pattern = "privado",
+                    pattern = "private",
                     guards = listOf(element = Private::class),
                 ),
             ),
@@ -307,7 +307,7 @@ class BrowserHistoryTest {
             history.replaceState(
                 data = null,
                 title = "",
-                url = "/notes/4?title=Inicial",
+                url = "/notes/4?title=Initial",
             )
             val initialUrl = checkNotNull(value = browserInitialUrl).invoke()
             runCurrent()
@@ -315,7 +315,7 @@ class BrowserHistoryTest {
                 expected = KoreNavigationResult.Navigated(
                     route = Note(
                         id = 4,
-                        title = "Inicial",
+                        title = "Initial",
                     ),
                 ),
                 actual = router.open(url = initialUrl),
@@ -324,7 +324,7 @@ class BrowserHistoryTest {
             assertEquals(
                 expected = Note(
                     id = 4,
-                    title = "Inicial",
+                    title = "Initial",
                 ),
                 actual = controller.currentBackStackEntry?.toRoute<Note>(),
             )
@@ -333,7 +333,7 @@ class BrowserHistoryTest {
                 actual = controller.previousBackStackEntry?.toRoute<Home>(),
             )
             assertEquals(
-                expected = "/notes/4?title=Inicial",
+                expected = "/notes/4?title=Initial",
                 actual = window.location.pathname + window.location.search,
             )
 
@@ -341,7 +341,7 @@ class BrowserHistoryTest {
             runCurrent()
             assertNull(actual = controller.previousBackStackEntry)
             assertEquals(
-                expected = "/salida",
+                expected = "/exit",
                 actual = window.location.pathname,
             )
 
@@ -381,7 +381,7 @@ class BrowserHistoryTest {
             )
             assertNull(actual = controller.previousBackStackEntry)
             assertEquals(
-                expected = "/salida",
+                expected = "/exit",
                 actual = window.location.pathname,
             )
 
@@ -431,12 +431,12 @@ class BrowserHistoryTest {
             controller.navigate(route = Exit)
             runCurrent()
             assertEquals(
-                expected = "/salida",
+                expected = "/exit",
                 actual = window.location.pathname,
             )
             assertEquals(
                 expected = KoreNavigationResult.Navigated(route = Hidden),
-                actual = router.open(url = "/privado"),
+                actual = router.open(url = "/private"),
             )
             runCurrent()
             assertNull(actual = controller.previousBackStackEntry)
@@ -471,16 +471,16 @@ class BrowserHistoryTest {
                 ),
                 destination<Protected>(
                     name = "protected",
-                    pattern = "privado",
+                    pattern = "private",
                     guards = listOf(element = Private::class),
                 ),
                 destination<Exit>(
                     name = "exit",
-                    pattern = "salida",
+                    pattern = "exit",
                 ),
                 destination<Hidden>(
                     name = "login",
-                    pattern = "entrar",
+                    pattern = "sign-in",
                 ),
             ),
             guards = listOf(
@@ -490,7 +490,7 @@ class BrowserHistoryTest {
             ),
         )
         val controller = NavHostController()
-        // El guard lee el SavedStateHandle de la entrada: sin composición, el almacén se asigna a mano.
+        // The guard reads the entry's SavedStateHandle. Without composition, assign the store manually.
         controller.setViewModelStore(viewModelStore = ViewModelStore())
         controller.navigatorProvider.addNavigator(navigator = ComposeNavigator())
         controller.graph = controller.createGraph(startDestination = Home) {
@@ -518,7 +518,7 @@ class BrowserHistoryTest {
             runCurrent()
             assertEquals(
                 expected = KoreNavigationResult.Navigated(route = Protected),
-                actual = router.open(url = "/privado"),
+                actual = router.open(url = "/private"),
             )
             runCurrent()
             controller.navigate(route = Exit)
@@ -533,7 +533,7 @@ class BrowserHistoryTest {
                 actual = controller.currentBackStackEntry?.toRoute<Protected>(),
             )
             val restored = checkNotNull(value = router.activation(controller = controller))
-            // El runner no compone. Se ejecuta el mismo check que dispara el destino al dibujarse.
+            // The runner skips composition. Run the same check the destination triggers when drawn.
             val check = launch {
                 router.approve(
                     controller = controller,
@@ -542,14 +542,14 @@ class BrowserHistoryTest {
             }
             runCurrent()
             assertEquals(
-                expected = "/privado",
+                expected = "/private",
                 actual = window.location.pathname,
             )
             decision.complete(value = GuardResult.Redirect(route = Hidden))
             check.join()
             runCurrent()
             assertEquals(
-                expected = "/entrar",
+                expected = "/sign-in",
                 actual = window.location.pathname,
             )
             assertEquals(
@@ -576,7 +576,7 @@ class BrowserHistoryTest {
                 actual = controller.currentBackStackEntry?.toRoute<Exit>(),
             )
             assertEquals(
-                expected = "/salida",
+                expected = "/exit",
                 actual = window.location.pathname,
             )
         } finally {

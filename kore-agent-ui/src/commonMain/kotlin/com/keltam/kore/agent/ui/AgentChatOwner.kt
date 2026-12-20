@@ -29,7 +29,7 @@ import androidx.savedstate.savedState
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** Ámbito del ViewModel del chat con el registro de estado guardado de su composición. */
+/** Chat ViewModel scope with the saved state registry of its composition. */
 public class AgentChatOwner internal constructor(
     override val viewModelStore: ViewModelStore,
     restoredState: SavedState? = null,
@@ -71,14 +71,14 @@ private class AgentChatStore : ViewModel() {
 private val chatStoreFactory = viewModelFactory { initializer { AgentChatStore() } }
 
 /**
- * Conserva el ámbito del chat hasta que se limpie el [LocalViewModelStoreOwner] que lo envuelve.
- * Si falta ese dueño, el ámbito vive con la composición.
- * Llámala junto al host de navegación, fuera de sus destinos.
+ * Keeps the chat scope alive until the enclosing [LocalViewModelStoreOwner] is cleared.
+ * Without that owner, the scope lives as long as the composition.
+ * Call this alongside the navigation host, outside its destinations.
  */
 @Composable
 public fun rememberAgentChatOwner(): AgentChatOwner = rememberAgentChatOwner(parent = LocalViewModelStoreOwner.current)
 
-/** Sin [parent], el chat usa su propio almacén y lo limpia al salir de la composición. */
+/** Without [parent], the chat uses its own store and clears it when it leaves the composition. */
 @Composable
 internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwner {
     val key = "com.keltam.kore.agent.ui.AgentChatStore:$currentCompositeKeyHashCode"
@@ -125,7 +125,7 @@ internal fun rememberAgentChatOwner(parent: ViewModelStoreOwner?): AgentChatOwne
     return owner
 }
 
-/** Resuelve con Koin el ViewModel y su estado guardado dentro del ámbito de [owner]. */
+/** Resolves the ViewModel and its saved state through Koin in the scope of [owner]. */
 @Composable
 public fun agentChatViewModel(owner: AgentChatOwner): AgentChatViewModel = koinViewModel(viewModelStoreOwner = owner)
 

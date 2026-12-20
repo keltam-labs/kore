@@ -103,8 +103,8 @@ internal class DeepLinkPattern(
             if (descriptor != null && descriptor.getElementIndex(name = field) < 0) {
                 continue
             }
-            require(value = field.isNotEmpty()) { "La query contiene un nombre de argumento vacío" }
-            require(value = field !in values) { "El argumento '$field' aparece más de una vez" }
+            require(value = field.isNotEmpty()) { "The query contains an empty argument name" }
+            require(value = field !in values) { "Argument '$field' appears more than once" }
             values[field] = if ('=' in part) {
                 argument(
                     name = field,
@@ -161,7 +161,7 @@ internal class DeepLinkPattern(
             null, PrimitiveKind.STRING, PrimitiveKind.CHAR, SerialKind.ENUM -> JsonPrimitive(value = text)
             PrimitiveKind.BOOLEAN -> JsonPrimitive(
                 value = requireNotNull(value = text.toBooleanStrictOrNull()) {
-                    "El argumento '$name' debe ser true o false"
+                    "Argument '$name' must be true or false"
                 },
             )
             PrimitiveKind.BYTE, PrimitiveKind.SHORT, PrimitiveKind.INT, PrimitiveKind.LONG,
@@ -171,7 +171,7 @@ internal class DeepLinkPattern(
                 val isNumber = value is JsonPrimitive && !value.isString && value !== JsonNull &&
                     text.toDoubleOrNull() != null
                 require(value = isNumber) {
-                    "El argumento '$name' debe ser un número"
+                    "Argument '$name' must be a number"
                 }
                 value
             }
@@ -208,10 +208,10 @@ private fun decodeComponent(value: String): String {
     while (read < bytes.size) {
         val byte = bytes[read++]
         bytes[write++] = if (byte.toInt() == '%'.code) {
-            require(value = read + 1 < bytes.size) { "Codificación URL incompleta" }
+            require(value = read + 1 < bytes.size) { "Incomplete URL encoding" }
             val high = bytes[read++].toInt().toChar().digitToIntOrNull(radix = 16)
             val low = bytes[read++].toInt().toChar().digitToIntOrNull(radix = 16)
-            require(value = high != null && low != null) { "Codificación URL inválida" }
+            require(value = high != null && low != null) { "Invalid URL encoding" }
             (high * 16 + low).toByte()
         } else {
             byte

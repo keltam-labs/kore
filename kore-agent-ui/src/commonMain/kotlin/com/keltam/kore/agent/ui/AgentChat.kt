@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** Forma de presentar una misma sesión del chat. */
+/** How to display a single chat session. */
 public enum class AgentChatMode {
     Bubble,
     Panel,
@@ -58,14 +58,14 @@ public enum class AgentChatMode {
 }
 
 /**
- * Resuelve una sesión de Koin y la presenta en [mode]. Monta el chat junto al host de navegación
- * para mantener la sesión al cambiar de destino. Usa la burbuja o el panel sobre un
- * contenedor acotado que ocupe la zona de la app. El modo embebido requiere un alto
- * acotado. Si el padre desplaza en vertical, fija el alto con `Modifier.heightIn(max = …)`.
- * Con el lanzador o la pestaña enfocados, Alt+flechas mueve la burbuja.
+ * Resolves a session through Koin and displays it in [mode]. Mount the chat alongside the navigation host
+ * to keep the session when switching destinations. Place the bubble or panel over a bounded
+ * container that fills the app area. Embedded mode requires a bounded height.
+ * If the parent scrolls vertically, set a height limit with `Modifier.heightIn(max = …)`.
+ * When the launcher or tab has focus, use Alt+arrow keys to move the bubble.
  *
- * @param config Si es null, el ViewModel resuelve la configuración desde Koin. Un valor explícito
- * se pasa al crear el ViewModel de la sesión.
+ * @param config If null, the ViewModel gets its configuration from Koin. An explicit value
+ * is passed when the session's ViewModel is created.
  */
 @Composable
 public fun AgentChat(
