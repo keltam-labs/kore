@@ -13,14 +13,14 @@ import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 
-/** Una definición validada y los tipos por los que Koin la encuentra. */
+/** A validated definition and the types Koin uses to find it. */
 internal data class ResolvedDefinition(
     val spec: DefinitionSpec,
     val declaration: KSDeclaration,
     val registeredTypes: Set<String>,
 )
 
-/** Valida y resuelve las definiciones sin capa de Kore. */
+/** Validates and resolves layerless Kore definitions. */
 internal object DefinitionResolver {
     fun resolve(
         declaration: KSDeclaration,
@@ -92,7 +92,7 @@ internal object DefinitionResolver {
         invalidBinds.forEach { type ->
             logger.error(
                 message = "$annotation ${declaration.displayName()}: ${type.displayName()} " +
-                    "en binds debe ser un supertipo de la clase",
+                    "in binds must be a supertype of the class",
                 symbol = declaration,
             )
         }
@@ -132,7 +132,7 @@ internal object DefinitionResolver {
         )
         if (binds.isNotEmpty()) {
             logger.error(
-                message = "$label no admite binds en una función",
+                message = "$label does not support binds on a function",
                 symbol = function,
             )
             valid = false
@@ -143,7 +143,7 @@ internal object DefinitionResolver {
             registeredType == "kotlin.Unit" || registeredType == "kotlin.Nothing"
         ) {
             logger.error(
-                message = "$label debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing",
+                message = "$label must return a resolved, non-null type other than Unit or Nothing",
                 symbol = function,
             )
             valid = false

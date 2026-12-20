@@ -2,7 +2,7 @@ package com.keltam.kore.compiler.model
 
 import com.squareup.kotlinpoet.ClassName
 
-/** Un `@KoreModel` ya validado: lo que hace falta para generar su `when` y su `viewModel { }`. */
+/** A validated `@KoreModel` with the information needed to generate its `when` and `viewModel { }`. */
 internal data class ViewModelSpec(
     val viewModel: ClassName,
     val intent: ClassName,
@@ -14,11 +14,11 @@ internal data class ViewModelSpec(
     val dispatchFileName: String get() = "${baseName}Dispatch"
     val decoderName: String get() = "decode${baseName}Intent"
 
-    /** La función generada que despacha los intents: una por ViewModel, con nombre propio. */
+    /** The generated intent dispatch function, uniquely named for each ViewModel. */
     val dispatchFunctionName: String get() = "dispatch${baseName}Intent"
 }
 
-/** Una función `@Action`: atiende [intent] llamando a [functionName], con los parámetros de la acción. */
+/** An `@Action` that handles [intent] by calling [functionName] with the action parameters. */
 internal data class ActionSpec(
     val intent: ClassName,
     val functionName: String,
@@ -35,8 +35,9 @@ internal data class NavigationRouteSpec(
 )
 
 /**
- * Un parámetro que se pide a Koin para un ViewModel, caso de uso, repositorio, fuente de datos o definición con
- * `@Single`, `@Factory` o `@HttpClientInstance`. [qualifier] sale de `@Named` y, si es [nullable], se pide con `getOrNull()`.
+ * A parameter supplied by Koin for a ViewModel, use case, repository, data source or definition annotated with
+ * `@Single`, `@Factory` or `@HttpClientInstance`. [qualifier] comes from `@Named`. A [nullable] parameter uses
+ * `getOrNull()`.
  */
 internal data class InjectedParamSpec(
     val name: String,
@@ -44,21 +45,21 @@ internal data class InjectedParamSpec(
     val nullable: Boolean,
 )
 
-/** El punto de entrada de Kore en un módulo Gradle: `@Kore` (con sus `@KoreModule`) o `@KoreModule`. */
+/** A Gradle module's Kore entry point, either `@Kore` with its modules or `@KoreModule`. */
 internal sealed interface EntryPointSpec {
     val entry: ClassName
 
-    /** Si la clase es pública: el registro generado sobre ella es `public`, y si no, `internal`. */
+    /** Public classes generate public registrations. Other registrations are internal. */
     val isPublic: Boolean
 
-    /** La app: genera `val <Entrada>.koinModules: List<Module>` con el suyo y el de cada `@KoreModule` listado. */
+    /** The app generates `val <Entry>.koinModules: List<Module>` for itself and each listed `@KoreModule`. */
     data class App(
         override val entry: ClassName,
         override val isPublic: Boolean,
         val subModules: List<ClassName>,
     ) : EntryPointSpec
 
-    /** Una feature: genera `val <Entrada>.koinModule: Module`. Siempre es pública: la app la lee. */
+    /** A feature module generates `val <Entry>.koinModule: Module`. The app needs public access. */
     data class Feature(
         override val entry: ClassName,
     ) : EntryPointSpec {
@@ -66,9 +67,7 @@ internal sealed interface EntryPointSpec {
     }
 }
 
-/**
- * La clase `<Entrada>Manifest` con `@KoreManifest` y, si corresponde, sus clientes HTTP.
- */
+/** The `<Entry>Manifest` class with `@KoreManifest` and any HTTP clients. */
 internal data class KoreManifestSpec(
     val module: ClassName,
     val httpClients: List<String?> = emptyList(),
@@ -77,7 +76,7 @@ internal data class KoreManifestSpec(
     val manifestClass: ClassName get() = manifestClassOf(module = module)
 
     companion object {
-        /** `<Entrada>Manifest`, en el paquete del `@KoreModule`. */
+        /** `<Entry>Manifest` in the package of the `@KoreModule`. */
         fun manifestClassOf(module: ClassName): ClassName = ClassName(
             packageName = module.packageName,
             module.simpleNames.joinToString(separator = "") + "Manifest",

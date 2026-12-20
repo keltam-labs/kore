@@ -35,7 +35,7 @@ class DiscoveryProcessorTest {
                 import org.koin.core.parameter.parametersOf
                 import org.koin.dsl.module
 
-                @Single fun message(): String = "generado"
+                @Single fun message(): String = "generated"
 
                 data class State(val text: String = "") : UiState
                 sealed interface Intent : UiIntent {
@@ -104,7 +104,7 @@ class DiscoveryProcessorTest {
                 generated.indexOf(string = "config()") in 0 until generated.indexOf(string = "modules(koreModules)"),
         )
         assertEquals(
-            expected = "generado:null generado:2",
+            expected = "generated:null generated:2",
             actual = app.run(className = "app.Check"),
         )
     }
@@ -121,7 +121,7 @@ class DiscoveryProcessorTest {
                 import org.koin.core.context.stopKoin
                 import org.koin.dsl.module
 
-                @Single fun message(): String = "generado"
+                @Single fun message(): String = "generated"
 
                 object Check {
                     fun run(): String {
@@ -131,7 +131,7 @@ class DiscoveryProcessorTest {
                                 allowOverride(false)
                                 modules(extra)
                             }
-                            return "arrancó"
+                            return "started"
                         } finally {
                             stopKoin()
                         }
@@ -206,7 +206,7 @@ class DiscoveryProcessorTest {
                 "KoreModule__cfeature_cnotes" in app.generatedFilesByName().getValue(key = "KoreModules.kt"),
         )
 
-        // A queda fuera del classpath de compilación de la app y entra en el de ejecución, como con implementation.
+        // A is on the app's runtime classpath only, as with implementation.
         val urls = listOf(app.outputDirectory, b.outputDirectory, a.outputDirectory).map { it.toURI().toURL() }
         URLClassLoader(urls.toTypedArray(), javaClass.classLoader).use { loader ->
             val check = loader.loadClass("app.Check")
@@ -309,7 +309,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = app,
-            expected = "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :feature:network)",
+            expected = "@RemoteDS network.AuthRemoteDS requests the HttpClient named \"auth\" (from :feature:network)",
         )
         assertOk(
             result = compile(
@@ -332,7 +332,7 @@ class DiscoveryProcessorTest {
                 import com.keltam.kore.networking.HttpClientInstance
                 import io.ktor.client.HttpClient
 
-                @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Solo se valida el registro")
+                @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Only registration is checked")
                 """,
             ),
         )
@@ -358,7 +358,7 @@ class DiscoveryProcessorTest {
             import com.keltam.kore.networking.HttpClientInstance
             import io.ktor.client.HttpClient
 
-            @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Solo se valida el registro")
+            @HttpClientInstance(name = "auth") fun auth(): HttpClient = error("Only registration is checked")
             """,
         )
         val app = compile(
@@ -368,7 +368,7 @@ class DiscoveryProcessorTest {
         )
         assertFailure(
             result = app,
-            expected = "El HttpClient con nombre \"auth\" se declara más de una vez: app.auth, :network",
+            expected = "The HttpClient named \"auth\" is declared more than once: app.auth, :network",
         )
     }
 
@@ -381,7 +381,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = result,
-            expected = "kore.exclude lista :missing, pero no se encontró su pista",
+            expected = "kore.exclude lists :missing, but its hint was not found",
         )
     }
 
@@ -400,7 +400,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = result,
-            expected = "kore.exclude no puede quitar :feature:notes mientras se incluya :summary",
+            expected = "kore.exclude cannot remove :feature:notes while :summary",
         )
     }
 
@@ -411,7 +411,7 @@ class DiscoveryProcessorTest {
                 empty,
                 options = mapOf(pair = "kore.app" to "true"),
             ),
-            expected = "Una app sin @Kore necesita kore.package",
+            expected = "An app without @Kore needs kore.package",
         )
     }
 
@@ -464,15 +464,15 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = result,
-            expected = "kore.app solo acepta true o false",
+            expected = "kore.app only accepts true or false",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] kore.start solo acepta true o false",
+            other = "[Kore] kore.start only accepts true or false",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] kore.moduleId no puede estar vacío",
+            other = "[Kore] kore.moduleId cannot be empty",
         )
     }
 
@@ -488,7 +488,7 @@ class DiscoveryProcessorTest {
                 source,
                 options = appOptions,
             ),
-            expected = "kore.app=true no admite un punto de entrada @KoreModule",
+            expected = "kore.app=true does not allow an @KoreModule entry point",
         )
     }
 
@@ -564,7 +564,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = app,
-            expected = "Varias pistas tienen el mismo id ':shared'",
+            expected = "Multiple hints have the same id ':shared'",
         )
         assertContains(
             charSequence = app.messages,
@@ -598,7 +598,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = app,
-            expected = "kore.moduleId ':app' entra en conflicto con la pista de ':other'",
+            expected = "kore.moduleId ':app' conflicts with the hint for ':other'",
         )
     }
 
@@ -614,7 +614,7 @@ class DiscoveryProcessorTest {
     fun givenKoreDeclarationWithoutModuleId_whenCompiled_thenReportsMissingId() {
         assertFailure(
             result = compile(notes),
-            expected = "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId",
+            expected = "This Gradle module uses Kore but has no entry point. Pass kore.moduleId",
         )
     }
 
@@ -633,7 +633,7 @@ class DiscoveryProcessorTest {
 
         assertFailure(
             result = app,
-            expected = "kore.exclude no puede quitar :feature:notes mientras se incluya :summary",
+            expected = "kore.exclude cannot remove :feature:notes while :summary",
         )
         assertEquals(
             expected = 1,
@@ -653,14 +653,14 @@ class DiscoveryProcessorTest {
                 import com.keltam.kore.networking.HttpClientInstance
                 import io.ktor.client.HttpClient
 
-                @HttpClientInstance(name = "auth") fun first(): HttpClient = error("Solo se valida el registro")
-                @HttpClientInstance(name = "auth") fun second(): HttpClient = error("Solo se valida el registro")
+                @HttpClientInstance(name = "auth") fun first(): HttpClient = error("Only registration is checked")
+                @HttpClientInstance(name = "auth") fun second(): HttpClient = error("Only registration is checked")
                 """,
             ),
             options = appOptions,
         )
 
-        val diagnostic = """El HttpClient con nombre "auth" se declara más de una vez"""
+        val diagnostic = """The HttpClient named "auth" is declared more than once"""
         assertFailure(
             result = app,
             expected = diagnostic,
@@ -702,7 +702,7 @@ class DiscoveryProcessorTest {
                 app,
                 options = mapOf(pair = "kore.app" to "false"),
             ),
-            expected = "kore.app=false no admite un punto de entrada @Kore",
+            expected = "kore.app=false does not allow an @Kore entry point",
         )
     }
 
@@ -736,7 +736,7 @@ class DiscoveryProcessorTest {
                 modules = "summary.SummaryKore::class",
                 summary.outputDirectory,
             ),
-            expected = "@RemoteDS network.AuthRemoteDS pide el HttpClient con nombre \"auth\" (de :network)",
+            expected = "@RemoteDS network.AuthRemoteDS requests the HttpClient named \"auth\" (from :network)",
         )
     }
 
@@ -757,7 +757,7 @@ class DiscoveryProcessorTest {
                 summary.outputDirectory,
                 body = authInstance,
             ),
-            expected = """El HttpClient con nombre "auth" se declara más de una vez: app.auth, :network""",
+            expected = """The HttpClient named "auth" is declared more than once: app.auth, :network""",
         )
     }
 
@@ -818,7 +818,7 @@ class DiscoveryProcessorTest {
 
     private val authInstance = """
         @com.keltam.kore.networking.HttpClientInstance(name = "auth")
-        fun auth(): io.ktor.client.HttpClient = error("Solo se valida el registro")
+        fun auth(): io.ktor.client.HttpClient = error("Only registration is checked")
     """.trimIndent()
 
     private fun intermediate(a: JvmCompilationResult): JvmCompilationResult = feature(

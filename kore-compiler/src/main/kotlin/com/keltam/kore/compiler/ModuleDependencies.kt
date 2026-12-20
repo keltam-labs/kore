@@ -26,7 +26,7 @@ internal class ModuleDependencies(
     val localDestinations: List<DestinationHint>,
 )
 
-/** Resuelve las pistas y los manifiestos antiguos. Un conflicto de pistas impide seleccionar las dependencias. */
+/** Resolves hints and legacy manifests. Conflicting hints prevent dependency selection. */
 internal fun ProcessorRound.resolveModuleDependencies(
     id: String,
     config: ProcessorOptions,
@@ -100,7 +100,7 @@ internal fun ProcessorRound.resolveModuleDependencies(
                 else -> {
                     val ids = matching.joinToString { it.id }
                     logger.error(
-                        message = "@Kore lista ${module.canonicalName}, pero varias pistas lo declaran: $ids",
+                        message = "@Kore lists ${module.canonicalName}, but multiple hints declare it: $ids",
                         symbol = node,
                     )
                     null
@@ -138,25 +138,25 @@ private fun ProcessorRound.reportHintConflicts(
     type: ClassName,
     node: KSNode?,
 ) {
-    // Las pistas excluidas siguen en el classpath y también pueden chocar con otras clases generadas.
+    // Excluded hints stay on the classpath and can still clash with generated classes.
     hints.groupBy { it.id }.filterValues { it.size > 1 }.forEach { (duplicateId, matches) ->
         val types = matches.joinToString { it.type.canonicalName }
         logger.error(
-            message = "Varias pistas tienen el mismo id '$duplicateId': $types",
+            message = "Multiple hints have the same id '$duplicateId': $types",
             symbol = node,
         )
     }
     hints.groupBy { it.type }.filterValues { it.size > 1 }.forEach { (duplicateType, matches) ->
         val ids = matches.joinToString { it.id }
         logger.error(
-            message = "Varias pistas tienen el mismo nombre de clase ${duplicateType.canonicalName}: $ids",
+            message = "Multiple hints have the same class name ${duplicateType.canonicalName}: $ids",
             symbol = node,
         )
     }
     hints.filter { it.id == id || it.type == type || id in it.includes }.forEach {
         val hint = "'${it.id}' (${it.type.canonicalName})"
         logger.error(
-            message = "kore.moduleId '$id' entra en conflicto con la pista de $hint",
+            message = "kore.moduleId '$id' conflicts with the hint for $hint",
             symbol = node,
         )
     }
@@ -178,13 +178,13 @@ private fun ProcessorRound.discover(
         val includers = included.filter { id in it.includes }
         if (id !in known) {
             logger.error(
-                message = "kore.exclude lista $id, pero no se encontró su pista",
+                message = "kore.exclude lists $id, but its hint was not found",
                 symbol = node,
             )
         } else if (includers.isNotEmpty()) {
             logger.error(
-                message = "kore.exclude no puede quitar $id mientras se incluya ${includers.joinToString { it.id }}: " +
-                    "cada una de esas pistas incluye $id",
+                message = "kore.exclude cannot remove $id while ${includers.joinToString { it.id }} remain included: " +
+                    "each of these hints includes $id",
                 symbol = node,
             )
         }
@@ -192,7 +192,7 @@ private fun ProcessorRound.discover(
     return included
 }
 
-/** El manifiesto de una feature que lista la app, o null (y el error) si no se puede leer. */
+/** The manifest of a feature module listed by the app, or null with a diagnostic if unreadable. */
 private fun ProcessorRound.featureManifest(
     resolver: Resolver,
     module: ClassName,
@@ -206,17 +206,17 @@ private fun ProcessorRound.featureManifest(
     is ManifestLookup.Found -> lookup.manifest
     ManifestLookup.Missing -> {
         logger.error(
-            message = "@Kore lista ${module.canonicalName}, pero no se encuentra su manifiesto " +
-                "(${KoreManifestSpec.manifestClassOf(module = module).canonicalName}): su módulo Gradle tiene que " +
-                "ser una dependencia de la app y correr el procesador de Kore",
+            message = "@Kore lists ${module.canonicalName}, but its manifest was not found " +
+                "(${KoreManifestSpec.manifestClassOf(module = module).canonicalName}): its Gradle module must " +
+                "be an app dependency and run the Kore processor",
             symbol = entryPoint.declaration,
         )
         null
     }
     ManifestLookup.HttpClientUnreadable -> {
         logger.error(
-            message = "${module.canonicalName} usa kore-networking: la app también tiene que depender de " +
-                "kore-networking para validar sus clientes HTTP",
+            message = "${module.canonicalName} uses kore-networking. The app must also depend on " +
+                "kore-networking to validate its HTTP clients",
             symbol = entryPoint.declaration,
         )
         null

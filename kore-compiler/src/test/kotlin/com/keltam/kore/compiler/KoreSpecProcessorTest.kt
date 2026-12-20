@@ -22,7 +22,7 @@ class KoreSpecProcessorTest {
         val feature = compile(
             featureSource(
                 pkg = "notes",
-                description = "Guarda la nota",
+                description = "Save the note",
             ),
             SourceFile.kotlin(
                 name = "Layers.kt",
@@ -62,7 +62,7 @@ class KoreSpecProcessorTest {
             message = feature.messages,
         )
         val module = modules(json = feature.run(className = "notes.Check")).single()
-        // Se fijan las claves emitidas, incluidas las opcionales que el esquema permite omitir.
+        // Pin all emitted keys, including those the schema allows producers to omit.
         assertEquals(
             expected = setOf(
                 "id",
@@ -132,7 +132,7 @@ class KoreSpecProcessorTest {
             actual = action.string(key = "name"),
         )
         assertEquals(
-            expected = "Guarda la nota",
+            expected = "Save the note",
             actual = intent.string(key = "description"),
         )
         assertEquals(
@@ -201,7 +201,7 @@ class KoreSpecProcessorTest {
 
     @Test
     fun givenLongLocalSpec_whenCompiled_thenReadsItsEntireDescription() {
-        val description = "Nota de prueba ".repeat(n = 600)
+        val description = "Test note text ".repeat(n = 600)
         val feature = compile(
             featureSource(
                 pkg = "notes",

@@ -8,7 +8,7 @@ import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.ClientInstanceSpec
 import com.squareup.kotlinpoet.MemberName
 
-/** Una función validada que crea un cliente para Koin. */
+/** A validated client factory for Koin. */
 internal data class ResolvedClientInstance(
     val spec: ClientInstanceSpec,
     val declaration: KSFunctionDeclaration,
@@ -29,7 +29,7 @@ internal object ClientInstanceResolver {
                 )
             } else {
                 logger.error(
-                    message = "@HttpClientInstance va sobre una función que devuelve HttpClient",
+                    message = "@HttpClientInstance must annotate a function that returns HttpClient",
                     symbol = symbol,
                 )
                 null
@@ -55,7 +55,7 @@ internal object ClientInstanceResolver {
                 ?.asString() != KoreNames.HTTP_CLIENT.canonicalName
         ) {
             logger.error(
-                message = "$label debe devolver HttpClient",
+                message = "$label must return HttpClient",
                 symbol = function,
             )
             valid = false

@@ -13,15 +13,15 @@ import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.EntryPointSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 
-/** El punto de entrada validado y la clase donde se declaró. */
+/** The validated entry point and its declaring class. */
 internal data class ResolvedEntryPoint(
     val spec: EntryPointSpec,
     val declaration: KSClassDeclaration,
 )
 
 /**
- * Busca el único punto de entrada del módulo Gradle: `@Kore` (la app) o `@KoreModule` (una feature). Devuelve null si
- * no hay ninguno o si alguno no valida (y lo reporta).
+ * Finds the Gradle module's single entry point, either `@Kore` for the app or `@KoreModule` for a feature module.
+ * Returns null for an absent or invalid entry point and reports validation errors.
  */
 internal object EntryPointResolver {
     fun resolve(
@@ -34,8 +34,8 @@ internal object EntryPointResolver {
         if (all.size > 1) {
             all.forEach {
                 logger.error(
-                    message = "Un módulo Gradle tiene un solo punto de entrada " +
-                        "(@Kore o @KoreModule), pero hay ${all.size}",
+                    message = "A Gradle module has a single entry point " +
+                        "(@Kore or @KoreModule), but found ${all.size}",
                     symbol = it,
                 )
             }
@@ -46,8 +46,8 @@ internal object EntryPointResolver {
         val annotation = if (isApp) "@Kore" else "@KoreModule"
         if (declaration !is KSClassDeclaration || !isInstantiable(declaration = declaration)) {
             logger.error(
-                message = "$annotation va sobre una clase concreta, no genérica, " +
-                    "con un constructor sin parámetros: se crea con `Clase()`",
+                message = "$annotation must annotate a concrete, non-generic class " +
+                    "with a no-argument constructor called as `ClassName()`",
                 symbol = declaration,
             )
             return null
@@ -58,7 +58,7 @@ internal object EntryPointResolver {
         if (!isApp) {
             if (visibility != Visibility.PUBLIC) {
                 logger.error(
-                    message = "@KoreModule $name debe ser pública: la app la lista en @Kore y usa su koinModule",
+                    message = "@KoreModule $name must be public. The app lists it in @Kore and uses its koinModule",
                     symbol = declaration,
                 )
                 return null
@@ -71,7 +71,7 @@ internal object EntryPointResolver {
 
         if (visibility != Visibility.PUBLIC && visibility != Visibility.INTERNAL) {
             logger.error(
-                message = "@Kore $name debe ser pública o internal",
+                message = "@Kore $name must be public or internal",
                 symbol = declaration,
             )
             return null
@@ -84,14 +84,14 @@ internal object EntryPointResolver {
         var valid = true
         listed.groupBy { it }.filterValues { it.size > 1 }.keys.forEach { module ->
             logger.error(
-                message = "@Kore lista ${module.canonicalName} más de una vez",
+                message = "@Kore lists ${module.canonicalName} more than once",
                 symbol = declaration,
             )
             valid = false
         }
         if (declaration.toClassName() in listed) {
             logger.error(
-                message = "@Kore no puede listarse a sí misma en modules: ahí van los @KoreModule de las features",
+                message = "@Kore cannot list itself in modules. List the feature modules' @KoreModule classes there",
                 symbol = declaration,
             )
             valid = false
@@ -109,7 +109,7 @@ internal object EntryPointResolver {
         )
     }
 
-    /** Una clase concreta, no genérica, que se puede crear con `Clase()`. */
+    /** A concrete, non-generic class that can be instantiated with `ClassName()`. */
     private fun isInstantiable(declaration: KSClassDeclaration): Boolean {
         if (declaration.classKind != ClassKind.CLASS || declaration.typeParameters.isNotEmpty()) {
             return false

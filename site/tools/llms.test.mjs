@@ -102,7 +102,7 @@ test('el inicio rápido conserva los cuatro clientes y el diagnóstico', async (
 		assert.ok(panel?.includes(snippet), label);
 	}
 	assert.ok(markdown.includes(
-		'[Kore] @UseCase com.ejemplo.notas.features.perfil.domain.Read debe llamarse <Base>UC',
+		'[Kore] @UseCase com.ejemplo.notas.features.perfil.domain.Read must be named <Base>UC',
 	));
 });
 

@@ -84,7 +84,7 @@ internal class DesignSourceRules(
                 index = index,
                 message = "Color.${namedColor.substringAfterLast(
                     delimiter = '.',
-                )} fija un color. Usa un color por rol de <Prefijo>Theme.colors.",
+                )} hardcodes a color. Use a color role from <Prefix>Theme.colors.",
                 ambiguous = matches.size > 1,
             )
         }
@@ -126,8 +126,8 @@ internal class DesignSourceRules(
         val role = materialRoles.getValue(key = member)
         emit(
             index = index,
-            message = "La lectura directa de MaterialTheme.$member usa el tema de Material. " +
-                "Lee $role del objeto del tema del design system.",
+            message = "Reading MaterialTheme.$member directly uses the Material theme. " +
+                "Read $role from the design system's theme object.",
             ambiguous = ambiguous,
         )
     }
@@ -157,7 +157,7 @@ internal class DesignSourceRules(
             if (alpha != null && kind in setOf(ValueKind.Color, ValueKind.Unknown)) {
                 emit(
                     index = alpha.start,
-                    message = "copy(alpha = …) fija una transparencia. Usa un valor de Alpha con nombre.",
+                    message = "copy(alpha = …) hardcodes opacity. Use a named Alpha value.",
                     ambiguous = kind == ValueKind.Unknown,
                 )
             }
@@ -171,13 +171,13 @@ internal class DesignSourceRules(
             COLOR in matches && concreteColor(arguments = arguments) ->
                 emit(
                     index = index,
-                    message = "Color(...) fija un color. Usa un color por rol de <Prefijo>Theme.colors.",
+                    message = "Color(...) hardcodes a color. Use a color role from <Prefix>Theme.colors.",
                     ambiguous = ambiguous,
                 )
             "$FOUNDATION.isSystemInDarkTheme" in matches ->
                 emit(
                     index = index,
-                    message = "isSystemInDarkTheme() consulta el sistema. Lee <Prefijo>Theme.isDark.",
+                    message = "isSystemInDarkTheme() queries the system. Read <Prefix>Theme.isDark.",
                     ambiguous = ambiguous,
                 )
             shape != null -> checkShape(
@@ -219,7 +219,7 @@ internal class DesignSourceRules(
             index = index,
             message = "${shape.substringAfterLast(
                 delimiter = '.',
-            )}(...) fija una medida. Usa una forma de <Prefijo>Theme.shapes.",
+            )}(...) hardcodes a dimension. Use a shape from <Prefix>Theme.shapes.",
             ambiguous = ambiguous || unresolved,
         )
     }
@@ -247,7 +247,7 @@ internal class DesignSourceRules(
         ambiguous: Boolean,
     ) = emit(
         index = argument.start,
-        message = "${argument.name} fija una propiedad tipográfica. Usa un rol de <Prefijo>Theme.typography.",
+        message = "${argument.name} hardcodes a typography property. Use a role from <Prefix>Theme.typography.",
         ambiguous = ambiguous,
     )
 
@@ -433,9 +433,9 @@ private const val FOUNDATION = "androidx.compose.foundation"
 private const val MATERIAL = "androidx.compose.material"
 private const val COLOR = "androidx.compose.ui.graphics.Color"
 private val materialRoles = mapOf(
-    "colorScheme" to "los colores",
-    "typography" to "la tipografía",
-    "shapes" to "las formas",
+    "colorScheme" to "colors",
+    "typography" to "typography",
+    "shapes" to "shapes",
 )
 private val materialThemes = setOf("$MATERIAL.MaterialTheme", "${MATERIAL}3.MaterialTheme")
 private val materialMembers = materialThemes.flatMap { theme -> materialRoles.keys.map { "$theme.$it" } }.toSet()

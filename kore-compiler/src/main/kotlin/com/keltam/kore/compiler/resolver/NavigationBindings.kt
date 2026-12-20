@@ -50,7 +50,7 @@ internal object NavigationBindings {
             val key = declaration.findAnnotation(fqn = name)?.navigationKey()
             if (key == null || !key.isAccessibleNavigationKey()) {
                 logger.error(
-                    message = "@$annotation necesita una clave de navegación accesible declarada como objeto",
+                    message = "@$annotation needs an accessible navigation key declared as an object",
                     symbol = symbol,
                 )
                 return@mapNotNull null
@@ -59,7 +59,7 @@ internal object NavigationBindings {
                 val guard = declaration as? KSClassDeclaration
                 if (guard == null || !guard.isOrExtends(qualifiedName = "$NAVIGATION_PACKAGE.Guard")) {
                     logger.error(
-                        message = "@KoreGuard requiere una clase que implemente Guard",
+                        message = "@KoreGuard requires a class that implements Guard",
                         symbol = symbol,
                     )
                     return@mapNotNull null
@@ -100,12 +100,13 @@ internal object NavigationBindings {
             }
             if (!valid) {
                 val signature = if (annotation == "KoreShell") {
-                    "una función @Composable de nivel superior con content: @Composable () -> Unit y valores por defecto en los otros parámetros"
+                    "a top-level @Composable function with content: @Composable () -> Unit " +
+                        "and defaults for all other parameters"
                 } else {
-                    "un objeto accesible que implemente NavTransition"
+                    "an accessible object that implements NavTransition"
                 }
                 logger.error(
-                    message = "@$annotation requiere $signature",
+                    message = "@$annotation requires $signature",
                     symbol = symbol,
                 )
                 return@mapNotNull null
@@ -122,7 +123,7 @@ internal object NavigationBindings {
             declaration.isOrExtends(qualifiedName = "$NAVIGATION_PACKAGE.$it")
         }
 
-    /** Las claves de un módulo de rutas pueden existir sin que ese módulo ejecute KSP. */
+    /** A routes module can declare keys without running KSP. */
     @OptIn(KspExperimental::class)
     fun publicKeysInGraphPackages(
         resolver: Resolver,
@@ -136,7 +137,7 @@ internal object NavigationBindings {
             .toList()
     }
 
-    // KSP no resuelve la visibilidad de entradas enum compiladas. Las claves se declaran como objetos.
+    // KSP cannot resolve visibility for compiled enum entries. Keys are declared as objects.
     private fun publicClasses(declaration: KSClassDeclaration): Sequence<KSClassDeclaration> =
         if (declaration.classKind == ClassKind.ENUM_ENTRY || declaration.getVisibility() != Visibility.PUBLIC) {
             emptySequence()
@@ -170,14 +171,14 @@ internal object NavigationBindings {
         val byKey = bindings.groupBy { it.key }
         byKey.filter { (key, entries) -> entries.size > 1 || key in builtins }.forEach { (key, entries) ->
             logger.error(
-                message = "La clave de navegación $key tiene más de una implementación: " +
+                message = "Navigation key $key has multiple implementations: " +
                     entries.joinToString { "${it.implementation} (${it.module})" },
                 symbol = node,
             )
         }
         required.distinct().filter { it !in byKey && it !in builtins }.forEach {
             logger.error(
-                message = "Falta la implementación de la clave de navegación $it",
+                message = "Missing implementation for navigation key $it",
                 symbol = node,
             )
         }

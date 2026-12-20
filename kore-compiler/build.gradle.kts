@@ -4,17 +4,17 @@ plugins {
     id("kore.jvm-library")
 }
 
-description = "Kore: el procesador KSP"
+description = "Kore KSP processor"
 
 /**
- * No depende de los otros artefactos de Kore: los nombra por su nombre calificado (KoreNames.kt). Los tests sí
- * compilan contra el `kore` real (su variante de escritorio), para que un nombre desfasado falle aquí.
+ * The processor refers to other Kore artifacts by fully qualified name in KoreNames.kt. Tests compile against the
+ * desktop variant of the real module to catch stale names.
  */
 val driverFixture by configurations.creating {
     isTransitive = false
 }
 
-// El driver transitivo de kore-mcp no debe estar en el classpath de las pruebas sin driver.
+// Keep the transitive kore-mcp driver off the classpath for tests without a driver.
 val mcpFixture by configurations.creating {
     isTransitive = false
 }

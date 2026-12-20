@@ -20,9 +20,9 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 
-/** Genera la pista, su módulo de Koin y la API con la que el consumidor lo carga. */
+/** Generates the hint, its Koin module and the API for loading it. */
 internal object KoinModuleGenerator {
-    /** Cuántas definiciones van en cada `module { }` generado. */
+    /** Number of definitions per generated `module { }`. */
     const val DEFINITIONS_PER_MODULE = 50
 
     fun generate(
@@ -69,8 +69,8 @@ internal object KoinModuleGenerator {
         }
         val chunks = (definitions + navigation + driver).chunked(size = DEFINITIONS_PER_MODULE)
 
-        // Un solo `module { }` con muchas definiciones puede pasar el límite de 64 KB por método de la JVM: con más de
-        // un bloque, cada uno va en su propio módulo y el principal solo los incluye.
+        // A large module can exceed the JVM's 64 KB method limit. Split it into smaller modules and include them in
+        // the main module.
         val parts = if (chunks.size <= 1) {
             emptyList()
         } else {
@@ -243,7 +243,7 @@ internal object KoinModuleGenerator {
                                     if (entry != null) {
                                         receiver(receiverType = entry)
                                     }
-                                }.addKdoc(format = "Registro de destinos de la app y sus módulos transitivos.")
+                                }.addKdoc(format = "Destination registry for the app and its transitive modules.")
                                 .getter(
                                     getter = FunSpec
                                         .getterBuilder()
@@ -264,7 +264,7 @@ internal object KoinModuleGenerator {
                                 if (entry != null) {
                                     receiver(receiverType = entry)
                                 }
-                            }.addKdoc(format = "Kore spec en JSON de la app y los módulos que carga.")
+                            }.addKdoc(format = "Kore spec in JSON for the app and the modules it loads.")
                             .addAnnotation(
                                 annotationSpec = AnnotationSpec
                                     .builder(type = KoreNames.OPT_IN)
@@ -299,7 +299,7 @@ internal object KoinModuleGenerator {
                                 if (entry != null) {
                                     receiver(receiverType = entry)
                                 }
-                            }.addKdoc(format = "Devuelve el JSON del Kore spec para guardarlo o compartirlo.")
+                            }.addKdoc(format = "Returns the Kore spec as JSON for saving or sharing.")
                             .returns(returnType = STRING)
                             .addStatement(format = "return koreSpec")
                             .build(),
@@ -310,14 +310,14 @@ internal object KoinModuleGenerator {
                         funSpec = FunSpec
                             .builder(name = "startKore")
                             .addKdoc(
-                                format = "Aplica la configuración de Koin (logger, allowOverride, " +
-                                    "androidContext y propiedades) antes de cargar\n" +
-                                    "[koreModules]. Los módulos adicionales de config " +
-                                    "también se cargan primero. Si comparten una clave\n" +
-                                    "con Kore, gana la definición de Kore " +
-                                    "o falla el arranque con allowOverride(false). Para reemplazarla,\n" +
-                                    "usa loadKoinModules(…) después de startKore() " +
-                                    "o arranca manualmente con startKoin y carga el reemplazo al final.\n",
+                                format = "Applies the Koin configuration (logger, allowOverride, " +
+                                    "androidContext and properties) before loading\n" +
+                                    "[koreModules]. Additional modules from config " +
+                                    "also load first. If they share a key with Kore,\n" +
+                                    "the Kore definition takes precedence " +
+                                    "or startup fails with allowOverride(false). To override it,\n" +
+                                    "call loadKoinModules(…) after startKore() " +
+                                    "or start Koin manually with startKoin and load the override last.\n",
                             ).addParameter(
                                 name = "config",
                                 type = KoreNames.KOIN_APP_DECLARATION,
@@ -548,7 +548,7 @@ internal object KoinModuleGenerator {
             builder.add(format = ", get())")
         }
         builder.add(format = " }")
-        // Cada bind devuelve la definición tipada por el supertipo. Conserva el tipo original para el siguiente.
+        // Each bind returns a definition typed by its supertype. Keep the original type for the next bind.
         spec.binds
             .dropLast(n = 1)
             .forEach {
@@ -568,7 +568,7 @@ internal object KoinModuleGenerator {
         return builder.add(format = "\n").build()
     }
 
-    /** Los argumentos pedidos a Koin, por nombre y uno por línea: `get()`, `get(named("x"))` o `getOrNull()`. */
+    /** Named arguments requested from Koin, one per line. Uses `get()`, `get(named("x"))` or `getOrNull()`. */
     private fun arguments(params: List<InjectedParamSpec>): CodeBlock {
         val builder = CodeBlock.builder()
         params.forEach { param ->
@@ -651,7 +651,7 @@ internal object KoinModuleGenerator {
             ).apply {
                 if (encodeState) {
                     add(
-                        // Con los valores por defecto, el agente ve el estado completo y no un objeto vacío.
+                        // Encode defaults so the agent sees the full state even when no fields have changed.
                         format = ".also { val stateJson = %T { encodeDefaults = true }; " +
                             "it.bindDriverState { state -> stateJson.encodeToString(state) } }",
                         ClassName(

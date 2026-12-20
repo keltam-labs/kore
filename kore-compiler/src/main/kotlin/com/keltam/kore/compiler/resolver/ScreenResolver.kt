@@ -28,7 +28,7 @@ internal data class ResolvedScreen(
     val description: String get() = payload.root.description
 }
 
-/** Comprueba que el registro generado pueda resolver el ViewModel e invocar la pantalla. */
+/** Checks that the generated registry can resolve the ViewModel and invoke the screen. */
 internal object ScreenResolver {
     const val ANNOTATION = "com.keltam.kore.KoreScreen"
     const val MAIN_GRAPH = "com.keltam.kore.navigation.Main"
@@ -42,7 +42,7 @@ internal object ScreenResolver {
         val function = symbol as? KSFunctionDeclaration
         if (function == null || function.findAnnotation(fqn = "androidx.compose.runtime.Composable") == null) {
             logger.error(
-                message = "@KoreScreen requiere una función @Composable",
+                message = "@KoreScreen requires a @Composable function",
                 symbol = symbol,
             )
             return null
@@ -58,8 +58,8 @@ internal object ScreenResolver {
             function.typeParameters.isNotEmpty() || !function.isVisibleInModule()
         ) {
             logger.error(
-                message = "@KoreScreen requiere un composable de nivel superior accesible, " +
-                    "sin receptor ni parámetros de tipo",
+                message = "@KoreScreen requires an accessible top-level composable " +
+                    "without a receiver or type parameters",
                 symbol = function,
             )
             return null
@@ -76,7 +76,7 @@ internal object ScreenResolver {
         val base = name.removeSuffix(suffix = "Screen")
         if (base == name || base.isEmpty()) {
             logger.error(
-                message = "@KoreScreen requiere un nombre con el formato <X>Screen, con una base no vacía",
+                message = "@KoreScreen requires a name of the form <X>Screen with a nonempty base",
                 symbol = function,
             )
             return null
@@ -90,7 +90,7 @@ internal object ScreenResolver {
         }
         if (hasModelParameter) {
             logger.error(
-                message = "@KoreScreen no admite parámetros KoreViewModel. El ViewModel se resuelve por nombre",
+                message = "@KoreScreen does not accept KoreViewModel parameters. Kore resolves the ViewModel by name",
                 symbol = function,
             )
             return null
@@ -100,14 +100,14 @@ internal object ScreenResolver {
         val model = resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name = modelName))
         if (model == null) {
             logger.error(
-                message = "No se encontró $modelName. Declara el ViewModel en el mismo paquete que $name",
+                message = "Could not find $modelName. Declare the ViewModel in the same package as $name",
                 symbol = function,
             )
             return null
         }
         if (!model.isAccessibleInModule() || (model.containingFile == null && Modifier.INTERNAL in model.modifiers)) {
             logger.error(
-                message = "El ViewModel $modelName debe ser accesible desde el registro generado",
+                message = "ViewModel $modelName must be accessible from the generated registry",
                 symbol = function,
             )
             return null
@@ -116,21 +116,21 @@ internal object ScreenResolver {
             !model.isOrExtends(qualifiedName = KoreNames.KORE_VIEW_MODEL)
         ) {
             logger.error(
-                message = "$modelName debe ser una clase concreta sin genéricos que extienda KoreViewModel",
+                message = "$modelName must be a concrete, non-generic class extending KoreViewModel",
                 symbol = function,
             )
             return null
         }
         if (model.findAnnotation(fqn = KoreNames.KORE_MODEL) == null) {
             logger.error(
-                message = "Falta @KoreModel en $modelName",
+                message = "Missing @KoreModel on $modelName",
                 symbol = function,
             )
             return null
         }
         function.parameters.filterNot { it.hasDefault }.forEach {
             logger.error(
-                message = "El parámetro ${it.name?.asString()} de @KoreScreen necesita un valor por defecto",
+                message = "@KoreScreen parameter ${it.name?.asString()} needs a default value",
                 symbol = it,
             )
         }
@@ -138,22 +138,22 @@ internal object ScreenResolver {
         val route = annotation.classArgument(name = "route")
         if (route == null || !route.isAccessibleInModule()) {
             logger.error(
-                message = "La ruta de @KoreScreen debe ser accesible desde el registro generado",
+                message = "The @KoreScreen route must be accessible from the generated registry",
                 symbol = function,
             )
             return null
         }
         if (route.findAnnotation(fqn = KoreNames.SERIALIZABLE) == null) {
             logger.error(
-                message = "La ruta ${route.displayName()} de @KoreScreen debe ser @Serializable",
+                message = "@KoreScreen route ${route.displayName()} must be @Serializable",
                 symbol = function,
             )
             return null
         }
         if ((route.classKind != ClassKind.OBJECT && !route.isConcreteClass()) || route.isGenericOrInner()) {
             logger.error(
-                message = "La ruta ${route.displayName()} de @KoreScreen " +
-                    "debe ser una clase concreta sin genéricos o un objeto",
+                message = "@KoreScreen route ${route.displayName()} " +
+                    "must be a concrete, non-generic class or an object",
                 symbol = function,
             )
             return null
@@ -162,7 +162,7 @@ internal object ScreenResolver {
             ?: resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name = MAIN_GRAPH))
         if (graph == null || graph.classKind != ClassKind.OBJECT || !graph.isAccessibleInModule()) {
             logger.error(
-                message = "El grafo de @KoreScreen debe ser un objeto KoreGraph accesible",
+                message = "The @KoreScreen graph must be an accessible KoreGraph object",
                 symbol = function,
             )
             return null
@@ -199,7 +199,7 @@ internal object ScreenResolver {
                         .map { "{${it.name}}" }
             ).joinToString(separator = "/")
             logger.error(
-                message = "Falta deepLink en @KoreScreen. Usa deepLink = \"$suggested\" o KoreScreen.NO_LINK",
+                message = "Missing deepLink on @KoreScreen. Use deepLink = \"$suggested\" or KoreScreen.NO_LINK",
                 symbol = function,
             )
         }
@@ -210,7 +210,7 @@ internal object ScreenResolver {
         )
         if (kind != "Screen" && function.findAnnotation(fqn = "$NAVIGATION_PACKAGE.WithTransition") != null) {
             logger.error(
-                message = "@WithTransition solo se admite en destinos de tipo Screen",
+                message = "@WithTransition is only allowed on Screen destinations",
                 symbol = function,
             )
             return null
@@ -223,7 +223,7 @@ internal object ScreenResolver {
         val noShell = function.findAnnotation(fqn = "$NAVIGATION_PACKAGE.NoShell") != null
         if (noShell && function.findAnnotation(fqn = "$NAVIGATION_PACKAGE.InShell") != null) {
             logger.error(
-                message = "@InShell y @NoShell no se pueden usar en la misma pantalla",
+                message = "@InShell and @NoShell cannot be used on the same screen",
                 symbol = function,
             )
         }
@@ -237,7 +237,7 @@ internal object ScreenResolver {
                 val key = guarded.navigationKey()
                 if (key == null || !key.isAccessibleNavigationKey()) {
                     logger.error(
-                        message = "@Guarded necesita una clave de guard accesible declarada como objeto",
+                        message = "@Guarded needs an accessible guard key declared as an object",
                         symbol = function,
                     )
                     null
@@ -247,7 +247,7 @@ internal object ScreenResolver {
             }.toList()
         guards.groupBy { it.qualifiedName?.asString() }.filterValues { it.size > 1 }.keys.forEach {
             logger.error(
-                message = "@Guarded repite la clave $it en la misma pantalla",
+                message = "@Guarded repeats key $it on the same screen",
                 symbol = function,
             )
         }
@@ -299,14 +299,14 @@ internal object ScreenResolver {
             )
             if (field == segment || !linkField.matches(input = field) || !fields.add(element = field)) {
                 logger.error(
-                    message = "Patrón deepLink inválido: '$pattern'",
+                    message = "Invalid deepLink pattern: '$pattern'",
                     symbol = function,
                 )
                 return
             }
             if (payload.root.fields.none { it.name == field }) {
                 logger.error(
-                    message = "El campo '$field' de deepLink no existe en la ruta",
+                    message = "deepLink field '$field' does not exist on the route",
                     symbol = function,
                 )
             }
@@ -317,15 +317,15 @@ internal object ScreenResolver {
         val usable = missing.filter(predicate = linkField::matches)
         if (usable.size != missing.size) {
             logger.error(
-                message = "El campo obligatorio de deepLink necesita un nombre serial válido como marcador",
+                message = "The required deepLink field needs a valid serial name for a placeholder",
                 symbol = function,
             )
         }
         if (usable.isNotEmpty()) {
             val suggested = (listOf(element = pattern) + usable.map { "{$it}" }).joinToString(separator = "/")
             logger.error(
-                message = "Faltan campos obligatorios en el camino de deepLink: ${usable.joinToString()}. " +
-                    "Usa deepLink = \"$suggested\"",
+                message = "Missing required fields in the deepLink path: ${usable.joinToString()}. " +
+                    "Use deepLink = \"$suggested\"",
                 symbol = function,
             )
         }
@@ -340,7 +340,7 @@ internal object ScreenResolver {
         val key = annotation.navigationKey()
         if (key == null || !key.isAccessibleNavigationKey()) {
             logger.error(
-                message = "@$name necesita una clave de navegación accesible declarada como objeto",
+                message = "@$name needs an accessible navigation key declared as an object",
                 symbol = function,
             )
             return null

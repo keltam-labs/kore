@@ -7,7 +7,7 @@ import com.keltam.kore.compiler.model.InjectedParamSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 
-/** Comprueba la clase y su constructor antes de registrar la definición en Koin. */
+/** Checks the class and constructor before registering the definition in Koin. */
 internal fun KSClassDeclaration.constructorParams(
     annotation: String,
     logger: TrackingLogger,
@@ -22,7 +22,7 @@ internal fun KSClassDeclaration.constructorParams(
     )?.takeIf { valid }
 }
 
-/** Valida la forma de una clase que Koin crea llamando a su constructor primario. */
+/** Validates the shape of a class that Koin creates through its primary constructor. */
 internal fun KSClassDeclaration.validateClassShape(
     annotation: String,
     logger: TrackingLogger,
@@ -31,21 +31,21 @@ internal fun KSClassDeclaration.validateClassShape(
     var valid = true
     if (!isConcreteClass()) {
         logger.error(
-            message = "$label debe ser una clase concreta",
+            message = "$label must be a concrete class",
             symbol = this,
         )
         valid = false
     }
     if (isGenericOrInner()) {
         logger.error(
-            message = "$label no puede ser genérica ni inner: Koin la crea con su constructor",
+            message = "$label cannot be generic or inner because Koin calls its constructor",
             symbol = this,
         )
         valid = false
     }
     if (!isAccessibleInModule()) {
         logger.error(
-            message = "$label debe ser pública o internal: la crea el módulo de Koin generado",
+            message = "$label must be public or internal because the generated Koin module instantiates it",
             symbol = this,
         )
         valid = false
@@ -54,7 +54,7 @@ internal fun KSClassDeclaration.validateClassShape(
     return valid
 }
 
-/** Resuelve los parámetros que Koin inyecta en el constructor primario. */
+/** Resolves parameters that Koin injects into the primary constructor. */
 internal fun KSClassDeclaration.primaryConstructorParams(
     annotation: String,
     logger: TrackingLogger,
@@ -64,7 +64,7 @@ internal fun KSClassDeclaration.primaryConstructorParams(
     if (constructor == null) {
         if (isConcreteClass()) {
             logger.error(
-                message = "$label necesita un constructor primario: con él lo crea Koin",
+                message = "$label needs a primary constructor for Koin to instantiate it",
                 symbol = this,
             )
         }
@@ -72,7 +72,7 @@ internal fun KSClassDeclaration.primaryConstructorParams(
     }
     if (!constructor.isVisibleInModule()) {
         logger.error(
-            message = "El constructor de $label debe ser público o internal: lo llama el módulo de Koin generado",
+            message = "The constructor of $label must be public or internal because the generated Koin module calls it",
             symbol = constructor,
         )
         return null
@@ -80,7 +80,7 @@ internal fun KSClassDeclaration.primaryConstructorParams(
     return constructor.parameters.injectedParams(logger = logger)
 }
 
-/** Una clase de capa se crea cada vez que alguien la pide. */
+/** Koin creates a fresh layer instance for each request. */
 internal fun KSClassDeclaration.factoryDefinition(
     params: List<InjectedParamSpec>,
     registeredType: KSType? = null,

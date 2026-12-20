@@ -6,18 +6,19 @@ import { diagnosticText } from '../src/lib/diagnostic-text.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../src/data/diagnostics.json', import.meta.url), 'utf8'));
 const diagnostics = catalog.diagnostics.map((entry) => diagnosticText(entry, 'es'));
-const matchers = diagnostics.map(({ message }) => diagnosticMatcher(message));
+const legacy = JSON.parse(readFileSync(new URL('../src/data/diagnostics.legacy-es.json', import.meta.url), 'utf8'));
+const matchers = diagnostics.map(({ id, message }) => diagnosticMatcher(message, legacy[id]));
 const find = (query) => diagnostics.filter((_, index) => matchers[index](query));
 
 test('encuentra mensajes del procesador con nombres concretos', () => {
 	// Mensajes de LayersProcessorTest, con el prefijo que agrega Kore.
 	const cases = [
-		['[Kore] @UseCase app.products.Read debe llamarse <Base>UC', '@UseCase `<X>` debe llamarse <Base>UC'],
-		['[Kore] @UseCase app.products.SaveUC: la clase de resultado SaveOutcome debe llamarse SaveResult',
-			'@UseCase `<X>`: la clase de resultado `<tipo>` debe llamarse `<nombre esperado>`'],
-		['e: file:///src/Owner.kt:12:5 [Kore] @Factory app.products.Owner.create debe ser una función de primer nivel',
-			'`<registro>` debe ser una función de primer nivel'],
-		['[Kore] @UseCase CreateTask debe llamarse <Base>UC', '@UseCase `<X>` debe llamarse <Base>UC'],
+		['[Kore] @UseCase app.products.Read must be named <Base>UC', '@UseCase `<X>` must be named <Base>UC'],
+		['[Kore] @UseCase app.products.SaveUC: result class SaveOutcome must be named SaveResult',
+			'@UseCase `<X>`: result class `<type>` must be named `<expected name>`'],
+		['e: file:///src/Owner.kt:12:5 [Kore] @Factory app.products.Owner.create must be a top-level function',
+			'`<registration>` must be a top-level function'],
+		['[Kore] @UseCase CreateTask must be named <Base>UC', '@UseCase `<X>` must be named <Base>UC'],
 	];
 
 	for (const [query, template] of cases) {
@@ -27,16 +28,16 @@ test('encuentra mensajes del procesador con nombres concretos', () => {
 
 test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () => {
 	const cases = [
-		['El HttpClient con nombre "status" se declara más de una vez: app.a, app.b',
-			'El HttpClient con nombre "`<n>`" se declara más de una vez: …'],
-		['@RemoteDS app.NotesRemoteDS pide el HttpClient por defecto (de :notes), pero ni la app ni sus features lo declaran con @HttpClientInstance',
-			'@RemoteDS `<X>` pide el HttpClient por defecto (de `<id>`), pero ni la app ni sus features lo declaran con @HttpClientInstance'],
-		['@RemoteDS app.NotesRemoteDS.list debe devolver NetworkOutput<T>',
-			'@RemoteDS `<X>` debe devolver NetworkOutput<T>'],
-		['@DtoMapper app.toNota debe llamarse toNote',
-			'@DtoMapper `<X>` debe llamarse `<nombre>`'],
-		['@QueueKey app.NotesRepositoryImpl.delete(id) requiere un tipo con igualdad estructural',
-			'@QueueKey `<X>`(`<p>`) requiere un tipo con igualdad estructural'],
+		['The HttpClient named "status" is declared more than once: app.a, app.b',
+			'The HttpClient named "`<n>`" is declared more than once: …'],
+		['@RemoteDS app.NotesRemoteDS requests the default HttpClient (from :notes), but neither the app nor its features declare it with @HttpClientInstance',
+			'@RemoteDS `<X>` requests the default HttpClient (from `<id>`), but neither the app nor its features declare it with @HttpClientInstance'],
+		['@RemoteDS app.NotesRemoteDS.list must return NetworkOutput<T>',
+			'@RemoteDS `<X>` must return NetworkOutput<T>'],
+		['@DtoMapper app.toNota must be named toNote',
+			'@DtoMapper `<X>` must be named `<name>`'],
+		['@QueueKey app.NotesRepositoryImpl.delete(id) requires a type with structural equality',
+			'@QueueKey `<X>`(`<p>`) requires a type with structural equality'],
 	];
 	for (const [query, template] of cases) {
 		assert.deepEqual(find(`[Kore] ${query}`).map(({ message }) => message), [`[Kore] ${template}`]);
@@ -45,16 +46,16 @@ test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () 
 
 test('givenBlankQualifierErrors_whenSearching_thenFindsOneCorrectionPerAnnotation', () => {
 	for (const annotation of ['@Single', '@Factory', '@HttpClientInstance', '@Named']) {
-		const query = `[Kore] ${annotation}: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre`;
+		const query = `[Kore] ${annotation}: the name cannot be blank. Omit it for an unnamed registration`;
 		assert.deepEqual(find(query).map(({ message }) => message), [query]);
 	}
 });
 
 test('givenDispatchAndContextErrors_whenSearching_thenFindsOneCorrectionPerMessage', () => {
 	for (const message of [
-		'Los @KoreModel app.f.Notes.Editor, app.f.NotesEditor generan el mismo archivo NotesEditorDispatch.kt',
-		...['@Single app.text', '@Factory app.size', '@HttpClientInstance notes.client', 'La @Action all',
-			'@KoreScreen', '@KoreShell'].map((label) => `${label} no admite parámetros de contexto`),
+		'@KoreModel classes app.f.Notes.Editor, app.f.NotesEditor generate the same file NotesEditorDispatch.kt',
+		...['@Single app.text', '@Factory app.size', '@HttpClientInstance notes.client', '@Action all',
+			'@KoreScreen', '@KoreShell'].map((label) => `${label} does not support context parameters`),
 	]) {
 		const matches = find(`[Kore] ${message}`);
 		assert.equal(matches.length, 1, message);
@@ -63,25 +64,25 @@ test('givenDispatchAndContextErrors_whenSearching_thenFindsOneCorrectionPerMessa
 });
 
 test('givenColorDiagnostic_whenSearchingWithFileAndLine_thenFindsTemplate', () => {
-	const query = '[Kore] Screen.kt:12 Color.Black fija un color. Usa un color por rol de <Prefijo>Theme.colors.';
+	const query = '[Kore] Screen.kt:12 Color.Black hardcodes a color. Use a color role from <Prefix>Theme.colors.';
 	assert.deepEqual(find(query).map(({ message }) => message), [
-		'[Kore] `<archivo>`:N Color.`<color>` fija un color. Usa un color por rol de `<Prefijo>Theme.colors`.',
+		'[Kore] `<file>`:N Color.`<color>` hardcodes a color. Use a color role from `<Prefix>Theme.colors`.',
 	]);
 });
 
 test('givenMaterialDiagnostics_whenSearchingCopiedMessages_thenFindsEachThemeRole', () => {
 	for (const [member, role] of [
-		['colorScheme', 'los colores'], ['typography', 'la tipografía'], ['shapes', 'las formas'],
+		['colorScheme', 'colors'], ['typography', 'typography'], ['shapes', 'shapes'],
 	]) {
-		const query = `w: [Kore] Screen.kt:12 La lectura directa de MaterialTheme.${member} usa el tema de Material. Lee ${role} del objeto del tema del design system. No se pudo determinar la identidad con certeza.`;
+		const query = `w: [Kore] Screen.kt:12 Reading MaterialTheme.${member} directly uses the Material theme. Read ${role} from the design system's theme object. The identity could not be determined with certainty.`;
 		assert.deepEqual(find(query).map(({ message }) => message), [
-			`[Kore] \`<archivo>\`:N La lectura directa de \`MaterialTheme.${member}\` usa el tema de Material. Lee ${role} del objeto del tema del design system.`,
+			`[Kore] \`<file>\`:N Reading \`MaterialTheme.${member}\` directly uses the Material theme. Read ${role} from the design system's theme object.`,
 		]);
 	}
 });
 
 test('conserva la búsqueda parcial sin distinguir mayúsculas ni tildes', () => {
-	assert.ok(find('  PARAMETROS   clase ').some(({ message }) => message.includes('la clase de parámetros')));
+	assert.ok(find('  PARAMETROS   clase ').some(({ message }) => message.includes('parameter class')));
 	assert.deepEqual(find('mensaje inexistente'), []);
 });
 
@@ -103,6 +104,7 @@ test('encuentra el aviso de Mokkery con la versión y la indicación del plugin'
 test('el enlace publicado del caso de uso y su id llevan al mismo diagnóstico', () => {
 	const entry = diagnostics.find(({ legacyAnchor }) => legacyAnchor === 'kore-e7c78b507995');
 	assert.equal(entry.id, 'kore-d0166');
+	assert.deepEqual(find('[Kore] @UseCase CreateTask must be named <Base>UC'), [entry]);
 	assert.deepEqual(find('[Kore] @UseCase CreateTask debe llamarse <Base>UC'), [entry]);
 	const anchors = diagnostics.flatMap(({ id, legacyAnchor }) => legacyAnchor ? [id, legacyAnchor] : [id]);
 	assert.equal(new Set(anchors).size, anchors.length);
@@ -115,4 +117,25 @@ test('elige el idioma por campo y conserva ambos enlaces al cambiar el mensaje',
 	assert.deepEqual(diagnosticText(entry, 'en'), { id, legacyAnchor, ...es, message: entry.en.message });
 	assert.ok(diagnosticMatcher(diagnosticText(entry, 'en').message)('[Kore] A Demo'));
 	assert.deepEqual(diagnosticText({ es }, 'en'), es);
+});
+
+test('conserva el mensaje de KSP al cambiar de idioma y acepta el texto anterior', () => {
+	for (const [id, previous] of Object.entries(legacy)) {
+		const entry = catalog.diagnostics.find((item) => item.id === id);
+		assert.ok(entry, id);
+		assert.equal(diagnosticText(entry, 'en').message, entry.es.message);
+		assert.notEqual(entry.es.message, previous);
+		assert.ok(entry.en.correction, id);
+		if (entry.severity === 'warning') assert.ok(entry.en.context, id);
+		assert.ok(find(previous).some((match) => match.id === id), id);
+	}
+});
+
+test('reconoce avisos ambiguos anteriores y clientes con o sin módulo de origen', () => {
+	const warning = 'w: [Kore] Screen.kt:12 Color.Black fija un color. Usa un color por rol de <Prefijo>Theme.colors. No se pudo determinar la identidad con certeza.';
+	assert.deepEqual(find(warning).map(({ id }) => id), ['kore-d0031']);
+	for (const origin of ['', ' (from :notes)']) {
+		const query = `@RemoteDS app.NotesRemoteDS requests the default HttpClient${origin}, but neither the app nor its features declare it with @HttpClientInstance`;
+		assert.deepEqual(find(query).map(({ id }) => id), ['kore-d0161']);
+	}
 });

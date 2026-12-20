@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCompilerApi::class)
 internal class ThemeProcessorTest {
     private fun source(declaration: String) = SourceFile.kotlin(
-        name = "Tema.kt",
+        name = "Theme.kt",
         contents = """
         package demo
 
@@ -29,7 +29,7 @@ internal class ThemeProcessorTest {
                 source(
                     declaration = """
             @KoreTheme @Composable
-            fun Tema(dark: Boolean = false, content: @Composable () -> Unit) { content() }
+            fun Theme(dark: Boolean = false, content: @Composable () -> Unit) { content() }
         """,
                 ),
             )
@@ -44,17 +44,17 @@ internal class ThemeProcessorTest {
     @Test
     fun givenNonComposable_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere una función @Composable",
-            source(declaration = "@KoreTheme fun Tema(content: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme requires a @Composable function",
+            source(declaration = "@KoreTheme fun Theme(content: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenMember_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere una función de nivel superior",
+            expected = "@KoreTheme requires a top-level function",
             source(
-                declaration = "object Marca { @KoreTheme @Composable fun Tema(content: @Composable () -> Unit) {} }",
+                declaration = "object Brand { @KoreTheme @Composable fun Theme(content: @Composable () -> Unit) {} }",
             ),
         )
     }
@@ -62,19 +62,19 @@ internal class ThemeProcessorTest {
     @Test
     fun givenInternalTheme_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere una función pública",
-            source(declaration = "@KoreTheme @Composable internal fun Tema(content: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme requires a public function",
+            source(declaration = "@KoreTheme @Composable internal fun Theme(content: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenThemeWithUnannotatedOverload_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme tiene sobrecargas",
+            expected = "@KoreTheme is overloaded",
             source(
                 declaration = """
-                @KoreTheme @Composable fun Marca(dark: Boolean = false, content: @Composable () -> Unit) {}
-                @Composable fun Marca(color: Int = 0, content: @Composable () -> Unit) {}
+                @KoreTheme @Composable fun Brand(dark: Boolean = false, content: @Composable () -> Unit) {}
+                @Composable fun Brand(color: Int = 0, content: @Composable () -> Unit) {}
             """,
             ),
         )
@@ -83,23 +83,23 @@ internal class ThemeProcessorTest {
     @Test
     fun givenExtension_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme no admite receptor",
-            source(declaration = "@KoreTheme @Composable fun String.Tema(content: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme does not allow a receiver",
+            source(declaration = "@KoreTheme @Composable fun String.Theme(content: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenGenericTheme_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme no admite parámetros de tipo",
-            source(declaration = "@KoreTheme @Composable fun <T> Tema(content: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme does not allow type parameters",
+            source(declaration = "@KoreTheme @Composable fun <T> Theme(content: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenInvalidTheme_whenDesignCheckIsOff_thenStillRejectsSignature() {
         val result = compile(
-            source(declaration = "@KoreTheme @Composable fun Tema() {}"),
+            source(declaration = "@KoreTheme @Composable fun Theme() {}"),
             options = mapOf("kore.design" to "true", "kore.layer" to "design", "kore.designCheck" to "off"),
         )
         assertEquals(
@@ -109,17 +109,17 @@ internal class ThemeProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] @KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+            other = "[Kore] @KoreTheme requires content: @Composable () -> Unit as the last parameter",
         )
     }
 
     @Test
     fun givenContextParameter_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme no admite parámetros de contexto",
+            expected = "@KoreTheme does not support context parameters",
             source(
                 declaration = "context(label: String) @KoreTheme @Composable " +
-                    "fun Tema(content: @Composable () -> Unit) {}",
+                    "fun Theme(content: @Composable () -> Unit) {}",
             ),
         )
     }
@@ -127,42 +127,42 @@ internal class ThemeProcessorTest {
     @Test
     fun givenMissingContent_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
-            source(declaration = "@KoreTheme @Composable fun Tema() {}"),
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
+            source(declaration = "@KoreTheme @Composable fun Theme() {}"),
         )
     }
 
     @Test
     fun givenRequiredArgument_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere valores por defecto antes de content",
-            source(declaration = "@KoreTheme @Composable fun Tema(dark: Boolean, content: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme requires default values before content",
+            source(declaration = "@KoreTheme @Composable fun Theme(dark: Boolean, content: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenPlainLambda_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
-            source(declaration = "@KoreTheme @Composable fun Tema(content: () -> Unit) {}"),
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
+            source(declaration = "@KoreTheme @Composable fun Theme(content: () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenWrongName_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
-            source(declaration = "@KoreTheme @Composable fun Tema(body: @Composable () -> Unit) {}"),
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
+            source(declaration = "@KoreTheme @Composable fun Theme(body: @Composable () -> Unit) {}"),
         )
     }
 
     @Test
     fun givenMisplacedContent_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
             source(
                 declaration = "@KoreTheme @Composable " +
-                    "fun Tema(content: @Composable () -> Unit, dark: Boolean = false) {}",
+                    "fun Theme(content: @Composable () -> Unit, dark: Boolean = false) {}",
             ),
         )
     }
@@ -170,16 +170,16 @@ internal class ThemeProcessorTest {
     @Test
     fun givenWrongReturn_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
-            source(declaration = "@KoreTheme @Composable fun Tema(content: @Composable () -> String) {}"),
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
+            source(declaration = "@KoreTheme @Composable fun Theme(content: @Composable () -> String) {}"),
         )
     }
 
     @Test
     fun givenLambdaArgument_whenCompiled_thenRejectsTheme() {
         assertError(
-            expected = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
-            source(declaration = "@KoreTheme @Composable fun Tema(content: @Composable (Int) -> Unit) {}"),
+            expected = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
+            source(declaration = "@KoreTheme @Composable fun Theme(content: @Composable (Int) -> Unit) {}"),
         )
     }
 
@@ -188,8 +188,8 @@ internal class ThemeProcessorTest {
         val result = compile(
             source(
                 declaration = """
-                @KoreTheme @Composable fun Uno(content: @Composable () -> Unit) {}
-                @KoreTheme @Composable fun Dos(content: @Composable () -> Unit) {}
+                @KoreTheme @Composable fun One(content: @Composable () -> Unit) {}
+                @KoreTheme @Composable fun Two(content: @Composable () -> Unit) {}
             """,
             ),
             options = mapOf(pair = "kore.designOnly" to "true"),
@@ -201,7 +201,7 @@ internal class ThemeProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] Solo se admite un @KoreTheme por módulo",
+            other = "[Kore] Only one @KoreTheme is allowed per module",
         )
     }
 }

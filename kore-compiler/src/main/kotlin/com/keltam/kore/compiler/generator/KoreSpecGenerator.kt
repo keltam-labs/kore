@@ -18,7 +18,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import kotlinx.serialization.json.JsonObject
 
-/** Escribe el JSON del módulo y las referencias a los fragmentos transitivos. */
+/** Writes the module JSON and references to transitive fragments. */
 internal object KoreSpecGenerator {
     private const val PREFIX = "{\"schemaVersion\":4,\"modules\":["
     private const val SUFFIX = "]}"
@@ -100,7 +100,7 @@ internal object KoreSpecGenerator {
                     .builder(
                         name = "json",
                         type = STRING,
-                    ).addKdoc(format = "Kore spec de este módulo en JSON, con su versión de esquema.")
+                    ).addKdoc(format = "This module's Kore spec in JSON, including the schema version.")
                     .getter(
                         getter = FunSpec
                             .getterBuilder()
@@ -116,8 +116,7 @@ internal object KoreSpecGenerator {
                         name = "moduleSpecs",
                         type = MAP.parameterizedBy(STRING, STRING),
                     ).addKdoc(
-                        format = "Specs JSON con versión por id de módulo, " +
-                            "incluidos los de las dependencias transitivas.",
+                        format = "Versioned JSON specs by module id, " + "including those of transitive dependencies.",
                     ).delegate(
                         codeBlock = CodeBlock
                             .builder()
@@ -167,7 +166,7 @@ internal object KoreSpecGenerator {
         .builder(
             name = "moduleDestinationProviders",
             type = MAP.parameterizedBy(STRING, LambdaTypeName.get(returnType = LIST.parameterizedBy(ANY))),
-        ).addKdoc(format = "Proveedores por módulo, transitivos incluso en capas sin kore-navigation.")
+        ).addKdoc(format = "Per-module providers, propagated even through layers without kore-navigation.")
         .delegate(
             codeBlock = CodeBlock
                 .builder()
@@ -216,7 +215,7 @@ internal object KoreSpecGenerator {
         )
     }
 
-    /** Los literales de la JVM se limitan a 64 KiB en UTF-8 modificado. Cada fragmento ocupa a lo sumo 24 KiB. */
+    /** JVM literals are limited to 64 KiB in modified UTF-8. Each fragment takes at most 24 KiB. */
     private fun jsonLiteral(json: String): CodeBlock {
         if (json.length <= 8000) {
             return CodeBlock.of(

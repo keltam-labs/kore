@@ -343,7 +343,7 @@ private fun outsideTheme(
     val annotation = owner.findAnnotation(fqn = KoreNames.OUTSIDE_THEME) ?: return false
     if ((annotation.argument(name = "reason") as? String).isNullOrBlank()) {
         val line = (annotation.location as? FileLocation)?.lineNumber ?: 1
-        report(line, "@OutsideTheme requiere un motivo no vacío. Explica por qué la pieza queda fuera del tema.", false)
+        report(line, "@OutsideTheme requires a nonblank reason. Explain why this element is outside the theme.", false)
         return false
     }
     return true

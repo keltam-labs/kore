@@ -28,7 +28,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 
-/** Resuelve las funciones que esperan turno y lee las anotaciones de su implementación. */
+/** Resolves queued functions and reads annotations on their implementations. */
 internal class RepositoryQueueResolver(
     private val resolver: Resolver,
     private val logger: TrackingLogger,
@@ -79,7 +79,7 @@ internal class RepositoryQueueResolver(
                             else -> symbol.toString()
                         }
                         logger.error(
-                            message = "$name $declaration va en una implementación @Repository",
+                            message = "$name $declaration belongs on a @Repository implementation",
                             symbol = symbol,
                         )
                     }
@@ -92,7 +92,7 @@ internal class RepositoryQueueResolver(
         contract: KSType,
     ): QueuedRepositorySpec? {
         val repository = contract.declaration.expandedDeclaration() as KSClassDeclaration
-        // asMemberOf necesita un tipo de clase. La implementación conserva la sustitución del alias.
+        // asMemberOf needs a class type. The implementation preserves alias substitution.
         val owner = if (contract.declaration is KSTypeAlias) implementation.asStarProjectedType() else contract
         val members = repository
             .getAllFunctions()
@@ -113,7 +113,7 @@ internal class RepositoryQueueResolver(
             function.queueAnnotations().forEach { annotation ->
                 val declaration = "${implementation.displayName()}.${function.simpleName.asString()}"
                 logger.error(
-                    message = "$annotation $declaration debe sobrescribir una función de ${repository.displayName()}",
+                    message = "$annotation $declaration must override a function of ${repository.displayName()}",
                     symbol = function,
                 )
             }
@@ -136,20 +136,20 @@ internal class RepositoryQueueResolver(
             val shared = override?.findAnnotation(fqn = KoreNames.SHARED_QUEUE)
             if (concurrent && (!queuedBySignature || concurrentClass)) {
                 logger.error(
-                    message = "@Concurrent $label sobra: la función ya pasa directo",
+                    message = "@Concurrent $label is redundant. The function already bypasses the queue",
                     symbol = node,
                 )
             }
             if (!queuedBySignature || concurrent || concurrentClass) {
                 if (keyParams.isNotEmpty()) {
                     logger.error(
-                        message = "@QueueKey $label requiere una función en cola",
+                        message = "@QueueKey $label requires a queued function",
                         symbol = node,
                     )
                 }
                 if (shared != null) {
                     logger.error(
-                        message = "@SharedQueue $label requiere una función en cola",
+                        message = "@SharedQueue $label requires a queued function",
                         symbol = node,
                     )
                 }
@@ -157,8 +157,8 @@ internal class RepositoryQueueResolver(
             }
             if (!queuesAvailable) {
                 logger.error(
-                    message = "@Repository $label necesita kore-sync: aplica el plugin de Kore " +
-                        "o agrega kore-sync al classpath. @Concurrent saca la función de la cola",
+                    message = "@Repository $label needs kore-sync. Apply the Kore plugin " +
+                        "or add kore-sync to the classpath. @Concurrent bypasses the queue",
                     symbol = node,
                 )
                 return@mapNotNull null
@@ -168,7 +168,7 @@ internal class RepositoryQueueResolver(
                 if (parameter.isVararg || !parameter.type.resolve().hasStructuralEquality()) {
                     logger.error(
                         message = "@QueueKey $label(${parameter.name?.asString()}) " +
-                            "requiere un tipo con igualdad estructural",
+                            "requires a type with structural equality",
                         symbol = parameter,
                     )
                 }
@@ -178,7 +178,7 @@ internal class RepositoryQueueResolver(
             )?.declaration?.expandedDeclaration()?.qualifiedName?.asString()
             if (shared != null && marker == null) {
                 logger.error(
-                    message = "@SharedQueue $label necesita una clase marcadora con nombre calificado",
+                    message = "@SharedQueue $label needs a marker class with a fully qualified name",
                     symbol = node,
                 )
                 return@mapNotNull null
@@ -194,8 +194,8 @@ internal class RepositoryQueueResolver(
                 )
             }.getOrElse {
                 logger.error(
-                    message = "@Repository $label tiene una firma que Kore no puede reproducir: " +
-                        "marca la función con @Concurrent",
+                    message = "@Repository $label has a signature Kore cannot reproduce: " +
+                        "mark the function with @Concurrent",
                     symbol = node,
                 )
                 return@mapNotNull null
@@ -206,8 +206,8 @@ internal class RepositoryQueueResolver(
                 val previous = sharedKeys.putIfAbsent(marker, shape)
                 if (previous != null && previous != shape) {
                     logger.error(
-                        message = "@SharedQueue $label: las funciones con $marker comparten cola solo si usan " +
-                            "los mismos @QueueKey (cantidad y tipos en el mismo orden) o ninguno",
+                        message = "@SharedQueue $label: functions with $marker share a queue only if they use " +
+                            "the same @QueueKey parameters (same count and types in the same order) or none",
                         symbol = node,
                     )
                 }
@@ -233,10 +233,10 @@ internal class RepositoryQueueResolver(
         val otherOwner = wrapperOwners.putIfAbsent(type, implementation)
         if (existing != null || otherOwner != null) {
             val conflict =
-                otherOwner?.let { "es el envoltorio de ${it.displayName()}" } ?: "ya existe una clase con ese nombre"
+                otherOwner?.let { "it wraps ${it.displayName()}" } ?: "a class with that name already exists"
             logger.error(
-                message = "@Repository ${implementation.displayName()} no puede " +
-                    "generar ${type.canonicalName}: $conflict",
+                message = "@Repository ${implementation.displayName()} cannot " +
+                    "generate ${type.canonicalName}: $conflict",
                 symbol = implementation,
             )
         }
@@ -255,7 +255,7 @@ internal class RepositoryQueueResolver(
         sharedKey: String?,
         keyParams: List<Int>,
     ): QueuedFunctionSpec {
-        // La llamada delegada requiere un receptor de despacho explícito sin extensión ni contexto.
+        // Delegation requires an explicit dispatch receiver without an extension receiver or context parameters.
         check(value = !signature.isError && extensionReceiver == null && contextParameters.isEmpty())
         check(value = this.parameters.all { it.type.element.canRender() } && returnType?.element.canRender())
         check(value = signature.typeParameters.all { variable -> variable.bounds.all { it.element.canRender() } })

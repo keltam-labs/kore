@@ -52,6 +52,7 @@ const inline = (text: string) => text.split('`');
 </section>
 
 <script>
+	import legacyMessages from '../data/diagnostics.legacy-es.json';
 	import { diagnosticMatcher } from '../lib/diagnostic-search.mjs';
 
 	for (const explorer of document.querySelectorAll<HTMLElement>('[data-diagnostics]')) {
@@ -65,7 +66,10 @@ const inline = (text: string) => text.split('`');
 			group: section.querySelector('h2')!.textContent,
 			entries: [...section.querySelectorAll<HTMLElement>('[data-diagnostic]')].map((item) => ({
 				item,
-				matchesQuery: diagnosticMatcher(item.querySelector('[data-message]')!.textContent ?? ''),
+				matchesQuery: diagnosticMatcher(
+					item.querySelector('[data-message]')!.textContent ?? '',
+					legacyMessages[item.id as keyof typeof legacyMessages],
+				),
 			})),
 		}));
 		const entries = sections.flatMap(({ entries }) => entries);

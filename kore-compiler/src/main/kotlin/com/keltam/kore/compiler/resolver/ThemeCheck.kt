@@ -6,7 +6,7 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Visibility
 import com.keltam.kore.compiler.KoreNames
 
-/** Comprueba que la CLI puede invocar el tema desde otro módulo con una sola lambda final. */
+/** Checks that the CLI can invoke the theme from another module with a single trailing lambda. */
 internal object ThemeCheck {
     fun validate(
         resolver: Resolver,
@@ -21,37 +21,37 @@ internal object ThemeCheck {
         for (theme in themes) {
             if (themes.size > 1) {
                 logger.error(
-                    message = "Solo se admite un @KoreTheme por módulo",
+                    message = "Only one @KoreTheme is allowed per module",
                     symbol = theme,
                 )
             }
             if (theme.findAnnotation(fqn = COMPOSABLE) == null) {
                 logger.error(
-                    message = "@KoreTheme requiere una función @Composable",
+                    message = "@KoreTheme requires a @Composable function",
                     symbol = theme,
                 )
             }
             if (theme.parentDeclaration != null) {
                 logger.error(
-                    message = "@KoreTheme requiere una función de nivel superior",
+                    message = "@KoreTheme requires a top-level function",
                     symbol = theme,
                 )
             }
             if (theme.getVisibility() != Visibility.PUBLIC) {
                 logger.error(
-                    message = "@KoreTheme requiere una función pública",
+                    message = "@KoreTheme requires a public function",
                     symbol = theme,
                 )
             }
             if (theme.extensionReceiver != null) {
                 logger.error(
-                    message = "@KoreTheme no admite receptor",
+                    message = "@KoreTheme does not allow a receiver",
                     symbol = theme,
                 )
             }
             if (theme.typeParameters.isNotEmpty()) {
                 logger.error(
-                    message = "@KoreTheme no admite parámetros de tipo",
+                    message = "@KoreTheme does not allow type parameters",
                     symbol = theme,
                 )
             }
@@ -67,14 +67,14 @@ internal object ThemeCheck {
             val content = theme.parameters.lastOrNull()
             if (content == null || content.name?.asString() != "content" || !content.isComposableContent()) {
                 logger.error(
-                    message = "@KoreTheme requiere content: @Composable () -> Unit como último parámetro",
+                    message = "@KoreTheme requires content: @Composable () -> Unit as the last parameter",
                     symbol = theme,
                 )
             }
             for (parameter in theme.parameters.dropLast(n = 1)) {
                 if (!parameter.hasDefault) {
                     logger.error(
-                        message = "@KoreTheme requiere valores por defecto antes de content",
+                        message = "@KoreTheme requires default values before content",
                         symbol = parameter,
                     )
                 }

@@ -42,7 +42,7 @@ internal object DesignDeclarations {
             val name = colors.simpleName.asString()
             val expected = name.removeSuffix(suffix = "Colors") + "Defaults"
             if (colors.findAnnotation(fqn = "androidx.compose.runtime.Immutable") == null) {
-                colors.report(message = "$name requiere @Immutable. Anota la clase de colores del componente.")
+                colors.report(message = "$name requires @Immutable. Annotate the component's color class.")
             }
             val scope = colors.parentDeclaration?.qualifiedName?.asString() ?: colors.packageName.asString()
             val objectDefaults = defaults[scope].orEmpty().filter { it.simpleName.asString() == expected }
@@ -57,8 +57,8 @@ internal object DesignDeclarations {
                 }
             if (!factory) {
                 colors.report(
-                    message = "$name requiere object $expected con fun colors que devuelva $name. " +
-                        "Declara la fábrica de colores del componente.",
+                    message = "$name requires object $expected with fun colors returning $name. " +
+                        "Declare the component's color factory.",
                 )
             }
         }
@@ -79,9 +79,7 @@ internal object DesignDeclarations {
             for (colors in colorsTypes) {
                 val type = colors.simpleName.asString()
                 if (type.removeSuffix(suffix = "Colors") != name) {
-                    component.report(
-                        message = "$name recibe $type. Usa los colores propios del componente, ${name}Colors.",
-                    )
+                    component.report(message = "$name takes $type. Use the component's own colors, ${name}Colors.")
                 }
             }
         }

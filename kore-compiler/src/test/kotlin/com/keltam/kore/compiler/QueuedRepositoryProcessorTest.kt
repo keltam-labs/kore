@@ -89,9 +89,9 @@ class QueuedRepositoryProcessorTest {
                 override suspend fun <T> echo(value: T): T where T : CharSequence, T : Comparable<T> = value
                 @Concurrent override suspend fun parallel() {}
                 override suspend fun stream(): StateFlow<Int> = MutableStateFlow(0)
-                override suspend fun genericStream(): NotesFlow<Int> = error("Sin flujo")
-                override suspend fun <T : Stream<Int>> boundedStream(): T = error("Sin flujo")
-                override fun label(): String = "notas"
+                override suspend fun genericStream(): NotesFlow<Int> = error("No stream")
+                override suspend fun <T : Stream<Int>> boundedStream(): T = error("No stream")
+                override fun label(): String = "notes"
             }
         """,
                 ),
@@ -196,7 +196,7 @@ class QueuedRepositoryProcessorTest {
             }
             @Repository class LogRepositoryImpl : LogRepository {
                 override suspend fun stream(): SharedFlow<Int> = MutableSharedFlow()
-                override fun label(): String = "notas"
+                override fun label(): String = "notes"
             }
         """,
                 ),
@@ -235,10 +235,10 @@ class QueuedRepositoryProcessorTest {
         }
         object Marker
         """,
-        "@Concurrent notes.Other va en una implementación @Repository",
-        "@Concurrent notes.top va en una implementación @Repository",
-        "@SharedQueue notes.OtherRepository.work va en una implementación @Repository",
-        "@QueueKey notes.OtherRepository.work(id) va en una implementación @Repository",
+        "@Concurrent notes.Other belongs on a @Repository implementation",
+        "@Concurrent notes.top belongs on a @Repository implementation",
+        "@SharedQueue notes.OtherRepository.work belongs on a @Repository implementation",
+        "@QueueKey notes.OtherRepository.work(id) belongs on a @Repository implementation",
     )
 
     @Test
@@ -250,10 +250,10 @@ class QueuedRepositoryProcessorTest {
             @Concurrent @SharedQueue(Marker::class) suspend fun helper(@QueueKey id: Int) {}
         }
         """,
-        "@Concurrent notes.NotesRepositoryImpl.helper debe sobrescribir",
-        "@SharedQueue notes.NotesRepositoryImpl.helper debe sobrescribir",
-        "@QueueKey notes.NotesRepositoryImpl.helper debe sobrescribir",
-        "@QueueKey notes.NotesRepositoryImpl.<init> debe sobrescribir",
+        "@Concurrent notes.NotesRepositoryImpl.helper must override",
+        "@SharedQueue notes.NotesRepositoryImpl.helper must override",
+        "@QueueKey notes.NotesRepositoryImpl.helper must override",
+        "@QueueKey notes.NotesRepositoryImpl.<init> must override",
     )
 
     @Test
@@ -279,12 +279,12 @@ class QueuedRepositoryProcessorTest {
             @Concurrent override suspend fun write() {}
         }
         """,
-        "@Concurrent notes.NotesRepositoryImpl.label sobra",
-        "@QueueKey notes.NotesRepositoryImpl.label requiere una función en cola",
-        "@SharedQueue notes.NotesRepositoryImpl.stream requiere una función en cola",
-        "@QueueKey notes.NotesRepositoryImpl.refresh requiere una función en cola",
-        "@SharedQueue notes.LogRepositoryImpl.clear requiere una función en cola",
-        "@Concurrent notes.LogRepositoryImpl.write sobra",
+        "@Concurrent notes.NotesRepositoryImpl.label is redundant",
+        "@QueueKey notes.NotesRepositoryImpl.label requires a queued function",
+        "@SharedQueue notes.NotesRepositoryImpl.stream requires a queued function",
+        "@QueueKey notes.NotesRepositoryImpl.refresh requires a queued function",
+        "@SharedQueue notes.LogRepositoryImpl.clear requires a queued function",
+        "@Concurrent notes.LogRepositoryImpl.write is redundant",
     )
 
     @Test
@@ -304,7 +304,7 @@ class QueuedRepositoryProcessorTest {
                 override suspend fun save(@QueueKey id: Other?) {}
             }
         """,
-            "@QueueKey notes.NotesRepositoryImpl.save(id) requiere un tipo con igualdad estructural",
+            "@QueueKey notes.NotesRepositoryImpl.save(id) requires a type with structural equality",
         )
         val result =
             compile(
@@ -461,16 +461,16 @@ class QueuedRepositoryProcessorTest {
                 source(
                     code = """
             interface NotesRepository {
-                @Deprecated("Usa sync", level = DeprecationLevel.ERROR)
+                @Deprecated("Use sync", level = DeprecationLevel.ERROR)
                 suspend fun legacy()
-                @Deprecated("Usa sync", level = DeprecationLevel.WARNING)
+                @Deprecated("Use sync", level = DeprecationLevel.WARNING)
                 suspend fun old()
             }
 
             @Repository class NotesRepositoryImpl : NotesRepository {
-                @Deprecated("Usa sync", level = DeprecationLevel.ERROR)
+                @Deprecated("Use sync", level = DeprecationLevel.ERROR)
                 override suspend fun legacy() {}
-                @Deprecated("Usa sync", level = DeprecationLevel.WARNING)
+                @Deprecated("Use sync", level = DeprecationLevel.WARNING)
                 override suspend fun old() {}
             }
         """,
@@ -515,7 +515,7 @@ class QueuedRepositoryProcessorTest {
             )
             assertContains(
                 charSequence = result.messages,
-                other = "comparten cola solo si usan los mismos @QueueKey",
+                other = "share a queue only if they use the same @QueueKey",
             )
         }
     }
@@ -556,7 +556,8 @@ class QueuedRepositoryProcessorTest {
         }
         class NotesRepositoryQueued
         """,
-        "@Repository notes.NotesRepositoryImpl no puede generar notes.NotesRepositoryQueued: ya existe una clase con ese nombre",
+        "@Repository notes.NotesRepositoryImpl cannot generate notes.NotesRepositoryQueued: " +
+            "a class with that name already exists",
     )
 
     @Test
@@ -586,7 +587,7 @@ class QueuedRepositoryProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "no puede generar notes.Admin_NotesRepositoryQueued: es el envoltorio de",
+            other = "cannot generate notes.Admin_NotesRepositoryQueued: it wraps",
         )
     }
 
@@ -606,9 +607,12 @@ class QueuedRepositoryProcessorTest {
             override suspend fun sync(): String = label
         }
         """,
-        "@Repository notes.NotesRepositoryImpl.normalize tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
-        "@Repository notes.NotesRepositoryImpl.sync tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
-        "@Repository notes.NotesRepositoryImpl.definitely tiene una firma que Kore no puede reproducir: marca la función con @Concurrent",
+        "@Repository notes.NotesRepositoryImpl.normalize has a signature Kore cannot reproduce: " +
+            "mark the function with @Concurrent",
+        "@Repository notes.NotesRepositoryImpl.sync has a signature Kore cannot reproduce: " +
+            "mark the function with @Concurrent",
+        "@Repository notes.NotesRepositoryImpl.definitely has a signature Kore cannot reproduce: " +
+            "mark the function with @Concurrent",
     )
 
     @Test
@@ -636,8 +640,8 @@ class QueuedRepositoryProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] @Repository notes.NotesRepositoryImpl.sync necesita kore-sync: aplica el plugin de Kore " +
-                "o agrega kore-sync al classpath. @Concurrent saca la función de la cola",
+            other = "[Kore] @Repository notes.NotesRepositoryImpl.sync needs kore-sync. Apply the Kore plugin " +
+                "or add kore-sync to the classpath. @Concurrent bypasses the queue",
         )
     }
 
@@ -676,7 +680,7 @@ class QueuedRepositoryProcessorTest {
                     suspend fun refresh(block: suspend () -> Unit)
                     suspend fun save(id: Int, block: suspend () -> Unit)
                     suspend fun stream(block: suspend () -> Unit): Flow<Int>
-                    fun listOf(base: String, id: Int): String = error("La clave usa kotlin.collections.listOf")
+                    fun listOf(base: String, id: Int): String = error("The key uses kotlin.collections.listOf")
                 }
 
                 @Repository class NotesRepositoryImpl : NotesRepository {
@@ -695,7 +699,7 @@ class QueuedRepositoryProcessorTest {
                 object Check {
                     fun run(): String = runBlocking {
                         val application = koinApplication {
-                            // Los dos módulos incluyen koreSyncModule. Cargarlo dos veces sería un override.
+                            // Both modules include koreSyncModule. Loading it twice would cause an override.
                             allowOverride(false)
                             modules(KoreModule__carchive.module, KoreModule__cnotes.module)
                         }
@@ -709,7 +713,7 @@ class QueuedRepositoryProcessorTest {
                             checkOverlap(true, { first.stream(it) }, { second.stream(it) })
                             checkOverlap(true, { first.save(1, it) }, { second.save(2, it) })
                             checkOverlap(false, { first.save(1, it) }, { archive.delete(1, it) })
-                            "colas compartidas"
+                            "shared queues"
                         } finally {
                             application.close()
                         }
@@ -738,7 +742,7 @@ class QueuedRepositoryProcessorTest {
             message = notes.messages,
         )
         assertEquals(
-            expected = "colas compartidas",
+            expected = "shared queues",
             actual = notes.run(className = "notes.Check"),
         )
     }

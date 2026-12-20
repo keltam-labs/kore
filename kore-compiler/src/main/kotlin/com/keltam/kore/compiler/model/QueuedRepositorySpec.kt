@@ -6,7 +6,7 @@ import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
 
-/** La interfaz delegada y las funciones que esperan turno. */
+/** The delegated interface and the functions that wait in the queue. */
 internal data class QueuedRepositorySpec(
     val type: ClassName,
     val contract: TypeName,

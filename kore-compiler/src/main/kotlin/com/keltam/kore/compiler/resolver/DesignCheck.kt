@@ -6,7 +6,7 @@ import com.google.devtools.ksp.symbol.KSFile
 import com.keltam.kore.compiler.KoreNames
 import java.io.File
 
-/** Ejecuta las reglas del design system sobre las fuentes originales de la compilación. */
+/** Runs design system rules on the compilation's original sources. */
 internal object DesignCheck {
     fun validate(
         resolver: Resolver,
@@ -42,7 +42,7 @@ internal object DesignCheck {
             val diagnostic = "${file.fileName}:$line $message"
             when {
                 ambiguous -> logger.warn(
-                    message = "[Kore] $diagnostic No se pudo determinar la identidad con certeza.",
+                    message = "[Kore] $diagnostic The identity could not be determined with certainty.",
                     symbol = file,
                 )
                 options["kore.designCheck"].equals(

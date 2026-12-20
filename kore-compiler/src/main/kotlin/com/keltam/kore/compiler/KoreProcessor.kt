@@ -12,7 +12,7 @@ import com.keltam.kore.compiler.resolver.KoreSpecResolver
 import com.keltam.kore.compiler.resolver.ThemeCheck
 import com.keltam.kore.compiler.resolver.TrackingLogger
 
-/** Valida los registros locales y las dependencias, y genera el despacho, el módulo de Koin y sus exportaciones. */
+/** Validates local registrations and dependencies, then generates dispatch, the Koin module and its exports. */
 internal class KoreProcessor(
     private val codeGenerator: CodeGenerator,
     logger: KSPLogger,
@@ -107,7 +107,7 @@ internal class KoreProcessor(
     }
 }
 
-/** Servicios de KSP compartidos por las etapas de una ronda. */
+/** KSP services shared across the stages of a processing round. */
 internal class ProcessorRound(
     val resolver: Resolver,
     val logger: TrackingLogger,

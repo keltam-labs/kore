@@ -25,7 +25,7 @@ internal fun modules(json: String): List<JsonObject> {
     return document.objects(key = "modules")
 }
 
-/** Evalúa el subconjunto de JSON Schema que usa el contrato, y falla si aparece una regla nueva. */
+/** Evaluates the contract's JSON Schema subset and fails on new rules. */
 private fun validate(
     root: JsonObject,
     schema: JsonObject,
@@ -79,7 +79,7 @@ private fun validate(
                         value is JsonPrimitive && !value.isString && value.booleanOrNull != null,
                     message = path,
                 )
-                else -> error(message = "Tipo de esquema desconocido: $rule")
+                else -> error(message = "Unknown schema type: $rule")
             }
             "uniqueItems" -> {
                 assertEquals(
@@ -106,7 +106,7 @@ private fun validate(
             "required" -> rule.jsonArray.forEach {
                 assertTrue(
                     actual = it.jsonPrimitive.content in value.jsonObject,
-                    message = "$path: falta $it",
+                    message = "$path: missing $it",
                 )
             }
             "properties" -> rule.jsonObject.forEach { (name, property) ->
@@ -131,7 +131,7 @@ private fun validate(
                     message = path,
                 )
             }
-            else -> error(message = "Regla de esquema desconocida: $keyword")
+            else -> error(message = "Unknown schema rule: $keyword")
         }
     }
 }

@@ -23,7 +23,7 @@ internal class ProcessorOptions(
     val screens: List<ResolvedScreen>,
 )
 
-/** Valida el punto de entrada y resuelve las pantallas con las capacidades disponibles en el módulo. */
+/** Validates the entry point and resolves screens using the module's available capabilities. */
 internal fun ProcessorRound.resolveProcessorOptions(
     entryPoint: ResolvedEntryPoint?,
     entryPointInvalid: Boolean,
@@ -34,47 +34,47 @@ internal fun ProcessorRound.resolveProcessorOptions(
     val startOption = options["kore.start"]
     if (startOption != null && startOption != "true" && startOption != "false") {
         logger.error(
-            message = "kore.start solo acepta true o false",
+            message = "kore.start only accepts true or false",
             symbol = entryPoint?.declaration,
         )
     }
     val appOption = options["kore.app"]
     if (appOption != null && appOption != "true" && appOption != "false") {
         logger.error(
-            message = "kore.app solo acepta true o false",
+            message = "kore.app only accepts true or false",
             symbol = entryPoint?.declaration,
         )
     }
     if (appOption == "false" && entry is EntryPointSpec.App) {
         logger.error(
-            message = "kore.app=false no admite un punto de entrada @Kore",
+            message = "kore.app=false does not allow an @Kore entry point",
             symbol = entryPoint.declaration,
         )
     }
     val isApp = entry is EntryPointSpec.App || appOption == "true"
     if (isApp && entry is EntryPointSpec.Feature) {
         logger.error(
-            message = "kore.app=true no admite un punto de entrada @KoreModule",
+            message = "kore.app=true does not allow an @KoreModule entry point",
             symbol = entryPoint.declaration,
         )
     }
     val appPackage = options["kore.package"]?.takeIf { it.isNotBlank() }
     if (!entryPointInvalid && isApp && entry == null && appPackage == null) {
         logger.error(
-            message = "Una app sin @Kore necesita kore.package para generar koreModules",
+            message = "An app without @Kore needs kore.package to generate koreModules",
             symbol = null,
         )
     }
     val id = options["kore.moduleId"] ?: entry?.entry?.canonicalName ?: appPackage?.takeIf { isApp }
     if (id == null && !entryPointInvalid && !isApp && koreDeclaration != null) {
         logger.error(
-            message = "Este módulo Gradle usa Kore pero no tiene punto de entrada: pasa kore.moduleId " +
-                "(lo hace el plugin com.keltam.kore) o declara @KoreModule",
+            message = "This Gradle module uses Kore but has no entry point. Pass kore.moduleId " +
+                "(the com.keltam.kore plugin does this) or declare @KoreModule",
             symbol = koreDeclaration,
         )
     } else if (id?.isBlank() == true) {
         logger.error(
-            message = "kore.moduleId no puede estar vacío",
+            message = "kore.moduleId cannot be empty",
             symbol = entryPoint?.declaration,
         )
     }
@@ -82,12 +82,12 @@ internal fun ProcessorRound.resolveProcessorOptions(
     val explicitApp = (entry as? EntryPointSpec.App)?.takeIf { it.subModules.isNotEmpty() }
     if (explicitApp != null) {
         logger.warn(
-            message = "[Kore] modules y @KoreModule están obsoletos: quítalos para descubrir las features",
+            message = "[Kore] modules and @KoreModule are deprecated. Remove them to discover feature modules",
             symbol = entryPoint.declaration,
         )
     } else if (entry is EntryPointSpec.Feature) {
         logger.warn(
-            message = "[Kore] @KoreModule está obsoleto: con kore.moduleId basta con quitarlo",
+            message = "[Kore] @KoreModule is deprecated. If you use kore.moduleId, just remove the annotation",
             symbol = entryPoint.declaration,
         )
     }
@@ -118,13 +118,13 @@ internal fun ProcessorRound.resolveProcessorOptions(
     ) != null
     if (!navigationAvailable && screenDeclarations.isNotEmpty()) {
         logger.warn(
-            message = "[Kore] Falta kore-navigation: @KoreScreen se publica en el spec sin generar destinos.",
+            message = "[Kore] Missing kore-navigation. @KoreScreen appears in the spec without generated destinations.",
             symbol = screenDeclarations.first(),
         )
     }
     if (!navigationAvailable && navigationBindings.isNotEmpty()) {
         logger.error(
-            message = "Falta kore-navigation para generar el registro de Shells, transiciones y guards",
+            message = "Generating the shell, transition and guard registry requires kore-navigation",
             symbol = navigationBindings.first().implementation,
         )
     }

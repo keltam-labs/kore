@@ -7,7 +7,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.LayerNames
 
-/** Reconoce las anotaciones de fuente por su meta-anotación, incluso si vienen de otro módulo Gradle. */
+/** Identifies data source annotations by their meta-annotation, even across Gradle modules. */
 internal object DataSourceResolver {
     fun annotationsOf(declaration: KSClassDeclaration): List<KSAnnotation> = declaration.annotations
         .filter { annotation ->
@@ -25,7 +25,7 @@ internal object DataSourceResolver {
             !LayerNames.isDataSourceAnnotation(name = declaration.simpleName.asString())
         ) {
             logger.error(
-                message = "La anotación @DataSource ${declaration.displayName()} debe terminar en DS",
+                message = "The @DataSource annotation ${declaration.displayName()} must end in DS",
                 symbol = declaration,
             )
         }
@@ -40,7 +40,7 @@ internal object DataSourceResolver {
             "@${it.annotationType.resolve().declaration.expandedDeclaration().simpleName.asString()}"
         }
         logger.error(
-            message = "${declaration.displayName()} lleva más de una anotación de fuente de datos: $names",
+            message = "${declaration.displayName()} has multiple data source annotations: $names",
             symbol = declaration,
         )
     }
@@ -62,7 +62,7 @@ internal object DataSourceResolver {
         val remote = declaration.findAnnotation(fqn = KoreNames.REMOTE_DS)
         if (remote?.arguments?.any { it.name?.asString() == "client" && !it.isDefault() } == true) {
             logger.error(
-                message = "@RemoteDS $name solo admite client en una interfaz",
+                message = "@RemoteDS $name only supports client on an interface",
                 symbol = declaration,
             )
             return null
@@ -86,7 +86,7 @@ internal object DataSourceResolver {
             )
         ) {
             logger.error(
-                message = "La fuente de datos $name debe terminar en $suffix",
+                message = "Data source $name must end in $suffix",
                 symbol = declaration,
             )
             return null

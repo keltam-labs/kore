@@ -4,7 +4,7 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.keltam.kore.compiler.model.LayerNames
 
-/** Comprueba la implementación y la registra únicamente por su interfaz de repositorio. */
+/** Checks the implementation and registers it only under its repository interface. */
 internal object RepositoryResolver {
     fun resolve(
         declaration: KSClassDeclaration,
@@ -19,7 +19,7 @@ internal object RepositoryResolver {
         val expected = LayerNames.repositoryInterface(name = declaration.simpleName.asString())
         if (expected == null) {
             logger.error(
-                message = "@Repository $name debe llamarse <Base>RepositoryImpl",
+                message = "@Repository $name must be named <Base>RepositoryImpl",
                 symbol = declaration,
             )
             return null
@@ -34,7 +34,7 @@ internal object RepositoryResolver {
             }.toList()
         if (matches.size != 1) {
             logger.error(
-                message = "@Repository $name debe implementar directamente una única interfaz $expected",
+                message = "@Repository $name must directly implement exactly one $expected interface",
                 symbol = declaration,
             )
             return null

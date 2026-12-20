@@ -140,7 +140,7 @@ internal class IntentValidationGenerator(
                     value,
                     jsonArray,
                 )
-                else -> error(message = "Tipo sin soporte para restricciones: ${shape.type}")
+                else -> error(message = "Unsupported type for constraints: ${shape.type}")
             }
             beginControlFlow(controlFlow = "if (actual != null)")
             if (shape.rules.any { it.keyword.endsWith(suffix = "Length") }) {
@@ -216,7 +216,7 @@ internal class IntentValidationGenerator(
                         format = "!%L.containsMatchIn(actual)",
                         bound,
                     )
-                    else -> error(message = "Restricción desconocida: ${rule.keyword}")
+                    else -> error(message = "Unknown constraint: ${rule.keyword}")
                 }
                 if (rule.keyword == "pattern" && guardPattern) {
                     beginControlFlow(
@@ -375,7 +375,7 @@ internal class IntentValidationGenerator(
                 newValue = "~1",
             )
 
-        // JSON Schema mide puntos de código, mientras que String.length cuenta unidades UTF-16.
+        // JSON Schema counts code points, while String.length counts UTF-16 code units.
         val lengthFunction: FunSpec = FunSpec
             .builder(name = "intentCodePointCount")
             .addModifiers(KModifier.PRIVATE)
