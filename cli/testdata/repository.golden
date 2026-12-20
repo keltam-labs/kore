@@ -7,16 +7,37 @@ package com.ejemplo.notas.features.mi_perfil.data.repository
 
 import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
 import com.keltam.kore.Repository
+import com.keltam.kore.Single
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-// kore:test repository
+// kore:test repository v2
 @Repository
-class PerfilRepositoryImpl : PerfilRepository {
+class PerfilRepositoryImpl(
+    private val store: PerfilStore,
+) : PerfilRepository {
+    override suspend fun list(): List<String> = store.list()
+
+    override suspend fun add(text: String) {
+        store.add(text = text)
+    }
+}
+
+interface PerfilStore {
+    suspend fun list(): List<String>
+
+    suspend fun add(text: String)
+}
+
+@Single(binds = [PerfilStore::class])
+class PerfilStoreImpl : PerfilStore {
+    private val mutex = Mutex()
     private val items = mutableListOf<String>()
 
-    override fun list(): List<String> = items.toList()
+    override suspend fun list(): List<String> = mutex.withLock { items.toList() }
 
-    override fun add(text: String) {
-        items.add(element = text)
+    override suspend fun add(text: String) {
+        mutex.withLock { items.add(element = text) }
     }
 }
 === features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImplTest.kt ===
@@ -24,21 +45,36 @@ class PerfilRepositoryImpl : PerfilRepository {
 
 package com.ejemplo.notas.features.mi_perfil.data.repository
 
+import com.ejemplo.notas.features.mi_perfil.fixture.buildPerfilItems
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PerfilRepositoryImplTest {
     @Test
-    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
-        val repository = PerfilRepositoryImpl()
-        val text = "Comprar pan"
+    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
+        val items = buildPerfilItems()
+        val text = items.single()
+        val store = mock<PerfilStore>()
+        everySuspend { store.add(text = text) } returns Unit
+        everySuspend { store.list() } returns items
+        val repository = PerfilRepositoryImpl(store = store)
 
         repository.add(text = text)
+        val result = repository.list()
 
         assertEquals(
-            expected = listOf(element = text),
-            actual = repository.list(),
+            expected = items,
+            actual = result,
         )
+        verifySuspend {
+            store.add(text = text)
+            store.list()
+        }
     }
 }
 === features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/repository/PerfilRepository.kt ===
@@ -47,9 +83,9 @@ class PerfilRepositoryImplTest {
 package com.ejemplo.notas.features.mi_perfil.domain.repository
 
 interface PerfilRepository {
-    fun list(): List<String>
+    suspend fun list(): List<String>
 
-    fun add(text: String)
+    suspend fun add(text: String)
 }
 === features/mi-perfil/fixture/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
@@ -102,24 +138,12 @@ kotlin {
         }
     }
 }
-=== features/mi-perfil/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/fixture/FakePerfilRepository.kt ===
+=== features/mi-perfil/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/fixture/PerfilItems.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
 package com.ejemplo.notas.features.mi_perfil.fixture
 
-import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
-
-class FakePerfilRepository(
-    initial: List<String> = emptyList(),
-) : PerfilRepository {
-    private var items = initial.toList()
-
-    override fun list(): List<String> = items
-
-    override fun add(text: String) {
-        items = items + text
-    }
-}
+fun buildPerfilItems(text: String = "Comprar pan"): List<String> = listOf(element = text)
 === features/mi-perfil/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 

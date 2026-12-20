@@ -1,19 +1,34 @@
 package {{.Package}}
 
+import {{.FeaturePackage}}.fixture.build{{.Name}}Items
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class {{.Name}}RepositoryImplTest {
     @Test
-    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
-        val repository = {{.Name}}RepositoryImpl()
-        val text = "Comprar pan"
+    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
+        val items = build{{.Name}}Items()
+        val text = items.single()
+        val store = mock<{{.Name}}Store>()
+        everySuspend { store.add(text = text) } returns Unit
+        everySuspend { store.list() } returns items
+        val repository = {{.Name}}RepositoryImpl(store = store)
 
         repository.add(text = text)
+        val result = repository.list()
 
         assertEquals(
-            expected = listOf(element = text),
-            actual = repository.list(),
+            expected = items,
+            actual = result,
         )
+        verifySuspend {
+            store.add(text = text)
+            store.list()
+        }
     }
 }

@@ -92,3 +92,8 @@ test('encuentra los diagnósticos de E3 del compilador y del plugin de Gradle', 
 		assert.deepEqual(find(message).map(({ group }) => group), ['Estilo de Kotlin']);
 	}
 });
+
+test('encuentra el aviso de Mokkery con la versión y la indicación del plugin', () => {
+	const message = '[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21. Para silenciar el aviso usa kore { mocks = false }.';
+	assert.deepEqual(find(message).map(({ group }) => group), ['Mocks']);
+});

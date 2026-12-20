@@ -108,16 +108,13 @@ interface NotesRepository {
 }
 KOTLIN
 
-cat > features/notes/fixture/src/main/kotlin/FakeNotesRepository.kt <<'KOTLIN'
+cat > features/notes/fixture/src/main/kotlin/NotesFixture.kt <<'KOTLIN'
 package com.ejemplo.notas.fixture
 
 import com.ejemplo.notas.domain.NotesError
-import com.ejemplo.notas.domain.NotesRepository
 import com.keltam.kore.output.Output
 
-class FakeNotesRepository : NotesRepository {
-    override suspend fun firstNote(): Output<String, NotesError> = Output.Success("Nota de prueba")
-}
+fun buildNote(text: String = "Nota de prueba"): Output<String, NotesError> = Output.Success(data = text)
 KOTLIN
 
 cat > features/notes/data/src/main/kotlin/NotesRepositoryImpl.kt <<'KOTLIN'

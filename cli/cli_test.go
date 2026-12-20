@@ -175,7 +175,11 @@ func TestGeneratedStyle(t *testing.T) {
 		"KoreViewModel<UiState, UiIntent, UiEffect>",
 		"modifier = Modifier\n            .fillMaxSize()\n            .padding(all = 24.dp),",
 		"private fun NotesScreenPreview() = MaterialTheme {",
-		"import org.ejemplo.notas.features.notes.fixture.FakeNotesRepository\nimport kotlin.test.Test",
+		"import org.ejemplo.notas.features.notes.fixture.buildNotesItems",
+		"val repository = mock<NotesRepository>()",
+		"val store = mock<NotesStore>()",
+		"everySuspend { repository.list() } returns notes",
+		"verifySuspend {",
 	} {
 		if !strings.Contains(generated, want) {
 			t.Errorf("falta %q en el proyecto generado", want)
@@ -1121,5 +1125,138 @@ func TestNewFeatureWithoutSettingsMarker(t *testing.T) {
 	failCommand(t, root, "// kore:features", "new", "feature", "perfil")
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("se escribió sin el marcador en settings.gradle.kts")
+	}
+}
+
+func TestRegenerateMockTests(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	for _, name := range []string{"NotesRepositoryImpl", "NotesViewModel", "AddNoteUC"} {
+		files := slices.DeleteFunc(pathsIn(t, root), func(path string) bool {
+			return !strings.HasSuffix(path, "/"+name+"Test.kt")
+		})
+		if len(files) != 1 {
+			t.Fatalf("%s: se espera un solo test: %v", name, files)
+		}
+		file := files[0]
+		original := read(t, root, file)
+		put(t, root, file, "// reemplazar\n")
+		invoke(t, root, "new", "test", "notes", name, "--force")
+		if !bytes.Equal(original, read(t, root, file)) || !bytes.Contains(original, []byte("verifySuspend {")) {
+			t.Errorf("new test no reproduce el test con Mokkery de %s", name)
+		}
+	}
+	for _, file := range pathsIn(t, root) {
+		if strings.Contains(file, "/fixture/") && strings.HasSuffix(file, ".kt") {
+			source := string(read(t, root, file))
+			if strings.Contains(source, "Repository") || !strings.Contains(source, "fun build") {
+				t.Errorf("fixture debe contener solo builders de datos: %s", file)
+			}
+		}
+	}
+}
+
+// testdata/legacy conserva las fuentes y los tests de init.golden y usecase.golden anteriores a Mokkery.
+func TestRegenerateLegacyTests(t *testing.T) {
+	root := tempProject(t)
+	invoke(t, root, "init", "Notas", "--package", "com.mi_empresa.app", "--dir", ".")
+	invoke(t, root, "new", "feature", "mi-perfil")
+	for _, tc := range []struct{ feature, layer, name string }{
+		{"notes", "data", "NotesRepositoryImpl"},
+		{"notes", "domain", "AddNoteUC"},
+		{"notes", "ui", "NotesViewModel"},
+		{"mi-perfil", "domain", "GuardarUC"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			legacy := func(name string) string {
+				return string(read(t, "testdata/legacy", name+".kt"))
+			}
+			body := legacy(tc.name)
+			pkg := string(kotlinPackage.FindSubmatch([]byte(body))[1])
+			dir := "features/" + tc.feature + "/" + tc.layer
+			put(t, root, source(dir, "commonMain", pkg)+"/"+tc.name+".kt", body)
+			test := source(dir, "commonTest", pkg) + "/" + tc.name + "Test.kt"
+			put(t, root, test, "// reemplazar\n")
+			invoke(t, root, "new", "test", tc.feature, tc.name, "--force")
+			if got := string(read(t, root, test)); got != legacy(tc.name+"Test") {
+				t.Errorf("el test regenerado no coincide con la plantilla anterior:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestRegenerateUseCaseWithBuilders(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "feature", "perfil")
+	invoke(t, root, "new", "usecase", "perfil", "Guardar", "--params", "--result")
+	const file = "features/perfil/domain/src/commonTest/kotlin/com/ejemplo/notas/features/perfil/domain/usecase/GuardarUCTest.kt"
+	original := read(t, root, file)
+	put(t, root, file, "// reemplazar\n")
+	invoke(t, root, "new", "test", "perfil", "GuardarUC", "--force")
+	if !bytes.Equal(original, read(t, root, file)) {
+		t.Fatal("new test no reproduce el test con los builders de GuardarUC")
+	}
+}
+
+func TestForceUseCaseChangesBuildersWithFlags(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const fixture = "features/notes/fixture/build.gradle.kts"
+	put(t, root, fixture, "// Configuración manual\n")
+	const domain = "features/notes/domain/"
+	if bytes.Contains(read(t, root, domain+"build.gradle.kts"), []byte(":notes:fixture")) {
+		t.Fatal("domain depende de fixture")
+	}
+	const pkg = "/kotlin/com/ejemplo/notas/features/notes/domain/usecase/"
+	main := domain + "src/commonMain" + pkg + "GuardarUC.kt"
+	test := domain + "src/commonTest" + pkg + "GuardarUCTest.kt"
+	for i, flags := range [][]string{{"--params", "--result"}, {}, {"--params", "--result"}, {"--params"}, {"--result"}} {
+		args := []string{"new", "usecase", "notes", "Guardar"}
+		if i > 0 {
+			args = append(args, "--force")
+		}
+		report := invoke(t, root, append(args, flags...)...)
+		if files := append(report.Created, report.Modified...); !slices.Equal(files, []string{main, test}) {
+			t.Fatalf("%v: archivos inesperados %v", flags, files)
+		}
+		source, tests := string(read(t, root, main)), string(read(t, root, test))
+		for _, kind := range []string{"Params", "Result"} {
+			want := slices.Contains(flags, "--"+strings.ToLower(kind))
+			builder := "buildGuardar" + kind
+			if strings.Contains(source, "data class "+kind) != want ||
+				strings.Contains(tests, "private fun "+builder+"(") != want ||
+				strings.Contains(tests, builder+"()") != want ||
+				strings.Contains(tests, "GuardarUC."+kind) != want {
+				t.Fatalf("%v: el caso de uso y el test no concuerdan para %s", flags, kind)
+			}
+		}
+	}
+}
+
+func TestRepositoryStoreNamesInEitherOrder(t *testing.T) {
+	for _, names := range [][]string{{"Perfil", "MemoryPerfil"}, {"MemoryPerfil", "Perfil"}} {
+		t.Run(names[0], func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "feature", "perfil")
+			for _, name := range names {
+				invoke(t, root, "new", "repository", "perfil", name)
+			}
+			const dir = "features/perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/data/repository/"
+			for _, name := range names {
+				source := string(read(t, root, dir+name+"RepositoryImpl.kt"))
+				store := name + "Store"
+				for _, want := range []string{
+					"interface " + store + " {",
+					"@Single(binds = [" + store + "::class])",
+					"class " + store + "Impl : " + store + " {",
+				} {
+					if !strings.Contains(source, want) {
+						t.Errorf("falta %q en %sRepositoryImpl", want, name)
+					}
+				}
+			}
+		})
 	}
 }

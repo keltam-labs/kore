@@ -8,6 +8,15 @@ import Terminal from '../../../components/Terminal.astro';
 Activa `testing()` en el módulo que contiene el ViewModel. Agrega también `kotlin("test")` o la
 dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-test` como API.
 
+Con Kotlin 2.5.x, Kore aplica Mokkery 3.7.0 a los tests de KMP, JVM y Android. El tipo bajo prueba
+y los casos de uso son reales. Sustituye por mocks los repositorios, fuentes de datos y servicios
+que consumes por interfaz. En un caso de uso comprueba el resultado de `invoke` y las llamadas al
+repositorio. Prueba los mappers como funciones puras.
+
+El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
+Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
+Puedes sobrescribir los valores por defecto, como en `buildNote(text = "Regar")`.
+
 ## Probar el mismo dispatch que usa Koin
 
 ```kotlin title="NotesViewModelTest.kt"
@@ -35,6 +44,31 @@ El test conecta el despacho generado mediante `bindKoreIntents`. Aplica el opt-i
 `awaitIdle(owner = viewModel)` espera a que terminen los intents en curso, incluido el trabajo estructurado que
 lanzan. Después puedes leer `viewModel.uiState`, sus substates o la lista de efectos. Para observar una
 suscripción o trabajo lanzado por separado en `viewModelScope`, usa `awaitCondition { … }`.
+
+En este ejemplo, `buildNotes()` construye los datos de entrada. El ViewModel recibe el repositorio
+mockeado y el caso de uso real del helper anterior. Verifica la llamada después de esperar al intent.
+
+```kotlin
+@Test
+fun `Dadas dos notas cuando se inicia entonces se muestran ambas`() = runKoreTest {
+    val notes = buildNotes()
+    val repository = mock<NotesRepository>()
+    everySuspend { repository.notes() } returns Output.Success(data = notes)
+    val vm = viewModel(repository = repository)
+
+    vm.execUiIntent(intent = NotesUiIntent.Initialization)
+    awaitIdle(owner = vm)
+
+    assertEquals(
+        expected = successResource(data = notes),
+        actual = vm.uiState.notes,
+    )
+    verifySuspend { repository.notes() }
+}
+```
+
+Usa `mock`, `everySuspend` y `verifySuspend` de `dev.mokkery`, y `returns` de `dev.mokkery.answering`.
+Si el intent emite efectos, inicia `collectUiEffects(handler = vm)` antes de enviarlo y comprueba la lista al terminar.
 
 ## Navegación
 
@@ -78,7 +112,7 @@ assertEquals(
 advanceTimeBy(delayTimeMillis = 400)
 assertEquals(
     expected = listOf(
-        element = Note(
+        element = buildNote(
             id = 2,
             text = "Llamar a Ana",
         ),

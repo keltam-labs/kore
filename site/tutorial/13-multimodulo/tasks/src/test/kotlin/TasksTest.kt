@@ -5,7 +5,6 @@ package tutorial.tasks
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.keltam.kore.handler.getUiSubstate
-import com.keltam.kore.networking.NetworkOutput
 import com.keltam.kore.output.Output
 import com.keltam.kore.output.getOrNull
 import com.keltam.kore.test.awaitCondition
@@ -13,6 +12,10 @@ import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.collectNavigation
 import com.keltam.kore.test.fakeHttpClient
 import com.keltam.kore.test.runKoreTest
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -39,12 +42,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private fun buildTask(
+    id: Int = 1,
+    title: String = "Comprar pan",
+): Task = Task(
+    id = id,
+    title = title,
+)
+
 private val initial = listOf(
-    Task(
-        id = 1,
-        title = "Comprar pan",
-    ),
-    Task(
+    buildTask(),
+    buildTask(
         id = 2,
         title = "Regar las plantas",
     ),
@@ -86,10 +94,7 @@ class TasksTest {
             assertEquals(
                 expected = Output.Success(
                     data = listOf(
-                        element = Task(
-                            id = 1,
-                            title = "Comprar pan",
-                        ),
+                        element = buildTask(),
                     ),
                 ),
                 actual = remote.list(),
@@ -116,7 +121,7 @@ class TasksTest {
                 policy = TitlePolicy(),
             )
             repository.reload()
-            val added = Task(
+            val added = buildTask(
                 id = 3,
                 title = "a\rb",
             )
@@ -332,7 +337,7 @@ class TasksTest {
                 events = listOf(openRefresh, sender.events.first(), observer.events.last(), sender.events.last()),
             )
 
-            val added = Task(
+            val added = buildTask(
                 id = 3,
                 title = "Ordenar el escritorio",
             )
@@ -367,7 +372,24 @@ class TasksTest {
     }
 
     private suspend fun TestScope.editing(timeline: Timeline) {
-        val repository = MemoryTasks()
+        val repository = mock<TasksRepository>()
+        val added = buildTask(
+            id = 3,
+            title = "Ordenar el escritorio",
+        )
+        val edited = buildTask(
+            id = 2,
+            title = "Regar el jardín",
+        )
+        everySuspend { repository.reload() } returns Output.Success(data = initial)
+        everySuspend { repository.add(title = added.title) } returns Output.Success(data = added)
+        everySuspend {
+            repository.edit(
+                id = edited.id,
+                title = edited.title,
+            )
+        } returns Output.Success(data = edited)
+        everySuspend { repository.delete(id = 1) } returns Output.Success(data = Unit)
         val vm =
             TasksViewModel(
                 handle = SavedStateHandle(),
@@ -395,10 +417,7 @@ class TasksTest {
             vm.execUiIntent(intent = TasksIntent.Add)
             awaitIdle(owner = vm)
             assertEquals(
-                expected = Task(
-                    id = 3,
-                    title = "Ordenar el escritorio",
-                ),
+                expected = added,
                 actual = vm.uiState.tasks.last(),
             )
             assertEquals(
@@ -473,10 +492,7 @@ class TasksTest {
             awaitIdle(owner = vm)
             assertNull(actual = vm.getUiSubstate<EditTask>())
             assertEquals(
-                expected = Task(
-                    id = 2,
-                    title = "Regar el jardín",
-                ),
+                expected = edited,
                 actual = vm.uiState.tasks[1],
             )
             observer.capture(
@@ -505,6 +521,15 @@ class TasksTest {
                 id = "delete",
                 origin = "ui",
             )
+            verifySuspend {
+                repository.reload()
+                repository.add(title = added.title)
+                repository.edit(
+                    id = edited.id,
+                    title = edited.title,
+                )
+                repository.delete(id = 1)
+            }
             timeline.scenario(
                 id = "editing",
                 label = "Agregar, editar y borrar tareas",
@@ -615,36 +640,3 @@ class TasksTest {
 }
 
 private fun Task.json() = mapOf("id" to id, "title" to title)
-
-private class MemoryTasks : TasksRepository {
-    private var tasks = initial
-    private var nextId = 3
-
-    override suspend fun reload(): NetworkOutput<List<Task>> = Output.Success(data = tasks)
-
-    override suspend fun add(title: String): NetworkOutput<Task> {
-        val task = Task(
-            id = nextId++,
-            title = title,
-        )
-        tasks = tasks + task
-        return Output.Success(data = task)
-    }
-
-    override suspend fun edit(
-        id: Int,
-        title: String,
-    ): NetworkOutput<Task> {
-        val task = Task(
-            id = id,
-            title = title,
-        )
-        tasks = tasks.map { if (it.id == id) task else it }
-        return Output.Success(data = task)
-    }
-
-    override suspend fun delete(id: Int): NetworkOutput<Unit> {
-        tasks = tasks.filterNot { it.id == id }
-        return Output.Success(data = Unit)
-    }
-}

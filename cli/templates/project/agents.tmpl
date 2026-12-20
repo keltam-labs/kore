@@ -15,7 +15,13 @@
 - Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
   y llama a `nav.navigate(route = DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
-- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
+- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. Reserva `fixture` para los builders
+  de modelos compartidos entre los tests de `data` y `ui`. Usa valores por defecto que cada test pueda sobrescribir.
+  Los builders de `Params` y `Result` van junto al test del caso de uso en `commonTest` de `domain`.
+- Prueba el tipo real. Usa Mokkery para interfaces de repositorios, fuentes y servicios. Usa casos de uso reales
+  y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
+- En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
+  el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.

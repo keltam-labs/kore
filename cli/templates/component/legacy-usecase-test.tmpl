@@ -1,0 +1,31 @@
+package {{.Package}}
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class {{.Name}}Test {
+    @Test
+    {{if .Example}}fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
+        val useCase = {{.Name}}()
+        val params = {{.Name}}.Params(text = " Comprar pan ")
+
+        val result = useCase(params = params)
+
+        assertEquals(
+            expected = {{.Name}}.Result(text = "Comprar pan"),
+            actual = result,
+        )
+    }
+    {{else}}fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+        val useCase = {{.Name}}()
+        {{if .Params}}val params = {{.Name}}.Params(text = " Listo ")
+        {{end}}
+        val result = useCase({{if .Params}}params = params{{end}})
+
+        assertEquals(
+            expected = {{if .Result}}{{.Name}}.Result(text = "Listo"){{else}}"Listo"{{end}},
+            actual = result,
+        )
+    }
+    {{end}}
+}

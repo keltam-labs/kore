@@ -38,6 +38,7 @@ listOf("build", "publishToMavenLocal", "publish").forEach { lifecycle ->
 }
 
 dependencies {
+    implementation("dev.mokkery:mokkery-gradle:${libs.versions.mokkery.get()}")
     implementation("com.diffplug.spotless:spotless-plugin-gradle:${libs.versions.spotless.get()}")
     compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
     compileOnly("com.google.devtools.ksp:symbol-processing-gradle-plugin:${libs.versions.ksp.get()}")
@@ -107,6 +108,11 @@ tasks.test {
             .toASCIIString(),
     )
     systemProperty("kotlinVersion", libs.versions.kotlin.get())
+    systemProperty(
+        "coroutinesVersion",
+        libs.versions.kotlinx.coroutines
+            .get(),
+    )
     systemProperty("kspVersion", libs.versions.ksp.get())
     systemProperty("agpVersion", libs.versions.agp.get())
     systemProperty("composeVersion", libs.versions.composeMultiplatform.get())

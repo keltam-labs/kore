@@ -1,10 +1,13 @@
 package {{.Package}}
 
 import com.keltam.kore.UseCase
-
-// kore:test usecase{{if .Example}} example{{end}}{{if .Params}} params{{end}}{{if .Result}} result{{end}}
+{{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
+{{end}}
+// kore:test usecase v2{{if .Example}} example{{end}}{{if .Params}} params{{end}}{{if .Result}} result{{end}}
 @UseCase
-class {{.Name}} {
+class {{.Name}}{{if .Example}}(
+    private val repository: NotesRepository,
+){{end}} {
 {{if .Params}}    data class Params(
         val text: String,
     )
@@ -13,7 +16,15 @@ class {{.Name}} {
         val text: String{{if .Example}}?{{end}},
     )
 {{end}}{{if or .Params .Result}}
-{{end}}    operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(
-        text = {{if .Params}}params.text.trim(){{if .Example}}.takeIf { it.isNotEmpty() }{{end}}{{else}}"Listo"{{end}},
+{{end}}    {{if .Example}}suspend operator fun invoke(params: Params): Result {
+        val text = params.text.trim().takeIf { it.isNotEmpty() }
+        if (text != null) {
+            repository.add(text = text)
+        }
+        return Result(text = text)
+    }
+    {{else}}operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(
+        text = {{if .Params}}params.text.trim(){{else}}"Listo"{{end}},
     ){{else}}String = {{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{end}}
+    {{end}}
 }

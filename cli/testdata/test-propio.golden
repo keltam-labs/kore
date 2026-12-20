@@ -11,9 +11,9 @@ class CasoPropioUCTest {
     @Ignore
     @Test
     fun `Dado un componente cuando se ejecuta entonces cumple su contrato`() {
-        // Prepara el componente con las dependencias que necesita.
+        // Usa el componente real y mock<Interfaz>() de Mokkery para sus dependencias externas.
         // Ejecuta la operación que quieres probar.
-        // Comprueba el resultado o el estado.
+        // Comprueba el resultado y las llamadas con verify o verifySuspend.
         fail(message = "Completa la prueba de CasoPropioUC y quita @Ignore")
     }
 }

@@ -642,12 +642,9 @@ func (g *generator) ensureFixtureOutput(path, feature string) {
 	g.changes[path] = entry
 }
 
-func (g *generator) repository(m model) {
+func (g *generator) ensureFixture(m model) model {
 	g.ensureOutputAlias()
 	dir := "features/" + m.Feature
-	domain := g.model(m.Feature, "domain", m.Name)
-	domain.Package += ".repository"
-	g.kotlin(dir+"/domain", "commonMain", m.Name+"Repository", "repository", domain)
 	fixture := g.model(m.Feature, "fixture", m.Name)
 	build := dir + "/fixture/build.gradle.kts"
 	if _, pending := g.changes[build]; !pending {
@@ -656,17 +653,27 @@ func (g *generator) repository(m model) {
 			g.module(dir+"/fixture", "fixture", fixture)
 		} else if err != nil {
 			g.err = fmt.Errorf("no se pudo revisar el módulo fixture: %w", err)
-			return
+			return fixture
 		} else {
 			g.ensureFixtureOutput(build, m.Feature)
 		}
 	}
 	id := ":features:" + m.Feature + ":fixture"
 	g.insertInBlock(settings, "// kore:features", fmt.Sprintf("include(%q)", id), featureIncludes)
+	return fixture
+}
+
+func (g *generator) repository(m model) {
+	dir := "features/" + m.Feature
+	domain := g.model(m.Feature, "domain", m.Name)
+	domain.Package += ".repository"
+	g.kotlin(dir+"/domain", "commonMain", m.Name+"Repository", "repository", domain)
+	fixture := g.ensureFixture(m)
+	id := ":features:" + m.Feature + ":fixture"
 	dependency := fmt.Sprintf("implementation(project(%q))", id)
 	g.insertInBlock(dir+"/data/build.gradle.kts", "// kore:test-dependencies", dependency, dataTestDependencies)
 	g.insert(dir+"/ui/build.gradle.kts", "// kore:test-dependencies", dependency)
-	g.kotlin(dir+"/fixture", "commonMain", "Fake"+m.Name+"Repository", "fake-repository", fixture)
+	g.kotlin(dir+"/fixture", "commonMain", m.Name+"Items", "items", fixture)
 	m.Package += ".repository"
 	g.kotlin(dir+"/data", "commonMain", m.Name+"RepositoryImpl", "repository-impl", m)
 	g.test(m, m.Name+"RepositoryImpl", "repository-test")

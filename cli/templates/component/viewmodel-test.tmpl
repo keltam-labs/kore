@@ -6,20 +6,29 @@ import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
-{{if .Example}}import {{.FeaturePackage}}.domain.usecase.AddNoteUC
-import {{.FeaturePackage}}.fixture.FakeNotesRepository
+{{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
+import {{.FeaturePackage}}.domain.usecase.AddNoteUC
+import {{.FeaturePackage}}.fixture.buildNotesItems
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 {{end}}import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class {{.Name}}ViewModelTest {
     @Test
     {{if .Example}}fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
-        val repository = FakeNotesRepository()
+        val notes = buildNotesItems()
+        val text = notes.single()
+        val repository = mock<NotesRepository>()
+        everySuspend { repository.add(text = text) } returns Unit
+        everySuspend { repository.list() } returns notes
     {{else}}fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
     {{end}}    val vm = {{.Name}}ViewModel(
             savedStateHandle = SavedStateHandle(),
 {{if .Example}}            repository = repository,
-            addNote = AddNoteUC(),
+            addNote = AddNoteUC(repository = repository),
 {{end}}        )
         vm.bindKoreIntents {
             dispatch{{.Name}}ViewModelIntent(
@@ -27,20 +36,24 @@ class {{.Name}}ViewModelTest {
                 intent = it,
             )
         }
-{{if .Example}}        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "Comprar pan"))
+{{if .Example}}        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = text))
         awaitIdle(owner = vm)
 {{end}}
         vm.execUiIntent(intent = {{.Name}}UiIntent.{{if .Example}}Add{{else}}Increment{{end}})
         awaitIdle(owner = vm)
 
         {{if .Example}}assertEquals(
-            expected = listOf(element = "Comprar pan"),
+            expected = notes,
             actual = vm.uiState.notes,
         )
         assertEquals(
             expected = "",
             actual = vm.uiState.draft,
         )
+        verifySuspend {
+            repository.add(text = text)
+            repository.list()
+        }
         {{else}}assertEquals(
             expected = 1,
             actual = vm.uiState.count,

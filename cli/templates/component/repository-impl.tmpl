@@ -1,16 +1,37 @@
 package {{.Package}}
 
 import com.keltam.kore.Repository
+import com.keltam.kore.Single
 import {{.FeaturePackage}}.domain.repository.{{.Name}}Repository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-// kore:test repository
+// kore:test repository v2
 @Repository
-class {{.Name}}RepositoryImpl : {{.Name}}Repository {
+class {{.Name}}RepositoryImpl(
+    private val store: {{.Name}}Store,
+) : {{.Name}}Repository {
+    override suspend fun list(): List<String> = store.list()
+
+    override suspend fun add(text: String) {
+        store.add(text = text)
+    }
+}
+
+interface {{.Name}}Store {
+    suspend fun list(): List<String>
+
+    suspend fun add(text: String)
+}
+
+@Single(binds = [{{.Name}}Store::class])
+class {{.Name}}StoreImpl : {{.Name}}Store {
+    private val mutex = Mutex()
     private val items = mutableListOf<String>()
 
-    override fun list(): List<String> = items.toList()
+    override suspend fun list(): List<String> = mutex.withLock { items.toList() }
 
-    override fun add(text: String) {
-        items.add(element = text)
+    override suspend fun add(text: String) {
+        mutex.withLock { items.add(element = text) }
     }
 }

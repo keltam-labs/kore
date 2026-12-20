@@ -27,7 +27,13 @@ node_modules/
 - Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
 - Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
   y llama a `nav.navigate(route = DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
-- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. `fixture` aloja fakes y solo se usa en tests.
+- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. Reserva `fixture` para los builders
+  de modelos compartidos entre los tests de `data` y `ui`. Usa valores por defecto que cada test pueda sobrescribir.
+  Los builders de `Params` y `Result` van junto al test del caso de uso en `commonTest` de `domain`.
+- Prueba el tipo real. Usa Mokkery para interfaces de repositorios, fuentes y servicios. Usa casos de uso reales
+  y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
+- En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
+  el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
@@ -848,36 +854,72 @@ package com.ejemplo.notas.features.notes.data.repository
 
 import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 import com.keltam.kore.Repository
+import com.keltam.kore.Single
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-// kore:test repository
+// kore:test repository v2
 @Repository
-class NotesRepositoryImpl : NotesRepository {
+class NotesRepositoryImpl(
+    private val store: NotesStore,
+) : NotesRepository {
+    override suspend fun list(): List<String> = store.list()
+
+    override suspend fun add(text: String) {
+        store.add(text = text)
+    }
+}
+
+interface NotesStore {
+    suspend fun list(): List<String>
+
+    suspend fun add(text: String)
+}
+
+@Single(binds = [NotesStore::class])
+class NotesStoreImpl : NotesStore {
+    private val mutex = Mutex()
     private val items = mutableListOf<String>()
 
-    override fun list(): List<String> = items.toList()
+    override suspend fun list(): List<String> = mutex.withLock { items.toList() }
 
-    override fun add(text: String) {
-        items.add(element = text)
+    override suspend fun add(text: String) {
+        mutex.withLock { items.add(element = text) }
     }
 }
 === features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImplTest.kt ===
 package com.ejemplo.notas.features.notes.data.repository
 
+import com.ejemplo.notas.features.notes.fixture.buildNotesItems
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NotesRepositoryImplTest {
     @Test
-    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
-        val repository = NotesRepositoryImpl()
-        val text = "Comprar pan"
+    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
+        val items = buildNotesItems()
+        val text = items.single()
+        val store = mock<NotesStore>()
+        everySuspend { store.add(text = text) } returns Unit
+        everySuspend { store.list() } returns items
+        val repository = NotesRepositoryImpl(store = store)
 
         repository.add(text = text)
+        val result = repository.list()
 
         assertEquals(
-            expected = listOf(element = text),
-            actual = repository.list(),
+            expected = items,
+            actual = result,
         )
+        verifySuspend {
+            store.add(text = text)
+            store.list()
+        }
     }
 }
 === features/notes/domain/build.gradle.kts ===
@@ -939,18 +981,21 @@ kotlin {
 package com.ejemplo.notas.features.notes.domain.repository
 
 interface NotesRepository {
-    fun list(): List<String>
+    suspend fun list(): List<String>
 
-    fun add(text: String)
+    suspend fun add(text: String)
 }
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUC.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
+import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 import com.keltam.kore.UseCase
 
-// kore:test usecase example params result
+// kore:test usecase v2 example params result
 @UseCase
-class AddNoteUC {
+class AddNoteUC(
+    private val repository: NotesRepository,
+) {
     data class Params(
         val text: String,
     )
@@ -959,30 +1004,47 @@ class AddNoteUC {
         val text: String?,
     )
 
-    operator fun invoke(params: Params): Result = Result(
-        text = params.text.trim().takeIf { it.isNotEmpty() },
-    )
+    suspend operator fun invoke(params: Params): Result {
+        val text = params.text.trim().takeIf { it.isNotEmpty() }
+        if (text != null) {
+            repository.add(text = text)
+        }
+        return Result(text = text)
+    }
 }
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
+import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AddNoteUCTest {
     @Test
-    fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
-        val useCase = AddNoteUC()
-        val params = AddNoteUC.Params(text = " Comprar pan ")
+    fun `Dado un texto con espacios cuando se agrega entonces se guarda limpio`() = runTest {
+        val repository = mock<NotesRepository>()
+        everySuspend { repository.add(text = "Comprar pan") } returns Unit
+        val useCase = AddNoteUC(repository = repository)
+        val params = buildAddNoteParams(text = " Comprar pan ")
 
         val result = useCase(params = params)
 
         assertEquals(
-            expected = AddNoteUC.Result(text = "Comprar pan"),
+            expected = buildAddNoteResult(),
             actual = result,
         )
+        verifySuspend { repository.add(text = "Comprar pan") }
     }
 }
+
+private fun buildAddNoteParams(text: String = "Comprar pan"): AddNoteUC.Params = AddNoteUC.Params(text = text)
+
+private fun buildAddNoteResult(text: String? = "Comprar pan"): AddNoteUC.Result = AddNoteUC.Result(text = text)
 === features/notes/fixture/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -1034,22 +1096,10 @@ kotlin {
         }
     }
 }
-=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/FakeNotesRepository.kt ===
+=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/NotesItems.kt ===
 package com.ejemplo.notas.features.notes.fixture
 
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
-
-class FakeNotesRepository(
-    initial: List<String> = emptyList(),
-) : NotesRepository {
-    private var items = initial.toList()
-
-    override fun list(): List<String> = items
-
-    override fun add(text: String) {
-        items = items + text
-    }
-}
+fun buildNotesItems(text: String = "Comprar pan"): List<String> = listOf(element = text)
 === features/notes/ui/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -1252,7 +1302,7 @@ import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
-// kore:test viewmodel example
+// kore:test viewmodel example v2
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,
@@ -1263,7 +1313,7 @@ class NotesViewModel(
     defaultUiState = { UiState() },
 ) {
     @Action(UiIntent.Load::class)
-    fun load() {
+    suspend fun load() {
         val notes = repository.list()
         setUiState {
             copy(notes = notes)
@@ -1278,9 +1328,8 @@ class NotesViewModel(
     }
 
     @Action(UiIntent.Add::class)
-    fun add() {
-        val text = addNote(params = AddNoteUC.Params(text = uiState.draft)).text ?: return
-        repository.add(text = text)
+    suspend fun add() {
+        addNote(params = AddNoteUC.Params(text = uiState.draft)).text ?: return
         val notes = repository.list()
         setUiState {
             copy(
@@ -1296,22 +1345,31 @@ class NotesViewModel(
 package com.ejemplo.notas.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
+import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
 import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
-import com.ejemplo.notas.features.notes.fixture.FakeNotesRepository
+import com.ejemplo.notas.features.notes.fixture.buildNotesItems
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NotesViewModelTest {
     @Test
     fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
-        val repository = FakeNotesRepository()
+        val notes = buildNotesItems()
+        val text = notes.single()
+        val repository = mock<NotesRepository>()
+        everySuspend { repository.add(text = text) } returns Unit
+        everySuspend { repository.list() } returns notes
         val vm = NotesViewModel(
             savedStateHandle = SavedStateHandle(),
             repository = repository,
-            addNote = AddNoteUC(),
+            addNote = AddNoteUC(repository = repository),
         )
         vm.bindKoreIntents {
             dispatchNotesViewModelIntent(
@@ -1319,20 +1377,24 @@ class NotesViewModelTest {
                 intent = it,
             )
         }
-        vm.execUiIntent(intent = NotesUiIntent.Edit(text = "Comprar pan"))
+        vm.execUiIntent(intent = NotesUiIntent.Edit(text = text))
         awaitIdle(owner = vm)
 
         vm.execUiIntent(intent = NotesUiIntent.Add)
         awaitIdle(owner = vm)
 
         assertEquals(
-            expected = listOf(element = "Comprar pan"),
+            expected = notes,
             actual = vm.uiState.notes,
         )
         assertEquals(
             expected = "",
             actual = vm.uiState.draft,
         )
+        verifySuspend {
+            repository.add(text = text)
+            repository.list()
+        }
     }
 }
 === gradle.properties ===

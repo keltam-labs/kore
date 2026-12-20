@@ -80,31 +80,13 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
         target.afterEvaluate {
             if (enabled(target)) {
                 val version = target.getKotlinPluginVersion()
-                if (!target.supportsE3()) {
+                if (!target.supportsCompilerPlugins()) {
                     if (migrating) {
                         throw GradleException(
                             "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: $version.",
                         )
                     }
-                    val android = target.pluginManager.hasPlugin(KorePlugin.ANDROID_APP) && target.usesBuiltInKotlin()
-                    val hint = if (android) {
-                        val kotlin = KorePlugin.versions.getProperty("kotlinVersion")
-                        "Con Kotlin integrado de AGP, agrega al bloque plugins de la raíz " +
-                            "id(\"org.jetbrains.kotlin.jvm\") version \"$kotlin\" apply false. "
-                    } else {
-                        ""
-                    }
-                    val extra = target.gradle.extensions.extraProperties
-                    synchronized(extra) {
-                        val key = "com.keltam.kore.e3VersionWarning"
-                        if (!extra.has(key)) {
-                            extra.set(key, true)
-                            target.logger.warn(
-                                "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa $version. " +
-                                    hint + "Para silenciar el aviso usa kore { namedArguments = false }.",
-                            )
-                        }
-                    }
+                    target.warnIncompatibleKotlin("E3", "namedArguments")
                 }
             }
         }
@@ -132,10 +114,8 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
     private fun enabled(project: Project): Boolean =
         migrating || project.extensions.findByType(KoreExtension::class.java)?.namedArguments != false
 
-    private fun Project.supportsE3(): Boolean = getKotlinPluginVersion().startsWith("2.5.")
-
     override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean =
-        kotlinCompilation.target.project.run { supportsE3() && enabled(this) }
+        kotlinCompilation.target.project.run { supportsCompilerPlugins() && enabled(this) }
 
     override fun getCompilerPluginId(): String = "com.keltam.kore.named-arguments"
 

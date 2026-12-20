@@ -5,7 +5,7 @@ package com.ejemplo.notas.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase params
+// kore:test usecase v2 params
 @UseCase
 class EditarUC {
     data class Params(
@@ -24,7 +24,7 @@ class EditarUCTest {
     @Test
     fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
         val useCase = EditarUC()
-        val params = EditarUC.Params(text = " Listo ")
+        val params = buildEditarParams()
         val result = useCase(params = params)
 
         assertEquals(
@@ -33,3 +33,5 @@ class EditarUCTest {
         )
     }
 }
+
+private fun buildEditarParams(text: String = " Listo "): EditarUC.Params = EditarUC.Params(text = text)

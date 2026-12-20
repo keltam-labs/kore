@@ -5,7 +5,7 @@ package com.ejemplo.notas.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase result
+// kore:test usecase v2 result
 @UseCase
 class CargarUC {
     data class Result(
@@ -29,8 +29,10 @@ class CargarUCTest {
         val result = useCase()
 
         assertEquals(
-            expected = CargarUC.Result(text = "Listo"),
+            expected = buildCargarResult(),
             actual = result,
         )
     }
 }
+
+private fun buildCargarResult(text: String = "Listo"): CargarUC.Result = CargarUC.Result(text = text)
