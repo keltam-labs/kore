@@ -138,7 +138,7 @@ internal fun Project.registerKoreSpecWithoutJvm() {
     tasks.register("koreSpec") {
         it.group = "documentation"
         it.description = "Reports that the app has no JVM target for exporting the Kore spec."
-        it.doLast { task -> task.logger.quiet("kore-spec: no-jvm") }
+        it.doLast { task -> task.logger.quiet("kore-spec: sin-jvm") }
     }
 }
 

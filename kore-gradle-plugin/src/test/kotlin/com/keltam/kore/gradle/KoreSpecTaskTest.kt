@@ -21,7 +21,7 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
             """,
         )
         val result = runner(fixture, ":consumer:koreSpec", "-q").build()
-        assertContains(result.output, "kore-spec: no-jvm")
+        assertContains(result.output, "kore-spec: sin-jvm")
     }
 
     @Test

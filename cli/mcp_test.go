@@ -75,7 +75,7 @@ func TestMCPProjectWithoutApp(t *testing.T) {
 	if err := bridge.writeEvent("kore-spec-captured.json", testSpec(t)); err != nil {
 		t.Fatal(err)
 	}
-	writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
+	writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	for _, tool := range []struct {
 		name   string
@@ -349,7 +349,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		if runtime.GOOS == "windows" {
 			t.Skip("requires a mock gradlew with sh")
 		}
-		writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
+		writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
 		resource, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: specURI})
 		if err != nil {
 			t.Fatal(err)
@@ -671,17 +671,6 @@ func writeSpecGradle(t *testing.T, root, script string) {
 	}
 }
 
-func TestLegacyPluginWithoutJVM(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires a mock gradlew with sh")
-	}
-	root := t.TempDir()
-	writeSpecGradle(t, root, "echo 'kore-spec: sin-jvm'")
-	if _, err := runSpecGradle(t.Context(), root, ":koreSpec"); !errors.Is(err, errSpecWithoutJVM) {
-		t.Fatalf("expected the legacy signal to select the captured spec, got %v", err)
-	}
-}
-
 func TestMCPProjectSpecTransition(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("requires a mock gradlew with sh")
@@ -691,7 +680,7 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	if err := bridge.writeEvent("kore-spec-captured.json", captured); err != nil {
 		t.Fatal(err)
 	}
-	writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
+	writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	check := func(tool string, args map[string]any, expected string) {
 		t.Helper()

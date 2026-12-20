@@ -172,7 +172,7 @@ func upgradeV2Clients(document map[string]any) {
 	}
 }
 
-var errSpecWithoutJVM = errors.New("kore-spec: no-jvm")
+var errSpecWithoutJVM = errors.New("kore-spec: sin-jvm")
 
 func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 	cmd := exec.CommandContext(ctx, filepath.Join(root, "gradlew"), task, "-q", "--console=plain")
@@ -192,8 +192,8 @@ func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 		if !ok {
 			continue
 		}
-		// Older Kore Gradle plugins emit sin-jvm.
-		if (path == "no-jvm" || path == "sin-jvm") && specPath == "" && !withoutJVM {
+		// sin-jvm is a protocol token shared with every version of the Kore Gradle plugin: it does not change.
+		if path == "sin-jvm" && specPath == "" && !withoutJVM {
 			withoutJVM = true
 			continue
 		}

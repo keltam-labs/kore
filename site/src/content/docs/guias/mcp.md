@@ -214,7 +214,7 @@ Puedes añadir este bloque a tu `kore.json` y volver a arrancar la CLI y compila
 `mcp.module` identifica el módulo que genera el spec, relativo a la raíz. Omítelo en proyectos de
 `kore init` o con la app en la raíz. El mismo directorio se usa en `kore docs --observed`.
 Para el spec del proyecto, la CLI ejecuta `koreSpec` en Gradle. Si la tarea emite
-`kore-spec: no-jvm`, lee `build/kore/kore-spec-captured.json` del módulo, que contiene el spec
+`kore-spec: sin-jvm`, lee `build/kore/kore-spec-captured.json` del módulo, que contiene el spec
 capturado al conectar la app. Los fallos de Gradle se informan al cliente.
 Los eventos de navegación se agregan a `build/kore/observed.jsonl`. Ejecuta `kore docs --observed`
 para incorporarlos a los diagramas.
