@@ -67,7 +67,7 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
             onClick = { execUiIntent(intent = TasksIntent.OpenRefresh) },
             modifier = Modifier.testTag(tag = TasksTags.REFRESH),
         ) {
-            Text(text = "Abrir sincronización")
+            Text(text = "Open sync")
         }
         if (loading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -75,10 +75,10 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
         UiSubstateIsEnabled<Failure> { failure ->
             Text(text = failure.message)
             Button(onClick = { execUiIntent(intent = TasksIntent.Reload) }) {
-                Text(text = "Reintentar")
+                Text(text = "Retry")
             }
             Button(onClick = { disableUiSubstate<Failure>() }) {
-                Text(text = "Cerrar")
+                Text(text = "Close")
             }
         }
         UiSubstateIsEnabled<Notice> { notice ->
@@ -91,7 +91,7 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                 value = state.draft,
                 onValueChange = { execUiIntent(intent = TasksIntent.Draft(title = it)) },
                 label = {
-                    Text(text = "Nueva tarea")
+                    Text(text = "New task")
                 },
                 singleLine = true,
                 modifier = Modifier.focusRequester(focusRequester = draftFocus),
@@ -100,7 +100,7 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                 enabled = state.draft.isNotBlank(),
                 onClick = { execUiIntent(intent = TasksIntent.Add) },
             ) {
-                Text(text = "Agregar")
+                Text(text = "Add")
             }
         }
         LazyColumn {
@@ -114,10 +114,10 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                         modifier = Modifier.weight(weight = 1f),
                     )
                     Button(onClick = { execUiIntent(intent = TasksIntent.Edit(task = task)) }) {
-                        Text(text = "Editar")
+                        Text(text = "Edit")
                     }
                     Button(onClick = { execUiIntent(intent = TasksIntent.AskDelete(task = task)) }) {
-                        Text(text = "Borrar")
+                        Text(text = "Delete")
                     }
                 }
             }
@@ -127,12 +127,12 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
     DialogUiSubstate<ConfirmDelete> { confirm ->
         Surface {
             Column(modifier = Modifier.padding(all = 20.dp)) {
-                Text(text = "¿Borrar «${confirm.task.title}»?")
+                Text(text = "Delete “${confirm.task.title}”?")
                 Button(onClick = ::dismiss) {
-                    Text(text = "Cancelar")
+                    Text(text = "Cancel")
                 }
                 Button(onClick = { execUiIntent(intent = TasksIntent.Delete(id = confirm.task.id)) }) {
-                    Text(text = "Borrar")
+                    Text(text = "Delete")
                 }
             }
         }
@@ -146,12 +146,12 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                         value = title,
                         onValueChange = { title = it },
                         label = {
-                            Text(text = "Título")
+                            Text(text = "Title")
                         },
                         singleLine = true,
                     )
                     Button(onClick = ::dismiss) {
-                        Text(text = "Cancelar")
+                        Text(text = "Cancel")
                     }
                     Button(
                         enabled = title.isNotBlank(),
@@ -164,7 +164,7 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                             )
                         },
                     ) {
-                        Text(text = "Guardar")
+                        Text(text = "Save")
                     }
                 }
             }

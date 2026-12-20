@@ -1,5 +1,5 @@
-// Archivos KSP del build agregado. Cada despacho enumerado
-// se coteja completo con los pares intent/acción observados en los tests.
+// Check every branch in the aggregate build’s generated dispatch files
+// against the intent/action pairs observed in the tests.
 const sources = (module, file) => `${module}/build/generated/ksp/main/kotlin/${file}.kt`;
 const dispatch = (module, pkg, viewModel) => ({
 	viewModel,
@@ -10,17 +10,17 @@ const taskDispatches = (module) => ['TasksViewModel', 'RefreshViewModel']
 	.map((name) => dispatch(module, 'tutorial/tasks', name));
 
 export const tutorialRecordings = {
-	'01-instalacion': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
+	'01-installation': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
 	'02-viewmodel': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
-	'03-estado-intents': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
-	'04-efectos': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
+	'03-state-intents': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
+	'04-effects': stage('app', [dispatch('app', 'tutorial', 'TasksViewModel')]),
 	'05-compose': stage('app', [dispatch('app', 'tutorial/tasks', 'TasksViewModel')]),
 	'06-substates': stage('app', [dispatch('app', 'tutorial/tasks', 'TasksViewModel')]),
-	'07-carga-errores': stage('app', [dispatch('app', 'tutorial/tasks', 'TasksViewModel')]),
-	'08-senales': stage('app', taskDispatches('app')),
+	'07-loading-errors': stage('app', [dispatch('app', 'tutorial/tasks', 'TasksViewModel')]),
+	'08-signals': stage('app', taskDispatches('app')),
 	'09-tests': stage('app', taskDispatches('app')),
-	'10-capas': stage('app', taskDispatches('app')),
-	'11-inyeccion': stage('app', taskDispatches('app')),
-	'12-red': stage('app', taskDispatches('app')),
-	'13-multimodulo': stage('tasks', taskDispatches('tasks')),
+	'10-layers': stage('app', taskDispatches('app')),
+	'11-injection': stage('app', taskDispatches('app')),
+	'12-networking': stage('app', taskDispatches('app')),
+	'13-multimodule': stage('tasks', taskDispatches('tasks')),
 };

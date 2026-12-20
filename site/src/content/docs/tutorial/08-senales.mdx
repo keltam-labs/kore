@@ -11,9 +11,9 @@ import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '08-senales';
+export const step = '08-signals';
 
-El botón Recargar tareas envía `RefreshIntent.Request` al ViewModel de Sincronización.
+El botón «Reload tasks» envía `RefreshIntent.Request` al ViewModel de Sincronización.
 
 ## Abre Sincronización con una ruta
 
@@ -31,12 +31,12 @@ La pantalla llama a `Stateful<RefreshViewModel>` sin recibir parámetros.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[171, 188]} />
 
-El botón Abrir sincronización envía `OpenRefresh`. Su acción declara la ruta en
+El botón «Open sync» envía `OpenRefresh`. Su acción declara la ruta en
 `navigatesTo` y usa el `Navigator` que recibe del despacho.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[112, 118]} />
 
-En Sincronización, Volver a tareas envía `RefreshIntent.Back`. La acción llama a
+En Sincronización, «Back to tasks» envía `RefreshIntent.Back`. La acción llama a
 `nav.back()` y el host vuelve a la entrada de Tareas.
 
 ## Envía y recibe la señal
@@ -52,7 +52,7 @@ que llama a la carga del paso anterior.
 
 ## Pruébalo
 
-Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refresh`, donde `TasksViewModel` despacha `ReloadFromSignal` y aparece «Doblar la ropa» en la lista.
+Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refresh`, donde `TasksViewModel` despacha `ReloadFromSignal` y aparece «Fold the laundry» en la lista.
 
 <MviTimeline step={step} />
 
@@ -62,7 +62,7 @@ Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refres
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/08-senales -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/08-signals -Pkore.ios=false :app:test">
   La prueba comprueba las órdenes de abrir y volver, y observa el despacho de ReloadFromSignal en el receptor.
 </Checkpoint>
 

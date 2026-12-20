@@ -21,7 +21,7 @@ const sidebar = [
 				label: 'Tutorial',
 				items: [
 					{ label: 'Qué vas a construir', slug: 'tutorial' },
-					...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
+					...tutorialSteps.map(({ pageSlug }) => ({ slug: `tutorial/${pageSlug}` })),
 				],
 			},
 		],

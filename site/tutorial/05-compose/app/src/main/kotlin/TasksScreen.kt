@@ -45,7 +45,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
                 value = state.draft,
                 onValueChange = { execUiIntent(intent = TasksIntent.Draft(title = it)) },
                 label = {
-                    Text(text = "Nueva tarea")
+                    Text(text = "New task")
                 },
                 singleLine = true,
                 modifier = Modifier.focusRequester(focusRequester = draftFocus),
@@ -54,7 +54,7 @@ fun TasksApp() = Stateful<TasksViewModel> {
                 enabled = state.draft.isNotBlank(),
                 onClick = { execUiIntent(intent = TasksIntent.Add) },
             ) {
-                Text(text = "Agregar")
+                Text(text = "Add")
             }
         }
         LazyColumn {

@@ -4,8 +4,8 @@ const text = (value) => typeof value === 'string' && value.length > 0;
 const optionalText = (value) => value === null || text(value);
 
 function requireId(value, ids, fail) {
-	if (!idPattern.test(value) || typeof value !== 'string') fail(`id inválido ${value}`);
-	if (ids.has(value)) fail(`id repetido ${value}`);
+	if (!idPattern.test(value) || typeof value !== 'string') fail(`invalid id ${value}`);
+	if (ids.has(value)) fail(`duplicate id ${value}`);
 	ids.add(value);
 }
 
@@ -24,7 +24,7 @@ export function validateRecording(step, data) {
 	const fail = (detail) => { throw new Error(`${step}/${detail}`); };
 	if (!object(data) || data.version !== 1 || data.step !== step ||
 		!Array.isArray(data.scenarios) || !data.scenarios.length) {
-		fail('grabación inválida (se espera versión 1 y al menos un escenario)');
+		fail('invalid recording (expected version 1 and at least one scenario)');
 	}
 	const scenarios = new Set();
 	const ids = new Set();
@@ -32,7 +32,7 @@ export function validateRecording(step, data) {
 		const failScenario = (detail) => fail(`${scenario?.id ?? '?'}: ${detail}`);
 		requireId(scenario?.id, scenarios, failScenario);
 		if (!text(scenario.label) || !Array.isArray(scenario.events) || !scenario.events.length) {
-			failScenario('faltan la etiqueta o los eventos');
+			failScenario('missing label or events');
 		}
 		for (const e of scenario.events) {
 			requireId(e?.id, ids, failScenario);
@@ -45,13 +45,13 @@ export function validateRecording(step, data) {
 				!Array.isArray(e.effects) || !e.effects.every((effect) => object(effect) && text(effect.type)) ||
 				!changes(e.diff, ['added', 'removed', 'changed']) ||
 				!changes(e.substates, ['opened', 'closed', 'replaced'])) {
-				failScenario(`evento ${e.id} inválido`);
+				failScenario(`invalid event ${e.id}`);
 			}
 		}
 	}
 	for (const scenario of data.scenarios) {
 		for (const e of scenario.events) {
-			if (e.related !== null && !ids.has(e.related)) fail(`${scenario.id}: ${e.id} apunta a ${e.related}, que falta`);
+			if (e.related !== null && !ids.has(e.related)) fail(`${scenario.id}: ${e.id} references missing event ${e.related}`);
 		}
 	}
 	return data;

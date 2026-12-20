@@ -27,7 +27,7 @@ class TasksTest {
                     )
                 },
                 effects = recordEffects(handler = vm),
-                effectJson = { error(message = "Este paso no tiene efectos") },
+                effectJson = { error(message = "This step has no effects") },
                 actions = mapOf(pair = "Init" to "initialize"),
                 intentName = { intent: TasksIntent ->
                     check(value = intent == TasksIntent.Init)
@@ -47,7 +47,7 @@ class TasksTest {
                 expected = TasksState(),
                 actual = vm.uiState,
             )
-            // El test ejecuta el mismo intent que la pantalla envía desde OnInit.
+            // The test dispatches the same intent the screen sends from OnInit.
             vm.execUiIntent(intent = TasksIntent.Init)
             awaitIdle(owner = vm)
             observer.capture(
@@ -61,11 +61,11 @@ class TasksTest {
                     tasks = listOf(
                         Task(
                             id = 1,
-                            label = "Comprar pan",
+                            label = "Buy bread",
                         ),
                         Task(
                             id = 2,
-                            label = "Regar las plantas",
+                            label = "Water the plants",
                         ),
                     ),
                 ),
@@ -74,7 +74,7 @@ class TasksTest {
             Timeline(step = "02-viewmodel").apply {
                 scenario(
                     id = "initialization",
-                    label = "Inicializar la pantalla",
+                    label = "Initialize the screen",
                     events = observer.events,
                 )
                 write()

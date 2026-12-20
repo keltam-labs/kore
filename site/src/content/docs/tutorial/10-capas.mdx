@@ -11,7 +11,7 @@ import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
 
-export const step = '10-capas';
+export const step = '10-layers';
 
 Sigue una edición desde el ViewModel hasta el origen de datos.
 
@@ -57,7 +57,7 @@ consulta falla y la segunda devuelve las tareas iniciales.
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/10-capas -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/10-layers -Pkore.ios=false :app:test">
   Los tests inyectan TasksRepository y comprueban que agregar, editar, borrar y reintentar conservan el contrato de la pantalla.
 </Checkpoint>
 

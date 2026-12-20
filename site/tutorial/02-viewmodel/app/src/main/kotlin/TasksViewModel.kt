@@ -39,11 +39,11 @@ class TasksViewModel(
                 tasks = listOf(
                     Task(
                         id = 1,
-                        label = "Comprar pan",
+                        label = "Buy bread",
                     ),
                     Task(
                         id = 2,
-                        label = "Regar las plantas",
+                        label = "Water the plants",
                     ),
                 ),
             )

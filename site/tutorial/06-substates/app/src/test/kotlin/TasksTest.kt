@@ -21,11 +21,11 @@ import kotlin.test.assertNull
 private val initial = listOf(
     Task(
         id = 1,
-        title = "Comprar pan",
+        title = "Buy bread",
     ),
     Task(
         id = 2,
-        title = "Regar las plantas",
+        title = "Water the plants",
     ),
 )
 
@@ -49,10 +49,10 @@ class TasksTest {
                 origin = "initialization",
                 callback = "OnInit",
             )
-            vm.execUiIntent(intent = TasksIntent.Draft(title = "Ordenar el escritorio"))
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Tidy the desk"))
             awaitIdle(owner = vm)
             assertEquals(
-                expected = "Ordenar el escritorio",
+                expected = "Tidy the desk",
                 actual = vm.uiState.draft,
             )
             assertEquals(
@@ -72,7 +72,7 @@ class TasksTest {
             assertEquals(
                 expected = Task(
                     id = 3,
-                    title = "Ordenar el escritorio",
+                    title = "Tidy the desk",
                 ),
                 actual = vm.uiState.tasks.last(),
             )
@@ -85,7 +85,7 @@ class TasksTest {
                 actual = observer.effectsSeen(),
             )
             assertEquals(
-                expected = Notice(message = "Tarea agregada"),
+                expected = Notice(message = "Task added"),
                 actual = vm.getUiSubstate<Notice>(),
             )
             observer.capture(
@@ -142,7 +142,7 @@ class TasksTest {
             vm.execUiIntent(
                 intent = TasksIntent.Save(
                     id = 2,
-                    title = "Regar el jardín",
+                    title = "Water the garden",
                 ),
             )
             awaitIdle(owner = vm)
@@ -150,7 +150,7 @@ class TasksTest {
             assertEquals(
                 expected = Task(
                     id = 2,
-                    title = "Regar el jardín",
+                    title = "Water the garden",
                 ),
                 actual = vm.uiState.tasks[1],
             )
@@ -182,7 +182,7 @@ class TasksTest {
             )
             timeline.scenario(
                 id = "editing",
-                label = "Agregar, editar y borrar tareas",
+                label = "Add, edit, and delete tasks",
                 events = observer.events,
             )
         } finally {

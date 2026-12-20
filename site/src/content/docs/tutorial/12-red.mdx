@@ -11,7 +11,7 @@ import TutorialCode from '../../../components/TutorialCode.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '12-red';
+export const step = '12-networking';
 
 ## Declara la fuente HTTP
 
@@ -47,7 +47,7 @@ El reintento cierra el aviso y carga las tareas.
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/12-red -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/12-networking -Pkore.ios=false :app:test">
   Las pruebas comprueban la petición y el mapeo con `fakeHttpClient`, los títulos JSON y la recuperación tras un fallo.
 </Checkpoint>
 

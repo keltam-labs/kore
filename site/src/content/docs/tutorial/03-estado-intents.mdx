@@ -11,7 +11,7 @@ import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '03-estado-intents';
+export const step = '03-state-intents';
 
 `Draft(title = title)` lleva el texto del campo al estado y `Add` agrega la tarea.
 
@@ -40,7 +40,7 @@ Abre `draft` para ver el texto nuevo con la lista intacta. En `add` aparece la t
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/03-estado-intents -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:test">
   La prueba comprueba que escribir conserva la lista y que agregar guarda una tarea y limpia el borrador.
 </Checkpoint>
 

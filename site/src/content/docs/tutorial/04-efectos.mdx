@@ -11,7 +11,7 @@ import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 import TutorialDiff from '../../../components/TutorialDiff.astro';
 
-export const step = '04-efectos';
+export const step = '04-effects';
 
 Después de agregar una tarea, queremos devolver el foco al campo. El ViewModel solicita esa operación
 con `FocusDraft` una vez que la tarea ya está en la lista. En el próximo paso la ventana atenderá el efecto.
@@ -37,7 +37,7 @@ Abre `add` y observa `FocusDraft` junto a la lista actualizada.
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/04-efectos -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/04-effects -Pkore.ios=false :app:test">
   La prueba envía dos altas válidas y un intento vacío, y comprueba los efectos después de cada despacho.
 </Checkpoint>
 

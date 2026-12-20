@@ -9,11 +9,11 @@
             "tasks": [
               {
                 "id": 1,
-                "label": "Comprar pan"
+                "label": "Buy bread"
               },
               {
                 "id": 2,
-                "label": "Regar las plantas"
+                "label": "Water the plants"
               }
             ]
           },
@@ -33,11 +33,11 @@
               "after": [
                 {
                   "id": 1,
-                  "label": "Comprar pan"
+                  "label": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "label": "Regar las plantas"
+                  "label": "Water the plants"
                 }
               ],
               "before": [],
@@ -59,7 +59,7 @@
         }
       ],
       "id": "initialization",
-      "label": "Inicializar la pantalla"
+      "label": "Initialize the screen"
     }
   ],
   "step": "02-viewmodel",

@@ -1,9 +1,10 @@
-// Progreso del tutorial, guardado en localStorage con la clave
-// "kore-tutorial": { "completed": ["01-instalacion", ...], "updated": "ISO" }.
-// Lo usan StepProgress y el sidebar (overrides/Sidebar.astro).
+// Tutorial progress in localStorage under the key
+// "kore-tutorial-v2": { "completed": ["01", ...], "updated": "ISO" }.
+// Shared by StepProgress and the sidebar (overrides/Sidebar.astro).
 import { tutorialSteps } from '../data/tutorial-steps.mjs';
 
-export const STORAGE_KEY = 'kore-tutorial';
+export const STORAGE_KEY = 'kore-tutorial-v2';
+const LEGACY_KEY = 'kore-tutorial';
 const EVENT = 'kore-tutorial-change';
 
 export interface Progress {
@@ -12,43 +13,64 @@ export interface Progress {
 }
 
 let sessionProgress: Progress | undefined;
-const known = new Set(tutorialSteps.map((s) => s.slug));
+const stepIds = tutorialSteps.map(({ id }) => id);
+const idBySlug = new Map<string, string>();
+for (const { id, slug, pageSlug } of tutorialSteps) {
+	idBySlug.set(slug, id);
+	idBySlug.set(pageSlug, id);
+}
+
+// Keep the original URLs readable even after the published pages switch to English.
+for (const slug of [
+	'01-instalacion', '03-estado-intents', '04-efectos', '07-carga-errores', '08-senales',
+	'10-capas', '11-inyeccion', '12-red', '13-multimodulo',
+]) {
+	idBySlug.set(slug, slug.slice(0, 2));
+}
 
 export function readProgress(): Progress {
 	if (sessionProgress) return sessionProgress;
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const current = localStorage.getItem(STORAGE_KEY);
+		const raw = current ?? localStorage.getItem(LEGACY_KEY);
 		if (!raw) return { completed: [] };
 		const data = JSON.parse(raw);
-		const completed = Array.isArray(data?.completed)
-			? data.completed.filter((s: unknown) => typeof s === 'string' && known.has(s))
-			: [];
-		return { completed: [...new Set<string>(completed)], updated: typeof data?.updated === 'string' ? data.updated : undefined };
+		const completed = new Set<string>();
+		if (Array.isArray(data?.completed)) {
+			for (const value of data.completed) {
+				const id = current === null ? idBySlug.get(value) : value;
+				if (stepIds.includes(id)) completed.add(id);
+			}
+		}
+		const progress = {
+			completed: [...completed],
+			updated: typeof data?.updated === 'string' ? data.updated : undefined,
+		};
+		if (current === null) write(progress);
+		return progress;
 	} catch {
 		return { completed: [] };
 	}
 }
 
-function write(completed: string[]) {
-	const ordered = tutorialSteps.map((s) => s.slug).filter((s) => completed.includes(s));
-	const progress = { completed: ordered, updated: new Date().toISOString() };
+function write(progress: Progress) {
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
 		sessionProgress = undefined;
 	} catch {
 		sessionProgress = progress;
 	}
-	document.dispatchEvent(new CustomEvent(EVENT));
 }
 
 export function setCompleted(step: string, done: boolean) {
 	const set = new Set(readProgress().completed);
 	if (done) set.add(step);
 	else set.delete(step);
-	write([...set]);
+	write({ completed: stepIds.filter((id) => set.has(id)), updated: new Date().toISOString() });
+	document.dispatchEvent(new CustomEvent(EVENT));
 }
 
-/** Llama a fn cuando cambia el progreso, en esta pestaña o en otra. */
+/** Notify subscribers of progress changes in this or another tab. */
 export function onProgressChange(fn: () => void) {
 	document.addEventListener(EVENT, fn);
 	window.addEventListener('storage', (e) => {
@@ -59,8 +81,8 @@ export function onProgressChange(fn: () => void) {
 	});
 }
 
-/** El slug del paso de una ruta como /kore/tutorial/05-compose/, o null. */
+/** Resolve a tutorial page URL to its stable step number. */
 export function stepFromPath(pathname: string): string | null {
 	const m = pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/);
-	return m && known.has(m[1]) ? m[1] : null;
+	return m ? idBySlug.get(m[1]) ?? null : null;
 }

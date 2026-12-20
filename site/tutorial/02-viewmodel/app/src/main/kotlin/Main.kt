@@ -18,14 +18,14 @@ fun main() {
         application {
             Window(
                 onCloseRequest = ::exitApplication,
-                title = "Tareas · Kore",
+                title = "Tasks · Kore",
             ) {
                 MaterialTheme {
                     Stateful<TasksViewModel> {
                         val state by uiState()
                         OnInit { execUiIntent(intent = TasksIntent.Init) }
                         Column {
-                            Text(text = "Tareas")
+                            Text(text = "Tasks")
                             state.tasks.forEach { Text(text = it.label) }
                         }
                     }

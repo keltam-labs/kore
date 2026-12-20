@@ -29,11 +29,11 @@ class SnackbarTest {
         try {
             vm.execUiIntent(intent = TasksIntent.Init)
             awaitIdle(owner = vm)
-            vm.execUiIntent(intent = TasksIntent.Draft(title = "  Ordenar la mesa  "))
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "  Clear the table  "))
             vm.execUiIntent(intent = TasksIntent.Add)
             runCurrent()
             assertEquals(
-                expected = Notice(message = "Tarea agregada"),
+                expected = Notice(message = "Task added"),
                 actual = vm.getUiSubstate<Notice>(),
             )
             awaitIdle(owner = vm)
@@ -44,7 +44,7 @@ class SnackbarTest {
 
             advanceTimeBy(delayTimeMillis = 2_999)
             assertEquals(
-                expected = Notice(message = "Tarea agregada"),
+                expected = Notice(message = "Task added"),
                 actual = vm.getUiSubstate<Notice>(),
             )
             advanceTimeBy(delayTimeMillis = 1)

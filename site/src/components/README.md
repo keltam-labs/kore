@@ -7,7 +7,7 @@ The tutorial uses these components with the project for each step.
 | `Checkpoint` | Shows results the reader can check. Accepts Markdown content, an optional `title` and a `command` the reader can copy. |
 | `Quiz` | Takes `question`, `options`, a zero-based `answer` index and an optional `explanation`. |
 | `Terminal` | Takes one or more `commands` the reader can copy. The `title`, `prompt` and `output` props are optional. Use output from a verified run. |
-| `StepProgress` | Shows progress in `full` or `compact` mode. Finds the step from the path or `step` and stores completed steps in `localStorage` under `kore-tutorial`. The `demo` option keeps the sample state in memory. |
+| `StepProgress` | Shows progress in `full` or `compact` mode. Finds the step from the path or `step` and stores completed steps in `localStorage` by number under `kore-tutorial-v2`. The `demo` option keeps the sample state in memory. |
 | `NextStep` | Finds the step from the path or `step` and links to the next step in the index. If that page is missing, the link opens the index. Use `text` to customize the summary. |
 | `TutorialCode` | Takes `step` and `file`. Use `mark`, `ins` or `del` to highlight lines and `collapse` to fold ranges. |
 | `TutorialDiff` | Compares `file` in `step` with the previous step or `from`. The `context` prop sets how many lines to keep around each change and folds the rest. |

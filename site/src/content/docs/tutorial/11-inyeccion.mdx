@@ -11,7 +11,7 @@ import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 import TutorialCode from '../../../components/TutorialCode.astro';
 
-export const step = '11-inyeccion';
+export const step = '11-injection';
 
 Koin proporciona el almacenamiento y la política de títulos que usa el caso de uso.
 
@@ -37,7 +37,7 @@ Revisa `draft` y `add` para ver cómo se conserva el contrato al separar las dep
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/11-inyeccion -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/11-injection -Pkore.ios=false :app:test">
   La prueba resuelve dos políticas por nombre, verifica que el almacén se comparte y comprueba un alta seguida de recarga mediante el ViewModel que crea Koin.
 </Checkpoint>
 

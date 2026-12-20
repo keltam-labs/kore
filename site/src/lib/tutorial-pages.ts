@@ -9,6 +9,6 @@ export async function tutorialPages() {
 	const pages = new Set(docs.map(({ id }) => id));
 	return tutorialSteps.map((step) => ({
 		...step,
-		href: pages.has(`tutorial/${step.slug}`) ? `${tutorialIndex}${step.slug}/` : undefined,
+		href: pages.has(`tutorial/${step.pageSlug}`) ? `${tutorialIndex}${step.pageSlug}/` : undefined,
 	}));
 }

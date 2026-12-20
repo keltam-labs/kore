@@ -1,0 +1,356 @@
+@file:OptIn(com.keltam.kore.KoreInternalApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package tutorial.tasks
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.keltam.kore.handler.getUiSubstate
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import tutorial.recorder.Observer
+import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private val initial = listOf(
+    Task(
+        id = 1,
+        title = "Buy bread",
+    ),
+    Task(
+        id = 2,
+        title = "Water the plants",
+    ),
+)
+
+class TasksTest {
+    @Test
+    fun recordScenarios() = runKoreTest {
+        Timeline(step = "07-loading-errors").apply {
+            editing(timeline = this)
+            reload(timeline = this)
+            write()
+        }
+    }
+
+    private suspend fun TestScope.editing(timeline: Timeline) {
+        val vm = TasksViewModel(
+            handle = SavedStateHandle(),
+            loadTasks = { it },
+        )
+        val observer = observe(vm = vm)
+        try {
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "local-init",
+                origin = "initialization",
+                callback = "OnInit",
+            )
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Tidy the desk"))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = "Tidy the desk",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = initial,
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = emptyList(),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = Task(
+                    id = 3,
+                    title = "Tidy the desk",
+                ),
+                actual = vm.uiState.tasks.last(),
+            )
+            assertEquals(
+                expected = "",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            assertEquals(
+                expected = Notice(message = "Task added"),
+                actual = vm.getUiSubstate<Notice>(),
+            )
+            observer.capture(
+                id = "add",
+                origin = "ui",
+            )
+            advanceTimeBy(delayTimeMillis = 3_000)
+            runCurrent()
+            assertNull(actual = vm.getUiSubstate<Notice>())
+            observer.capture(
+                id = "notice-expires",
+                origin = "timer",
+                callback = "enable(3.seconds)",
+                related = "add",
+            )
+
+            val beforeEmptyAdd = vm.uiState
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = beforeEmptyAdd,
+                actual = vm.uiState,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            assertNull(actual = vm.getUiSubstate<Notice>())
+            observer.capture(
+                id = "empty-add",
+                origin = "ui",
+            )
+
+            vm.execUiIntent(intent = TasksIntent.Edit(task = initial[0]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = EditTask(task = initial[0]),
+                actual = vm.getUiSubstate<EditTask>(),
+            )
+            observer.capture(
+                id = "edit",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Edit(task = initial[1]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = EditTask(task = initial[1]),
+                actual = vm.getUiSubstate<EditTask>(),
+            )
+            observer.capture(
+                id = "replace-edit",
+                origin = "ui",
+            )
+            vm.execUiIntent(
+                intent = TasksIntent.Save(
+                    id = 2,
+                    title = "Water the garden",
+                ),
+            )
+            awaitIdle(owner = vm)
+            assertNull(actual = vm.getUiSubstate<EditTask>())
+            assertEquals(
+                expected = Task(
+                    id = 2,
+                    title = "Water the garden",
+                ),
+                actual = vm.uiState.tasks[1],
+            )
+            observer.capture(
+                id = "save",
+                origin = "ui",
+            )
+
+            vm.execUiIntent(intent = TasksIntent.AskDelete(task = initial[0]))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = ConfirmDelete(task = initial[0]),
+                actual = vm.getUiSubstate<ConfirmDelete>(),
+            )
+            observer.capture(
+                id = "ask-delete",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Delete(id = 1))
+            awaitIdle(owner = vm)
+            assertNull(actual = vm.getUiSubstate<ConfirmDelete>())
+            assertEquals(
+                expected = listOf(2, 3),
+                actual = vm.uiState.tasks.map { it.id },
+            )
+            observer.capture(
+                id = "delete",
+                origin = "ui",
+            )
+            timeline.scenario(
+                id = "editing",
+                label = "Add, edit, and delete tasks",
+                events = observer.events,
+            )
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    private suspend fun TestScope.reload(timeline: Timeline) {
+        val response = CompletableDeferred<Unit>()
+        var attempts = 0
+        val vm = TasksViewModel(
+            handle = SavedStateHandle(),
+            loadTasks = { tasks ->
+                if (++attempts == 1) {
+                    response.await()
+                    error(message = "Simulated loading failure")
+                }
+                tasks
+            },
+        )
+        val observer = observe(vm = vm)
+        try {
+            vm.execUiIntent(intent = TasksIntent.Init)
+            runCurrent()
+            assertTrue(actual = vm.isLoading)
+            assertEquals(
+                expected = emptyList(),
+                actual = vm.uiState.tasks,
+            )
+            observer.capture(
+                id = "loading",
+                origin = "initialization",
+                callback = "OnInit",
+                related = "error",
+            )
+
+            response.complete(value = Unit)
+            awaitIdle(owner = vm)
+            assertFalse(actual = vm.isLoading)
+            assertNotNull(actual = vm.getUiSubstate<Failure>())
+            observer.capture(
+                id = "error",
+                origin = "ui",
+                related = "loading",
+            )
+
+            vm.execUiIntent(intent = TasksIntent.Reload)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = 2,
+                actual = attempts,
+            )
+            assertFalse(actual = vm.isLoading)
+            assertNull(actual = vm.getUiSubstate<Failure>())
+            assertEquals(
+                expected = initial,
+                actual = vm.uiState.tasks,
+            )
+            observer.capture(
+                id = "retry",
+                origin = "ui",
+            )
+            timeline.scenario(
+                id = "reload",
+                label = "Loading, error, and retry",
+                events = observer.events,
+            )
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
+        val observer = Observer(
+            viewModel = "TasksViewModel",
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "loading" to vm.isLoading,
+                    "tasks" to vm.uiState.tasks.map(transform = Task::json),
+                )
+            },
+            effects = recordEffects(handler = vm),
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf(pair = "type" to "FocusDraft")
+                }
+            },
+            substates = {
+                buildMap {
+                    vm.getUiSubstate<ConfirmDelete>()?.let {
+                        put(
+                            key = "ConfirmDelete",
+                            value = it.task.json(),
+                        )
+                    }
+                    vm.getUiSubstate<EditTask>()?.let {
+                        put(
+                            key = "EditTask",
+                            value = it.task.json(),
+                        )
+                    }
+                    vm.getUiSubstate<Notice>()?.let {
+                        put(
+                            key = "Notice",
+                            value = mapOf(pair = "message" to it.message),
+                        )
+                    }
+                    vm.getUiSubstate<Failure>()?.let {
+                        put(
+                            key = "Failure",
+                            value = mapOf(pair = "message" to it.message),
+                        )
+                    }
+                }
+            },
+            actions = mapOf(
+                "Init" to "reload",
+                "Reload" to "reload",
+                "Draft" to "draft",
+                "Add" to "add",
+                "Edit" to "edit",
+                "Save" to "save",
+                "AskDelete" to "askDelete",
+                "Delete" to "delete",
+            ),
+            intentName = { intent: TasksIntent ->
+                when (intent) {
+                    TasksIntent.Init -> "Init"
+                    TasksIntent.Reload -> "Reload"
+                    is TasksIntent.Draft -> "Draft"
+                    TasksIntent.Add -> "Add"
+                    is TasksIntent.Edit -> "Edit"
+                    is TasksIntent.Save -> "Save"
+                    is TasksIntent.AskDelete -> "AskDelete"
+                    is TasksIntent.Delete -> "Delete"
+                }
+            },
+            intentParameters = { intent ->
+                when (intent) {
+                    is TasksIntent.Draft -> mapOf(pair = "title" to intent.title)
+                    is TasksIntent.Edit -> mapOf(pair = "task" to intent.task.json())
+                    is TasksIntent.Save -> mapOf("id" to intent.id, "title" to intent.title)
+                    is TasksIntent.AskDelete -> mapOf(pair = "task" to intent.task.json())
+                    is TasksIntent.Delete -> mapOf(pair = "id" to intent.id)
+                    TasksIntent.Init, TasksIntent.Reload, TasksIntent.Add -> emptyMap()
+                }
+            },
+        )
+        vm.bindKoreIntents {
+            intent ->
+            observer.dispatch(intent = intent) {
+                dispatchTasksViewModelIntent(
+                    viewModel = vm,
+                    intent = it,
+                )
+            }
+        }
+        return observer
+    }
+}
+
+private fun Task.json() = mapOf("id" to id, "title" to title)
