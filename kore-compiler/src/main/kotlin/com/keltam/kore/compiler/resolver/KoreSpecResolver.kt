@@ -10,13 +10,26 @@ import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Variance
 import com.google.devtools.ksp.symbol.Visibility
-import com.keltam.kore.compiler.model.ActionSpec
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
+import com.keltam.kore.compiler.model.ActionSpec as ResolvedAction
+import com.keltam.kore.spec.ActionSpec
+import com.keltam.kore.spec.ApiSpec
+import com.keltam.kore.spec.BindingSpec
+import com.keltam.kore.spec.CallableSpec
+import com.keltam.kore.spec.EndpointSpec
+import com.keltam.kore.spec.FieldSpec
+import com.keltam.kore.spec.GraphSpec
+import com.keltam.kore.spec.GuardSpec
+import com.keltam.kore.spec.IntentFieldSpec
+import com.keltam.kore.spec.IntentSpec
+import com.keltam.kore.spec.KoreSpecJson
+import com.keltam.kore.spec.ModuleSpec
+import com.keltam.kore.spec.RouteSpec
+import com.keltam.kore.spec.ScreenKind
+import com.keltam.kore.spec.ScreenShell
+import com.keltam.kore.spec.ScreenSpec
+import com.keltam.kore.spec.ShapeSpec
+import com.keltam.kore.spec.ShellSpec
+import com.keltam.kore.spec.ViewModelSpec
 
 /** Reads validated declarations and keeps types as text even when they are not public. */
 internal object KoreSpecResolver {
@@ -33,176 +46,74 @@ internal object KoreSpecResolver {
         payloads: Map<ResolvedViewModel, Map<KSClassDeclaration, IntentPayload>>,
         screens: List<ResolvedScreen>,
         navigationBindings: List<ResolvedNavigationBinding>,
-    ): JsonObject = buildJsonObject {
-        put(
-            key = "id",
-            value = id,
-        )
-        val descriptions = screens
-            .filter { it.description.isNotEmpty() }
-            .sortedBy { it.route.displayName() }
-            .groupBy { it.viewModel.displayName() }
-        putJsonArray(key = "screens") {
-            screens.sortedBy { it.route.displayName() }.forEach { screen ->
-                add(
-                    element = buildJsonObject {
-                        putJsonObject(key = "route") {
-                            put(
-                                key = "name",
-                                value = screen.route.displayName(),
-                            )
-                            put(
-                                key = "type",
-                                value = screen.payload.serialName,
-                            )
-                        }
-                        put(
-                            key = "graph",
-                            value = screen.graph.displayName(),
-                        )
-                        put(
-                            key = "kind",
-                            value = screen.kind,
-                        )
-                        screen.shell?.let {
-                            put(
-                                key = "shell",
-                                value = checkNotNull(value = it.qualifiedName).asString(),
-                            )
-                        }
-                        screen.transition?.let {
-                            put(
-                                key = "transition",
-                                value = checkNotNull(value = it.qualifiedName).asString(),
-                            )
-                        }
-                        putJsonArray(key = "guards") { screen.guards.forEach { add(value = it.displayName()) } }
-                        put(
-                            key = "description",
-                            value = screen.description,
-                        )
-                        put(
-                            key = "viewModel",
-                            value = screen.viewModel.displayName(),
-                        )
-                        put(
-                            key = "inputSchema",
-                            element = screen.payload.schema(),
-                        )
-                        screen.deepLink?.let {
-                            put(
-                                key = "deepLink",
-                                value = it,
-                            )
-                        }
-                        if (!screen.driver) {
-                            put(
-                                key = "driver",
-                                value = false,
-                            )
-                        }
-                    },
+    ): ModuleSpec {
+        val destinations = screens.sortedBy { it.route.displayName() }
+        val descriptions = destinations.filter { it.description.isNotEmpty() }.groupBy { it.viewModel.displayName() }
+        val bindings = navigationBindings.sortedBy { it.key.displayName() }
+        return ModuleSpec(
+            id = id,
+            screens = destinations.map { screen ->
+                ScreenSpec(
+                    route = RouteSpec(
+                        name = screen.route.displayName(),
+                        type = screen.payload.serialName,
+                    ),
+                    graph = screen.graph.displayName(),
+                    kind = ScreenKind.valueOf(value = screen.kind),
+                    shell = screen.shell?.let { ScreenShell.Override(key = it.displayName()) } ?: ScreenShell.Inherit,
+                    transition = screen.transition?.displayName(),
+                    description = screen.description,
+                    viewModel = screen.viewModel.displayName(),
+                    inputSchema = screen.payload.schema(),
+                    deepLink = screen.deepLink,
+                    driver = screen.driver,
+                    guards = screen.guards.map { it.displayName() },
                 )
-            }
-        }
-        if (navigationBindings.any { it.guard != null }) {
-            putJsonArray(key = "guards") {
-                navigationBindings.filter { it.guard != null }.sortedBy { it.key.displayName() }.forEach {
-                    add(
-                        element = buildJsonObject {
-                            put(
-                                key = "key",
-                                value = it.key.displayName(),
-                            )
-                            put(
-                                key = "implementation",
-                                value = it.implementation.displayName(),
-                            )
-                        },
+            },
+            guards = bindings
+                .filter { it.guard != null }
+                .map {
+                    GuardSpec(
+                        key = it.key.displayName(),
+                        implementation = it.implementation.displayName(),
                     )
-                }
-            }
-        }
-        putJsonArray(key = "shells") {
-            navigationBindings
-                .filter { it.implementation is KSFunctionDeclaration }
-                .sortedBy { it.key.displayName() }
-                .forEach { shell ->
-                    add(
-                        element = buildJsonObject {
-                            put(
-                                key = "key",
-                                value = checkNotNull(value = shell.key.qualifiedName).asString(),
-                            )
-                            put(
-                                key = "function",
-                                value = checkNotNull(value = shell.implementation.qualifiedName).asString(),
-                            )
-                        },
-                    )
-                }
-        }
-        putJsonArray(key = "graphs") {
-            screens.map { it.graph.displayName() }.distinct().sorted().forEach { name ->
-                add(
-                    element = buildJsonObject {
-                        put(
-                            key = "name",
-                            value = name,
-                        )
-                    },
+                }.ifEmpty { null },
+            shells = bindings.filter { it.implementation is KSFunctionDeclaration }.map {
+                ShellSpec(
+                    key = it.key.displayName(),
+                    function = checkNotNull(value = it.implementation.qualifiedName).asString(),
                 )
-            }
-        }
-        putJsonArray(key = "viewModels") {
-            viewModels
-                .sortedBy {
-                    it.declaration.displayName()
-                }.forEach {
-                    add(
-                        element = viewModel(
-                            model = it,
-                            substates = substates,
-                            payloads = payloads.getValue(key = it),
-                            screenDescription = descriptions[it.declaration.displayName()]?.first()?.description,
-                        ),
-                    )
-                }
-        }
-        putJsonArray(key = "useCases") {
-            useCases.sortedBy { it.declaration.displayName() }.forEach { definition ->
+            },
+            graphs = screens
+                .map { it.graph.displayName() }
+                .distinct()
+                .sorted()
+                .map { GraphSpec(name = it) },
+            viewModels = viewModels.sortedBy { it.declaration.displayName() }.map {
+                viewModel(
+                    model = it,
+                    substates = substates,
+                    payloads = payloads.getValue(key = it),
+                    screenDescription = descriptions[it.declaration.displayName()]?.first()?.description,
+                )
+            },
+            useCases = useCases.sortedBy { it.declaration.displayName() }.map { definition ->
                 val declaration = definition.declaration as KSClassDeclaration
                 val invoke = declaration.getDeclaredFunctions().first {
                     it.simpleName.asString() == "invoke" && it.getVisibility() == Visibility.PUBLIC &&
                         it.isOperatorInvoke()
                 }
-                add(
-                    element = buildJsonObject {
-                        put(
-                            key = "name",
-                            value = declaration.displayName(),
-                        )
-                        putJsonArray(
-                            key = "params",
-                        ) { invoke.parameters.forEach { add(element = field(parameter = it)) } }
-                        put(
-                            key = "result",
-                            value = typeName(type = invoke.returnType?.resolve()),
-                        )
-                    },
+                CallableSpec(
+                    name = declaration.displayName(),
+                    params = invoke.parameters.map { field(parameter = it) },
+                    result = typeName(type = invoke.returnType?.resolve()),
                 )
-            }
-        }
-        putJsonArray(key = "repositories") {
-            repositories.sortedBy { it.declaration.displayName() }.forEach { add(element = binding(definition = it)) }
-        }
-        putJsonArray(key = "dataSources") {
-            dataSources.sortedBy { it.declaration.displayName() }.forEach { add(element = binding(definition = it)) }
-        }
-        putJsonArray(key = "apis") {
-            remoteSources.sortedBy { it.spec.contract.canonicalName }.forEach { add(element = api(source = it)) }
-        }
-        putJsonArray(key = "substates") { substates.forEach { add(element = shape(declaration = it)) } }
+            },
+            repositories = repositories.sortedBy { it.declaration.displayName() }.map(transform = ::binding),
+            dataSources = dataSources.sortedBy { it.declaration.displayName() }.map(transform = ::binding),
+            apis = remoteSources.sortedBy { it.spec.contract.canonicalName }.map(transform = ::api),
+            substates = substates.map(transform = ::shape),
+        )
     }
 
     fun substates(declarations: List<KSClassDeclaration>): List<KSClassDeclaration> = declarations
@@ -215,7 +126,7 @@ internal object KoreSpecResolver {
         substates: List<KSClassDeclaration>,
         payloads: Map<KSClassDeclaration, IntentPayload>,
         screenDescription: String?,
-    ): JsonObject = buildJsonObject {
+    ): ViewModelSpec {
         val declaration = model.declaration
         val state = model.mviTypes.getOrNull(index = 0)
         val effect = model.mviTypes
@@ -223,67 +134,43 @@ internal object KoreSpecResolver {
             ?.declaration
             ?.expandedDeclaration() as? KSClassDeclaration
 
-        put(
-            key = "name",
-            value = declaration.displayName(),
-        )
-        put(
-            key = "dispatchable",
-            value = model.spec.dispatchable,
-        )
-        put(
-            key = "description",
-            value = screenDescription.orEmpty(),
-        )
-        putJsonObject(key = "uiState") {
-            put(
-                key = "name",
-                value = typeName(type = state),
-            )
-            putJsonArray(key = "fields") {
-                val stateClass = state?.declaration?.expandedDeclaration() as? KSClassDeclaration
-                stateClass
-                    ?.getAllProperties()
-                    ?.filter { it.hasBackingField && !it.isDelegated() && it.getVisibility() != Visibility.PRIVATE }
-                    ?.sortedBy { it.simpleName.asString() }
-                    ?.forEach {
-                        add(
-                            element = field(
-                                name = it.simpleName.asString(),
-                                type = it.type.resolve(),
-                                description = it.description(),
-                            ),
-                        )
-                    }
-            }
-        }
-        putJsonArray(key = "intents") {
-            payloads.forEach {
-                (declaration, payload) ->
-                add(
-                    element = intent(
-                        declaration = declaration,
-                        actions = model.spec.actions,
-                        payload = payload,
-                    ),
+        val stateClass = state?.declaration?.expandedDeclaration() as? KSClassDeclaration
+        val fields = stateClass
+            ?.getAllProperties()
+            ?.filter { it.hasBackingField && !it.isDelegated() && it.getVisibility() != Visibility.PRIVATE }
+            ?.sortedBy { it.simpleName.asString() }
+            ?.map {
+                field(
+                    name = it.simpleName.asString(),
+                    type = it.type.resolve(),
+                    description = it.description(),
                 )
-            }
-        }
-        putJsonArray(key = "effects") {
-            effect?.let {
-                variants(declaration = it)
-                    .sortedBy {
-                        type ->
-                        type.displayName()
-                    }.forEach { type -> add(element = shape(declaration = type)) }
-            }
-        }
-        putJsonArray(key = "substates") {
-            substates
-                .filter {
-                    it.displayName().startsWith(prefix = declaration.displayName() + ".")
-                }.forEach { add(element = shape(declaration = it)) }
-        }
+            }?.toList()
+            .orEmpty()
+        return ViewModelSpec(
+            name = declaration.displayName(),
+            dispatchable = model.spec.dispatchable,
+            description = screenDescription.orEmpty(),
+            uiState = ShapeSpec(
+                name = typeName(type = state),
+                fields = fields,
+            ),
+            intents = payloads.map { (type, payload) ->
+                intent(
+                    declaration = type,
+                    actions = model.spec.actions,
+                    payload = payload,
+                )
+            },
+            effects = effect
+                ?.let { variants(declaration = it) }
+                .orEmpty()
+                .sortedBy { it.displayName() }
+                .map(transform = ::shape),
+            substates = substates
+                .filter { it.displayName().startsWith(prefix = declaration.displayName() + ".") }
+                .map(transform = ::shape),
+        )
     }
 
     fun payloads(
@@ -305,86 +192,37 @@ internal object KoreSpecResolver {
 
     private fun intent(
         declaration: KSClassDeclaration,
-        actions: List<ActionSpec>,
+        actions: List<ResolvedAction>,
         payload: IntentPayload,
-    ): JsonObject = buildJsonObject {
+    ): IntentSpec {
         // The generated when executes the first matching branch.
         val action = actions.first { declaration.isOrExtends(qualifiedName = it.intent.canonicalName) }
-        put(
-            key = "name",
-            value = declaration.displayName(),
-        )
-        put(
-            key = "type",
-            value = payload.serialName,
-        )
-        put(
-            key = "description",
-            value = payload.root.description,
-        )
-        put(
-            key = "inputSchema",
-            element = payload.schema(),
-        )
-        putJsonArray(key = "fields") {
-            payload.root.fields.forEach { field ->
-                add(
-                    element = buildJsonObject {
-                        put(
-                            key = "name",
-                            value = field.name,
-                        )
-                        put(
-                            key = "type",
-                            value = typeName(type = field.kotlinType),
-                        )
-                        put(
-                            key = "required",
-                            value = field.required,
-                        )
-                    },
+        return IntentSpec(
+            name = declaration.displayName(),
+            type = payload.serialName,
+            description = payload.root.description,
+            inputSchema = payload.schema(),
+            fields = payload.root.fields.map {
+                IntentFieldSpec(
+                    name = it.name,
+                    type = typeName(type = it.kotlinType),
+                    required = it.required,
                 )
-            }
-        }
-        putJsonObject(key = "action") {
-            put(
-                key = "name",
-                value = action.functionName,
-            )
-            put(
-                key = "handles",
-                value = action.intent.canonicalName,
-            )
-            if (!action.driver) {
-                put(
-                    key = "driver",
-                    value = false,
-                )
-            }
-            putJsonArray(key = "navigatesTo") {
-                action.navigatesTo.forEach { route ->
-                    add(
-                        element = buildJsonObject {
-                            put(
-                                key = "name",
-                                value = route.type.canonicalName,
-                            )
-                            put(
-                                key = "type",
-                                value = route.serialName,
-                            )
-                        },
+            },
+            action = ActionSpec(
+                name = action.functionName,
+                handles = action.intent.canonicalName,
+                driver = action.driver,
+                navigatesTo = action.navigatesTo.map {
+                    RouteSpec(
+                        name = it.type.canonicalName,
+                        type = it.serialName,
                     )
-                }
-            }
-            putJsonArray(key = "returnsResult") { action.returnsResult.forEach { add(value = it.canonicalName) } }
-            if (action.takesNavigator) {
-                put(
-                    key = "navigates",
-                    value = true,
-                )
-            }
-        }
+                },
+                returnsResult = action.returnsResult.map { it.canonicalName },
+                navigates = action.takesNavigator,
+            ),
+        )
     }
 
     private fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> = if (Modifier.SEALED in
@@ -398,89 +236,55 @@ internal object KoreSpecResolver {
     private fun sealedChildren(declaration: KSClassDeclaration): List<KSClassDeclaration> =
         if (Modifier.SEALED in declaration.modifiers) declaration.getSealedSubclasses().toList() else emptyList()
 
-    private fun shape(declaration: KSClassDeclaration): JsonObject = buildJsonObject {
-        put(
-            key = "name",
-            value = declaration.displayName(),
-        )
-        putJsonArray(
-            key = "fields",
-        ) { declaration.primaryConstructor?.parameters?.forEach { add(element = field(parameter = it)) } }
-    }
+    private fun shape(declaration: KSClassDeclaration): ShapeSpec = ShapeSpec(
+        name = declaration.displayName(),
+        fields = declaration.primaryConstructor
+            ?.parameters
+            .orEmpty()
+            .map { field(parameter = it) },
+    )
 
-    private fun binding(definition: ResolvedDefinition): JsonObject = buildJsonObject {
-        put(
-            key = "name",
-            value = definition.declaration.displayName(),
-        )
-        putJsonArray(key = "registeredTypes") { definition.registeredTypes.sorted().forEach { add(value = it) } }
-    }
+    private fun binding(definition: ResolvedDefinition): BindingSpec = BindingSpec(
+        name = definition.declaration.displayName(),
+        registeredTypes = definition.registeredTypes.sorted(),
+    )
 
-    private fun api(source: ResolvedRemoteDataSource): JsonObject = buildJsonObject {
-        put(
-            key = "name",
-            value = source.spec.contract.canonicalName,
-        )
-        source.spec.client?.let {
-            put(
-                key = "client",
-                value = it,
-            )
-        }
-        putJsonArray(key = "endpoints") {
-            source.spec.functions
-                .zip(other = source.functionDeclarations)
-                .map { (function, declaration) ->
-                    val signature = declaration.asMemberOf(containing = source.declaration.asStarProjectedType())
+    private fun api(source: ResolvedRemoteDataSource): ApiSpec = ApiSpec(
+        name = source.spec.contract.canonicalName,
+        client = source.spec.client,
+        endpoints = source.spec.functions
+            .zip(other = source.functionDeclarations)
+            .map { (function, declaration) ->
+                val signature = declaration.asMemberOf(containing = source.declaration.asStarProjectedType())
 
-                    fun declaredOrResolved(
-                        declared: KSType?,
-                        resolved: KSType?,
-                    ): KSType? = if (declared?.expandedType() != null) declared else resolved
-                    buildJsonObject {
-                        put(
-                            key = "name",
-                            value = function.name,
-                        )
-                        put(
-                            key = "method",
-                            value = function.method.uppercase(),
-                        )
-                        put(
-                            key = "path",
-                            value = function.path,
-                        )
-                        putJsonArray(key = "params") {
-                            declaration.parameters.forEachIndexed { index, parameter ->
-                                val type =
-                                    declaredOrResolved(
-                                        declared = parameter.type.resolve(),
-                                        resolved = signature.parameterTypes[index],
-                                    )
-                                add(
-                                    element = field(
-                                        name = parameter.name?.asString().orEmpty(),
-                                        type = type,
-                                    ),
-                                )
-                            }
-                        }
-                        put(
-                            key = "result",
-                            value = typeName(
-                                type = declaredOrResolved(
-                                    declared = declaration.returnType?.resolve(),
-                                    resolved = signature.returnType,
-                                ),
+                fun declaredOrResolved(
+                    declared: KSType?,
+                    resolved: KSType?,
+                ): KSType? = if (declared?.expandedType() != null) declared else resolved
+                EndpointSpec(
+                    name = function.name,
+                    method = function.method.uppercase(),
+                    path = function.path,
+                    params = declaration.parameters.mapIndexed { index, parameter ->
+                        field(
+                            name = parameter.name?.asString().orEmpty(),
+                            type = declaredOrResolved(
+                                declared = parameter.type.resolve(),
+                                resolved = signature.parameterTypes[index],
                             ),
                         )
-                    }
-                }.sortedBy { it.toString() }
-                .forEach { add(element = it) }
-        }
-    }
+                    },
+                    result = typeName(
+                        type = declaredOrResolved(
+                            declared = declaration.returnType?.resolve(),
+                            resolved = signature.returnType,
+                        ),
+                    ),
+                )
+            }.sortedBy { KoreSpecJson.encodeToString(value = it) },
+    )
 
-    private fun field(parameter: KSValueParameter): JsonObject = field(
+    private fun field(parameter: KSValueParameter): FieldSpec = field(
         name = parameter.name?.asString().orEmpty(),
         type = parameter.type.resolve(),
     )
@@ -489,22 +293,11 @@ internal object KoreSpecResolver {
         name: String,
         type: KSType?,
         description: String = "",
-    ): JsonObject = buildJsonObject {
-        put(
-            key = "name",
-            value = name,
-        )
-        put(
-            key = "type",
-            value = typeName(type = type),
-        )
-        if (description.isNotEmpty()) {
-            put(
-                key = "description",
-                value = description,
-            )
-        }
-    }
+    ): FieldSpec = FieldSpec(
+        name = name,
+        type = typeName(type = type),
+        description = description.ifEmpty { null },
+    )
 }
 
 internal fun typeName(type: KSType?): String {

@@ -224,10 +224,18 @@ internal fun toolArguments(
     ) {
         throw invalidArguments()
     }
-    val type = if ("type" in required) arguments.string(key = "type") ?: throw invalidArguments() else ""
-    val json = if ("json" in required) arguments.obj(key = "json")?.toString() ?: throw invalidArguments() else "{}"
-    val screen = if ("screen" in required) arguments.string(key = "screen") ?: throw invalidArguments() else ""
-    val host = if ("host" in arguments) arguments.string(key = "host") ?: throw invalidArguments() else null
+
+    fun stringArgument(key: String): String =
+        (arguments[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw invalidArguments()
+
+    val type = if ("type" in required) stringArgument(key = "type") else ""
+    val json = if ("json" in required) {
+        (arguments["json"] as? JsonObject)?.toString() ?: throw invalidArguments()
+    } else {
+        "{}"
+    }
+    val screen = if ("screen" in required) stringArgument(key = "screen") else ""
+    val host = if ("host" in arguments) stringArgument(key = "host") else null
     return ToolArguments(
         type = type,
         json = json,

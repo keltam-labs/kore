@@ -39,6 +39,8 @@ import com.keltam.kore.navigation.KoreNavigationScope
 import com.keltam.kore.navigation.Main
 import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.koreDestination
+import com.keltam.kore.spec.fixtures.driverSpec
+import com.keltam.kore.spec.fixtures.emptyInputSchema
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -515,11 +517,18 @@ class KoreDriverDesktopTest {
         val navigation = startNavigation()
         val spec = """
             {"schemaVersion":3,"modules":[{
-                "screens":[{"route":{"type":"main"},"viewModel":"Model"}],
-                "viewModels":[{"name":"Model","dispatchable":true,"intents":[
-                    {"type":"open","action":{"description":"Previous"}},
-                    {"type":"close","description":"  ","action":{}},
-                    {"type":"secret","action":{"driver":false}}
+                "id":"app","useCases":[],"repositories":[],"dataSources":[],"apis":[],"substates":[],
+                "screens":[{"route":{"name":"Home","type":"main"},"viewModel":"Model","graph":"Main",
+                            "kind":"Screen","description":"","inputSchema":$emptyInputSchema}],
+                "viewModels":[{"name":"Model","dispatchable":true,"description":"","effects":[],"substates":[],
+                  "uiState":{"name":"State","fields":[]},"intents":[
+                    {"name":"Open","type":"open","description":"","inputSchema":$emptyInputSchema,"fields":[],
+                     "action":{"name":"open","handles":"Open","description":"Previous",
+                               "navigatesTo":[],"returnsResult":[]}},
+                    {"name":"Close","type":"close","description":"  ","inputSchema":$emptyInputSchema,"fields":[],
+                     "action":{"name":"close","handles":"Close","navigatesTo":[],"returnsResult":[]}},
+                    {"name":"Secret","type":"secret","description":"","inputSchema":$emptyInputSchema,"fields":[],
+                     "action":{"name":"secret","handles":"Secret","driver":false,"navigatesTo":[],"returnsResult":[]}}
                 ]}]
             }]}
         """.trimIndent()

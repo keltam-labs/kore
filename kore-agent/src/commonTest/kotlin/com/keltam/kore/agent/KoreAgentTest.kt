@@ -4,6 +4,7 @@ import com.keltam.kore.driver.KoreDriver
 import com.keltam.kore.driver.KoreDriverPolicy
 import com.keltam.kore.driver.KoreOperation
 import com.keltam.kore.navigation.KoreNavigation
+import com.keltam.kore.spec.fixtures.singleScreenSpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -740,7 +741,7 @@ class KoreAgentTest {
                 lateinit var agent: KoreAgent
                 val driver = KoreDriver(
                     navigation = KoreNavigation(),
-                    specJson = """{"modules":[{"screens":[{"route":{"type":"home"}}]}]}""",
+                    specJson = singleScreenSpec(route = "home"),
                     policy = KoreDriverPolicy {
                         val status = (agent.messages.value.lastOrNull() as? KoreAgentMessage.ToolCall)?.status
                         if ((it is KoreOperation.Navigate || it == KoreOperation.Back) &&

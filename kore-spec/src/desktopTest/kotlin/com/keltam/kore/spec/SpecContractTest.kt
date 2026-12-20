@@ -1,0 +1,153 @@
+package com.keltam.kore.spec
+
+import com.keltam.kore.spec.fixtures.driverSpec
+import com.keltam.kore.spec.fixtures.singleScreenSpec
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class SpecContractTest {
+    @Test
+    fun givenSpecFixtures_whenRoundTripped_thenPreserveAllValues() {
+        val examples = File("../cli/testdata")
+            .walkTopDown()
+            .filter {
+                it.isFile && it.extension == "json" && it.name.startsWith(prefix = "spec")
+            }.toList()
+        assertTrue(actual = examples.isNotEmpty())
+        val fixtures = examples.associate { it.path to it.readText() } + mapOf(
+            "driver" to driverSpec,
+            "agent" to singleScreenSpec(route = "home"),
+            "MCP" to singleScreenSpec(route = "Note"),
+            "empty" to """{"schemaVersion":4,"modules":[]}""",
+        )
+        fixtures.forEach { (name, json) ->
+            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+            assertEquals(
+                expected = KoreSpecJson.parseToJsonElement(string = json),
+                actual = KoreSpecJson.parseToJsonElement(string = encoded),
+                message = name,
+            )
+        }
+    }
+
+    @Test
+    fun givenScreenOverrides_whenEncoding_thenDistinguishMissingNullAndNamedShells() {
+        val screen = decodeKoreSpec(json = singleScreenSpec(route = "Home"))
+            .modules
+            .single()
+            .screens
+            .orEmpty()
+            .single()
+        val cases = mapOf(
+            ScreenShell.Inherit to null,
+            ScreenShell.Override(key = null) to "null",
+            ScreenShell.Override(key = "Frame") to "\"Frame\"",
+        )
+        cases.forEach { (shell, expected) ->
+            val value = screen.copy(shell = shell)
+            val json = KoreSpecJson.encodeToString(value = value)
+            val fields = KoreSpecJson.parseToJsonElement(string = json).jsonObject
+            assertEquals(
+                expected = expected,
+                actual = fields["shell"]?.toString(),
+            )
+            assertEquals(
+                expected = value,
+                actual = KoreSpecJson.decodeFromString<ScreenSpec>(string = json),
+            )
+        }
+    }
+
+    @Test
+    fun givenSchema_whenComparingDescriptors_thenMatchPropertiesAndRequiredFields() {
+        val descriptors = mapOf(
+            "module" to ModuleSpec.serializer().descriptor,
+            "inputSchema" to InputSchema.serializer().descriptor,
+            "shell" to ShellSpec.serializer().descriptor,
+            "screen" to ScreenSpec.serializer().descriptor,
+            "graph" to GraphSpec.serializer().descriptor,
+            "viewModel" to ViewModelSpec.serializer().descriptor,
+            "intent" to IntentSpec.serializer().descriptor,
+            "action" to ActionSpec.serializer().descriptor,
+            "shape" to ShapeSpec.serializer().descriptor,
+            "field" to FieldSpec.serializer().descriptor,
+            "intentField" to IntentFieldSpec.serializer().descriptor,
+            "callable" to CallableSpec.serializer().descriptor,
+            "binding" to BindingSpec.serializer().descriptor,
+            "api" to ApiSpec.serializer().descriptor,
+            "endpoint" to EndpointSpec.serializer().descriptor,
+        )
+        for (file in listOf("../cli/kore-spec.schema.json", "../cli/testdata/contracts/kore-spec.schema.json")) {
+            val root = KoreSpecJson.parseToJsonElement(string = File(file).readText()).jsonObject
+            val definitions = root.getValue(key = "\$defs").jsonObject
+            assertEquals(
+                expected = definitions.keys,
+                actual = descriptors.keys,
+            )
+            checkProperties(
+                schema = root,
+                descriptor = KoreSpec.serializer().descriptor,
+            )
+            descriptors.forEach { (name, descriptor) ->
+                checkProperties(
+                    schema = definitions.getValue(key = name).jsonObject,
+                    descriptor = descriptor,
+                )
+            }
+        }
+    }
+
+    private fun checkProperties(
+        schema: JsonObject,
+        descriptor: SerialDescriptor,
+    ) {
+        val properties = schema.getValue(key = "properties").jsonObject
+        val required = schema
+            .getValue(key = "required")
+            .jsonArray
+            .map { it.jsonPrimitive.content }
+            .toSet()
+        assertEquals(
+            expected = properties.keys,
+            actual = descriptor.elementNames.toSet(),
+            message = descriptor.serialName,
+        )
+        descriptor.elementNames.forEachIndexed { index, name ->
+            assertEquals(
+                expected = name !in required,
+                actual = descriptor.isElementOptional(index = index),
+                message = "${descriptor.serialName}.$name",
+            )
+            // Route and guard declarations are inline schemas, including route items in navigatesTo.
+            val property = properties.getValue(key = name).jsonObject
+            val items = property["items"]?.jsonObject
+            val nested = items ?: property
+            if ("properties" in nested) {
+                val child = descriptor.getElementDescriptor(index = index)
+                checkProperties(
+                    schema = nested,
+                    descriptor = if (items == null) child else child.getElementDescriptor(index = 0),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun givenIncompleteOrUnsupportedSpec_whenDecoding_thenRejectIt() {
+        assertFailsWith<IllegalArgumentException> {
+            decodeKoreSpec(json = """{"schemaVersion":4,"modules":[{"id":"app"}]}""")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            decodeKoreSpec(json = """{"schemaVersion":5,"modules":[]}""")
+        }
+    }
+}

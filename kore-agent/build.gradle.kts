@@ -9,6 +9,7 @@ description = "Kore: embedded agent for operating the app"
 
 kotlin {
     sourceSets {
+        commonTest.get().kotlin.srcDir(rootProject.file("kore-spec/src/testFixtures/kotlin"))
         commonMain.dependencies {
             api(project(":kore-driver"))
             api(libs.kotlinx.serialization.json)

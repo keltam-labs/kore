@@ -11,6 +11,7 @@ description = "Kore: MCP bridge for debuggable apps"
 
 kotlin {
     sourceSets {
+        commonTest.get().kotlin.srcDir(rootProject.file("kore-spec/src/testFixtures/kotlin"))
         commonMain.dependencies {
             api(project(":kore-driver"))
             implementation(libs.kotlinx.serialization.json)

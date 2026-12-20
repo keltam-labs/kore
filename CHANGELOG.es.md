@@ -9,6 +9,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- `kore-spec` comparte el modelo tipado v4 entre el compilador, el runtime, la navegación y el driver. Se conserva el formato JSON.
+
 - La CLI genera pruebas de pantalla con Compose y Koin en escritorio, de arranque Android con
   Robolectric y de integración con almacenes reales en memoria o `fakeHttpClient`. `kore new api`
   prueba la implementación generada y el mapper en `<X>RemoteDSIntegrationTest`. El CI generado

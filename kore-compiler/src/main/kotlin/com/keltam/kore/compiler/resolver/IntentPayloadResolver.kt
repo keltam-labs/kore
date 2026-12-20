@@ -10,6 +10,7 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.Modifier
 import com.keltam.kore.compiler.KoreNames
+import com.keltam.kore.spec.InputSchema
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import java.net.URI
 
 private const val SERIALIZATION = "kotlinx.serialization."
@@ -217,6 +217,11 @@ internal data class PayloadObject(
     val description: String,
     val fields: List<PayloadField>,
 ) {
+    fun properties(): JsonObject =
+        JsonObject(content = fields.associate { it.name to it.value.schema(description = it.description) })
+
+    fun requiredFields(): List<String> = fields.filter { it.required }.map { it.name }
+
     fun schema(): JsonObject = buildJsonObject {
         put(
             key = "type",
@@ -228,15 +233,11 @@ internal data class PayloadObject(
                 value = description,
             )
         }
-        putJsonObject(key = "properties") {
-            fields.forEach {
-                put(
-                    key = it.name,
-                    element = it.value.schema(description = it.description),
-                )
-            }
-        }
-        putJsonArray(key = "required") { fields.filter { it.required }.forEach { add(value = it.name) } }
+        put(
+            key = "properties",
+            element = properties(),
+        )
+        putJsonArray(key = "required") { requiredFields().forEach { add(value = it) } }
         put(
             key = "additionalProperties",
             value = false,
@@ -250,28 +251,17 @@ internal data class IntentPayload(
     val definitions: Map<String, PayloadObject>,
     val files: Set<KSFile>,
 ) {
-    fun schema(): JsonObject = buildJsonObject {
-        put(
-            key = "\$schema",
-            value = "https://json-schema.org/draft/2020-12/schema",
-        )
-        root.schema().forEach { (key, value) ->
-            put(
-                key = key,
-                element = value,
-            )
-        }
-        if (definitions.isNotEmpty()) {
-            putJsonObject(key = "\$defs") {
-                definitions.forEach { (name, shape) ->
-                    put(
-                        key = name,
-                        element = shape.schema(),
-                    )
-                }
-            }
-        }
-    }
+    fun schema(): InputSchema = InputSchema(
+        schema = "https://json-schema.org/draft/2020-12/schema",
+        type = "object",
+        description = root.description.ifEmpty { null },
+        properties = root.properties(),
+        required = root.requiredFields(),
+        additionalProperties = false,
+        definitions = definitions.takeIf { it.isNotEmpty() }?.let { shapes ->
+            JsonObject(content = shapes.mapValues { it.value.schema() })
+        },
+    )
 
     fun validatedObjects(): Set<String> {
         val validated = mutableSetOf<String>()

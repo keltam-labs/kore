@@ -7,8 +7,8 @@ plugins {
 description = "Kore KSP processor"
 
 /**
- * The processor refers to other Kore artifacts by fully qualified name in KoreNames.kt. Tests compile against the
- * desktop variant of the real module to catch stale names.
+ * The processor links to kore-spec directly and refers to runtime types by fully qualified name in KoreNames.kt.
+ * Tests compile against the desktop variants to catch stale names.
  */
 val driverFixture by configurations.creating {
     isTransitive = false
@@ -32,6 +32,7 @@ dependencies {
             configuration = "desktopRuntimeElements",
         ),
     )
+    implementation(project(":kore-spec"))
     implementation(libs.ksp.symbol.processing.api)
     implementation(libs.kotlinpoet)
     implementation(libs.kotlinpoet.ksp)

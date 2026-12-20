@@ -7,6 +7,7 @@ import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiState
+import com.keltam.kore.decodeAppSpec
 import com.keltam.kore.navigation.KoreHostKey
 import com.keltam.kore.navigation.KoreNavigation
 import com.keltam.kore.navigation.KoreNavigationEvent
@@ -14,6 +15,10 @@ import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.NavCommand
 import com.keltam.kore.navigation.NavOutcome
+import com.keltam.kore.spec.IntentSpec
+import com.keltam.kore.spec.KoreSpecJson
+import com.keltam.kore.spec.RouteSpec
+import com.keltam.kore.spec.ViewModelSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +36,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration
@@ -146,13 +152,12 @@ public class KoreDriver(
     specJson: String,
     private val policy: KoreDriverPolicy? = null,
 ) {
-    private val appSpec = Json.parseToJsonElement(string = specJson).jsonObject
-    private val modules = appSpec.objects(key = "modules")
-    private val destinations = modules
-        .flatMap { it.objects(key = "screens") }
-        .associateBy { it.obj(key = "route")?.string(key = "type") }
-    private val graphs = modules.flatMap { it.objects(key = "graphs") }.associateBy { it.string(key = "name") }
-    private val models = modules.flatMap { it.objects(key = "viewModels") }.associateBy { it.string(key = "name") }
+    // The spec tool forwards the original document, including its version and key order.
+    private val document = KoreSpecJson.parseToJsonElement(string = specJson).jsonObject
+    private val appSpec = decodeAppSpec(spec = document)
+    private val destinations = appSpec.modules.flatMap { it.screens.orEmpty() }.associateBy { it.route.type }
+    private val graphs = appSpec.modules.flatMap { it.graphs.orEmpty() }.associateBy { it.name }
+    private val models = appSpec.modules.flatMap { it.viewModels }.associateBy { it.name }
 
     /** Returns active hosts. For excluded screens, exposes only the host and the exclusion flag. */
     public suspend fun screens(): JsonObject = withContext(context = Dispatchers.Main.immediate) {
@@ -205,10 +210,10 @@ public class KoreDriver(
                     key = "state",
                     element = state ?: JsonNull,
                 )
-                model(route = type)?.obj(key = "uiState")?.let {
+                model(route = type)?.uiState?.let {
                     put(
                         key = "stateShape",
-                        element = it,
+                        element = KoreSpecJson.encodeToJsonElement(value = it),
                     )
                 }
                 put(
@@ -221,27 +226,20 @@ public class KoreDriver(
                                 buildJsonObject {
                                     put(
                                         key = "type",
-                                        value = checkNotNull(value = intent.string(key = "type")),
+                                        value = intent.type,
                                     )
-                                    intentDescription(intent = intent)?.let {
-                                        put(
-                                            key = "description",
-                                            value = it,
-                                        )
-                                    }
-                                    intent.obj(key = "inputSchema")?.let {
-                                        put(
-                                            key = "inputSchema",
-                                            element = it,
-                                        )
-                                    }
+                                    put(
+                                        key = "description",
+                                        value = intent.description,
+                                    )
+                                    put(
+                                        key = "inputSchema",
+                                        element = KoreSpecJson.encodeToJsonElement(value = intent.inputSchema),
+                                    )
                                     put(
                                         key = "navigatesTo",
                                         element = JsonArray(
-                                            content = intent
-                                                .obj(key = "action")
-                                                ?.objects(key = "navigatesTo")
-                                                .orEmpty()
+                                            content = intent.action.navigatesTo
                                                 .mapNotNull(transform = ::navigationTarget),
                                         ),
                                     )
@@ -369,7 +367,7 @@ public class KoreDriver(
         if (!visible(type = route)) {
             throw denied()
         }
-        val intent = declaredIntents(route = route).firstOrNull { it.string(key = "type") == type }
+        val intent = declaredIntents(route = route).firstOrNull { it.type == type }
             ?: throw KoreDriverException(
                 code = DriverErrorCode.UnknownIntent.wire,
                 message = "Intent '$type' is unavailable on the active screen",
@@ -474,7 +472,9 @@ public class KoreDriver(
             }
             KoreDriverDispatchResult(
                 state = encoded.getOrNull(),
-                stateShape = model(route = route)?.obj(key = "uiState"),
+                stateShape = model(route = route)?.uiState?.let {
+                    KoreSpecJson.encodeToJsonElement(value = it).jsonObject
+                },
                 effects = result.effects,
                 navigation = orders,
                 error = actionError ?: encodingError,
@@ -553,12 +553,12 @@ public class KoreDriver(
         if (!allow(operation = KoreOperation.Spec)) {
             throw denied()
         }
-        return appSpec
+        return document
     }
 
     /** Fixed tools enabled by the spec and the current filter. */
     public fun tools(): List<KoreTool> {
-        val visible = destinations.keys.filterNotNull().filter(predicate = ::visible)
+        val visible = destinations.keys.filter(predicate = ::visible)
         return driverTools(
             screens = visible.isNotEmpty(),
             dispatch = visible.any { intents(route = it).isNotEmpty() },
@@ -600,8 +600,8 @@ public class KoreDriver(
         if (active.id != screen || active.viewModel == null || !visible(type = route)) {
             return null
         }
-        val intent = intents(route = route).firstOrNull { it.string(key = "type") == type } ?: return null
-        return intentDescription(intent = intent)?.takeIf { it.isNotBlank() } ?: "Execute the `$type` intent."
+        val intent = intents(route = route).firstOrNull { it.type == type } ?: return null
+        return intent.description.takeIf { it.isNotBlank() } ?: "Execute the `$type` intent."
     }
 
     /** Runs a tool with a JSON object. Failures include a stable code. */
@@ -652,12 +652,12 @@ public class KoreDriver(
     internal suspend fun driverName(host: KoreHostKey): String? {
         host.serialName?.let { return it }
         for ((route, graph) in navigation.routeGraphs()) {
-            val field = when (host) {
-                graph.host -> "host"
-                graph.compactHost -> "compactHost"
+            val declaration = graphs[destinations[route]?.graph] ?: continue
+            val name = when (host) {
+                graph.host -> declaration.host
+                graph.compactHost -> declaration.compactHost
                 else -> continue
             }
-            val name = graphs[destinations[route]?.string(key = "graph")]?.string(key = field)
             if (name != null && '.' in name) {
                 return name
             }
@@ -691,50 +691,45 @@ public class KoreDriver(
 
     private fun allow(operation: KoreOperation): Boolean = policy?.allow(operation = operation) ?: true
 
-    private fun model(route: String): JsonObject? = models[destinations[route]?.string(key = "viewModel")]
+    private fun model(route: String): ViewModelSpec? = models[destinations[route]?.viewModel]
 
     private fun visible(type: String): Boolean = destinations[type]?.let {
-        it["driver"] != JsonPrimitive(value = false) && allow(operation = KoreOperation.Screen(type = type))
+        it.driver && allow(operation = KoreOperation.Screen(type = type))
     } == true
 
     private fun navigable(type: String): Boolean =
         visible(type = type) && allow(operation = KoreOperation.Navigate(type = type))
 
-    private fun declaredIntents(route: String): List<JsonObject> =
-        model(route = route)?.objects(key = "intents").orEmpty()
+    private fun declaredIntents(route: String): List<IntentSpec> = model(route = route)?.intents.orEmpty()
 
-    private fun intents(route: String): List<JsonObject> = declaredIntents(route = route).filter {
+    private fun intents(route: String): List<IntentSpec> = declaredIntents(route = route).filter {
         dispatchable(
             route = route,
             intent = it,
         )
     }
 
-    private fun screenDescription(type: String): String? =
-        destinations[type]?.string(key = "description")?.takeIf { it.isNotBlank() }
+    private fun screenDescription(type: String): String? = destinations[type]?.description?.takeIf { it.isNotBlank() }
 
-    private fun navigationTarget(route: JsonObject): JsonObject? {
-        val type = route.string(key = "type")?.takeIf(predicate = ::navigable) ?: return null
-        val description = screenDescription(type = type) ?: return route
-        return JsonObject(content = route + ("description" to JsonPrimitive(value = description)))
+    private fun navigationTarget(route: RouteSpec): JsonObject? {
+        if (!navigable(type = route.type)) {
+            return null
+        }
+        val target = KoreSpecJson.encodeToJsonElement(value = route).jsonObject
+        val description = screenDescription(type = route.type) ?: return target
+        return JsonObject(content = target + ("description" to JsonPrimitive(value = description)))
     }
-
-    private fun intentDescription(intent: JsonObject): String? = intent.string(key = "description")
 
     private fun dispatchable(
         route: String,
-        intent: JsonObject,
-    ): Boolean {
-        val type = intent.string(key = "type") ?: return false
-        return model(route = route)?.get(key = "dispatchable") == JsonPrimitive(value = true) &&
-            intent.obj(key = "action")?.get(key = "driver") != JsonPrimitive(value = false) &&
-            allow(
-                operation = KoreOperation.Dispatch(
-                    route = route,
-                    type = type,
-                ),
-            )
-    }
+        intent: IntentSpec,
+    ): Boolean = model(route = route)?.dispatchable == true && intent.action.driver &&
+        allow(
+            operation = KoreOperation.Dispatch(
+                route = route,
+                type = intent.type,
+            ),
+        )
 
     private fun encodeState(
         viewModel: KoreViewModel<*, *, *>,
@@ -764,10 +759,3 @@ internal fun Throwable.driverCode(): String = when (this) {
     }
     else -> DriverErrorCode.Execution.wire
 }
-
-internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
-
-internal fun JsonObject.objects(key: String): List<JsonObject> =
-    (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-
-internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

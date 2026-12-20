@@ -78,6 +78,7 @@ lectura) y los efectos con `collectUiEffects`. En Compose, dentro de `Stateful<V
 ```
 keltam-labs/kore
 ├── kore-compiler/   JVM: procesador KSP2 + KotlinPoet
+├── kore-spec/       KMP: modelo tipado y serialización JSON del spec
 ├── kore-annotations/ KMP: anotaciones compartidas y marca de API interna
 ├── kore/            KMP: anotaciones de presentación y runtime MVI (sin Compose)
 ├── kore-test/       KMP: soporte de tests (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)
@@ -91,10 +92,11 @@ keltam-labs/kore
 | Artefacto | Contenido | Depende de |
 |---|---|---|
 | `kore-annotations` | `@Action`, `UiIntent`, anotaciones de capa, registro en Koin, navegación, campos del spec y design system (`@KoreTheme` y `@OutsideTheme`), además de `KoreInternalApi` | Biblioteca estándar de Kotlin |
-| `kore` | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, `KoreViewModel`, los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.keltam.kore.handler`; el resto, en la raíz | `kore-annotations`, `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api`. `kotlinx-serialization-json` como `implementation`. En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
+| `kore-spec` | Modelo tipado y serialización JSON del spec de Kore | `kotlinx-serialization-json` |
+| `kore` | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, `KoreViewModel`, los handlers de estado, intents, efectos, substates y carga; `UncaughtIntentErrors`, `PendingWork`, `AppSignal`, `SingleJobHandler` y `ResourceState`. Los handlers y `SingleJobHandler` van en `com.keltam.kore.handler`; el resto, en la raíz | `kore-annotations`, `kore-spec`, `kotlinx-coroutines-core`, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` (JetBrains, KMP), `koin-core` y `koin-core-viewmodel`, todas como `api`. `kotlinx-serialization-json` como `implementation`. En `desktopMain`, `kotlinx-coroutines-swing` como `runtimeOnly`, que da `Dispatchers.Main` en escritorio |
 | `kore-test` | `runKoreTest`, `awaitIdle`, `awaitCondition`, `collectUiEffects` y `fakeHttpClient` | `kore`, `kotlinx-coroutines-test`, `ktor-client-mock` y `kotlinx-serialization-json` como `api`. `ktor-client-content-negotiation` y `ktor-serialization-kotlinx-json` como `implementation` |
 | `kore-compose` | `Stateful`, sus interactores (el loader, `isLoading()`, entre ellos), `OnInit`, los componentes de cada substate, `GlobalUiSubstate` / `GlobalUiSubstateStore` y `ScreenPreview` | `kore`, `runtime` y `ui` de Compose Multiplatform y `koin-compose-viewmodel`, como `api` (la API pública usa sus tipos, y `Stateful<VM>` es `inline` y llama a `koinViewModel()`); `foundation` y `material3`, como `implementation`. En `desktopTest`, `ui-test` |
-| `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los otros artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
+| `kore-compiler` | El procesador KSP: valida los `@KoreModel`, sus `@Action` y el punto de entrada, y genera el despacho, el módulo de Koin y el manifiesto de cada feature | `kore-spec`, `symbol-processing-api`, `kotlinpoet`, `kotlinpoet-ksp`. No depende de los demás artefactos: los nombra por su nombre calificado (`KoreNames.kt`); sus tests compilan contra `kore` |
 
 `kore` expone `kore-annotations` mediante `api`. Las capas que solo necesitan las anotaciones compartidas
 pueden depender directamente de `kore-annotations`.

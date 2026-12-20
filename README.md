@@ -45,6 +45,7 @@ filename with the suffix `.es.md`. See the [glossary](doc/glossary.md) for terms
 | Artifact | Status | Contents |
 |---|---|---|
 | `com.keltam.kore:kore-annotations` | Tested | `@Action`, `UiIntent` and annotations for layers, Koin registration, navigation, Kore spec fields and the design system (`@KoreTheme` and `@OutsideTheme`) |
+| `com.keltam.kore:kore-spec` | Tested | Typed model and JSON codec for the Kore spec |
 | `com.keltam.kore:kore` | Tested | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, the `kore-annotations` API and the MVI runtime (`KoreViewModel`, `UiState`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState`) |
 | `com.keltam.kore:kore-output` | Tested | Typed results with `Output<T, E>` for data and app errors |
 | `com.keltam.kore:kore-sync` | Tested | Per-key queues for generated code and their Koin registration |

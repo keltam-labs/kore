@@ -12,6 +12,7 @@ description = "Kore: query and operate an in-process app"
 
 kotlin {
     sourceSets {
+        commonTest.get().kotlin.srcDir(rootProject.file("kore-spec/src/testFixtures/kotlin"))
         commonMain.dependencies {
             api(project(":kore-navigation"))
         }

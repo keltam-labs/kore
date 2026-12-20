@@ -29,6 +29,7 @@ includeBuild("kore-gradle-plugin")
 include(
     ":kore",
     ":kore-annotations",
+    ":kore-spec",
     ":kore-output",
     ":kore-sync",
     ":kore-compose",
