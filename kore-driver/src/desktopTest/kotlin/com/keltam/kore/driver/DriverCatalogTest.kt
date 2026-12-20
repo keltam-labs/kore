@@ -29,7 +29,7 @@ class DriverCatalogTest {
                 "unknown_tool",
                 "validation",
             ),
-            actual = DriverErrorCode.entries.map { it.wire }.sorted(),
+            actual = KoreDriverErrorCode.entries.map { it.wire }.sorted(),
         )
     }
 

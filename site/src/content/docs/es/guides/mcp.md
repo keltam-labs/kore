@@ -143,6 +143,9 @@ Este es el JSON de `kore_navigate` al abrir el destino `note`.
 
 ### Errores de navegación y despacho
 
+En Kotlin, `KoreDriverErrorCode.wire` contiene el código que recibe el cliente. El puente observa
+`driver.history()` y solo recibe cambios en la lista de navegaciones visibles.
+
 En la app, `KoreDriver.call()` puede devolver únicamente un campo `error` con dos cadenas, `code` y
 `message`. Por ejemplo, si la app no encuentra una ruta al ejecutar `kore_navigate`, devuelve lo siguiente.
 

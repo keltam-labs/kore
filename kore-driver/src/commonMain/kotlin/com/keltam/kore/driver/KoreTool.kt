@@ -4,11 +4,13 @@ import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.navigation.KoreObservedRoute
 import com.keltam.kore.navigation.NavCommand
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -131,7 +133,7 @@ private val navigateInputs = ToolInputs("type" to stringSchema, "json" to jsonSc
 private val backInputs = ToolInputs(host = true)
 
 private fun unknownTool(name: String) = KoreDriverException(
-    code = DriverErrorCode.UnknownTool.wire,
+    code = KoreDriverErrorCode.UnknownTool,
     message = "Tool '$name' does not exist",
 )
 
@@ -245,7 +247,15 @@ internal suspend fun KoreDriver.executeTool(
         value = value,
     )
     return when (name) {
-        "kore_screen" -> screens()
+        "kore_screen" -> {
+            val entries = screens()
+            buildJsonObject {
+                put(
+                    key = "screens",
+                    element = JsonArray(content = entries.map { it.toDriverJson() }),
+                )
+            }
+        }
         "kore_dispatch" -> dispatch(
             type = type,
             json = json,
@@ -258,7 +268,7 @@ internal suspend fun KoreDriver.executeTool(
         ).toDriverJson(driver = this)
         "kore_back" -> back(host = host(name = hostName)).toDriverJson(driver = this)
         "kore_history" -> JsonArray(
-            content = history().value.mapNotNull { event ->
+            content = history().first().mapNotNull { event ->
                 val host = driverName(host = event.host) ?: return@mapNotNull null
                 buildJsonObject {
                     put(
@@ -302,7 +312,7 @@ internal suspend fun KoreDriver.executeTool(
 }
 
 private fun invalidArguments() = KoreDriverException(
-    code = DriverErrorCode.InvalidArguments.wire,
+    code = KoreDriverErrorCode.InvalidArguments,
     message = "Arguments do not match the tool schema",
 )
 
@@ -317,26 +327,107 @@ internal fun KoreObservedRoute.toDriverJson(): JsonObject = buildJsonObject {
     )
 }
 
-internal fun Throwable.toDriverJson(): JsonObject = buildJsonObject {
+private fun KoreDriverScreen.toDriverJson(): JsonObject = buildJsonObject {
     put(
-        key = "error",
-        element = details(),
+        key = "host",
+        value = hostName,
+    )
+    when (this@toDriverJson) {
+        is KoreDriverScreen.Excluded -> put(
+            key = "excluded",
+            value = true,
+        )
+        is KoreDriverScreen.Visible -> {
+            put(
+                key = "screen",
+                value = screen,
+            )
+            put(
+                key = "route",
+                element = route.toDriverJson(),
+            )
+            description?.let {
+                put(
+                    key = "description",
+                    value = it,
+                )
+            }
+            // A failing encoder aborts kore_screen, while Kotlin exposes the failure per entry.
+            (state as? KoreDriverState.Unavailable)?.error?.let { throw it }
+            putState(state = state)
+            put(
+                key = "intents",
+                element = JsonArray(content = intents.map { it.toDriverJson() }),
+            )
+        }
+    }
+}
+
+private fun KoreDriverIntent.toDriverJson(): JsonObject = buildJsonObject {
+    put(
+        key = "type",
+        value = type,
+    )
+    description?.let {
+        put(
+            key = "description",
+            value = it,
+        )
+    }
+    inputSchema?.let {
+        put(
+            key = "inputSchema",
+            element = it,
+        )
+    }
+    put(
+        key = "navigatesTo",
+        element = JsonArray(content = navigatesTo.map { it.fragment }),
     )
 }
 
-private fun Throwable.details(): JsonObject = buildJsonObject {
+private fun JsonObjectBuilder.putState(state: KoreDriverState?) {
+    put(
+        key = "stateAvailable",
+        value = state is KoreDriverState.Encoded,
+    )
+    put(
+        key = "state",
+        element = (state as? KoreDriverState.Encoded)?.value ?: JsonNull,
+    )
+    state?.shape?.let {
+        put(
+            key = "stateShape",
+            element = it,
+        )
+    }
+}
+
+internal fun Throwable.toDriverJson(): JsonObject = buildJsonObject {
+    put(
+        key = "error",
+        element = driverError().details(),
+    )
+}
+
+private fun KoreDriverError.details(): JsonObject = buildJsonObject {
     put(
         key = "code",
-        value = driverCode(),
+        value = code.wire,
     )
     put(
         key = "message",
-        value = message.orEmpty(),
+        value = message,
     )
 }
 
 private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): JsonObject {
-    val orders = navigation.map { order ->
+    val handled = this as? KoreDriverDispatchResult.Handled
+    val state = when (this) {
+        is KoreDriverDispatchResult.Rejected -> snapshot
+        is KoreDriverDispatchResult.Handled -> state
+    }
+    val orders = handled?.navigation.orEmpty().map { order ->
         if (order.status == KoreOrderStatus.TimedOut) {
             return@map buildJsonObject {
                 put(
@@ -379,30 +470,17 @@ private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): J
             order.error?.let {
                 put(
                     key = "error",
-                    element = it.details(),
+                    element = it.driverError().details(),
                 )
             }
         }
     }
     return buildJsonObject {
-        put(
-            key = "stateAvailable",
-            value = stateAvailable,
-        )
-        put(
-            key = "state",
-            element = state ?: JsonNull,
-        )
-        stateShape?.let {
-            put(
-                key = "stateShape",
-                element = it,
-            )
-        }
+        putState(state = state)
         put(
             key = "effects",
             element = JsonArray(
-                content = effects.map { effect ->
+                content = handled?.effects.orEmpty().map { effect ->
                     buildJsonObject {
                         put(
                             key = "type",
@@ -466,21 +544,14 @@ private suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver):
                 value = "cancelled",
             )
         }
-        is KoreNavigationResult.Failed -> result.error.toDriverJson()
-        is KoreNavigationResult.InvalidArguments -> {
-            val code = if (result.violations.any { it.rule == "json" }) {
-                DriverErrorCode.Decoding.wire
-            } else {
-                DriverErrorCode.Validation.wire
-            }
-            KoreDriverException(
-                code = code,
-                message = result.violations.joinToString { "${it.field}: ${it.message}" },
-            ).toDriverJson()
+        is KoreNavigationResult.Failed,
+        is KoreNavigationResult.InvalidArguments,
+        KoreNavigationResult.UnknownLink,
+        KoreNavigationResult.UnknownRoute,
+        -> buildJsonObject {
+            put(
+                key = "error",
+                element = checkNotNull(value = error).details(),
+            )
         }
-        KoreNavigationResult.UnknownLink, KoreNavigationResult.UnknownRoute ->
-            KoreDriverException(
-                code = DriverErrorCode.UnknownRoute.wire,
-                message = "The requested route is not registered",
-            ).toDriverJson()
     }

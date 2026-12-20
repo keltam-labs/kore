@@ -43,6 +43,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Changed
 
+- `KoreDriver.screens()` returns typed screens and `dispatch` distinguishes `Rejected` from `Handled` with typed errors.
+  Use `KoreHostKey` for `dispatch` and `back`, and `history().first()` to read the history `Flow`. Tool JSON stays the same.
+
 - Chat dictation and voice mode default to English (`en`). For Spanish, set
   `AgentChatConfig(voiceLanguageTag = "es")`.
 - **Kotlin formatting is mandatory by default.** If neither the module nor the root declares a

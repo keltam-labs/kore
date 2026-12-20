@@ -11,6 +11,7 @@ import com.keltam.kore.navigation.koreAppSpec
 import com.keltam.kore.navigation.koreGraphSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration
@@ -346,23 +348,51 @@ class KoreDriverTest {
             navigation = KoreNavigation(),
             specJson = driverSpec,
         )
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+            timeout = Duration.ZERO,
+        )
+        assertIs<KoreDriverDispatchResult.Rejected>(value = result)
         assertEquals(
-            expected = "timeout_not_started",
-            actual = driver
-                .dispatch(
-                    type = "open",
-                    json = "{}",
-                    timeout = Duration.ZERO,
-                ).error
-                ?.driverCode(),
+            expected = KoreDriverErrorCode.TimeoutNotStarted,
+            actual = result.error.code,
         )
         assertEquals(
-            expected = "timeout_running",
+            expected = KoreDriverErrorCode.TimeoutRunning,
             actual = KoreDispatchTimeoutException(
                 timeout = Duration.ZERO,
                 started = true,
-            ).driverCode(),
+            ).driverError().code,
         )
+        val unavailable = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        assertIs<KoreDriverDispatchResult.Rejected>(value = unavailable)
+        assertEquals(
+            expected = KoreDriverErrorCode.Unavailable,
+            actual = unavailable.error.code,
+        )
+    }
+
+    @Test
+    fun givenHistoryPolicy_whenCollectionStarts_thenChecksCurrentPermission() = runTest {
+        var allowed = false
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it != KoreOperation.History || allowed },
+        )
+        val history = driver.history()
+        assertForbidden(error = assertFailsWith<KoreDriverException> { history.first() })
+        allowed = true
+        assertEquals(
+            expected = emptyList(),
+            actual = history.first(),
+        )
+        allowed = false
+        assertForbidden(error = assertFailsWith<KoreDriverException> { history.first() })
     }
 
     @Test
@@ -460,7 +490,7 @@ internal fun errorCode(json: JsonElement): String = (
 internal fun assertForbidden(error: Throwable?) {
     val denied = assertIs<KoreDriverException>(value = error)
     assertEquals(
-        expected = "forbidden",
+        expected = KoreDriverErrorCode.Forbidden,
         actual = denied.code,
     )
     assertEquals(

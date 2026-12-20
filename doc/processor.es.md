@@ -91,6 +91,7 @@ El módulo de Koin tiene, en este orden:
 - **El driver**, si la app también tiene `kore-driver`, queda en el módulo de la app que carga `koreModules`.
   KSP registra el singleton `KoreNavigation` que usa el ámbito exterior de la UI. Koin construye
   `KoreDriver` con ese acceso compartido, `koreSpec` y el `KoreDriverPolicy` opcional.
+  El driver expone el estado generado en `KoreDriverState.Encoded`. Sin encoder, `Unavailable` conserva la forma del spec.
 
 Los clientes HTTP se ordenan por nombre, con el cliente por defecto primero. Los demás grupos se ordenan por
 el nombre calificado de la interfaz, la clase o la función que genera el registro.

@@ -93,6 +93,7 @@ The Koin module registers definitions in this order.
 - **Driver.** If the app also includes `kore-driver`, the app module in `koreModules` registers the driver.
   KSP registers the `KoreNavigation` singleton that the outer UI scope uses. Koin creates `KoreDriver`
   with that shared instance, `koreSpec` and the optional `KoreDriverPolicy`.
+  The driver exposes encoded state as `KoreDriverState.Encoded`. Without an encoder, `Unavailable` retains the spec shape.
 
 Kore sorts HTTP clients by name with the default client first. It sorts each remaining group by the
 fully qualified name of the interface, class or function that supplies the registration.

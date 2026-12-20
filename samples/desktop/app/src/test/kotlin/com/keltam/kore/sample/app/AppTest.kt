@@ -12,6 +12,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.keltam.kore.driver.KoreDriver
+import com.keltam.kore.driver.KoreDriverDispatchResult
+import com.keltam.kore.driver.KoreDriverScreen
+import com.keltam.kore.driver.KoreDriverState
 import com.keltam.kore.sample.about.AboutTags
 import com.keltam.kore.sample.about.AboutViewModel
 import com.keltam.kore.sample.about.ServerInfoTags
@@ -29,6 +32,7 @@ import org.koin.core.parameter.parametersOf
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -64,23 +68,13 @@ class AppTest {
         awaitText(text = "Buy bread")
 
         val driver = koin.get<KoreDriver>()
-        val screen = driver
-            .screens()
-            .getValue(key = "screens")
-            .jsonArray
-            .single()
-            .jsonObject
+        val screen = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
         assertEquals(
-            expected = JsonPrimitive(value = "com.keltam.kore.navigation.MainHost"),
-            actual = screen["host"],
+            expected = "com.keltam.kore.navigation.MainHost",
+            actual = screen.hostName,
         )
-        assertEquals(
-            expected = JsonPrimitive(value = true),
-            actual = screen["stateAvailable"],
-        )
-        val notes = screen
-            .getValue(key = "state")
-            .jsonObject
+        val state = assertIs<KoreDriverState.Encoded>(value = screen.state)
+        val notes = state.value.jsonObject
             .getValue(key = "notes")
             .jsonObject
         assertEquals(
@@ -95,23 +89,20 @@ class AppTest {
                 .first()
                 .jsonObject["text"],
         )
-        assertTrue(actual = screen.containsKey(key = "stateShape"))
-        assertTrue(
-            actual = screen.getValue(key = "intents").jsonArray.any {
-                it.jsonObject["type"] == JsonPrimitive(value = "update-draft")
-            },
-        )
+        assertNotNull(actual = state.shape)
+        assertTrue(actual = screen.intents.any { it.type == "update-draft" })
         val edit = driver.dispatch(
             type = "update-draft",
             json = """{"text":"Note via driver"}""",
         )
+        assertIs<KoreDriverDispatchResult.Handled>(value = edit)
         assertNull(actual = edit.error)
         awaitText(text = "Note via driver")
         val added = driver
             .call(
                 name = "kore_dispatch",
-                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Note via driver"},"screen":${screen.getValue(
-                    key = "screen",
+                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Note via driver"},"screen":${JsonPrimitive(
+                    value = screen.screen,
                 )}}""",
             ).jsonObject
         assertNull(actual = added["error"])

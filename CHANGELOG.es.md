@@ -46,6 +46,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- `KoreDriver.screens()` devuelve pantallas tipadas y `dispatch` distingue `Rejected` de `Handled` con errores tipados.
+  Usa `KoreHostKey` en `dispatch` y `back`, y `history().first()` para leer el historial del `Flow`. El JSON de las herramientas se conserva.
+
 - El dictado y el modo voz del chat usan inglés (`en`) por defecto. Para usar español, configura
   `AgentChatConfig(voiceLanguageTag = "es")`.
 - **Formato Kotlin obligatorio por defecto.** Si ni el módulo ni la raíz declaran un formato Kotlin en

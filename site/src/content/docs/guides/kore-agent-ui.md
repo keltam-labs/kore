@@ -89,6 +89,10 @@ A custom UI can show the same text with `AgentChatApproval.description`. You can
 `AgentChatApprovalPolicy` from the app. The driver still applies its exclusions, filters
 and active screen validation.
 
+If the screen instance changes while approval is pending, `kore_dispatch` can return `stale`.
+The tool's `screen` ID identifies the entry returned by `KoreDriver.screens()` in
+`KoreDriverScreen.Visible.screen`.
+
 In a custom UI, show `pendingApproval.description` and send
 `AgentChatUiIntent.Approve(id = request.id)` or `AgentChatUiIntent.Reject(id = request.id)` with that
 request's ID. The agent receives the rejection. For `kore_screen` to publish the state of a screen

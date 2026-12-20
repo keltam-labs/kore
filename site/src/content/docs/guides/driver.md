@@ -19,33 +19,42 @@ the first window still waiting takes it. Get `KoreDriver` from Koin.
 
 ## Inspect and dispatch
 
-Call `screens()` from a coroutine. Each visible screen includes the `host`, the `screen` instance ID,
-the route with its serial name and arguments, and the available intents with their `inputSchema`
-and `navigatesTo`. `kore_screen` includes `description` for the screen and each destination in
-`navigatesTo` if the route class has a nonempty `@Description`. The intent description comes from
-its own class. If KSP generated an encoder for the `@Serializable` `UiState`, the entry contains
-its value in `state`. Otherwise, `stateAvailable` is `false` and `stateShape` describes the state
-according to the spec.
+`screens()` returns a `List<KoreDriverScreen>`. Every entry carries a Kotlin `host` key and
+the `hostName` used by tools. An `Excluded` entry exposes only those two fields. A `Visible` entry
+includes the `screen` instance ID, a `KoreObservedRoute` with its `type` and `arguments`, a description,
+state and available intents. Each `KoreDriverIntent` lists its type, description, `inputSchema` and
+permitted destinations in `navigatesTo`. Screen and destination descriptions come from the route's
+`@Description`.
+
+`KoreDriverState.Encoded` holds the JSON value, including JSON `null`. Without a ViewModel or encoder,
+the state is `Unavailable`. If encoding fails, `Unavailable.error` holds the exception. Both variants
+include `shape` when the spec describes the state. Without a ViewModel the intent list is empty.
 
 ```kotlin
 val driver = koin.get<KoreDriver>()
-val main = driver
-    .screens()
-    .getValue(key = "screens")
-    .jsonArray
-    .map { it.jsonObject }
-    .first { it["host"]?.jsonPrimitive?.content == MainHost.serialName }
+val main = driver.screens()
+    .filterIsInstance<KoreDriverScreen.Visible>()
+    .first { it.host == MainHost }
 val result = driver.dispatch(
     type = "update-draft",
     json = """{"text":"Buy bread"}""",
-    screen = main.getValue(key = "screen").jsonPrimitive.content,
+    host = main.host,
+    screen = main.screen,
 )
 ```
 
-`dispatch` uses the main host by default. It returns the resulting state, Kotlin effects and the
-outcome of each navigation command. To choose another host, pass the ID from `screens()` as `host`.
-In Kotlin, `screen` is optional. If you pass it, the driver checks the instance when it processes
-the queued intent. If the instance has changed, it returns `stale`. Query the screen again before dispatching.
+`dispatch` and `back` take a `KoreHostKey` and default to `MainHost`. If you pass `screen`,
+the driver checks the instance when processing the queued intent. Query the screen again if it
+has changed. Dispatch has two outcomes.
+
+- `KoreDriverDispatchResult.Rejected` means the handler did not start. This includes permission,
+  stale instance (`stale`), decoding and validation failures before execution.
+- `KoreDriverDispatchResult.Handled` carries state, effects, navigation orders and any execution,
+  timeout or encoding error. When the action reaches an excluded destination, the state is
+  `KoreDriverState.Excluded`.
+
+`KoreDriverError` carries a `KoreDriverErrorCode`, a message and the cause when available.
+`code.wire` identifies the error in tool JSON.
 
 The timeout includes time spent waiting in the intent queue and the router.
 
@@ -56,8 +65,9 @@ The timeout includes time spent waiting in the intent queue and the router.
   the router. Its JSON contains only the `status` field.
 
 `navigate` and `back` go through the guards. In Kotlin, their result includes the outcome in `outcome`
-when the destination is visible. `history()` returns a flow of visible navigation events and `spec()`
-returns the app's static contract.
+when the destination is visible. `spec()` returns the app's static contract. `history()` returns a
+`Flow<List<KoreNavigationEvent>>`. It checks the policy when collection starts and on every router
+emission. It emits only changes to the visible list. Use `driver.history().first()` for a snapshot.
 
 ## Tools and limits
 
@@ -73,8 +83,8 @@ text representation and returns JSON. Failures include `error.code` and `error.m
 | `kore_history` | `{}` |
 | `kore_spec` | `{}` |
 
-In tool calls, `json` is the arguments object and `host` is the fully qualified ID that `screens()`
-returns. The key uses its fully qualified name or the name KSP generates for its graph.
+In tool calls, `json` is the arguments object and `host` is the `hostName` from
+`screens()`. The key uses its fully qualified name or the name KSP generates for its graph.
 You can also declare a unique `serialName` on the key. `screens()` skips unnamed hosts.
 For `kore_dispatch`, take the required `screen` value and choose the `type` from the intents
 that `kore_screen` returns for that host. The tool schema stays the same when the screen changes
@@ -101,7 +111,7 @@ startKore {
 The example restricts opening routes directly. Exclusions limit what the driver sees and requests.
 An excluded screen hides its route, arguments, state and intents. The driver rejects direct navigation
 to it and requests to dispatch its intents. An allowed action, a guard redirect or Back can reach that
-screen if the app chooses. `screens()` shows that host as `{"host": …, "excluded": true}`.
+screen if the app chooses. `kore_screen` shows that host as `{"host": …, "excluded": true}`.
 Dispatch preserves the outcome of each command and omits the excluded route and state, but keeps
 the effects and the action error. `navigate` and `back` report `excluded` when the final destination
 is excluded. Access to the spec and history has separate permissions.

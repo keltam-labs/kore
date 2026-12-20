@@ -374,7 +374,8 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
          * captured emissions with [KoreDispatchTimeoutException]. Avoid retrying then because the intent continues
          * running and failures reach [UncaughtIntentErrors].
          *
-         * [beforeAction] validates dispatch at the start of the turn before decoding. Capture includes effects from
+         * [beforeAction] validates dispatch at the start of the turn before decoding.
+         * [onHandlerStart] runs after successful decoding, just before the handler. Capture includes effects from
          * the action and its structured work on the action dispatcher. After an explicit switch such as
          * `withContext(Dispatchers.Main)`, effects reach their usual consumer outside the result. Capture resumes on
          * return. Commands from the action's [Navigator] remain attributed to this dispatch and queue as usual.
@@ -384,6 +385,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
             type: String,
             json: String,
             timeout: Duration,
+            onHandlerStart: () -> Unit = {},
             beforeAction: suspend () -> Unit = {},
         ): KoreDispatchResult = AwaitingDispatch(
             scope = scope,
@@ -394,7 +396,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
                 type = type,
                 json = json,
                 beforeAction = beforeAction,
-            )
+            ).also { onHandlerStart() }
         }
 
         @OptIn(KoreInternalApi::class)

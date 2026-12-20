@@ -1,5 +1,6 @@
 package com.keltam.kore.driver
 
+import com.keltam.kore.KoreDispatchResult
 import com.keltam.kore.KoreDispatchTimeoutException
 import com.keltam.kore.KoreIntentDecodingException
 import com.keltam.kore.KoreIntentValidationException
@@ -20,11 +21,12 @@ import com.keltam.kore.spec.ViewModelSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -33,9 +35,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -73,8 +73,9 @@ public sealed interface KoreOperation {
     public data object Spec : KoreOperation
 }
 
-internal enum class DriverErrorCode(
-    val wire: String,
+/** Stable error categories shared by Kotlin callers and tools. */
+public enum class KoreDriverErrorCode(
+    public val wire: String,
 ) {
     Decoding(wire = "decoding"),
     Execution(wire = "execution"),
@@ -93,7 +94,7 @@ internal enum class DriverErrorCode(
 
 /** Driver failure with a code that tool consumers can use. */
 public class KoreDriverException(
-    public val code: String,
+    public val code: KoreDriverErrorCode,
     message: String,
 ) : IllegalStateException(message)
 
@@ -102,6 +103,24 @@ public class KoreDriverNavigationResult internal constructor(
     public val outcome: KoreNavigationResult?,
 ) {
     public val excluded: Boolean get() = outcome == null
+
+    /** The driver classification alongside the router's full outcome. */
+    public val error: KoreDriverError? = when (outcome) {
+        is KoreNavigationResult.Failed -> outcome.error.driverError()
+        is KoreNavigationResult.InvalidArguments -> KoreDriverError(
+            code = if (outcome.violations.any { it.rule == "json" }) {
+                KoreDriverErrorCode.Decoding
+            } else {
+                KoreDriverErrorCode.Validation
+            },
+            message = outcome.violations.joinToString { "${it.field}: ${it.message}" },
+        )
+        KoreNavigationResult.UnknownLink, KoreNavigationResult.UnknownRoute -> KoreDriverError(
+            code = KoreDriverErrorCode.UnknownRoute,
+            message = "The requested route is not registered",
+        )
+        else -> null
+    }
 }
 
 /** Outcome of a navigation command queued by the intent. */
@@ -120,16 +139,31 @@ public data class KoreDriverOrder(
     public val error: Throwable? = null,
 )
 
-/** Resulting state, effects and commands emitted by dispatch. */
-public data class KoreDriverDispatchResult(
-    public val state: JsonElement? = null,
-    public val stateShape: JsonObject? = null,
-    public val effects: List<UiEffect> = emptyList(),
-    public val navigation: List<KoreDriverOrder> = emptyList(),
-    public val error: Throwable? = null,
-) {
-    /** Indicates whether the state could be encoded. */
-    public val stateAvailable: Boolean get() = state != null
+/** A classified failure with the original exception when available. */
+public data class KoreDriverError(
+    public val code: KoreDriverErrorCode,
+    public val message: String,
+    public val cause: Throwable? = null,
+)
+
+/** Whether processing reached the intent handler. */
+public sealed interface KoreDriverDispatchResult {
+    public val error: KoreDriverError?
+
+    /** The handler did not start. */
+    public class Rejected internal constructor(
+        override val error: KoreDriverError,
+        // Tools report the state captured by the queue even on decoding and validation failures.
+        internal val snapshot: KoreDriverState? = null,
+    ) : KoreDriverDispatchResult
+
+    /** The handler started or the queue reported a running timeout. Check [error] before retrying. */
+    public data class Handled(
+        public val state: KoreDriverState,
+        public val effects: List<UiEffect>,
+        public val navigation: List<KoreDriverOrder>,
+        override val error: KoreDriverError?,
+    ) : KoreDriverDispatchResult
 }
 
 /**
@@ -172,105 +206,40 @@ public class KoreDriver(
             )
         }
 
-    /** Returns active hosts. For excluded screens, exposes only the host and the exclusion flag. */
-    public suspend fun screens(): JsonObject = withContext(context = Dispatchers.Main.immediate) {
-        val screens = navigation.activeHosts().mapNotNull { host ->
+    /** Returns named active hosts, exposing only host identity for excluded entries. */
+    public suspend fun screens(): List<KoreDriverScreen> = withContext(context = Dispatchers.Main.immediate) {
+        navigation.activeHosts().mapNotNull { host ->
             val name = driverName(host = host) ?: return@mapNotNull null
             val active = navigation.activeScreen(host = host) ?: return@mapNotNull null
             val type = active.route.type
             if (!visible(type = type)) {
-                return@mapNotNull buildJsonObject {
-                    put(
-                        key = "host",
-                        value = name,
-                    )
-                    put(
-                        key = "excluded",
-                        value = true,
-                    )
-                }
-            }
-            val state = active.viewModel?.let {
-                encodeState(
-                    viewModel = it,
-                    state = it.uiState,
+                return@mapNotNull KoreDriverScreen.Excluded(
+                    host = host,
+                    hostName = name,
                 )
             }
-            buildJsonObject {
-                put(
-                    key = "host",
-                    value = name,
-                )
-                put(
-                    key = "screen",
-                    value = active.id,
-                )
-                put(
-                    key = "route",
-                    element = active.route.toDriverJson(),
-                )
-                screenDescription(type = type)?.let {
-                    put(
-                        key = "description",
-                        value = it,
-                    )
-                }
-                put(
-                    key = "stateAvailable",
-                    value = state != null,
-                )
-                put(
-                    key = "state",
-                    element = state ?: JsonNull,
-                )
-                model(route = type)?.uiState?.let {
-                    put(
-                        key = "stateShape",
-                        element = it,
-                    )
-                }
-                put(
-                    key = "intents",
-                    element = JsonArray(
-                        content = if (active.viewModel == null) {
-                            emptyList()
-                        } else {
-                            intents(route = type).map { intent ->
-                                buildJsonObject {
-                                    put(
-                                        key = "type",
-                                        value = intent.type,
-                                    )
-                                    intent.description?.let {
-                                        put(
-                                            key = "description",
-                                            value = it,
-                                        )
-                                    }
-                                    intent.spec.inputSchema?.let {
-                                        put(
-                                            key = "inputSchema",
-                                            element = it,
-                                        )
-                                    }
-                                    put(
-                                        key = "navigatesTo",
-                                        element = JsonArray(
-                                            content = intent.targets
-                                                .mapNotNull(transform = ::navigationTarget),
-                                        ),
-                                    )
-                                }
-                            }
-                        },
-                    ),
-                )
-            }
-        }
-        buildJsonObject {
-            put(
-                key = "screens",
-                element = JsonArray(content = screens),
+            KoreDriverScreen.Visible(
+                host = host,
+                hostName = name,
+                screen = active.id,
+                route = active.route,
+                description = screenDescription(type = type),
+                state = encodeState(
+                    route = type,
+                    viewModel = active.viewModel,
+                ),
+                intents = if (active.viewModel == null) {
+                    emptyList()
+                } else {
+                    intents(route = type).map { intent ->
+                        KoreDriverIntent(
+                            type = intent.type,
+                            description = intent.description,
+                            inputSchema = intent.spec.inputSchema,
+                            navigatesTo = intent.targets.mapNotNull(transform = ::navigationTarget),
+                        )
+                    }
+                },
             )
         }
     }
@@ -291,68 +260,56 @@ public class KoreDriver(
         timeout: Duration = 5.seconds,
     ): KoreDriverDispatchResult {
         if (timeout <= Duration.ZERO) {
-            return KoreDriverDispatchResult(
-                error = KoreDispatchTimeoutException(
-                    timeout = timeout,
-                    started = false,
-                ),
-            )
+            return KoreDriverDispatchResult.Rejected(error = notStarted(timeout = timeout).driverError())
         }
         val started = TimeSource.Monotonic.markNow()
         return withContext(context = Dispatchers.Main.immediate) {
-            dispatchActive(
-                type = type,
-                json = json,
-                host = host,
-                screen = screen,
-                timeout = timeout,
-                started = started,
-            )
+            val handlerStarted = MutableStateFlow(value = false)
+            try {
+                val target = resolveTarget(
+                    type = type,
+                    host = host,
+                    screen = screen,
+                )
+                val result = execute(
+                    target = target,
+                    type = type,
+                    json = json,
+                    screen = screen,
+                    timeout = timeout,
+                    started = started,
+                    onStart = { handlerStarted.value = true },
+                )
+                val orders = awaitOrders(
+                    target = target,
+                    commands = result.navigationCommands,
+                    budget = timeout - started.elapsedNow(),
+                )
+                dispatchResult(
+                    target = target,
+                    result = result,
+                    orders = orders,
+                    handled = handlerStarted.value,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (handlerStarted.value) {
+                    KoreDriverDispatchResult.Handled(
+                        state = KoreDriverState.Unavailable(
+                            shape = null,
+                            error = null,
+                        ),
+                        effects = emptyList(),
+                        navigation = emptyList(),
+                        error = error.driverError(),
+                    )
+                } else {
+                    KoreDriverDispatchResult.Rejected(error = error.driverError())
+                }
+            }
         }
     }
-
-    /** Dispatches to the host identified by the name returned by [screens]. */
-    public suspend fun dispatch(
-        type: String,
-        json: String,
-        host: String,
-        screen: String? = null,
-        timeout: Duration = 5.seconds,
-    ): KoreDriverDispatchResult = dispatch(
-        type = type,
-        json = json,
-        host = host(name = host),
-        screen = screen,
-        timeout = timeout,
-    )
-
-    /** Dispatches with an explicit timeout on the given host. */
-    public suspend fun dispatch(
-        type: String,
-        json: String,
-        host: KoreHostKey,
-        timeout: Duration,
-    ): KoreDriverDispatchResult = dispatch(
-        type = type,
-        json = json,
-        host = host,
-        screen = null,
-        timeout = timeout,
-    )
-
-    /** Dispatches with an explicit timeout on the host identified by name. */
-    public suspend fun dispatch(
-        type: String,
-        json: String,
-        host: String,
-        timeout: Duration,
-    ): KoreDriverDispatchResult = dispatch(
-        type = type,
-        json = json,
-        host = host,
-        screen = null,
-        timeout = timeout,
-    )
 
     private suspend fun requireScreen(
         host: KoreHostKey,
@@ -360,21 +317,24 @@ public class KoreDriver(
     ) {
         if (screen != null && screen != navigation.activeScreenId(host = host)) {
             throw KoreDriverException(
-                code = DriverErrorCode.Stale.wire,
+                code = KoreDriverErrorCode.Stale,
                 message = "The screen instance is no longer active on the host",
             )
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun dispatchActive(
+    private class Target(
+        val host: KoreHostKey,
+        val id: String,
+        val route: String,
+        val viewModel: KoreViewModel<*, *, *>,
+    )
+
+    private suspend fun resolveTarget(
         type: String,
-        json: String,
         host: KoreHostKey,
         screen: String?,
-        timeout: Duration,
-        started: TimeSource.Monotonic.ValueTimeMark,
-    ): KoreDriverDispatchResult = try {
+    ): Target {
         requireScreen(
             host = host,
             screen = screen,
@@ -386,7 +346,7 @@ public class KoreDriver(
         }
         val intent = declaredIntents(route = route).firstOrNull { it.type == type }
             ?: throw KoreDriverException(
-                code = DriverErrorCode.UnknownIntent.wire,
+                code = KoreDriverErrorCode.UnknownIntent,
                 message = "Intent '$type' is unavailable on the active screen",
             )
         if (!dispatchable(
@@ -396,30 +356,44 @@ public class KoreDriver(
         ) {
             throw denied()
         }
-        val viewModel = active.viewModel ?: throw unavailable()
+        return Target(
+            host = host,
+            id = active.id,
+            route = route,
+            viewModel = active.viewModel ?: throw unavailable(),
+        )
+    }
+
+    private suspend fun execute(
+        target: Target,
+        type: String,
+        json: String,
+        screen: String?,
+        timeout: Duration,
+        started: TimeSource.Monotonic.ValueTimeMark,
+        onStart: () -> Unit,
+    ): KoreDispatchResult {
         val remaining = timeout - started.elapsedNow()
         if (remaining <= Duration.ZERO) {
-            throw KoreDispatchTimeoutException(
-                timeout = timeout,
-                started = false,
-            )
+            throw notStarted(timeout = timeout)
         }
         val result = try {
-            viewModel.dispatchAwaiting(
+            target.viewModel.dispatchAwaiting(
+                onHandlerStart = onStart,
                 type = type,
                 json = json,
                 timeout = remaining,
             ) {
                 requireScreen(
-                    host = host,
+                    host = target.host,
                     screen = screen,
                 )
             }
         } catch (error: CancellationException) {
             currentCoroutineContext().ensureActive()
             requireScreen(
-                host = host,
-                screen = active.id,
+                host = target.host,
+                screen = target.id,
             )
             throw unavailable()
         }
@@ -430,21 +404,33 @@ public class KoreDriver(
             )
             else -> error
         }
-        if (actionError is KoreDriverException && actionError.code == DriverErrorCode.Stale.wire) {
+        if (actionError is KoreDriverException && actionError.code == KoreDriverErrorCode.Stale) {
             throw actionError
         }
         if (actionError is KoreDispatchTimeoutException && !actionError.started) {
             throw actionError
         }
-        val commands = result.navigationCommands
-        val budget = timeout - started.elapsedNow()
+        return if (actionError === result.error) result else result.copy(error = actionError)
+    }
+
+    private class Orders(
+        val items: List<KoreDriverOrder>,
+        val excluded: Boolean,
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun awaitOrders(
+        target: Target,
+        commands: List<NavCommand>,
+        budget: Duration,
+    ): Orders {
         if (budget > Duration.ZERO && commands.isNotEmpty()) {
             withTimeoutOrNull(timeout = budget) {
                 for (command in commands) command.receipt?.await()
             }
         }
-        val activeType = navigation.activeScreen(host = host)?.route?.type
-        val excluded = !visible(type = route) || (activeType != null && !visible(type = activeType))
+        val activeType = navigation.activeScreen(host = target.host)?.route?.type
+        val excluded = !visible(type = target.route) || (activeType != null && !visible(type = activeType))
         var reachedExcluded = excluded
         val orders = commands.map { command ->
             val receipt = command.receipt
@@ -470,35 +456,40 @@ public class KoreDriver(
                 error = outcome?.error.takeUnless { hideOrder },
             )
         }
-        if (reachedExcluded) {
-            KoreDriverDispatchResult(
-                effects = result.effects,
-                navigation = orders,
-                error = actionError,
-            )
+        return Orders(
+            items = orders,
+            excluded = reachedExcluded,
+        )
+    }
+
+    private fun dispatchResult(
+        target: Target,
+        result: KoreDispatchResult,
+        orders: Orders,
+        handled: Boolean,
+    ): KoreDriverDispatchResult {
+        val state = if (orders.excluded) {
+            KoreDriverState.Excluded
         } else {
-            val encoded = runCatching {
-                encodeState(
-                    viewModel = viewModel,
-                    state = result.state,
-                )
-            }
-            val encodingError = encoded.exceptionOrNull()
-            if (encodingError is CancellationException) {
-                throw encodingError
-            }
-            KoreDriverDispatchResult(
-                state = encoded.getOrNull(),
-                stateShape = model(route = route)?.uiState,
-                effects = result.effects,
-                navigation = orders,
-                error = actionError ?: encodingError,
+            encodeState(
+                route = target.route,
+                viewModel = target.viewModel,
+                state = result.state,
             )
         }
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        KoreDriverDispatchResult(error = error)
+        val error = result.error?.driverError()
+        if (!handled && error != null && error.code != KoreDriverErrorCode.TimeoutRunning) {
+            return KoreDriverDispatchResult.Rejected(
+                error = error,
+                snapshot = state,
+            )
+        }
+        return KoreDriverDispatchResult.Handled(
+            state = state,
+            effects = result.effects,
+            navigation = orders.items,
+            error = error ?: (state as? KoreDriverState.Unavailable)?.error?.driverError(),
+        )
     }
 
     /** Opens a visible destination by serial name and JSON arguments through its guards. */
@@ -527,41 +518,16 @@ public class KoreDriver(
         return result.redacted()
     }
 
-    /** Goes back on the host identified by the name returned by [screens]. */
-    public suspend fun back(host: String): KoreDriverNavigationResult = back(host = host(name = host))
-
-    /** Flow of completed navigations whose source and target destinations are visible. */
-    @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-    public fun history(): StateFlow<List<KoreNavigationEvent>> {
-        if (!allow(operation = KoreOperation.History)) {
-            throw denied()
-        }
-        val history = navigation.history
-
-        fun visibleEvents(events: List<KoreNavigationEvent>): List<KoreNavigationEvent> {
+    /** Checks history access at collection and on every upstream emission. */
+    public fun history(): Flow<List<KoreNavigationEvent>> = navigation.history
+        .map { events ->
             if (!allow(operation = KoreOperation.History)) {
                 throw denied()
             }
-            return events.filter {
+            events.filter {
                 visible(type = it.to.type) && it.from?.let { from -> visible(type = from.type) } != false
             }
-        }
-        return object : StateFlow<List<KoreNavigationEvent>> {
-            override val value: List<KoreNavigationEvent> get() = visibleEvents(events = history.value)
-            override val replayCache: List<List<KoreNavigationEvent>> get() = listOf(element = value)
-
-            override suspend fun collect(collector: FlowCollector<List<KoreNavigationEvent>>): Nothing {
-                var previous: List<KoreNavigationEvent>? = null
-                history.collect { events ->
-                    val visible = visibleEvents(events = events)
-                    if (visible != previous) {
-                        previous = visible
-                        collector.emit(value = visible)
-                    }
-                }
-            }
-        }
-    }
+        }.distinctUntilChanged()
 
     /** Returns the Kore spec generated by the app. */
     public fun spec(): JsonObject {
@@ -643,7 +609,7 @@ public class KoreDriver(
             Json.parseToJsonElement(string = argumentsJson)
         } catch (error: IllegalArgumentException) {
             return KoreDriverException(
-                code = DriverErrorCode.InvalidArguments.wire,
+                code = KoreDriverErrorCode.InvalidArguments,
                 message = "Arguments must form a valid JSON object",
             ).toDriverJson()
         }
@@ -659,7 +625,7 @@ public class KoreDriver(
         }
         return navigation.activeHosts().singleOrNull { driverName(host = it) == name }
             ?: throw KoreDriverException(
-                code = DriverErrorCode.UnknownHost.wire,
+                code = KoreDriverErrorCode.UnknownHost,
                 message = "Host '$name' is unavailable or its name is ambiguous",
             )
     }
@@ -728,10 +694,17 @@ public class KoreDriver(
         it.isNotBlank()
     }
 
-    private fun navigationTarget(route: JsonObject): JsonObject? {
+    private fun navigationTarget(route: JsonObject): KoreDriverTarget? {
         val type = route.string(key = "type")?.takeIf(predicate = ::navigable) ?: return null
-        val description = screenDescription(type = type) ?: return route
-        return JsonObject(content = route + ("description" to JsonPrimitive(value = description)))
+        val description = screenDescription(type = type)
+        return KoreDriverTarget(
+            type = type,
+            fragment = if (description == null) {
+                route
+            } else {
+                JsonObject(content = route + ("description" to JsonPrimitive(value = description)))
+            },
+        )
     }
 
     private fun dispatchable(
@@ -746,33 +719,69 @@ public class KoreDriver(
         )
 
     private fun encodeState(
-        viewModel: KoreViewModel<*, *, *>,
-        state: UiState,
-    ): JsonElement? = viewModel.driverStateJson(state = state)?.let(block = Json::parseToJsonElement)
+        route: String,
+        viewModel: KoreViewModel<*, *, *>?,
+        state: UiState? = viewModel?.uiState,
+    ): KoreDriverState {
+        val shape = model(route = route)?.uiState
+        return try {
+            val json = state?.let { viewModel?.driverStateJson(state = it) }
+            if (json == null) {
+                KoreDriverState.Unavailable(
+                    shape = shape,
+                    error = null,
+                )
+            } else {
+                KoreDriverState.Encoded(
+                    value = Json.parseToJsonElement(string = json),
+                    shape = shape,
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            KoreDriverState.Unavailable(
+                shape = shape,
+                error = error,
+            )
+        }
+    }
 }
 
+@OptIn(KoreInternalApi::class)
+private fun notStarted(timeout: Duration) = KoreDispatchTimeoutException(
+    timeout = timeout,
+    started = false,
+)
+
 internal fun denied() = KoreDriverException(
-    code = DriverErrorCode.Forbidden.wire,
+    code = KoreDriverErrorCode.Forbidden,
     message = "The driver does not allow this operation",
 )
 
 private fun unavailable() = KoreDriverException(
-    code = DriverErrorCode.Unavailable.wire,
+    code = KoreDriverErrorCode.Unavailable,
     message = "There is no active ViewModel for this host",
 )
 
 @OptIn(KoreInternalApi::class)
-internal fun Throwable.driverCode(): String = when (this) {
+private fun Throwable.driverCode(): KoreDriverErrorCode = when (this) {
     is KoreDriverException -> code
-    is KoreIntentDecodingException -> DriverErrorCode.Decoding.wire
-    is KoreIntentValidationException -> DriverErrorCode.Validation.wire
+    is KoreIntentDecodingException -> KoreDriverErrorCode.Decoding
+    is KoreIntentValidationException -> KoreDriverErrorCode.Validation
     is KoreDispatchTimeoutException -> if (started) {
-        DriverErrorCode.TimeoutRunning.wire
+        KoreDriverErrorCode.TimeoutRunning
     } else {
-        DriverErrorCode.TimeoutNotStarted.wire
+        KoreDriverErrorCode.TimeoutNotStarted
     }
-    else -> DriverErrorCode.Execution.wire
+    else -> KoreDriverErrorCode.Execution
 }
+
+internal fun Throwable.driverError() = KoreDriverError(
+    code = driverCode(),
+    message = message.orEmpty(),
+    cause = this,
+)
 
 // Model defaults hide whether the producer supplied a key.
 // Keep the original object for fragments returned verbatim.
