@@ -9,7 +9,6 @@ import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.navigation.Main
 import com.keltam.kore.navigation.koreAppSpec
 import com.keltam.kore.navigation.koreGraphSpec
-import com.keltam.kore.spec.ScreenKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -43,57 +42,63 @@ class KoreDriverTest {
         Dispatchers.resetMain()
     }
 
+    private val emptySchema = $$"""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object",""" +
+        """"properties":{},"required":[],"additionalProperties":false}"""
+
     @Test
-    fun givenV3Graph_whenOpeningApp_thenNormalizesBeforeReadingAndKeepsExtensions() {
+    fun givenV3Graph_whenOpeningApp_thenRemovesActionDescriptionAndKeepsIntent() {
+        // El generador v3 resolvía el grafo antes de envolver el módulo con schemaVersion.
+        val main = "com.keltam.kore.navigation.Main"
         val module = """
-            {"id":"app","graphs":[{"name":"Main"}],"future":42,"useCases":false,
-             "screens":[{"route":{"name":"Home","type":"home"},"graph":"Main","kind":"Floating",
-                         "viewModel":"Model","description":"Home","extension":true,"deepLink":{"legacy":1}}],
-             "viewModels":[{"name":"Model","dispatchable":true,"intents":[
-               {"type":"open","inputSchema":{"type":"string","additionalProperties":true},
-                "action":{"description":"Previous","extra":1}}]}]}
+            {"id":"app","screens":[{"route":{"name":"demo.Home","type":"home"},"graph":"$main",
+             "kind":"Screen","guards":[],"description":"Home","viewModel":"demo.Model","inputSchema":$emptySchema}],
+             "shells":[],"graphs":[{"name":"$main"}],
+             "viewModels":[{"name":"demo.Model","dispatchable":true,"description":"Home",
+             "uiState":{"name":"demo.State","fields":[]},
+             "intents":[{"name":"demo.Open","type":"open","description":"","inputSchema":$emptySchema,"fields":[],
+             "action":{"name":"open","description":"Previous","handles":"demo.Open",
+                       "navigatesTo":[],"returnsResult":[]}}],
+             "effects":[{"name":"com.keltam.kore.UiEffect","fields":[]}],"substates":[]}],
+             "useCases":[],"repositories":[],"dataSources":[],"apis":[],"substates":[]}
         """.trimIndent()
         val graph = koreGraphSpec(
-            moduleJson = """{"schemaVersion":3,"modules":[$module]}""",
-            graphs = mapOf(pair = "Main" to Main),
+            moduleJson = module,
+            graphs = mapOf(pair = main to Main),
         )
-        assertEquals(
-            expected = graph,
-            actual = koreGraphSpec(
-                moduleJson = module,
-                graphs = mapOf(pair = "Main" to Main),
-            ),
-        )
-        assertFalse(actual = "Previous" in graph)
         assertContains(
             charSequence = graph,
-            other = """"kind":"Floating"""",
+            other = """"description":"Previous"""",
         )
         val app = koreAppSpec(moduleSpecs = mapOf(pair = "app" to graph))
+        assertEquals(
+            expected = app,
+            actual = koreAppSpec(moduleSpecs = mapOf(pair = "app" to """{"schemaVersion":3,"modules":[$graph]}""")),
+        )
         val driver = KoreDriver(
             navigation = KoreNavigation(),
             specJson = app,
         )
-        val raw = driver.spec().objects(key = "modules").single()
+        val document = driver.spec()
         assertEquals(
-            expected = JsonPrimitive(value = 42),
-            actual = raw["future"],
+            expected = JsonPrimitive(value = 4),
+            actual = document["schemaVersion"],
         )
+        val moduleSpec = document.objects(key = "modules").single()
+        val model = moduleSpec.objects(key = "viewModels").single()
+        val intent = model.objects(key = "intents").single()
+        assertFalse(actual = "description" in intent.getValue(key = "action").jsonObject)
         assertEquals(
-            expected = JsonPrimitive(value = true),
-            actual = raw.objects(key = "screens").single()["extension"],
-        )
-        val typed = decodeAppSpec(spec = driver.spec()).modules.single()
-        assertEquals(
-            expected = ScreenKind.Unknown,
-            actual = typed.screens
-                .orEmpty()
-                .single()
-                .kind,
+            expected = JsonPrimitive(value = "open"),
+            actual = intent["type"],
         )
         assertEquals(
             expected = "Home",
-            actual = typed.viewModels.single().description,
+            actual = decodeAppSpec(spec = document)
+                .modules
+                .single()
+                .viewModels
+                .single()
+                .description,
         )
         assertContains(
             iterable = driver.tools().map { it.name },
@@ -103,22 +108,17 @@ class KoreDriverTest {
 
     @Test
     fun givenSparseLegacyModule_whenAssembledOrReadDirectly_thenUpgradesWithoutLosingData() {
-        val module = """{"id":"app","extension":1,"apis":[{"ktorfit":"old"}]}"""
-        val normalized = """{"id":"app","extension":1,"apis":[{"client":"old"}]}"""
+        val module = """{"id":"app","extension":1,"apis":[{"name":"demo.Api","ktorfit":"old","endpoints":[]}]}"""
+        val normalized = """{"id":"app","extension":1,"apis":[{"name":"demo.Api","endpoints":[],"client":"old"}]}"""
         val expected = """{"schemaVersion":4,"modules":[$normalized]}"""
         for (json in listOf(module, """{"schemaVersion":2,"modules":[$module]}""", expected)) {
             val fragments = mapOf(pair = "app" to json)
             val assembled = assembleKoreSpec(moduleSpecs = fragments)
-            val app = koreAppSpec(moduleSpecs = fragments)
             assertEquals(
                 expected = expected,
                 actual = assembled,
             )
-            assertEquals(
-                expected = expected,
-                actual = app,
-            )
-            for (input in listOf(json, assembled, app)) {
+            for (input in listOf(json, assembled)) {
                 val driver = KoreDriver(
                     navigation = KoreNavigation(),
                     specJson = input,
@@ -142,9 +142,13 @@ class KoreDriverTest {
 
     @Test
     fun givenExplicitV4Defaults_whenAssembling_thenPreservesTextAndOrder() {
-        val module = """{"id":"app","apis":[{"name":"Api","client":null,"endpoints":[]}],""" +
-            """"screens":[{"driver":true}],"viewModels":[],"useCases":[],"repositories":[],""" +
-            """"dataSources":[],"substates":[],"future":{}}"""
+        val module = """{"id":"app","screens":[{"route":{"name":"demo.Home","type":"home"},""" +
+            """"graph":"com.keltam.kore.navigation.Main","kind":"Screen","guards":[],"description":"",""" +
+            """"viewModel":"demo.Model","inputSchema":$emptySchema,"driver":true,"shell":null}],""" +
+            """"shells":[],"graphs":[{"name":"com.keltam.kore.navigation.Main",""" +
+            """"host":"com.keltam.kore.navigation.MainHost"}],""" +
+            """"viewModels":[],"useCases":[],"repositories":[],"dataSources":[],""" +
+            """"apis":[{"name":"demo.Api","client":null,"endpoints":[]}],"substates":[]}"""
         val json = """{"schemaVersion":4,"modules":[$module]}"""
         val fragments = mapOf(pair = "app" to json)
         assertEquals(

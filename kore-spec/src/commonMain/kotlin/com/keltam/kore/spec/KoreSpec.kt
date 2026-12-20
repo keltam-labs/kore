@@ -11,7 +11,9 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Compact JSON that omits default values and preserves explicit shell overrides. */
 public val KoreSpecJson: Json = Json {
@@ -32,7 +34,7 @@ public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromStrin
 /**
  * Escribe un documento v4. A diferencia de [decodeKoreSpec], exige tipos de pantalla
  * conocidos, guards sin repetir y un inputSchema para cada pantalla e intent.
- * El contenido de cada inputSchema se conserva como un objeto JSON opaco.
+ * Valida la cabecera de inputSchema y conserva sin interpretar las propiedades y definiciones.
  *
  * @throws IllegalArgumentException si el modelo incumple estas condiciones o la versión no es 4.
  */
@@ -43,21 +45,51 @@ public fun encodeKoreSpec(spec: KoreSpec): String {
         for ((position, screen) in module.screens.orEmpty().withIndex()) {
             val destination = "$location, screen ${screen.route.name.ifEmpty { "[$position]" }}"
             require(value = screen.kind != ScreenKind.Unknown) { "$destination: unknown screen kind." }
-            requireNotNull(value = screen.inputSchema) { "$destination: missing inputSchema." }
+            validateInputSchema(
+                schema = screen.inputSchema,
+                location = destination,
+            )
             val guards = screen.guards.orEmpty()
             require(value = guards.size == guards.toSet().size) { "$destination: duplicate guards." }
         }
         for ((position, model) in module.viewModels.withIndex()) {
             for ((variant, intent) in model.intents.withIndex()) {
-                requireNotNull(value = intent.inputSchema) {
-                    val owner = model.name.ifEmpty { "[$position]" }
-                    val name = intent.name.ifEmpty { "[$variant]" }
-                    "$location, ViewModel $owner, intent $name: missing inputSchema."
-                }
+                val owner = model.name.ifEmpty { "[$position]" }
+                val name = intent.name.ifEmpty { "[$variant]" }
+                validateInputSchema(
+                    schema = intent.inputSchema,
+                    location = "$location, ViewModel $owner, intent $name",
+                )
             }
         }
     }
     return KoreSpecJson.encodeToString(value = spec)
+}
+
+private val inputSchemaKeys = setOf(
+    "\$schema",
+    "type",
+    "description",
+    "properties",
+    "required",
+    "additionalProperties",
+    "\$defs",
+)
+
+private fun validateInputSchema(
+    schema: JsonObject?,
+    location: String,
+) {
+    requireNotNull(value = schema) { "$location: missing inputSchema." }
+    val required = schema["required"]
+    require(
+        value = schema["\$schema"] == JsonPrimitive(value = "https://json-schema.org/draft/2020-12/schema") &&
+            schema["type"] == JsonPrimitive(value = "object") && schema["properties"] is JsonObject &&
+            required is JsonArray && required.all { it is JsonPrimitive && it.isString } &&
+            schema["additionalProperties"] == JsonPrimitive(value = false) &&
+            ("description" !in schema || (schema["description"] as? JsonPrimitive)?.isString == true) &&
+            ("\$defs" !in schema || schema["\$defs"] is JsonObject) && schema.keys.all { it in inputSchemaKeys },
+    ) { "$location: invalid inputSchema." }
 }
 
 /** A versioned inventory of the declarations in one module or an entire app. */

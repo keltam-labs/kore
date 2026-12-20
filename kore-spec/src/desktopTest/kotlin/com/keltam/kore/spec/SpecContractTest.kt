@@ -105,6 +105,64 @@ class SpecContractTest {
     }
 
     @Test
+    fun givenInvalidInputSchemaHeaders_whenEncoding_thenRejectScreensAndIntents() {
+        val invalidFields = listOf(
+            $$"""{"$schema":"https://json-schema.org/draft/2019-09/schema"}""",
+            """{"type":"string"}""",
+            """{"properties":[]}""",
+            """{"required":{}}""",
+            """{"required":[1]}""",
+            """{"additionalProperties":true}""",
+            """{"additionalProperties":"false"}""",
+            """{"description":null}""",
+            $$"""{"$defs":[]}""",
+            """{"oneOf":[]}""",
+        )
+        val invalid = invalidFields.map { fields ->
+            JsonObject(content = inputSchema + KoreSpecJson.parseToJsonElement(string = fields).jsonObject)
+        }
+        val incomplete = inputSchema.keys.map { JsonObject(content = inputSchema - it) }
+        for (schema in invalid + incomplete + JsonObject(content = emptyMap())) {
+            val screen = """{"route":{"name":"Home"},"kind":"Screen","inputSchema":$schema}"""
+            val model = """{"name":"Editor","intents":[{"name":"Save","inputSchema":$schema}]}"""
+            val cases = mapOf(
+                """"screens":[$screen]""" to "screen Home",
+                """"viewModels":[$model]""" to "ViewModel Editor, intent Save",
+            )
+            for ((fields, location) in cases) {
+                val json = """{"schemaVersion":4,"modules":[{"id":"app",$fields}]}"""
+                val spec = decodeKoreSpec(json = json)
+                val error = assertFailsWith<IllegalArgumentException> { encodeKoreSpec(spec = spec) }
+                assertEquals(
+                    expected = "Module app, $location: invalid inputSchema.",
+                    actual = error.message,
+                    message = schema.toString(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun givenValidInputSchemaHeader_whenEncoding_thenPreserveNestedKeywords() {
+        val schema = $$"""
+            {"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","description":"Edit",
+             "properties":{"item":{"$ref":"#/$defs/Item"}},"required":["item"],"additionalProperties":false,
+             "$defs":{"Item":{"oneOf":[true,{}],"x-extra":42}}}
+        """.trimIndent()
+        val screen = """{"kind":"Screen","inputSchema":$schema}"""
+        val json = """{"schemaVersion":4,"modules":[{"id":"app","screens":[$screen]}]}"""
+        val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+        val module = decodeKoreSpec(json = encoded).modules.single()
+        assertEquals(
+            expected = KoreSpecJson.parseToJsonElement(string = schema).jsonObject,
+            actual = module.screens
+                .orEmpty()
+                .single()
+                .inputSchema,
+        )
+    }
+
+    @Test
     fun givenOpenOrMissingInputSchema_whenEncoding_thenPreservesItsPresenceAndKeywords() {
         val schema = """{"additionalProperties":{"type":"integer"},"oneOf":[true,{}],"x-extra":42}"""
         for (fields in listOf("{}", """{"inputSchema":$schema}""")) {
