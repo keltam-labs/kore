@@ -148,9 +148,7 @@ class CuentaViewModelTest {
     }
 }
 
-internal fun cuentaViewModel() = CuentaViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun cuentaViewModel() = CuentaViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchCuentaViewModelIntent(
@@ -207,7 +205,5 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Actualiza la pantalla Cuenta",
-)
+@Description(value = "Actualiza la pantalla Cuenta")
 data object CuentaRoute

@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"text/template"
 	"unicode"
+	"unicode/utf16"
 )
 
 //go:embed templates
@@ -28,11 +29,30 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"shortName":          shortName,
 	"htmlEscape":         html.EscapeString,
 	"quote":              kotlinString,
+	"namedCall":          namedCall,
 	"split":              strings.Fields,
 	"featurePackageName": featurePackageName,
 	"usecaseBase":        func(name string) string { return strings.TrimSuffix(name, "UC") },
 	"apiBase":            func(name string) string { return strings.TrimSuffix(name, "RemoteDS") },
 }).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
+
+// E1 separa dos o más argumentos. Para uno, short-expression mide la línea
+// completa (incluida la sangría y lo que sigue al cierre) en unidades UTF-16.
+func namedCall(prefix, tail string, args ...string) string {
+	args = slices.DeleteFunc(args, func(arg string) bool { return arg == "" })
+	if len(args) == 0 {
+		return prefix + "()" + tail
+	}
+	if len(args) == 1 {
+		line := prefix + "(" + args[0] + ")" + tail
+		if len(utf16.Encode([]rune(line))) <= 120 {
+			return line
+		}
+	}
+	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " "))]
+	next := "\n" + indent + "    "
+	return prefix + "(" + next + strings.Join(args, ","+next) + ",\n" + indent + ")" + tail
+}
 
 func kotlinString(value string) string {
 	var result strings.Builder

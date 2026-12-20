@@ -12,9 +12,7 @@ class CargarUC {
         val text: String,
     )
 
-    operator fun invoke(): Result = Result(
-        text = "Listo",
-    )
+    operator fun invoke(): Result = Result(text = "Listo")
 }
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase

@@ -138,9 +138,7 @@ class HistorialViewModelTest {
     }
 }
 
-internal fun historialViewModel() = HistorialViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun historialViewModel() = HistorialViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchHistorialViewModelIntent(
@@ -194,7 +192,5 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Actualiza la pantalla Historial",
-)
+@Description(value = "Actualiza la pantalla Historial")
 data object HistorialRoute

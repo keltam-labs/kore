@@ -145,9 +145,7 @@ class DetalleViewModelTest {
     }
 }
 
-internal fun detalleViewModel() = DetalleViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun detalleViewModel() = DetalleViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchDetalleViewModelIntent(
@@ -204,7 +202,5 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Línea 1\nLínea \"2\" y \$valor",
-)
+@Description(value = "Línea 1\nLínea \"2\" y \$valor")
 data object DetalleRoute

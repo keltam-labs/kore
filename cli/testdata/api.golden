@@ -15,9 +15,7 @@ internal data class PerfilDto(
 )
 
 @DtoMapper
-internal fun PerfilDto.toPerfil() = Perfil(
-    text = text,
-)
+internal fun PerfilDto.toPerfil() = Perfil(text = text)
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
 @file:Suppress("ktlint:standard:package-name")
 

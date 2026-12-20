@@ -28,9 +28,7 @@ class DetalleViewModelTest {
     }
 }
 
-internal fun detalleViewModel() = DetalleViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun detalleViewModel() = DetalleViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchDetalleViewModelIntent(

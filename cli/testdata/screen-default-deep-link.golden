@@ -145,9 +145,7 @@ class NoteDetailViewModelTest {
     }
 }
 
-internal fun noteDetailViewModel() = NoteDetailViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun noteDetailViewModel() = NoteDetailViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchNoteDetailViewModelIntent(
@@ -205,13 +203,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Actualiza la pantalla NoteDetail",
-)
+@Description(value = "Actualiza la pantalla NoteDetail")
 data class NoteDetailRoute(
     val id: String,
-    @SerialName(
-        value = "note-title",
-    )
+    @SerialName(value = "note-title")
     val _arg2: String,
 )

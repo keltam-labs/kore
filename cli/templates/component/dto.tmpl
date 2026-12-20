@@ -11,13 +11,9 @@ internal data class {{.Name}}Dto(
 
 {{/* ktlint une el constructor a la firma siempre que quepa. */ -}}
 {{$signature := printf "internal fun %sDto.to%s() =" .Name .Name -}}
-{{$call := printf "%s(" .Name -}}
+{{$call := printf "%s(text = text)" .Name -}}
 @DtoMapper
 {{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
-    {{$call}}
-        text = text,
-    )
+{{namedCall (printf "    %s" .Name) "" "text = text"}}
 {{else}}{{$signature}} {{$call}}
-    text = text,
-)
 {{end -}}

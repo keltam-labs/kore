@@ -495,6 +495,52 @@ func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	}
 }
 
+func TestNamedCallLength(t *testing.T) {
+	const prefix = "    @SerialName"
+	// La tilde ocupa una unidad UTF-16 y el emoji, dos.
+	value := strings.Repeat("á", 120-len(prefix+`(value = "")`)-2) + "🌍"
+	arg := "value = " + kotlinString(value)
+	if got := namedCall(prefix, "", arg); got != prefix+"("+arg+")" {
+		t.Errorf("se partió una línea de 120 caracteres: %s", got)
+	}
+	arg = "value = " + kotlinString(value+"x")
+	if got := namedCall(prefix, "", arg); got != prefix+"(\n        "+arg+",\n    )" {
+		t.Errorf("se esperaba el argumento en su propia línea: %s", got)
+	}
+}
+
+func TestShortExpressions(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	invoke(t, root, "new", "feature", "perfil")
+	const data = "features/perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/data/api/"
+	const ui = "features/perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/perfil/ui/"
+	for _, tc := range []struct {
+		kind, name, path, want string
+	}{
+		{"api", "Perfil", data + "PerfilDto.kt",
+			"internal fun PerfilDto.toPerfil() = Perfil(text = text)"},
+		{"api", "CustomerPaymentDetailHistory", data + "CustomerPaymentDetailHistoryDto.kt",
+			"internal fun CustomerPaymentDetailHistoryDto.toCustomerPaymentDetailHistory() =\n" +
+				"    CustomerPaymentDetailHistory(text = text)"},
+		{"screen", "Otra", ui + "otra/OtraViewModelTest.kt",
+			"internal fun otraViewModel() = OtraViewModel(savedStateHandle = SavedStateHandle()).also {"},
+		// Con el sufijo «.also {», la primera línea ocupa exactamente 120 caracteres.
+		{"screen", "CustomerPaymentInfo", ui + "customerpaymentinfo/CustomerPaymentInfoViewModelTest.kt",
+			"internal fun customerPaymentInfoViewModel() = CustomerPaymentInfoViewModel(savedStateHandle = SavedStateHandle()).also {"},
+		{"screen", "CustomerPaymentItems", ui + "customerpaymentitems/CustomerPaymentItemsViewModelTest.kt",
+			"internal fun customerPaymentItemsViewModel() = CustomerPaymentItemsViewModel(\n" +
+				"    savedStateHandle = SavedStateHandle(),\n).also {"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invoke(t, root, "new", tc.kind, "perfil", tc.name)
+			if got := string(read(t, root, tc.path)); !strings.Contains(got, "\n"+tc.want+"\n") {
+				t.Errorf("se esperaba %s en %s", tc.want, got)
+			}
+		})
+	}
+}
+
 func TestNewLongComponentNames(t *testing.T) {
 	// Con el paquete corto se comprueban incluso los imports con alias de E11.
 	t.Run("todas las líneas", func(t *testing.T) {

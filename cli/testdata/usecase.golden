@@ -18,9 +18,7 @@ class GuardarUC {
         val text: String,
     )
 
-    operator fun invoke(params: Params): Result = Result(
-        text = params.text.trim(),
-    )
+    operator fun invoke(params: Params): Result = Result(text = params.text.trim())
 }
 === features/mi-perfil/domain/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUCTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
