@@ -1,7 +1,6 @@
 package com.keltam.kore.driver
 
 import com.keltam.kore.navigation.KoreNavigation
-import com.keltam.kore.spec.fixtures.driverSpec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

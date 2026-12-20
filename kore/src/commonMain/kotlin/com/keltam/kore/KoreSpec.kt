@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -61,7 +60,7 @@ private fun JsonElement.compatibleValue(descriptor: SerialDescriptor): JsonEleme
         }
         StructureKind.MAP -> this as? JsonObject
         PrimitiveKind.STRING, SerialKind.ENUM -> (this as? JsonPrimitive)?.takeIf { it.isString }
-        PrimitiveKind.BOOLEAN -> (this as? JsonPrimitive)?.takeIf { it.booleanOrNull != null }
+        PrimitiveKind.BOOLEAN -> takeIf { it == JsonPrimitive(value = true) || it == JsonPrimitive(value = false) }
         else -> this
     }
 }
@@ -86,8 +85,12 @@ private fun JsonObject.normalizedModules(fragment: Boolean = false): List<JsonOb
     return when (version) {
         null, JsonPrimitive(value = 2) -> modules.map { it.upgradeV2Client().removeActionDescriptions() }
         JsonPrimitive(value = 3) -> modules.map { it.removeActionDescriptions() }
-        JsonPrimitive(value = 4) -> modules
-        else -> throw IllegalArgumentException("Unsupported schemaVersion: $version. Expected 2, 3 or 4.")
+        else -> {
+            require(value = !fragment || version == JsonPrimitive(value = 4)) {
+                "Unsupported schemaVersion: $version. Expected 2, 3 or 4."
+            }
+            modules
+        }
     }
 }
 

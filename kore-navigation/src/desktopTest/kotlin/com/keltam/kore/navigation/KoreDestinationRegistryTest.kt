@@ -85,7 +85,7 @@ class KoreDestinationRegistryTest {
             Second.Session::class to "Second.Session",
         )
         val json = koreGraphSpec(
-            moduleJson = graphModule,
+            moduleJson = """{"graphs":[{"name":"Main"}]}""",
             graphs = mapOf(
                 pair =
                     "Main" to graph,
@@ -113,7 +113,7 @@ class KoreDestinationRegistryTest {
     fun givenUnregisteredKey_whenGeneratingSpec_thenUsesSimpleNameAndBuiltInHostName() {
         val graph = object : KoreGraph(guards = listOf(element = First.Session)) {}
         val json = koreGraphSpec(
-            moduleJson = graphModule,
+            moduleJson = """{"graphs":[{"name":"Main"}]}""",
             graphs = mapOf(
                 pair =
                     "Main" to graph,
@@ -146,7 +146,7 @@ class KoreDestinationRegistryTest {
         val graph = object : KoreGraph(guards = listOf(First.Session, Second.Session)) {}
         val error = assertFailsWith<IllegalStateException> {
             koreGraphSpec(
-                moduleJson = graphModule,
+                moduleJson = """{"graphs":[{"name":"Main"}]}""",
                 graphs = mapOf(
                     pair =
                         "Main" to graph,
@@ -182,8 +182,3 @@ class KoreDestinationRegistryTest {
         object Session : KoreGuardKey
     }
 }
-
-private val graphModule = """
-    {"id":"app","graphs":[{"name":"Main"}],"viewModels":[],"useCases":[],
-     "repositories":[],"dataSources":[],"apis":[],"substates":[]}
-""".trimIndent()

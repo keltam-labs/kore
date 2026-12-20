@@ -42,6 +42,24 @@ class SpecContractTest {
     }
 
     @Test
+    fun givenOpenOrMissingInputSchema_whenEncoding_thenPreservesItsPresenceAndKeywords() {
+        val schema = """{"additionalProperties":{"type":"integer"},"oneOf":[true,{}],"x-extra":42}"""
+        for (fields in listOf("{}", """{"inputSchema":$schema}""")) {
+            val screen = KoreSpecJson.decodeFromString<ScreenSpec>(string = fields)
+            val intent = KoreSpecJson.decodeFromString<IntentSpec>(string = fields)
+            val expected = KoreSpecJson.parseToJsonElement(string = fields).jsonObject["inputSchema"]
+            assertEquals(
+                expected = expected,
+                actual = KoreSpecJson.encodeToJsonElement(value = screen).jsonObject["inputSchema"],
+            )
+            assertEquals(
+                expected = expected,
+                actual = KoreSpecJson.encodeToJsonElement(value = intent).jsonObject["inputSchema"],
+            )
+        }
+    }
+
+    @Test
     fun givenScreenOverrides_whenEncoding_thenDistinguishMissingNullAndNamedShells() {
         val screen = decodeKoreSpec(json = singleScreenSpec(route = "Home"))
             .modules
@@ -73,7 +91,6 @@ class SpecContractTest {
     fun givenSchema_whenComparingDescriptors_thenMatchPropertiesAndRequiredFields() {
         val descriptors = mapOf(
             "module" to ModuleSpec.serializer().descriptor,
-            "inputSchema" to InputSchema.serializer().descriptor,
             "shell" to ShellSpec.serializer().descriptor,
             "screen" to ScreenSpec.serializer().descriptor,
             "graph" to GraphSpec.serializer().descriptor,
@@ -92,7 +109,7 @@ class SpecContractTest {
             val root = KoreSpecJson.parseToJsonElement(string = File(file).readText()).jsonObject
             val definitions = root.getValue(key = "\$defs").jsonObject
             assertEquals(
-                expected = definitions.keys,
+                expected = definitions.keys - "inputSchema",
                 actual = descriptors.keys,
             )
             checkProperties(
@@ -116,7 +133,6 @@ class SpecContractTest {
     private val emitted = mapOf(
         encodedKeys(value = KoreSpec(schemaVersion = 4)),
         encodedKeys(value = ModuleSpec()),
-        encodedKeys(value = InputSchema()),
         encodedKeys(value = ShellSpec()),
         encodedKeys(value = ScreenSpec()),
         encodedKeys(value = GraphSpec()),
@@ -150,7 +166,7 @@ class SpecContractTest {
             message = descriptor.serialName,
         )
         assertEquals(
-            expected = required,
+            expected = required - "inputSchema",
             actual = emitted.getValue(key = descriptor.serialName),
             message = descriptor.serialName,
         )

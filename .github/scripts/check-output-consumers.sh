@@ -39,7 +39,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "output-consumer"
-include(":features:notes:domain", ":features:notes:data", ":features:notes:ui", ":features:notes:fixture", ":apps:main")
+include(":coreOnly", ":features:notes:domain", ":features:notes:data", ":features:notes:ui", ":features:notes:fixture", ":apps:main")
 GRADLE
 
 # Declare plugins at the root so all modules share a classloader, including those without Kore.
@@ -51,7 +51,7 @@ plugins {
 }
 GRADLE
 
-for module in features/notes/{domain,data,ui} apps/main; do
+for module in features/notes/{domain,data,ui} apps/main coreOnly; do
     mkdir -p "$module/src/main/kotlin"
     cat > "$module/build.gradle.kts" <<GRADLE
 plugins {
@@ -147,6 +147,45 @@ suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit):
 }
 KOTLIN
 
+# El procesador usa la visibilidad de Json en el módulo consumidor para habilitar el decoder.
+cat >> coreOnly/build.gradle.kts <<'GRADLE'
+dependencies {
+    val serialization = libs.kotlinx.serialization.json.get().versionConstraint.requiredVersion
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:$serialization")
+}
+GRADLE
+cat > coreOnly/src/main/kotlin/CoreViewModel.kt <<'KOTLIN'
+package com.example.coreonly
+
+import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.Action
+import com.keltam.kore.KoreModel
+import com.keltam.kore.KoreViewModel
+import com.keltam.kore.UiEffect
+import com.keltam.kore.UiIntent
+import com.keltam.kore.UiState
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface Intent : UiIntent {
+    @Serializable
+    data class Save(val title: String) : Intent
+}
+
+data class State(val title: String = "") : UiState
+
+@KoreModel
+class CoreViewModel(handle: SavedStateHandle) : KoreViewModel<State, Intent, UiEffect>(
+    savedStateHandle = handle,
+    defaultUiState = { State() },
+) {
+    @Action(Intent.Save::class)
+    fun save(intent: Intent.Save) {
+        setUiState { copy(title = intent.title) }
+    }
+}
+KOTLIN
+
 # Include Positional.kt in the first build. If created between builds, the Gradle file watcher
 # on macOS may leave compileKotlin UP-TO-DATE without reading the file.
 # The E3 checker published to Maven Local must reject a positional call.
@@ -177,3 +216,12 @@ grep -Fx '    second = 2,' "$source"
 grep -Fx '    first: Int,' "$source"
 grep -Fx '    second: Int,' "$source"
 "$repo/gradlew" -p "$project" --console=plain :features:notes:fixture:compileKotlin :apps:main:compileKotlin
+
+"$repo/gradlew" -p "$project" --console=plain --no-build-cache -Pkore.mcp=false :coreOnly:compileKotlin 2>&1 | tee core-only.log
+grep -F 'Missing kotlinx-serialization-json in the module of com.example.coreonly.Intent' core-only.log
+generated=coreOnly/build/generated/ksp
+find "$generated" -name CoreViewModelDispatch.kt | grep -q .
+if grep -RE 'KoreIntentDecoder|decodeCoreViewModelIntent' "$generated"; then
+    echo "Unexpected intent decoder with serialization-core alone" >&2
+    exit 1
+fi

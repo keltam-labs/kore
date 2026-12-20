@@ -4,7 +4,6 @@ import com.keltam.kore.driver.KoreDriver
 import com.keltam.kore.driver.KoreDriverPolicy
 import com.keltam.kore.driver.KoreOperation
 import com.keltam.kore.navigation.KoreNavigation
-import com.keltam.kore.spec.fixtures.singleScreenSpec
 import io.ktor.client.plugins.plugin
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CancellationException
@@ -325,7 +324,7 @@ class KoreMcpTest {
     fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {
         val driver = KoreDriver(
             navigation = KoreNavigation(),
-            specJson = singleScreenSpec(route = "Note"),
+            specJson = """{"schemaVersion":4,"modules":[{"screens":[{"route":{"type":"Note"}}]}]}""",
             policy = KoreDriverPolicy { it != KoreOperation.History && it != KoreOperation.Spec },
         )
         assertNull(actual = driver.historyJson())

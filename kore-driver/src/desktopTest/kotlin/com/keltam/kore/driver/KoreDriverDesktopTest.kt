@@ -39,8 +39,6 @@ import com.keltam.kore.navigation.KoreNavigationScope
 import com.keltam.kore.navigation.Main
 import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.koreDestination
-import com.keltam.kore.spec.fixtures.driverSpec
-import com.keltam.kore.spec.fixtures.emptyInputSchema
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +60,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -77,6 +76,52 @@ class KoreDriverDesktopTest {
     @AfterTest
     fun closeKoin() {
         stopKoin()
+    }
+
+    // Capturas de origin/main (b2dd0107), una línea por operación. Solo cambia el ID de la entrada.
+    @Test
+    fun givenSpecVariants_whenReadingDriver_thenMatchesOriginalWireText() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        val navigation = startNavigation()
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreenId(host = MainHost))
+        val directory = File("src/desktopTest/resources/driver")
+        val inputs = directory.listFiles().orEmpty().filter { it.name.endsWith(suffix = ".input.json") }
+        assertTrue(actual = inputs.isNotEmpty())
+        for (input in inputs) {
+            val driver = KoreDriver(
+                navigation = navigation,
+                specJson = input.readText(),
+            )
+            val name = input.name.removeSuffix(suffix = ".input.json")
+            val expected = directory.resolve(relative = "$name.expected.jsonl").readLines()
+            val screen = Json
+                .parseToJsonElement(string = expected.first())
+                .jsonObject
+                .objects(key = "screens")
+                .single()
+            val recorded = screen.string(key = "screen")
+            val screens = if (recorded == null) {
+                expected.first()
+            } else {
+                expected.first().replace(
+                    oldValue = """"screen":"$recorded"""",
+                    newValue = """"screen":"$active"""",
+                )
+            }
+            assertEquals(
+                expected = listOf(element = screens) + expected.drop(n = 1),
+                actual = listOf(
+                    driver.screens().toString(),
+                    driver.spec().toString(),
+                    Json.encodeToString(value = driver.tools()),
+                ),
+                message = name,
+            )
+        }
     }
 
     @Test
@@ -517,18 +562,11 @@ class KoreDriverDesktopTest {
         val navigation = startNavigation()
         val spec = """
             {"schemaVersion":3,"modules":[{
-                "id":"app","useCases":[],"repositories":[],"dataSources":[],"apis":[],"substates":[],
-                "screens":[{"route":{"name":"Home","type":"main"},"viewModel":"Model","graph":"Main",
-                            "kind":"Screen","description":"","inputSchema":$emptyInputSchema}],
-                "viewModels":[{"name":"Model","dispatchable":true,"description":"","effects":[],"substates":[],
-                  "uiState":{"name":"State","fields":[]},"intents":[
-                    {"name":"Open","type":"open","description":"","inputSchema":$emptyInputSchema,"fields":[],
-                     "action":{"name":"open","handles":"Open","description":"Previous",
-                               "navigatesTo":[],"returnsResult":[]}},
-                    {"name":"Close","type":"close","description":"  ","inputSchema":$emptyInputSchema,"fields":[],
-                     "action":{"name":"close","handles":"Close","navigatesTo":[],"returnsResult":[]}},
-                    {"name":"Secret","type":"secret","description":"","inputSchema":$emptyInputSchema,"fields":[],
-                     "action":{"name":"secret","handles":"Secret","driver":false,"navigatesTo":[],"returnsResult":[]}}
+                "screens":[{"route":{"type":"main"},"viewModel":"Model"}],
+                "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+                    {"type":"open","action":{"description":"Previous"}},
+                    {"type":"close","description":"  ","action":{}},
+                    {"type":"secret","action":{"driver":false}}
                 ]}]
             }]}
         """.trimIndent()

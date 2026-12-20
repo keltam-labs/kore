@@ -10,7 +10,6 @@ import com.keltam.kore.navigation.Main
 import com.keltam.kore.navigation.koreAppSpec
 import com.keltam.kore.navigation.koreGraphSpec
 import com.keltam.kore.spec.ScreenKind
-import com.keltam.kore.spec.fixtures.driverSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -20,7 +19,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -467,9 +465,26 @@ internal fun assertForbidden(error: Throwable?) {
     )
 }
 
-internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
-
-internal fun JsonObject.objects(key: String): List<JsonObject> =
-    (this[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-
-internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal val driverSpec = """
+    {
+      "schemaVersion":4,
+      "modules":[{
+        "graphs":[{"name":"OtherGraph","host":"com.keltam.kore.driver.second.Panel"}],
+        "screens":[
+          {"route":{"type":"main"},"viewModel":"Model"},
+          {"route":{"type":"panel"},"description":"Side panel","viewModel":"Model"},
+          {"route":{"type":"protected"},"description":"Protected panel","viewModel":"Model"},
+          {"route":{"type":"target"},"description":"Final destination","viewModel":"Model"},
+          {"route":{"type":"hidden"},"description":"Private","viewModel":"Model","driver":false},
+          {"route":{"type":"other"},"description":"","viewModel":"Model","graph":"OtherGraph"}
+        ],
+        "viewModels":[{
+          "name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
+          "intents":[
+            {"type":"open","description":"Open the protected panel","inputSchema":{"type":"object"},"action":{"navigatesTo":[{"type":"protected"},{"type":"target"}]}},
+            {"type":"secret","inputSchema":{"type":"object"},"action":{"driver":false}}
+          ]
+        }]
+      }]
+    }
+""".trimIndent()

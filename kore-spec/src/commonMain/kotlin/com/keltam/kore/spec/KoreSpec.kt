@@ -4,7 +4,6 @@ package com.keltam.kore.spec
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
@@ -149,8 +148,7 @@ public data class ScreenSpec(
     public val description: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val viewModel: String = "",
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val inputSchema: InputSchema = InputSchema(),
+    public val inputSchema: JsonObject? = null,
     public val deepLink: String? = null,
     public val driver: Boolean = true,
 )
@@ -195,31 +193,11 @@ public data class IntentSpec(
     public val type: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val description: String = "",
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val inputSchema: InputSchema = InputSchema(),
+    public val inputSchema: JsonObject? = null,
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val fields: List<IntentFieldSpec> = emptyList(),
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val action: ActionSpec = ActionSpec(),
-)
-
-/** A JSON Schema document whose properties and local definitions can contain arbitrary schemas. */
-@Serializable
-public data class InputSchema(
-    @SerialName(value = "\$schema")
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val schema: String = "https://json-schema.org/draft/2020-12/schema",
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val type: String = "object",
-    public val description: String? = null,
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val properties: JsonObject = JsonObject(content = emptyMap()),
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val required: List<String> = emptyList(),
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val additionalProperties: Boolean = false,
-    @SerialName(value = "\$defs")
-    public val definitions: JsonObject? = null,
 )
 
 /** An action, its declared intent type and its navigation targets and results. */
