@@ -1,0 +1,140 @@
+---
+title: Navigation
+description: Declare typed routes, open destinations from actions and mount the host.
+---
+
+## Declare routes
+
+In a layered project, place routes in `navigation/routes`. Use a serializable object for a route
+without arguments and a serializable class for a route with data. Enable the Kotlin serialization
+plugin in the module that declares the routes. The modules that register screens and the module
+that collects destinations use `kore-navigation`.
+
+```kotlin title="NotesRoutes.kt"
+@Serializable
+data object NotesRoute
+
+@Serializable
+@Description(value = "Show the details of a note.")
+data class NoteDetailRoute(
+    val id: Long,
+)
+```
+
+## Register the destination
+
+For each `@KoreScreen`, KSP looks for a class named `<X>ViewModel` with `@KoreModel` in the same package.
+Name the function `<X>Screen` even for dialogs and sheets and use `Stateful<XViewModel> { … }` without taking the ViewModel as a parameter.
+The host creates the entry’s instance after the guards run. The screen exposes the ID through state.
+
+```kotlin title="NoteDetailScreen.kt"
+@KoreScreen(
+    deepLink = "notes/{id}",
+    route = NoteDetailRoute::class,
+    graph = Main::class,
+    kind = DestinationKind.Screen,
+)
+@Composable
+fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
+    val state by uiState()
+    Text(text = "Note ${state.noteId}")
+}
+```
+
+`Main` and `Screen` are the defaults. `Dialog` and `BottomSheet` open overlays with their own back stack entries.
+The `defaultUiState` block receives the entry’s `SavedStateHandle`. Use `toRoute` from `androidx.navigation`
+to read the route and store its `id` in the state the screen observes.
+
+```kotlin title="NoteDetailViewModel.kt"
+@Serializable
+data class NoteDetailUiState(val noteId: Long) : UiState
+
+sealed interface NoteDetailUiIntent : UiIntent
+
+@KoreModel
+class NoteDetailViewModel(savedStateHandle: SavedStateHandle) :
+    KoreViewModel<NoteDetailUiState, NoteDetailUiIntent, UiEffect>(
+        savedStateHandle = savedStateHandle,
+        defaultUiState = { NoteDetailUiState(noteId = toRoute<NoteDetailRoute>().id) },
+    )
+```
+
+Inside a ViewModel action you can also read the route with `route<NoteDetailRoute>()`
+from `com.keltam.kore.navigation`.
+
+## Navigate from an action
+
+Take `Navigator` as the last action parameter, after the intent if you consume it.
+In `navigatesTo`, declare the classes of the routes the action opens, uses as a boundary in `popUpTo`,
+looks up with `backTo` or installs with `replaceAll`.
+
+```kotlin title="NotesViewModel.kt"
+@Action(
+    OpenNote::class,
+    navigatesTo = [NoteDetailRoute::class, NotesRoute::class],
+)
+fun openNote(
+    intent: OpenNote,
+    nav: Navigator,
+) {
+    nav.navigate(route = NoteDetailRoute(id = intent.id)) {
+        popUpTo<NotesRoute>()
+        singleTop()
+    }
+}
+```
+
+`popUpTo<NotesRoute>()` removes the entries above Notes. `singleTop()` avoids duplicating the
+destination when it’s already on top. You can also go back or replace the back stack.
+
+| Command | What it does |
+|---|---|
+| `nav.back()` | Removes the active entry if there’s a previous one. |
+| `nav.backTo<NotesRoute>()` | Removes entries back to Notes. |
+| `nav.replaceAll(route = NotesRoute)` | Replaces the target host’s back stack with Notes. |
+
+`popUpTo<R>()` and `backTo<R>()` accept `inclusive = true` to remove the specified entry as well.
+
+## Mount the host
+
+Call `startKore()` at startup to load the generated registry. At the Compose root, mount the host
+with an instance of the start route.
+
+```kotlin
+@Composable
+fun NotesApp() {
+    KoreNavHost(start = NotesRoute)
+}
+```
+
+If the app uses its own `NavHost`, install the graph’s destinations in it. Pass the same controller
+to the host and `koreDestinations`.
+
+```kotlin
+@Composable
+fun NotesApp() {
+    val controller = rememberNavController()
+    NavHost(
+        navController = controller,
+        startDestination = NotesRoute,
+    ) {
+        koreDestinations(
+            graph = Main,
+            navController = controller,
+        )
+    }
+}
+```
+
+## Connect two features
+
+To open a destination in another feature, declare its route in `navigation/routes` and register the
+composable in the feature that displays it. The source feature uses the shared route to issue the
+command. The app brings both modules together.
+
+If the features also share an operation, declare its interface in a `core` module. The feature that
+implements the operation registers the implementation in Koin and the consumer injects the interface.
+The routes module holds the types that identify destinations, graphs and navigation keys.
+
+Continue with [Advanced navigation](/kore/guides/advanced-navigation/) or practice with the
+[Sync step](/kore/tutorial/08-signals/).

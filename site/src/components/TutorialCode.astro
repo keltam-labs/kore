@@ -1,26 +1,4 @@
 ---
-/**
- * <TutorialCode step="02-viewmodel" file="app/src/main/kotlin/TasksViewModel.kt" />
- *
- * Muestra un archivo del código del paso (site/tutorial/<step>/<file>) con el
- * componente Code de Starlight. Si el archivo no existe, el build falla.
- *
- * Props:
- * - step: string            directorio del paso, p. ej. "02-viewmodel".
- * - file: string            ruta dentro del paso, p. ej. "app/src/main/kotlin/TasksViewModel.kt".
- * - title?: string          título del marco (por defecto, file).
- * - ins?, mark?, del?       líneas o texto a marcar: "{3-5,9}", 7,
- *                           o un arreglo de números, rangos y textos ("validate:").
- * - lang?: string           lenguaje (por defecto, según la extensión).
- * - lineNumbers?: boolean   números de línea (por defecto, true).
- * - collapse?: string | string[]  rangos que se muestran plegados, p. ej. "1-12".
- * - lines?: [number, number]  rango inclusivo del archivo, empezando en 1.
- * - excerpt?: { from: string; through?: string }  primera línea que contiene
- *                           from y, si se indica, hasta la que contiene through.
- *   Con lines o excerpt, los números de collapse, ins, mark y del se refieren al
- *   archivo completo. Solo se aplica la parte que cae dentro del extracto.
- *   Los textos y expresiones regulares se buscan en el código mostrado.
- */
 import { Code } from '@astrojs/starlight/components';
 import {
 	excerptCollapse,
@@ -31,6 +9,11 @@ import {
 	type MarkerInput,
 } from '../lib/tutorial';
 
+/**
+ * File line numbers are one-based and inclusive. An excerpt starts at the first line
+ * containing "from" and ends at "through" if supplied. Markers and collapse ranges
+ * use file coordinates, while text and regular expressions match the displayed code.
+ */
 interface Props {
 	step: string;
 	file: string;
@@ -71,7 +54,7 @@ if (lines || excerpt) {
 		end = sourceLines.findIndex((line, index) => index >= start && line.includes(through));
 	}
 	if (start < 0 || end < start || end >= sourceLines.length) {
-		throw new Error(`[TutorialCode] Extracto inválido en ${step}/${file}`);
+		throw new Error(`[TutorialCode] Invalid excerpt in ${step}/${file}`);
 	}
 	selectedLines = [start + 1, end + 1];
 	const selected = sourceLines.slice(start, end + 1);

@@ -1,0 +1,55 @@
+---
+title: Generated files
+description: Identify the dispatcher, Koin module and entry point files by name and package.
+---
+
+The opening comment tells you whether the KSP processor or the Gradle plugin generated the file.
+
+| File | What it declares | Package and visibility |
+|---|---|---|
+| `NotesViewModelDispatch.kt` | Intent dispatch for `NotesViewModel`. | In the ViewModel package, `internal`. |
+| `NotesRepositoryQueued.kt` | Wrapper that queues calls in order. | In the repository implementation package, `internal`. |
+| `<Base>RemoteDSImpl.kt` | Implementation of `@RemoteDS`. | In the interface package, `internal`. |
+| `KoreModules.kt` in the app | `val koreModules: List<Module>` lists the app module first, followed by discovered modules sorted by ID. With manual KSP configuration and `kore.start` omitted or set to `true`, it also declares both `startKore` overloads. | Public, in `kore.package`. |
+| `KoreStart.kt` in the app with the plugin | `startKore()` and `startKore(config: KoinAppDeclaration)`, both returning `KoinApplication`. | Public, in the package configured in Gradle. |
+
+Tests in the same module can call the dispatcher generated for each `@KoreModel` and the remote implementation.
+
+```kotlin
+dispatchNotesViewModelIntent(
+    viewModel = viewModel,
+    intent = intent,
+)
+val remote = NotesRemoteDSImpl(
+    client = client,
+    errorMapper = null,
+)
+```
+
+For a nested remote interface, Kore joins the names with underscores, as in `Outer_NotesRemoteDSImpl`.
+
+The plugin's `generateKoreStart` task writes `build/generated/kore/start/kotlin/<package>/KoreStart.kt`.
+In Java and in Swift with a Kotlin/Native framework imported through Objective-C, call `KoreStartKt.startKore()`.
+With manual KSP configuration, `KoreModulesKt` declares the generated functions.
+
+`startKore { … }` applies the Koin configuration (logger, `allowOverride`, `androidContext` and properties)
+before loading `koreModules`. Additional modules in the block also load first. If an additional module and
+Kore register the same key, the default policy gives precedence to the Kore definition. With
+`allowOverride(override = false)`, startup fails. To replace a Kore definition, call `loadKoinModules(…)`
+after `startKore()` or start Koin manually with `startKoin` and load the replacement last.
+
+## Koin factories
+
+Koin can resolve instances of use cases, repositories and data sources registered as factories.
+For an `@RemoteDS` interface, request the interface, for example `get<NotesRemoteDS>()`.
+See [Layers](/kore/guides/layers/) and [Networking](/kore/guides/networking/).
+
+## Destination registry
+
+With `kore-navigation` on the classpath, KSP generates entries for the module's `@KoreScreen` composables.
+Each entry binds the route, graph and destination kind to the composable and its ViewModel.
+The registry includes bindings for shells, transitions and guards.
+
+The app collects destinations from its transitive dependencies. The app's `KoreModules.kt` exposes
+`koreDestinationRegistry`. With `startKore()`, Koin loads the registry that `KoreNavHost` uses.
+A custom host can also use it through `koreDestinations`. See [Navigation](/kore/guides/navigation/).

@@ -1,5 +1,4 @@
-// Fuentes del tutorial, cargadas en el build de Astro.
-// Vite omite los directorios ocultos por defecto. Las exclusiones también los protegen con exhaustive.
+// Load project sources at build time. Keep hidden build directories out even in exhaustive mode.
 const sources = import.meta.glob<string>([
 	'/tutorial/**/*.{kt,kts,toml,properties,md}',
 	'!/tutorial/**/build/**',
@@ -20,7 +19,7 @@ function load(entries: Record<string, string>, prefix: string) {
 
 load(sources, '/tutorial/');
 
-/** Los pasos con código, en orden (por nombre: 01-…, 02-…). */
+/** List step projects in numeric order. */
 export function stepDirs(): string[] {
 	return [...byStep.keys()].filter((step) => byStep.get(step)?.has('settings.gradle.kts')).sort();
 }
@@ -29,38 +28,38 @@ function requireStep(step: string, component: string): Map<string, string> {
 	const files = byStep.get(step);
 	if (!files?.has('settings.gradle.kts')) {
 		throw new Error(
-			`[${component}] No existe el paso "${step}": falta el directorio site/tutorial/${step}/ ` +
-				`(pasos con código: ${stepDirs().join(', ') || 'ninguno'}).`,
+			`[${component}] Unknown step "${step}": missing directory site/tutorial/${step}/ ` +
+				`(available steps: ${stepDirs().join(', ') || 'none'}).`,
 		);
 	}
 	return files;
 }
 
-/** Los archivos del paso, ordenados (rutas relativas al directorio del paso). */
+/** Paths are relative to the step directory. */
 export function listFiles(step: string, component = 'StepFiles'): string[] {
 	return [...requireStep(step, component).keys()].sort();
 }
 
-/** El contenido de un archivo del paso; si no existe, error. */
+/** A missing source file fails the build. */
 export function readFile(step: string, file: string, component = 'TutorialCode'): string {
 	const files = requireStep(step, component);
 	const content = files.get(file);
 	if (content === undefined) {
 		throw new Error(
-			`[${component}] No existe site/tutorial/${step}/${file}. Archivos del paso: ` +
+			`[${component}] Missing site/tutorial/${step}/${file}. Step files: ` +
 				[...files.keys()].sort().join(', '),
 		);
 	}
 	return content;
 }
 
-/** El contenido de un archivo del paso, o undefined si el paso o el archivo no existen. */
+/** Return undefined for a missing step or file. */
 export function readFileOptional(step: string | undefined, file: string): string | undefined {
 	if (!step) return undefined;
 	return byStep.get(step)?.get(file);
 }
 
-/** El paso con código anterior. */
+/** Find the previous project in tutorial order. */
 export function previousStep(step: string): string | undefined {
 	const dirs = stepDirs();
 	const i = dirs.indexOf(step);
@@ -84,7 +83,7 @@ export function langFor(file: string): string {
 	}
 }
 
-/** Quita el salto de línea final, para que el bloque no termine en una línea vacía. */
+/** Avoid a trailing blank line in the rendered block. */
 export function trimFinalNewline(s: string): string {
 	return s.replace(/\r\n/g, '\n').replace(/\n+$/, '');
 }
@@ -92,7 +91,7 @@ export function trimFinalNewline(s: string): string {
 export type MarkerInput = string | number | RegExp | (string | number | RegExp)[] | undefined;
 type Marker = string | RegExp | number | { range: string };
 
-/** Recorta un rango al extracto y lo convierte en líneas relativas a él. */
+/** Clip the range and make line numbers relative to the excerpt. */
 function excerptRange(range: string, excerpt: [number, number]): string | undefined {
 	const [start, end = start] = range.split('-').map(Number);
 	const first = Math.max(start, excerpt[0]);
@@ -115,13 +114,7 @@ export function excerptCollapse(
 	}));
 }
 
-/**
- * Convierte rangos de líneas al formato de expressive-code. Acepta:
- * - "{3-5,9}": líneas 3 a 5 y 9;
- * - 7: la línea 7;
- * - "7", "validate:" o /regex/: texto a marcar;
- * - un arreglo que combine esos valores.
- */
+/** Convert line ranges, numbers, text and regular expressions to Expressive Code markers. */
 export function toMarkers(input: MarkerInput, excerpt?: [number, number]): Marker[] | undefined {
 	if (input === undefined || input === null || input === '') return undefined;
 	const items = Array.isArray(input) ? input : [input];

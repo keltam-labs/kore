@@ -1,6 +1,6 @@
 ---
-title: ViewModel y acciones
-description: Asocia un intent con la acción que carga dos tareas de ejemplo.
+title: ViewModel and actions
+description: Bind an intent to the action that loads two sample tasks.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -13,37 +13,37 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '02-viewmodel';
 
-`TasksState` describe lo que pinta la ventana y `TasksIntent.Init` describe lo que ocurre al montarla.
-`@KoreModel` identifica el ViewModel. `@Action(TasksIntent.Init::class)` asocia el intent con
-`initialize`, que deja una lista con dos tareas en el estado.
+`TasksState` describes what the window displays and `TasksIntent.Init` describes what happens when it mounts.
+`@KoreModel` identifies the ViewModel. `@Action(TasksIntent.Init::class)` binds the intent to
+`initialize`, which puts a list of two tasks in the state.
 
-## Del intent a la acción
+## From intent to action
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[27, 52]} />
 
-Al enviar `Init`, Kore llama a `initialize()`.
+When you send `Init`, Kore calls `initialize()`.
 
-## Pruébalo
+## Try it
 
-Compara `tasks` antes y después del despacho de `Init`.
+Compare `tasks` before and after dispatching `Init`.
 
 <MviTimeline step={step} />
 
-## Archivos del proyecto
+## Project files
 
 <StepFiles step={step} />
 
-## Punto de control
+## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
-  La prueba comprueba que el primer intent deja las dos tareas con sus identificadores fijos.
+  The test checks that the first intent produces both tasks with their fixed IDs.
 </Checkpoint>
 
 <Quiz
-  question="¿Qué función ejecuta el despacho para Init?"
-  options={['initialize', 'setUiState directamente', 'main']}
+  question="Which function runs when you dispatch Init?"
+  options={["initialize", "setUiState directly", "main"]}
   answer={0}
-  explanation="`@Action(TasksIntent.Init::class)` asocia `Init` con `initialize()`."
+  explanation="`@Action(TasksIntent.Init::class)` binds `Init` to `initialize()`."
 />
 
 <StepProgress step={step} />

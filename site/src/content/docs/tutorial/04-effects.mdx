@@ -1,0 +1,52 @@
+---
+title: Effects
+description: Emit FocusDraft after adding a task and observe the delivery order.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialDiff from '../../../components/TutorialDiff.astro';
+
+export const step = '04-effects';
+
+After adding a task, we want to return focus to the field. The ViewModel requests this with
+`FocusDraft` once the task is on the list. In the next step the window will handle the effect.
+
+## Emit after saving
+
+`TasksEffect` declares the message the screen receives. The action sends it with `send()` when it accepts
+the title. The draft and list stay in the state so Compose can redraw them.
+
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+
+The [MVI concepts guide](/kore/guides/concepts/) explains the role of effects.
+
+## Try it
+
+Open `add` to see `FocusDraft` alongside the updated list.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/04-effects -Pkore.ios=false :app:test">
+  The test submits two valid tasks and one empty entry and checks the effects after each dispatch.
+</Checkpoint>
+
+<Quiz
+  question="When does the app send FocusDraft?"
+  options={["After saving a valid task", "Whenever the draft changes", "Every time Compose redraws the screen"]}
+  answer={0}
+  explanation="Add emits the effect after updating the list and clearing the draft."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

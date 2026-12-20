@@ -19,7 +19,7 @@ the presentation layer boilerplate. The generated code dispatches each intent to
 and registers ViewModels, use cases, repositories, data sources and layerless definitions in Koin.
 
 Kore connects typed routes to screens and lets you navigate from ViewModel actions.
-See the [navigation guide](https://docs.keltam.com/kore/guias/navegacion/).
+See the [navigation guide](https://docs.keltam.com/kore/guides/navigation/).
 
 ## Status
 
@@ -32,12 +32,12 @@ filename with the suffix `.es.md`. See the [glossary](doc/glossary.md) for terms
 
 - [Use Kore](doc/guide.md) to build a screen from the MVI contract through Koin registration.
 - [The processor](doc/processor.md) covers generated code and every `[Kore]` compile-time error.
-- [Deep links](site/src/content/docs/guias/deep-links.md) open screens from URLs on Android, iOS, Desktop and Web.
-- [Development MCP](site/src/content/docs/guias/mcp.md) lets you inspect the project and control a debuggable app.
-- [Use the driver](site/src/content/docs/guias/driver.md) to inspect and control the app in process.
-- [Integrate the agent](site/src/content/docs/guias/agente.md) to control the app with an embedded assistant.
-- [Set up agent chat](site/src/content/docs/guias/kore-agent-ui.md) with a bubble, a panel or a custom UI.
-- [Add speech](site/src/content/docs/guias/kore-speech.md) with the browser or Whisper.
+- [Deep links](site/src/content/docs/guides/deep-links.md) open screens from URLs on Android, iOS, Desktop and Web.
+- [Development MCP](site/src/content/docs/guides/mcp.md) lets you inspect the project and control a debuggable app.
+- [Use the driver](site/src/content/docs/guides/driver.md) to inspect and control the app in process.
+- [Integrate the agent](site/src/content/docs/guides/agent.md) to control the app with an embedded assistant.
+- [Set up agent chat](site/src/content/docs/guides/kore-agent-ui.md) with a bubble, a panel or a custom UI.
+- [Add speech](site/src/content/docs/guides/kore-speech.md) with the browser or Whisper.
 - [Unit, UI and integration tests](doc/testing.md) use `kore-test`.
 - [The desktop sample](samples/desktop/README.md) uses the full framework and runs in CI.
 - [The roadmap](doc/roadmap.md) covers structure checks and the CLI.
@@ -93,7 +93,7 @@ what it requests and on its properties to describe the arguments.
 the output in CI. `kore mcp` serves the spec and index to an MCP client and connects to the
 debuggable app if you enable the bridge.
 
-See the [CLI reference](https://docs.keltam.com/kore/referencia/cli/).
+See the [CLI reference](https://docs.keltam.com/kore/reference/cli/).
 
 ## Requirements
 
@@ -220,7 +220,7 @@ kore {
 With Kotlin 2.5.x, the plugin requires [named arguments](doc/style.md#e3--always-use-named-arguments)
 by default. To migrate one module at a time, set `kore { namedArguments = false }` in modules
 that still need work. With Kotlin 2.5.x, run `./gradlew koreNameArguments`, then `./gradlew spotlessApply`,
-review the changes and re-enable E3. See the [plugin reference](site/src/content/docs/referencia/plugin.mdx).
+review the changes and re-enable E3. See the [plugin reference](site/src/content/docs/reference/plugin.mdx).
 
 Kore applies the KSP version you declare and adds `kore` and `kore-compiler` at the plugin version.
 It also adds `kore-output` in every layer except Navigation and `kore-sync` wherever it configures KSP.
@@ -487,7 +487,7 @@ See the [HTTP client guide](doc/guide.md#6-http-clients).
 
 Browser tests for `js` and `wasmJs` in modules that include Ktor need a Karma adjustment.
 Kotlinx-io, which comes with Ktor, leaves an `import.meta` in the test bundle that the browser rejects.
-Apply the [fix in the testing guide](https://docs.keltam.com/kore/guias/pruebas/#karma-y-ktor-en-web).
+Apply the [fix in the testing guide](https://docs.keltam.com/kore/guides/testing/#karma-and-ktor-on-web).
 
 ### Speech on Web
 

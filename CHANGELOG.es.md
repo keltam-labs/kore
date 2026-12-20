@@ -145,7 +145,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ## [0.1.0] - 2026-12-12
 
 Primera versión comercial, publicada desde `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes
-Kotlin son `com.keltam.kore`, y la guía está en <https://docs.keltam.com/kore/>.
+Kotlin son `com.keltam.kore`, y la guía está en <https://docs.keltam.com/kore/es/>.
 
 ### Añadido
 

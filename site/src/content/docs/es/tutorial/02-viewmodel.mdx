@@ -1,0 +1,50 @@
+---
+title: ViewModel y acciones
+description: Asocia un intent con la acción que carga dos tareas de ejemplo.
+---
+
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import StepProgress from '../../../../components/StepProgress.astro';
+import NextStep from '../../../../components/NextStep.astro';
+import TutorialCode from '../../../../components/TutorialCode.astro';
+import StepFiles from '../../../../components/StepFiles.astro';
+import MviTimeline from '../../../../components/MviTimeline.astro';
+
+export const step = '02-viewmodel';
+
+`TasksState` describe lo que pinta la ventana y `TasksIntent.Init` describe lo que ocurre al montarla.
+`@KoreModel` identifica el ViewModel. `@Action(TasksIntent.Init::class)` asocia el intent con
+`initialize`, que deja una lista con dos tareas en el estado.
+
+## Del intent a la acción
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[27, 52]} />
+
+Al enviar `Init`, Kore llama a `initialize()`.
+
+## Pruébalo
+
+Compara `tasks` antes y después del despacho de `Init`.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
+  La prueba comprueba que el primer intent deja las dos tareas con sus identificadores fijos.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué función ejecuta el despacho para Init?"
+  options={['initialize', 'setUiState directamente', 'main']}
+  answer={0}
+  explanation="`@Action(TasksIntent.Init::class)` asocia `Init` con `initialize()`."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

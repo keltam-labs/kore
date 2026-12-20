@@ -70,15 +70,19 @@ for (const [id, row] of english) {
 		if (row[field] !== translation[field]) fail(`${id}: ${field} differs between languages`);
 	}
 
-	// The site uses Spanish group keys and shares the compiler message across locales.
-	const { legacyAnchor, severity, message, correction, context } = row;
-	const es = {
+	const { legacyAnchor, severity, message } = row;
+	diagnostics.push({
+		id, legacyAnchor, severity,
 		message: message.startsWith('[Kore] ') ? message : `[Kore] ${message}`,
-		correction: translation.correction,
-		context: translation.context,
-	};
-	diagnostics.push({ id, legacyAnchor, group: translation.group, severity, es, en: { correction, context } });
+		en: localized(row),
+		es: localized(translation),
+	});
 }
+
+function localized({ group, correction, context }) {
+	return { group, correction, context };
+}
+
 if (spanish.size) fail(`processor.md: missing ${[...spanish.keys()]}`);
 
 const data = JSON.stringify({ diagnostics }, null, '\t') + '\n';

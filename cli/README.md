@@ -2,14 +2,14 @@
 
 [Español](README.es.md)
 
-See the [installation guide](https://docs.keltam.com/kore/referencia/cli/#instalar) to configure
+See the [installation guide](https://docs.keltam.com/kore/reference/cli/#install) to configure
 `GOPRIVATE`, authenticate Git and download the CLI binaries from the private repository.
 
 If your project uses GitHub Packages, store `keltam.gpr.user` and `keltam.gpr.token` in
 `~/.gradle/gradle.properties`. When `GITHUB_ACTIONS` is `true`, the generated project reads
 `KORE_PACKAGES_USER` and `KORE_PACKAGES_TOKEN` from the environment. The workflow that `kore init`
 generates passes them from `vars.KORE_PACKAGES_USER` and `secrets.KORE_PACKAGES_TOKEN`.
-See [CI configuration](https://docs.keltam.com/kore/referencia/versiones/#configurar-ci).
+See [CI configuration](https://docs.keltam.com/kore/reference/versions/#configure-ci).
 
 To build from a checkout, use Go 1.26 or later. From `cli/`, run `go install ./cmd/kore` or
 `go build -o kore ./cmd/kore`. The binary includes the templates and the Gradle wrapper.
@@ -87,7 +87,7 @@ required `String` argument to the route. To keep the default pattern, run
 
 `kore init` configures the scheme and App Links with `--link-scheme` and `--link-domains`.
 The default scheme uses the package name with each `_` replaced by `-`. The
-[deep links guide](../site/src/content/docs/guias/deep-links.md) describes how each platform receives links.
+[deep links guide](../site/src/content/docs/guides/deep-links.md) describes how each platform receives links.
 
 ## Document your app
 
@@ -124,4 +124,4 @@ Register the server from the project root with `claude mcp add kore -- kore mcp`
 Use `kore mcp --dir /path/to/project` to specify another directory. The executable serves MCP
 over stdio and accepts a WebSocket connection from the debuggable app at `127.0.0.1:37941`.
 Configure the port with `mcp.port` in [kore.json](../doc/kore.schema.json). See the
-[MCP guide](../site/src/content/docs/guias/mcp.md) to enable the app and explore the tools.
+[MCP guide](../site/src/content/docs/guides/mcp.md) to enable the app and explore the tools.

@@ -6,7 +6,7 @@
 			if (saved === null) localStorage.setItem('starlight-theme', theme);
 			else theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 		} catch {
-			// El sitio conserva el tema oscuro si el navegador bloquea el almacenamiento.
+			// Keep the dark theme if the browser blocks storage.
 		}
 		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
 	})();

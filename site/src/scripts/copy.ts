@@ -1,9 +1,12 @@
-// Instala un solo manejador aunque la página tenga varios botones de copiar.
+import { ui } from '../lib/ui';
+
+// Share one handler across all copy buttons on a page.
 let installed = false;
 
 export function installCopyButtons() {
 	if (installed) return;
 	installed = true;
+	const t = ui(document.documentElement.lang);
 
 	const status = document.createElement('span');
 	status.className = 'kore-visually-hidden';
@@ -21,9 +24,9 @@ export function installCopyButtons() {
 		try {
 			await navigator.clipboard.writeText(text);
 			button.dataset.copied = '';
-			status.textContent = 'Copiado';
+			status.textContent = t.copied;
 		} catch {
-			status.textContent = 'No se pudo copiar';
+			status.textContent = t.copyFailed;
 		}
 		if (label) label.textContent = status.textContent;
 		window.setTimeout(() => {

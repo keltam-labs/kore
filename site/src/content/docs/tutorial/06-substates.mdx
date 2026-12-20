@@ -1,6 +1,6 @@
 ---
 title: Substates
-description: Abre la confirmación, reemplaza la edición y muestra el snackbar.
+description: Open the confirmation dialog, replace the edit form and show the snackbar.
 ---
 
 import TutorialCode from '../../../components/TutorialCode.astro';
@@ -13,41 +13,41 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '06-substates';
 
-La confirmación de borrado y el aviso tienen su propio slot de `UiSubstate`.
+The delete confirmation and the notification each have their own `UiSubstate` slot.
 
-## Abre y cierra una confirmación
+## Open and close a confirmation dialog
 
-`AskDelete` abre la confirmación con `enableOrReplace()`. Si el usuario confirma,
-`Delete` quita la tarea, cierra el slot y muestra un aviso que vence en tres segundos.
+`AskDelete` opens the confirmation dialog with `enableOrReplace()`. If the user confirms,
+`Delete` removes the task, closes the slot and shows a notification that expires after three seconds.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[135, 145]} />
 
-`DialogUiSubstate` muestra el diálogo mientras el slot está abierto. «Cancel» lo cierra
-con `dismiss()`. La edición usa el mismo patrón en una hoja.
+`DialogUiSubstate` displays the dialog while the slot is open. “Cancel” closes it
+with `dismiss()`. Editing uses the same pattern in a sheet.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[95, 107]} />
 
-## Pruébalo
+## Try it
 
-Compara `ask-delete` y `delete` para ver cómo se abre y se cierra la confirmación. En `add` y `notice-expires` puedes observar el aviso temporizado.
+Compare `ask-delete` and `delete` to see how the confirmation dialog opens and closes. In `add` and `notice-expires` you can see the timed notification.
 
 <MviTimeline step={step} />
 
-## Archivos del proyecto
+## Project files
 
 <StepFiles step={step} />
 
-## Punto de control
+## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/06-substates -Pkore.ios=false :app:test">
-  La prueba verifica apertura, reemplazo y cierre, y comprueba que guardar y borrar modifican la lista.
+  The test checks opening, replacement and closing and verifies that saving and deleting change the list.
 </Checkpoint>
 
 <Quiz
-  question="¿Qué llamada cierra la confirmación después de borrar?"
+  question="Which call closes the confirmation dialog after deletion?"
   options={["disableUiSubstate<ConfirmDelete>()", "enableOrReplace()", "Notice.enable(3.seconds)"]}
   answer={0}
-  explanation="disableUiSubstate cierra el slot de ConfirmDelete."
+  explanation="disableUiSubstate closes the ConfirmDelete slot."
 />
 
 <StepProgress step={step} />

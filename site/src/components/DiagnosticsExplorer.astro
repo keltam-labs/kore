@@ -1,33 +1,35 @@
 ---
+import { ui } from '../lib/ui';
 import catalog from '../data/diagnostics.json';
 import { diagnosticText } from '../lib/diagnostic-text.mjs';
 
+const t = ui(Astro.currentLocale);
 const diagnostics = catalog.diagnostics.map((entry) => diagnosticText(entry, Astro.currentLocale));
 const groups = [...new Set(diagnostics.map(({ group }) => group))];
 
-// Astro escapa cada fragmento, incluidos los parámetros <X> de los mensajes.
+// Astro escapes each fragment, including message placeholders such as <X>.
 const inline = (text: string) => text.split('`');
 ---
 
-<section class="kore-diagnostics not-content kore-ui" aria-label="Catálogo de diagnósticos" data-diagnostics>
+<section class="kore-diagnostics not-content kore-ui" aria-label={t.catalog} data-diagnostics>
 	<div class="filters" data-filters data-pagefind-ignore hidden>
 		<label>
-			Buscar por mensaje
+			{t.searchMessage}
 			<input type="search" data-query />
 		</label>
 		<label>
-			Grupo
+			{t.group}
 			<select data-group>
-				<option value="">Todos</option>
+				<option value="">{t.allGroups}</option>
 				{groups.map((group) => <option value={group}>{group}</option>)}
 			</select>
 		</label>
 		<label>
-			Severidad
+			{t.severity}
 			<select data-severity>
-				<option value="">Todas</option>
-				<option value="error">Errores</option>
-				<option value="warning">Avisos</option>
+				<option value="">{t.allSeverities}</option>
+				<option value="error">{t.errors}</option>
+				<option value="warning">{t.warnings}</option>
 			</select>
 		</label>
 	</div>
@@ -39,11 +41,11 @@ const inline = (text: string) => text.split('`');
 				{diagnostics.filter((entry) => entry.group === group).map(({ id, legacyAnchor, message, correction, severity, context }) => (
 					<li class="kore-card" id={id} data-legacy-anchor={legacyAnchor} tabindex="-1" data-diagnostic data-severity={severity}>
 						{legacyAnchor && <span id={legacyAnchor} class="legacy-anchor" aria-hidden="true" />}
-						<p class="metadata">{severity === 'error' ? 'Error' : 'Aviso'} · {group}</p>
+						<p class="metadata">{severity === 'error' ? t.error : t.warning} · {group}</p>
 						<p data-message>{inline(message).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
-						<p><strong>Qué hacer</strong> · {inline(correction).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
-						{context && <p><strong>Cuándo sale</strong> · {inline(context).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>}
-						<a data-pagefind-ignore href={`#${id}`} aria-label={`Enlace a ${message.replaceAll('`', '')}`}>Enlace al mensaje</a>
+						<p><strong>{t.fix}</strong> · {inline(correction).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
+						{context && <p><strong>{t.context}</strong> · {inline(context).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>}
+						<a data-pagefind-ignore href={`#${id}`} aria-label={`${t.linkTo} ${message.replaceAll('`', '')}`}>{t.messageLink}</a>
 					</li>
 				))}
 			</ul>
@@ -52,8 +54,11 @@ const inline = (text: string) => text.split('`');
 </section>
 
 <script>
+	import { ui } from '../lib/ui';
 	import legacyMessages from '../data/diagnostics.legacy-es.json';
 	import { diagnosticMatcher } from '../lib/diagnostic-search.mjs';
+
+	const t = ui(document.documentElement.lang);
 
 	for (const explorer of document.querySelectorAll<HTMLElement>('[data-diagnostics]')) {
 		const filters = explorer.querySelector<HTMLElement>('[data-filters]')!;
@@ -89,7 +94,7 @@ const inline = (text: string) => text.split('`');
 				section.section.hidden = visibleInGroup === 0;
 				visible += visibleInGroup;
 			}
-			count.textContent = visible ? `${visible} de ${entries.length} mensajes` : 'No hay mensajes que coincidan.';
+			count.textContent = visible ? `${visible} ${t.of} ${entries.length} ${t.messages}` : t.noResults;
 		}
 
 		function revealHash() {
@@ -104,7 +109,7 @@ const inline = (text: string) => text.split('`');
 		}
 
 		window.addEventListener('hashchange', revealHash);
-		// El navegador puede restaurar los campos al terminar la navegación.
+		// Browsers can restore form values after navigation.
 		window.addEventListener('pageshow', () => setTimeout(revealHash, 0));
 		query.addEventListener('input', filter);
 		group.addEventListener('change', filter);

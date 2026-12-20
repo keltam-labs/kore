@@ -1,0 +1,53 @@
+---
+title: ViewModel and actions
+description: Declare the contract, connect intents to actions and control how a filter runs.
+---
+
+## Contract and dispatch
+
+`NotesViewModel` extends `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. The constructor takes
+`SavedStateHandle`, the use case for adding a note and the repository. `defaultUiState` builds the initial state.
+With `@KoreModel`, Kore generates the Koin registration and connects the dispatcher when creating the ViewModel.
+
+`@Action` connects draft edits to a state update.
+
+```kotlin title="NotesViewModel.kt"
+@Action(NotesUiIntent.UpdateDraft::class)
+fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
+    setUiState { copy(draft = intent.text) }
+}
+```
+
+Declare intents under a sealed root. Exactly one action covers each concrete intent, directly
+or through a sealed subtype that contains it. An `@Action` is a public member function without generics,
+an extension receiver or context parameters. It can suspend. It can take the intent or omit the parameter.
+If it handles several intents with one parameter, the parameter type must be a common supertype of those intents.
+`load()` handles both `Initialization` and `Reload` without a parameter.
+
+## Reduce state and wait for the last gesture
+
+```kotlin title="NotesViewModel.kt"
+private val applyFilter = singleJobHandler()
+```
+
+```kotlin title="NotesViewModel.kt"
+/** The filter updates immediately and takes effect when the user stops typing. */
+@Action(NotesUiIntent.UpdateFilter::class)
+fun updateFilter(intent: NotesUiIntent.UpdateFilter) {
+    setUiState { copy(filter = intent.text) }
+    applyFilter { setUiState { copy(appliedFilter = filter.trim()) } }
+}
+```
+
+These snippets belong in the body of `NotesViewModel`. Typing updates `filter` immediately. The
+`singleJobHandler()` extension creates a `SingleJobHandler` tied to `viewModelScope`. Each call cancels
+the previous job, even during its 350 ms delay. When the delay ends, the app updates `appliedFilter`
+and recalculates the list.
+
+`setUiState { }` takes the current state as its receiver and returns the next state. The reducer can run
+more than once. Keep it pure and make suspending calls beforehand. You can send intents from any
+thread with `execUiIntent`. State mutations and handler calls run on the ViewModel’s `main` dispatcher.
+Intents start in order and each runs in its own coroutine. If one action suspends, another can proceed.
+That’s why the demo clears the field after saving a note only if it still contains the submitted text.
+
+Connect the screen in [Compose](/kore/guides/compose/) or review the [processor rules](/kore/reference/errors/).

@@ -1,0 +1,62 @@
+---
+title: Networking
+description: Load tasks from an HTTP source and handle the result in the ViewModel.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '12-networking';
+
+## Declare the HTTP source
+
+`networking()` enables remote data sources. The `@HttpClientInstance` function receives
+an engine and the `tasks-base-url` base URL from Koin.
+
+<TutorialCode step={step} file="app/src/main/kotlin/Network.kt" lines={[12, 20]} />
+
+`TasksRemoteDS` declares the routes and returns `NetworkOutput`. Kore generates
+`TasksRemoteDSImpl`. The mappers convert the response DTO into a task and
+the draft into a serializable body.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[21, 59]} />
+
+The repository passes the result along. `SaveTaskUC` normalizes the title and applies
+`map` on success. If the operation fails, the ViewModel shows `Failure` and keeps the
+list. If adding a task fails, it restores the title if the draft is still empty.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[172, 177]} />
+
+The development server provides a CIO engine and a local URL to run the app.
+
+## Try it
+
+Advance from `http-loading` to `http-error` to see how HTTP 503 opens the notification.
+Retrying closes the notification and loads the tasks.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/12-networking -Pkore.ios=false :app:test">
+  The tests check the request and mapping with `fakeHttpClient`, the JSON titles and recovery after a failure.
+</Checkpoint>
+
+<Quiz
+  question="What type does TasksRemoteDS.list() return?"
+  options={["NetworkOutput<List<Task>>", "List<TaskPayload>", "HttpResponse"]}
+  answer={0}
+  explanation="The source returns the mapped tasks or a NetworkError."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

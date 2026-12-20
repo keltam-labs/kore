@@ -1,0 +1,38 @@
+---
+title: Signals between screens
+description: Publish a notification with AppSignal and tie the response to a ViewModel’s lifecycle.
+---
+
+“About” resets the notes. If the Notes ViewModel is still listening, it can reload as soon as the
+reset finishes, even if the user has already returned to the list. Both screens know the demo’s
+`NOTES_CHANGED` key, whose value is `"notes.changed"`.
+
+```kotlin title="AboutViewModel.kt"
+@Action(AboutUiIntent.ResetNotes::class)
+suspend fun resetNotes() {
+    status.reset()
+    AppSignal.send(key = NOTES_CHANGED)
+}
+```
+
+In `NotesViewModel`, the signal dispatches the same intent as the reload button.
+
+```kotlin title="NotesViewModel.kt"
+init {
+    onSignal(key = NOTES_CHANGED) { NotesUiIntent.Reload.exec() }
+}
+```
+
+## Delivery and lifecycle
+
+`AppSignal.send` broadcasts by key to current subscribers. If nobody is listening, the bus drops
+the signal. Each listener processes signals in order, one at a time. Pending events can accumulate
+without limit if the listener is slow. The bus accepts sends from any thread and `onSignal` runs
+the callback in `viewModelScope`, which cancels the subscription when the ViewModel clears.
+
+The subscription starts when its coroutine starts. If you publish earlier, the listener can still miss
+that signal. To send data, use the `send` overload that takes `key` and `data`. Agree on the type at both
+ends and receive the data with `onSignal<T>(key = key)`.
+Kore reports listener errors, including type mismatches, to `UncaughtIntentErrors` and keeps listening.
+
+To check an asynchronous response, see [Unit, UI and integration tests](/kore/guides/testing/).

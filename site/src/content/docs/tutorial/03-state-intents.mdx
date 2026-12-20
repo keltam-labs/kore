@@ -1,0 +1,55 @@
+---
+title: State and intents
+description: Edit the draft and add tasks with two intents.
+---
+
+import TutorialCode from '../../../components/TutorialCode.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '03-state-intents';
+
+`Draft(title = title)` copies the field text into state and `Add` adds the task.
+
+## Update the state
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[16, 30]} />
+
+`Draft` updates `TasksState.draft`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[62, 65]} />
+
+In `Add`, the list and draft change together. The task already has an ID when it enters
+`setUiState`. Keep the reducer pure because it can run more than once.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[71, 80]} />
+
+## Try it
+
+Open `draft` to see the new text with the list unchanged. In `add`, the third task appears and the draft clears.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:test">
+  The test checks that typing preserves the list and that adding a task saves it and clears the draft.
+</Checkpoint>
+
+<Quiz
+  question="Where does the text you type live?"
+  options={["In TasksState.draft", "In the Add intent", "In an effect"]}
+  answer={0}
+  explanation="The Draft intent passes the text to the action that updates the state."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

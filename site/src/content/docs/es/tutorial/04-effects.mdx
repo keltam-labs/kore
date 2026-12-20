@@ -1,0 +1,52 @@
+---
+title: Efectos
+description: Emite FocusDraft al terminar un alta y observa el orden de entrega.
+---
+
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import StepProgress from '../../../../components/StepProgress.astro';
+import NextStep from '../../../../components/NextStep.astro';
+import StepFiles from '../../../../components/StepFiles.astro';
+import MviTimeline from '../../../../components/MviTimeline.astro';
+import TutorialDiff from '../../../../components/TutorialDiff.astro';
+
+export const step = '04-effects';
+
+Después de agregar una tarea, queremos devolver el foco al campo. El ViewModel solicita esa operación
+con `FocusDraft` una vez que la tarea ya está en la lista. En el próximo paso la ventana atenderá el efecto.
+
+## Emite después de guardar
+
+`TasksEffect` declara el mensaje que recibe la pantalla. La acción lo envía con `send()` cuando acepta
+el título. El borrador y la lista siguen en el estado para que Compose pueda volver a dibujarlos.
+
+<TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
+
+La [guía de conceptos MVI](/kore/es/guides/concepts/) describe el papel de los efectos.
+
+## Pruébalo
+
+Abre `add` y observa `FocusDraft` junto a la lista actualizada.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/04-effects -Pkore.ios=false :app:test">
+  La prueba envía dos altas válidas y un intento vacío, y comprueba los efectos después de cada despacho.
+</Checkpoint>
+
+<Quiz
+  question="¿Cuándo se envía FocusDraft?"
+  options={["Después de guardar una tarea válida", "En cada cambio del borrador", "Cada vez que Compose vuelve a dibujar"]}
+  answer={0}
+  explanation="Add emite el efecto después de actualizar la lista y limpiar el borrador."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

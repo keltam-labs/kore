@@ -68,7 +68,7 @@ class PublishConventionPlugin : Plugin<Project> {
                     licenses {
                         license {
                             name.set("Kore commercial license")
-                            url.set("https://docs.keltam.com/kore/licencia/")
+                            url.set("https://docs.keltam.com/kore/license/")
                         }
                     }
                 }

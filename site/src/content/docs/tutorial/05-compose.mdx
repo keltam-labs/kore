@@ -1,6 +1,6 @@
 ---
 title: Compose
-description: Conecta los gestos, el estado y el foco con Stateful.
+description: Connect gestures, state and focus with Stateful.
 ---
 
 import TutorialCode from '../../../components/TutorialCode.astro';
@@ -13,42 +13,42 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '05-compose';
 
-`Main.kt` se encarga de Koin, la ventana y el tema. La pantalla `TasksApp` concentra ahora la
-conexión con el ViewModel en el paquete `tutorial.tasks`.
+`Main.kt` handles Koin, the window and the theme. The `TasksApp` screen now handles
+the connection to the ViewModel in the `tutorial.tasks` package.
 
-## Conecta el foco
+## Connect the focus handler
 
-`Stateful<TasksViewModel>` toma el ViewModel de Koin. `uiState()` alimenta el texto y la lista,
-`OnInit` envía `Init` una vez por ViewModel, y los gestos envían `Draft` y `Add` con `execUiIntent`.
-`OnUiEffect` recibe `FocusDraft` y usa el `FocusRequester` asociado al campo.
+`Stateful<TasksViewModel>` gets the ViewModel from Koin. `uiState()` supplies the text and list,
+`OnInit` sends `Init` once per ViewModel and gestures send `Draft` and `Add` with `execUiIntent`.
+`OnUiEffect` receives `FocusDraft` and uses the field’s `FocusRequester`.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[25, 37]} />
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[44, 58]} />
 
-La [guía de Compose](/kore/guias/compose/) reúne los interactores de `Stateful`.
+The [Compose guide](/kore/guides/compose/) lists the `Stateful` interactors.
 
-## Pruébalo
+## Try it
 
-En `add` puedes ver el contrato que consume la pantalla. Para probar el foco en la ventana, corre `:app:run` como indica el README y agrega una tarea con el botón.
+In `add` you can see the contract the screen uses. To test focus in the window, run `:app:run` as described in the README and use the button to add a task.
 
 <MviTimeline step={step} />
 
-## Archivos del proyecto
+## Project files
 
 <StepFiles step={step} />
 
-## Punto de control
+## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/05-compose -Pkore.ios=false :app:test">
-  La prueba JVM comprueba el estado y el efecto que consume Compose. El foco se comprueba en la ventana.
+  The JVM test checks the state and effect that Compose uses. Check focus in the window.
 </Checkpoint>
 
 <Quiz
-  question="¿Qué ejecuta requestFocus?"
-  options={["OnUiEffect en TasksApp", "La acción Add del ViewModel", "OnInit al cargar la lista"]}
+  question="What calls requestFocus?"
+  options={["OnUiEffect in TasksApp", "The Add action in the ViewModel", "OnInit when loading the list"]}
   answer={0}
-  explanation="El ViewModel emite FocusDraft y la pantalla tiene el FocusRequester del campo."
+  explanation="The ViewModel emits FocusDraft and the screen holds the field’s FocusRequester."
 />
 
 <StepProgress step={step} />

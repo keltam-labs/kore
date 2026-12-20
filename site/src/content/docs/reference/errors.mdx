@@ -1,0 +1,67 @@
+---
+title: Processor errors
+description: Find Kore compiler messages and learn how to fix each issue.
+---
+
+import DiagnosticsExplorer from '../../../components/DiagnosticsExplorer.astro';
+
+Kore prefixes diagnostics with `[Kore]`. Values in angle brackets, such as `<X>`, stand for data the
+processor inserts into the message. If KSP finds errors, it reports them and skips code generation.
+
+The catalog includes errors and warnings about [E3 and Kotlin compatibility](/kore/reference/plugin/#named-arguments-and-formatting).
+
+Search by annotation, such as `@QueueKey`, `@RemoteDS` or `@DtoMapper`, or paste a line from the build.
+KSP emits messages in English. Search also recognizes older messages in Spanish.
+
+In `@Single`, `@Factory`, `@HttpClientInstance` and `@Named`, a name consisting only of whitespace causes
+a compile-time error. To use the unnamed registration, omit `name` on the provider and `@Named` on the
+parameter. An empty string (`""`) also means there is no qualifier.
+
+<DiagnosticsExplorer />
+
+## Navigation at startup
+
+When building the registry, Kore checks the keys declared directly in `KoreGraph` objects and the
+entries it receives from modules. Check these conditions if startup fails.
+
+| Diagnostic | Fix |
+|---|---|
+| A shell or transition implementation is missing, or a route or graph requires a guard with no implementation. | Include the module that registers the key with `@KoreShell`, `@KoreTransition` or `@KoreGuard` in the app. |
+| There are duplicate shell, transition or guard implementations. | Keep one implementation per key. Built-in transition keys already have implementations. |
+| There are duplicate routes or route serial names. | Register each route class once and use a unique serial name for each one. |
+| The start destination does not belong to the host. | Use a registered destination whose graph points to the host and is in the `graphs` selection, if specified. |
+| A controller is already mounted for the host in this scope. | Give sibling hosts distinct keys or place them in separate scopes. |
+
+If the start destination's guard throws an exception, Kore reports it to `UncaughtIntentErrors` and
+mounts the requested start destination. Kore also reports redirect cycles and redirects that exceed
+the limit as failures.
+
+If an action uses a route or result type outside its contract, `Navigator` throws
+`UndeclaredNavigationException` and identifies the action and annotation parameter.
+
+## Gradle plugin
+
+| Message | Fix |
+|---|---|
+| Kore (`<project>`) requires Gradle 9.6.0 or later. | Update the wrapper. |
+| Kore (`<project>`): the application plugin does not match layer `<layer>`. Declare `kore { app() }` or move the module to `:apps:<name>`. | Declare `app()` or use an app path. |
+| Kore (`<project>`): feature(...) requires layer(...) if the path does not identify a layer. | Declare `layer(...)` or use a recognized path. |
+| Kore (`<project>`): the design system requires KSP. Apply the com.google.devtools.ksp plugin. | Make KSP available to the Android launcher. |
+| The Kore feature name cannot be blank. | Pass a name to `feature(...)`. |
+
+Diagnostics from `koreCheckModules` start with `Kore (<project>): <configuration> → <dependency>.`
+and include a rule and its fix.
+
+| Rule | Fix |
+|---|---|
+| fixture is only allowed in test configurations. | Move the dependency to a test source set. |
+| core cannot depend on feature modules. / navigation cannot depend on feature modules. | Move the shared contract to `core`. |
+| fixture can only depend on its own feature's domain. | Use the contract from its own `domain`. |
+| A feature cannot depend on ui or data from another feature. | Depend on the other feature's `domain`. |
+| domain can only depend on the domain of other features. | Extract the contract into a `domain` module. |
+| data can only depend on domain and core. | Use a contract in `domain` or a `core` module. |
+| ui can only depend on domain, core, navigation and design. | Declare the contract in `domain` and connect it in `app`. |
+| design can only depend on core and design. | Move the contract to `core` or declare the target's layer. |
+| `<layer>` cannot depend on design. | Use `design` from `ui`, `app` or `navigation`. |
+
+See the [layer graph](/kore/guides/organization/#project-dependencies).

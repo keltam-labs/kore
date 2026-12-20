@@ -1,0 +1,70 @@
+---
+title: Loading and errors
+description: Show progress, keep data during reloads and distinguish operational failures from uncaught errors.
+---
+
+## Loading the screen
+
+`Initialization` and `Reload` call the same action. `isLoading` turns on the Compose indicator and
+`finally` turns it off when the request finishes. Loading runs inside the intent, so `awaitIdle()`
+waits for it to finish.
+
+```kotlin
+@Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
+suspend fun load() {
+    isLoading = true
+    setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
+    try {
+        val loaded = repository.notes()
+        setUiState { copy(notes = successResource(data = loaded)) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        setUiState {
+            copy(
+                notes = errorResource(
+                    error = "Could not load notes",
+                    cause = error,
+                ),
+            )
+        }
+    } finally {
+        isLoading = false
+    }
+}
+```
+
+## Resource state and retries
+
+| State | What the UI can show |
+|---|---|
+| `None` | No request for this resource yet. |
+| `Loading` | Progress without data. |
+| `LoadMore(data)` | Progress with existing data. |
+| `Success(data)` | Loaded data, including an empty list when applicable. |
+| `Error(data, error, cause)` | A failure message with optional previous data and cause. |
+
+`toLoadMoreOrLoading()` shows available data while loading. When the resource contains an
+error, show the message and offer a retry inside `Stateful`.
+
+```kotlin
+val state by uiState()
+val loading by isLoading()
+if (loading) {
+    LinearProgressIndicator()
+}
+
+val failure = state.notes as? ResourceState.Error
+if (failure != null) {
+    Text(text = failure.error)
+    Button(onClick = { execUiIntent(intent = NotesUiIntent.Reload) }) { Text(text = "Retry") }
+}
+```
+
+## Errors that escape the action
+
+Kore reports these errors to `UncaughtIntentErrors` and keeps handling intents. By default, it prints stack traces.
+`UncaughtIntentErrors.install { … }` installs a global receiver and `uninstall()` removes it.
+Intent cancellation propagates without a report.
+
+Read [Unit, UI and integration tests](/kore/guides/testing/) to verify failure and recovery.

@@ -1,0 +1,31 @@
+---
+title: Known limits
+description: Check platform, code generation, persistence and testing limits.
+---
+
+## Platforms and builds
+
+| Limit | Implications |
+|---|---|
+| Android with the plugin | Supports apps with AGP 9 built-in Kotlin and Kotlin Multiplatform modules. For runtime requirements, see [Compatibility](/kore/reference/versions/#compatibility). |
+| iOS | Binaries are available for ARM64 devices and the ARM64 simulator. The repository's iOS builds require macOS. |
+| Repositories | Queues are non-reentrant and calls on `this` bypass the wrapper. See [Coordination](/kore/guides/coordination/). |
+| HTTP data sources | The generated contract supports JSON bodies. For multipart data, forms or streaming, use Ktor directly in an `@RemoteDS` class. |
+| Web | The `js` and `wasmJs` targets run in the browser. If your Ktor tests fail because of `import.meta`, apply the [Karma fix](/kore/guides/testing/#karma-and-ktor-on-web). |
+| Layers | The processor checks the structure and names of declarations. |
+
+## State and concurrency
+
+- State lives in memory. The constructor accepts a `SavedStateHandle` so you can explicitly save specific
+  data. When the process restarts, it creates a new ViewModel.
+- ViewModel mutations run on the `main` dispatcher of its `DispatcherProvider`. On Desktop, the runtime
+  includes `kotlinx-coroutines-swing` to use the Swing event thread.
+- Each ViewModel tracks global loading with a Boolean. For simultaneous operations, model the
+  [loading state of each resource](/kore/guides/loading-errors/) separately.
+- Effects are consumed once. Kore drops [signals](/kore/guides/signals/) if nobody is listening.
+
+## Testing
+
+`runKoreTest` changes Kore's global provider for the test. Run tests that change that provider in the
+same process one at a time. Code that uses `Dispatchers.Main` directly needs its own test setup.
+See [Unit, UI and integration tests](/kore/guides/testing/).

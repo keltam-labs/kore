@@ -1,24 +1,13 @@
 ---
-/**
- * <Checkpoint title="Punto de control" command="./gradlew :app:test">
- *   - `./gradlew :app:compileKotlin` termina sin errores.
- *   - El estado inicial contiene tres tareas.
- * </Checkpoint>
- *
- * Lo que el lector debería tener al terminar una parte del paso: una tarjeta
- * con el contenido (Markdown, normalmente una lista) y, si se da, el comando
- * con el que comprobarlo, con botón de copiar.
- *
- * Props:
- * - title?: string    por defecto, "Punto de control".
- * - command?: string  comando para comprobarlo.
- */
+import { ui } from '../lib/ui';
+
 interface Props {
 	title?: string;
 	command?: string;
 }
 
-const { title = 'Punto de control', command } = Astro.props;
+const t = ui(Astro.currentLocale);
+const { title = t.checkpoint, command } = Astro.props;
 ---
 
 <aside class="kore-checkpoint kore-card" aria-label={title}>
@@ -37,7 +26,7 @@ const { title = 'Punto de control', command } = Astro.props;
 			<div class="kore-cp-command not-content kore-ui">
 				<code>{command}</code>
 				<button type="button" class="kore-btn kore-btn-small" data-kore-copy={command}>
-					<span data-kore-copy-label>Copiar</span>
+					<span data-kore-copy-label>{t.copy}</span>
 				</button>
 			</div>
 		)

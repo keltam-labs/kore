@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.0.0",
-  "description": "Gu\u00eda interactiva de Kore, con Astro y Starlight",
+  "description": "Interactive Kore guide built with Astro and Starlight",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

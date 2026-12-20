@@ -1,0 +1,72 @@
+---
+title: Multiple modules and the plugin
+description: Load direct features and indirect dependencies with Kore module discovery.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+In this example, `app` depends on `feature:notes` and `feature:about`. Both features depend on
+`core:network` through `implementation`. Each feature includes the Koin module generated for networking.
+When you load both, Koin receives the same instance of the networking module.
+
+<Steps>
+
+1. Declare the plugin and KSP versions in the Gradle configuration as shown in
+   [plugin installation](/kore/tutorial/01-installation/). Apply `com.keltam.kore` in each module that contributes
+   registrations and enable the integrations that module uses.
+2. Configure the plugin and feature dependencies in the app.
+
+   ```kotlin title="app/build.gradle.kts"
+   group = "com.ejemplo.app"
+
+   kore {
+       app()
+       compose()
+   }
+
+   dependencies {
+       implementation(project(":feature:notes"))
+       implementation(project(":feature:about"))
+   }
+   ```
+
+3. In `core:network`, add the platform engine. This JVM example uses `io.ktor:ktor-client-cio`
+   with the same version as the rest of Ktor. Register the engine and client with `@Single`. Koin passes
+   the engine to the client.
+
+   ```kotlin
+   import com.keltam.kore.Single
+   import io.ktor.client.HttpClient
+   import io.ktor.client.engine.HttpClientEngine
+   import io.ktor.client.engine.cio.CIO
+
+   @Single
+   internal fun engine(): HttpClientEngine = CIO.create {}
+
+   @Single
+   internal fun httpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine = engine) { expectSuccess = true }
+   ```
+
+4. In the app, call `startKore()` to load the generated modules.
+
+   ```kotlin
+   startKore()
+   ```
+
+</Steps>
+
+`startKore { … }` applies the Koin configuration (logger, `allowOverride`, `androidContext` and properties)
+before loading `koreModules`. It also loads additional modules in the block first. If an additional module
+and Kore register the same key, the Kore definition wins under the default policy and startup fails
+with `allowOverride(override = false)`. To replace a Kore definition, call `loadKoinModules(…)` after
+`startKore()` or start manually with `startKoin` and load the replacement last.
+
+## How modules propagate
+
+The plugin uses the Gradle path as the ID. The app collects registrations from direct and indirect
+dependencies. For example, a feature can use the HTTP client from a networking module without the
+app declaring another dependency on that module.
+
+`exclude(…)` takes module IDs. It keeps Gradle dependencies and controls which modules Kore loads
+and which HTTP clients it validates. If another included module depends on the one you want to
+exclude and already includes its registrations, exclude it too or recompile it without that inclusion.

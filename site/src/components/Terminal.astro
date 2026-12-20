@@ -1,16 +1,6 @@
 ---
-/**
- * <Terminal commands={['./gradlew :app:test']} output="BUILD SUCCESSFUL" title="app" />
- *
- * Un bloque de terminal: los comandos con su prompt, un botón para copiarlos
- * (sin el prompt) y, si se da, la salida.
- *
- * Props:
- * - commands: string | string[]  uno o varios comandos; cada uno es una línea.
- * - output?: string              lo que imprime (texto tal cual).
- * - title?: string               título de la ventana (por defecto, "Terminal").
- * - prompt?: string              el prompt (por defecto, "$").
- */
+import { ui } from '../lib/ui';
+
 interface Props {
 	commands: string | string[];
 	output?: string;
@@ -18,10 +8,11 @@ interface Props {
 	prompt?: string;
 }
 
+const t = ui(Astro.currentLocale);
 const { output, title = 'Terminal', prompt = '$' } = Astro.props;
 const commands = Array.isArray(Astro.props.commands) ? Astro.props.commands : [Astro.props.commands];
 if (commands.length === 0 || commands.some((command) => typeof command !== 'string' || !command.trim())) {
-	throw new Error('[Terminal] commands requiere uno o más comandos con texto.');
+	throw new Error('[Terminal] commands requires at least one nonempty command.');
 }
 const copyText = commands.join('\n');
 ---
@@ -34,7 +25,7 @@ const copyText = commands.join('\n');
 			type="button"
 			class="kore-term-copy"
 			data-kore-copy={copyText}
-			aria-label={commands.length > 1 ? 'Copiar los comandos' : 'Copiar el comando'}
+			aria-label={commands.length > 1 ? t.copyCommands : t.copyCommand}
 		>
 			<svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14">
 				<path
@@ -42,7 +33,7 @@ const copyText = commands.join('\n');
 					d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8V3Zm-3 4h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v10h9V9H5Z"
 				></path>
 			</svg>
-			<span data-kore-copy-label>Copiar</span>
+			<span data-kore-copy-label>{t.copy}</span>
 		</button>
 	</figcaption>
 	<pre class="kore-term-body" tabindex="0">{commands.map((c) => <span class="kore-term-line"><span class="kore-term-prompt" aria-hidden="true">{prompt} </span><span class="kore-term-cmd">{c}</span>{'\n'}</span>)}{output && <span class="kore-term-output">{output.replace(/\n+$/, '')}</span>}</pre>

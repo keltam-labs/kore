@@ -1,0 +1,169 @@
+---
+title: Gradle plugin
+description: Configure the kore extension and check the dependencies and arguments the plugin adds.
+---
+
+Use Gradle 9.6.0 or later. Apply `com.keltam.kore` to Kotlin JVM or Kotlin Multiplatform modules or Android
+apps with AGP 9 built-in Kotlin. First declare a compatible version of `com.google.devtools.ksp`, either
+directly or with `apply false` so Kore can apply it.
+
+```kotlin
+kore {
+    app()
+    compose()
+    packageName.set("com.keltam.kore.sample.app")
+}
+```
+
+## Extension options
+
+| Option | Effect | KSP argument |
+|---|---|---|
+| `app()` | Marks the module as an app. The plugin also infers this from `application` or `com.android.application`. | `kore.app=true` and `kore.start=false` in apps. |
+| `androidHost(sharedPackage = "…")` | Delegates Android launcher startup to the KMP module package. Lets you enable the [MCP bridge](/kore/guides/mcp/) only in debuggable variants. | None. |
+| `formatting = false` | Prevents Kore from adding its Kotlin formatting to this module. Keeps custom formats and E3 settings. | None. |
+| `mocks = false` | Disables Mokkery in this module independently of `testing()`. | None. |
+| `namedArguments = false` | Disables E3 in this module. E3 is on by default and requires Kotlin 2.5.x. | None. |
+| `design()` | Declares a [design system](/kore/guides/design-system/) module. | `kore.layer=design`. |
+| `designCheck` | Selects `Strict` (default), `Warn` or `Off` for theme rules. | `kore.designCheck`. |
+| `compose()` | Adds `kore-compose` to `implementation` on JVM or `commonMainImplementation` on Kotlin Multiplatform. Configure Compose separately. | None. |
+| `testing()` | Adds `kore-test` to test dependencies. | None. |
+| `networking()` | Adds `kore-networking` for HTTP clients and data sources. | None. |
+| `packageName.set("…")` | Sets the package for `startKore` and `koreModules` in the app. An empty value falls back to the Android namespace and then the Gradle `group`. | `kore.package` with the resolved package or an empty string in modules without a package. |
+| `exclude(vararg ids)` | Collects unique IDs to exclude from module discovery. | `kore.exclude` with comma-separated IDs or an empty string. |
+| Project path | Identifies the module without configuring the extension. | `kore.moduleId`, for example `:samples:desktop:feature:notes`. |
+
+Validation of the `@KoreTheme` signature is structural and independent of `designCheck`.
+
+The CLI declares Compose UI Test in `desktopTest` for the UI and app modules and Robolectric in
+the app's `androidHostTest`. These dependencies belong to the project catalog. The `testing()` option
+exposes ViewModel helpers and `fakeHttpClient` in common tests.
+
+## Mocks
+
+Kore applies `dev.mokkery` 3.7.0 by default with Kotlin 2.5.x. The Mokkery rule selects source sets
+whose names start with `test` or contain `Test`. These include `commonTest`, `jvmTest`, `desktopTest`,
+`androidHostTest`, `iosTest` and JVM `test`. Mokkery adds its runtime to `testImplementation` on JVM
+and `commonTest` on KMP. Standard production compilations are excluded. See the
+[testing guide](/kore/guides/testing/).
+
+With other Kotlin versions, Kore skips Mokkery and warns once per build, even with E3 disabled.
+To use Mokkery in unit tests for an app with AGP 9 built-in Kotlin, declare
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` in the root plugins block.
+If you use the incompatible version bundled with AGP, you can test the shared KMP module with
+`androidHostTest` and silence the warning in the app with `kore { mocks = false }`.
+
+## Named arguments and formatting
+
+At compile time, E3 checks that each argument includes its parameter name, even for a single argument.
+For example, write `Text(text = "Notas")`. Exceptions include trailing lambdas outside parentheses,
+`vararg` parameters and calls for which Kotlin disallows named arguments, such as Java calls.
+In common code, E3 also skips `expect` and `actual` declarations whose names can vary across platforms.
+
+Kore adds `com.keltam.kore:kore-named-arguments` to the compiler for each target and its tests.
+With Kotlin versions outside 2.5.x, including AGP's built-in version, Kore skips E3 and warns once per build.
+Requesting `koreNameArguments` with an incompatible version fails. To use E3 with AGP, declare
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` in the root plugins block.
+To silence the warning or migrate in stages, add this block to each module awaiting migration.
+
+```kotlin
+kore {
+    namedArguments = false
+}
+```
+
+To migrate with Kotlin 2.5.x, run the task by its full name. This also works when E3 is disabled.
+Here the module is called `:app`. Omit the prefix to migrate all Kore modules.
+
+```sh
+./gradlew :app:koreNameArguments
+./gradlew :app:spotlessApply
+```
+
+The first task compiles the available targets and their tests. It collects reports before editing sources
+in the selected modules. It applies each insertion only once in shared sources and skips build directories.
+If two modules or targets disagree, check the file and offset in the error. The second task formats the code.
+Review the changes, remove `namedArguments = false` and run `./gradlew build`.
+
+At the end of configuration, Kore keeps any Spotless `kotlin` format you declared in the module or at
+the root, even if you applied Spotless after Kore. This avoids running ktlint twice with different rules.
+In the Spotless `kotlin` block, set `target("src/**/*.kt")` in the module or `target("**/src/**/*.kt")` at
+the root. Include any custom source directories as well. The default target can format files under
+`build/generated` because Kore and KSP register their outputs as Kotlin sources.
+
+If that format is missing, Kore configures `src/**/*.kt` with ktlint and `com.keltam.kore:kore-ktlint-rules`.
+By default, formatting violations cause `check` and therefore `build` to fail, even if you already used
+Spotless only for Java, `kotlinGradle` or `misc`. To defer migration, use `kore { formatting = false }`.
+When you are ready to migrate, remove that option, run `./gradlew spotlessApply` and review the diff.
+
+Each `.editorconfig` overrides only the Kore style keys it defines for the file. The standard `indent`,
+`string-template-indent` and `chain-method-continuation` rules stay disabled so Kore rules can work.
+Run `spotlessCheck` to verify formatting without changing files. Both tools use the plugin version and
+resolve from the dependency repositories.
+
+## Layers and module checks
+
+Kore infers the feature and layer from `:features:<name>:domain`, `:features:<name>:data`,
+`:features:<name>:ui` and `:features:<name>:fixture`. It also recognizes `:apps:<name>` as `App`,
+`:core:design` as `Design`, other `:core:<name>` modules as `Core` and `:navigation:<name>` as `Navigation`.
+
+```kotlin
+import com.keltam.kore.gradle.KoreLayer
+import com.keltam.kore.gradle.KoreModuleCheck
+
+kore {
+    layer(layer = KoreLayer.Ui)
+    feature(name = "notes")
+    moduleCheck = KoreModuleCheck.Warn
+}
+```
+
+The `app()` option sets the `App` layer and takes precedence over `layer()` and the path.
+The `layer()` and `feature()` options override values inferred from the path.
+If the path does not identify the layer, use `layer()` or `app()` alongside `feature()`.
+
+| Layer | Base dependencies added by the plugin |
+|---|---|
+| Domain, Navigation | `kore-annotations` and `koin-core` |
+| Data, Ui, App, Core, Design, Fixture and layerless modules | `kore` |
+| All except Navigation | `kore-output` |
+| All modules that configure KSP | `kore-sync` |
+
+If the path or `layer()` specifies the `Ui` or `App` layer, Kore includes `kore-compose` for Compose
+integration. The [CLI](/kore/reference/cli/) templates configure the Kotlin serialization plugin
+where intents and routes require it.
+
+For modules with a layer, `check` runs `koreCheckModules`, which checks project dependencies and writes
+`build/reports/kore/modules.txt`. The `moduleCheck` option accepts `Strict` (fails on violations, the default),
+`Warn` (warns) and `Off` (skips validation). You can run the task directly.
+See the [allowed graph](/kore/guides/organization/#project-dependencies).
+The plugin passes `kore.layer` with the inferred or declared layer and `kore.design=true` when it detects
+a `Design` module. Use the conventional path `:core:design` or declare `kore { design() }` in your theme
+project. If configuration on demand might skip a project with a custom path, register its path in
+`kore.designModules` in the root `gradle.properties`. That property also declares the layer for the listed
+project. An explicit layer in the project script takes precedence.
+
+## Dependencies and tasks
+
+| Configuration | Kotlin JVM and Android app | Kotlin Multiplatform |
+|---|---|---|
+| Runtime or annotations depending on the layer, plus optional integrations | `implementation` | `commonMainImplementation` |
+| `kore-compiler` | `ksp` | `kspCommonMainMetadata` |
+| Mokkery runtime | `testImplementation` | `commonTestImplementation` in the standard hierarchy |
+| `kore-test` with `testing()` | `testImplementation` | `commonTestImplementation` |
+
+The plugin adds Kore artifacts at its own version. On Kotlin Multiplatform, it adds
+`build/generated/ksp/metadata/commonMain/kotlin` to the `commonMain` sources and connects Kotlin compilations
+and the other KSP tasks to `kspCommonMainKotlinMetadata`.
+
+In apps, `generateKoreStart` writes `KoreStart.kt` to `build/generated/kore/start/kotlin`. The
+`prepareKotlinIdeaImport` import task runs it for `commonMain` on Kotlin Multiplatform and `main` on JVM.
+KGP 2.5.0 registers the import task on demand on Kotlin Multiplatform. On plain JVM, Kore registers it if
+missing and synchronization depends on the IDE requesting it. Run `generateKoreStart` if the IDE skips it.
+On Android, the plugin gives AGP the directory as a generated Kotlin source for each variant.
+
+KSP generates `koreModules` at compile time. Until the first build, the IDE may flag that reference
+in `KoreStart.kt` and still resolve calls to `startKore()`.
+
+See the [processor arguments](/kore/reference/ksp/) or follow the
+[Multimodule and plugin](/kore/guides/multimodule/) example.

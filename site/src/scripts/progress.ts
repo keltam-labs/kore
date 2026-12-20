@@ -15,9 +15,8 @@ export interface Progress {
 let sessionProgress: Progress | undefined;
 const stepIds = tutorialSteps.map(({ id }) => id);
 const idBySlug = new Map<string, string>();
-for (const { id, slug, pageSlug } of tutorialSteps) {
+for (const { id, slug } of tutorialSteps) {
 	idBySlug.set(slug, id);
-	idBySlug.set(pageSlug, id);
 }
 
 // Keep the original URLs readable even after the published pages switch to English.

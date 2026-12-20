@@ -1,0 +1,74 @@
+---
+title: Pruebas
+description: Prueba efectos y temporizadores con tiempo virtual y comprueba la navegación en Compose.
+---
+
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import StepProgress from '../../../../components/StepProgress.astro';
+import NextStep from '../../../../components/NextStep.astro';
+import StepFiles from '../../../../components/StepFiles.astro';
+import MviTimeline from '../../../../components/MviTimeline.astro';
+import TutorialCode from '../../../../components/TutorialCode.astro';
+
+export const step = '09-tests';
+
+Prueba el efecto de foco y el tiempo de vida del snackbar.
+
+## Controla el reloj
+
+`runKoreTest` instala un dispatcher de prueba. El test conecta el despacho generado,
+envía los intents y observa `FocusDraft` y `Notice`.
+
+<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[19, 56]} />
+
+`advanceTimeBy` mueve el reloj virtual. A los 2 999 ms el aviso sigue abierto.
+`runCurrent()` ejecuta el vencimiento al llegar a los 3 000 ms.
+
+La prueba del escenario de señales también recoge las órdenes del ViewModel.
+`assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
+Consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/#navegación).
+
+Este ViewModel guarda las tareas en su estado. En [Capas](/kore/es/tutorial/10-layers/) aparece
+la interfaz del repositorio y el test usa Mokkery para controlar sus respuestas. El ViewModel
+y el caso de uso siguen siendo reales.
+
+## Comprueba el destino visible
+
+`TasksScreenTest` monta la app con el registro generado. El botón lleva el tag `tasks.refresh`,
+definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al destino y comprueba su texto.
+`@AfterTest` cierra Koin.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksApp.kt" excerpt={{ from: '@Composable', through: '}' }} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: 'internal object TasksTags', through: '}' }} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/RefreshScreen.kt" excerpt={{ from: '@KoreScreen', through: 'Text(text = "Reload tasks")' }} />
+
+<TutorialCode step={step} file="app/src/test/kotlin/TasksScreenTest.kt" lines={[23, 37]} />
+
+## Pruébalo
+
+Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test">
+  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer. La prueba de UI abre la sincronización.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué ejecuta las tareas programadas para el instante exacto al que acabas de avanzar?"
+  options={["runCurrent()", "collectUiEffects()", "bindKoreIntents()"]}
+  answer={0}
+  explanation="advanceTimeBy mueve el reloj hasta el límite y runCurrent ejecuta lo pendiente en ese instante."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

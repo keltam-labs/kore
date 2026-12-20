@@ -1,4 +1,5 @@
 ---
+import { ui } from '../lib/ui';
 import { tutorialPages } from '../lib/tutorial-pages';
 
 interface Props {
@@ -7,11 +8,12 @@ interface Props {
 	demo?: boolean;
 }
 
+const t = ui(Astro.currentLocale);
 const { step, demo = false } = Astro.props;
-const availablePages = await tutorialPages();
+const { pages: availablePages } = await tutorialPages(Astro.currentLocale);
 const pages = demo ? availablePages.filter((page) => page.slug === step) : availablePages;
 const fromUrl = Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
-const current = pages.find((page) => (step ? page.slug === step : page.pageSlug === fromUrl) && (demo || page.href));
+const current = pages.find((page) => page.slug === (step ?? fromUrl) && (demo || page.href));
 const variant = Astro.props.variant ?? (current ? 'compact' : 'full');
 const total = pages.length;
 ---
@@ -21,13 +23,13 @@ const total = pages.length;
 	data-kore-progress
 	data-demo={demo ? '' : undefined}
 	data-current={current?.id}
-	aria-label="Progreso del tutorial"
+	aria-label={t.progress}
 >
 	<div class="kore-pr-head">
-		<p class="kore-pr-title">{current?.title ?? 'Tu progreso'}</p>
-		<p class="kore-pr-count"><span data-count>0</span> de {total} completados</p>
+		<p class="kore-pr-title">{current?.title ?? t.yourProgress}</p>
+		<p class="kore-pr-count"><span data-count>0</span> {t.of} {total} {t.completed}</p>
 	</div>
-	<div class="kore-pr-bar" role="progressbar" aria-label="Pasos completados"
+	<div class="kore-pr-bar" role="progressbar" aria-label={t.stepsDone}
 		aria-valuemin="0" aria-valuemax={total} aria-valuenow="0">
 		<span data-bar></span>
 	</div>
@@ -50,7 +52,7 @@ const total = pages.length;
 						{page.href ? <a href={page.href}>{page.title}</a> : <span class="kore-pr-step-title">{page.title}</span>}
 						<span class="kore-pr-summary">{page.summary}</span>
 					</span>
-					<span class="kore-pr-state" data-state>{page.href || demo ? 'Pendiente' : 'Sin página'}</span>
+					<span class="kore-pr-state" data-state>{page.href || demo ? t.pending : t.unavailable}</span>
 				</li>
 			))}
 		</ol>
@@ -58,7 +60,7 @@ const total = pages.length;
 	{current && (
 		<div class="kore-pr-actions">
 			<button type="button" class="kore-btn" data-toggle aria-pressed="false" hidden>
-				Marcar como completado
+				{t.markDone}
 			</button>
 		</div>
 	)}
@@ -66,7 +68,10 @@ const total = pages.length;
 </section>
 
 <script>
+	import { ui } from '../lib/ui';
 	import { onProgressChange, readProgress, setCompleted } from '../scripts/progress';
+
+	const t = ui(document.documentElement.lang);
 
 	document.querySelectorAll<HTMLElement>('[data-kore-progress]').forEach((root) => {
 		const current = root.dataset.current;
@@ -84,12 +89,12 @@ const total = pages.length;
 			root.querySelectorAll<HTMLElement>('[data-step][data-available]').forEach((row) => {
 				const done = completed.has(row.dataset.step!);
 				row.toggleAttribute('data-done', done);
-				row.querySelector('[data-state]')!.textContent = done ? 'Completado' : 'Pendiente';
+				row.querySelector('[data-state]')!.textContent = done ? t.done : t.pending;
 			});
 			if (toggle && current) {
 				const done = completed.has(current);
 				toggle.setAttribute('aria-pressed', String(done));
-				toggle.textContent = done ? 'Completado' : 'Marcar como completado';
+				toggle.textContent = done ? t.done : t.markDone;
 			}
 		}
 
@@ -102,7 +107,7 @@ const total = pages.length;
 					update();
 				} else setCompleted(current, done);
 				root.querySelector('[data-live]')!.textContent =
-					done ? 'Paso marcado como completado' : 'Paso marcado como pendiente';
+					done ? t.markedDone : t.markedPending;
 			});
 		}
 		update();

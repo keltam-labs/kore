@@ -1,15 +1,14 @@
 ---
-/*
- * El sidebar de Starlight, más una marca en los pasos del tutorial que el
- * lector completó (los guarda StepProgress en localStorage, "kore-tutorial-v2").
- */
 import Default from '@astrojs/starlight/components/Sidebar.astro';
 ---
 
 <Default />
 
 <script>
+	import { ui } from '../../lib/ui';
 	import { onProgressChange, readProgress, stepFromPath } from '../../scripts/progress';
+
+	const t = ui(document.documentElement.lang);
 
 	function mark() {
 		const done = new Set(readProgress().completed);
@@ -22,7 +21,7 @@ import Default from '@astrojs/starlight/components/Sidebar.astro';
 				if (!note) {
 					note = document.createElement('span');
 					note.className = 'kore-done-note kore-visually-hidden';
-					note.textContent = ' (completado)';
+					note.textContent = ` (${t.doneNote})`;
 					a.append(note);
 				}
 			} else {

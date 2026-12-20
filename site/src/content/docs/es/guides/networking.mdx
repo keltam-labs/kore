@@ -1,0 +1,163 @@
+---
+title: Red
+description: Configura clientes Ktor, declara fuentes remotas y maneja resultados HTTP.
+---
+
+Activa `kore { networking() }` en los módulos que declaran interfaces `@RemoteDS` o
+funciones `@HttpClientInstance`. Configura un motor Ktor por plataforma y aplica el plugin
+de serialización de Kotlin donde declares DTO con `@Serializable`.
+
+## Clientes y contratos HTTP
+
+`@HttpClientInstance` registra una función de primer nivel que devuelve `HttpClient`.
+Sin nombre, Koin usa el cliente por defecto. Con `@HttpClientInstance(name = "status")`, Koin usa
+`named(name = "status")` y la interfaz lo pide con `@RemoteDS(client = "status")`. La app valida que
+cada interfaz encuentre su cliente entre los módulos cargados y que cada registro sea único.
+
+```kotlin
+@HttpClientInstance
+fun notesClient(): HttpClient = HttpClient {
+    defaultRequest { url(urlString = "https://notes.example/") }
+    install(plugin = ContentNegotiation) { json() }
+}
+```
+
+Declara funciones abstractas `suspend` que devuelvan `NetworkOutput<T>` o
+`Output<T, NetworkError>`. El resultado debe ser no anulable. Cada función lleva un método HTTP. Las rutas son relativas a la URL base y los parámetros usan las anotaciones de
+[la referencia](/kore/es/reference/annotations/#red). Kore genera `NotesRemoteDSImpl` y
+registra una fábrica de `NotesRemoteDS` en Koin.
+
+```kotlin
+@RemoteDS
+interface NotesRemoteDS {
+    @Get(path = "notes")
+    suspend fun notes(): NetworkOutput<List<Note>>
+
+    @Post(path = "notes")
+    suspend fun add(
+        @Body draft: DraftNote,
+    ): NetworkOutput<Note>
+}
+
+data class Note(
+    val id: Int,
+    val text: String,
+)
+
+data class DraftNote(
+    val text: String,
+)
+
+@Serializable
+data class NoteDto(
+    val id: Int,
+    val text: String,
+)
+
+@Serializable
+data class DraftNoteDto(
+    val text: String,
+)
+
+@DtoMapper
+fun NoteDto.toNote(): Note = Note(
+    id = id,
+    text = text,
+)
+
+@DtoMapper
+fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text = text)
+```
+
+## Mappers
+
+Kore busca extensiones `@DtoMapper` en el módulo de la fuente. Decláralas públicas o `internal`,
+de primer nivel, con nombre `to` seguido del nombre simple del retorno, sin parámetros de valor,
+tipo o contexto y sin `suspend`.
+
+- **Respuesta.** Compara el tipo del dato con el retorno no anulable del mapper y decodifica
+  su receptor serializable, que puede ser anulable. Para una lista busca primero un mapper
+  de la lista y luego uno por elemento. `Unit` omite la lectura del cuerpo.
+- **Cuerpo.** Compara el tipo de `@Body` con el receptor no anulable del mapper y envía su
+  retorno serializable como JSON. El retorno puede ser anulable.
+- **Genéricos y nulos.** Ambas búsquedas conservan los argumentos de tipo, como `Note` en
+  `Page<Note>`. Si el dato o el cuerpo admite nulos, se busca por su tipo no anulable y se
+  aplica el mapper con `?.let`. Un cuerpo nulo se envía como JSON `null`.
+
+El mapper compatible tiene prioridad, incluso si el tipo de la firma es serializable.
+Sin mapper, Kore usa directamente ese tipo si es serializable. Varios candidatos en
+una misma búsqueda producen un diagnóstico.
+
+## Resultados y errores
+
+`NetworkOutput<T>` es un alias de `Output<T, NetworkError>`. Un HTTP 2xx con cuerpo válido
+produce `Success`. Los fallos producen `Failure`:
+
+| Error | Contenido |
+|---|---|
+| `NetworkError.Http` | Estado fuera de 2xx, cuerpo de texto y cabeceras. `body` puede quedar vacío si falla la lectura. `decodeBody<T>()` intenta decodificar el JSON del backend. |
+| `NetworkError.Connectivity` | Causa de conectividad e indicador `isTimeout`. Incluye el rechazo de `fetch` en JS y Wasm. |
+| `NetworkError.Serialization` | Causa del fallo de decodificación o del mapper de DTO. |
+| `NetworkError.Unexpected` | Otra excepción. |
+
+La cancelación se propaga. Si la cadena de causas contiene un `Error`, se propaga
+la excepción original, incluso en fallos de transporte o de serialización. En Web,
+el envoltorio de un rechazo de `fetch` se trata como un fallo de conectividad.
+Traduce el error con `mapFailure` en el repositorio
+o registra un `NetworkErrorMapper` en Koin para transformar cada fallo de la fuente
+generada. Si ese mapper lanza una excepción, se propaga.
+
+Para llamadas manuales, usa `safeApiCall` y valida la respuesta con `requireSuccess()`
+antes de decodificar, incluso con `expectSuccess = false`:
+
+```kotlin
+suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCall {
+    client.get(urlString = "notes").requireSuccess().body()
+}
+```
+
+## Pruebas
+
+Activa `testing()` y usa `fakeHttpClient` de `kore-test`. El cliente configura JSON y
+atiende la solicitud sin red. Pásalo a la implementación generada desde los tests del mismo
+módulo. El segundo argumento recibe el mapper de errores opcional.
+
+```kotlin
+@Test
+fun readsNotes() = runTest {
+    val client = fakeHttpClient { request ->
+        assertEquals(
+            expected = "/notes",
+            actual = request.url.encodedPath,
+        )
+        respond(
+            content = """[{"id":1,"text":"Buy bread"}]""",
+            headers = headersOf(
+                name = HttpHeaders.ContentType,
+                value = "application/json",
+            ),
+        )
+    }
+    try {
+        val remote = NotesRemoteDSImpl(
+            client = client,
+            errorMapper = null,
+        )
+        assertEquals(
+            expected = Output.Success(
+                data = listOf(
+                    element = Note(
+                        id = 1,
+                        text = "Buy bread",
+                    ),
+                ),
+            ),
+            actual = remote.notes(),
+        )
+    } finally {
+        client.close()
+    }
+}
+```
+
+Sigue el ejemplo completo en [Red en el tutorial](/kore/es/tutorial/12-networking/).

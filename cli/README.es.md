@@ -3,13 +3,13 @@
 [English](README.md)
 
 Para instalar la CLI desde el repositorio privado, consulta cómo configurar
-`GOPRIVATE`, autenticar Git y descargar los binarios en la [guía de instalación](https://docs.keltam.com/kore/referencia/cli/#instalar).
+`GOPRIVATE`, autenticar Git y descargar los binarios en la [guía de instalación](https://docs.keltam.com/kore/es/reference/cli/#instalar).
 
 Si tu proyecto usa GitHub Packages, guarda `keltam.gpr.user` y `keltam.gpr.token` en
 `~/.gradle/gradle.properties`. Cuando `GITHUB_ACTIONS` vale `true`, el proyecto generado usa
 `KORE_PACKAGES_USER` y `KORE_PACKAGES_TOKEN` desde el entorno. El workflow de `kore init` pasa
 el par desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`. Consulta la
-[configuración de CI](https://docs.keltam.com/kore/referencia/versiones/#configurar-ci).
+[configuración de CI](https://docs.keltam.com/kore/es/reference/versions/#configurar-ci).
 
 Para compilar desde un checkout, usa Go 1.26 o posterior. Desde `cli/`, ejecuta `go install ./cmd/kore` o `go build -o kore ./cmd/kore`. Las plantillas
 y el wrapper de Gradle se incluyen en el binario.
@@ -82,7 +82,7 @@ usa `kore new screen notes Detail --route-args id` y obtén `notes/detail/{id}`.
 
 `kore init` configura el esquema y los App Links con `--link-scheme` y `--link-domains`.
 El esquema predeterminado deriva del paquete sustituyendo `_` por `-`. La
-[guía de Deep links](../site/src/content/docs/guias/deep-links.md) explica la recepción por plataforma.
+[guía de Deep links](../site/src/content/docs/es/guides/deep-links.md) explica la recepción por plataforma.
 
 ## Documentar la app
 
@@ -120,4 +120,4 @@ Registra el servidor desde la raíz del proyecto con `claude mcp add kore -- kor
 Usa `kore mcp --dir /path/to/project` para señalar otro directorio. El ejecutable sirve MCP
 por stdio y recibe la app depurable por WebSocket en `127.0.0.1:37941`, con el puerto configurable
 mediante `mcp.port` en [kore.json](../doc/kore.schema.json). Consulta la
-[guía de MCP](../site/src/content/docs/guias/mcp.md) para activar la app y consultar las herramientas.
+[guía de MCP](../site/src/content/docs/es/guides/mcp.md) para activar la app y consultar las herramientas.

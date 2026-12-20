@@ -213,8 +213,8 @@ fun App() {
 ```
 
 Graphs share a shell, transitions, hosts and guards. See the
-[navigation guide](https://docs.keltam.com/kore/guias/navegacion/) to mount the host and
-[advanced navigation](https://docs.keltam.com/kore/guias/navegacion-avanzada/) to configure the graph.
+[navigation guide](https://docs.keltam.com/kore/guides/navigation/) to mount the host and
+[advanced navigation](https://docs.keltam.com/kore/guides/advanced-navigation/) to configure the graph.
 
 ### Deep links and development tools
 
@@ -223,13 +223,13 @@ Use the serial name of each route argument without a default in the path, as in 
 Arguments with defaults that you omit from the path can go in the query.
 In the app, `KoreNavigation.open(url)` validates the route and runs its guards.
 Use `KoreDeepLinks.open(url)` to pass in a platform URL. On the web, the main host reads the startup URL.
-The [deep links guide](../site/src/content/docs/guias/deep-links.md) covers all four platform entry points
+The [deep links guide](../site/src/content/docs/guides/deep-links.md) covers all four platform entry points
 and configuration in `kore.json`.
 
 `kore docs` generates documentation from the spec. `kore docs --check` verifies the output.
-Use the [driver](../site/src/content/docs/guias/driver.md) to inspect or operate the app in process.
-The [development MCP server](../site/src/content/docs/guias/mcp.md) exposes the spec and can connect to
-a debuggable app. The [embedded agent](../site/src/content/docs/guias/agente.md) uses driver tools
+Use the [driver](../site/src/content/docs/guides/driver.md) to inspect or operate the app in process.
+The [development MCP server](../site/src/content/docs/guides/mcp.md) exposes the spec and can connect to
+a debuggable app. The [embedded agent](../site/src/content/docs/guides/agent.md) uses driver tools
 under a permission policy.
 
 ## 4. Koin registration
@@ -277,7 +277,7 @@ class App : Application() {
 
 If you have a separate Android launcher with `kore { androidHost("com.example.notes") }`, import
 `startKore` from the launcher’s `namespace`. This entry point delegates to the shared app and starts
-the bridge in enabled debuggable variants. See the [MCP guide](../site/src/content/docs/guias/mcp.md).
+the bridge in enabled debuggable variants. See the [MCP guide](../site/src/content/docs/guides/mcp.md).
 
 ### Multi-module projects
 
@@ -407,8 +407,8 @@ and generic parameter bounds. Only queued functions accept `@QueueKey` and `@Sha
 `@Concurrent` lets an eligible function run directly. On a class, it applies to all functions.
 The processor reports an error if you add `@Concurrent` to a function that already runs directly
 because of its signature or a class annotation.
-See [Coordination](../site/src/content/docs/guias/coordinacion.mdx) and
-[Output](../site/src/content/docs/guias/resultado.mdx).
+See [Coordination](../site/src/content/docs/guides/coordination.mdx) and
+[Output](../site/src/content/docs/guides/result.mdx).
 
 ### Layerless definitions
 

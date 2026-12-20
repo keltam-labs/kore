@@ -1,0 +1,86 @@
+---
+title: Compose
+description: Observe state, send intents and prepare a screen preview.
+---
+
+Enable `compose()` in the [Kore plugin](/kore/reference/plugin/) in the screen’s module. Configure
+the Compose plugins and dependencies the screen uses. Start Koin with the generated modules
+before entering `Stateful<NotesViewModel>`.
+
+## Inside Stateful
+
+```kotlin
+@Composable
+fun NotesScreen() = Stateful<NotesViewModel> {
+    val state by uiState()
+    TextField(
+        value = state.draft,
+        onValueChange = { execUiIntent(intent = NotesUiIntent.UpdateDraft(text = it)) },
+    )
+}
+```
+
+The screen’s `Stateful` uses its entry’s ViewModel if the `ViewModelStoreOwner` and requested type
+match. Any other `Stateful` asks Koin for its own ViewModel.
+
+`uiState()` exposes the state so Compose redraws the field when the draft changes.
+
+## Initialization and effects
+
+```kotlin
+OnInit { execUiIntent(intent = NotesUiIntent.Initialization) }
+OnUiEffect { effect ->
+    if (effect == NotesUiEffect.FocusDraft) {
+        draftFocus.requestFocus()
+    }
+}
+```
+
+`OnInit` runs its block the first time the screen enters composition with that ViewModel.
+It saves the flag when the block finishes. If the screen leaves composition before then, the block can
+run again. If the block sends an intent, the flag records the send and the intent finishes independently.
+
+`OnUiEffect` receives effects while the collector is in composition. Use one collector per
+ViewModel. In this example, `FocusDraft` requests focus from the draft field’s `FocusRequester`.
+Pending effects can arrive when the collector mounts.
+
+## Preview
+
+```kotlin title="NotesScreen.kt"
+@Preview
+@Composable
+fun NotesScreenPreview() = MaterialTheme {
+    ScreenPreview(
+        uiState = NotesUiState(
+            notes = successResource(
+                data = listOf(
+                    Note(
+                        id = 1,
+                        text = "Buy bread",
+                    ),
+                    Note(
+                        id = 2,
+                        text = "Call Anna",
+                    ),
+                ),
+            ),
+            draft = "Water the plants",
+        ),
+        intents = {
+            on<NotesUiIntent.UpdateDraft> { intent -> setUiState { copy(draft = intent.text) } }
+            on<NotesUiIntent.RequestDelete> { intent -> NotesUiSubstate.ConfirmDelete(note = intent.note).enable() }
+        },
+    ) {
+        NotesScreen()
+    }
+}
+```
+
+The demo calls `NotesScreen()` in both the destination and the preview. Inside `ScreenPreview`,
+`Stateful` uses simulated handlers without resolving the ViewModel.
+
+`ScreenPreview` gives the screen an initial in-memory state and optional substates and simulated intents.
+In the notes preview, the example handlers let you edit the draft and request the delete dialog.
+The preview skips `OnInit` and `OnUiEffect` receives no effects.
+
+Continue with [Substates](/kore/guides/substates/).

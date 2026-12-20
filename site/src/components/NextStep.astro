@@ -1,22 +1,24 @@
 ---
-import { tutorialIndex, tutorialPages } from '../lib/tutorial-pages';
+import { ui } from '../lib/ui';
+import { tutorialPages } from '../lib/tutorial-pages';
 
 interface Props {
 	step?: string;
 	text?: string;
 }
 
-const pages = await tutorialPages();
+const t = ui(Astro.currentLocale);
+const { pages, tutorialIndex } = await tutorialPages(Astro.currentLocale);
 const fromUrl = Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
-const index = pages.findIndex((s) => Astro.props.step ? s.slug === Astro.props.step : s.pageSlug === fromUrl);
+const index = pages.findIndex((s) => s.slug === (Astro.props.step ?? fromUrl));
 const next = pages[index + 1];
 const target = next?.href
-	? { href: next.href, kicker: `Paso ${index + 2}`, title: next.title, text: next.summary }
+	? { href: next.href, kicker: `${t.step} ${index + 2}`, title: next.title, text: next.summary }
 	: {
 			href: tutorialIndex,
 			kicker: 'Tutorial',
-			title: 'Ver todos los pasos',
-			text: 'Vuelve al índice para repasar el recorrido.',
+			title: t.allSteps,
+			text: t.review,
 		};
 
 ---

@@ -34,4 +34,4 @@ tables. Run `npm run diagnostics` from `site/` after editing either document.
 The explorer shows KSP messages in English in both languages. Search also accepts older Spanish messages
 from `src/data/diagnostics.legacy-es.json`, keyed by stable ID.
 
-Test the explorer at `/kore/referencia/errores/`.
+Test the explorer at `/kore/reference/errors/` and `/kore/es/reference/errors/`.

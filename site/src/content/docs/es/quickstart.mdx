@@ -1,0 +1,153 @@
+---
+title: Inicio rápido
+description: Inicializa un proyecto, conecta Kore a tu agente y valida una feature al compilar.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## En 5 minutos tendrás
+
+Con el acceso comercial y el entorno de compilación listos, tendrás un proyecto inicializado, una primera feature
+propia, el MCP conectado y un build validado. La primera descarga de dependencias puede tardar más.
+
+## 1. Instala la CLI e inicializa
+
+Necesitas Go 1.26 o posterior y acceso privado configurado en Git. Para compilar, prepara el JDK y el Android SDK.
+Consulta la [CLI](/kore/es/reference/cli/#instalar) y las [credenciales de GitHub Packages][paquetes].
+
+Copia el bloque en tu terminal. En el editor, agrega las dos propiedades indicadas con tus credenciales de
+GitHub Packages. Conserva las demás propiedades del archivo.
+
+```sh
+kore_goprivate="$(go env GOPRIVATE)"
+export GOPRIVATE="${kore_goprivate:+$kore_goprivate,}github.com/keltam-labs/kore"
+mkdir -p ~/.gradle
+# Agrega estas dos propiedades con tu usuario y un token clásico con read:packages:
+# keltam.gpr.user=<usuario de GitHub>
+# keltam.gpr.token=<token clásico de GitHub Packages>
+"${EDITOR:-vi}" ~/.gradle/gradle.properties
+
+kore_bin="$(go env GOBIN)"
+if [ -z "$kore_bin" ]; then
+  kore_gopath="$(go env GOPATH)"
+  kore_bin="${kore_gopath%%:*}/bin"
+fi
+
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0 &&
+  export PATH="$kore_bin:$PATH" &&
+  kore init Notas --package com.ejemplo.notas &&
+  cd Notas
+```
+
+Si el editor no encuentra `kore`, indica la ruta absoluta al binario.
+
+## 2. Conecta `kore mcp`
+
+Registra el servidor desde la raíz de `Notas`. En Cursor, reemplaza `/ruta/absoluta/Notas` por la ruta de tu proyecto.
+
+<Tabs>
+  <TabItem label="Claude Code">
+    <noscript><p><strong>Claude Code</strong></p></noscript>
+
+```sh
+claude mcp add kore -- kore mcp --dir "$PWD"
+```
+
+  </TabItem>
+  <TabItem label="Cursor">
+    <noscript><p><strong>Cursor</strong></p></noscript>
+
+Guarda en `.cursor/mcp.json` en la raíz de Notas.
+
+```json
+{
+  "mcpServers": {
+    "kore": { "command": "kore", "args": ["mcp", "--dir", "/ruta/absoluta/Notas"] }
+  }
+}
+```
+
+  </TabItem>
+  <TabItem label="VS Code">
+    <noscript><p><strong>VS Code</strong></p></noscript>
+
+Guarda en `.vscode/mcp.json` en la raíz de Notas.
+
+```json
+{
+  "servers": {
+    "kore": { "type": "stdio", "command": "kore", "args": ["mcp", "--dir", "${workspaceFolder}"] }
+  }
+}
+```
+
+  </TabItem>
+  <TabItem label="Codex">
+    <noscript><p><strong>Codex</strong></p></noscript>
+
+```sh
+codex mcp add kore -- kore mcp --dir "$PWD"
+```
+
+  </TabItem>
+</Tabs>
+
+Abre una sesión nueva en el cliente y comprueba que aparezca `kore_spec`. Tras validar el build, pídele al
+agente que consulte el spec con esa herramienta. Para operar una app en ejecución, sigue la
+[guía de MCP](/kore/es/guides/mcp/).
+
+## 3. Genera la primera feature propia
+
+```sh
+kore new feature perfil
+```
+
+También puedes pedirle al agente que ejecute el comando en la terminal. El MCP expone consultas y operaciones de
+la app depurable. La generación se hace con la CLI.
+
+```text
+features/
+└── perfil/
+    ├── domain/
+    │   └── build.gradle.kts
+    ├── data/
+    │   └── build.gradle.kts
+    └── ui/
+        └── build.gradle.kts
+```
+
+La CLI registra los módulos en Gradle y conecta la app con la feature. `kore init` ya incluye una feature de ejemplo.
+
+## 4. Comprueba la validación al compilar
+
+Crea el archivo `Read.kt` en
+`features/perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/domain/`.
+
+```kotlin
+package com.ejemplo.notas.features.perfil.domain
+
+import com.keltam.kore.UseCase
+
+@UseCase
+class Read {
+    operator fun invoke(): Int = 1
+}
+```
+
+Ejecuta el build desde la raíz. Fuera de macOS, agrega `-Pkore.ios=false`.
+
+```sh
+./gradlew spotlessCheck build
+```
+
+Kore emite este diagnóstico de nombres para el caso de uso
+([kore-e7c78b507995](/kore/es/reference/errors/#kore-e7c78b507995)).
+
+```text
+[Kore] @UseCase com.ejemplo.notas.features.perfil.domain.Read must be named <Base>UC
+```
+
+Renombra la clase y el archivo a `ReadUC` y `ReadUC.kt`. Repite el build y comprueba que termina correctamente.
+Sigue con [Conceptos](/kore/es/guides/concepts/) y la [referencia de anotaciones](/kore/es/reference/annotations/).
+
+[paquetes]: /kore/es/reference/versions/#resolver-desde-github-packages

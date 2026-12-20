@@ -1,6 +1,6 @@
 ---
-title: Arquitectura MVI verificada al compilar
-description: Framework MVI para Kotlin y Compose Multiplatform con generación y reglas de compilación para agentes.
+title: MVI architecture checked at compile time
+description: An MVI framework for Kotlin and Compose Multiplatform with code generation and compile-time rules for agents.
 template: splash
 pagefind: false
 hero: {}
@@ -20,57 +20,57 @@ export const invalidUseCase = [
   '}',
 ].join('\n');
 
-<Section eyebrow="Validación" title="Una regla escrita también tiene que pasar el build" id="validacion">
+<Section eyebrow="Validation" title="Enforce written rules in the build" id="validation">
 
-Un `AGENTS.md` orienta al agente, pero su contenido puede perderse entre cambios y sesiones. Kore comprueba la regla
-en cada compilación. Por ejemplo, una clase con `@UseCase` debe llevar el sufijo `UC`.
+An `AGENTS.md` file guides the agent, but its instructions can get lost across changes and sessions.
+Kore checks the rule on every build. For example, a class with `@UseCase` must have the suffix `UC`.
 
 <div class="portal-pair">
-  <Code lang="kotlin" title="Entrada" code={invalidUseCase} />
-  <Code lang="text" title="Diagnóstico" code={'[Kore] @UseCase app.products.Read must be named <Base>UC'} wrap />
+  <Code lang="kotlin" title="Input" code={invalidUseCase} />
+  <Code lang="text" title="Diagnostic" code={'[Kore] @UseCase app.products.Read must be named <Base>UC'} wrap />
 </div>
 
-Renombra la clase a `ReadUC`. Consulta la [regla kore-e7c78b507995](/kore/referencia/errores/#kore-e7c78b507995).
+Rename the class to `ReadUC`. See [rule kore-e7c78b507995](/kore/reference/errors/#kore-e7c78b507995).
 
 </Section>
 
-<Section eyebrow="Pilares" title="Qué hace Kore en el proyecto" id="pilares">
+<Section eyebrow="Core features" title="What Kore does in your project" id="core-features">
 
 <CardGrid>
-  <Card title="Generación con KSP">
-    Declara intents, acciones y contratos. El código repetitivo se genera durante el build y el IDE lo resuelve.
+  <Card title="Code generation with KSP">
+    Declare intents, actions and contracts. The build generates the boilerplate and the IDE resolves it.
   </Card>
-  <Card title="Reglas de compilación">
-    El plugin y KSP comprueban nombres, límites de capas y contratos antes de ejecutar la app.
+  <Card title="Compile-time rules">
+    The plugin and KSP check names, layer boundaries and contracts before you run the app.
   </Card>
-  <Card title="CLI y MCP">
-    La CLI escribe los módulos en sus carpetas. Con el MCP, el agente consulta el spec y el índice del proyecto.
+  <Card title="CLI and MCP">
+    The CLI writes modules to their directories. The agent uses MCP to query the spec and project index.
   </Card>
 </CardGrid>
 
 </Section>
 
-<Section eyebrow="Flujo" title="Del pedido al build" id="flujo">
+<Section eyebrow="Workflow" title="From request to build" id="workflow">
 
 <ol class="portal-flow" role="list">
-  <li><strong>Persona</strong><p>Pide una feature de perfil.</p></li>
-  <li><strong>Agente</strong><p>Consulta el proyecto con el MCP o usa la CLI directamente.</p></li>
-  <li><strong>CLI</strong><p><code>kore new feature perfil</code> crea los módulos y los registra.</p></li>
-  <li><strong>Compilador</strong><p>Gradle y KSP comprueban la estructura y los contratos.</p></li>
+  <li><strong>User</strong><p>Requests a profile feature.</p></li>
+  <li><strong>Agent</strong><p>Queries the project with MCP or uses the CLI directly.</p></li>
+  <li><strong>CLI</strong><p><code>kore new feature perfil</code> creates and registers the modules.</p></li>
+  <li><strong>Compiler</strong><p>Gradle and KSP check the structure and contracts.</p></li>
 </ol>
 
-[Cómo se ve un ViewModel mínimo](/kore/muestra/)
+[What a minimal ViewModel looks like](/kore/sample/)
 
 </Section>
 
-<Section eyebrow="Empezar" title="Crea un proyecto y compila tu primera feature" id="empezar">
+<Section eyebrow="Get started" title="Create a project and build your first feature" id="get-started">
 
 <div class="portal-cta">
   <div>
-    <p>Configura primero el acceso privado. El inicio rápido incluye las credenciales y la conexión al MCP.</p>
-    <LinkButton href="/kore/inicio-rapido/" icon="right-arrow">Ir al inicio rápido</LinkButton>
+    <p>Set up private access first. The quickstart covers credentials and the MCP connection.</p>
+    <LinkButton href="/kore/quickstart/" icon="right-arrow">Go to the quickstart</LinkButton>
   </div>
-  <Code lang="sh" title="Instalar la CLI" code="go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0" wrap />
+  <Code lang="sh" title="Install the CLI" code="go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0" wrap />
 </div>
 
 </Section>

@@ -1,0 +1,111 @@
+---
+title: Kore spec
+description: Explore the inventory Kore generates and the input schemas for intents.
+---
+
+## What the spec describes
+
+Use `@Description(value = "…")` on the route class to describe the screen and on each concrete
+intent class to describe what it requests. Kore publishes the text in `description` and the
+corresponding `inputSchema`. The same annotation documents properties and nested objects.
+The ViewModel uses the first nonempty description in order of fully qualified route name.
+Without a description, `screens[].description` and `viewModels[].description` are both `""`.
+
+KSP generates one spec per module. The app collects the specs it discovers, including those of
+indirect dependencies, and exposes `koreSpec` and `koreSpecToJson()` in its package. Both return
+the same JSON. The Kore spec uses `schemaVersion: 4`. The CLI also reads v2 and v3. When migrating
+those versions, it drops `action.description` and keeps the intent description. For v2 it also
+replaces `ktorfit` with `client`.
+
+The root contains `schemaVersion` and `modules`. Each module identifies its ViewModels, use cases,
+repositories, data sources, APIs and substates.
+
+## Remote data sources
+
+Each entry in `modules[].apis[]` identifies an HTTP interface. If it uses the default client, it
+omits the `client` property. If it uses a named client, `client` contains that name.
+
+## Navigation
+
+| Module field | Contents |
+|---|---|
+| `screens` | Destinations with `route.name` (fully qualified name), `route.type` (serial name), `graph`, `kind`, `description`, `viewModel` and an `inputSchema` for their arguments. Includes `deepLink` if the destination declares a pattern. |
+| `graphs` | Graphs with `name`, `host`, `guards` and, when declared, `compactHost`, `shell` and `transition`. |
+| `shells` | Pairs of keys (`key`) and composables (`function`). |
+| `guards` | Pairs of keys (`key`) and implementations (`implementation`). |
+
+On a screen, `guards` lists the active keys in order. The `shell` and `transition` fields indicate
+overrides where applicable. A value of `shell: null` means the screen skips the graph's shell.
+Use `route.type` and `inputSchema` with [text-based navigation](/kore/guides/advanced-navigation/#navigate-by-text).
+
+In each `action`, `navigatesTo` lists objects containing the `name` and `type` of declared routes.
+The `returnsResult` field lists the fully qualified names of result types. A value of `navigates: true`
+indicates that the action takes a `Navigator`.
+
+## Intent input schema
+
+Here is the `Edit` intent object in `modules[].viewModels[].intents[]` from the notes sample generated
+by `kore init Notas --package com.ejemplo.notas`.
+
+```json
+{
+  "name": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+  "type": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+  "description": "Update the draft text",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "description": "Update the draft text",
+    "properties": { "text": { "type": "string" } },
+    "required": ["text"],
+    "additionalProperties": false
+  },
+  "fields": [{ "name": "text", "type": "kotlin.String", "required": true }],
+  "action": {
+    "name": "edit",
+    "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    "navigatesTo": [],
+    "returnsResult": []
+  }
+}
+```
+
+Each variant has its own JSON Schema 2020-12 `inputSchema`. Resolve local references from that object.
+Keys respect `@SerialName`, omit `@Transient` properties and distinguish required fields.
+A serializable sealed field uses `oneOf` and represents each variant as a `["serialName", {…}]` pair.
+
+| Annotation | JSON Schema equivalent |
+|---|---|
+| `@Description` | `description`. |
+| `@Min` and `@Max` | Inclusive `minimum` and `maximum` for signed integers. |
+| `@DecimalMin` and `@DecimalMax` | Inclusive, finite `minimum` and `maximum` for `Float` and `Double`. |
+| `@Length` | `minLength` and `maxLength` in Unicode code points. |
+| `@Size` | `minItems` and `maxItems` for lists and sets. |
+| `@Pattern` | A `pattern` normalized to search for a match. Requires `@Length(max = …)` and an expression in the common subset of Kotlin Regex and ECMA-262. |
+| `@NotBlank` | `minLength: 1` and a `pattern` that requires a character outside the whitespace recognized by `Char.isWhitespace()`. |
+
+When a field combines `@Pattern` and `@NotBlank`, the schema groups the patterns in `allOf`.
+
+## Dispatch and validation
+
+To enable external dispatch, annotate the sealed intent root and its concrete variants with
+`@Serializable`, apply the Kotlin serialization plugin and include `kotlinx-serialization-json`.
+Check `dispatchable` on the ViewModel in the spec. Call `dispatch` with the intent's `type`
+(its `@SerialName` or fully qualified name) and a JSON object containing the arguments.
+
+```kotlin
+viewModel.dispatch(
+    type = "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    json = """{"text":"Buy bread"}""",
+)
+```
+
+Within the same intent queue, Kore decodes the JSON and validates the fields present before running
+the action. Omitted values take their Kotlin defaults. Allowed null values skip the constraints.
+Use the keys published in the spec. The decoder rejects unknown keys and `@JsonNames` aliases.
+
+`UncaughtIntentErrors` receives a `KoreIntentDecodingException` if the type is unknown, the decoder
+is missing or decoding fails. If the JSON violates constraints, it receives a
+`KoreIntentValidationException` with the type and violations (`field`, `rule` and `message`).
+The `field` value is a JSON Pointer, for example `/text`. Typed dispatch through `exec` or
+`execUiIntent` receives Kotlin values directly.

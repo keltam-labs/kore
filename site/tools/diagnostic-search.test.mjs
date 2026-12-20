@@ -10,8 +10,8 @@ const legacy = JSON.parse(readFileSync(new URL('../src/data/diagnostics.legacy-e
 const matchers = diagnostics.map(({ id, message }) => diagnosticMatcher(message, legacy[id]));
 const find = (query) => diagnostics.filter((_, index) => matchers[index](query));
 
-test('encuentra mensajes del procesador con nombres concretos', () => {
-	// Mensajes de LayersProcessorTest, con el prefijo que agrega Kore.
+test('matches processor messages with concrete names', () => {
+	// Messages from LayersProcessorTest with the Kore prefix.
 	const cases = [
 		['[Kore] @UseCase app.products.Read must be named <Base>UC', '@UseCase `<X>` must be named <Base>UC'],
 		['[Kore] @UseCase app.products.SaveUC: result class SaveOutcome must be named SaveResult',
@@ -26,7 +26,7 @@ test('encuentra mensajes del procesador con nombres concretos', () => {
 	}
 });
 
-test('encuentra diagnósticos de clientes, contratos HTTP, mappers y colas', () => {
+test('matches diagnostics for clients, HTTP contracts, mappers and queues', () => {
 	const cases = [
 		['The HttpClient named "status" is declared more than once: app.a, app.b',
 			'The HttpClient named "`<n>`" is declared more than once: …'],
@@ -81,12 +81,12 @@ test('givenMaterialDiagnostics_whenSearchingCopiedMessages_thenFindsEachThemeRol
 	}
 });
 
-test('conserva la búsqueda parcial sin distinguir mayúsculas ni tildes', () => {
+test('partial search ignores case and diacritics', () => {
 	assert.ok(find('  PARAMETROS   clase ').some(({ message }) => message.includes('parameter class')));
 	assert.deepEqual(find('mensaje inexistente'), []);
 });
 
-test('encuentra los diagnósticos de E3 del compilador y del plugin de Gradle', () => {
+test('matches E3 diagnostics from the compiler and the Gradle plugin', () => {
 	for (const message of [
 		'e: file:///src/Example.kt:3:4 [Kore] E3: name the argument: `value = …`',
 		'[Kore] E3 disabled: requires Kotlin 2.5.x, but the project uses 2.6.0. To silence this warning, use kore { namedArguments = false }.',
@@ -96,12 +96,12 @@ test('encuentra los diagnósticos de E3 del compilador y del plugin de Gradle', 
 	}
 });
 
-test('encuentra el aviso de Mokkery con la versión y la indicación del plugin', () => {
+test('matches the Mokkery warning with version and plugin instructions', () => {
 	const message = '[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses 2.4.21. To silence this warning, use kore { mocks = false }.';
 	assert.deepEqual(find(message).map(({ group }) => group), ['Mocks']);
 });
 
-test('conserva la búsqueda de los avisos y errores anteriores de E3 y Mokkery', () => {
+test('matches legacy E3 and Mokkery warnings and errors', () => {
 	for (const [id, message] of [
 		['kore-d0001', '[Kore] E3: nombra el argumento: `value = …`'],
 		['kore-d0002', '[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: 2.4.21.'],
@@ -112,7 +112,7 @@ test('conserva la búsqueda de los avisos y errores anteriores de E3 y Mokkery',
 	}
 });
 
-test('el enlace publicado del caso de uso y su id llevan al mismo diagnóstico', () => {
+test('the published use case anchor and its ID identify the same diagnostic', () => {
 	const entry = diagnostics.find(({ legacyAnchor }) => legacyAnchor === 'kore-e7c78b507995');
 	assert.equal(entry.id, 'kore-d0166');
 	assert.deepEqual(find('[Kore] @UseCase CreateTask must be named <Base>UC'), [entry]);
@@ -121,28 +121,24 @@ test('el enlace publicado del caso de uso y su id llevan al mismo diagnóstico',
 	assert.equal(new Set(anchors).size, anchors.length);
 });
 
-test('elige el idioma por campo y conserva ambos enlaces al cambiar el mensaje', () => {
-	const { id, legacyAnchor, es } = catalog.diagnostics[0];
-	const entry = { id, legacyAnchor, es, en: { message: '[Kore] A <name>' } };
-	assert.deepEqual(diagnosticText(entry, 'es'), { id, legacyAnchor, ...es });
-	assert.deepEqual(diagnosticText(entry, 'en'), { id, legacyAnchor, ...es, message: entry.en.message });
-	assert.ok(diagnosticMatcher(diagnosticText(entry, 'en').message)('[Kore] A Demo'));
-	assert.deepEqual(diagnosticText({ es }, 'en'), es);
-});
-
-test('conserva el mensaje de KSP al cambiar de idioma y acepta el texto anterior', () => {
-	for (const [id, previous] of Object.entries(legacy)) {
-		const entry = catalog.diagnostics.find((item) => item.id === id);
-		assert.ok(entry, id);
-		assert.equal(diagnosticText(entry, 'en').message, entry.es.message);
-		assert.notEqual(entry.es.message, previous);
-		assert.ok(entry.en.correction, id);
-		if (entry.severity === 'warning') assert.ok(entry.en.context, id);
-		assert.ok(find(previous).some((match) => match.id === id), id);
+test('each locale has complete text and shares the compiler message and anchors', () => {
+	for (const { en, es, ...shared } of catalog.diagnostics) {
+		assert.match(shared.message, /^\[Kore\] /);
+		for (const [locale, text] of Object.entries({ en, es })) {
+			assert.ok(text.group && text.correction, shared.id);
+			assert.equal(Boolean(text.context), shared.severity === 'warning');
+			assert.deepEqual(diagnosticText({ en, es, ...shared }, locale), { ...shared, ...text });
+			const previous = legacy[shared.id];
+			if (previous) {
+				assert.notEqual(shared.message, previous);
+				assert.ok(diagnosticMatcher(shared.message, previous)(previous), shared.id);
+			}
+		}
 	}
+	for (const id of Object.keys(legacy)) assert.ok(catalog.diagnostics.some((row) => row.id === id), id);
 });
 
-test('reconoce avisos ambiguos anteriores y clientes con o sin módulo de origen', () => {
+test('matches legacy ambiguous warnings and clients with or without source modules', () => {
 	const warning = 'w: [Kore] Screen.kt:12 Color.Black fija un color. Usa un color por rol de <Prefijo>Theme.colors. No se pudo determinar la identidad con certeza.';
 	assert.deepEqual(find(warning).map(({ id }) => id), ['kore-d0031']);
 	for (const origin of ['', ' (from :notes)']) {
