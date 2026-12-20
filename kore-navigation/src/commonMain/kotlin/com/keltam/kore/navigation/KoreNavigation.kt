@@ -40,6 +40,16 @@ public class KoreNavigation {
             router?.activeScreen(host = host)
         }
 
+    /** Identifica la ruta activa sin leer ni codificar sus argumentos. */
+    @KoreInternalApi
+    public suspend fun activeScreenType(host: KoreHostKey): String? = withContext(
+        context = Dispatchers.Main.immediate,
+    ) {
+        val current = router ?: return@withContext null
+        val entry = current.activeEntry(host = host) ?: return@withContext null
+        current.registry.destination(route = entry.destination)?.serialName
+    }
+
     /** Identifies the active, authorized entry without decoding its arguments. */
     @KoreInternalApi
     public suspend fun activeScreenId(host: KoreHostKey): String? = withContext(context = Dispatchers.Main.immediate) {

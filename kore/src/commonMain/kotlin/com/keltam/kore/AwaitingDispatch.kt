@@ -23,24 +23,51 @@ internal class AwaitingDispatch<I : UiIntent>(
     private val dispatchCapture: DispatchCapture,
     private val state: () -> UiState,
 ) {
+    private enum class Turn {
+        Pending,
+        Started,
+        Invalidated,
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun await(
         timeout: Duration,
         decode: suspend () -> I,
     ): KoreDispatchResult = coroutineScope {
         val capture = MutableStateFlow(value = DispatchEmissions())
+        val turn = MutableStateFlow(value = Turn.Pending)
 
-        fun snapshot(error: Throwable?): KoreDispatchResult {
+        // Invalidate an unclaimed turn atomically before reporting that retry is safe.
+        fun stopWaiting(): Boolean {
+            turn.compareAndSet(
+                expect = Turn.Pending,
+                update = Turn.Invalidated,
+            )
+            return turn.value == Turn.Started
+        }
+
+        fun snapshot(
+            error: Throwable?,
+            mayHaveRun: Boolean = turn.value == Turn.Started,
+            cancelled: Boolean = false,
+            timedOut: Boolean = false,
+        ): KoreDispatchResult {
             val emissions = capture.value
+            val snapshot = runCatching { state() }
             return KoreDispatchResult(
-                state = state(),
+                state = snapshot.getOrNull(),
+                stateError = snapshot.exceptionOrNull(),
                 effects = emissions.effects,
                 navigationCommands = emissions.commands,
                 error = error,
+                mayHaveRun = mayHaveRun,
+                cancelled = cancelled,
+                timedOut = timedOut,
             )
         }
         if (timeout <= Duration.ZERO) {
             return@coroutineScope snapshot(
+                timedOut = true,
                 error = KoreDispatchTimeoutException(
                     timeout = timeout,
                     started = false,
@@ -49,18 +76,15 @@ internal class AwaitingDispatch<I : UiIntent>(
         }
         val result = CompletableDeferred<KoreDispatchResult>(parent = scope.coroutineContext[Job])
         // The queue and timer race for the turn. Only the winner can start the attempt.
-        val claimed = MutableStateFlow(value = false)
         val deadline = if (timeout == Duration.INFINITE) {
             null
         } else {
             launch(start = CoroutineStart.UNDISPATCHED) {
                 delay(duration = timeout)
-                val started = !claimed.compareAndSet(
-                    expect = false,
-                    update = true,
-                )
+                val started = stopWaiting()
                 result.complete(
                     value = snapshot(
+                        timedOut = true,
                         error = KoreDispatchTimeoutException(
                             timeout = timeout,
                             started = started,
@@ -72,9 +96,9 @@ internal class AwaitingDispatch<I : UiIntent>(
         var received = false
         try {
             intentHandler.enqueueWork { handle ->
-                if (!claimed.compareAndSet(
-                        expect = false,
-                        update = true,
+                if (!turn.compareAndSet(
+                        expect = Turn.Pending,
+                        update = Turn.Started,
                     )
                 ) {
                     return@enqueueWork
@@ -86,8 +110,17 @@ internal class AwaitingDispatch<I : UiIntent>(
                             context = actionContext,
                             start = CoroutineStart.UNDISPATCHED,
                         ) {
+                            val intent = try {
+                                decode()
+                            } catch (error: Throwable) {
+                                currentCoroutineContext().ensureActive()
+                                return@async snapshot(
+                                    error = error,
+                                    mayHaveRun = false,
+                                )
+                            }
                             val error = try {
-                                coroutineScope { handle(decode()) }
+                                coroutineScope { handle(intent) }
                                 null
                             } catch (error: Throwable) {
                                 currentCoroutineContext().ensureActive()
@@ -109,24 +142,31 @@ internal class AwaitingDispatch<I : UiIntent>(
                     }
                 }
             }
-            val completed = result.await()
+            val completed = try {
+                result.await()
+            } catch (error: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                return@coroutineScope snapshot(
+                    error = error,
+                    mayHaveRun = stopWaiting(),
+                    cancelled = true,
+                )
+            }
             received = true
             val validation = completed.error as? BeforeActionFailure
             if (validation == null) completed else completed.copy(error = validation.failure)
         } finally {
             deadline?.cancel()
-            claimed.compareAndSet(
-                expect = false,
-                update = true,
-            )
+            stopWaiting()
             result.cancel()
             // Report the result if the action completed it just before the wait was canceled.
             if (!received && result.isCompleted && !result.isCancelled) {
-                result
-                    .getCompleted()
-                    .error
-                    ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
-                    ?.let(block = UncaughtIntentErrors::report)
+                val completed = result.getCompleted()
+                if (!completed.timedOut) {
+                    completed.error
+                        ?.takeUnless { it is BeforeActionFailure }
+                        ?.let(block = UncaughtIntentErrors::report)
+                }
             }
         }
     }

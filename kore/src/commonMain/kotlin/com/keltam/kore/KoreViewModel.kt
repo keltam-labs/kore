@@ -374,10 +374,12 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
          * captured emissions with [KoreDispatchTimeoutException]. Avoid retrying then because the intent continues
          * running and failures reach [UncaughtIntentErrors].
          *
-         * [beforeAction] validates dispatch at the start of the turn before decoding. Capture includes effects from
-         * the action and its structured work on the action dispatcher. After an explicit switch such as
-         * `withContext(Dispatchers.Main)`, effects reach their usual consumer outside the result. Capture resumes on
-         * return. Commands from the action's [Navigator] remain attributed to this dispatch and queue as usual.
+         * [beforeAction] validates dispatch at the start of the turn before decoding.
+         * ViewModel cancellation returns the queue snapshot. Caller cancellation still propagates.
+         * Capture includes effects from the action and its structured work on the action dispatcher.
+         * After an explicit switch such as `withContext(Dispatchers.Main)`, effects reach their usual consumer
+         * outside the result. Capture resumes on return. Commands from the action's [Navigator] remain attributed
+         * to this dispatch and queue as usual.
          */
         @KoreInternalApi
         public suspend fun dispatchAwaiting(

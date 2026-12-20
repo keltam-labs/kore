@@ -20,6 +20,7 @@ import com.keltam.kore.agent.ui.AgentChatVoiceState
 import com.keltam.kore.agent.ui.agentChatViewModel
 import com.keltam.kore.agent.ui.rememberAgentChatOwner
 import com.keltam.kore.driver.KoreDriver
+import com.keltam.kore.driver.KoreDriverScreen
 import com.keltam.kore.navigation.KoreNavHost
 import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.speech.FakeSpeechRecognizer
@@ -35,7 +36,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -119,25 +119,15 @@ class PublishedChatTest {
                 KoreNavHost(NotesRoute)
             }
             onNodeWithText("Notes: 0").assertIsDisplayed()
-            val screen = driver
-                .screens()
-                .getValue("screens")
-                .jsonArray
-                .single()
-                .jsonObject
-            val screenId = screen.getValue("screen")
-            assertEquals(JsonPrimitive("notas"), screen.getValue("route").jsonObject["type"])
-            val intents = screen.getValue("intents").jsonArray.associate {
-                it.jsonObject
-                    .getValue("type")
-                    .jsonPrimitive.content to it.jsonObject.getValue("description")
-            }
+            val screen = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
+            val screenId = JsonPrimitive(value = screen.screen)
             assertEquals(
-                mapOf(
-                    "add-note" to JsonPrimitive("Add a note"),
-                    "clear-notes" to JsonPrimitive("Clear notes"),
-                ),
-                intents,
+                expected = "notas",
+                actual = screen.route.type,
+            )
+            assertEquals(
+                expected = mapOf("add-note" to "Add a note", "clear-notes" to "Clear notes"),
+                actual = screen.intents.associate { it.type to it.description },
             )
             val navigate = driver.call(
                 "kore_navigate",
@@ -154,7 +144,7 @@ class PublishedChatTest {
             )
             assertEquals("unknown_intent", errorCode(dispatch.jsonObject))
 
-            args["host"] = screen.getValue("host")
+            args["host"] = JsonPrimitive(value = screen.hostName)
             args["screen"] = screenId
             args["type"] = JsonPrimitive("add-note")
             args["json"] = JsonObject(emptyMap())
@@ -178,13 +168,8 @@ class PublishedChatTest {
             if (replaceScreen) {
                 assertIs<KoreNavigationResult.Navigated>(driver.navigate("notas", "{}").outcome)
                 onNodeWithText("Notes: 0").assertIsDisplayed()
-                val current = driver
-                    .screens()
-                    .getValue("screens")
-                    .jsonArray
-                    .single()
-                    .jsonObject
-                assertNotEquals(screenId, current.getValue("screen"))
+                val current = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
+                assertNotEquals(screenId, JsonPrimitive(value = current.screen))
                 assertEquals(pending, chat.uiState.pendingApproval)
             }
             runOnIdle { chat.execUiIntent(AgentChatUiIntent.Approve(pending.id)) }
@@ -271,14 +256,9 @@ class PublishedChatTest {
                 KoreNavHost(NotesRoute)
             }
             onNodeWithText("Notes: 0").assertIsDisplayed()
-            val screen = driver
-                .screens()
-                .getValue("screens")
-                .jsonArray
-                .single()
-                .jsonObject
+            val screen = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
             arguments = buildJsonObject {
-                put("screen", screen.getValue("screen"))
+                put("screen", screen.screen)
                 put("type", "add-note")
                 put("json", JsonObject(emptyMap()))
             }

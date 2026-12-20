@@ -274,6 +274,7 @@ class KoreDispatchAwaitingTest {
             json = "-1",
             timeout = 1.seconds,
         )
+        assertFalse(actual = result.mayHaveRun)
         val error = assertIs<KoreIntentValidationException>(value = result.error)
         assertEquals(
             expected = "Intent 'set' violates its constraints: /value: Must be positive",
@@ -311,15 +312,7 @@ class KoreDispatchAwaitingTest {
     @Test
     fun givenPausedIntentQueue_whenDeadlineExpires_thenSkipsTheExpiredIntent() = runKoreTest {
         val queue = TestCoroutineScheduler()
-        val previous = KoreDispatchers.provider
-        KoreDispatchers.provider = object : DispatcherProvider {
-            override val main = StandardTestDispatcher(scheduler = queue)
-        }
-        val model = try {
-            Model()
-        } finally {
-            KoreDispatchers.provider = previous
-        }
+        val model = modelOnQueue(queue = queue)
         val handled = mutableListOf<Int>()
         model.bind { handled += it.value }
 
@@ -328,6 +321,8 @@ class KoreDispatchAwaitingTest {
             json = "1",
             timeout = 10.milliseconds,
         )
+        assertFalse(actual = result.mayHaveRun)
+        assertTrue(actual = result.timedOut)
         assertFalse(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
         queue.runCurrent()
         assertEquals(
@@ -348,6 +343,67 @@ class KoreDispatchAwaitingTest {
     }
 
     @Test
+    fun givenTimeoutThrownByAction_whenDispatched_thenOwnDeadlineDidNotExpire() = runKoreTest {
+        val model = Model()
+        val nested = KoreDispatchTimeoutException(
+            timeout = 10.milliseconds,
+            started = true,
+        )
+        model.bind { throw nested }
+
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "1",
+            timeout = 1.seconds,
+        )
+        assertTrue(actual = result.mayHaveRun)
+        assertFalse(actual = result.timedOut)
+        assertEquals(
+            expected = nested,
+            actual = result.error,
+        )
+    }
+
+    @Test
+    fun givenNestedTimeout_whenCallerCancelsBeforeReceivingResult_thenReportsItOnce() = runKoreTest {
+        val queue = TestCoroutineScheduler()
+        val model = modelOnQueue(queue = queue)
+        val nested = KoreDispatchTimeoutException(
+            timeout = 10.milliseconds,
+            started = true,
+        )
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(element = it) }
+        try {
+            model.bind { throw nested }
+            val caller = async {
+                model.dispatchAwaiting(
+                    type = "set",
+                    json = "1",
+                    timeout = INFINITE,
+                )
+            }
+            testScheduler.runCurrent()
+            assertFalse(actual = model.pendingWork.isIdle)
+            // La cola completa el resultado sin reanudar al llamador en su planificador.
+            queue.runCurrent()
+            assertTrue(actual = model.pendingWork.isIdle)
+            assertTrue(actual = caller.isActive)
+            assertTrue(actual = errors.isEmpty())
+
+            caller.cancel()
+            testScheduler.runCurrent()
+            assertTrue(actual = caller.isCancelled)
+            assertEquals(
+                expected = nested,
+                actual = errors.single(),
+            )
+        } finally {
+            UncaughtIntentErrors.uninstall()
+        }
+    }
+
+    @Test
     fun givenSlowAction_whenDeadlineExpires_thenReturnsTimeoutAndActionCanFinish() = runKoreTest {
         val model = Model()
         model.bind {
@@ -362,6 +418,8 @@ class KoreDispatchAwaitingTest {
             timeout = 10.milliseconds,
         )
         val timeout = assertIs<KoreDispatchTimeoutException>(value = result.error)
+        assertTrue(actual = result.mayHaveRun)
+        assertTrue(actual = result.timedOut)
         assertTrue(actual = timeout.started)
         assertEquals(
             expected = "Dispatch did not finish within 10ms",
@@ -445,6 +503,18 @@ class KoreDispatchAwaitingTest {
             assertTrue(actual = errors.isEmpty())
         } finally {
             UncaughtIntentErrors.uninstall()
+        }
+    }
+
+    private fun modelOnQueue(queue: TestCoroutineScheduler): Model {
+        val previous = KoreDispatchers.provider
+        KoreDispatchers.provider = object : DispatcherProvider {
+            override val main = StandardTestDispatcher(scheduler = queue)
+        }
+        return try {
+            Model()
+        } finally {
+            KoreDispatchers.provider = previous
         }
     }
 

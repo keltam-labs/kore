@@ -177,17 +177,9 @@ public fun startKoreMcp(
                     stage = "WebSocket session"
                     coroutineScope {
                         val calls = Semaphore(permits = 16)
-                        val events = launch historyEvents@{
-                            val history = try {
-                                driver.history()
-                            } catch (error: KoreDriverException) {
-                                bridgeWarning(
-                                    message = "Navigation history unavailable (${bridgeFailureReason(error = error)}).",
-                                )
-                                return@historyEvents
-                            }
+                        val events = launch {
                             try {
-                                history.collect {
+                                driver.history().collect {
                                     val snapshot = driver.historyJson() ?: return@collect
                                     for (event in newHistory(
                                         previous = seen,

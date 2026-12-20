@@ -16,6 +16,9 @@ The agent offers the driver tools to the model and executes calls in order.
 The app supplies instructions and permissions. To build a UI with Kore components,
 see the [chat guide](/kore/guides/kore-agent-ui/).
 
+The model receives tool JSON. If your app queries the [driver](/kore/guides/driver/) directly,
+use `KoreDriverScreen.Visible.host` for Kotlin dispatch and `hostName` for the tool's `host` argument.
+
 ```kotlin
 import com.keltam.kore.agent.ClaudeClient
 import com.keltam.kore.agent.KoreAgent
