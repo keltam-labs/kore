@@ -8,21 +8,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Los substates que puede mostrar cualquier pantalla: cómo se dibujan, declarado una sola vez para toda la app.
- * Cada [Stateful] de dentro de [GlobalUiSubstate] llama a [substates] con su propio [StatefulScope], así que cada
- * ViewModel los habilita sobre sí mismo, como cualquier substate (`ErrorDialog(message).enable()`).
+ * Defines once how any screen in the app renders shared substates. Each [Stateful] inside [GlobalUiSubstate] invokes
+ * [substates] with its own [StatefulScope]. Each view model enables them locally like any other substate
+ * (`ErrorDialog(message).enable()`).
  *
- * Es una clase y no un `object`: se crea donde la app quiera (con [GlobalUiSubstate], o como un `single` de Koin
- * que la raíz de la UI inyecta) y un test usa la suya.
- *
- * Lo que declara son diálogos y bottom sheets: se dibujan en una ventana aparte, así que no ocupan lugar en la
- * pantalla.
+ * The app can create an instance with [GlobalUiSubstate] or inject a Koin `single` at the UI root. Tests can create
+ * their own instances. Dialogs and bottom sheets use separate windows and take up no space in the screen layout.
  */
 public class GlobalUiSubstateStore(
     internal val substates: @Composable StatefulScope<*>.() -> Unit,
 )
 
-/** Hace que cada [Stateful] de [content] dibuje los substates de [store]. */
+/** Makes each [Stateful] in [content] render substates from [store]. */
 @Composable
 public fun GlobalUiSubstate(
     store: GlobalUiSubstateStore,
@@ -35,7 +32,7 @@ public fun GlobalUiSubstate(
 }
 
 /**
- * Hace que cada [Stateful] de [content] dibuje los substates de [substates], que se declaran aquí mismo:
+ * Makes each [Stateful] in [content] render the locally declared [substates].
  *
  * ```kotlin
  * GlobalUiSubstate(
@@ -62,7 +59,7 @@ public fun GlobalUiSubstate(
 
 private val LocalGlobalUiSubstateStore = staticCompositionLocalOf<GlobalUiSubstateStore?> { null }
 
-/** Los substates globales que dibuja cada [Stateful], si la app declaró alguno. */
+/** Global substates rendered by each [Stateful], if declared by the app. */
 @Composable
 internal fun globalUiSubstates(): (@Composable StatefulScope<*>.() -> Unit)? =
     LocalGlobalUiSubstateStore.current?.substates

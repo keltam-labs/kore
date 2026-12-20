@@ -16,8 +16,8 @@ class SingleJobHandlerTest {
         val handler = SingleJobHandler(coroutineScope = backgroundScope)
         val executed = mutableListOf<String>()
 
-        handler(debounce = 350.milliseconds) { executed += "primera" }
-        handler(debounce = 350.milliseconds) { executed += "segunda" }
+        handler(debounce = 350.milliseconds) { executed += "first" }
+        handler(debounce = 350.milliseconds) { executed += "second" }
 
         advanceTimeBy(delayTimeMillis = 349)
         runCurrent()
@@ -25,7 +25,7 @@ class SingleJobHandlerTest {
         advanceTimeBy(delayTimeMillis = 1)
         runCurrent()
         assertEquals(
-            expected = listOf(element = "segunda"),
+            expected = listOf(element = "second"),
             actual = executed,
         )
     }
@@ -35,11 +35,11 @@ class SingleJobHandlerTest {
         val handler = SingleJobHandler(coroutineScope = backgroundScope)
         val executed = mutableListOf<String>()
 
-        handler(debounce = 350.milliseconds) { executed += "primera" }
+        handler(debounce = 350.milliseconds) { executed += "first" }
         handler(
             condition = { false },
             debounce = 350.milliseconds,
-        ) { executed += "segunda" }
+        ) { executed += "second" }
 
         advanceTimeBy(delayTimeMillis = 350)
         runCurrent()

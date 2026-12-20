@@ -4,14 +4,14 @@ import com.keltam.kore.navigation.NavCommand
 import kotlin.time.Duration
 
 /**
- * Resultado de un despacho esperado, con el estado y las emisiones atribuidas a la acción.
+ * Awaited dispatch result with the state and emissions attributed to the action.
  *
- * @property state estado del ViewModel al terminar la acción o al vencer el plazo.
- * @property effects efectos capturados en el dispatcher de la acción, en orden de emisión. Un efecto enviado tras
- * saltar explícitamente a otro dispatcher (por ejemplo, `withContext(Dispatchers.Main)`) llega a su consumidor
- * habitual, pero queda fuera del resultado. Al volver al dispatcher de la acción se reanuda la captura.
- * @property navigationCommands órdenes encoladas por la acción en orden de emisión.
- * @property error fallo al decodificar, validar o ejecutar, o vencimiento del plazo.
+ * @property state View model state at action completion or timeout.
+ * @property effects Effects captured on the action dispatcher in emission order. Effects sent after explicitly
+ * switching dispatchers (for example with `withContext(Dispatchers.Main)`) reach their usual consumer but stay
+ * outside this result. Capture resumes on returning to the action dispatcher.
+ * @property navigationCommands Navigation commands queued by the action in emission order.
+ * @property error Decoding, validation or execution failure, or timeout.
  */
 @KoreInternalApi
 public data class KoreDispatchResult(
@@ -21,12 +21,12 @@ public data class KoreDispatchResult(
     public val error: Throwable?,
 )
 
-/** Venció el plazo para esperar el resultado del despacho. */
+/** Timed out waiting for the dispatch result. */
 @KoreInternalApi
 public class KoreDispatchTimeoutException(
     public val timeout: Duration,
-    /** Indica que la cola ya había empezado a atender el intent al vencer el plazo. */
+    /** Whether the queue had started processing the intent at timeout. */
     public val started: Boolean,
 ) : IllegalStateException(
-    if (started) "El despacho no terminó en $timeout" else "El despacho no empezó en $timeout",
+    if (started) "Dispatch did not finish within $timeout" else "Dispatch did not start within $timeout",
 )

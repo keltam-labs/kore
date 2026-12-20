@@ -1,7 +1,7 @@
 package com.keltam.kore.sync
 
 /**
- * Ejecuta sin cola una función suspendida de un repositorio, o todas las de su implementación.
+ * Bypasses the queue for one suspending repository function or all such functions in an implementation.
  *
  * ```kotlin
  * @Concurrent

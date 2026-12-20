@@ -15,9 +15,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * La forma de manejar substates dentro de un [KoreViewModel]: `enable()` y `enableOrReplace()` sobre el valor, y
- * `disableUiSubstate<T>()` para cerrarlo. Las dos primeras usan el slot de la clase del valor, aunque se haya declarado
- * con su supertipo: el mismo que leen `getUiSubstate` y `observeUiSubstate` con esa clase.
+ * [KoreViewModel] opens substates through `enable()` and `enableOrReplace()` and closes them with
+ * `disableUiSubstate<T>()`. Both opening methods use the runtime class slot even for values declared as a supertype.
+ * This matches `getUiSubstate` and `observeUiSubstate` for that class.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreViewModelSubstateTest {
@@ -25,10 +25,10 @@ class KoreViewModelSubstateTest {
     fun givenViewModel_whenSubstateEnabledInside_thenReadableByItsType() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.open(message = "Hola")
+        viewModel.open(message = "Hello")
 
         assertEquals(
-            expected = Dialog(message = "Hola"),
+            expected = Dialog(message = "Hello"),
             actual = viewModel.getUiSubstate(kClass = Dialog::class),
         )
     }
@@ -36,12 +36,12 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInside_whenEnabledAgainWithAnotherValue_thenKeepsTheFirst() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Primero")
+        viewModel.open(message = "First")
 
-        viewModel.open(message = "Segundo")
+        viewModel.open(message = "Second")
 
         assertEquals(
-            expected = Dialog(message = "Primero"),
+            expected = Dialog(message = "First"),
             actual = viewModel.getUiSubstate(kClass = Dialog::class),
         )
     }
@@ -49,16 +49,16 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInside_whenEnabledOrReplaced_thenTakesNewValueWithoutBeingDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.show(message = "Catálogo")
+        viewModel.show(message = "Catalog")
         val seen = mutableListOf<Dialog?>()
         backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             viewModel.observeUiSubstate(kClass = Dialog::class).collect { value -> seen += value }
         }
 
-        viewModel.show(message = "Configuración")
+        viewModel.show(message = "Settings")
 
         assertEquals<List<Dialog?>>(
-            expected = listOf(Dialog(message = "Catálogo"), Dialog(message = "Configuración")),
+            expected = listOf(Dialog(message = "Catalog"), Dialog(message = "Settings")),
             actual = seen,
         )
     }
@@ -67,10 +67,10 @@ class KoreViewModelSubstateTest {
     fun givenSubstateDisabled_whenEnabledOrReplacedInside_thenEnabledWithThatValue() = runKoreTest {
         val viewModel = SheetViewModel()
 
-        viewModel.show(message = "Hola")
+        viewModel.show(message = "Hello")
 
         assertEquals(
-            expected = Dialog(message = "Hola"),
+            expected = Dialog(message = "Hello"),
             actual = viewModel.getUiSubstate(kClass = Dialog::class),
         )
     }
@@ -78,7 +78,7 @@ class KoreViewModelSubstateTest {
     @Test
     fun givenSubstateEnabledInside_whenDisabledInside_thenDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
-        viewModel.open(message = "Hola")
+        viewModel.open(message = "Hello")
         viewModel.openPanel()
 
         viewModel.close()
@@ -94,14 +94,14 @@ class KoreViewModelSubstateTest {
     fun givenSubstateEnabledInsideWithTime_whenTimeHasNotPassed_thenStillEnabled() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.open(
-            message = "Guardado",
+            message = "Saved",
             duration = 3.seconds,
         )
 
         advanceTimeBy(delayTimeMillis = 2_000)
 
         assertEquals(
-            expected = Dialog(message = "Guardado"),
+            expected = Dialog(message = "Saved"),
             actual = viewModel.getUiSubstate(kClass = Dialog::class),
         )
     }
@@ -110,7 +110,7 @@ class KoreViewModelSubstateTest {
     fun givenSubstateEnabledInsideWithTime_whenTimePasses_thenDisabled() = runKoreTest {
         val viewModel = SheetViewModel()
         viewModel.open(
-            message = "Guardado",
+            message = "Saved",
             duration = 3.seconds,
         )
 

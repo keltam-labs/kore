@@ -9,13 +9,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Para cada clave, el [Mutex] justo atiende las llamadas en el orden en que le piden turno.
- * Las llamadas con claves distintas pueden avanzar en paralelo. Cada llamada ejecuta su propio
- * bloque y obtiene su resultado o su excepción.
+ * Each key has a fair [Mutex] that serves calls in request order. Different keys can proceed in parallel. Each call
+ * runs its own block and receives its own result or exception.
  *
- * Un segundo mutex protege el mapa y el contador de llamadas activas o en espera por entrada.
- * La espera por turno y el bloque ocurren fuera del mutex del mapa. La última llamada elimina
- * la entrada en una sección no cancelable, incluso si sale por cancelación o excepción.
+ * A second mutex protects the map and each entry's count of active and waiting calls. Waiting and execution happen
+ * outside the map lock. The last call removes the entry in a non-cancellable section even on cancellation or
+ * failure.
  */
 @KoreInternalApi
 public class CallQueues {
@@ -28,12 +27,9 @@ public class CallQueues {
     private val entries = mutableMapOf<Any, Entry>()
 
     /**
-     * Espera el turno de [key] de forma cancelable y ejecuta [block] con el cerrojo adquirido.
-     * La clave requiere igualdad estructural y debe conservar su igualdad y su hash mientras
-     * la llamada está activa o en espera.
-     *
-     * La cola es no reentrante: si el bloque vuelve a llamar a [run] con una clave igual y
-     * espera su resultado, queda esperando indefinidamente hasta que se cancela la espera.
+     * Waits cancellably for a turn on [key] and runs [block] under the lock. Keys require structural equality and
+     * stable equality and hash codes throughout waiting and execution. The queue is non-reentrant. Calling [run]
+     * again with an equal key from the block and awaiting its result blocks indefinitely until cancellation.
      */
     public suspend fun <T> run(
         key: Any,

@@ -2,7 +2,7 @@ package com.keltam.kore.output
 
 import kotlin.reflect.KClass
 
-/** Ejecuta [action] con el dato si hay éxito y devuelve el mismo resultado. */
+/** Runs [action] with the data on success and returns the same result. */
 public inline fun <T, E> Output<T, E>.onSuccess(action: (T) -> Unit): Output<T, E> {
     if (this is Output.Success) {
         action(data)
@@ -10,7 +10,7 @@ public inline fun <T, E> Output<T, E>.onSuccess(action: (T) -> Unit): Output<T, 
     return this
 }
 
-/** Ejecuta [action] con el error si hay un fallo y devuelve el mismo resultado. */
+/** Runs [action] with the error on failure and returns the same result. */
 public inline fun <T, E> Output<T, E>.onFailure(action: (E) -> Unit): Output<T, E> {
     if (this is Output.Failure) {
         action(error)
@@ -19,10 +19,9 @@ public inline fun <T, E> Output<T, E>.onFailure(action: (E) -> Unit): Output<T, 
 }
 
 /**
- * Ejecuta [action] si hay un fallo cuyo error es del tipo [type] y devuelve el mismo resultado.
- *
- * Por ejemplo, `output.onFailure(NotesError.SinConexion::class) { mostrarAviso() }`. Recibe la clase en lugar de un
- * parámetro de tipo para conservar el tipo del resultado al encadenar.
+ * Runs [action] for failures whose error matches [type] and returns the same result. For example,
+ * `output.onFailure(NotesError.Offline::class) { showWarning() }`. Passing the class explicitly preserves the result
+ * type when chaining calls.
  */
 public inline fun <T, E, F : Any> Output<T, E>.onFailure(
     type: KClass<F>,

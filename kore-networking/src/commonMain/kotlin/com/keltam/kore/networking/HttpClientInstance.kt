@@ -1,12 +1,11 @@
 package com.keltam.kore.networking
 
 /**
- * Marca una función de primer nivel que devuelve un `HttpClient`. Kore la registra como
- * `single<HttpClient>`, inyecta sus parámetros desde Koin y usa `named(name)` si [name] tiene valor.
- * La cadena vacía indica el cliente por defecto. Kore rechaza los nombres formados solo por espacios.
- * La función es pública o `internal`, sin receptor, parámetros de tipo ni parámetros de contexto.
- * No puede ser `suspend`.
- * La app y sus features comparten una instancia por defecto y una por cada nombre.
+ * Marks a top-level function returning an `HttpClient`. Kore registers it as `single<HttpClient>`, injects
+ * parameters from Koin and uses `named(name)` for a nonempty [name]. An empty string selects the default client.
+ * Kore rejects whitespace-only names. The function must be public or `internal`, with no receiver, type parameters,
+ * context parameters or `suspend` modifier. The app and its feature modules share one default instance and one per
+ * name.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)

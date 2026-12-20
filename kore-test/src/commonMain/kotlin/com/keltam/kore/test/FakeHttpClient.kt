@@ -8,8 +8,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
 /**
- * Crea un cliente sin red que atiende cada petición con [handler] y configura ContentNegotiation
- * con [json]. [expectSuccess] activa la validación de estados HTTP de Ktor. Quien crea el cliente lo cierra.
+ * Creates a network-free client that delegates requests to [handler] and configures ContentNegotiation with [json].
+ * [expectSuccess] enables Ktor HTTP status validation. The caller must close the client.
  *
  * ```kotlin
  * val client = fakeHttpClient { request ->

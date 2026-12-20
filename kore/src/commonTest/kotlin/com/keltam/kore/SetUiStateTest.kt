@@ -8,8 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * El `setUiState { }` del ViewModel: reduce sobre el estado actual y, si el estado cambia mientras el reductor
- * corre, lo vuelve a aplicar sobre el nuevo en vez de pisar el cambio.
+ * The view model's `setUiState { }` reduces current state and retries on newer state to preserve concurrent changes.
  */
 class SetUiStateTest {
     @Test
@@ -34,15 +33,15 @@ class SetUiStateTest {
 
         viewModel.append(
             entry = "a",
-            concurrent = "otro",
+            concurrent = "other",
         )
 
         assertEquals(
-            expected = listOf("otro", "a"),
+            expected = listOf("other", "a"),
             actual = viewModel.uiState.log,
         )
         assertEquals(
-            expected = listOf(emptyList(), listOf(element = "otro")),
+            expected = listOf(emptyList(), listOf(element = "other")),
             actual = viewModel.reducedFrom,
         )
     }
@@ -73,7 +72,7 @@ class SetUiStateTest {
             savedStateHandle = SavedStateHandle(),
             defaultUiState = { LogState() },
         ) {
-        /** El estado sobre el que corrió el reductor, en cada vuelta. */
+        /** State seen by the reducer on each attempt. */
         val reducedFrom = mutableListOf<List<String>>()
 
         init {
@@ -81,8 +80,8 @@ class SetUiStateTest {
         }
 
         /**
-         * Agrega [entry] al log. Con [concurrent], la primera vuelta del reductor cambia antes el estado, como lo haría
-         * otro intent que termina entretanto.
+         * Appends [entry] to the log. With [concurrent], the first attempt changes state first to simulate another
+         * intent completing.
          */
         fun append(
             entry: String,

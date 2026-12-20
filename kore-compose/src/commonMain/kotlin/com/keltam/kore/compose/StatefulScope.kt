@@ -4,22 +4,22 @@ import androidx.compose.runtime.Stable
 import com.keltam.kore.handler.UiSubstateHandler
 
 /**
- * El receptor del contenido de [Stateful]: une la pantalla con su ViewModel. [H] es el tipo del ViewModel, y los
- * interactores lo usan para tipar lo que devuelven: con `Stateful<SessionViewModel>`, `uiState()` es un
- * `State<SessionUiState>` y `execUiIntent` solo acepta un `SessionUiIntent`.
+ * Content receiver for [Stateful] connecting the screen to its view model. Interactors use the view model type [H]
+ * for type safety. With `Stateful<SessionViewModel>`, `uiState()` returns `State<SessionUiState>` and `execUiIntent`
+ * accepts only `SessionUiIntent`.
  *
- * El handler real es el ViewModel o, dentro de un [ScreenPreview], uno de preview con los mismos handlers: por eso se
- * guarda como `Any` y cada interactor lo trata como el handler que necesita.
+ * The underlying handler can be the view model or a preview substitute inside [ScreenPreview]. Each interactor casts
+ * the stored `Any` to its required handler.
  */
 @Stable
 public class StatefulScope<H : Any> internal constructor(
     internal val handler: Any,
 )
 
-/** Los substates del ViewModel, o un error que dice que no los tiene. */
+/** View model substates or an error if the view model lacks them. */
 internal val StatefulScope<*>.substateHandler: UiSubstateHandler
     get() = handler as? UiSubstateHandler
         ?: error(
-            message = "${handler::class.simpleName} no implementa UiSubstateHandler: " +
-                "los substates necesitan un KoreViewModel",
+            message = "${handler::class.simpleName} does not implement UiSubstateHandler: " +
+                "substates require a KoreViewModel",
         )

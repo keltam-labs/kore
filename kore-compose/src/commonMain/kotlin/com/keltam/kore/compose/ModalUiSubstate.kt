@@ -24,10 +24,8 @@ import com.keltam.kore.UiSubstate
 import kotlin.reflect.KClass
 
 /**
- * La base de los substates que se abren y se cierran: dibuja [content] con el valor del substate [kClass] mientras
- * está habilitado, y llama a [onDismiss] cada vez que se cierra (lo cierre el ViewModel, la pantalla o el usuario).
- * Se dibuja donde se declara; para un diálogo o un bottom sheet, que van en una ventana aparte, están
- * [DialogUiSubstate] y [BottomSheetUiSubstate].
+ * Renders [content] in place with the value of substate [kClass] while enabled. Calls [onDismiss] whenever the view
+ * model, screen or user closes it. For separate windows use [DialogUiSubstate] or [BottomSheetUiSubstate].
  */
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
@@ -35,7 +33,7 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     onDismiss: () -> Unit = {},
     content: @Composable (E) -> Unit,
 ) {
-    // El cambio de handler o clase también cancela el cierre animado de la hoja anterior.
+    // Changing the handler or class also cancels the previous sheet's closing animation.
     key(substateHandler, kClass) {
         val value by uiSubstate(kClass = kClass)
         val latestOnDismiss by rememberUpdatedState(newValue = onDismiss)
@@ -52,7 +50,7 @@ public fun <E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     }
 }
 
-/** La base de los substates que se abren y se cierran; ver [ModalUiSubstate]. */
+/** Base for substates that open and close. See [ModalUiSubstate]. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     noinline onDismiss: () -> Unit = {},
@@ -65,21 +63,21 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.ModalUiSubstate(
     )
 }
 
-/** El receptor del contenido de un [DialogUiSubstate]. */
+/** Content receiver for [DialogUiSubstate]. */
 public interface UiSubstateDialogScope {
-    /** Cierra el diálogo: deshabilita su substate. */
+    /** Closes the dialog by disabling its substate. */
     public fun dismiss()
 }
 
 /**
- * Un diálogo abierto mientras el substate [kClass] está habilitado; su contenido recibe el valor del substate.
- * `dismiss()` lo cierra. Kore no le pone fondo ni forma: los dibuja el contenido.
+ * Shows a dialog while substate [kClass] is enabled. Content receives the substate value and draws the background
+ * and shape. `dismiss()` closes the dialog.
  *
- * @param isCancelable si se cierra con atrás o tocando fuera; al hacerlo, llama a [onCancel].
- * @param isFullScreen si ocupa toda la ventana.
- * @param maxWidth el ancho máximo cuando el de la plataforma se queda corto (un formulario de dos columnas): el
- * contenido llena el ancho de la ventana menos un margen, hasta [maxWidth]. Sin valor, el ancho de la plataforma.
- * @param onDismiss se llama cada vez que el diálogo se cierra, por la razón que sea.
+ * @param isCancelable Allows Back or tapping outside to close the dialog and call [onCancel].
+ * @param isFullScreen Whether to fill the window.
+ * @param maxWidth For wider layouts such as two-column forms, fills the window width minus a margin up to
+ * [maxWidth]. Defaults to the platform width.
+ * @param onDismiss Called whenever the dialog closes for any reason.
  */
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
@@ -124,7 +122,7 @@ public fun <E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
     }
 }
 
-/** Un diálogo abierto mientras el substate [E] está habilitado; ver [DialogUiSubstate]. */
+/** Shows a dialog while substate [E] is enabled. See [DialogUiSubstate]. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
     isCancelable: Boolean = true,
@@ -145,7 +143,7 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.DialogUiSubstate(
     )
 }
 
-/** El contenido de un diálogo más ancho que el de la plataforma: el ancho de la ventana menos un margen, hasta [maxWidth]. */
+/** Wider dialog content fills the window minus a margin up to [maxWidth]. */
 @Composable
 private fun WideDialogBox(
     maxWidth: Dp,

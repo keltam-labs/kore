@@ -1,28 +1,28 @@
 package com.keltam.kore.output
 
-/** Transforma el dato de un éxito con [transform] y conserva el fallo original. */
+/** Maps success data with [transform] and preserves the original failure. */
 public inline fun <T, E, R> Output<T, E>.map(transform: (T) -> R): Output<R, E> = when (this) {
     is Output.Success -> Output.Success(data = transform(data))
     is Output.Failure -> this
 }
 
-/** Transforma el error de un fallo con [transform] y conserva el éxito original. */
+/** Maps the error with [transform] and preserves the original success. */
 public inline fun <T, E, F> Output<T, E>.mapFailure(transform: (E) -> F): Output<T, F> = when (this) {
     is Output.Success -> this
     is Output.Failure -> Output.Failure(error = transform(error))
 }
 
-/** Transforma con [transform] cada elemento de la lista de un éxito y conserva el fallo original. */
+/** Maps each element of a successful list with [transform] and preserves the original failure. */
 public inline fun <T, E, R> Output<List<T>, E>.mapEach(transform: (T) -> R): Output<List<R>, E> =
     map { it.map(transform = transform) }
 
-/** Continúa un éxito con la operación [transform] y propaga el fallo original. */
+/** Continues a success with [transform] and propagates the original failure. */
 public inline fun <T, E, R> Output<T, E>.flatMap(transform: (T) -> Output<R, E>): Output<R, E> = when (this) {
     is Output.Success -> transform(data)
     is Output.Failure -> this
 }
 
-/** Devuelve el valor de [onSuccess] para un éxito o el de [onFailure] para un fallo. */
+/** Returns the value of [onSuccess] on success or [onFailure] on failure. */
 public inline fun <T, E, R> Output<T, E>.fold(
     onSuccess: (T) -> R,
     onFailure: (E) -> R,
@@ -31,5 +31,5 @@ public inline fun <T, E, R> Output<T, E>.fold(
     is Output.Failure -> onFailure(error)
 }
 
-/** Sustituye el dato de un éxito por [Unit] y conserva el fallo original. */
+/** Replaces success data with [Unit] and preserves the original failure. */
 public fun <T, E> Output<T, E>.toUnit(): Output<Unit, E> = map { }

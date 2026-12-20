@@ -28,7 +28,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/** Los componentes que dibujan cada substate: diálogo, bottom sheet, modal flexible, snackbars y globales. */
+/** Substate components for dialogs, bottom sheets, adaptive modals, snackbars and global substates. */
 @OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class SubstateComponentsTest {
     private val previous = KoreDispatchers.provider
@@ -52,12 +52,12 @@ class SubstateComponentsTest {
         checkReplacedHandler(sheet = true)
 
     private fun checkReplacedHandler(sheet: Boolean) = runComposeUiTest {
-        val first = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "primero")) }
-        val second = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "segundo")) }
+        val first = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "first")) }
+        val second = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "second")) }
         val current = mutableStateOf(value = first)
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = current.value,
             ) {
                 Stateful<CounterViewModel> {
@@ -79,25 +79,25 @@ class SubstateComponentsTest {
                 }
             }
         }
-        onNodeWithText(text = "primero").assertExists()
+        onNodeWithText(text = "first").assertExists()
         runOnIdle { current.value = second }
-        onNodeWithText(text = "segundo").performClick()
+        onNodeWithText(text = "second").performClick()
         waitUntil { second.getUiSubstate(kClass = Confirm::class) == null }
         assertEquals(
-            expected = Confirm(text = "primero"),
+            expected = Confirm(text = "first"),
             actual = first.getUiSubstate(kClass = Confirm::class),
         )
     }
 
     @Test
     fun givenHidingSheet_whenHandlerChanges_thenPendingDismissalIsCancelled() = runComposeUiTest {
-        val first = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "primero")) }
-        val second = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "segundo")) }
+        val first = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "first")) }
+        val second = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "second")) }
         val current = mutableStateOf(value = first)
         lateinit var close: () -> Unit
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = current.value,
             ) {
                 Stateful<CounterViewModel> {
@@ -108,7 +108,7 @@ class SubstateComponentsTest {
                 }
             }
         }
-        assertAtBottom(text = "primero")
+        assertAtBottom(text = "first")
         mainClock.autoAdvance = false
         runOnIdle { close() }
         mainClock.advanceTimeByFrame()
@@ -116,13 +116,13 @@ class SubstateComponentsTest {
         mainClock.advanceTimeByFrame()
         mainClock.autoAdvance = true
         waitForIdle()
-        assertAtBottom(text = "segundo")
+        assertAtBottom(text = "second")
         assertEquals(
-            expected = Confirm(text = "primero"),
+            expected = Confirm(text = "first"),
             actual = first.getUiSubstate(kClass = Confirm::class),
         )
         assertEquals(
-            expected = Confirm(text = "segundo"),
+            expected = Confirm(text = "second"),
             actual = second.getUiSubstate(kClass = Confirm::class),
         )
     }
@@ -130,11 +130,11 @@ class SubstateComponentsTest {
     @Test
     fun givenOpenModal_whenReplacedByDisabledHandler_thenDoesNotReportDismissal() = runComposeUiTest {
         val current =
-            mutableStateOf(value = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "abierto")) })
+            mutableStateOf(value = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "open")) })
         var dismissals = 0
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = current.value,
             ) {
                 Stateful<CounterViewModel> {
@@ -142,9 +142,9 @@ class SubstateComponentsTest {
                 }
             }
         }
-        onNodeWithText(text = "abierto").assertExists()
+        onNodeWithText(text = "open").assertExists()
         runOnIdle { current.value = CounterViewModel() }
-        onNodeWithText(text = "abierto").assertDoesNotExist()
+        onNodeWithText(text = "open").assertDoesNotExist()
         assertEquals(
             expected = 0,
             actual = dismissals,
@@ -153,7 +153,7 @@ class SubstateComponentsTest {
 
     @Test
     fun givenOpenModal_whenSubstateClassChanges_thenDoesNotReportPreviousDismissal() = runComposeUiTest {
-        val viewModel = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "abierto")) }
+        val viewModel = CounterViewModel().apply { enableUiSubstate(value = Confirm(text = "open")) }
         val showConfirm = mutableStateOf(value = true)
         var dismissals = 0
         startCounterKoin(model = viewModel)
@@ -163,12 +163,12 @@ class SubstateComponentsTest {
                 ModalUiSubstate(
                     kClass = type,
                     onDismiss = { dismissals++ },
-                ) { Text(text = "abierto") }
+                ) { Text(text = "open") }
             }
         }
-        onNodeWithText(text = "abierto").assertExists()
+        onNodeWithText(text = "open").assertExists()
         runOnIdle { showConfirm.value = false }
-        onNodeWithText(text = "abierto").assertDoesNotExist()
+        onNodeWithText(text = "open").assertDoesNotExist()
         assertEquals(
             expected = 0,
             actual = dismissals,
@@ -192,16 +192,16 @@ class SubstateComponentsTest {
                 }
             }
         }
-        viewModel.enableUiSubstate(value = Toast(text = "primero"))
-        onNodeWithText(text = "primero").performClick()
+        viewModel.enableUiSubstate(value = Toast(text = "first"))
+        onNodeWithText(text = "first").performClick()
         mainClock.autoAdvance = false
         duration.value = 1.seconds
         mainClock.advanceTimeByFrame()
         mainClock.autoAdvance = true
         waitForIdle()
-        viewModel.enableUiSubstate(value = Toast(text = "siguiente"))
-        onNodeWithText(text = "siguiente").assertExists()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text = "siguiente").fetchSemanticsNodes().isEmpty() }
+        viewModel.enableUiSubstate(value = Toast(text = "next"))
+        onNodeWithText(text = "next").assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text = "next").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -213,7 +213,7 @@ class SubstateComponentsTest {
             Stateful<CounterViewModel> {
                 DialogUiSubstate<Confirm>(onDismiss = { dismissals++ }) { confirm ->
                     Text(
-                        text = "diálogo ${confirm.text}",
+                        text = "dialog ${confirm.text}",
                         modifier = Modifier.clickable { dismiss() },
                     )
                 }
@@ -223,7 +223,7 @@ class SubstateComponentsTest {
 
         viewModel.enableUiSubstate(value = Confirm(text = "a"))
         onNode(matcher = isDialog()).assertExists()
-        onNodeWithText(text = "diálogo a").performClick()
+        onNodeWithText(text = "dialog a").performClick()
 
         onAllNodes(matcher = isDialog()).assertCountEquals(expectedSize = 0)
         assertNull(actual = viewModel.getUiSubstate(kClass = Confirm::class))
@@ -241,7 +241,7 @@ class SubstateComponentsTest {
             Stateful<CounterViewModel> {
                 BottomSheetUiSubstate<Confirm> { confirm ->
                     Text(
-                        text = "hoja ${confirm.text}",
+                        text = "sheet ${confirm.text}",
                         modifier = Modifier.clickable { dismiss() },
                     )
                 }
@@ -249,11 +249,11 @@ class SubstateComponentsTest {
         }
 
         viewModel.enableUiSubstate(value = Confirm(text = "b"))
-        assertAtBottom(text = "hoja b")
-        onNodeWithText(text = "hoja b").performClick()
+        assertAtBottom(text = "sheet b")
+        onNodeWithText(text = "sheet b").performClick()
 
         waitUntil { viewModel.getUiSubstate(kClass = Confirm::class) == null }
-        onNodeWithText(text = "hoja b").assertDoesNotExist()
+        onNodeWithText(text = "sheet b").assertDoesNotExist()
     }
 
     @Test
@@ -264,18 +264,18 @@ class SubstateComponentsTest {
             Stateful<CounterViewModel> {
                 BottomSheetUiSubstate<Confirm>(isCancelable = false) { confirm ->
                     Text(
-                        text = "hoja ${confirm.text}",
+                        text = "sheet ${confirm.text}",
                         modifier = Modifier.clickable { dismiss() },
                     )
                 }
             }
         }
 
-        viewModel.enableUiSubstate(value = Confirm(text = "fija"))
-        onNodeWithText(text = "hoja fija").performClick()
+        viewModel.enableUiSubstate(value = Confirm(text = "fixed"))
+        onNodeWithText(text = "sheet fixed").performClick()
 
         waitUntil { viewModel.getUiSubstate(kClass = Confirm::class) == null }
-        onNodeWithText(text = "hoja fija").assertDoesNotExist()
+        onNodeWithText(text = "sheet fixed").assertDoesNotExist()
     }
 
     @Test
@@ -314,7 +314,7 @@ class SubstateComponentsTest {
         startCounterKoin(model = viewModel)
         setContent {
             Stateful<CounterViewModel> {
-                // El tiempo de cada snackbar corre con el reloj real, no con el del test: uno corto.
+                // Snackbars use real time, so keep the duration short.
                 SnackbarHostUiSubstate(defaultDuration = 1.seconds) {
                     SnackbarUiSubstate<Toast> { toast -> Text(text = "snackbar ${toast.text}") }
                 }
@@ -324,7 +324,7 @@ class SubstateComponentsTest {
 
         viewModel.enableUiSubstate(value = Toast(text = "1"))
         waitForIdle()
-        // El substate se deshabilita al entrar en la cola: el ViewModel puede encolar otro enseguida.
+        // Enqueueing disables the substate so the view model can immediately queue another.
         assertNull(actual = viewModel.getUiSubstate(kClass = Toast::class))
         viewModel.enableUiSubstate(value = Toast(text = "2"))
         waitForIdle()
@@ -335,21 +335,21 @@ class SubstateComponentsTest {
         onNodeWithText(text = "snackbar 1").assertDoesNotExist()
     }
 
-    /** Un bottom sheet deja su contenido abajo de la ventana (768 px de alto en el test). */
+    /** A bottom sheet places content at the bottom of the window (768 px tall in this test). */
     private fun ComposeUiTest.assertAtBottom(text: String) {
         val bounds = onNodeWithText(text = text).fetchSemanticsNode().boundsInRoot
         assertTrue(
             actual = bounds.bottom > 700f,
-            message = "$text debería estar abajo, como en un bottom sheet: $bounds",
+            message = "$text should be at the bottom of the window like a bottom sheet: $bounds",
         )
     }
 
-    /** Un diálogo deja su contenido al centro de la ventana. */
+    /** A dialog centers its content in the window. */
     private fun ComposeUiTest.assertCentered(text: String) {
         val bounds = onNodeWithText(text = text).fetchSemanticsNode().boundsInRoot
         assertTrue(
             actual = bounds.top in 300f..450f,
-            message = "$text debería estar al centro, como en un diálogo: $bounds",
+            message = "$text should be centered like a dialog: $bounds",
         )
     }
 
@@ -359,10 +359,10 @@ class SubstateComponentsTest {
         startCounterKoin(model = viewModel)
         setContent {
             GlobalUiSubstate(substates = { DialogUiSubstate<Confirm> { Text(text = "global ${it.text}") } }) {
-                Stateful<CounterViewModel> { Text(text = "pantalla") }
+                Stateful<CounterViewModel> { Text(text = "screen") }
             }
         }
-        onNodeWithText(text = "pantalla").assertExists()
+        onNodeWithText(text = "screen").assertExists()
 
         viewModel.enableUiSubstate(value = Confirm(text = "e"))
 

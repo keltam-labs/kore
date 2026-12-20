@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** Extrae el módulo de un spec y migra los formatos anteriores a v4. */
+/** Extracts the module from a spec and upgrades earlier formats to v4. */
 @KoreInternalApi
 public fun normalizeKoreSpecModule(json: String): JsonObject {
     val spec = Json.parseToJsonElement(string = json).jsonObject
@@ -22,12 +22,12 @@ public fun normalizeKoreSpecModule(json: String): JsonObject {
         .single()
         .jsonObject
     return when (val version = spec["schemaVersion"]) {
-        // Los generadores v2 y v3 guardaban solo el módulo en moduleSpecs, sin la versión.
+        // The v2 and v3 generators stored only the module in moduleSpecs, without a version.
         null -> spec.upgradeV2Client().removeActionDescriptions()
         JsonPrimitive(value = 2) -> module().upgradeV2Client().removeActionDescriptions()
         JsonPrimitive(value = 3) -> module().removeActionDescriptions()
         JsonPrimitive(value = 4) -> module()
-        else -> throw IllegalArgumentException("schemaVersion no compatible: $version. Se admite 2, 3 o 4.")
+        else -> throw IllegalArgumentException("Unsupported schemaVersion: $version. Expected 2, 3 or 4.")
     }
 }
 
@@ -56,7 +56,7 @@ private fun JsonObject.mapObjects(
     return if (updated == items) this else JsonObject(content = this + (key to JsonArray(content = updated)))
 }
 
-/** Arma el spec v4 de la app a partir de los fragmentos transitivos. */
+/** Assembles the app's v4 spec from transitive fragments. */
 @KoreInternalApi
 public fun assembleKoreSpec(moduleSpecs: Map<String, String>): String = buildJsonObject {
     put(

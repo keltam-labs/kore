@@ -8,8 +8,8 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 /**
- * [runKoreTest] deja el [DispatcherProvider] que había al terminar, también si el test falla. Va en escritorio porque
- * ahí `runTest` bloquea hasta que el test termina; en js y wasmJs devuelve una promesa.
+ * [runKoreTest] restores the previous [DispatcherProvider] even on failure. This test runs on desktop where
+ * `runTest` blocks until completion. On js and wasmJs it returns a promise.
  */
 class RunKoreTestRestoreTest {
     @Test
@@ -33,7 +33,7 @@ class RunKoreTestRestoreTest {
     fun givenTestThatFails_whenRunKoreTestEnds_thenPreviousProviderIsBack() {
         val previous = KoreDispatchers.provider
 
-        assertFailsWith<IllegalStateException> { runKoreTest { error(message = "falló") } }
+        assertFailsWith<IllegalStateException> { runKoreTest { error(message = "failed") } }
 
         assertSame(
             expected = previous,

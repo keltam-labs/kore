@@ -4,12 +4,12 @@ import com.keltam.kore.KoreInternalApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.reflect.KClass
 
-/** Una orden para el host, con el nombre calificado del ViewModel y el nombre de la acción que la envió. */
+/** Host command with the sending view model's fully qualified name and action name. */
 public sealed interface NavCommand {
     public val viewModel: String
     public val action: String
 
-    /** Confirmación de esta emisión individual cuando procede de un despacho esperado. */
+    /** Acknowledgment for this individual emission from an awaited dispatch. */
     @KoreInternalApi
     public var receipt: CompletableDeferred<NavOutcome>?
 
@@ -52,34 +52,34 @@ public sealed interface NavCommand {
     }
 }
 
-/** Opciones que el host aplica al abrir un destino. */
+/** Options applied by the host when opening a destination. */
 public data class NavOptions(
     public val singleTop: Boolean = false,
     public val restoreStack: Boolean = false,
     public val popUpTo: PopUpTo? = null,
 ) {
-    /** El destino hasta el que se retira la pila. [inclusive] incluye ese destino. */
+    /** Pop the back stack up to this destination. [inclusive] removes the destination too. */
     public data class PopUpTo(
         public val route: KClass<*>,
         public val inclusive: Boolean,
     )
 }
 
-/** Configura una orden [NavCommand.Navigate]. */
+/** Configures a [NavCommand.Navigate] command. */
 public class NavOptionsBuilder internal constructor() {
     private var options: NavOptions = NavOptions()
 
-    /** Evita duplicar el destino si ya está arriba de la pila. */
+    /** Avoids duplicating a destination already on top of the back stack. */
     public fun singleTop(): Unit {
         options = options.copy(singleTop = true)
     }
 
-    /** Pide al host guardar la pila anterior y restaurar la del destino. */
+    /** Asks the host to save the previous back stack and restore the destination's stack. */
     public fun restoreStack(): Unit {
         options = options.copy(restoreStack = true)
     }
 
-    /** Retira la pila hasta [route], incluyéndola si [inclusive] es verdadero. */
+    /** Pops up to [route], removing it too when [inclusive] is true. */
     public fun popUpTo(
         route: KClass<*>,
         inclusive: Boolean = false,
@@ -92,7 +92,7 @@ public class NavOptionsBuilder internal constructor() {
         )
     }
 
-    /** Retira la pila hasta [R], incluyéndola si [inclusive] es verdadero. */
+    /** Pops up to [R], removing it too when [inclusive] is true. */
     public inline fun <reified R : Any> popUpTo(inclusive: Boolean = false): Unit = popUpTo(
         route = R::class,
         inclusive = inclusive,

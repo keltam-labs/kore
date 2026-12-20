@@ -9,8 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * [UncaughtIntentErrors] se usa desde cualquier hilo: el mismo error informado desde varios hilos a la vez se registra
- * una sola vez. Es de escritorio porque en JS y Wasm no hay hilos.
+ * Concurrent reports of the same error to [UncaughtIntentErrors] across threads are recorded once. Desktop only
+ * because JS and Wasm lack threads here.
  */
 class UncaughtIntentErrorsThreadsTest {
     private val recorded: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
@@ -27,7 +27,7 @@ class UncaughtIntentErrorsThreadsTest {
 
     @Test
     fun givenSameErrorReportedFromSeveralThreadsAtOnce_whenRecorded_thenRecordedOnce() {
-        val errors = List(size = ROUNDS) { round -> IllegalStateException("falló $round") }
+        val errors = List(size = ROUNDS) { round -> IllegalStateException("failed $round") }
         val barrier = CyclicBarrier(THREADS)
 
         List(size = THREADS) {

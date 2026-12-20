@@ -75,9 +75,9 @@ class UiEffectHandlerTest {
         backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.collectUiEffects { effect ->
                 val id = (effect as Effect.Open).id
-                steps += "empieza $id"
+                steps += "start $id"
                 delay(timeMillis = HANDLE_MILLIS)
-                steps += "termina $id"
+                steps += "end $id"
             }
         }
 
@@ -86,14 +86,14 @@ class UiEffectHandlerTest {
         advanceTimeBy(delayTimeMillis = HANDLE_MILLIS / 2)
 
         assertEquals(
-            expected = listOf(element = "empieza 1"),
+            expected = listOf(element = "start 1"),
             actual = steps,
         )
 
         advanceTimeBy(delayTimeMillis = HANDLE_MILLIS)
 
         assertEquals(
-            expected = listOf("empieza 1", "termina 1", "empieza 2"),
+            expected = listOf("start 1", "end 1", "start 2"),
             actual = steps,
         )
 
@@ -101,7 +101,7 @@ class UiEffectHandlerTest {
         runCurrent()
 
         assertEquals(
-            expected = listOf("empieza 1", "termina 1", "empieza 2", "termina 2"),
+            expected = listOf("start 1", "end 1", "start 2", "end 2"),
             actual = steps,
         )
     }

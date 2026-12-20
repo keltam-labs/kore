@@ -3,8 +3,9 @@ package com.keltam.kore
 import kotlin.reflect.KClass
 
 /**
- * El punto de entrada de Kore en el módulo que arranca Koin (la app). Kore genera
- * `val <Clase>.koinModules: List<Module>`: el módulo de Koin de este módulo Gradle (con sus registros) seguido del de cada [KoreModule] de [modules].
+ * Kore entry point in the Gradle module that starts Koin (the app). Kore generates `val <Class>.koinModules:
+ * List<Module>` containing this module's Koin registrations followed by the Koin module of each [KoreModule] in
+ * [modules].
  *
  * ```kotlin
  * @Kore(modules = [SessionsKore::class])
@@ -13,18 +14,16 @@ import kotlin.reflect.KClass
  * startKoin { modules(AppKore().koinModules) }
  * ```
  *
- * Para usar la función generada `startKore()`, quita esta anotación y marca la app con `kore { app() }`
- * o con `kore.app=true` si configuras KSP a mano.
+ * To use the generated `startKore()`, remove this annotation and mark the app with `kore { app() }` or
+ * `kore.app=true` for manual KSP configuration.
  *
- * Puede ser pública o `internal`, y se crea con `AppKore()`: es una clase concreta con un constructor sin parámetros.
- * Al compilar, Kore comprueba que cada [KoreModule] de [modules] tenga su manifiesto ([KoreManifest]): si falta, su
- * módulo Gradle no es una dependencia de la app o no corre el procesador.
- *
- * Cada módulo Gradle tiene un solo punto de entrada: [Kore] o [KoreModule], nunca los dos.
+ * Use a public or `internal` concrete class with a no-argument constructor such as `AppKore()`. At compile time Kore
+ * checks each [KoreModule] in [modules] for a [KoreManifest]. A missing manifest means the app lacks the dependency
+ * or the module skips the processor. Each Gradle module has exactly one entry point, either [Kore] or [KoreModule].
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class Kore(
-    /** Los [KoreModule] de los módulos Gradle de feature que la app suma a su lista de módulos de Koin. */
+    /** Feature [KoreModule] entries the app adds to its Koin modules. */
     val modules: Array<KClass<*>> = [],
 )

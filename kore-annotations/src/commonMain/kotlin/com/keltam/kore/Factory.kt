@@ -3,22 +3,22 @@ package com.keltam.kore
 import kotlin.reflect.KClass
 
 /**
- * Una instancia nueva por cada petición que Kore registra en Koin como `factory { }`. Se crea al pedirla.
+ * Koin creates a new instance on each request through `factory { }`.
  *
- * La clase es concreta, pública o `internal`, no genérica ni `inner`, con un constructor primario público o
- * `internal`. Se registra por su clase y por cada supertipo de [binds].
- * La función es de primer nivel, pública o `internal`, sin sobrecargas en su paquete, y no puede ser de extensión,
- * genérica ni `suspend`. No admite parámetros de contexto. Se registra por su tipo de retorno resuelto, que puede ser
- * inferido y debe ser no nulo y distinto de `Unit` y `Nothing`. [binds] solo se usa en clases.
+ * Use a concrete, non-generic, non-inner class. Both the class and its primary constructor must be public or
+ * `internal`. Kore registers the class under its own type and each supertype in [binds].
  *
- * Koin pide los parámetros con `get()` o `getOrNull()` si admiten null. Con [Named] pasa el qualifier al mismo getter.
- * Los parámetros con valor por defecto conservan ese valor. Si [name] no está en blanco,
- * Kore registra con `named("…")` y quien pide la dependencia usa [Named].
+ * Functions must be public or `internal`, top-level and unique by name in their package. Extensions, generics,
+ * context parameters and `suspend` functions are unsupported. Kore registers the resolved return type, which may be
+ * inferred but must be non-null and distinct from `Unit` and `Nothing`. Only classes support [binds].
  *
- * Cada declaración lleva una sola anotación de registro. Esta es la de Kore y no se combina con otras de
- * Kore ni con `@Single`, `@Factory` o `@KoinViewModel` de Koin Annotations.
- * Kore comprueba los duplicados por clase y qualifier dentro de cada módulo Gradle, incluidos los supertipos
- * de [binds] y los tipos de retorno de las funciones.
+ * Koin resolves parameters with `get()` or `getOrNull()` for nullable types, passing the [Named] qualifier when
+ * present. Default arguments retain their values. A nonblank [name] registers the dependency with `named("…")`.
+ * Request it with [Named].
+ *
+ * Use a single registration annotation per declaration. Do not combine this annotation with other Kore registrations
+ * or Koin Annotations' `@Single`, `@Factory` or `@KoinViewModel`. Kore checks for duplicate type and qualifier pairs
+ * within each Gradle module, including [binds] supertypes and function return types.
  *
  * ```kotlin
  * @Factory(name = "iso")
@@ -29,11 +29,10 @@ import kotlin.reflect.KClass
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Factory(
-    /** Los supertipos por los que también se registra la clase. */
+    /** Additional supertypes under which to register the class. */
     val binds: Array<KClass<*>> = [],
     /**
-     * El nombre del registro en Koin. La cadena vacía indica un registro sin nombre.
-     * Kore rechaza los nombres formados solo por espacios.
+     * Koin registration name. An empty string leaves the registration unnamed. Kore rejects whitespace-only names.
      */
     val name: String = "",
 )

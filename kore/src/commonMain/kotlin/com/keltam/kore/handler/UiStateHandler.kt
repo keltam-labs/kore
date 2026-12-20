@@ -8,53 +8,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Cómo se maneja el estado de la UI.
+ * Manages UI state. Any thread can read [uiState] and [uiStateFlow]. Although [compareAndSetUiState] is atomic,
+ * `KoreViewModel` requires changes and [markInitialized] on `main` because derived substate updates are separate.
  *
- * Leer el estado ([uiState], [uiStateFlow]) se puede desde cualquier hilo. El cambio del estado en sí es atómico
- * ([compareAndSetUiState]), pero en un `KoreViewModel` el estado se cambia en `main`: es su regla de hilos, porque
- * con cada cambio pone al día los substates derivados, que no son atómicos. [markInitialized] también se llama en
- * `main`.
+ * View model actions change state. Public [setUiState], [compareAndSetUiState] and [updateUiState] also let tests
+ * and previews prepare state. Screens read state and send intents.
  *
- * El estado lo cambian las acciones del ViewModel. [setUiState], [compareAndSetUiState] y [updateUiState] son públicos
- * para que un test o una preview puedan preparar el estado que necesitan; la pantalla no los llama: lee el estado y
- * manda intents.
- *
- * @param S el estado de la UI.
+ * @param S UI state type.
  */
 public interface UiStateHandler<S : UiState> {
     /**
-     * Emite el estado actual de la UI. Es de solo lectura y siempre tiene valor ([uiState]): se cambia con
-     * [setUiState], [compareAndSetUiState] o [updateUiState].
+     * Read-only flow that always holds the current [uiState]. Change it through [setUiState], [compareAndSetUiState]
+     * or [updateUiState].
      */
     public val uiStateFlow: StateFlow<S>
 
     /**
-     * Si ya se llamó a [markInitialized] en este handler: sirve para que la inicialización de la pantalla (la carga
-     * inicial) corra una sola vez por ViewModel, aunque la pantalla se componga más de una vez.
-     *
-     * Vive en memoria, con el estado: un ViewModel nuevo empieza sin inicializar y con el estado inicial, aunque
-     * reciba el mismo `SavedStateHandle` (por ejemplo, tras la muerte del proceso en Android), así que la carga
-     * inicial vuelve a correr.
-     *
-     * Lo leen kore-compose (al componer la pantalla) y los tests.
+     * Whether [markInitialized] has run. Allows initial loading once per view model across compositions. Like state,
+     * this flag lives in memory. A new view model starts uninitialized with initial state even with the same
+     * `SavedStateHandle`, so loading runs again after Android process death. Read by kore-compose during composition
+     * and by tests.
      */
     @KoreInternalApi
     public val isInitialized: Boolean
 
-    /** El estado actual de la UI. */
+    /** Current UI state. */
     public val uiState: S
 
     /**
-     * Cambia el estado a [uiState]; si es igual al actual, no emite. Lo llama la app desde sus acciones (en un
-     * `KoreViewModel`, también con `setUiState { }`).
+     * Sets [uiState] without emitting equal values. Called by app actions, also through `setUiState { }` on
+     * `KoreViewModel`.
      */
     public fun setUiState(uiState: S)
 
     /**
-     * Cambia el estado a [update] solo si sigue siendo [expect] (por `equals`) y devuelve si lo era. La implementación
-     * debe hacerlo de forma atómica, comparando y cambiando en un solo paso: [updateUiState] depende de eso para no
-     * perder un cambio hecho desde otro hilo. Si [update] es igual al estado actual, no emite. Es la base de
-     * [updateUiState], en el que delega el `setUiState { }` de `KoreViewModel`.
+     * Sets [update] only if current state equals [expect] by `equals` and returns whether it matched. Implement
+     * comparison and replacement atomically so [updateUiState] cannot lose concurrent updates. Equal values cause no
+     * emission. `KoreViewModel` delegates `setUiState { }` to [updateUiState].
      */
     public fun compareAndSetUiState(
         expect: S,
@@ -62,35 +52,33 @@ public interface UiStateHandler<S : UiState> {
     ): Boolean
 
     /**
-     * Actualiza el estado a partir del actual de forma atómica, con [compareAndSetUiState]: si otro hilo lo cambió
-     * mientras [reducer] corría, vuelve a aplicarlo sobre el nuevo (puede correr más de una vez, así que no debe tener
-     * efectos). Si el resultado es igual al estado actual, no emite.
+     * Atomically updates state with [compareAndSetUiState]. Concurrent changes retry [reducer] on the new state, so
+     * keep it free of side effects. Equal results cause no emission.
      */
     public fun updateUiState(reducer: S.() -> S) {
         updateAtomically(reducer = reducer)
     }
 
     /**
-     * Marca el handler como inicializado: desde aquí [isInitialized] es `true` para siempre. No toca el estado ni
-     * lanza nada; solo deja la marca. La llama kore-compose desde `main`, cuando corre la inicialización de la
-     * pantalla por primera vez, para no repetirla al volver a componer; la llaman también los tests. No tiene
-     * relación con `initialize` de [UiIntentHandler], que arranca el lector de intents.
+     * Permanently sets [isInitialized] to `true` without changing state or launching work. Called by kore-compose on
+     * `main` during initial screen setup to avoid repeating it on recomposition, and by tests. The separate
+     * `initialize` method on [UiIntentHandler] starts the intent reader.
      */
     @KoreInternalApi
     public fun markInitialized()
 }
 
 /**
- * La implementación por defecto de [UiStateHandler]: crea el estado con [defaultUiState] y lo guarda en memoria. No
- * escribe nada en [savedStateHandle]: solo lo pasa a [defaultUiState] para que lea los argumentos de la navegación.
+ * Default [UiStateHandler]. Keeps state from [defaultUiState] in memory and only forwards [savedStateHandle] for
+ * reading route arguments without writing to it.
  */
 private class DefaultUiStateHandler<S : UiState>(
     savedStateHandle: SavedStateHandle,
     defaultUiState: SavedStateHandle.() -> S,
 ) : UiStateHandler<S> {
     /**
-     * No se sincroniza: [markInitialized] e [isInitialized] se llaman desde `main` (kore-compose, al componer la
-     * pantalla).
+     * No synchronization needed. During composition kore-compose calls [markInitialized] and [isInitialized] on
+     * `main`.
      */
     private var initialized = false
 
@@ -122,10 +110,10 @@ private class DefaultUiStateHandler<S : UiState>(
 }
 
 /**
- * Crea un [UiStateHandler]. El estado vive en memoria: no se guarda en [savedStateHandle] ni se restaura de él.
+ * Creates a [UiStateHandler] with in-memory state. State is neither saved to nor restored from [savedStateHandle].
  *
- * @param savedStateHandle el que recibe el ViewModel; se lo pasa a [defaultUiState].
- * @param defaultUiState el estado inicial; puede leer de [savedStateHandle] los argumentos de la navegación.
+ * @param savedStateHandle View model handle forwarded to [defaultUiState].
+ * @param defaultUiState Initial state factory that can read route arguments from [savedStateHandle].
  */
 public fun <S : UiState> uiStateHandler(
     savedStateHandle: SavedStateHandle,
@@ -135,7 +123,7 @@ public fun <S : UiState> uiStateHandler(
     defaultUiState = defaultUiState,
 )
 
-/** Reintenta sobre el receptor para respetar su implementación de [UiStateHandler.compareAndSetUiState]. */
+/** Retry on the receiver to respect its [UiStateHandler.compareAndSetUiState] implementation. */
 internal fun <S : UiState> UiStateHandler<S>.updateAtomically(reducer: S.() -> S) {
     while (true) {
         val current = uiState

@@ -15,7 +15,7 @@ class KoreSpecTest {
         val current = """
             {"viewModels":[
                 {"intents":[
-                    {"type":"open","description":"Abre","action":{"driver":false}},
+                    {"type":"open","description":"Open","action":{"driver":false}},
                     {"type":"close","action":{}}
                 ]},
                 {"intents":[{"type":"save","action":{"name":"save"}}]}
@@ -24,10 +24,10 @@ class KoreSpecTest {
         val legacy = """
             {"viewModels":[
                 {"intents":[
-                    {"type":"open","description":"Abre","action":{"driver":false,"description":"Anterior"}},
-                    {"type":"close","action":{"description":"Cierra"}}
+                    {"type":"open","description":"Open","action":{"driver":false,"description":"Previous"}},
+                    {"type":"close","action":{"description":"Close"}}
                 ]},
-                {"intents":[{"type":"save","action":{"name":"save","description":"Guarda"}}]}
+                {"intents":[{"type":"save","action":{"name":"save","description":"Save"}}]}
             ]}
         """.trimIndent()
         val expected = Json.parseToJsonElement(string = current).jsonObject

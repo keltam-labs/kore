@@ -2,17 +2,21 @@ package com.keltam.kore.networking
 
 import com.keltam.kore.KoreInternalApi
 
-/** Los clientes que Kore registra en una feature, para validar los registros y requisitos al compilar la app. */
+/**
+ * HTTP clients registered in a feature module for compile-time validation of app registrations and requirements.
+ */
 @KoreInternalApi
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class HttpClientManifest(
-    /** Los nombres de los clientes. El nombre vacío representa el cliente por defecto. */
+    /** Client names. An empty name denotes the default client. */
     val provided: Array<String>,
-    /** Los nombres pedidos por las interfaces de la feature, en el orden de [requiredBy]. El nombre vacío pide el cliente por defecto. */
+    /**
+     * Client names requested by feature interfaces in [requiredBy] order. An empty name requests the default client.
+     */
     val required: Array<String> = [],
-    /** Los nombres calificados de las interfaces que piden cada cliente. */
+    /** Fully qualified names of the interfaces requesting each client. */
     val requiredBy: Array<String> = [],
-    /** Los módulos de origen de las interfaces en [requiredBy]. */
+    /** Source modules of the interfaces in [requiredBy]. */
     val requiredIn: Array<String> = [],
 )

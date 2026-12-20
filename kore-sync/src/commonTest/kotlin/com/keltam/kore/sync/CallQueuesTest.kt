@@ -22,16 +22,16 @@ class CallQueuesTest {
         val release = CompletableDeferred<Unit>()
         val order = mutableListOf<Int>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") {
+            queues.run(key = "notes") {
                 order.add(element = 1)
                 release.await()
             }
         }
         val second = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { order.add(element = 2) }
+            queues.run(key = "notes") { order.add(element = 2) }
         }
         val third = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { order.add(element = 3) }
+            queues.run(key = "notes") { order.add(element = 3) }
         }
 
         assertEquals(
@@ -53,10 +53,10 @@ class CallQueuesTest {
         val queues = CallQueues()
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { release.await() }
+            queues.run(key = "notes") { release.await() }
         }
         val second = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "tareas") { 2 }
+            queues.run(key = "tasks") { 2 }
         }
 
         assertEquals(
@@ -73,14 +73,14 @@ class CallQueuesTest {
         val queues = CallQueues()
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { release.await() }
+            queues.run(key = "notes") { release.await() }
         }
         var cancelledBlockRuns = false
         val cancelled = launch(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { cancelledBlockRuns = true }
+            queues.run(key = "notes") { cancelledBlockRuns = true }
         }
         val next = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { 3 }
+            queues.run(key = "notes") { 3 }
         }
 
         cancelled.cancelAndJoin()
@@ -101,11 +101,11 @@ class CallQueuesTest {
     @Test
     fun givenFailingBlock_whenItThrows_thenFailurePropagatesAndNextCallRuns() = runTest {
         val queues = CallQueues()
-        val failure = IllegalStateException("Falla la llamada")
+        val failure = IllegalStateException("Call failed")
         val release = CompletableDeferred<Unit>()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
             val caught = assertFailsWith<IllegalStateException> {
-                queues.run(key = "notas") {
+                queues.run(key = "notes") {
                     release.await()
                     throw failure
                 }
@@ -116,7 +116,7 @@ class CallQueuesTest {
             )
         }
         val next = async(start = CoroutineStart.UNDISPATCHED) {
-            queues.run(key = "notas") { 2 }
+            queues.run(key = "notes") { 2 }
         }
 
         assertFalse(actual = next.isCompleted)

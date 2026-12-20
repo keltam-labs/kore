@@ -3,11 +3,11 @@ plugins {
 }
 
 description =
-    "Kore: el soporte para testear un KoreViewModel (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)"
+    "Kore: KoreViewModel test support (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)"
 
 kotlin {
-    // En JS, el módulo se llamaría `kore-kore-test`, el mismo nombre que el bundle de los tests de `:kore` (que
-    // dependen de este artefacto): el archivo de uno pisaba al del otro y `:kore:jsBrowserTest` no encontraba tests.
+    // On JS the default module name would be `kore-kore-test`, also used by the `:kore` test bundle that depends
+    // on this artifact. One file overwrote the other and `:kore:jsBrowserTest` found no tests.
     js {
         outputModuleName.set("kore-test")
     }
@@ -18,7 +18,7 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
-            // api: runKoreTest devuelve el TestResult de runTest y su bloque recibe un TestScope.
+            // api exposes runTest's TestResult returned by runKoreTest and the TestScope received by its block.
             api(libs.kotlinx.coroutines.test)
         }
     }

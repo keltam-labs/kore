@@ -1,13 +1,10 @@
 package com.keltam.kore
 
 /**
- * Un repositorio que Kore registra en Koin como `factory<Interfaz>`.
- * Las funciones suspendidas de la interfaz esperan turno en una cola, salvo las que devuelven Flow o un subtipo.
- *
- * Se llama `<Base>RepositoryImpl` e implementa directamente una única interfaz llamada `<Base>Repository`,
- * que puede vivir en otro módulo Gradle.
- * La implementación es una clase concreta, pública o `internal`, no genérica ni `inner`, con un
- * constructor primario público o `internal`.
+ * Repository registered in Koin as `factory<Interface>`. Suspending interface functions wait in a queue unless they
+ * return Flow or a subtype. The concrete, non-generic, non-inner `<Base>RepositoryImpl` directly implements a single
+ * `<Base>Repository` interface, possibly from another Gradle module. The class and its primary constructor must be
+ * public or `internal`.
  *
  * ```kotlin
  * @Repository

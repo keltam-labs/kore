@@ -1,9 +1,8 @@
 package com.keltam.kore
 
 /**
- * Marca el composable del tema de la app. `kore new screen` lo usa en las previews de las pantallas
- * nuevas. `kore init` genera la raíz de la app con `MaterialTheme`. Para aplicar tu tema,
- * reemplaza `MaterialTheme` a mano en `App.kt`.
+ * Marks the app theme composable. `kore new screen` uses it in new screen previews. `kore init` generates the app
+ * root with `MaterialTheme`. Replace `MaterialTheme` manually in `App.kt` to apply your theme.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)

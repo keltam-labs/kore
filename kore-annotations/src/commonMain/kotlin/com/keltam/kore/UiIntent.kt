@@ -1,4 +1,4 @@
 package com.keltam.kore
 
-/** Interfaz marcadora para los intents: lo que la UI le pide al ViewModel. */
+/** Marker interface for intents the UI sends to the view model. */
 public interface UiIntent

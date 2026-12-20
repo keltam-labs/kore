@@ -21,7 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-/** `ScreenPreview` sin ViewModel ni Koin, y `Stateful<VM>` con el ViewModel que crea Koin. */
+/** Covers `ScreenPreview` without Koin or a view model and `Stateful<VM>` with a Koin-created view model. */
 @OptIn(ExperimentalTestApi::class)
 class ScreenPreviewAndKoinTest {
     private val previous = KoreDispatchers.provider
@@ -43,13 +43,13 @@ class ScreenPreviewAndKoinTest {
             setContent {
                 ScreenPreview(
                     uiState = CounterUiState(count = 7),
-                    substates = { Confirm(text = "de la preview").enable() },
+                    substates = { Confirm(text = "from the preview").enable() },
                     intents = { on<CounterUiIntent.Increment> { setUiState { copy(count = count + 1) } } },
                 ) {
-                    // Sin Koin: en una preview, Stateful<VM> no lo pide.
+                    // Stateful<VM> skips Koin lookup in a preview.
                     Stateful<CounterViewModel> {
                         val state by uiState()
-                        OnInit { error(message = "OnInit no corre en una preview") }
+                        OnInit { error(message = "OnInit does not run in a preview") }
                         Column {
                             Text(
                                 text = "count=${state.count}",
@@ -62,7 +62,7 @@ class ScreenPreviewAndKoinTest {
                 }
             }
 
-            onNodeWithText(text = "substate de la preview").assertExists()
+            onNodeWithText(text = "substate from the preview").assertExists()
             onNodeWithText(text = "preview").assertExists()
             onNodeWithText(text = "count=7").performClick()
             onNodeWithText(text = "count=8").assertExists()

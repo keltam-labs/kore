@@ -13,8 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 
 /**
- * [AppSignal] se usa desde cualquier hilo: los oyentes que se suscriben a la vez a una clave nueva, cada uno desde su
- * hilo, comparten su flow, así que una señal llega a todos. Es de escritorio porque en JS y Wasm no hay hilos.
+ * Concurrent [AppSignal] subscriptions to a new key share one flow across threads so all receive the signal. Desktop
+ * only because JS and Wasm lack threads here.
  */
 class AppSignalThreadsTest {
     @AfterTest fun tearDown() {
@@ -24,7 +24,7 @@ class AppSignalThreadsTest {
     @Test
     fun givenListenersSubscribingToNewKeyFromSeveralThreadsAtOnce_whenSignalSent_thenAllReceiveIt() = runBlocking {
         repeat(times = ROUNDS) { round ->
-            val key = "hilos-$round"
+            val key = "threads-$round"
             val received = AtomicIntegerArray(LISTENERS)
             val start = CompletableDeferred<Unit>()
             val listeners = List(size = LISTENERS) { index ->
@@ -35,7 +35,7 @@ class AppSignalThreadsTest {
             }
 
             start.complete(value = Unit)
-            // Se envía hasta que lleguen todos: no hay forma de saber desde fuera cuándo terminó cada suscripción.
+            // Keep sending until everyone receives a signal because subscription completion is unobservable externally.
             val allReceived = withTimeoutOrNull(timeMillis = TIMEOUT_MS) {
                 while ((0 until LISTENERS).any { received.get(it) == 0 }) {
                     AppSignal.send(key = key)
@@ -46,7 +46,7 @@ class AppSignalThreadsTest {
 
             assertNotNull(
                 actual = allReceived,
-                message = "en la vuelta $round algún oyente no recibió la señal: $received",
+                message = "a listener missed the signal in round $round: $received",
             )
         }
     }

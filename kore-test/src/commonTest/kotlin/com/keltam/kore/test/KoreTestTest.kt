@@ -29,13 +29,12 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * El soporte de kore-test: [runKoreTest] corre el ViewModel con un dispatcher del reloj del test, [awaitIdle] y
- * [awaitCondition] esperan con el reloj real y fallan con un mensaje claro si se agota el tiempo, y [collectUiEffects]
- * junta los efectos que envía el ViewModel.
+ * [runKoreTest] runs the view model on a test-clock dispatcher. [awaitIdle] and [awaitCondition] use real time and
+ * explain timeouts. [collectUiEffects] collects effects sent by the view model.
  */
 @OptIn(ExperimentalCoroutinesApi::class, KoreInternalApi::class)
 class KoreTestTest {
-    /** La respuesta que espera el intent `Wait`. */
+    /** Response awaited by the `Wait` intent. */
     private val answer = CompletableDeferred<Unit>()
 
     @AfterTest fun tearDown() {
@@ -110,8 +109,8 @@ class KoreTestTest {
         }
 
         assertEquals(
-            expected = "ClockViewModel sigue con intents en curso después de esperar 50ms " +
-                "(¿falta llamar a bindKoreIntents?)",
+            expected = "ClockViewModel still has pending intents after waiting 50ms " +
+                "(did you forget to call bindKoreIntents?)",
             actual = error.message,
         )
     }
@@ -135,7 +134,7 @@ class KoreTestTest {
         val error = assertFailsWith<AssertionError> { awaitCondition(timeout = 50.milliseconds) { false } }
 
         assertEquals(
-            expected = "La condición de awaitCondition no se cumplió después de esperar 50ms",
+            expected = "awaitCondition was not satisfied after waiting 50ms",
             actual = error.message,
         )
     }

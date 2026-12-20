@@ -33,7 +33,7 @@ class ResourceStateTest {
     @Test
     fun givenErrorWithoutData_whenRetried_thenLoading() {
         val failed: ResourceState<List<Int>> = errorResource(
-            error = "sin red",
+            error = "offline",
             cause = IllegalStateException(),
         )
 
@@ -46,7 +46,7 @@ class ResourceStateTest {
         val cause = IllegalStateException("x")
         val failed: ResourceState<Int> = errorResource(
             data = 2,
-            error = "falló",
+            error = "failed",
             cause = cause,
         )
 
@@ -58,7 +58,7 @@ class ResourceStateTest {
             actual = transformed.data,
         )
         assertEquals(
-            expected = "falló",
+            expected = "failed",
             actual = transformed.error,
         )
         assertEquals(
@@ -67,7 +67,7 @@ class ResourceStateTest {
         )
     }
 
-    // Igualdad
+    // Equality
 
     @Test
     fun givenTwoStatesWithTheSameData_whenCompared_thenAreEqualWithTheSameHash() {
@@ -77,12 +77,12 @@ class ResourceStateTest {
             loadMoreResource(data = listOf(element = 1)) to loadMoreResource(data = listOf(element = 1)),
             errorResource(
                 data = 1,
-                error = "falló",
+                error = "failed",
                 cause = cause,
             ) to
                 errorResource(
                     data = 1,
-                    error = "falló",
+                    error = "failed",
                     cause = cause,
                 ),
             loadingResource<Int>() to loadingResource<Int>(),
@@ -128,11 +128,11 @@ class ResourceStateTest {
     @Test
     fun givenErrorsWithEqualCausesButDifferentInstances_whenCompared_thenAreNotEqual() {
         val first = errorResource<Int>(
-            error = "falló",
+            error = "failed",
             cause = IllegalStateException("x"),
         )
         val second = errorResource<Int>(
-            error = "falló",
+            error = "failed",
             cause = IllegalStateException("x"),
         )
 
@@ -144,7 +144,7 @@ class ResourceStateTest {
 
     @Test
     fun givenLoadingOfDifferentTypes_whenCompared_thenAreEqual() {
-        // El tipo no existe en ejecución: un Loading no tiene nada que lo distinga de otro.
+        // Type erasure leaves no runtime distinction between Loading instances.
         assertEquals<Any>(
             expected = loadingResource<Int>(),
             actual = loadingResource<String>(),
@@ -162,8 +162,8 @@ class ResourceStateTest {
             actual = loadMoreResource(data = 1).toString(),
         )
         assertEquals(
-            expected = "Error(data=null, error=falló, cause=null)",
-            actual = errorResource<Int>(error = "falló").toString(),
+            expected = "Error(data=null, error=failed, cause=null)",
+            actual = errorResource<Int>(error = "failed").toString(),
         )
         assertEquals(
             expected = "Loading",
@@ -198,7 +198,7 @@ class ResourceStateTest {
         )
     }
 
-    // Construcción y tipo
+    // Construction and type
 
     @Test
     fun givenBuilders_whenCalled_thenBuildEachVariantWithItsDefaults() {
@@ -297,7 +297,7 @@ class ResourceStateTest {
     fun givenErrorWithPreviousData_whenToSuccessWithCombine_thenCombinesThem() {
         val failedNextPage: ResourceState<List<Int>> = errorResource(
             data = listOf(1, 2),
-            error = "sin red",
+            error = "offline",
         )
 
         val next = failedNextPage.toSuccess(data = listOf(element = 3)) { old, new -> old + new }
@@ -310,7 +310,7 @@ class ResourceStateTest {
 
     @Test
     fun givenSuccessOrLoadMoreWithNullData_whenToSuccessWithCombine_thenCombinesWithNull() {
-        // Con un T que admite null, null es un dato previo: se combina con él en vez de descartarlo.
+        // For nullable T, null is previous data and participates in combination.
         val withNullData =
             listOf<ResourceState<List<Int>?>>(successResource(data = null), loadMoreResource(data = null))
 
@@ -321,7 +321,7 @@ class ResourceStateTest {
             assertEquals(
                 expected = successResource(data = listOf(-1, 3)),
                 actual = next,
-                message = "desde $state",
+                message = "from $state",
             )
         }
     }
@@ -346,12 +346,12 @@ class ResourceStateTest {
             assertEquals(
                 expected = expected,
                 actual = from.toLoadMoreOrLoading(),
-                message = "desde $from",
+                message = "from $from",
             )
         }
     }
 
-    // unwrap y containsData
+    // unwrap and containsData
 
     @Test
     fun givenSuccessOrLoadMore_whenUnwrap_thenReturnsTheData() {
@@ -367,17 +367,17 @@ class ResourceStateTest {
 
     @Test
     fun givenSuccessOrLoadMoreWithNullData_whenUnwrap_thenReturnsNull() {
-        // Con un T que admite null, null es un dato: containsData y unwrap coinciden en que lo hay.
+        // For nullable T, containsData and unwrap agree that null counts as data.
         val withNullData = listOf<ResourceState<Int?>>(successResource(data = null), loadMoreResource(data = null))
 
         withNullData.forEach { state ->
             assertTrue(
                 actual = state.containsData(),
-                message = "desde $state",
+                message = "from $state",
             )
             assertNull(
                 actual = state.unwrap(),
-                message = "desde $state",
+                message = "from $state",
             )
         }
     }
@@ -400,7 +400,7 @@ class ResourceStateTest {
         val error = assertFailsWith<IllegalStateException> { failed.unwrap() }
 
         assertEquals(
-            expected = "Error(data=null, error=x, cause=null) no tiene datos",
+            expected = "Error(data=null, error=x, cause=null) has no data",
             actual = error.message,
         )
     }
@@ -412,7 +412,7 @@ class ResourceStateTest {
         val error = assertFailsWith<IllegalStateException> { loading.unwrap() }
 
         assertEquals(
-            expected = "Loading no tiene datos",
+            expected = "Loading has no data",
             actual = error.message,
         )
     }
@@ -424,7 +424,7 @@ class ResourceStateTest {
         val error = assertFailsWith<IllegalStateException> { none.unwrap() }
 
         assertEquals(
-            expected = "None no tiene datos",
+            expected = "None has no data",
             actual = error.message,
         )
     }
@@ -447,7 +447,7 @@ class ResourceStateTest {
             assertEquals(
                 expected = contains,
                 actual = state.containsData(),
-                message = "desde $state",
+                message = "from $state",
             )
         }
     }
@@ -468,7 +468,7 @@ class ResourceStateTest {
             assertEquals(
                 expected = expected,
                 actual = from.transform { it.toString() },
-                message = "desde $from",
+                message = "from $from",
             )
         }
     }

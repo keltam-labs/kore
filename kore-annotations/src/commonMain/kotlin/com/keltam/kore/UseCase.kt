@@ -1,18 +1,14 @@
 package com.keltam.kore
 
 /**
- * Un caso de uso del dominio que Kore registra en Koin como `factory { }`.
+ * Domain use case registered in Koin as `factory { }`. Use a concrete, non-generic, non-inner class named
+ * `<Base>UC`. Both the class and its primary constructor must be public or `internal`. Its sole public function,
+ * `operator fun invoke`, may be `suspend` and return any type. Other declared functions and properties must be
+ * private unless they override members. Nested types are allowed.
  *
- * Se llama `<Base>UC` y es una clase concreta, pública o `internal`, no genérica ni `inner`,
- * con un constructor primario público o `internal`.
- * Expone una sola función pública, `operator fun invoke`, que puede ser `suspend` y devolver cualquier tipo.
- * Las demás funciones y propiedades declaradas son privadas, salvo las que sobrescriben miembros.
- * Se permiten tipos anidados.
- *
- * Puede combinar parámetros de distintos tipos. Si un parámetro de `invoke` usa una clase del mismo paquete,
- * debe llamarse `<Base>Params` y hay a lo sumo un parámetro de esa clase. Si devuelve una clase del mismo
- * paquete, directamente o dentro de un tipo como `Result` o `Flow`, debe llamarse `<Base>Result`. Los tipos anidados en
- * el caso de uso quedan fuera de estas reglas de nombres.
+ * Parameters may have different types. At most one `invoke` parameter may use a class from the same package, named
+ * `<Base>Params`. A result class from that package must be named `<Base>Result`, even inside a wrapper such as
+ * `Result` or `Flow`. These naming rules exclude types nested in the use case.
  *
  * ```kotlin
  * @UseCase

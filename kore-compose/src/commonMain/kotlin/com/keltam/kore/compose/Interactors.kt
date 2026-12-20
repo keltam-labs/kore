@@ -22,7 +22,7 @@ import com.keltam.kore.navigation.NavCommand
 import kotlin.reflect.KClass
 import kotlin.time.Duration
 
-/** El estado del ViewModel, que se recompone cuando cambia. */
+/** View model state that triggers recomposition when it changes. */
 @Composable
 public fun <S : UiState, H : UiStateHandler<S>> StatefulScope<H>.uiState(): State<S> {
     @Suppress("UNCHECKED_CAST")
@@ -30,16 +30,16 @@ public fun <S : UiState, H : UiStateHandler<S>> StatefulScope<H>.uiState(): Stat
     return stateHandler.uiStateFlow.collectAsState()
 }
 
-/** Envía [intent] al ViewModel, como la pantalla: se atiende en su `@Action`. */
+/** Sends [intent] to the view model for its `@Action` to handle, just as the screen does. */
 public fun <I : UiIntent, H : UiIntentHandler<I>> StatefulScope<H>.execUiIntent(intent: I) {
     @Suppress("UNCHECKED_CAST")
     (handler as UiIntentHandler<I>).execUiIntent(intent = intent)
 }
 
 /**
- * Recibe los efectos del ViewModel mientras la pantalla está en la composición. Los atiende de a uno y en el orden en
- * que se enviaron: un [handle] que suspende (una navegación) demora al siguiente, pero no lo cancela. Cada efecto se
- * entrega una sola vez, así que la pantalla tiene un solo `OnUiEffect`.
+ * Collects view model effects while the screen is in the composition. Handles them sequentially in send order. A
+ * suspending [handle], such as navigation, delays the next effect without canceling it. Each effect is delivered
+ * once, so use one `OnUiEffect` per screen.
  */
 @Composable
 public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(handle: suspend (E) -> Unit) {
@@ -52,9 +52,9 @@ public fun <E : UiEffect, H : UiEffectHandler<E>> StatefulScope<H>.OnUiEffect(ha
 }
 
 /**
- * Recibe las órdenes del ViewModel mientras la pantalla está en la composición. Usa un solo [OnNavigation]
- * por pantalla: cada orden se aplica una vez y en orden. La espera es cancelable y conserva las órdenes pendientes.
- * Una vez retirada de la cola, la orden se aplica con [handle] sin suspender. KoreNavHost instala su propio consumidor.
+ * Collects view model navigation commands while the screen is in the composition. Use one [OnNavigation] per screen
+ * to apply each command once in order. Canceling the wait preserves pending commands. After dequeueing, [handle]
+ * runs without suspending. KoreNavHost installs its own consumer.
  */
 @Composable
 public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
@@ -62,23 +62,23 @@ public fun <VM : KoreViewModel<*, *, *>> StatefulScope<VM>.OnNavigation(handle: 
     viewModel.OnNavigation(handle = handle)
 }
 
-/** Recibe las órdenes de este ViewModel en un destino que ya lo obtuvo. */
+/** Collects commands from a view model the destination already holds. */
 @OptIn(KoreInternalApi::class)
 @Composable
 public fun KoreViewModel<*, *, *>.OnNavigation(handle: (NavCommand) -> Unit): Unit {
-    check(value = !navigationHandledByHost) { "KoreNavHost ya aplica la navegación de este ViewModel" }
+    check(value = !navigationHandledByHost) { "KoreNavHost already handles navigation for this view model" }
     val latestHandle by rememberUpdatedState(newValue = handle)
     LaunchedEffect(key1 = this) {
         navigationCommands.collect { latestHandle(it) }
     }
 }
 
-/** Si el ViewModel está cargando (`LoaderHandler.isLoading`), para dibujar el indicador. */
+/** Indicates whether to show the loading indicator (`LoaderHandler.isLoading`). */
 @Composable
 public fun <H : LoaderHandler> StatefulScope<H>.isLoading(): State<Boolean> =
     (handler as LoaderHandler).isLoadingFlow.collectAsState()
 
-/** El substate [kClass] del ViewModel: su valor si está habilitado, o `null`. */
+/** Current value of view model substate [kClass], or `null` when disabled. */
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.uiSubstate(kClass: KClass<E>): State<E?> {
     val substates = substateHandler
@@ -88,23 +88,23 @@ public fun <E : UiSubstate> StatefulScope<*>.uiSubstate(kClass: KClass<E>): Stat
     ) { substates.observeUiSubstate(kClass = kClass) }.collectAsState()
 }
 
-/** El substate [E] del ViewModel: su valor si está habilitado, o `null`. */
+/** Current value of view model substate [E], or `null` when disabled. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstate(): State<E?> = uiSubstate(kClass = E::class)
 
-/** Si el substate [kClass] está habilitado. */
+/** Whether substate [kClass] is enabled. */
 @Composable
 public fun <E : UiSubstate> StatefulScope<*>.uiSubstateIsEnabled(kClass: KClass<E>): State<Boolean> {
     val substate = uiSubstate(kClass = kClass)
     return remember(key1 = substate) { derivedStateOf { substate.value != null } }
 }
 
-/** Si el substate [E] está habilitado. */
+/** Whether substate [E] is enabled. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.uiSubstateIsEnabled(): State<Boolean> =
     uiSubstateIsEnabled(kClass = E::class)
 
-/** Dibuja [content] con el valor del substate [E] mientras está habilitado, en el lugar donde se declara. */
+/** Renders [content] in place with the value of substate [E] while enabled. */
 @Composable
 public inline fun <reified E : UiSubstate> StatefulScope<*>.UiSubstateIsEnabled(content: @Composable (E) -> Unit) {
     val substate by uiSubstate<E>()
@@ -114,8 +114,8 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.UiSubstateIsEnabled(
 }
 
 /**
- * Habilita el substate [kClass] con [value], desde la pantalla. Con [duration], se cierra solo al pasar ese tiempo.
- * Lo habitual es que lo habilite el ViewModel (`value.enable()`); desde la pantalla sirve para lo que no pasa por él.
+ * Enables substate [kClass] with [value] from the screen, optionally closing it after [duration]. Typically the view
+ * model calls `value.enable()`. Use this for screen-local interactions.
  */
 public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     kClass: KClass<E>,
@@ -136,7 +136,7 @@ public fun <E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     }
 }
 
-/** Habilita el substate [E] con [value], desde la pantalla; con [duration], se cierra solo al pasar ese tiempo. */
+/** Enables substate [E] with [value] from the screen, optionally closing it after [duration]. */
 public inline fun <reified E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     value: E,
     duration: Duration? = null,
@@ -148,17 +148,17 @@ public inline fun <reified E : UiSubstate> StatefulScope<*>.enableUiSubstate(
     )
 }
 
-/** Cierra el substate [kClass]. */
+/** Closes substate [kClass]. */
 public fun <E : UiSubstate> StatefulScope<*>.disableUiSubstate(kClass: KClass<E>) {
     substateHandler.disableUiSubstate(kClass = kClass)
 }
 
-/** Cierra el substate [E]. */
+/** Closes substate [E]. */
 public inline fun <reified E : UiSubstate> StatefulScope<*>.disableUiSubstate() {
     disableUiSubstate(kClass = E::class)
 }
 
-/** Cierra los substates habilitados a mano; los derivados del estado se vuelven a derivar. */
+/** Closes manually enabled substates and recomputes derived ones. */
 public fun StatefulScope<*>.disableAllUiSubstates() {
     substateHandler.disableAllUiSubstates()
 }

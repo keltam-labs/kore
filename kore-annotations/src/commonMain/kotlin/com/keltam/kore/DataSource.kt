@@ -1,11 +1,10 @@
 package com.keltam.kore
 
 /**
- * Marca una anotación de fuente de datos. Kore registra las clases que la llevan en Koin como `factory { }`.
- *
- * La anotación termina en `DS` y puede declararse en otro módulo Gradle. La clase debe terminar con el nombre de
- * su anotación y llevar una sola anotación de fuente de datos. Debe ser concreta, pública o `internal`,
- * no genérica ni `inner`, con un constructor primario público o `internal`.
+ * Marks a data source annotation. Kore registers annotated classes in Koin as `factory { }`. The annotation name
+ * ends in `DS` and may come from another Gradle module. The class name must end with its sole data source annotation
+ * name. Use a concrete, non-generic, non-inner class. Both the class and its primary constructor must be public or
+ * `internal`.
  *
  * ```kotlin
  * @DataSource

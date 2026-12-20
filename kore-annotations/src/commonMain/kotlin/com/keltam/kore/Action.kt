@@ -3,8 +3,8 @@ package com.keltam.kore
 import kotlin.reflect.KClass
 
 /**
- * La función de un `@KoreModel` que atiende los intents [intents]. Puede ser `suspend`, debe ser pública (ni
- * `internal` ni `private`) y puede recibir el intent, un `Navigator` al final, o nada:
+ * Handles [intents] on a `@KoreModel`. The function must be public, may be `suspend` and can take the intent, a
+ * trailing `Navigator`, both or neither.
  *
  * ```kotlin
  * @Action(UiIntent.Delete::class)
@@ -14,23 +14,20 @@ import kotlin.reflect.KClass
  * suspend fun load() { ... }
  * ```
  *
- * Describe cada intent con [Description] en su clase.
- * La función no admite parámetros de contexto.
- * Cada intent puede ser un sealed intermedio: cubre a todos sus subtipos. Si la función atiende varios intents y
- * recibe el intent, el parámetro es un supertipo común a todos.
- *
- * Al compilar, Kore comprueba que cada intent del `@KoreModel` tenga exactamente una [Action] (la suya o la de un
- * sealed que lo contiene) y que ninguna quede sin alcanzarse.
+ * Use [Description] on each intent class. Context parameters are unsupported. An intermediate sealed type covers all
+ * its subtypes. A handler that takes several intents must accept a common supertype. At compile time Kore checks
+ * that each intent reaches exactly one [Action], directly or through a sealed ancestor, and that every action is
+ * reachable.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class Action(
-    /** Los intents que atiende la función. Los lee el procesador de Kore (kore-compiler). */
+    /** Intents handled by this function. The Kore symbol processor (kore-compiler) reads them. */
     vararg val intents: KClass<out UiIntent>,
-    /** Las rutas serializables a las que puede navegar la acción. */
+    /** Serializable routes the action can navigate to. */
     val navigatesTo: Array<KClass<*>> = [],
-    /** Los tipos de resultado que puede enviar al volver. */
+    /** Result types the action can send when going back. */
     val returnsResult: Array<KClass<*>> = [],
-    /** Permite descubrir y despachar esta acción desde el driver. La app puede seguir ejecutándola. */
+    /** Allows the driver to discover and dispatch this action. The app can always run it. */
     val driver: Boolean = true,
 )

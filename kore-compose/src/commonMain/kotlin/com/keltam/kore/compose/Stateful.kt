@@ -12,11 +12,10 @@ import com.keltam.kore.KoreInternalApi
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Una pantalla con su ViewModel: usa el de la entrada o lo pide a Koin y le da a [content] un [StatefulScope] con los
- * interactores (`uiState()`, `execUiIntent`, `OnUiEffect { }`, los substates, `OnInit { }`, `isLoading()`).
- *
- * El [Stateful] de la pantalla usa el ViewModel de su entrada si coinciden el [ViewModelStoreOwner] y la clase exacta
- * solicitada, y cualquier otro [Stateful] pide el suyo a Koin.
+ * Supplies [content] with a [StatefulScope] and its interactors (`uiState()`, `execUiIntent`, `OnUiEffect { }`,
+ * substates, `OnInit { }`, `isLoading()`). The screen's [Stateful] reuses the back stack entry's view model when
+ * both the [ViewModelStoreOwner] and the exact requested class match. Other calls resolve their view models through
+ * Koin.
  *
  * ```kotlin
  * @Composable
@@ -28,7 +27,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * }
  * ```
  *
- * Dentro de un [ScreenPreview] no pide nada a Koin: usa el estado, los substates y los intents de la preview.
+ * Inside a [ScreenPreview], uses preview state, substates and intents without requesting anything from Koin.
  */
 @OptIn(KoreInternalApi::class)
 @Composable
@@ -43,7 +42,7 @@ public inline fun <reified VM : ViewModel> Stateful(noinline content: @Composabl
     }
 }
 
-/** Instancia que el host reserva para la pantalla de una entrada concreta. */
+/** Instance reserved by the host for a specific back stack entry's screen. */
 @KoreInternalApi
 public class EntryViewModel(
     public val route: String,

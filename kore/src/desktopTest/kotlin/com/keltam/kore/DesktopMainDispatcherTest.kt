@@ -15,9 +15,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * En escritorio, un ViewModel con los dispatchers de la plataforma (sin `Dispatchers.setMain` ni otro
- * [DispatcherProvider]) atiende sus intents en el hilo de eventos de Swing. Sin un `Dispatchers.Main` en el classpath,
- * el intent fallaría al despacharse y la pantalla no respondería.
+ * On desktop the platform dispatchers run view model intents on the Swing event thread without `Dispatchers.setMain`
+ * or a custom [DispatcherProvider]. Missing `Dispatchers.Main` on the classpath would break dispatch and leave the
+ * screen unresponsive.
  */
 class DesktopMainDispatcherTest {
     private val errors: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
@@ -32,7 +32,7 @@ class DesktopMainDispatcherTest {
 
     @Test
     fun givenPlatformDispatchers_whenIntentExecuted_thenStateChangesOnSwingEventThread() = runBlocking {
-        // Lo instala el test mismo: no depende de que otro test de la misma JVM haya restaurado el proveedor.
+        // Install it here independently of provider restoration by other tests in the same JVM.
         KoreDispatchers.provider = PlatformDispatchers
         UncaughtIntentErrors.install { errors += it }
         val viewModel = PingViewModel().also { viewModel = it }
@@ -46,7 +46,7 @@ class DesktopMainDispatcherTest {
 
         assertNotNull(
             actual = state,
-            message = "el intent no cambió el estado en $TIMEOUT_MS ms; errores: $errors",
+            message = "the intent did not change state within $TIMEOUT_MS ms. Errors: $errors",
         )
         assertEquals(
             expected = 1,
@@ -54,7 +54,7 @@ class DesktopMainDispatcherTest {
         )
         assertTrue(
             actual = state.onSwingEventThread,
-            message = "el intent no corrió en el hilo de eventos de Swing",
+            message = "the intent did not run on the Swing event thread",
         )
     }
 

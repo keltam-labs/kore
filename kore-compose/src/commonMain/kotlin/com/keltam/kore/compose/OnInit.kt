@@ -8,13 +8,13 @@ import com.keltam.kore.handler.UiStateHandler
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * Corre [block] una sola vez por ViewModel: la primera vez que la pantalla entra en la composición. Al volver a la
- * pantalla (otra composición con el mismo ViewModel) no vuelve a correr. Lo habitual es enviar el intent que carga
- * la pantalla: `OnInit { execUiIntent(SessionUiIntent.Initialization) }`.
+ * Runs [block] once per view model when the screen first enters the composition. Returning with the same view model
+ * skips initialization. Typically sends the initial load intent with `OnInit {
+ * execUiIntent(SessionUiIntent.Initialization) }`.
  *
- * El ViewModel queda inicializado cuando [block] termina; si la pantalla sale de la composición antes, vuelve a
- * correr la próxima vez. Como la marca vive en memoria, igual que el estado, si el sistema recrea el proceso la
- * inicialización vuelve a correr con el ViewModel nuevo. Dentro de un [ScreenPreview] no corre.
+ * Initialization completes when [block] returns. Leaving the composition earlier retries on the next visit. Like
+ * state, the flag lives in memory, so process recreation initializes a new view model. Skipped inside
+ * [ScreenPreview].
  */
 @Composable
 public fun <H : UiStateHandler<*>> StatefulScope<H>.OnInit(block: suspend CoroutineScope.() -> Unit) {

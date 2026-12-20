@@ -1,41 +1,41 @@
 package com.keltam.kore
 
-/** Describe una clase o propiedad en el Kore spec. */
+/** Describes a class or property in the Kore spec. */
 @Target(AnnotationTarget.CLASS, AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Description(
     val value: String,
 )
 
-/** Límite inferior inclusivo de un campo entero. */
+/** Inclusive lower bound for an integer field. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Min(
     val value: Long,
 )
 
-/** Límite superior inclusivo de un campo entero. */
+/** Inclusive upper bound for an integer field. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Max(
     val value: Long,
 )
 
-/** Límite inferior inclusivo y finito de un campo decimal. */
+/** Finite inclusive lower bound for a decimal field. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class DecimalMin(
     val value: Double,
 )
 
-/** Límite superior inclusivo y finito de un campo decimal. */
+/** Finite inclusive upper bound for a decimal field. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class DecimalMax(
     val value: Double,
 )
 
-/** Límites inclusivos de longitud de un String, en puntos de código Unicode. */
+/** Inclusive string length bounds in Unicode code points. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Length(
@@ -44,12 +44,11 @@ public annotation class Length(
 )
 
 /**
- * Busca una coincidencia en el String. Usa el subconjunto común de Kotlin Regex y ECMA-262
- * que comprueba Kore al compilar, sin extensiones de motor como flags, referencias ni lookaround.
- * Requiere `@Length(max = …)` en el mismo campo, por ejemplo, `@Length(max = 100)`.
- * KSP rechaza repeticiones sin cota superior de grupos con cuantificadores internos o alternativas
- * que pueden solaparse. `\s` y `\S` usan la clase de espacios de [Char.isWhitespace].
- * Si falla [Length] o [NotBlank] en el mismo campo, Kore omite la búsqueda.
+ * Searches the string using the common subset of Kotlin Regex and ECMA-262 that Kore checks at compile time. Engine
+ * extensions such as flags, backreferences and lookaround are unsupported. The same field requires `@Length(max =
+ * …)`, for example `@Length(max = 100)`. KSP rejects unbounded repetition of groups with nested quantifiers or
+ * potentially overlapping alternatives. `\s` and `\S` use [Char.isWhitespace]. Kore skips the search if [Length] or
+ * [NotBlank] fails on this field.
  */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
@@ -57,7 +56,7 @@ public annotation class Pattern(
     val regex: String,
 )
 
-/** Límites inclusivos de cantidad de elementos de una lista o set. */
+/** Inclusive bounds on the number of elements in a list or set. */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Size(
@@ -66,8 +65,8 @@ public annotation class Size(
 )
 
 /**
- * Exige al menos un carácter para el que [Char.isWhitespace] devuelve `false`.
- * El esquema enumera los mismos espacios que usa `\s` en [Pattern].
+ * Requires at least one character for which [Char.isWhitespace] returns `false`. The schema lists the same
+ * whitespace characters as `\s` in [Pattern].
  */
 @Target(AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.BINARY)

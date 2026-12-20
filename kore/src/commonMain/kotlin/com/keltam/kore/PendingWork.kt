@@ -5,36 +5,33 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /**
- * Cuenta el trabajo en curso de un dueño para saber cuándo queda ocioso. En [KoreViewModel] cuenta sus intents:
- * cada uno desde que se envía hasta que termina su corrutina, con lo que esta lanzó dentro
- * (`coroutineScope { launch { } }`, `awaitAll`). No cuenta lo lanzado aparte en el `viewModelScope`, como una
- * suscripción de larga vida, que no termina nunca.
+ * Tracks an owner's work until idle. [KoreViewModel] counts each intent from submission through completion of its
+ * coroutine and children (`coroutineScope { launch { } }`, `awaitAll`). Independent `viewModelScope` work such as
+ * long-lived subscriptions is excluded.
  *
- * En producción solo cuenta: nada espera por él. Los tests esperan a que el ViewModel quede ocioso antes de afirmar
- * (`awaitIdle` de kore-test).
- *
- * Solo lo crea Kore: fuera de la librería se obtiene de un [PendingWorkOwner], como un `KoreViewModel`.
+ * Production only tracks the count. Tests use kore-test's `awaitIdle` before assertions. Only Kore creates
+ * instances. Obtain one from a [PendingWorkOwner] such as a `KoreViewModel`.
  */
 public class PendingWork internal constructor() {
     private val count = MutableStateFlow(value = 0)
 
-    /** Si no queda trabajo en curso. Lo lee `awaitIdle` de kore-test. */
+    /** Whether all work has finished. Used by kore-test's `awaitIdle`. */
     public val isIdle: Boolean get() = count.value == 0
 
-    /** Empieza un trabajo. Cada [begin] se cierra con un [end]. */
+    /** Starts a unit of work. Pair each [begin] with an [end]. */
     internal fun begin(): Unit = count.update { it + 1 }
 
-    /** Termina un trabajo empezado con [begin]. */
+    /** Finishes work started with [begin]. */
     internal fun end(): Unit = count.update { it - 1 }
 
-    /** Suspende hasta que no quede trabajo en curso. Lo llama `awaitIdle` de kore-test. */
+    /** Suspends until idle. Called by kore-test's `awaitIdle`. */
     public suspend fun awaitIdle() {
         count.first { it == 0 }
     }
 }
 
-/** Lo que tiene trabajo en curso que se puede esperar, como [KoreViewModel]. */
+/** Owner with pending work that callers can await, such as [KoreViewModel]. */
 public interface PendingWorkOwner {
-    /** El contador de su trabajo en curso. Lo lee `awaitIdle` de kore-test; la app no lo necesita. */
+    /** Pending work counter for kore-test's `awaitIdle`. Apps need no direct access. */
     public val pendingWork: PendingWork
 }

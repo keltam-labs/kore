@@ -5,22 +5,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * La carga global de un componente: el ViewModel la enciende y la apaga, y la UI la muestra donde quiera (un
- * overlay común a toda la app, por ejemplo).
+ * Component-wide loading flag controlled by the view model. The UI can display it anywhere, for example in an
+ * app-wide overlay.
  */
 public interface LoaderHandler {
-    /** Emite si el componente está cargando. Es de solo lectura: se cambia con [isLoading]. */
+    /** Read-only flow of loading status. Update through [isLoading]. */
     public val isLoadingFlow: StateFlow<Boolean>
 
     /**
-     * Si el componente está cargando. Es un único indicador, no un contador: si dos acciones cargan a la vez, la
-     * primera que lo apaga lo apaga para las dos. Con cargas que se solapan conviene llevar cada carga en el estado
-     * (por ejemplo, un `ResourceState` por sección).
+     * Single loading flag shared by all actions. When loads overlap, the first action to clear the flag clears it
+     * for both. Track overlapping loads separately in state, for example with a `ResourceState` per section.
      */
     public var isLoading: Boolean
 }
 
-/** La implementación por defecto de [LoaderHandler]. */
+/** Default [LoaderHandler] implementation. */
 private class DefaultLoaderHandler : LoaderHandler {
     private val loading = MutableStateFlow(value = false)
 
@@ -33,5 +32,5 @@ private class DefaultLoaderHandler : LoaderHandler {
         }
 }
 
-/** Crea un [LoaderHandler]. */
+/** Creates a [LoaderHandler]. */
 public fun loaderHandler(): LoaderHandler = DefaultLoaderHandler()

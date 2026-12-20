@@ -18,8 +18,8 @@ import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
 /**
- * Ejecuta [block] y traduce sus excepciones a un resultado tipado. Con `expectSuccess = false`,
- * llama a [requireSuccess] sobre la respuesta antes de decodificarla.
+ * Runs [block] and maps exceptions to a typed result. With `expectSuccess = false`, call [requireSuccess] on the
+ * response before decoding it.
  */
 public suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T> = safeApiCall(
     mapper = null,
@@ -27,8 +27,8 @@ public suspend fun <T> safeApiCall(block: suspend () -> T): NetworkOutput<T> = s
 )
 
 /**
- * Ejecuta [block] y aplica [mapper] una vez si falla. Las excepciones del mapper se propagan.
- * El código generado puede pasar el mapper opcional que la app registra en Koin.
+ * Runs [block] and applies [mapper] once on failure. Mapper exceptions propagate. Generated code can pass the
+ * optional mapper the app registers in Koin.
  */
 public suspend fun <T> safeApiCall(
     mapper: NetworkErrorMapper?,
@@ -73,8 +73,8 @@ public suspend fun <T> safeApiCall(
 }
 
 /**
- * Devuelve esta respuesta si su estado es 2xx. Para cualquier otro estado lanza una excepción
- * que [safeApiCall] traduce a [NetworkError.Http]. Úsala antes de leer el cuerpo de éxito.
+ * Returns this response for a 2xx status. Otherwise throws an exception that [safeApiCall] maps to
+ * [NetworkError.Http]. Call before reading the success body.
  */
 public fun HttpResponse.requireSuccess(): HttpResponse {
     if (!status.isSuccess()) {
@@ -83,7 +83,7 @@ public fun HttpResponse.requireSuccess(): HttpResponse {
     return this
 }
 
-/** Conserva la clasificación de los fallos de un mapper de DTO en el código generado. */
+/** Preserves DTO mapper failure classification in generated code. */
 @KoreInternalApi
 public fun <T> mapNetworkDto(block: () -> T): T = try {
     block()
@@ -100,7 +100,7 @@ private class DtoMappingException(
 
 private class HttpStatusException(
     val response: HttpResponse,
-) : Exception("Estado HTTP ${response.status.value}")
+) : Exception("HTTP status ${response.status.value}")
 
 private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
     val body = try {
@@ -122,7 +122,7 @@ private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
     )
 }
 
-/** Propaga el fallo original si contiene un [Error] ajeno al envoltorio de fetch. */
+/** Propagates the original failure if it contains an [Error] unrelated to the fetch wrapper. */
 private fun Throwable.checkedCauses(): List<Throwable> = buildList {
     var current: Throwable? = this@checkedCauses
     while (true) {
@@ -138,8 +138,8 @@ private fun Throwable.checkedCauses(): List<Throwable> = buildList {
     }
 }
 
-/** Devuelve si el fallo de transporte vence por plazo, o `null` si el tipo no se reconoce. */
+/** Returns whether a transport failure timed out, or `null` for an unknown type. */
 internal expect fun platformConnectivity(failure: Throwable): Boolean?
 
-/** Reconoce el envoltorio que usa el motor web para un rechazo de fetch. */
+/** Recognizes the web engine's wrapper for a rejected fetch. */
 internal expect fun isPlatformFetchFailure(failure: Throwable): Boolean

@@ -2,4 +2,4 @@ plugins {
     id("kore.kmp-library")
 }
 
-description = "Kore: resultados tipados para datos y errores de la app"
+description = "Kore: typed results for app data and errors"

@@ -36,10 +36,10 @@ class SafeApiCallTest {
 
     @Test
     fun given2xx_whenCallingApi_thenReturnsData() = runTest {
-        HttpClient(engine = MockEngine { respond(content = "notas") }).use { client ->
+        HttpClient(engine = MockEngine { respond(content = "notes") }).use { client ->
             val result = safeApiCall { client.get(urlString = url).requireSuccess().bodyAsText() }
             assertEquals(
-                expected = Output.Success(data = "notas"),
+                expected = Output.Success(data = "notes"),
                 actual = result,
             )
         }
@@ -51,12 +51,12 @@ class SafeApiCallTest {
             for (status in listOf(HttpStatusCode.BadRequest, HttpStatusCode.ServiceUnavailable)) {
                 val headers = headersOf(
                     name = "X-Trace",
-                    values = listOf("primera", "segunda"),
+                    values = listOf("first", "second"),
                 )
                 HttpClient(
                     engine = MockEngine {
                         respond(
-                            content = "fallo",
+                            content = "failure",
                             status = status,
                             headers = headers,
                         )
@@ -77,11 +77,11 @@ class SafeApiCallTest {
                         actual = error.code,
                     )
                     assertEquals(
-                        expected = "fallo",
+                        expected = "failure",
                         actual = error.body,
                     )
                     assertEquals(
-                        expected = listOf("primera", "segunda"),
+                        expected = listOf("first", "second"),
                         actual = error.headers.entries
                             .single()
                             .value,
@@ -94,7 +94,7 @@ class SafeApiCallTest {
     @Test
     fun givenUnreadableErrorBody_whenValidatingResponse_thenReturnsEmptyText() = runTest {
         val error =
-            assertIs<NetworkError.Http>(value = failedBody(cause = IOException("lectura interrumpida")))
+            assertIs<NetworkError.Http>(value = failedBody(cause = IOException("read interrupted")))
         assertEquals(
             expected = "",
             actual = error.body,
@@ -172,8 +172,8 @@ class SafeApiCallTest {
         HttpClient(
             engine = MockEngine {
                 throw IllegalStateException(
-                    "transporte",
-                    IOException("conexión perdida"),
+                    "transport",
+                    IOException("connection lost"),
                 )
             },
         ).use {
@@ -192,8 +192,8 @@ class SafeApiCallTest {
     fun givenNestedCancellationInTransportFailure_whenCoroutineIsActive_thenReturnsConnectivity() = runTest {
         val failure =
             IOException(
-                "transporte interrumpido",
-                CancellationException("lectura cancelada"),
+                "transport interrupted",
+                CancellationException("read canceled"),
             )
         HttpClient(engine = MockEngine { throw failure }).use { client ->
             val result = safeApiCall { client.get(urlString = url) }
@@ -231,8 +231,8 @@ class SafeApiCallTest {
     @Test
     fun givenIoWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
         val failure = IOException(
-            "transporte",
-            AssertionError("invariante"),
+            "transport",
+            AssertionError("invariant"),
         )
         assertTrue(actual = assertFailsWith<IOException> { safeApiCall { throw failure } } === failure)
     }
@@ -241,8 +241,8 @@ class SafeApiCallTest {
     fun givenSerializationWithNestedError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
         val failure =
             SerializationException(
-                message = "datos",
-                cause = IllegalStateException(AssertionError("invariante")),
+                message = "data",
+                cause = IllegalStateException(AssertionError("invariant")),
             )
         assertTrue(actual = assertFailsWith<SerializationException> { safeApiCall { throw failure } } === failure)
     }
@@ -253,7 +253,7 @@ class SafeApiCallTest {
         val failure =
             IllegalStateException(
                 "mapper",
-                IllegalArgumentException(AssertionError("invariante")),
+                IllegalArgumentException(AssertionError("invariant")),
             )
         val thrown = assertFailsWith<IllegalStateException> {
             safeApiCall { mapNetworkDto { throw failure } }
@@ -263,8 +263,8 @@ class SafeApiCallTest {
 
     @Test
     fun givenCancellationOrError_whenCallingApi_thenPropagatesIt() = runTest {
-        assertFailsWith<CancellationException> { safeApiCall { throw CancellationException("cancelada") } }
-        assertFailsWith<AssertionError> { safeApiCall { throw AssertionError("invariante") } }
+        assertFailsWith<CancellationException> { safeApiCall { throw CancellationException("canceled") } }
+        assertFailsWith<AssertionError> { safeApiCall { throw AssertionError("invariant") } }
     }
 
     @Test
@@ -294,7 +294,7 @@ class SafeApiCallTest {
         }
         assertEquals(
             expected = Output.Failure(error = mapped),
-            actual = safeApiCall(mapper = mapper) { error(message = "fallo de la llamada") },
+            actual = safeApiCall(mapper = mapper) { error(message = "call failure") },
         )
         assertEquals(
             expected = Output.Success(data = "ok"),

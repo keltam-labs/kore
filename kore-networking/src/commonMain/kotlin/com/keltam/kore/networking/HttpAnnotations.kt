@@ -1,8 +1,8 @@
 package com.keltam.kore.networking
 
 /**
- * Declara una petición GET a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
- * La ruta queda vacía solo con [Url]. Por ejemplo, `@Get("notes/{id}")`.
+ * Declares a GET request to [path] relative to the base URL, without a leading slash. Use placeholders such as
+ * `{id}`, for example `@Get("notes/{id}")`. Only [Url] allows an empty path.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
@@ -11,8 +11,8 @@ public annotation class Get(
 )
 
 /**
- * Declara una petición POST a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
- * La ruta queda vacía solo con [Url]. Por ejemplo, `@Post("notes/{id}")`.
+ * Declares a POST request to [path] relative to the base URL, without a leading slash. Use placeholders such as
+ * `{id}`, for example `@Post("notes/{id}")`. Only [Url] allows an empty path.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
@@ -21,8 +21,8 @@ public annotation class Post(
 )
 
 /**
- * Declara una petición PUT a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
- * La ruta queda vacía solo con [Url]. Por ejemplo, `@Put("notes/{id}")`.
+ * Declares a PUT request to [path] relative to the base URL, without a leading slash. Use placeholders such as
+ * `{id}`, for example `@Put("notes/{id}")`. Only [Url] allows an empty path.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
@@ -31,8 +31,8 @@ public annotation class Put(
 )
 
 /**
- * Declara una petición PATCH a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
- * La ruta queda vacía solo con [Url]. Por ejemplo, `@Patch("notes/{id}")`.
+ * Declares a PATCH request to [path] relative to the base URL, without a leading slash. Use placeholders such as
+ * `{id}`, for example `@Patch("notes/{id}")`. Only [Url] allows an empty path.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
@@ -41,8 +41,8 @@ public annotation class Patch(
 )
 
 /**
- * Declara una petición DELETE a [path], relativa a la URL base y sin barra inicial, con marcadores como `{id}`.
- * La ruta queda vacía solo con [Url]. Por ejemplo, `@Delete("notes/{id}")`.
+ * Declares a DELETE request to [path] relative to the base URL, without a leading slash. Use placeholders such as
+ * `{id}`, for example `@Delete("notes/{id}")`. Only [Url] allows an empty path.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)
@@ -51,8 +51,8 @@ public annotation class Delete(
 )
 
 /**
- * Sustituye un marcador de la ruta por un segmento codificado. Por ejemplo, `@Path id: String`.
- * Si [name] está vacío, usa el nombre del parámetro.
+ * Replaces a path placeholder with an encoded segment, for example `@Path id: String`. An empty [name] uses the
+ * parameter name.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
@@ -61,9 +61,8 @@ public annotation class Path(
 )
 
 /**
- * Agrega un parámetro de consulta. Omite null y repite el nombre por cada elemento de un Iterable.
- * Por ejemplo, `@Query("tag") tags: List<String>`.
- * Si [name] está vacío, usa el nombre del parámetro.
+ * Adds a query parameter, skipping null and repeating the name for each Iterable element. For example,
+ * `@Query("tag") tags: List<String>`. An empty [name] uses the parameter name.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
@@ -72,8 +71,8 @@ public annotation class Query(
 )
 
 /**
- * Agrega una cabecera y omite null. Por ejemplo, `@Header("If-Match") etag: String?`.
- * Si [name] está vacío, usa el nombre del parámetro.
+ * Adds a header, skipping null, for example `@Header("If-Match") etag: String?`. An empty [name] uses the parameter
+ * name.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
@@ -82,21 +81,21 @@ public annotation class Header(
 )
 
 /**
- * Envía el parámetro como JSON mediante ContentNegotiation. Por ejemplo, `@Body note: NewNote`.
+ * Sends the parameter as JSON through ContentNegotiation, for example `@Body note: NewNote`.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Body
 
 /**
- * Usa una URL completa con un método HTTP sin ruta. Por ejemplo, `@Url endpoint: String`.
+ * Supplies a full URL for an HTTP method without a path, for example `@Url endpoint: String`.
  */
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Url
 
 /**
- * Agrega las cabeceras fijas de [value]. Por ejemplo, `@Headers("Accept: application/json")`.
+ * Adds fixed headers from [value], for example `@Headers("Accept: application/json")`.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)

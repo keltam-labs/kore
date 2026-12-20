@@ -55,7 +55,7 @@ class KoreProcessorTest {
             assertTrue(
                 actual = result.messages.lineSequence().any {
                     "$name.kt" in it && it.contains(
-                        other = "parte del funcionamiento interno de Kore",
+                        other = "Internal Kore API for generated code",
                         ignoreCase = true,
                     )
                 },

@@ -1,6 +1,6 @@
 package com.keltam.kore.navigation
 
-/** Identifica un grafo y declara sus hosts y los valores que comparten sus destinos. */
+/** Identifies a graph and declares its hosts and shared destination settings. */
 public abstract class KoreGraph(
     public val guards: List<KoreGuardKey> = emptyList(),
     public val shell: KoreShellKey? = null,
@@ -9,27 +9,27 @@ public abstract class KoreGraph(
     public val compactHost: KoreHostKey? = null,
 )
 
-/** Grafo predeterminado de las pantallas de Kore. */
+/** Default graph for Kore screens. */
 public object Main : KoreGraph()
 
-/** Identifica una Shell desde el módulo de rutas. */
+/** Identifies a shell from the routes module. */
 public interface KoreShellKey
 
-/** Identifica un guard desde el módulo de rutas. */
+/** Identifies a navigation guard from the routes module. */
 public interface KoreGuardKey
 
-/** Identifica un host desde el módulo de rutas. */
+/** Identifies a host from the routes module. */
 public interface KoreHostKey {
-    /** Identificador único de la clave. Puede omitirse si el driver conoce su nombre calificado. */
+    /** Unique key ID. Optional when the driver knows the fully qualified name. */
     public val serialName: String? get() = null
 }
 
-/** Host predeterminado de Kore. */
+/** Default Kore host. */
 public object MainHost : KoreHostKey {
     override val serialName: String = "com.keltam.kore.navigation.MainHost"
 }
 
-/** Identifica una transición desde el módulo de rutas. */
+/** Identifies a transition from the routes module. */
 public interface KoreTransitionKey
 
 public object Fade : KoreTransitionKey

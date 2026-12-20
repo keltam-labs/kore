@@ -5,17 +5,14 @@ import com.keltam.kore.navigation.Main
 import kotlin.reflect.KClass
 
 /**
- * Registra un composable como destino. La función `<X>Screen` usa `Stateful<XViewModel>` y solo admite
- * parámetros con valor por defecto. En el mismo paquete, `<X>ViewModel` lleva `@KoreModel`.
+ * Registers a composable as a destination. The `<X>Screen` function uses `Stateful<XViewModel>`. All parameters
+ * require defaults. Annotate `<X>ViewModel` in the same package with `@KoreModel`. Use [Description] on the [route]
+ * class to describe the screen. The composable cannot take context parameters.
  *
- * Usa [Description] en la clase de [route] para describir la pantalla.
- * El composable no admite parámetros de contexto.
- *
- * @property deepLink patrón relativo con segmentos literales y marcadores `{campo}`. Es obligatorio en
- * pantallas de tipo [DestinationKind.Screen], que también pueden optar por [NO_LINK].
- * Los campos sin valor por defecto deben aparecer como marcadores en el camino. La query admite
- * los campos con valor por defecto que no estén en el camino. Al resolver, gana el literal en el
- * primer segmento en el que dos patrones coincidentes difieren entre literal y marcador.
+ * @property deepLink Relative pattern with literal segments and `{field}` placeholders. Required for
+ * [DestinationKind.Screen], which can also opt out with [NO_LINK]. Fields without defaults must appear as path
+ * placeholders. Query parameters may supply fields with defaults omitted from the path. When matching patterns first
+ * differ at a literal versus a placeholder, the literal wins.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
@@ -25,17 +22,17 @@ public annotation class KoreScreen(
     val kind: DestinationKind = DestinationKind.Screen,
     val deepLink: String = "",
     /**
-     * Permite al driver consultar este destino, abrirlo directamente y despachar sus intents.
-     * Una acción permitida, un redirect o Atrás pueden activar el destino aunque esté excluido.
-     * En ese caso el driver solo identifica el host como excluido.
+     * Allows the driver to inspect and open this destination directly and dispatch its intents. An allowed action, a
+     * redirect or Back can still activate an excluded destination. The driver then only reports the host as
+     * excluded.
      */
     val driver: Boolean = true,
 ) {
     public companion object {
-        /** Excluye el destino de la resolución por URL. */
+        /** Excludes the destination from URL resolution. */
         public const val NO_LINK: String = "!no-link"
     }
 }
 
-/** Determina cómo presenta Navigation Compose el destino. */
+/** Controls how Navigation Compose presents the destination. */
 public enum class DestinationKind { Screen, Dialog, BottomSheet }

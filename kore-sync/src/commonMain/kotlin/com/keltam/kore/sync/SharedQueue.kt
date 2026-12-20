@@ -3,8 +3,8 @@ package com.keltam.kore.sync
 import kotlin.reflect.KClass
 
 /**
- * Comparte la cola con las funciones que usan la misma clase [marker], incluso en otros repositorios.
- * Los parámetros con [QueueKey] añaden sus valores a la clave compartida.
+ * Shares a queue across functions using the same [marker] class, even in different repositories. [QueueKey]
+ * parameters add their values to the shared key.
  *
  * ```kotlin
  * @SharedQueue(Mutations::class)

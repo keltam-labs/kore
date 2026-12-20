@@ -30,7 +30,7 @@ class UiSubstateHandlerTest {
     @Test
     fun givenEnabledSubstates_whenAllDisabled_thenDisabledWithoutValue() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
-        handler.enableUiSubstate(value = Dialog(message = "Hola"))
+        handler.enableUiSubstate(value = Dialog(message = "Hello"))
         handler.enableUiSubstate(value = Panel)
 
         handler.disableAllUiSubstates()
@@ -44,13 +44,13 @@ class UiSubstateHandlerTest {
     @Test
     fun givenDisabledSubstates_whenOneEnabled_thenReadsItsValue() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
-        handler.enableUiSubstate(value = Dialog(message = "Hola"))
+        handler.enableUiSubstate(value = Dialog(message = "Hello"))
         handler.disableAllUiSubstates()
 
-        handler.enableUiSubstate(value = Dialog(message = "Otra vez"))
+        handler.enableUiSubstate(value = Dialog(message = "Again"))
 
         assertEquals(
-            expected = Dialog(message = "Otra vez"),
+            expected = Dialog(message = "Again"),
             actual = handler.getUiSubstate<Dialog>(),
         )
     }
@@ -59,7 +59,7 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstate_whenTimePasses_thenDisabled() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
@@ -73,7 +73,7 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstate_whenTimeHasNotPassed_thenStillEnabledWithItsValue() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
@@ -81,7 +81,7 @@ class UiSubstateHandlerTest {
         advanceTimeBy(delayTimeMillis = 2_000)
 
         assertEquals(
-            expected = Dialog(message = "Guardado"),
+            expected = Dialog(message = "Saved"),
             actual = handler.getUiSubstate<Dialog>(),
         )
     }
@@ -97,7 +97,7 @@ class UiSubstateHandlerTest {
         )
 
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
@@ -114,7 +114,7 @@ class UiSubstateHandlerTest {
         val owner = CoroutineScope(context = StandardTestDispatcher(scheduler = testScheduler) + ownerJob)
         val handler = uiSubstateHandler(coroutineScope = owner)
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
@@ -131,7 +131,7 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstateClosedByHand_whenAnotherEnabledWithoutTime_thenOldTimerDoesNotCloseIt() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
@@ -152,21 +152,21 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstate_whenEnabledWithTimeAgain_thenShowsNewValueAndRestartsTheTimer() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
         handler.enableUiSubstate(
-            value = Dialog(message = "Primero"),
+            value = Dialog(message = "First"),
             duration = 3.seconds,
         )
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_000)
 
         handler.enableUiSubstate(
-            value = Dialog(message = "Segundo"),
+            value = Dialog(message = "Second"),
             duration = 3.seconds,
         )
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_000)
 
         assertEquals(
-            expected = Dialog(message = "Segundo"),
+            expected = Dialog(message = "Second"),
             actual = handler.getUiSubstate<Dialog>(),
         )
         advanceTimeBy(delayTimeMillis = 1_001)
@@ -176,16 +176,16 @@ class UiSubstateHandlerTest {
     @Test
     fun givenSubstateEnabledWithoutTime_whenEnabledWithTime_thenShowsNewValueAndClosesWhenTimePasses() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
-        handler.enableUiSubstate(value = Dialog(message = "Primero"))
+        handler.enableUiSubstate(value = Dialog(message = "First"))
 
         handler.enableUiSubstate(
-            value = Dialog(message = "Segundo"),
+            value = Dialog(message = "Second"),
             duration = 3.seconds,
         )
         runCurrent()
 
         assertEquals(
-            expected = Dialog(message = "Segundo"),
+            expected = Dialog(message = "Second"),
             actual = handler.getUiSubstate<Dialog>(),
         )
         advanceTimeBy(delayTimeMillis = 3_001)
@@ -196,16 +196,16 @@ class UiSubstateHandlerTest {
     fun givenTimedSubstate_whenReplaced_thenOldTimerDoesNotCloseIt() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         runCurrent()
 
-        handler.replaceUiSubstate(value = Dialog(message = "Editando"))
+        handler.replaceUiSubstate(value = Dialog(message = "Editing"))
         advanceTimeBy(delayTimeMillis = 5_000)
 
         assertEquals(
-            expected = Dialog(message = "Editando"),
+            expected = Dialog(message = "Editing"),
             actual = handler.getUiSubstate<Dialog>(),
         )
     }
@@ -220,7 +220,7 @@ class UiSubstateHandlerTest {
             ),
         )
         handler.enableUiSubstate(
-            value = Dialog(message = "Guardado"),
+            value = Dialog(message = "Saved"),
             duration = 3.seconds,
         )
         handler.enableUiSubstate(
@@ -240,12 +240,12 @@ class UiSubstateHandlerTest {
     @Test
     fun givenEnabledSubstate_whenEnabledWithAnotherValue_thenKeepsTheFirst() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
-        handler.enableUiSubstate(value = Dialog(message = "Primero"))
+        handler.enableUiSubstate(value = Dialog(message = "First"))
 
-        handler.enableUiSubstate(value = Dialog(message = "Segundo"))
+        handler.enableUiSubstate(value = Dialog(message = "Second"))
 
         assertEquals(
-            expected = Dialog(message = "Primero"),
+            expected = Dialog(message = "First"),
             actual = handler.getUiSubstate<Dialog>(),
         )
     }
@@ -253,20 +253,20 @@ class UiSubstateHandlerTest {
     @Test
     fun givenEnabledSubstate_whenReplaced_thenTakesNewValueWithoutBeingDisabled() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
-        handler.enableUiSubstate(value = Dialog(message = "Catálogo"))
+        handler.enableUiSubstate(value = Dialog(message = "Catalog"))
         val seen = mutableListOf<Dialog?>()
         backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.observeUiSubstate(kClass = Dialog::class).collect { value -> seen.add(element = value) }
         }
 
-        handler.replaceUiSubstate(value = Dialog(message = "Configuración"))
+        handler.replaceUiSubstate(value = Dialog(message = "Settings"))
 
         assertEquals(
-            expected = Dialog(message = "Configuración"),
+            expected = Dialog(message = "Settings"),
             actual = handler.getUiSubstate<Dialog>(),
         )
         assertEquals<List<Dialog?>>(
-            expected = listOf(Dialog(message = "Catálogo"), Dialog(message = "Configuración")),
+            expected = listOf(Dialog(message = "Catalog"), Dialog(message = "Settings")),
             actual = seen,
         )
     }
@@ -277,9 +277,9 @@ class UiSubstateHandlerTest {
         val dialog = handler.observeUiSubstate<Dialog>()
         assertNull(actual = dialog.value)
 
-        handler.enableUiSubstate(value = Dialog(message = "Hola"))
+        handler.enableUiSubstate(value = Dialog(message = "Hello"))
         assertEquals(
-            expected = Dialog(message = "Hola"),
+            expected = Dialog(message = "Hello"),
             actual = dialog.value,
         )
 
@@ -292,10 +292,10 @@ class UiSubstateHandlerTest {
     fun givenDisabledSubstate_whenReplaced_thenEnabledWithThatValue() = runTest {
         val handler = uiSubstateHandler(coroutineScope = backgroundScope)
 
-        handler.replaceUiSubstate(value = Dialog(message = "Hola"))
+        handler.replaceUiSubstate(value = Dialog(message = "Hello"))
 
         assertEquals(
-            expected = Dialog(message = "Hola"),
+            expected = Dialog(message = "Hello"),
             actual = handler.getUiSubstate<Dialog>(),
         )
     }
