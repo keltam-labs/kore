@@ -5,9 +5,11 @@ import com.keltam.kore.spec.fixtures.singleScreenSpec
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.serializer
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,6 +108,32 @@ class SpecContractTest {
         }
     }
 
+    // El descriptor solo informa si se puede omitir al leer. Probar la escritura real
+    // detecta también un @EncodeDefault(ALWAYS) ausente o aplicado a una clave opcional.
+    private inline fun <reified T> encodedKeys(value: T): Pair<String, Set<String>> =
+        serializer<T>().descriptor.serialName to KoreSpecJson.encodeToJsonElement(value = value).jsonObject.keys
+
+    private val emitted = mapOf(
+        encodedKeys(value = KoreSpec(schemaVersion = 4)),
+        encodedKeys(value = ModuleSpec()),
+        encodedKeys(value = InputSchema()),
+        encodedKeys(value = ShellSpec()),
+        encodedKeys(value = ScreenSpec()),
+        encodedKeys(value = GraphSpec()),
+        encodedKeys(value = ViewModelSpec()),
+        encodedKeys(value = IntentSpec()),
+        encodedKeys(value = ActionSpec()),
+        encodedKeys(value = ShapeSpec()),
+        encodedKeys(value = FieldSpec()),
+        encodedKeys(value = IntentFieldSpec()),
+        encodedKeys(value = CallableSpec()),
+        encodedKeys(value = BindingSpec()),
+        encodedKeys(value = ApiSpec()),
+        encodedKeys(value = EndpointSpec()),
+        encodedKeys(value = GuardSpec()),
+        encodedKeys(value = RouteSpec()),
+    )
+
     private fun checkProperties(
         schema: JsonObject,
         descriptor: SerialDescriptor,
@@ -121,12 +149,12 @@ class SpecContractTest {
             actual = descriptor.elementNames.toSet(),
             message = descriptor.serialName,
         )
+        assertEquals(
+            expected = required,
+            actual = emitted.getValue(key = descriptor.serialName),
+            message = descriptor.serialName,
+        )
         descriptor.elementNames.forEachIndexed { index, name ->
-            assertEquals(
-                expected = name !in required,
-                actual = descriptor.isElementOptional(index = index),
-                message = "${descriptor.serialName}.$name",
-            )
             // Route and guard declarations are inline schemas, including route items in navigatesTo.
             val property = properties.getValue(key = name).jsonObject
             val items = property["items"]?.jsonObject
@@ -142,10 +170,17 @@ class SpecContractTest {
     }
 
     @Test
-    fun givenIncompleteOrUnsupportedSpec_whenDecoding_thenRejectIt() {
-        assertFailsWith<IllegalArgumentException> {
-            decodeKoreSpec(json = """{"schemaVersion":4,"modules":[{"id":"app"}]}""")
-        }
+    fun givenSparseSpec_whenDecoding_thenEmitsRequiredCollections() {
+        val spec = decodeKoreSpec(json = """{"schemaVersion":4,"modules":[{"id":"app","future":true}]}""")
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[{"id":"app","viewModels":[],"useCases":[],""" +
+                """"repositories":[],"dataSources":[],"apis":[],"substates":[]}]}""",
+            actual = encodeKoreSpec(spec = spec),
+        )
+    }
+
+    @Test
+    fun givenUnsupportedSpec_whenDecoding_thenRejectIt() {
         assertFailsWith<IllegalArgumentException> {
             decodeKoreSpec(json = """{"schemaVersion":5,"modules":[]}""")
         }

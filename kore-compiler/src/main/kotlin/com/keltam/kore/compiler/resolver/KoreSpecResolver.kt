@@ -62,12 +62,12 @@ internal object KoreSpecResolver {
                     kind = ScreenKind.valueOf(value = screen.kind),
                     shell = screen.shell?.let { ScreenShell.Override(key = it.displayName()) } ?: ScreenShell.Inherit,
                     transition = screen.transition?.displayName(),
+                    guards = screen.guards.map { it.displayName() },
                     description = screen.description,
                     viewModel = screen.viewModel.displayName(),
                     inputSchema = screen.payload.schema(),
                     deepLink = screen.deepLink,
                     driver = screen.driver,
-                    guards = screen.guards.map { it.displayName() },
                 )
             },
             guards = bindings

@@ -61,7 +61,12 @@ class KoreSpecProcessorTest {
             actual = feature.exitCode,
             message = feature.messages,
         )
-        val module = modules(json = feature.run(className = "notes.Check")).single()
+        val json = feature.run(className = "notes.Check")
+        assertEquals(
+            expected = specFixture(name = "notes"),
+            actual = json,
+        )
+        val module = modules(json = json).single()
         // Pin all emitted keys, including those the schema allows producers to omit.
         assertEquals(
             expected = setOf(

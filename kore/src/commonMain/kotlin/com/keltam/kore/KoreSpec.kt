@@ -3,77 +3,92 @@ package com.keltam.kore
 import com.keltam.kore.spec.KoreSpec
 import com.keltam.kore.spec.KoreSpecJson
 import com.keltam.kore.spec.ModuleSpec
-import com.keltam.kore.spec.encodeKoreSpec
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.MissingFieldException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.SerialKind
+import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /** Decodes an app spec after upgrading any v2 or v3 modules. */
 @KoreInternalApi
-public fun decodeAppSpec(spec: JsonObject): KoreSpec {
-    // A driver without a generated catalog can still expose history and the original empty spec.
-    if (spec.isEmpty() || (spec.size == 1 && (spec["modules"] as? JsonArray)?.isEmpty() == true)) {
-        return KoreSpec(
-            schemaVersion = 4,
-            modules = emptyList(),
+public fun decodeAppSpec(spec: JsonObject): KoreSpec = KoreSpec(
+    schemaVersion = 4,
+    modules = spec.normalizedModules().map { module ->
+        val serializer = ModuleSpec.serializer()
+        KoreSpecJson.decodeFromJsonElement(
+            deserializer = serializer,
+            element = module.compatibleFields(descriptor = serializer.descriptor),
         )
-    }
-    val version = spec["schemaVersion"]
-    if (version == JsonPrimitive(value = 4)) {
-        return KoreSpecJson.decodeFromJsonElement(
-            deserializer = KoreSpec.serializer(),
-            element = spec,
-        )
-    }
-    require(value = version == JsonPrimitive(value = 2) || version == JsonPrimitive(value = 3)) {
-        "Unsupported schemaVersion: $version. Expected 2, 3 or 4."
-    }
-    return KoreSpec(
-        schemaVersion = 4,
-        modules = spec.getValue(key = "modules").jsonArray.map {
-            it.jsonObject.upgrade(version = version).decodeModule()
-        },
-    )
-}
-
-private fun JsonObject.decodeModule(): ModuleSpec = KoreSpecJson.decodeFromJsonElement(
-    deserializer = ModuleSpec.serializer(),
-    element = this,
+    },
 )
 
-/** Extracts the raw fragment so sparse legacy specs can also be upgraded losslessly. */
-internal fun normalizeKoreSpecModule(json: String): JsonObject =
-    KoreSpecJson.parseToJsonElement(string = json).jsonObject.normalizedModule()
-
-private fun JsonObject.normalizedModule(): JsonObject {
-    val version = this["schemaVersion"]
-    // The v2 and v3 generators stored only the module in moduleSpecs, without a version.
-    val module = if (version == null) {
-        this
-    } else {
-        this
-            .getValue(key = "modules")
-            .jsonArray
-            .single()
-            .jsonObject
+// Un campo que cambió de tipo se trata como ausente solo en la lectura del driver.
+// Los mapas abiertos de JSON Schema y el documento que expone kore_spec quedan intactos.
+private fun JsonObject.compatibleFields(descriptor: SerialDescriptor): JsonObject = buildJsonObject {
+    this@compatibleFields.forEach { (key, value) ->
+        val index = descriptor.getElementIndex(name = key)
+        if (index < 0) {
+            return@forEach
+        }
+        val child = descriptor.getElementDescriptor(index = index)
+        val compatible = value.compatibleValue(descriptor = child) ?: return@forEach
+        put(
+            key = key,
+            element = compatible,
+        )
     }
-    return module.upgrade(version = version)
 }
 
-private fun JsonObject.upgrade(version: JsonElement?): JsonObject = when (version) {
-    null, JsonPrimitive(value = 2) -> upgradeV2Client().removeActionDescriptions()
-    JsonPrimitive(value = 3) -> removeActionDescriptions()
-    JsonPrimitive(value = 4) -> this
-    else -> throw IllegalArgumentException("Unsupported schemaVersion: $version. Expected 2, 3 or 4.")
+private fun JsonElement.compatibleValue(descriptor: SerialDescriptor): JsonElement? {
+    if (this == JsonNull) {
+        return takeIf { descriptor.isNullable }
+    }
+    return when (descriptor.kind) {
+        StructureKind.CLASS -> (this as? JsonObject)?.compatibleFields(descriptor = descriptor)
+        StructureKind.LIST -> (this as? JsonArray)?.let { items ->
+            val child = descriptor.getElementDescriptor(index = 0)
+            JsonArray(content = items.mapNotNull { it.compatibleValue(descriptor = child) })
+        }
+        StructureKind.MAP -> this as? JsonObject
+        PrimitiveKind.STRING, SerialKind.ENUM -> (this as? JsonPrimitive)?.takeIf { it.isString }
+        PrimitiveKind.BOOLEAN -> (this as? JsonPrimitive)?.takeIf { it.booleanOrNull != null }
+        else -> this
+    }
+}
+
+/** Extracts the raw fragment so sparse legacy specs can also be upgraded losslessly. */
+@KoreInternalApi
+public fun normalizeKoreSpecModule(json: String): JsonObject = KoreSpecJson
+    .parseToJsonElement(string = json)
+    .jsonObject
+    .normalizedModules(fragment = true)
+    .single()
+
+private fun JsonObject.normalizedModules(fragment: Boolean = false): List<JsonObject> {
+    val version = this["schemaVersion"]
+    // Los generadores v2 y v3 también guardaban el módulo suelto, sin versión.
+    val modules = when {
+        fragment && version == null -> listOf(element = this)
+        isEmpty() -> emptyList()
+        version == null && "modules" !in this -> listOf(element = this)
+        else -> (this["modules"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+    }
+    return when (version) {
+        null, JsonPrimitive(value = 2) -> modules.map { it.upgradeV2Client().removeActionDescriptions() }
+        JsonPrimitive(value = 3) -> modules.map { it.removeActionDescriptions() }
+        JsonPrimitive(value = 4) -> modules
+        else -> throw IllegalArgumentException("Unsupported schemaVersion: $version. Expected 2, 3 or 4.")
+    }
 }
 
 private fun JsonObject.upgradeV2Client(): JsonObject = mapObjects(key = "apis") { api ->
@@ -101,37 +116,14 @@ private fun JsonObject.mapObjects(
     return if (updated == items) this else JsonObject(content = this + (key to JsonArray(content = updated)))
 }
 
-/** Upgrades and decodes transitive module specs in module ID order. */
-@KoreInternalApi
-public fun normalizedKoreSpec(moduleSpecs: Map<String, String>): KoreSpec = KoreSpec(
-    schemaVersion = 4,
-    modules = moduleSpecs.entries.sortedBy { it.key }.map { (_, json) ->
-        normalizeKoreSpecModule(json = json).decodeModule()
-    },
-)
-
 /** Assembles the app's v4 spec from transitive fragments. */
 @KoreInternalApi
-@OptIn(ExperimentalSerializationApi::class)
-public fun assembleKoreSpec(moduleSpecs: Map<String, String>): String = try {
-    encodeKoreSpec(spec = normalizedKoreSpec(moduleSpecs = moduleSpecs))
-} catch (error: MissingFieldException) {
-    // Only legacy assemblies may contain sparse fragments. Never relax v4 decoding on its own.
-    val fragments = moduleSpecs.entries.sortedBy { it.key }.map {
-        KoreSpecJson
-            .parseToJsonElement(string = it.value)
-            .jsonObject
+public fun assembleKoreSpec(moduleSpecs: Map<String, String>): String = buildJsonObject {
+    put(
+        key = "schemaVersion",
+        value = 4,
+    )
+    putJsonArray(key = "modules") {
+        moduleSpecs.entries.sortedBy { it.key }.forEach { add(element = normalizeKoreSpecModule(json = it.value)) }
     }
-    if (fragments.all { it["schemaVersion"] == JsonPrimitive(value = 4) }) {
-        throw error
-    }
-    buildJsonObject {
-        put(
-            key = "schemaVersion",
-            value = 4,
-        )
-        putJsonArray(key = "modules") {
-            fragments.forEach { add(element = it.normalizedModule()) }
-        }
-    }.toString()
-}
+}.toString()

@@ -1,7 +1,8 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package com.keltam.kore.spec
 
 import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -15,12 +16,16 @@ import kotlinx.serialization.json.JsonObject
 
 /** Compact JSON that omits default values and preserves explicit shell overrides. */
 public val KoreSpecJson: Json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
     encodeDefaults = false
     explicitNulls = true
 }
 
 /** Reads a complete v4 module or app spec. */
-public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromString(string = json)
+public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromString<KoreSpec>(string = json).also {
+    require(value = it.schemaVersion == 4) { "Unsupported schemaVersion: ${it.schemaVersion}. Expected 4." }
+}
 
 /** Writes a complete v4 module or app spec. */
 public fun encodeKoreSpec(spec: KoreSpec): String = KoreSpecJson.encodeToString(value = spec)
@@ -29,56 +34,71 @@ public fun encodeKoreSpec(spec: KoreSpec): String = KoreSpecJson.encodeToString(
 @Serializable
 public data class KoreSpec(
     public val schemaVersion: Int,
-    public val modules: List<ModuleSpec>,
-) {
-    init {
-        require(value = schemaVersion == 4) { "Unsupported schemaVersion: $schemaVersion. Expected 4." }
-    }
-}
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val modules: List<ModuleSpec> = emptyList(),
+)
 
 /** Declarations owned by one module, in generator order. */
 @Serializable
 public data class ModuleSpec(
-    public val id: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val id: String = "",
     public val screens: List<ScreenSpec>? = null,
     public val guards: List<GuardSpec>? = null,
     public val shells: List<ShellSpec>? = null,
     public val graphs: List<GraphSpec>? = null,
-    public val viewModels: List<ViewModelSpec>,
-    public val useCases: List<CallableSpec>,
-    public val repositories: List<BindingSpec>,
-    public val dataSources: List<BindingSpec>,
-    public val apis: List<ApiSpec>,
-    public val substates: List<ShapeSpec>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val viewModels: List<ViewModelSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val useCases: List<CallableSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val repositories: List<BindingSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val dataSources: List<BindingSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val apis: List<ApiSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val substates: List<ShapeSpec> = emptyList(),
 )
 
 /** A guard key and the class that implements it. */
 @Serializable
 public data class GuardSpec(
-    public val key: String,
-    public val implementation: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val key: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val implementation: String = "",
 )
 
 /** A shell key and its composable function. */
 @Serializable
 public data class ShellSpec(
-    public val key: String,
-    public val function: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val key: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val function: String = "",
 )
 
 /** Kotlin name and serial name of a route. */
 @Serializable
 public data class RouteSpec(
-    public val name: String,
-    public val type: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val type: String = "",
 )
 
-/** Destination kinds supported by the spec. */
+/**
+ * Los generadores históricos emiten Screen, Dialog y BottomSheet. Con coerceInputValues,
+ * [KoreSpecJson] usa [Unknown] para valores nuevos o ausentes. Solo [Screen] admite
+ * transiciones. El ensamblado conserva el texto original del destino.
+ */
 @Serializable
 public enum class ScreenKind {
     Screen,
     Dialog,
     BottomSheet,
+    Unknown,
 }
 
 /** A missing key inherits the graph shell. An explicit null disables it. */
@@ -114,26 +134,32 @@ private object ScreenShellSerializer : KSerializer<ScreenShell> {
 /** A destination and the input schema for its route arguments. */
 @Serializable
 public data class ScreenSpec(
-    public val route: RouteSpec,
-    public val graph: String,
-    public val kind: ScreenKind,
-    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val route: RouteSpec = RouteSpec(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val graph: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val kind: ScreenKind = ScreenKind.Unknown,
     @EncodeDefault(mode = EncodeDefault.Mode.NEVER)
     @Serializable(with = ScreenShellSerializer::class)
     public val shell: ScreenShell = ScreenShell.Inherit,
     public val transition: String? = null,
-    public val description: String,
-    public val viewModel: String,
-    public val inputSchema: InputSchema,
+    public val guards: List<String>? = null,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val description: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val viewModel: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val inputSchema: InputSchema = InputSchema(),
     public val deepLink: String? = null,
     public val driver: Boolean = true,
-    public val guards: List<String>? = null,
 )
 
 /** Navigation defaults supplied by a graph at runtime. */
 @Serializable
 public data class GraphSpec(
-    public val name: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
     public val host: String? = null,
     public val compactHost: String? = null,
     public val transition: String? = null,
@@ -144,108 +170,144 @@ public data class GraphSpec(
 /** A ViewModel and its MVI contract. */
 @Serializable
 public data class ViewModelSpec(
-    public val name: String,
-    public val dispatchable: Boolean,
-    public val description: String,
-    public val uiState: ShapeSpec,
-    public val intents: List<IntentSpec>,
-    public val effects: List<ShapeSpec>,
-    public val substates: List<ShapeSpec>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val dispatchable: Boolean = false,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val description: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val uiState: ShapeSpec = ShapeSpec(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val intents: List<IntentSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val effects: List<ShapeSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val substates: List<ShapeSpec> = emptyList(),
 )
 
 /** A concrete intent variant and the first action that handles it. */
 @Serializable
 public data class IntentSpec(
-    public val name: String,
-    public val type: String,
-    public val description: String,
-    public val inputSchema: InputSchema,
-    public val fields: List<IntentFieldSpec>,
-    public val action: ActionSpec,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val type: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val description: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val inputSchema: InputSchema = InputSchema(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val fields: List<IntentFieldSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val action: ActionSpec = ActionSpec(),
 )
 
 /** A JSON Schema document whose properties and local definitions can contain arbitrary schemas. */
 @Serializable
 public data class InputSchema(
     @SerialName(value = "\$schema")
-    public val schema: String,
-    public val type: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val schema: String = "https://json-schema.org/draft/2020-12/schema",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val type: String = "object",
     public val description: String? = null,
-    public val properties: JsonObject,
-    public val required: List<String>,
-    public val additionalProperties: Boolean,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val properties: JsonObject = JsonObject(content = emptyMap()),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val required: List<String> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val additionalProperties: Boolean = false,
     @SerialName(value = "\$defs")
     public val definitions: JsonObject? = null,
-) {
-    init {
-        require(value = schema == "https://json-schema.org/draft/2020-12/schema")
-        require(value = type == "object" && !additionalProperties)
-    }
-}
+)
 
 /** An action, its declared intent type and its navigation targets and results. */
 @Serializable
 public data class ActionSpec(
-    public val name: String,
-    public val handles: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val handles: String = "",
     public val driver: Boolean = true,
-    public val navigatesTo: List<RouteSpec>,
-    public val returnsResult: List<String>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val navigatesTo: List<RouteSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val returnsResult: List<String> = emptyList(),
     public val navigates: Boolean = false,
 )
 
 /** A state, effect or substate and its fields. */
 @Serializable
 public data class ShapeSpec(
-    public val name: String,
-    public val fields: List<FieldSpec>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val fields: List<FieldSpec> = emptyList(),
 )
 
 /** A Kotlin property or function parameter. */
 @Serializable
 public data class FieldSpec(
-    public val name: String,
-    public val type: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val type: String = "",
     public val description: String? = null,
 )
 
 /** A serialized intent field and whether callers must supply it. */
 @Serializable
 public data class IntentFieldSpec(
-    public val name: String,
-    public val type: String,
-    public val required: Boolean,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val type: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val required: Boolean = false,
 )
 
 /** The public invoke signature of a use case. */
 @Serializable
 public data class CallableSpec(
-    public val name: String,
-    public val params: List<FieldSpec>,
-    public val result: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val params: List<FieldSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val result: String = "",
 )
 
 /** A repository or data source and its registered types. */
 @Serializable
 public data class BindingSpec(
-    public val name: String,
-    public val registeredTypes: List<String>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val registeredTypes: List<String> = emptyList(),
 )
 
 /** A remote data source contract and its optional HTTP client key. */
 @Serializable
 public data class ApiSpec(
-    public val name: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
     public val client: String? = null,
-    public val endpoints: List<EndpointSpec>,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val endpoints: List<EndpointSpec> = emptyList(),
 )
 
 /** An HTTP endpoint and its Kotlin signature. */
 @Serializable
 public data class EndpointSpec(
-    public val name: String,
-    public val method: String,
-    public val path: String,
-    public val params: List<FieldSpec>,
-    public val result: String,
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val name: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val method: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val path: String = "",
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val params: List<FieldSpec> = emptyList(),
+    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
+    public val result: String = "",
 )

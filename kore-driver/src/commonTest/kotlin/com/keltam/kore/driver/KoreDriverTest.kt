@@ -2,8 +2,14 @@ package com.keltam.kore.driver
 
 import com.keltam.kore.KoreDispatchTimeoutException
 import com.keltam.kore.KoreInternalApi
+import com.keltam.kore.assembleKoreSpec
+import com.keltam.kore.decodeAppSpec
 import com.keltam.kore.navigation.KoreNavigation
 import com.keltam.kore.navigation.KoreNavigationResult
+import com.keltam.kore.navigation.Main
+import com.keltam.kore.navigation.koreAppSpec
+import com.keltam.kore.navigation.koreGraphSpec
+import com.keltam.kore.spec.ScreenKind
 import com.keltam.kore.spec.fixtures.driverSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -36,6 +43,120 @@ class KoreDriverTest {
     @AfterTest
     fun restoreMain() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun givenV3Graph_whenOpeningApp_thenNormalizesBeforeReadingAndKeepsExtensions() {
+        val module = """
+            {"id":"app","graphs":[{"name":"Main"}],"future":42,"useCases":false,
+             "screens":[{"route":{"name":"Home","type":"home"},"graph":"Main","kind":"Floating",
+                         "viewModel":"Model","description":"Home","extension":true,"deepLink":{"legacy":1}}],
+             "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+               {"type":"open","inputSchema":{"type":"string","additionalProperties":true},
+                "action":{"description":"Previous","extra":1}}]}]}
+        """.trimIndent()
+        val graph = koreGraphSpec(
+            moduleJson = """{"schemaVersion":3,"modules":[$module]}""",
+            graphs = mapOf(pair = "Main" to Main),
+        )
+        assertEquals(
+            expected = graph,
+            actual = koreGraphSpec(
+                moduleJson = module,
+                graphs = mapOf(pair = "Main" to Main),
+            ),
+        )
+        assertFalse(actual = "Previous" in graph)
+        assertContains(
+            charSequence = graph,
+            other = """"kind":"Floating"""",
+        )
+        val app = koreAppSpec(moduleSpecs = mapOf(pair = "app" to graph))
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = app,
+        )
+        val raw = driver.spec().objects(key = "modules").single()
+        assertEquals(
+            expected = JsonPrimitive(value = 42),
+            actual = raw["future"],
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = true),
+            actual = raw.objects(key = "screens").single()["extension"],
+        )
+        val typed = decodeAppSpec(spec = driver.spec()).modules.single()
+        assertEquals(
+            expected = ScreenKind.Unknown,
+            actual = typed.screens
+                .orEmpty()
+                .single()
+                .kind,
+        )
+        assertEquals(
+            expected = "Home",
+            actual = typed.viewModels.single().description,
+        )
+        assertContains(
+            iterable = driver.tools().map { it.name },
+            element = "kore_dispatch",
+        )
+    }
+
+    @Test
+    fun givenSparseLegacyModule_whenAssembledOrReadDirectly_thenUpgradesWithoutLosingData() {
+        val module = """{"id":"app","extension":1,"apis":[{"ktorfit":"old"}]}"""
+        val normalized = """{"id":"app","extension":1,"apis":[{"client":"old"}]}"""
+        val expected = """{"schemaVersion":4,"modules":[$normalized]}"""
+        for (json in listOf(module, """{"schemaVersion":2,"modules":[$module]}""", expected)) {
+            val fragments = mapOf(pair = "app" to json)
+            val assembled = assembleKoreSpec(moduleSpecs = fragments)
+            val app = koreAppSpec(moduleSpecs = fragments)
+            assertEquals(
+                expected = expected,
+                actual = assembled,
+            )
+            assertEquals(
+                expected = expected,
+                actual = app,
+            )
+            for (input in listOf(json, assembled, app)) {
+                val driver = KoreDriver(
+                    navigation = KoreNavigation(),
+                    specJson = input,
+                )
+                assertEquals(
+                    expected = input,
+                    actual = driver.spec().toString(),
+                )
+                assertEquals(
+                    expected = "old",
+                    actual = decodeAppSpec(spec = driver.spec())
+                        .modules
+                        .single()
+                        .apis
+                        .single()
+                        .client,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun givenExplicitV4Defaults_whenAssembling_thenPreservesTextAndOrder() {
+        val module = """{"id":"app","apis":[{"name":"Api","client":null,"endpoints":[]}],""" +
+            """"screens":[{"driver":true}],"viewModels":[],"useCases":[],"repositories":[],""" +
+            """"dataSources":[],"substates":[],"future":{}}"""
+        val json = """{"schemaVersion":4,"modules":[$module]}"""
+        val fragments = mapOf(pair = "app" to json)
+        assertEquals(
+            expected = json,
+            actual = assembleKoreSpec(moduleSpecs = fragments),
+        )
+        assertEquals(
+            expected = json,
+            actual = koreAppSpec(moduleSpecs = fragments),
+        )
     }
 
     @Test
