@@ -10,7 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-/** Representación del recurso para el driver, sin exponer la excepción de carga. */
+/** Exposes the resource to the driver without leaking the exception that caused a load failure. */
 internal object NotesResourceSerializer : KSerializer<ResourceState<List<Note>>> {
     @Serializable
     private enum class Variant {

@@ -16,10 +16,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** Simula los turnos sin red a partir del historial y las respuestas del driver. */
+/** Simulates offline chat turns using the conversation history and driver responses. */
 internal class FakeNotesLlm : LlmClient {
     private val addCommand = Regex(
-        pattern = """Añade(?:\s*:\s*|\s+)([\s\S]+)""",
+        pattern = """Add(?:\s*:\s*|\s+)([\s\S]+)""",
         option = RegexOption.IGNORE_CASE,
     )
 
@@ -42,15 +42,15 @@ internal class FakeNotesLlm : LlmClient {
             ?.trim()
             ?.takeIf { it.length in 1..500 }
         val clear = command.equals(
-            other = "Limpia las notas",
+            other = "Clear notes",
             ignoreCase = true,
         )
         val query = command.equals(
-            other = "Consulta las notas",
+            other = "Show notes",
             ignoreCase = true,
         )
         if (!query && !clear && add == null) {
-            return answer(text = "Prueba «Consulta las notas», «Añade: Compras» o «Limpia las notas».")
+            return answer(text = "Try “Show notes”, “Add: Groceries” or “Clear notes”.")
         }
 
         val results = turn.dropWhile { it !is LlmBlock.Text }.filterIsInstance<LlmBlock.ToolResult>()
@@ -64,7 +64,7 @@ internal class FakeNotesLlm : LlmClient {
             )
         }
         if (results.first().isError || (!clear && results.any { it.isError })) {
-            return answer(text = "Una operación quedó sin completar.")
+            return answer(text = "The operation was not completed.")
         }
 
         val screen = Json
@@ -77,30 +77,30 @@ internal class FakeNotesLlm : LlmClient {
                 candidate["intents"]?.jsonArray?.any {
                     it.jsonObject["type"]?.jsonPrimitive?.content == "update-draft"
                 } == true
-            } ?: return answer(text = "Abre la pantalla de Notas.")
+            } ?: return answer(text = "Open the Notes screen.")
         val resource = screen["state"] as? JsonObject
         val notes =
             resource?.get(key = "notes") as? JsonObject
-                ?: return answer(text = "El estado de Notas aún no está disponible.")
+                ?: return answer(text = "The Notes screen state is not available yet.")
         if (notes.getValue(key = "variant").jsonPrimitive.content == "error") {
-            return answer(text = "Error de carga: ${notes.getValue(key = "message").jsonPrimitive.content}")
+            return answer(text = "Load error: ${notes.getValue(key = "message").jsonPrimitive.content}")
         }
-        val data = notes["data"] as? JsonArray ?: return answer(text = "Espera a que se carguen las notas.")
+        val data = notes["data"] as? JsonArray ?: return answer(text = "Wait for the notes to load.")
 
         return when {
             query -> answer(
                 text = if (data.isEmpty()) {
-                    "No hay notas."
+                    "No notes."
                 } else {
                     data.joinToString(
                         separator = "\n",
-                        prefix = "${data.size} notas\n\n",
+                        prefix = if (data.size == 1) "1 note\n\n" else "${data.size} notes\n\n",
                     ) {
                         "- ${it.jsonObject.getValue(key = "text").jsonPrimitive.content}"
                     }
                 },
             )
-            clear && data.isEmpty() -> answer(text = "No hay notas.")
+            clear && data.isEmpty() -> answer(text = "No notes.")
             clear && results.size == 1 -> tools(
                 *data
                     .mapIndexed { index, note ->
@@ -145,9 +145,9 @@ internal class FakeNotesLlm : LlmClient {
                     note.getValue(key = "id") !in previousIds && note["text"] == JsonPrimitive(value = add)
                 }
                 if (added) {
-                    answer(text = "Nota añadida: $add")
+                    answer(text = "Saved note: $add")
                 } else {
-                    answer(text = "La nota no se añadió. Revisa el aviso de Notas.")
+                    answer(text = "Could not add the note. Check the message on the Notes screen.")
                 }
             }
         }
@@ -162,10 +162,10 @@ internal class FakeNotesLlm : LlmClient {
             .mapIndexed { index, note ->
                 val result = byId["delete-$index"]
                 val status = when {
-                    result == null -> "Sin resultado"
-                    !result.isError -> "Borrada"
-                    result.content == "The user denied permission to use the tool" -> "Borrado rechazado"
-                    else -> "Borrado fallido"
+                    result == null -> "No result"
+                    !result.isError -> "Deleted"
+                    result.content == "The user denied permission to use the tool" -> "Deletion rejected"
+                    else -> "Deletion failed"
                 }
                 "$status: ${note.jsonObject.getValue(key = "text").jsonPrimitive.content}"
             }.joinToString(separator = "\n\n")

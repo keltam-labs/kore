@@ -22,7 +22,7 @@ class NotesRemoteDSTest {
                 actual = request.url.encodedPath,
             )
             respond(
-                content = """[{"id":1,"text":"Comprar pan"}]""",
+                content = """[{"id":1,"text":"Buy bread"}]""",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -39,7 +39,7 @@ class NotesRemoteDSTest {
                     data = listOf(
                         element = Note(
                             id = 1,
-                            text = "Comprar pan",
+                            text = "Buy bread",
                         ),
                     ),
                 ),

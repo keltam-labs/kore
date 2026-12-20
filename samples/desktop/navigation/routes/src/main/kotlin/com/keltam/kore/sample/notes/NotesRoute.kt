@@ -3,11 +3,11 @@ package com.keltam.kore.sample.notes
 import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
-/** Destino inicial de la app de escritorio. */
+/** Start destination of the desktop app. */
 @Serializable
-@Description(value = "Consulta y edita las notas.")
+@Description(value = "View and edit notes.")
 public data object NotesRoute
 
-/** Guía de la sección Notas. */
+/** Help for the Notes section. */
 @Serializable
 public data object NotesHelpRoute

@@ -65,9 +65,8 @@ object NotesTags {
 }
 
 /**
- * La pantalla de notas usa el ViewModel de la entrada. Sus interactores exponen el
- * estado, los intents, los efectos, la carga y los substates (el diálogo de borrar, el detalle, el snackbar y el aviso
- * de error de carga).
+ * The Notes screen uses the back stack entry's ViewModel. Its interactors expose UI state, intents, effects,
+ * loading status and substates for deletion, note details, the snackbar and load failures.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @KoreScreen(
@@ -84,7 +83,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
         execUiIntent(intent = UiIntent.Initialization)
     }
 
-    // DialogUiSubstate abre la ventana del diálogo; el fondo y la forma los pinta el contenido.
+    // DialogUiSubstate opens the dialog window. The content sets its background and shape.
     DialogUiSubstate<UiSubstate.ConfirmDelete> { confirm ->
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -95,26 +94,26 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                 verticalArrangement = Arrangement.spacedBy(space = 16.dp),
             ) {
                 Text(
-                    text = "¿Borrar la nota?",
+                    text = "Delete this note?",
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(text = confirm.note.text)
                 Row(modifier = Modifier.align(alignment = Alignment.End)) {
                     TextButton(onClick = ::dismiss) {
-                        Text(text = "Cancelar")
+                        Text(text = "Cancel")
                     }
                     TextButton(
                         onClick = { execUiIntent(intent = UiIntent.ConfirmDelete(note = confirm.note)) },
                         modifier = Modifier.testTag(tag = NotesTags.CONFIRM),
                     ) {
-                        Text(text = "Borrar")
+                        Text(text = "Delete")
                     }
                 }
             }
         }
     }
 
-    // Un diálogo en una ventana ancha y un bottom sheet en una angosta: el contenido es el mismo.
+    // Show the same content in a dialog on wide windows and a bottom sheet on narrow ones.
     FlexModalUiSubstate<UiSubstate.NoteDetail> { detail ->
         Surface(
             shape = MaterialTheme.shapes.large,
@@ -127,7 +126,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                 verticalArrangement = Arrangement.spacedBy(space = 16.dp),
             ) {
                 Text(
-                    text = "Nota ${detail.note.id}",
+                    text = "Note ${detail.note.id}",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
@@ -138,7 +137,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                     onClick = ::dismiss,
                     modifier = Modifier.align(alignment = Alignment.End),
                 ) {
-                    Text(text = "Cerrar")
+                    Text(text = "Close")
                 }
             }
         }
@@ -148,14 +147,14 @@ fun NotesScreen() = Stateful<NotesViewModel> {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(text = "Notas")
+                    Text(text = "Notes")
                 },
                 actions = {
                     TextButton(
                         onClick = { execUiIntent(intent = UiIntent.OpenHelp) },
                         modifier = Modifier.testTag(tag = NotesTags.HELP),
                     ) {
-                        Text(text = "Ayuda")
+                        Text(text = "Help")
                     }
                 },
             )
@@ -164,7 +163,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
                 SnackbarUiSubstate<UiSubstate.NoteAdded> { added ->
                     Snackbar(modifier = Modifier.padding(all = 16.dp)) {
-                        Text(text = "Nota agregada: ${added.text}")
+                        Text(text = "Note added: ${added.text}")
                     }
                 }
             }
@@ -193,7 +192,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                         color = MaterialTheme.colorScheme.error,
                     )
                     TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
-                        Text(text = "Reintentar")
+                        Text(text = "Retry")
                     }
                 }
             }
@@ -214,7 +213,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                         .weight(weight = 1f)
                         .testTag(tag = NotesTags.DRAFT),
                     label = {
-                        Text(text = "Nueva nota")
+                        Text(text = "New note")
                     },
                     singleLine = true,
                 )
@@ -223,7 +222,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                     modifier = Modifier.testTag(tag = NotesTags.ADD),
                     enabled = state.draft.isNotBlank(),
                 ) {
-                    Text(text = "Agregar")
+                    Text(text = "Add")
                 }
             }
             OutlinedTextField(
@@ -233,7 +232,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 label = {
-                    Text(text = "Filtrar")
+                    Text(text = "Filter")
                 },
                 singleLine = true,
             )
@@ -259,7 +258,7 @@ private fun NoteList(
     }
     if (list.isEmpty()) {
         Text(
-            text = "No hay notas",
+            text = "No notes",
             modifier = Modifier.padding(all = 16.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -298,7 +297,7 @@ private fun NoteList(
                         onClick = { onDelete(note) },
                         modifier = Modifier.testTag(tag = NotesTags.delete(id = note.id)),
                     ) {
-                        Text(text = "Borrar")
+                        Text(text = "Delete")
                     }
                 }
             }
@@ -309,7 +308,7 @@ private fun NoteList(
     }
 }
 
-/** La pantalla sin ViewModel ni Koin: el estado y los intents salen de la preview. */
+/** The preview supplies state and intents without a ViewModel or Koin. */
 @Preview
 @Composable
 fun NotesScreenPreview() = MaterialTheme {
@@ -319,15 +318,15 @@ fun NotesScreenPreview() = MaterialTheme {
                 data = listOf(
                     Note(
                         id = 1,
-                        text = "Comprar pan",
+                        text = "Buy bread",
                     ),
                     Note(
                         id = 2,
-                        text = "Llamar a Ana",
+                        text = "Call Anna",
                     ),
                 ),
             ),
-            draft = "Regar las plantas",
+            draft = "Water the plants",
         ),
         intents = {
             on<UiIntent.UpdateDraft> { intent ->

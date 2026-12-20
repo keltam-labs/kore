@@ -22,9 +22,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Los dos servidores de la app, de mentira: un `MockEngine` de Ktor que responde en memoria, con una demora para que
- * se vea la carga. `notas.example` guarda las notas y las devuelve en JSON. `estado.example` dice cuántas hay
- * y las reinicia.
+ * A Ktor MockEngine simulates two servers in memory. The delay makes the loading state visible.
+ * `notes.example` stores notes and returns them as JSON. `status.example` reports the count and resets the list.
  */
 internal class FakeServer(
     private val latency: Duration = 400.milliseconds,
@@ -47,7 +46,7 @@ internal class FakeServer(
         name = HttpHeaders.ContentType,
         value = "application/json",
     )
-    private val initial = listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")
+    private val initial = listOf("Buy bread", "Call Anna", "Pay the power bill")
     private var notes = mutableListOf<Note>()
     private var nextId = 1
 
@@ -57,7 +56,7 @@ internal class FakeServer(
 
     val engine = MockEngine { request ->
         delay(duration = latency)
-        if (request.url.host == "estado.example" && request.method == HttpMethod.Post) {
+        if (request.url.host == "status.example" && request.method == HttpMethod.Post) {
             beforeReset()
         }
         mutex.withLock { handle(request = request) }
@@ -77,9 +76,9 @@ internal class FakeServer(
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         val path = request.url.encodedPath.trim('/')
         return when (request.url.host to request.method) {
-            "notas.example" to HttpMethod.Get -> if (failNotesLoad) {
+            "notes.example" to HttpMethod.Get -> if (failNotesLoad) {
                 respond(
-                    content = "Error de prueba",
+                    content = "Test error",
                     status = HttpStatusCode.InternalServerError,
                 )
             } else {
@@ -88,7 +87,7 @@ internal class FakeServer(
                     headers = jsonHeaders,
                 )
             }
-            "notas.example" to HttpMethod.Post -> {
+            "notes.example" to HttpMethod.Post -> {
                 val body = request.body.toByteArray().decodeToString()
                 val text = Json.decodeFromString<NewNote>(string = body).text
                 val note = Note(
@@ -102,18 +101,21 @@ internal class FakeServer(
                     headers = jsonHeaders,
                 )
             }
-            "notas.example" to HttpMethod.Delete -> {
+            "notes.example" to HttpMethod.Delete -> {
                 notes.removeAll { it.id == path.substringAfter(delimiter = '/').toInt() }
                 respond(
                     content = "",
                     status = HttpStatusCode.NoContent,
                 )
             }
-            "estado.example" to HttpMethod.Get -> respond(
-                content = Json.encodeToString(value = "Servidor de prueba · ${notes.size} notas"),
-                headers = jsonHeaders,
-            )
-            "estado.example" to HttpMethod.Post -> {
+            "status.example" to HttpMethod.Get -> {
+                val count = if (notes.size == 1) "1 note" else "${notes.size} notes"
+                respond(
+                    content = Json.encodeToString(value = "Test server · $count"),
+                    headers = jsonHeaders,
+                )
+            }
+            "status.example" to HttpMethod.Post -> {
                 reset()
                 respond(
                     content = "",
@@ -121,12 +123,12 @@ internal class FakeServer(
                 )
             }
             else -> respond(
-                content = "No existe ${request.method.value} ${request.url}",
+                content = "No handler for ${request.method.value} ${request.url}",
                 status = HttpStatusCode.NotFound,
             )
         }
     }
 }
 
-/** El motor que la app y las pruebas entregan a la red. */
+/** Provides the HTTP engine for the app and its tests. */
 internal fun serverModule(server: FakeServer) = module { single<HttpClientEngine> { server.engine } }

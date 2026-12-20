@@ -53,17 +53,17 @@ fun AboutScreen() = Stateful<AboutViewModel> {
             onClick = { execUiIntent(intent = UiIntent.Back) },
             modifier = Modifier.testTag(tag = AboutTags.BACK),
         ) {
-            Text(text = "← Volver")
+            Text(text = "← Back")
         }
         Text(
-            text = "Notas, un ejemplo de Kore",
+            text = "Notes, a Kore sample",
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(
             text = when (val status = state.status) {
                 is ResourceState.Success -> status.data
                 is ResourceState.Error -> status.error
-                else -> "Consultando el servidor…"
+                else -> "Checking server status…"
             },
         )
         state.serverInfo?.let {
@@ -73,23 +73,23 @@ fun AboutScreen() = Stateful<AboutViewModel> {
             onClick = { execUiIntent(intent = UiIntent.OpenServerInfo) },
             modifier = Modifier.testTag(tag = AboutTags.DETAILS),
         ) {
-            Text(text = "Detalles del servidor")
+            Text(text = "Server details")
         }
         Button(
             onClick = { execUiIntent(intent = UiIntent.ResetNotes) },
             modifier = Modifier.testTag(tag = AboutTags.RESET),
         ) {
-            Text(text = "Reiniciar las notas")
+            Text(text = "Reset notes")
         }
         UiSubstateIsEnabled<UiSubstate.ResetDone> {
             Text(
-                text = "Notas reiniciadas",
+                text = "Notes reset",
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         UiSubstateIsEnabled<UiSubstate.ResetFailed> {
             Text(
-                text = "No se pudieron reiniciar las notas",
+                text = "Could not reset notes",
                 color = MaterialTheme.colorScheme.error,
             )
         }

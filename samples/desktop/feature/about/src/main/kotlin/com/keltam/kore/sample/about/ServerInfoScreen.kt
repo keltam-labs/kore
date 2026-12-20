@@ -39,21 +39,21 @@ internal fun ServerInfoScreen() = Stateful<ServerInfoViewModel> {
         verticalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
         Text(
-            text = "Servidor del ejemplo",
+            text = "Sample server",
             style = MaterialTheme.typography.headlineSmall,
         )
-        Text(text = "El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
+        Text(text = "The test server stores notes in memory and lets you reset the list.")
         Button(
             onClick = { execUiIntent(intent = UiIntent.ConfirmServerInfo) },
             modifier = Modifier.testTag(tag = ServerInfoTags.CONFIRM),
         ) {
-            Text(text = "Marcar como leído")
+            Text(text = "Mark as read")
         }
         TextButton(
             onClick = { execUiIntent(intent = UiIntent.Back) },
             modifier = Modifier.testTag(tag = ServerInfoTags.BACK),
         ) {
-            Text(text = "← Volver")
+            Text(text = "← Back")
         }
     }
 }

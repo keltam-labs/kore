@@ -13,19 +13,19 @@ import io.ktor.serialization.kotlinx.json.json
 
 internal const val STATUS = "status"
 
-/** Señal que publica Estado después de reiniciar las notas. */
+/** About sends this app signal after resetting the notes. */
 const val NOTES_CHANGED = "notes.changed"
 
 @HttpClientInstance
 internal fun notesHttpClient(engine: HttpClientEngine): HttpClient = client(
     engine = engine,
-    baseUrl = "https://notas.example/",
+    baseUrl = "https://notes.example/",
 )
 
 @HttpClientInstance(name = STATUS)
 internal fun statusHttpClient(engine: HttpClientEngine): HttpClient = client(
     engine = engine,
-    baseUrl = "https://estado.example/",
+    baseUrl = "https://status.example/",
 )
 
 private fun client(
@@ -42,7 +42,7 @@ interface StatusRemoteDS {
     @Get(path = "status")
     suspend fun status(): NetworkOutput<String>
 
-    /** Vuelve las notas del servidor a las de fábrica. */
+    /** Restores the initial set of notes on the server. */
     @Post(path = "reset")
     suspend fun reset(): NetworkOutput<Unit>
 }

@@ -34,7 +34,7 @@ Para cambiarlo sin cerrar el elemento, usa `enableOrReplace()`. Para elegir la c
 `enableUiSubstate` con su `KClass`. `disableUiSubstate<T>()` cierra la clave correspondiente.
 
 Con `enable(duration = …)` el runtime reemplaza el valor, reinicia su temporizador y cierra el substate al
-vencer el plazo. En «Acerca de», el aviso `ResetDone` se habilita durante dos segundos.
+vencer el plazo. En «About», el aviso `ResetDone` se habilita durante dos segundos.
 
 ## Renderizar un substate
 
@@ -51,7 +51,7 @@ vencer el plazo. En «Acerca de», el aviso `ResetDone` se habilita durante dos 
 snackbarHost = {
     SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
         SnackbarUiSubstate<NotesUiSubstate.NoteAdded> { added ->
-            Snackbar(modifier = Modifier.padding(all = 16.dp)) { Text(text = "Nota agregada: ${added.text}") }
+            Snackbar(modifier = Modifier.padding(all = 16.dp)) { Text(text = "Note added: ${added.text}") }
         }
     }
 },
@@ -78,7 +78,7 @@ su propio handler. Al llamar a `ErrorNotice(...).enable()`, el valor pertenece a
 
 <Checkpoint>
 
-Abre «Borrar» en una nota y cancela. La nota sigue en la lista. Confirma el borrado en el siguiente intento
+Abre «Delete» en una nota y cancela. La nota sigue en la lista. Confirma el borrado en el siguiente intento
 y comprueba que el diálogo se cierra y la nota desaparece.
 
 </Checkpoint>

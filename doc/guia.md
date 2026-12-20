@@ -119,7 +119,7 @@ Para dos casos especiales, `kore` trae dos ayudas más:
 
 - **`AppSignal`**, para avisar algo entre pantallas que no se conocen: `AppSignal.send(KEY)` (o con un dato) y, en el
   ViewModel que escucha, `onSignal(KEY) { … }`. Es una difusión: llega a quien escucha en ese momento, y nadie más.
-  En el ejemplo, la pantalla «Acerca de» reinicia las notas y la de notas, que sigue viva detrás, recarga.
+  En el ejemplo, la pantalla «About» reinicia las notas y la de notas, que sigue viva detrás, recarga.
 - **`singleJobHandler()`**, para un trabajo que se reemplaza en cada llamada, con debounce: una búsqueda mientras se
   escribe. `applyFilter { … }` cancela la llamada anterior y corre la última a los 350 ms (se cambia con
   `debounce`).
@@ -143,7 +143,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 
     OnInit { execUiIntent(NotesUiIntent.Initialization) }
     Button(onClick = { execUiIntent(NotesUiIntent.OpenAbout) }) {
-        Text("Acerca de")
+        Text("About")
     }
 
     DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
@@ -177,7 +177,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 ### Navegación
 
 Declara las rutas serializables en `navigation/routes`, conecta cada composable con
-`@KoreScreen` y monta el host en la raíz de la app. El botón «Acerca de» envía
+`@KoreScreen` y monta el host en la raíz de la app. El botón «About» envía
 `NotesUiIntent.OpenAbout`. La acción abre `AboutRoute` con el `Navigator` y declara
 esa ruta en `navigatesTo`. El host mantiene la pila y provee el ViewModel de cada destino. Declara `AboutViewModel`
 con `@KoreModel`, igual que el ViewModel de Notas.
@@ -596,7 +596,7 @@ import io.ktor.serialization.kotlinx.json.json
 @HttpClientInstance("notes")
 internal fun notesClient(): HttpClient = HttpClient(CIO) {
     expectSuccess = true
-    defaultRequest { url("https://notas.example/") }
+    defaultRequest { url("https://notes.example/") }
     install(ContentNegotiation) { json() }
 }
 ```
@@ -633,11 +633,11 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
         )
     }
 
-    viewModel.execUiIntent(intent = NotesUiIntent.UpdateDraft(text = "Llamar a Ana"))
+    viewModel.execUiIntent(intent = NotesUiIntent.UpdateDraft(text = "Call Anna"))
     awaitIdle(owner = viewModel)
 
     assertEquals(
-        expected = "Llamar a Ana",
+        expected = "Call Anna",
         actual = viewModel.uiState.draft,
     )
 }

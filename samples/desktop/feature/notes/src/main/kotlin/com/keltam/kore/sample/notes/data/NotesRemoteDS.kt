@@ -11,7 +11,7 @@ import com.keltam.kore.networking.Post
 import com.keltam.kore.sample.notes.domain.Note
 import kotlinx.serialization.Serializable
 
-/** Lee y escribe notas con el cliente HTTP por defecto. */
+/** Reads and writes notes with the default HTTP client. */
 @RemoteDS
 internal interface NotesRemoteDS {
     @Get(path = "notes")

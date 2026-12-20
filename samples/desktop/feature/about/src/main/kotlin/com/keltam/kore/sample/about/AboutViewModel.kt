@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 
-/** Consulta el estado del servidor y permite reiniciar las notas. */
+/** Checks server status and lets the user reset the notes. */
 @KoreModel
 class AboutViewModel(
     savedStateHandle: SavedStateHandle,
@@ -42,7 +42,7 @@ class AboutViewModel(
             copy(
                 status = when (result) {
                     is Output.Success -> successResource(data = result.data)
-                    is Output.Failure -> errorResource(error = "No se pudo consultar el servidor")
+                    is Output.Failure -> errorResource(error = "Could not reach the server")
                 },
             )
         }
@@ -74,7 +74,7 @@ class AboutViewModel(
             return
         }
         resetJob = viewModelScope.launch {
-            // El usuario puede volver mientras termina el reinicio. Notas recibe la señal incluso al cerrar esta entrada.
+            // Notes receives the signal even if the user goes back before the reset finishes.
             val result = withContext(context = NonCancellable) {
                 status.reset().also {
                     if (it is Output.Success) {

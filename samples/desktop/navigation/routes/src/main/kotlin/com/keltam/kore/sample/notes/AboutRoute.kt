@@ -4,15 +4,15 @@ import com.keltam.kore.Description
 import com.keltam.kore.navigation.KoreGuardKey
 import kotlinx.serialization.Serializable
 
-/** Destino de «Acerca de» que el host de escritorio abre desde Notas. */
+/** The desktop host opens the About destination from Notes. */
 @Serializable
-@Description(value = "Consulta el estado del servidor y reinicia las notas.")
+@Description(value = "Check server status and reset notes.")
 public data object AboutRoute
 
-/** Detalle de la sección Acerca de. */
+/** Server details in the About section. */
 @Serializable
-@Description(value = "Explica el servidor del ejemplo de escritorio.")
+@Description(value = "Learn how the desktop sample server works.")
 public data object ServerInfoRoute
 
-/** Permite abrir los detalles cuando el servidor del ejemplo responde. */
+/** Allows navigation to server details when the sample server responds. */
 public object ServerAvailable : KoreGuardKey

@@ -1,6 +1,6 @@
 package com.keltam.kore.sample.notes.domain.error
 
-/** La operación de notas falla y puede conservar la causa para el diagnóstico. */
+/** A failed note operation can retain its cause for diagnostics. */
 data class NotesError(
     val cause: Throwable? = null,
 )

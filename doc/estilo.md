@@ -16,7 +16,7 @@ copy(draft = intent.text)
 @Description(value = "Texto de la nota")
 
 errorResource(
-    error = "No se pudieron cargar las notas",
+    error = "Could not load notes",
     cause = e,
 )
 ```
@@ -163,7 +163,7 @@ Cada anotación va en su propia línea, también en los parámetros de un constr
 
 ```kotlin
 data class Add(
-    @Description(value = "Texto que se guardará")
+    @Description(value = "Text to save")
     @NotBlank
     @Length(max = 500)
     val text: String,
@@ -199,7 +199,7 @@ llamada partida en varias líneas.
 val loadedNotes = when (loaded) {
     is Output.Success -> successResource(data = loaded.data)
     is Output.Failure -> errorResource(
-        error = "No se pudieron cargar las notas",
+        error = "Could not load notes",
         cause = loaded.error.cause,
     )
 }
@@ -278,7 +278,7 @@ El formateador conserva los bloques que el autor escribió en varias líneas.
 
 ```kotlin
 TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
-    Text(text = "Reintentar")
+    Text(text = "Retry")
 }
 ```
 

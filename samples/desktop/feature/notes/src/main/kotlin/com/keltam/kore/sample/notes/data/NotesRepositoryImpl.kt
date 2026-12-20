@@ -8,7 +8,7 @@ import com.keltam.kore.sample.notes.domain.error.NotesError
 import com.keltam.kore.sync.Concurrent
 import com.keltam.kore.sync.SharedQueue
 
-/** Las altas y bajas se envían en orden. La pantalla puede consultar mientras se guarda una nota. */
+/** Adds and deletes run in order. The screen can fetch notes while a save is in progress. */
 @Repository
 internal class NotesRepositoryImpl(
     private val remote: NotesRemoteDS,

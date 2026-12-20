@@ -48,8 +48,8 @@ internal object AppTags {
 }
 
 /**
- * La raíz de la UI: el tema, los substates globales (el diálogo de [ErrorNotice], que cualquier pantalla puede
- * mostrar) y la navegación entre las pantallas.
+ * The UI root sets the theme, renders global substates such as the [ErrorNotice] dialog available to all
+ * screens, and handles navigation.
  */
 @Composable
 internal fun App(
@@ -68,7 +68,7 @@ internal fun App(
                         verticalArrangement = Arrangement.spacedBy(space = 16.dp),
                     ) {
                         Text(
-                            text = "No se pudo",
+                            text = "Something went wrong",
                             style = MaterialTheme.typography.headlineSmall,
                         )
                         Text(text = notice.message)
@@ -78,7 +78,7 @@ internal fun App(
                                 .align(alignment = Alignment.End)
                                 .testTag(tag = AppTags.DISMISS),
                         ) {
-                            Text(text = "Entendido")
+                            Text(text = "Got it")
                         }
                     }
                 }
@@ -116,13 +116,13 @@ internal fun NotesSidebar(
                     onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenNotes) },
                     modifier = Modifier.testTag(tag = AppTags.HOME),
                 ) {
-                    Text(text = "Inicio")
+                    Text(text = "Home")
                 }
                 TextButton(
                     onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenAbout) },
                     modifier = Modifier.testTag(tag = AppTags.ABOUT),
                 ) {
-                    Text(text = "Acerca de")
+                    Text(text = "About")
                 }
             }
         }

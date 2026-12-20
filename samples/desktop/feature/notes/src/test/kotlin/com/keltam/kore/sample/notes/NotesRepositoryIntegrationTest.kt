@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 
 class NotesRepositoryIntegrationTest {
     @Test
-    fun `Dado un texto cuando se envia entonces se obtiene el modelo del servidor`() = runTest {
+    fun givenNoteText_whenSubmitted_thenReturnsServerModel() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = HttpMethod.Post,
@@ -29,11 +29,11 @@ class NotesRepositoryIntegrationTest {
                 actual = request.url.encodedPath,
             )
             assertEquals(
-                expected = """{"text":"pan"}""",
+                expected = """{"text":"bread"}""",
                 actual = request.body.toByteArray().decodeToString(),
             )
             respond(
-                content = """{"id":1,"text":"Pan"}""",
+                content = """{"id":1,"text":"Bread"}""",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -47,10 +47,10 @@ class NotesRepositoryIntegrationTest {
             )
             val repository = NotesRepositoryImpl(remote = remote)
 
-            val result = repository.add(text = "pan")
+            val result = repository.add(text = "bread")
 
             assertEquals(
-                expected = Output.Success(data = buildNote(text = "Pan")),
+                expected = Output.Success(data = buildNote(text = "Bread")),
                 actual = result,
             )
         } finally {
@@ -59,7 +59,7 @@ class NotesRepositoryIntegrationTest {
     }
 
     @Test
-    fun `Dado un rechazo HTTP cuando se guarda entonces se recibe el error de dominio`() = runTest {
+    fun givenHttpRejection_whenSaving_thenReturnsDomainError() = runTest {
         val client = fakeHttpClient {
             respond(
                 content = "",
@@ -73,7 +73,7 @@ class NotesRepositoryIntegrationTest {
             )
             val repository = NotesRepositoryImpl(remote = remote)
 
-            val result = repository.add(text = "pan")
+            val result = repository.add(text = "bread")
 
             assertEquals(
                 expected = Output.Failure(error = NotesError()),

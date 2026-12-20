@@ -26,7 +26,7 @@ internal class ServerInfoViewModel(
         returnsResult = [AboutUiIntent.ServerInfoRead::class],
     )
     fun confirmServerInfo(nav: Navigator) {
-        nav.back(result = AboutUiIntent.ServerInfoRead(message = "Detalles del servidor leídos"))
+        nav.back(result = AboutUiIntent.ServerInfoRead(message = "Server details marked as read"))
     }
 }
 

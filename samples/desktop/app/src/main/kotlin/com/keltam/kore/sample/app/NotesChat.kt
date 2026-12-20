@@ -31,11 +31,11 @@ import com.keltam.kore.agent.ui.AgentChatViewModel
 import com.keltam.kore.agent.ui.agentChatViewModel
 import com.keltam.kore.agent.ui.rememberAgentChatOwner
 
-/** Burbuja montada junto al host con la configuración de la app. */
+/** Displays the chat bubble alongside the navigation host using the app's settings. */
 @Composable
 internal fun NotesChat(config: AgentChatConfig) = AgentChat(config = config)
 
-/** Los componentes de Kore con los colores y la cabecera de la app. */
+/** Uses Kore components with the app's colors and header. */
 @Composable
 internal fun BoxScope.StyledNotesChat(
     model: AgentChatViewModel = agentChatViewModel(owner = rememberAgentChatOwner()),
@@ -60,14 +60,14 @@ internal fun BoxScope.StyledNotesChat(
         ),
         header = {
             Text(
-                text = "Asistente de Notas",
+                text = "Notes assistant",
                 style = MaterialTheme.typography.titleLarge,
             )
         },
     )
 }
 
-/** Una interfaz de texto con componentes propios y la sesión de Kore. */
+/** A custom text interface that uses the Kore chat session. */
 @Composable
 internal fun BoxScope.CustomNotesChat(
     model: AgentChatViewModel = agentChatViewModel(owner = rememberAgentChatOwner()),
@@ -81,14 +81,14 @@ internal fun BoxScope.CustomNotesChat(
     ) {
         Column(modifier = Modifier.padding(all = 16.dp)) {
             Text(
-                text = "Asistente de Notas",
+                text = "Notes assistant",
                 style = MaterialTheme.typography.titleLarge,
             )
             LazyColumn(modifier = Modifier.weight(weight = 1f)) {
                 items(items = state.items) { item ->
                     Text(
                         text = when (item) {
-                            is AgentChatItem.User -> "Tú · ${item.text}"
+                            is AgentChatItem.User -> "You · ${item.text}"
                             is AgentChatItem.Assistant -> item.text
                             is AgentChatItem.Step -> item.description
                         },
@@ -96,7 +96,7 @@ internal fun BoxScope.CustomNotesChat(
                 }
             }
             if (state.thinking) {
-                Text(text = "Pensando…")
+                Text(text = "Thinking…")
             }
             state.error?.let {
                 Text(text = it)
@@ -105,10 +105,10 @@ internal fun BoxScope.CustomNotesChat(
                 Text(text = request.description)
                 Row {
                     Button(onClick = { model.execUiIntent(intent = AgentChatUiIntent.Approve(id = request.id)) }) {
-                        Text(text = "Aprobar")
+                        Text(text = "Approve")
                     }
                     Button(onClick = { model.execUiIntent(intent = AgentChatUiIntent.Reject(id = request.id)) }) {
-                        Text(text = "Rechazar")
+                        Text(text = "Reject")
                     }
                 }
             }
@@ -117,19 +117,19 @@ internal fun BoxScope.CustomNotesChat(
                 onValueChange = { model.execUiIntent(intent = AgentChatUiIntent.UpdateInput(text = it)) },
                 modifier = Modifier.fillMaxWidth(),
                 label = {
-                    Text(text = "Mensaje")
+                    Text(text = "Message")
                 },
             )
             if (state.running) {
                 Button(onClick = { model.execUiIntent(intent = AgentChatUiIntent.Cancel) }) {
-                    Text(text = "Cancelar")
+                    Text(text = "Cancel")
                 }
             } else {
                 Button(
                     onClick = { model.execUiIntent(intent = AgentChatUiIntent.Send) },
                     enabled = state.input.isNotBlank(),
                 ) {
-                    Text(text = "Enviar")
+                    Text(text = "Send")
                 }
             }
         }

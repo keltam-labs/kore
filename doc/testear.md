@@ -30,7 +30,7 @@ Para probar un repositorio, sustituye sus fuentes. Los mappers son funciones pur
 El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
 Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
 Cada función da valores por defecto que el test puede
-sobrescribir, por ejemplo `buildNote(text = "Regar")`. El mock se crea en el test que define su comportamiento.
+sobrescribir, por ejemplo `buildNote(text = "Water plants")`. El mock se crea en el test que define su comportamiento.
 
 ## La dependencia
 
@@ -228,14 +228,14 @@ Solo la prueba de pantalla registra esa instancia en Koin y lo cierra en `@After
 @OptIn(ExperimentalTestApi::class)
 class NotesScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun stopKoinAfterTest() {
         stopKoin()
     }
 
     @Test
-    fun `Dada una lista vacia cuando se agrega una nota entonces aparece en pantalla`() = runComposeUiTest {
+    fun givenEmptyList_whenAddingNote_thenShowsNote() = runComposeUiTest {
         val repository = mock<NotesRepository>()
-        val note = buildNote(text = "Regar")
+        val note = buildNote(text = "Water plants")
         everySuspend { repository.notes() } returns Output.Success(data = emptyList())
         everySuspend { repository.add(text = note.text) } returns Output.Success(data = note)
         val vm = notesViewModel(repository = repository)

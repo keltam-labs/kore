@@ -37,7 +37,7 @@ val main = driver
     .first { it["host"]?.jsonPrimitive?.content == MainHost.serialName }
 val result = driver.dispatch(
     type = "update-draft",
-    json = """{"text":"Comprar pan"}""",
+    json = """{"text":"Buy bread"}""",
     screen = main.getValue(key = "screen").jsonPrimitive.content,
 )
 ```

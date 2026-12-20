@@ -23,7 +23,7 @@ suspend fun load() {
         setUiState {
             copy(
                 notes = errorResource(
-                    error = "No se pudieron cargar las notas",
+                    error = "Could not load notes",
                     cause = error,
                 ),
             )
@@ -57,7 +57,7 @@ if (loading) {
 val failure = state.notes as? ResourceState.Error
 if (failure != null) {
     Text(text = failure.error)
-    Button(onClick = { execUiIntent(intent = NotesUiIntent.Reload) }) { Text(text = "Reintentar") }
+    Button(onClick = { execUiIntent(intent = NotesUiIntent.Reload) }) { Text(text = "Retry") }
 }
 ```
 
