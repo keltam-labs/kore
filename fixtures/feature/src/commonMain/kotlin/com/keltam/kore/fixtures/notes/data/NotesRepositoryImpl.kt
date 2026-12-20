@@ -13,5 +13,5 @@ public class NotesRepositoryImpl(
     override suspend fun notes(): String = requireNotNull(value = remote.notes().getOrNull()).text
 
     @Concurrent
-    override suspend fun cachedNotes(): String = "Notas"
+    override suspend fun cachedNotes(): String = "Notes"
 }

@@ -26,10 +26,10 @@ internal object WhisperText {
     private val leadingPunctuation = Regex(pattern = """^[\s,.;:]+""")
 
     /**
-     * Usa el idioma base [language] de [SpeechLocales]. En inglés, Whisper puede inventar despedidas de video
-     * y créditos al oír ruido. Solo se descartan si ocupan toda la transcripción, salvo el crédito conocido de
-     * Amara. Así se conservan pedidos como “Please subscribe me to alerts” y agradecimientos como “Thank you.”
-     * que pueden ser intencionales. Los demás idiomas conservan el filtro original de subtítulos en español.
+     * Uses the base [language] from [SpeechLocales]. In English, Whisper can mistake noise for video sign-offs
+     * or credits. Except for the known Amara credit, discard these only if they fill the entire transcript.
+     * This preserves requests like “Please subscribe me to alerts” and potentially intentional phrases like
+     * “Thank you.” Other languages retain the original Spanish subtitle filter.
      */
     fun clean(
         raw: String,

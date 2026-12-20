@@ -1,10 +1,10 @@
 [versions]
-# Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
-# dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
-# foojay de settings.gradle.kts.
-# Al subir Kotlin, Compose o una dependencia con parte npm: `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
-# y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
-# lifecycle, Koin) cambia los requisitos del README.
+# Test and upgrade Kotlin, KSP, AGP and Compose Multiplatform together.
+# Also review Gradle in gradle/wrapper/gradle-wrapper.properties and the foojay plugin in settings.gradle.kts.
+# Both versions live outside this catalog.
+# After upgrading Kotlin, Compose or a dependency with an npm component, run
+# `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock` and commit changes under kotlin-js-store/.
+# Update README requirements when upgrading Kotlin, minSdk or a kore `api` dependency (coroutines, lifecycle, Koin).
 kotlin = "2.5.0"
 mokkery = "3.7.0"
 ktlint = "1.8.0"
@@ -12,19 +12,19 @@ spotless = "8.12.0"
 ksp = "2.3.15"
 agp = "9.5.3"
 android-compileSdk = "37"
-# La versión menor del SDK (37.1): Compose Multiplatform 1.13 (androidx.compose 1.13) la pide para compilar.
+# Compose Multiplatform 1.13 (androidx.compose 1.13) requires SDK minor version 37.1 to compile.
 android-compileSdkMinor = "1"
 android-minSdk = "24"
 composeMultiplatform = "1.13.0"
-# Material 3 de Compose Multiplatform lleva su propia versión: la que trae la versión de composeMultiplatform.
+# Use the separate Material 3 version shipped with this release of composeMultiplatform.
 composeMaterial3 = "1.13.0"
 androidx-lifecycle = "2.11.0"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktor = "3.6.2"
 kotlinpoet = "2.4.0"
-# Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los
-# tests; Gradle usa la mayor de las dos versiones de KSP): se sube junto con Kotlin y KSP.
+# Compiles code with KSP in kore-compiler tests. Upgrade it with Kotlin and KSP because it bundles its own
+# Kotlin compiler and KSP for tests. Gradle uses the higher of the two KSP versions.
 kctfork = "0.16.0"
 
 llamatik = "2.1.0"

@@ -1,4 +1,4 @@
-// Un módulo de prueba del procesador (ver fixtures/README.md): no se publica.
+// Unpublished processor test module (see fixtures/README.md).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -26,11 +26,11 @@ kotlin {
 }
 
 dependencies {
-    // El procesador corre una sola vez, sobre commonMain. En un proyecto que usa Kore publicado:
+    // Run the processor once on commonMain. For a published Kore release, use the following dependency.
     // add("kspCommonMainMetadata", libs.kore.compiler)
     add("kspCommonMainMetadata", project(":kore-compiler"))
 }
 
-// El plugin de Compose exige un binario ejecutable en js y wasmJs para correr ahí tests de UI. Este módulo no los
-// tiene (los tests que dibujan Compose corren solo en escritorio), así que el chequeo no aplica.
+// Compose requires executable js and wasmJs binaries for UI tests. This module only renders Compose
+// in desktop tests, so the check does not apply.
 tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }

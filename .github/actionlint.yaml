@@ -1,4 +1,4 @@
-# Etiqueta del runner propio en la Mac de Pablo (ver ci.yml).
+# Label for the self-hosted runner on Pablo’s Mac (see ci.yml).
 self-hosted-runner:
   labels:
     - kore

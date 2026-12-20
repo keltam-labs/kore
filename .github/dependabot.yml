@@ -1,32 +1,32 @@
-# Dependabot propone una vez al mes las subidas de las acciones de los workflows y de las dependencias de Gradle.
-# Mensual y agrupado para no llenar de PRs a un solo mantenedor.
+# Dependabot checks for GitHub Actions and Gradle dependency updates monthly.
+# Group updates to keep the PR volume manageable for a single maintainer.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
-    # Todas las acciones en un solo PR: son pocas y se prueban con el mismo CI.
+    # Group all actions in one PR because the same CI jobs test them together.
     groups:
       acciones:
         patterns:
           - "*"
     ignore:
-      # Desde v6, la caché de gradle/actions es un componente propietario con sus propios términos de uso: subir de
-      # major es aceptarlos, y eso se decide a mano. Las subidas menores y de parche de v5 sí llegan.
+      # Starting with v6, gradle/actions uses a proprietary cache with separate terms.
+      # Review major upgrades manually before accepting those terms. Keep minor and patch updates for v5.
       - dependency-name: "gradle/actions*"
         update-types: ["version-update:semver-major"]
 
-  # Lee gradle/libs.versions.toml (también lo usa build-logic), el plugin foojay de settings.gradle.kts y el wrapper
-  # de Gradle.
+  # Check gradle/libs.versions.toml (also used by build-logic), the foojay plugin in settings.gradle.kts
+  # and the Gradle wrapper.
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: monthly
     groups:
-      # Kotlin, KSP (y kctfork, que trae los dos para los tests de kore-compiler), Compose Multiplatform y AGP se prueban y se suben juntos (ver libs.versions.toml): van en un
-      # solo PR. El wrapper de Gradle y foojay se revisan en la misma subida. Los patrones no usan
-      # org.jetbrains.kotlin* a secas para no arrastrar kotlinx (coroutines).
+      # Test and upgrade Kotlin, KSP, Compose Multiplatform and AGP together (see libs.versions.toml).
+      # Include kctfork, which bundles Kotlin and KSP for kore-compiler tests. Review the wrapper and foojay
+      # at the same time. Avoid org.jetbrains.kotlin* because it would also match kotlinx (coroutines).
       kotlin-acoplado:
         patterns:
           - "org.jetbrains.kotlin:*"

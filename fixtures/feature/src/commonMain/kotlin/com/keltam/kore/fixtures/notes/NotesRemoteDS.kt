@@ -4,7 +4,7 @@ import com.keltam.kore.RemoteDS
 import com.keltam.kore.networking.Get
 import com.keltam.kore.networking.NetworkOutput
 
-/** Usa el cliente HTTP por defecto que registra la app. */
+/** Uses the default HTTP client registered by the app. */
 @RemoteDS
 public interface NotesRemoteDS {
     @Get(path = "notes")

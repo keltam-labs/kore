@@ -1,4 +1,4 @@
-# Fin de línea normalizado a LF en el repo; los scripts conservan el que exige su sistema.
+# Normalize line endings to LF in the repository. Scripts use the line endings their platforms require.
 * text=auto
 gradlew text eol=lf
 *.bat text eol=crlf

@@ -45,12 +45,12 @@ indicates that the action takes a `Navigator`.
 ## Intent input schema
 
 Here is the `Edit` intent object in `modules[].viewModels[].intents[]` from the notes sample generated
-by `kore init Notas --package com.ejemplo.notas`.
+by `kore init Notes --package com.example.notes`.
 
 ```json
 {
-  "name": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
-  "type": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+  "name": "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
+  "type": "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
   "description": "Update the draft text",
   "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -63,7 +63,7 @@ by `kore init Notas --package com.ejemplo.notas`.
   "fields": [{ "name": "text", "type": "kotlin.String", "required": true }],
   "action": {
     "name": "edit",
-    "handles": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    "handles": "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
     "navigatesTo": [],
     "returnsResult": []
   }
@@ -95,7 +95,7 @@ Check `dispatchable` on the ViewModel in the spec. Call `dispatch` with the inte
 
 ```kotlin
 viewModel.dispatch(
-    type = "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
+    type = "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
     json = """{"text":"Buy bread"}""",
 )
 ```

@@ -8,9 +8,9 @@ indent_style = space
 indent_size = 4
 max_line_length = 120
 ktlint_code_style = ktlint_official
-# kore:indent delega en indent salvo el nivel extra del supertipo tras un constructor multilínea.
+# kore:indent delegates to indent except for the extra supertype indent after a multiline constructor.
 ktlint_standard_indent = disabled
-# string-template-indent requiere que se cargue standard:indent con su identificador original.
+# string-template-indent requires standard:indent to load under its original ID.
 ktlint_standard_string-template-indent = disabled
 ij_kotlin_allow_trailing_comma = true
 ij_kotlin_allow_trailing_comma_on_call_site = true
@@ -19,31 +19,31 @@ ktlint_standard_function-signature = enabled
 ktlint_function_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = 2
 ktlint_standard_class-signature = enabled
 ktlint_class_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = 1
-# E12 separa también las llamadas tras «}» o «)». La regla estándar vuelve a unirlas
-# incluso con el umbral predeterminado. kore:chain-method-continuation la ejecuta fuera de E12.
+# E12 also splits calls after `}` or `)`. The standard rule joins them again even at the default threshold.
+# kore:chain-method-continuation runs that rule outside E12.
 ktlint_standard_chain-method-continuation = disabled
-# E9 permite ramas de when contiguas y mezclar expresiones con bloques.
+# E9 allows adjacent when branches and a mix of expressions and blocks.
 ktlint_standard_blank-line-between-when-conditions = disabled
 ktlint_standard_when-entry-bracing = disabled
 ktlint_standard_annotation = enabled
 ktlint_standard_blank-line-before-declaration = enabled
 ktlint_standard_import-ordering = enabled
-# E4 y E11 incluyen los alias en el orden de su paquete.
+# E4 and E11 sort aliased imports by package.
 ij_kotlin_imports_layout = *,java.**,javax.**,kotlin.**
-# E13 y E15 usan PascalCase para los composables.
+# E13 and E15 use PascalCase for composables.
 ktlint_function_naming_ignore_when_annotated_with = Composable
-# E15 conserva el inicio de Stateful y del tema junto al signo igual.
+# E15 keeps the start of Stateful and the theme on the same line as the equals sign.
 ktlint_function_signature_body_expression_wrapping = default
-# E9 y E12 permiten empezar un when o una cadena en la línea de la asignación.
+# E9 and E12 allow a when expression or call chain to start on the assignment line.
 ktlint_standard_multiline-expression-wrapping = disabled
-# E16 permite agrupar declaraciones en el contrato y usar sufijos de plataforma en KMP.
+# E16 allows grouped declarations in contracts and platform suffixes in KMP.
 ktlint_standard_filename = disabled
-# KSP y los operadores de Compose pueden aportar referencias implícitas que el PSI no resuelve.
+# KSP and Compose operators can introduce implicit references that the PSI cannot resolve.
 ktlint_standard_no-unused-imports = disabled
 
-# E13 conserva los bloques y las listas de parámetros de lambda en varias líneas.
+# E13 preserves multiline lambda bodies and parameter lists.
 ktlint_standard_function-literal = disabled
 
 [kore*/**/*.kt]
-# E10 conserva el tipo de retorno explícito de las API públicas.
+# E10 keeps explicit return types in public APIs.
 ktlint_standard_no-unit-return = disabled

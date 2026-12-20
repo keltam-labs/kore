@@ -35,15 +35,15 @@ fi
 
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0 &&
   export PATH="$kore_bin:$PATH" &&
-  kore init Notas --package com.ejemplo.notas &&
-  cd Notas
+  kore init Notes --package com.example.notes &&
+  cd Notes
 ```
 
 If your editor cannot find `kore`, specify the absolute path to the binary.
 
 ## 2. Connect `kore mcp`
 
-Register the server from the root of `Notas`. In Cursor, replace `/absolute/path/Notas` with your project path.
+Register the server from the root of `Notes`. In Cursor, replace `/absolute/path/Notes` with your project path.
 
 <Tabs>
   <TabItem label="Claude Code">
@@ -57,12 +57,12 @@ claude mcp add kore -- kore mcp --dir "$PWD"
   <TabItem label="Cursor">
     <noscript><p><strong>Cursor</strong></p></noscript>
 
-Save this in `.cursor/mcp.json` at the root of Notas.
+Save this in `.cursor/mcp.json` at the root of Notes.
 
 ```json
 {
   "mcpServers": {
-    "kore": { "command": "kore", "args": ["mcp", "--dir", "/absolute/path/Notas"] }
+    "kore": { "command": "kore", "args": ["mcp", "--dir", "/absolute/path/Notes"] }
   }
 }
 ```
@@ -71,7 +71,7 @@ Save this in `.cursor/mcp.json` at the root of Notas.
   <TabItem label="VS Code">
     <noscript><p><strong>VS Code</strong></p></noscript>
 
-Save this in `.vscode/mcp.json` at the root of Notas.
+Save this in `.vscode/mcp.json` at the root of Notes.
 
 ```json
 {
@@ -98,7 +98,7 @@ agent to query the spec with that tool. To control a running app, follow the [MC
 ## 3. Generate your first feature
 
 ```sh
-kore new feature perfil
+kore new feature profile
 ```
 
 You can also ask the agent to run the command in the terminal. MCP exposes queries and operations for
@@ -106,7 +106,7 @@ the debuggable app. The CLI generates the code.
 
 ```text
 features/
-└── perfil/
+└── profile/
     ├── domain/
     │   └── build.gradle.kts
     ├── data/
@@ -121,10 +121,10 @@ a sample feature.
 ## 4. Check compile-time validation
 
 Create the file `Read.kt` in
-`features/perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/domain/`.
+`features/profile/domain/src/commonMain/kotlin/com/example/notes/features/profile/domain/`.
 
 ```kotlin
-package com.ejemplo.notas.features.perfil.domain
+package com.example.notes.features.profile.domain
 
 import com.keltam.kore.UseCase
 
@@ -144,7 +144,7 @@ Kore reports this naming diagnostic for the use case
 ([kore-e7c78b507995](/kore/reference/errors/#kore-e7c78b507995)).
 
 ```text
-[Kore] @UseCase com.ejemplo.notas.features.perfil.domain.Read must be named <Base>UC
+[Kore] @UseCase com.example.notes.features.profile.domain.Read must be named <Base>UC
 ```
 
 Rename the class and file to `ReadUC` and `ReadUC.kt`. Run the build again and check that it succeeds.

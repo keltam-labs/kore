@@ -12,11 +12,11 @@ import com.keltam.kore.fixtures.notes.NoteFormatter
 import com.keltam.kore.fixtures.notes.NotesKore
 import org.koin.dsl.module
 
-/** El punto de entrada de la app: Kore genera `AppKore.koinModules`, con el suyo y el de [NotesKore]. */
+/** App entry point. Kore generates `AppKore.koinModules` with the app module and the module from [NotesKore]. */
 @Kore(modules = [NotesKore::class])
 internal class AppKore
 
-/** Lo que la app declara a mano y piden los ViewModels: el formateador de notas. */
+/** The app registers the note formatter manually for the ViewModels. */
 internal val appModule = module {
     single<NoteFormatter> { NoteFormatter { it.trim().uppercase() } }
 }

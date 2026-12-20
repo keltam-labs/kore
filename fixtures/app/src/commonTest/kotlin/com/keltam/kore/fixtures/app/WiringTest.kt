@@ -34,12 +34,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 /**
- * El registro que genera Kore, en cada target: Koin crea los ViewModels de la app y de la feature con sus
- * dependencias. Cada intent llega a su `@Action` y el registro generado conecta cada fuente con su cliente HTTP.
+ * On each target, Koin uses the generated registrations to create app and feature ViewModels with their dependencies.
+ * Each intent reaches its `@Action`, and the generated code connects each data source to its HTTP client.
  */
 class WiringTest {
     private fun koin(): Koin = koinApplication {
-        // En la app, el SavedStateHandle lo da la pantalla al crear el ViewModel; aquí, uno vacío.
+        // The screen supplies a SavedStateHandle when creating the ViewModel. Use an empty one here.
         modules(modules = AppKore().koinModules + appModule + module { factory { SavedStateHandle() } })
     }.koin
 
@@ -80,7 +80,7 @@ class WiringTest {
 
     @Test
     fun givenAppKoinModules_whenResolvingLayers_thenUsesTheDefaultHttpClientAndRegistersCustomSources() = runTest {
-        val response = "Notas remotas"
+        val response = "Remote notes"
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = HttpMethod.Get,
@@ -113,7 +113,7 @@ class WiringTest {
                 actual = repository.notes(),
             )
             assertEquals(
-                expected = "Notas",
+                expected = "Notes",
                 actual = repository.cachedNotes(),
             )
             assertNotSame(
@@ -122,8 +122,8 @@ class WiringTest {
             )
             assertNull(actual = koin.getOrNull<NotesRepositoryImpl>())
             assertEquals(
-                expected = ReadNotesResult(text = "Notas: $response"),
-                actual = koin.get<ReadNotesUC>()(params = ReadNotesParams(prefix = "Notas: ")),
+                expected = ReadNotesResult(text = "Notes: $response"),
+                actual = koin.get<ReadNotesUC>()(params = ReadNotesParams(prefix = "Notes: ")),
             )
             assertNotSame(
                 illegal = koin.get<NotesMemoryDS>(),
@@ -172,7 +172,7 @@ class WiringTest {
                 actual = request.url.toString(),
             )
             respond(
-                content = "\"disponible\"",
+                content = "\"available\"",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -185,7 +185,7 @@ class WiringTest {
         try {
             val remote = application.koin.get<StatusRemoteDS>()
             assertEquals(
-                expected = Output.Success(data = "disponible"),
+                expected = Output.Success(data = "available"),
                 actual = remote.status(endpoint = "https://api.example/status"),
             )
         } finally {

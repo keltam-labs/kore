@@ -11,8 +11,8 @@ xcuserdata/
 /site/dist/
 /site/.astro/
 
-# Las muestras KSP conservan la ruta build/generated al versionarse.
+# Keep the build/generated path in checked-in KSP samples.
 !/site/src/data/generated/**/build/
 
-# Volcados de memoria de la JVM
+# JVM heap dumps
 *.hprof

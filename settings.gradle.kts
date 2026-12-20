@@ -1,5 +1,5 @@
 pluginManagement {
-    // Los convention plugins de Kore: kore.kmp-library, kore.jvm-library y kore.publish.
+    // Kore convention plugins include kore.kmp-library, kore.jvm-library and kore.publish.
     includeBuild("build-logic")
     includeBuild("kore-gradle-plugin")
     repositories {
@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    // Baja el JDK de las toolchains si la máquina no lo tiene.
+    // Download the toolchain JDK if it is missing locally.
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
@@ -23,7 +23,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "kore"
 
-// También como build incluido normal: resuelve las reglas de ktlint y el checker de E3.
+// Also include the build here to resolve the ktlint rules and the E3 checker.
 includeBuild("kore-gradle-plugin")
 
 include(
@@ -45,10 +45,10 @@ include(
     ":kore-test",
 )
 
-// Módulos de prueba del procesador; no se publican (fixtures/README.md).
+// Unpublished processor test modules (see fixtures/README.md).
 include(":fixtures:feature", ":fixtures:app")
 
-// La app de ejemplo, de escritorio; no se publica (samples/desktop/README.md).
+// Unpublished desktop sample (see samples/desktop/README.md).
 include(
     ":samples:desktop:core:network",
     ":samples:desktop:navigation:routes",

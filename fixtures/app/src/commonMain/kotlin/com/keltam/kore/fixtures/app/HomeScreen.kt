@@ -11,15 +11,15 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.isLoading
 import com.keltam.kore.compose.uiState
 
-/** La pantalla de [HomeViewModel], que Kore registra en Koin: comprueba que compila en cada target. */
+/** Checks that the screen for [HomeViewModel], which Kore registers in Koin, compiles on every target. */
 @Composable
 internal fun HomeScreen() = Stateful<HomeViewModel> {
     val state by uiState()
     val loading by isLoading()
     Column {
-        Text(text = if (loading) "Cargando" else "Visitas: ${state.visits}")
+        Text(text = if (loading) "Loading" else "Visits: ${state.visits}")
         Text(
-            text = "Visitar",
+            text = "Visit",
             modifier = Modifier.clickable { execUiIntent(intent = HomeUiIntent.Visit) },
         )
     }

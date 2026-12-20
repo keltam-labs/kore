@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="titulo">
-  <title id="titulo">Kore</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Kore</title>
   <!-- The three segments show the MVI cycle around the layers and core. -->
   <style>@media (prefers-color-scheme: dark) { g { fill: #E8ECF5; } .ring { stroke: #E8ECF5; } .core { fill: #FF6B47; } }</style>
   <g fill="#1F2A44">
