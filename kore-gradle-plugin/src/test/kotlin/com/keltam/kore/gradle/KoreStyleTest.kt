@@ -204,13 +204,14 @@ internal class KoreStyleTest : KorePluginTestKit() {
         val config = source.resolveSibling(".editorconfig")
         val task = ":consumer:spotlessKotlin"
         config.writeText("root = true\n[*.kt]\nindent_size = 4\n")
-        val first = runner(project, ":consumer:spotlessCheck", "--no-build-cache").build()
+        val first = runner(project, ":consumer:spotlessCheck", "--no-build-cache", "--no-watch-fs").build()
         assertEquals(TaskOutcome.SUCCESS, first.task(task)?.outcome)
 
+        // Sin vigilancia de archivos: el daemon de TestKit puede no ver a tiempo un cambio hecho justo después del build.
         // Solo cambia el .editorconfig anidado: la tarea no puede quedar UP-TO-DATE. El resultado del formato depende
         // de la caché de .editorconfig de ktlint dentro del daemon, que no controla Kore.
         config.writeText("root = true\n[*.kt]\nindent_size = 2\n")
-        val second = runner(project, ":consumer:spotlessKotlin", "--no-build-cache").build()
+        val second = runner(project, ":consumer:spotlessKotlin", "--no-build-cache", "--no-watch-fs").build()
         assertEquals(TaskOutcome.SUCCESS, second.task(task)?.outcome)
     }
 
