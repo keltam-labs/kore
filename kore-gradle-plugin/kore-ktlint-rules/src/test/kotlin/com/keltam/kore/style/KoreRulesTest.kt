@@ -162,6 +162,63 @@ class KoreRulesTest {
     }
 
     @Test
+    fun conditionCountsTheCommentAfterTheCall() {
+        val operation = "a".repeat(90)
+        val source = """
+            fun dispatch() {
+                if (allow(
+                        operation = $operation,
+                    ) // conservar el comentario
+                ) {
+                    return
+                }
+            }
+        """.trimIndent() + "\n"
+        checkFormat(source)
+        assertEquals(source, engine.format(Code.fromSnippet(source)) { fail(it.toString()) })
+        val result = checkCombined(source)
+        assertTrue("allow(\n" in result && ") // conservar el comentario" in result, result)
+    }
+
+    @Test
+    fun contentOutsideComposableFunctionsKeepsItsBlock() {
+        for (host in listOf("setContent", "ComposeViewport", "Window")) {
+            val prefix = "fun main() = $host {\n"
+            val input = prefix + "    App(\n        graph = AppGraph,\n    )\n}\n"
+            val expected = prefix + "    App(graph = AppGraph)\n}\n"
+            checkFormat(input, expected)
+            assertEquals(expected, checkCombined(input))
+        }
+        val nested = """
+            fun main() = application {
+                Window {
+                    App(
+                        graph = AppGraph,
+                    )
+                }
+            }
+        """.trimIndent() + "\n"
+        val expectedNested = nested.replace("App(\n            graph = AppGraph,\n        )", "App(graph = AppGraph)")
+        assertEquals(expectedNested, checkCombined(nested))
+        checkFormat(
+            "fun main() = application {\n    Window(\n        title = name,\n    )\n}",
+            "fun main() = application {\n    Window(title = name)\n}",
+        )
+        checkFormat(
+            "val ui: @Composable () -> Unit = {\n    content(\n        graph = graph,\n    )\n}",
+            "val ui: @Composable () -> Unit = {\n    content(graph = graph)\n}",
+        )
+        checkFormat(
+            "val ui: @Composable () -> Unit = {\n    Box {\n        show(\n            x = x,\n        )\n    }\n}",
+            "val ui: @Composable () -> Unit = {\n    Box {\n        show(x = x)\n    }\n}",
+        )
+        checkFormat(
+            "fun main() = host {\n    content(\n        x = x,\n    )\n}",
+            "fun main() = host {\n    content(x = x)\n}",
+        )
+    }
+
+    @Test
     fun shortDriverExpressions() {
         val result = checkCombined(
             """

@@ -8,4 +8,4 @@ package {{.Package}}
 {{end}}
 {{$shell := and .Shell (printf "shell = %s" (or ($imports.Alias .Shell) (shortName .Shell))) -}}
 {{$host := and .Host (printf "host = %s" (or ($imports.Alias .Host) (shortName .Host))) -}}
-{{namedCall (printf "object %s : KoreGraph" .Name) "" $shell $host}}
+{{namedCall $.MaxLineLength (printf "object %s : KoreGraph" .Name) "" $shell $host}}

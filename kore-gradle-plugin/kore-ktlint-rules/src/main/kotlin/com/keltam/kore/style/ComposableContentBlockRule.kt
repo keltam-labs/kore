@@ -57,7 +57,7 @@ internal class ComposableContentBlockRule : KoreRule("composable-content-block")
     }
 }
 
-private fun KtExpression.isContentCall(): Boolean {
+internal fun KtExpression.isContentCall(): Boolean {
     val call = when (this) {
         is KtCallExpression -> this
         is KtDotQualifiedExpression -> selectorExpression as? KtCallExpression ?: return false

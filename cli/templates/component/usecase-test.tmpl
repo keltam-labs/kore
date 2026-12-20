@@ -42,13 +42,13 @@ class {{.Name}}Test {
 {{/* ktlint usa cuerpo de expresión y lo une a la firma siempre que quepa. */ -}}
 {{$signature := printf "private fun build%sParams(text: String = \"%s\"): %s.Params =" (usecaseBase .Name) (or (and .Example "Comprar pan") " Listo ") .Name -}}
 {{$call := printf "%s.Params(text = text)" .Name -}}
-{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
+{{if gt (len (printf "%s %s" $signature $call)) $.MaxLineLength}}{{$signature}}
     {{$call}}
 {{else}}{{$signature}} {{$call}}
 {{end}}{{end}}{{if .Result}}
 {{$signature := printf "private fun build%sResult(text: String%s = \"%s\"): %s.Result =" (usecaseBase .Name) (or (and .Example "?") "") (or (and .Example "Comprar pan") "Listo") .Name -}}
 {{$call := printf "%s.Result(text = text)" .Name -}}
-{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
+{{if gt (len (printf "%s %s" $signature $call)) $.MaxLineLength}}{{$signature}}
     {{$call}}
 {{else}}{{$signature}} {{$call}}
 {{end}}{{end -}}

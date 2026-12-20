@@ -27,7 +27,8 @@ cabe en la línea siguiente, puede partir después de `=` para mantener la llama
 
 `kore:short-expression` también une condiciones de `if` y operandos cortos. Cuenta la sangría y el resto de la
 línea. Conserva los comentarios y los bloques de contenido de E13. En una lambda final fuera de un composable
-puede unir el bloque si su única llamada se partió por el argumento nombrado.
+puede unir el bloque si su única llamada se partió por el argumento nombrado. Si la llamada es a `content`
+o su nombre empieza con mayúscula, conserva el bloque también fuera de funciones `@Composable`.
 
 Formateador: regla propia `kore:named-argument-wrapping`. Se activa si al menos un argumento es nombrado.
 
@@ -336,14 +337,19 @@ En proyectos de usuario, el JAR del plugin de Gradle incluye ese mismo `.editorc
 `[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones de rutas propias del repo no se exportan.
 ktlint aplica sobre esa base las claves del `.editorconfig` que correspondan a cada archivo. Kore mantiene
 desactivadas las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation`.
+
+Para generar llamadas y cuerpos de expresión, la CLI toma `max_line_length` del `.editorconfig` de la raíz
+en las secciones `[*]`, `[*.kt]`, `[*.{kt,kts}]` o `[*.{kts,kt}]`. El valor por defecto es 120. Los patrones
+por ruta y los archivos de subdirectorios se aplican al pasar ktlint.
+
 Si el módulo o la raíz ya declara un formato Kotlin en Spotless, Kore conserva ese formato sin añadir otro.
 Fija `target("src/**/*.kt")` en el módulo o `target("**/src/**/*.kt")` en la raíz. Si usas directorios propios,
 inclúyelos también. El objetivo implícito de Spotless puede incluir las fuentes generadas por Kore y KSP en
 `build/generated` porque están registradas como fuentes de Kotlin.
 
 - **ktlint estándar** aplica las firmas de E2 y E5, el orden de imports de E4, las anotaciones de E6, la separación
-  de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de 120 caracteres.
-  Las ramas de un `when` pueden ir seguidas y combinar expresiones con bloques.
+  de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de línea
+  (120 por defecto). Las ramas de un `when` pueden ir seguidas y combinar expresiones con bloques.
 - **Las reglas de Kore** autocorrigen E1, las llaves de E8, las cadenas de `Modifier` y sus argumentos en E12, y las
   lambdas de E13. `kore:chain-method-continuation` delega las demás cadenas en ktlint. `kore:indent` usa la sangría
   estándar de cuatro espacios sin agregar un nivel al llamar al supertipo. Sus argumentos van un nivel por debajo

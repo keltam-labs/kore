@@ -500,12 +500,38 @@ func TestNamedCallLength(t *testing.T) {
 	// La tilde ocupa una unidad UTF-16 y el emoji, dos.
 	value := strings.Repeat("á", 120-len(prefix+`(value = "")`)-2) + "🌍"
 	arg := "value = " + kotlinString(value)
-	if got := namedCall(prefix, "", arg); got != prefix+"("+arg+")" {
+	if got := namedCall(120, prefix, "", arg); got != prefix+"("+arg+")" {
 		t.Errorf("se partió una línea de 120 caracteres: %s", got)
 	}
 	arg = "value = " + kotlinString(value+"x")
-	if got := namedCall(prefix, "", arg); got != prefix+"(\n        "+arg+",\n    )" {
+	if got := namedCall(120, prefix, "", arg); got != prefix+"(\n        "+arg+",\n    )" {
 		t.Errorf("se esperaba el argumento en su propia línea: %s", got)
+	}
+}
+
+func TestProjectLineLength(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	put(t, root, ".editorconfig", "root = true\n[*]\nmax_line_length = 80\n[*.{kt,kts}]\nmax_line_length = 140\n[*.md]\nmax_line_length = 90\n")
+	invoke(t, root, "new", "feature", "perfil")
+	invoke(t, root, "new", "screen", "perfil", "CustomerPaymentItems")
+	invoke(t, root, "new", "api", "perfil", "CustomerPaymentDetailHistory")
+	invoke(t, root, "new", "usecase", "perfil", "CustomerPayment", "--params", "--result")
+	const base = "features/perfil/"
+	const pkg = "/kotlin/com/ejemplo/notas/features/perfil/"
+	for _, tc := range []struct{ path, want string }{
+		{base + "ui/src/commonTest" + pkg + "ui/customerpaymentitems/CustomerPaymentItemsViewModelTest.kt",
+			"CustomerPaymentItemsViewModel(savedStateHandle = SavedStateHandle()).also {"},
+		{base + "data/src/commonMain" + pkg + "data/api/CustomerPaymentDetailHistoryDto.kt",
+			"toCustomerPaymentDetailHistory() = CustomerPaymentDetailHistory(text = text)"},
+		{base + "domain/src/commonTest" + pkg + "domain/usecase/CustomerPaymentUCTest.kt",
+			".Params = CustomerPaymentUC.Params(text = text)"},
+		{base + "domain/src/commonTest" + pkg + "domain/usecase/CustomerPaymentUCTest.kt",
+			".Result = CustomerPaymentUC.Result(text = text)"},
+	} {
+		if got := string(read(t, root, tc.path)); !strings.Contains(got, tc.want) {
+			t.Errorf("se esperaba %s en %s", tc.want, got)
+		}
 	}
 }
 

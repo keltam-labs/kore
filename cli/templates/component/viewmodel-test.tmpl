@@ -58,7 +58,7 @@ class {{.Name}}ViewModelTest {
     addNote = AddNoteUC(repository = repository),
 ).also {
 {{else}}{{$prefix := printf "internal fun %sViewModel() = %sViewModel" (lowerFirst .Name) .Name -}}
-{{namedCall $prefix ".also {" "savedStateHandle = SavedStateHandle()"}}
+{{namedCall $.MaxLineLength $prefix ".also {" "savedStateHandle = SavedStateHandle()"}}
 {{end}}    viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatch{{.Name}}ViewModelIntent(

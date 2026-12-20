@@ -13,7 +13,7 @@ internal data class {{.Name}}Dto(
 {{$signature := printf "internal fun %sDto.to%s() =" .Name .Name -}}
 {{$call := printf "%s(text = text)" .Name -}}
 @DtoMapper
-{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
-{{namedCall (printf "    %s" .Name) "" "text = text"}}
+{{if gt (len (printf "%s %s" $signature $call)) $.MaxLineLength}}{{$signature}}
+{{namedCall $.MaxLineLength (printf "    %s" .Name) "" "text = text"}}
 {{else}}{{$signature}} {{$call}}
 {{end -}}

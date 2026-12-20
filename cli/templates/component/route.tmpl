@@ -5,9 +5,9 @@ package {{.Package}}
 {{end}}import kotlinx.serialization.Serializable
 
 @Serializable
-{{if .Description}}{{namedCall "@Description" "" (printf "value = %s" (quote .Description))}}
+{{if .Description}}{{namedCall $.MaxLineLength "@Description" "" (printf "value = %s" (quote .Description))}}
 {{end}}{{if .LinkFields}}data class {{.Name}}Route(
-{{range .LinkFields}}{{if .SerialName}}{{namedCall "    @SerialName" "" (printf "value = %s" (quote .SerialName))}}
+{{range .LinkFields}}{{if .SerialName}}{{namedCall $.MaxLineLength "    @SerialName" "" (printf "value = %s" (quote .SerialName))}}
 {{end}}    val {{.Name}}: String,
 {{end}})
 {{else}}data object {{.Name}}Route

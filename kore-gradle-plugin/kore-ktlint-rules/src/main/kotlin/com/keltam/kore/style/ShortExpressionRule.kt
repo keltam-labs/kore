@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.com.intellij.psi.PsiWhiteSpace
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.psi.KtAnnotatedExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -19,8 +20,10 @@ import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtValueArgumentList
+import org.jetbrains.kotlin.psi.psiUtil.parents
 
 internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE_LENGTH_PROPERTY)) {
     private var limit = 0
@@ -100,18 +103,27 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         val literal = block.parent as? KtFunctionLiteral ?: return null
         val lambda = literal.parent as? KtLambdaExpression ?: return null
         val close = literal.rBrace ?: return null
-        if (lambda.parent !is KtLambdaArgument || literal.arrow != null || block.text != statement.text ||
-            statement.textRange.endOffset != textRange.endOffset || lambda.hasComment()
+        if (lambda.parent !is KtLambdaArgument || literal.arrow != null || call.isContentCall() ||
+            block.text != statement.text || statement.textRange.endOffset != textRange.endOffset || lambda.hasComment()
         ) {
             return null
         }
-        val function = PsiTreeUtil.getParentOfType(lambda, KtNamedFunction::class.java)
-        if (function?.annotationEntries?.any { it.shortName?.asString() == "Composable" } == true) {
+        if (lambda.parents.any { it.isComposableScope() }) {
             return null
         }
         val prefix = statement.text.take(node.startOffset - statement.node.startOffset)
         val width = lambda.node.column - 1 + 4 + prefix.length + length + close.remainingLineLength()
         return lambda.takeIf { '\n' !in prefix && width <= limit }
+    }
+
+    private fun PsiElement.isComposableScope(): Boolean {
+        val annotations = when (this) {
+            is KtNamedFunction -> annotationEntries
+            is KtAnnotatedExpression -> annotationEntries
+            is KtProperty -> typeReference?.annotationEntries.orEmpty()
+            else -> return false
+        }
+        return annotations.any { it.shortName?.asString() == "Composable" }
     }
 
     private fun KtBinaryExpression.joinOperator(emit: Emit) {
@@ -140,10 +152,12 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
     private fun PsiElement.lineTail(): Int {
         val owner = parent.parent as? KtIfExpression
         val close = owner?.rightParenthesis
+        val tail = remainingLineLength()
         return if (owner?.condition == this && close != null && close.node.startsLine()) {
-            1 + close.remainingLineLength()
+            // Un comentario tras la condición puede ocupar más que el cierre del if.
+            maxOf(tail, 1 + close.remainingLineLength())
         } else {
-            remainingLineLength()
+            tail
         }
     }
 

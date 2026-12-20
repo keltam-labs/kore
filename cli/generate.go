@@ -62,14 +62,16 @@ func catalogKoreVersion(root string) (string, error) {
 
 type generator struct {
 	plan
-	cfg          config
-	next         []string
-	warnings     []string
-	themeProject string
+	maxLineLength int
+	cfg           config
+	next          []string
+	warnings      []string
+	themeProject  string
 }
 
 type model struct {
 	config
+	MaxLineLength                                                       int
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
 	IOSBundleID, Theme, Graph, Shell, Host, DeepLink, WebBasePath       string
 	LinkFields                                                          []linkField
@@ -79,11 +81,12 @@ type model struct {
 
 func (g *generator) model(feature, layer, name string) model {
 	m := model{
-		config:  g.cfg,
-		Web:     slices.Contains(g.cfg.Targets, "web"),
-		Feature: feature,
-		Layer:   layer,
-		Name:    name,
+		MaxLineLength: g.maxLineLength,
+		config:        g.cfg,
+		Web:           slices.Contains(g.cfg.Targets, "web"),
+		Feature:       feature,
+		Layer:         layer,
+		Name:          name,
 	}
 	if feature != "" {
 		m.FeaturePackage = g.cfg.BasePackage + ".features." + featurePackageName(feature)
@@ -128,6 +131,7 @@ func initProject(o options, cwd string) (generator, error) {
 		return g, fmt.Errorf("no se pudo resolver --dir: %w", err)
 	}
 	g.plan = makePlan(root)
+	g.maxLineLength = kotlinLineLength(root)
 	g.cfg = config{BasePackage: o.flags["package"], KoreVersion: o.flags["kore-version"], Targets: []string{"android", "ios", "desktop"}}
 	if g.cfg.KoreVersion == "" {
 		g.cfg.KoreVersion = version
@@ -319,6 +323,7 @@ func newComponent(o options, cwd string) (generator, error) {
 			"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
 	}
 	g.plan, g.cfg = makePlan(root), cfg
+	g.maxLineLength = kotlinLineLength(root)
 	if kind == "graph" || kind == "shell" {
 		if err := g.checkNavigationName(name, kind); err != nil {
 			return g, err
