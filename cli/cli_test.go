@@ -212,6 +212,41 @@ func TestInitRejectsOldKoreBeforeWriting(t *testing.T) {
 	}
 }
 
+func TestTemplateVersionCompatibility(t *testing.T) {
+	original := version
+	version = "0.3.0"
+	t.Cleanup(func() { version = original })
+
+	for _, v := range []string{"0.4.0", "0.10.0", "1.0.0"} {
+		want := "Kore " + v + " is newer than this kore CLI (0.3.0). Update the kore CLI."
+		t.Run("init rejects "+v, func(t *testing.T) {
+			root := tempProject(t)
+			failCommand(t, root, want, "init", "Notes", "--package", "com.example.notes", "--dir", ".", "--kore-version", v)
+			if paths := pathsIn(t, root); len(paths) != 0 {
+				t.Fatalf("init wrote files with Kore %s: %v", v, paths)
+			}
+		})
+		t.Run("new rejects "+v, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			put(t, root, catalog, fmt.Sprintf("[versions]\nkore = %q\n", v))
+			put(t, root, "kore.json", fmt.Sprintf(`{"basePackage":"com.example.notes","koreVersion":%q}`, v))
+			before := snapshot(t, root, pathsIn(t, root))
+			failCommand(t, root, want, "new", "screen", "notes", "Detail")
+			if snapshot(t, root, pathsIn(t, root)) != before {
+				t.Fatalf("new modified the project with Kore %s", v)
+			}
+		})
+	}
+	for _, v := range []string{"0.3.1", "0.0.0-local"} {
+		t.Run("init and new accept "+v, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root, "--kore-version", v)
+			invoke(t, root, "new", "screen", "notes", "Detail")
+		})
+	}
+}
+
 func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
@@ -343,7 +378,7 @@ func TestInitDeepLinks(t *testing.T) {
 
 func TestDeepLinkGenerationByVersion(t *testing.T) {
 	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/"
-	for _, version := range []string{"0.3.0", "0.3.0-rc1", "0.3.0+build", "0.3.0-rc1+build", "0.10.0", "1.0.0", "0.0.0-local", "0.0.0-dev+build"} {
+	for _, version := range []string{"0.3.0", "0.3.0-rc1", "0.3.0+build", "0.3.0-rc1+build", "0.3.1", "0.0.0-local", "0.0.0-dev+build"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
@@ -988,7 +1023,7 @@ func TestCreateWithoutHardLinks(t *testing.T) {
 }
 
 func TestInitMCPHostVersion(t *testing.T) {
-	for _, version := range []string{"0.0.0-local", "0.3.0", "1.0.0"} {
+	for _, version := range []string{"0.0.0-local", "0.3.0", "0.3.1"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root, "--kore-version", version)
