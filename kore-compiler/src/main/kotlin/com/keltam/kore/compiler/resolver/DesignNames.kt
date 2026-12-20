@@ -86,7 +86,7 @@ internal class DesignNames(
         name: String,
         suffix: List<String>,
     ): Set<String> {
-        // Permite importar miembros y expandir el alias que actúa como receptor.
+        // Allow member imports and expand aliases used as receivers.
         val direct = (listOf(element = name) + suffix).joinToString(separator = ".")
         val expanded = declarations(name = name).mapNotNull { it.expandedDeclaration().qualifiedName?.asString() }
         if (expanded.isEmpty()) {

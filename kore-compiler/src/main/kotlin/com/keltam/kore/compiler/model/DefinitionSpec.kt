@@ -4,7 +4,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.TypeName
 
-/** Un registro de Koin y la llamada que crea su instancia, con argumentos pedidos a Koin. */
+/** A Koin registration and its factory call with arguments supplied by Koin. */
 internal data class DefinitionSpec(
     val kind: Kind,
     val type: TypeName,

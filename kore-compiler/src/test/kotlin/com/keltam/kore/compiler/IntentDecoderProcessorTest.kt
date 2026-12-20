@@ -58,7 +58,7 @@ class IntentDecoderProcessorTest {
             },
         )
         assertEquals(
-            expected = "ping,Nota:general",
+            expected = "ping,Note:general",
             actual = feature.run(className = "serial.DispatchCheck"),
         )
         val dispatch = feature.generatedFilesByName().getValue(key = "SerialViewModelDispatch.kt")
@@ -99,7 +99,7 @@ class IntentDecoderProcessorTest {
         )
         assertContains(
             charSequence = feature.messages,
-            other = "Falta kotlinx-serialization-json",
+            other = "Missing kotlinx-serialization-json",
         )
         assertFalse(actual = feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
         val vm = modules(json = feature.run(className = "serial.Check")).single().objects(key = "viewModels").single()
@@ -297,7 +297,7 @@ class IntentDecoderProcessorTest {
         )
         assertContains(
             charSequence = feature.messages,
-            other = "Falta @Serializable en serial.Intent.Save",
+            other = "Missing @Serializable on serial.Intent.Save",
         )
         assertFalse(actual = feature.generatedFiles().values.any { "KoreIntentDecoder" in it })
         val vm = modules(json = feature.run(className = "serial.Check")).single().objects(key = "viewModels").single()

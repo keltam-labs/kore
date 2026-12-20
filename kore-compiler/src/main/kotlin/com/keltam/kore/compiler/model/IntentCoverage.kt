@@ -1,23 +1,22 @@
 package com.keltam.kore.compiler.model
 
 /**
- * Un intent dentro de la jerarquía sealed de un ViewModel. Un sealed tiene [children]; el resto es una hoja. [name] es
- * su nombre calificado.
+ * An intent in a ViewModel's sealed hierarchy. Sealed nodes have [children]. All other nodes are leaves. [name] is
+ * the fully qualified name.
  */
 internal data class IntentNode(
     val name: String,
     val children: List<IntentNode> = emptyList(),
 ) {
-    /** Este intent y los de debajo, cada sealed antes que sus subtipos: el orden de las ramas del `when` generado. */
+    /** This intent and its descendants in generated `when` order, with each sealed type before its subtypes. */
     fun preOrder(): List<String> = listOf(element = name) + children.flatMap { it.preOrder() }
 }
 
 /**
- * Si las `@Action` de un ViewModel cubren su intent. El `when` generado es sobre un sealed, así que cada intent tiene
- * que tener quien lo atienda: una `@Action` propia o la de un sealed que lo contenga.
- *
- * - [uncovered]: intents que nadie atiende (el `when` no sería exhaustivo).
- * - [redundant]: `@Action` de un intent que ya atiende la de un sealed que lo contiene (su rama nunca se alcanzaría).
+ * Checks whether the ViewModel's actions cover its sealed intent hierarchy. Each intent needs its own handler or one
+ * on an enclosing sealed type.
+ * - [uncovered] lists unhandled intents that would make the generated `when` non-exhaustive.
+ * - [redundant] lists actions shadowed by a handler on an enclosing sealed type.
  */
 internal data class IntentCoverage(
     val uncovered: List<String>,
@@ -27,9 +26,8 @@ internal data class IntentCoverage(
 
     companion object {
         /**
-         * Recorre la jerarquía de [root] con los intents que tienen `@Action` ([handled]). Un [root] sin subtipos (una
-         * pantalla que no manda intents) no pide ninguna `@Action`: no hay intent que atender y el `when` generado
-         * queda vacío.
+         * Walks the hierarchy from [root] using the intents with an action in [handled]. A screen whose [root] has
+         * no subtypes needs no actions and generates an empty dispatch body.
          */
         fun of(
             root: IntentNode,

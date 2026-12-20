@@ -7,20 +7,20 @@ import com.keltam.kore.compiler.model.KoreManifestSpec
 import com.keltam.kore.compiler.model.RemoteClientRequirement
 import com.squareup.kotlinpoet.ClassName
 
-/** Lo que la app lee del manifiesto de una feature. */
+/** What the app reads from a feature module's manifest. */
 internal sealed interface ManifestLookup {
     data class Found(
         val manifest: KoreManifestSpec,
     ) : ManifestLookup
 
-    /** No está: su módulo Gradle no es una dependencia de la app, no corre Kore, o la clase no es un `@KoreModule`. */
+    /** The Gradle module is missing from the app's dependencies, does not run Kore or the class lacks `@KoreModule`. */
     data object Missing : ManifestLookup
 
-    /** La app no puede leer el manifiesto de clientes HTTP de la feature. */
+    /** The app cannot read the feature module's HTTP client manifest. */
     data object HttpClientUnreadable : ManifestLookup
 }
 
-/** Lee del classpath el manifiesto de un `@KoreModule` que lista la app. */
+/** Reads the manifest of a listed `@KoreModule` from the app's classpath. */
 internal object ManifestResolver {
     fun resolve(
         resolver: Resolver,

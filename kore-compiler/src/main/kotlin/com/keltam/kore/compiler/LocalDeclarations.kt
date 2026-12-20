@@ -46,7 +46,7 @@ internal class LocalDeclarations(
     val layerDeclarations: List<KSDeclaration>,
 )
 
-/** Descubre los símbolos locales y comprueba sus registros antes de resolver las opciones. */
+/** Discovers local symbols and checks their registrations before resolving options. */
 internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     val viewModelDeclarations = resolver.getSymbolsWithAnnotation(annotationName = KoreNames.KORE_MODEL).toList()
     val screenDeclarations = resolver
@@ -182,7 +182,7 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     val viewModels = viewModelDeclarations.distinct().filter { it in selected }.mapNotNull { declaration ->
         if (declaration !is KSClassDeclaration) {
             logger.error(
-                message = "@KoreModel va sobre una clase",
+                message = "@KoreModel must annotate a class",
                 symbol = declaration,
             )
             null
@@ -207,7 +207,7 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
             val names = models.map { it.spec.viewModel.canonicalName }.sorted().joinToString()
             val first = models.first()
             logger.error(
-                message = "Los @KoreModel $names generan el mismo archivo ${first.spec.dispatchFileName}.kt",
+                message = "@KoreModel classes $names generate the same file ${first.spec.dispatchFileName}.kt",
                 symbol = first.declaration,
             )
         }
@@ -256,14 +256,14 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     )
 }
 
-/** Una `@Action` fuera de un `@KoreModel` no la llamaría nadie. */
+/** An `@Action` outside a `@KoreModel` would never be called. */
 private fun ProcessorRound.reportOrphanActions(functions: List<KSFunctionDeclaration>) {
     functions.forEach { function ->
         val owner = function.parentDeclaration as? KSClassDeclaration
         if (owner?.findAnnotation(fqn = KoreNames.KORE_MODEL) == null) {
             logger.error(
-                message = "La @Action ${function.simpleName.asString()} " +
-                    "no está en una clase con @KoreModel: nadie la llamaría",
+                message = "@Action ${function.simpleName.asString()} " +
+                    "is outside a class annotated with @KoreModel and would never be called",
                 symbol = function,
             )
         }

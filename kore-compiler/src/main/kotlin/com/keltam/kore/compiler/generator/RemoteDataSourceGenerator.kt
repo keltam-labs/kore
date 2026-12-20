@@ -45,7 +45,7 @@ internal object RemoteDataSourceGenerator {
         simpleName = "body",
     )
 
-    // Codifica también un % que parezca un escape y un : en el primer segmento.
+    // Also encode percent signs that resemble escapes and colons in the first segment.
     private val encodePath = MemberName(
         packageName = "io.ktor.http",
         simpleName = "encodeURLParameter",

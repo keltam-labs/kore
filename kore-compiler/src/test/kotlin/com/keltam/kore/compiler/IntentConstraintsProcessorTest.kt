@@ -31,7 +31,7 @@ class IntentConstraintsProcessorTest {
         )
         val vm = modules(json = feature.run(className = "limits.Check")).single().objects(key = "viewModels").single()
         assertEquals(
-            expected = "Acciones recibidas",
+            expected = "Received actions",
             actual = vm
                 .getValue(key = "uiState")
                 .jsonObject
@@ -41,7 +41,7 @@ class IntentConstraintsProcessorTest {
         )
         val intent = vm.objects(key = "intents").single()
         assertEquals(
-            expected = "Guarda el formulario",
+            expected = "Save the form",
             actual = intent.string(key = "description"),
         )
         val schema = intent.getValue(key = "inputSchema").jsonObject
@@ -79,7 +79,7 @@ class IntentConstraintsProcessorTest {
             actual = property(name = "rating").getValue(key = "maximum"),
         )
         assertEquals(
-            expected = "Título visible",
+            expected = "Visible title",
             actual = property(name = "title").string(key = "description"),
         )
         assertEquals(
@@ -120,7 +120,7 @@ class IntentConstraintsProcessorTest {
         )
         assertContains(
             charSequence = property(name = "odd").string(key = "description"),
-            other = "limits.Odd",
+            other = "Kotlin type: limits.Odd.",
         )
         assertFalse(actual = "type" in property(name = "odd"))
         val itemTypes = property(name = "parts").getValue(key = "items").jsonObject.objects(key = "anyOf")
@@ -142,7 +142,7 @@ class IntentConstraintsProcessorTest {
             .getValue(key = "limits.Part")
             .jsonObject
         assertEquals(
-            expected = "Parte del formulario",
+            expected = "Form section",
             actual = part.string(key = "description"),
         )
         assertEquals(
@@ -219,7 +219,7 @@ class IntentConstraintsProcessorTest {
         assertFalse(actual = "oneOf" in property(name = "extension"))
         assertContains(
             charSequence = feature.messages,
-            other = "[Kore] El polimorfismo abierto de limits.Extension no valida las restricciones",
+            other = "[Kore] Open polymorphism for limits.Extension does not validate the constraints",
         )
         val generated = feature.generatedFilesByName().getValue(key = "FormViewModelDispatch.kt")
         assertEquals(
@@ -244,12 +244,12 @@ class IntentConstraintsProcessorTest {
             message = feature.messages,
         )
         listOf(
-            "[Kore] id: @Length requiere un String",
-            "[Kore] id: @Min debe ser menor o igual que @Max",
-            "[Kore] rating: @DecimalMax requiere un límite finito",
-            "[Kore] title: @Pattern contiene una regex inválida",
-            "[Kore] labels: @Size requiere límites no negativos",
-            "[Kore] name: @Pattern contiene una regex inválida",
+            "[Kore] id: @Length requires a String",
+            "[Kore] id: @Min must be less than or equal to @Max",
+            "[Kore] rating: @DecimalMax requires a finite bound",
+            "[Kore] title: @Pattern contains an invalid regex",
+            "[Kore] labels: @Size requires nonnegative bounds",
+            "[Kore] name: @Pattern contains an invalid regex",
         ).forEach {
             assertContains(
                 charSequence = feature.messages,
@@ -282,7 +282,7 @@ class IntentConstraintsProcessorTest {
             .forEach {
                 assertContains(
                     charSequence = result.messages,
-                    other = "[Kore] $it: @Pattern contiene una regex con riesgo de backtracking catastrófico",
+                    other = "[Kore] $it: @Pattern contains a regex at risk of catastrophic backtracking",
                 )
             }
     }
@@ -332,7 +332,7 @@ class IntentConstraintsProcessorTest {
         listOf("missing", "unbounded").forEach {
             assertContains(
                 charSequence = result.messages,
-                other = "[Kore] $it: @Pattern requiere @Length(max = …)",
+                other = "[Kore] $it: @Pattern requires @Length(max = …)",
             )
         }
     }
@@ -347,7 +347,7 @@ class IntentConstraintsProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] unresolved: no se puede resolver el tipo del campo con restricciones",
+            other = "[Kore] unresolved: cannot resolve the type of the constrained field",
         )
     }
 }

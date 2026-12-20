@@ -113,15 +113,15 @@ class RemoteDataSourceProcessorTest {
                                     respond(text, headers = headers)
                                 }
                                 HttpMethod.Get to "/api/kinds" -> respond("{\"notes\":[\"FIRST\"]}", headers = headers)
-                                HttpMethod.Patch to "/api/notes" -> respond("no es JSON", headers = headers)
+                                HttpMethod.Patch to "/api/notes" -> respond("not JSON", headers = headers)
                                 HttpMethod.Delete to "/elsewhere" -> {
                                     check(request.url.host == "other.test" && request.url.parameters["x"] == "y")
                                     respond("", HttpStatusCode.NoContent)
                                 }
-                                HttpMethod.Get to "/api/missing" -> respond("ausente", HttpStatusCode.NotFound)
+                                HttpMethod.Get to "/api/missing" -> respond("missing", HttpStatusCode.NotFound)
                                 HttpMethod.Get to "/api/invalid" -> respond("{\"text\":\"invalid\"}", headers = headers)
                                 HttpMethod.Get to "/api/cancelled" -> respond("{\"text\":\"cancelled\"}", headers = headers)
-                                else -> error("Petición inesperada: " + request.method + " " + request.url)
+                                else -> error("Unexpected request: " + request.method + " " + request.url)
                             }
                         }
                         val client = fake.config {
@@ -160,14 +160,14 @@ class RemoteDataSourceProcessorTest {
                             check(remote.patch() == Output.Success(Unit))
                             check(remote.remove("https://other.test/elsewhere?x=y") == Output.Success(Unit))
                             val http = (remote.missing() as Output.Failure).error as NetworkError.Http
-                            check(http.code == 404 && http.body == "AUSENTE")
+                            check(http.code == 404 && http.body == "MISSING")
                             val mapping = (remote.invalid() as Output.Failure).error as NetworkError.Serialization
                             check(mapping.cause is IllegalStateException && mapping.cause.message == "mapper")
                             val body = (remote.create(Draft("")) as Output.Failure).error as NetworkError.Serialization
                             check(body.cause is IllegalArgumentException)
                             try {
                                 remote.cancelled()
-                                error("Falta propagar la cancelación")
+                                error("Cancellation did not propagate")
                             } catch (_: CancellationException) {
                                 check(errors == 3)
                             }
@@ -199,7 +199,7 @@ class RemoteDataSourceProcessorTest {
                     return Note(text.uppercase())
                 }
                 @DtoMapper fun Raw.toNoteDto(): NoteDto = NoteDto(text.trim())
-                @DtoMapper fun Plain.toOther(): Other = error("retorno no serializable")
+                @DtoMapper fun Plain.toOther(): Other = error("non-serializable return type")
                 @DtoMapper fun PageDto<NoteDto>.toPage(): Page<Note> = Page(item.toNote())
                 @JvmName("toOtherPage")
                 @DtoMapper fun PageDto<OtherDto>.toPage(): Page<Other> = Page(Other(item.id))
@@ -275,7 +275,7 @@ class RemoteDataSourceProcessorTest {
                 @Get suspend fun emptyPath(): NetworkOutput<Unit>
                 @Get suspend fun wrongUrlType(@Url x: Int): NetworkOutput<Unit>
                 @Get("x") suspend fun dynamicHeader(@Header("If Match") x: String): NetworkOutput<Unit>
-                @Get("x") @Headers("sin separador") suspend fun headers(): NetworkOutput<Unit>
+                @Get("x") @Headers("no separator") suspend fun headers(): NetworkOutput<Unit>
                 @Get("x") suspend fun unserializable(): NetworkOutput<Plain>
                 @Post("x") suspend fun unserializableBody(@Body input: Plain): NetworkOutput<Unit>
             }
@@ -291,30 +291,30 @@ class RemoteDataSourceProcessorTest {
             message = result.messages,
         )
         for ((function, message) in mapOf(
-            "sync" to "debe ser suspend",
-            "missing" to "requiere exactamente una anotación de método HTTP",
-            "twoMethods" to "requiere exactamente una anotación de método HTTP",
-            "result" to "debe devolver NetworkOutput<T>",
-            "wrongError" to "debe devolver NetworkOutput<T>",
-            "missingPath" to "tiene marcadores sin @Path: id",
-            "extraPath" to "tiene @Path sin marcador: id",
-            "nullablePath" to "@Path requiere un parámetro no nulo",
-            "duplicatePath" to "repite un nombre de @Path",
-            "absolutePath" to "requiere una ruta relativa a la URL base, sin / inicial",
-            "malformedPath" to "requiere una ruta HTTP relativa con marcadores {nombre}",
-            "twoBodies" to "admite un solo @Body",
-            "getBody" to "@Get no admite @Body",
-            "deleteBody" to "@Delete no admite @Body",
-            "noBinding" to "el parámetro x requiere exactamente una anotación HTTP de parámetro",
-            "conflicting" to "el parámetro x requiere exactamente una anotación HTTP de parámetro",
-            "twoUrls" to "admite un solo @Url",
-            "urlAndPath" to "@Url requiere una ruta vacía",
-            "emptyPath" to "una ruta vacía requiere @Url",
-            "wrongUrlType" to "@Url requiere un String o Url no nulo",
-            "dynamicHeader" to "@Header tiene un nombre inválido",
-            "headers" to "tiene un @Headers mal formado",
-            "unserializable" to "requiere una respuesta serializable",
-            "unserializableBody" to "requiere un @Body serializable",
+            "sync" to "must be suspend",
+            "missing" to "requires exactly one HTTP method annotation",
+            "twoMethods" to "requires exactly one HTTP method annotation",
+            "result" to "must return NetworkOutput<T>",
+            "wrongError" to "must return NetworkOutput<T>",
+            "missingPath" to "has placeholders without @Path: id",
+            "extraPath" to "has @Path parameters without placeholders: id",
+            "nullablePath" to "@Path requires a non-null parameter",
+            "duplicatePath" to "repeats a @Path name",
+            "absolutePath" to "requires a path relative to the base URL without a leading /",
+            "malformedPath" to "requires a relative HTTP path with {name} placeholders",
+            "twoBodies" to "allows only one @Body",
+            "getBody" to "@Get does not support @Body",
+            "deleteBody" to "@Delete does not support @Body",
+            "noBinding" to "parameter x requires exactly one HTTP parameter annotation",
+            "conflicting" to "parameter x requires exactly one HTTP parameter annotation",
+            "twoUrls" to "allows only one @Url",
+            "urlAndPath" to "@Url requires an empty path",
+            "emptyPath" to "an empty path requires @Url",
+            "wrongUrlType" to "@Url requires a non-null String or Url",
+            "dynamicHeader" to "@Header has an invalid name",
+            "headers" to "has a malformed @Headers entry",
+            "unserializable" to "requires a serializable response",
+            "unserializableBody" to "requires a serializable @Body",
         )) {
             assertContains(
                 charSequence = result.messages,
@@ -323,19 +323,19 @@ class RemoteDataSourceProcessorTest {
         }
         assertContains(
             charSequence = result.messages,
-            other = "@RemoteDS notes.Invalid debe llamarse <Base>RemoteDS",
+            other = "@RemoteDS notes.Invalid must be named <Base>RemoteDS",
         )
         assertContains(
             charSequence = result.messages,
-            other = "@RemoteDS notes.FieldsRemoteDS no admite propiedades",
+            other = "@RemoteDS notes.FieldsRemoteDS does not support properties",
         )
         assertContains(
             charSequence = result.messages,
-            other = "@RemoteDS notes.ClassRemoteDS solo admite client en una interfaz",
+            other = "@RemoteDS notes.ClassRemoteDS only supports client on an interface",
         )
         assertContains(
             charSequence = result.messages,
-            other = "@RemoteDS notes.ExplicitDefaultRemoteDS solo admite client en una interfaz",
+            other = "@RemoteDS notes.ExplicitDefaultRemoteDS only supports client on an interface",
         )
         assertContains(
             charSequence = result.messages,
@@ -385,21 +385,21 @@ class RemoteDataSourceProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "@DtoMapper notes.wrong debe llamarse toBodyData",
+            other = "@DtoMapper notes.wrong must be named toBodyData",
         )
         for (name in listOf("missingReceiver", "toInt", "toLong", "toBoolean", "toString", "Container.toChar")) {
             assertContains(
                 charSequence = result.messages,
-                other = "@DtoMapper notes.$name debe ser una extensión de primer nivel",
+                other = "@DtoMapper notes.$name must be a public or internal top-level extension",
             )
         }
         assertContains(
             charSequence = result.messages,
-            other = "@DtoMapper toByte debe ser una extensión de primer nivel",
+            other = "@DtoMapper toByte must be a public or internal top-level extension",
         )
         assertContains(
             charSequence = result.messages,
-            other = "read tiene un @DtoMapper de respuesta ambiguo: ",
+            other = "read has an ambiguous response @DtoMapper: ",
         )
         assertContains(
             charSequence = result.messages,
@@ -411,7 +411,7 @@ class RemoteDataSourceProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "write tiene un @DtoMapper de cuerpo ambiguo",
+            other = "write has an ambiguous request body @DtoMapper",
         )
     }
 
@@ -451,19 +451,19 @@ class RemoteDataSourceProcessorTest {
         )
         assertContains(
             charSequence = missing.messages,
-            other = "@RemoteDS notes.NotesRemoteDS pide el HttpClient con nombre \"notes\"",
+            other = "@RemoteDS notes.NotesRemoteDS requests the HttpClient named \"notes\"",
         )
 
         assertContains(
             charSequence = missing.messages,
-            other = "@RemoteDS notes.DefaultRemoteDS pide el HttpClient por defecto",
+            other = "@RemoteDS notes.DefaultRemoteDS requests the default HttpClient",
         )
 
         val available = compile(
             source(
                 body = """
-                @HttpClientInstance("notes") fun client(): HttpClient = error("sin cliente")
-                @HttpClientInstance fun defaultClient(): HttpClient = error("sin cliente")
+                @HttpClientInstance("notes") fun client(): HttpClient = error("no client")
+                @HttpClientInstance fun defaultClient(): HttpClient = error("no client")
             """,
                 pkg = "app",
             ),
@@ -498,7 +498,7 @@ class RemoteDataSourceProcessorTest {
             message = feature.messages,
         )
         assertError(
-            expected = "@RemoteDS notes.NotesRemoteDS pide el HttpClient por defecto",
+            expected = "@RemoteDS notes.NotesRemoteDS requests the default HttpClient",
             source(
                 body = "@Kore(modules = [notes.NotesModule::class]) class App",
                 pkg = "app",
@@ -534,7 +534,7 @@ class RemoteDataSourceProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "@RemoteDS notes.NotesRemoteDS necesita kore-networking. Activa networking()",
+            other = "@RemoteDS notes.NotesRemoteDS needs kore-networking. Enable networking()",
         )
     }
 

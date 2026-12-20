@@ -21,32 +21,32 @@ class DesignProcessorTest {
     @Test
     fun givenConcreteValues_whenCheckingUi_thenReportsFileAndLine() {
         val cases = listOf(
-            "Theme.colorScheme" to "La lectura directa de MaterialTheme.colorScheme usa el tema de Material.",
-            "materialType" to "La lectura directa de MaterialTheme.typography usa el tema de Material.",
-            "MaterialTheme.shapes" to "La lectura directa de MaterialTheme.shapes usa el tema de Material.",
+            "Theme.colorScheme" to "Reading MaterialTheme.colorScheme directly uses the Material theme.",
+            "materialType" to "Reading MaterialTheme.typography directly uses the Material theme.",
+            "MaterialTheme.shapes" to "Reading MaterialTheme.shapes directly uses the Material theme.",
             "androidx.compose.material3.MaterialTheme.colorScheme" to
-                "La lectura directa de MaterialTheme.colorScheme usa el tema de Material.",
-            "(MaterialTheme).colorScheme" to "La lectura directa de MaterialTheme.colorScheme",
-            "with(MaterialTheme) { colorScheme }" to "La lectura directa de MaterialTheme.colorScheme",
-            "with((Theme)) { typography }" to "La lectura directa de MaterialTheme.typography",
-            "Tint(0xFF123456)" to "Color(...) fija un color",
-            "Color(red = 0.1f, green = 0.2f, blue = 0.3f)" to "Color(...) fija un color",
-            "Color(123, 45, 67, 255)" to "Color(...) fija un color",
-            "Color.White" to "Color.White fija un color",
-            "WhiteInk" to "Color.White fija un color",
-            "Color.Black" to "Color.Black fija un color",
-            "Color.Black.copy(alpha = (-.5f))" to "copy(alpha = …) fija una transparencia",
-            "isDark()" to "isSystemInDarkTheme() consulta el sistema",
-            "Color.Unspecified.copy(alpha = 1e-2f)" to "copy(alpha = …) fija una transparencia",
-            "Text(fontSize = 14)" to "fontSize fija una propiedad tipográfica",
-            "TextField(fontFamily = Font)" to "fontFamily fija una propiedad tipográfica",
-            "TextStyle(lineHeight = 16)" to "lineHeight fija una propiedad tipográfica",
-            "TextStyle().copy(fontFamily = Font)" to "fontFamily fija una propiedad tipográfica",
-            "SpanStyle(letterSpacing = 1)" to "letterSpacing fija una propiedad tipográfica",
-            "ParagraphStyle(lineHeight = 16)" to "lineHeight fija una propiedad tipográfica",
-            "TextStyle(letterSpacing = 1)" to "letterSpacing fija una propiedad tipográfica",
-            "Round(topStart = 4.dp)" to "RoundedCornerShape(...) fija una medida",
-            "CutCornerShape(10)" to "CutCornerShape(...) fija una medida",
+                "Reading MaterialTheme.colorScheme directly uses the Material theme.",
+            "(MaterialTheme).colorScheme" to "Reading MaterialTheme.colorScheme",
+            "with(MaterialTheme) { colorScheme }" to "Reading MaterialTheme.colorScheme",
+            "with((Theme)) { typography }" to "Reading MaterialTheme.typography",
+            "Tint(0xFF123456)" to "Color(...) hardcodes a color",
+            "Color(red = 0.1f, green = 0.2f, blue = 0.3f)" to "Color(...) hardcodes a color",
+            "Color(123, 45, 67, 255)" to "Color(...) hardcodes a color",
+            "Color.White" to "Color.White hardcodes a color",
+            "WhiteInk" to "Color.White hardcodes a color",
+            "Color.Black" to "Color.Black hardcodes a color",
+            "Color.Black.copy(alpha = (-.5f))" to "copy(alpha = …) hardcodes opacity",
+            "isDark()" to "isSystemInDarkTheme() queries the system",
+            "Color.Unspecified.copy(alpha = 1e-2f)" to "copy(alpha = …) hardcodes opacity",
+            "Text(fontSize = 14)" to "fontSize hardcodes a typography property",
+            "TextField(fontFamily = Font)" to "fontFamily hardcodes a typography property",
+            "TextStyle(lineHeight = 16)" to "lineHeight hardcodes a typography property",
+            "TextStyle().copy(fontFamily = Font)" to "fontFamily hardcodes a typography property",
+            "SpanStyle(letterSpacing = 1)" to "letterSpacing hardcodes a typography property",
+            "ParagraphStyle(lineHeight = 16)" to "lineHeight hardcodes a typography property",
+            "TextStyle(letterSpacing = 1)" to "letterSpacing hardcodes a typography property",
+            "Round(topStart = 4.dp)" to "RoundedCornerShape(...) hardcodes a dimension",
+            "CutCornerShape(10)" to "CutCornerShape(...) hardcodes a dimension",
         )
         val body = cases.joinToString(separator = "\n") { (expression, _) -> "    $expression" }
         val text = "$imports\nfun broken() {\n$body\n}"
@@ -82,15 +82,15 @@ class DesignProcessorTest {
                 val isDark = false
             }
             object Alpha { const val Disabled = 0.5f }
-            const val DRAWING_REASON = "Dibujo con tinta propia"
+            const val DRAWING_REASON = "Custom drawing ink"
 
             fun screen(red: Float) {
-                @Exempt("Tinta local")
+                @Exempt("Local ink")
                 fun localDrawing() = Color.Blue
-                // Color(0xFFFFFF) y isDark()
+                // Color(0xFFFFFF) and isDark()
                 /* Color.White /* MaterialTheme.shapes */ TextStyle(fontFamily = Font) */
-                val raw = ${"\"\"\""}Color(0xFF123456) y MaterialTheme.shapes${"\"\"\""}
-                val escaped = "Color.Black y \"TextStyle(fontSize = 12)\""
+                val raw = ${"\"\"\""}Color(0xFF123456) and MaterialTheme.shapes${"\"\"\""}
+                val escaped = "Color.Black and \"TextStyle(fontSize = 12)\""
                 val allowed = DemoTheme.colors.copy(alpha = Alpha.Disabled)
                 val unspecified = Color.Unspecified
                 val rgb = Color(red, red, red)
@@ -111,9 +111,9 @@ class DesignProcessorTest {
             class Ink(val White: Int)
             @Exempt(DRAWING_REASON)
             fun drawing() = Color.Red
-            @Exempt("Color de mapa")
+            @Exempt("Map color")
             class MapInk { val tint = Color.Black }
-            @Exempt("Tinta del código")
+            @Exempt("Code ink")
             val barcode = Color.Black
             @DemoPreview
             fun preview() = Color.Black
@@ -129,7 +129,7 @@ class DesignProcessorTest {
                 element = SourceFile.kotlin(
                     name = "Map.kt",
                     contents = """
-                    @file:com.keltam.kore.OutsideTheme("Paleta geográfica")
+                    @file:com.keltam.kore.OutsideTheme("Geographic palette")
                     package map
                     import androidx.compose.ui.graphics.Color
                     val water = Color.Blue
@@ -154,14 +154,14 @@ class DesignProcessorTest {
 
             annotation class Ink
 
-            @OutsideTheme("Tinta del código")
+            @OutsideTheme("Code ink")
             var barcode: Color = Color.Blue
                 @Ink
                 get() =
                     Color.Black
                 set(value) { field = if (value == field) Color.Red else value }
 
-            @OutsideTheme("Tinta del marcador")
+            @OutsideTheme("Marker ink")
             val marker: Color
                 get() { return Color.Red }
 
@@ -176,11 +176,11 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:17 Color.White fija un color",
+            other = "Screen.kt:17 Color.White hardcodes a color",
         )
         for (color in listOf("Black", "Blue", "Red")) {
             assertFalse(
-                actual = "Color.$color fija un color" in result.messages,
+                actual = "Color.$color hardcodes a color" in result.messages,
                 message = result.messages,
             )
         }
@@ -208,11 +208,11 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:5 Color.Black fija un color",
+            other = "Screen.kt:5 Color.Black hardcodes a color",
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:6 Color.White fija un color",
+            other = "Screen.kt:6 Color.White hardcodes a color",
         )
     }
 
@@ -233,7 +233,7 @@ class DesignProcessorTest {
             message = result.messages,
         )
         assertFalse(
-            actual = "Color.White fija un color" in result.messages,
+            actual = "Color.White hardcodes a color" in result.messages,
             message = result.messages,
         )
     }
@@ -254,7 +254,7 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:2 @OutsideTheme requiere un motivo no vacío",
+            other = "Screen.kt:2 @OutsideTheme requires a nonblank reason",
         )
     }
 
@@ -273,7 +273,7 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = warning.messages,
-            other = "Screen.kt:2 Color.Black fija un color",
+            other = "Screen.kt:2 Color.Black hardcodes a color",
         )
         val off = compileUi(
             text = text,
@@ -291,7 +291,7 @@ class DesignProcessorTest {
                 actual = it.exitCode,
                 message = it.messages,
             )
-            assertFalse(actual = "Color.Black fija un color" in it.messages)
+            assertFalse(actual = "Color.Black hardcodes a color" in it.messages)
         }
     }
 
@@ -312,7 +312,7 @@ class DesignProcessorTest {
             actual = result.exitCode,
             message = result.messages,
         )
-        assertFalse(actual = "Color.Black fija un color" in result.messages)
+        assertFalse(actual = "Color.Black hardcodes a color" in result.messages)
     }
 
     @Test
@@ -344,19 +344,19 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Design.kt:2 MissingImmutableColors requiere @Immutable",
+            other = "Design.kt:2 MissingImmutableColors requires @Immutable",
         )
         assertContains(
             charSequence = result.messages,
-            other = "Design.kt:4 MissingDefaultsColors requiere object MissingDefaultsDefaults",
+            other = "Design.kt:4 MissingDefaultsColors requires object MissingDefaultsDefaults",
         )
         assertContains(
             charSequence = result.messages,
-            other = "Design.kt:5 WrongReturnColors requiere object WrongReturnDefaults",
+            other = "Design.kt:5 WrongReturnColors requires object WrongReturnDefaults",
         )
         assertContains(
             charSequence = result.messages,
-            other = "Design.kt:7 Other recibe MissingDefaultsColors",
+            other = "Design.kt:7 Other takes MissingDefaultsColors",
         )
     }
 
@@ -462,13 +462,13 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:2 Color.Black fija un color",
+            other = "Screen.kt:2 Color.Black hardcodes a color",
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:5 Color.White fija un color",
+            other = "Screen.kt:5 Color.White hardcodes a color",
         )
-        assertFalse(actual = "Color.Red fija un color" in result.messages)
+        assertFalse(actual = "Color.Red hardcodes a color" in result.messages)
     }
 
     @Test
@@ -482,9 +482,9 @@ class DesignProcessorTest {
             typealias RealException = KoreException
             typealias Tint = Color
 
-            @RealException("Tinta del mapa")
+            @RealException("Map ink")
             fun map() = Color.Black
-            @OutsideTheme("Anotación propia")
+            @OutsideTheme("Custom annotation")
             fun notExempt() = Tint(0xFF123456)
             fun ownTheme() = with(MaterialTheme) { colorScheme }
             """.trimIndent(),
@@ -506,10 +506,10 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:11 Color(...) fija un color",
+            other = "Screen.kt:11 Color(...) hardcodes a color",
         )
-        assertFalse(actual = "Color.Black fija un color" in result.messages)
-        assertFalse(actual = "La lectura directa" in result.messages)
+        assertFalse(actual = "Color.Black hardcodes a color" in result.messages)
+        assertFalse(actual = "Reading MaterialTheme" in result.messages)
     }
 
     @Test
@@ -534,11 +534,11 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "Screen.kt:3 fontSize fija una propiedad tipográfica.",
+            other = "Screen.kt:3 fontSize hardcodes a typography property.",
         )
         assertContains(
             charSequence = result.messages,
-            other = "No se pudo determinar la identidad con certeza.",
+            other = "The identity could not be determined with certainty.",
         )
     }
 
@@ -557,7 +557,7 @@ class DesignProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "No se pudo determinar la identidad con certeza.",
+            other = "The identity could not be determined with certainty.",
         )
     }
 

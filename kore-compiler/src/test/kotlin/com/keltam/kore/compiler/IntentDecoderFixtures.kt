@@ -97,7 +97,7 @@ internal fun dispatchCheck() = SourceFile.kotlin(
                             }
                             if (type == descriptor.serialName) check(fields == expectedFields)
                             val payload = buildJsonObject {
-                                fields.filterValues { it }.keys.forEach { put(it, "Nota") }
+                                fields.filterValues { it }.keys.forEach { put(it, "Note") }
                             }
                             viewModel.dispatch(type, payload.toString())
                         }

@@ -16,7 +16,7 @@ import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Visibility
 
-/** La anotación [fqn] de este símbolo, o null. Compara por nombre calificado, no solo por nombre corto. */
+/** The annotation matching [fqn] on this symbol, or null. Compares fully qualified names. */
 internal fun KSAnnotated.findAnnotation(fqn: String): KSAnnotation? = annotations.firstOrNull {
     it.annotationType
         .resolve()
@@ -28,7 +28,7 @@ internal fun KSAnnotated.findAnnotation(fqn: String): KSAnnotation? = annotation
 
 internal fun KSDeclaration.displayName(): String = qualifiedName?.asString() ?: simpleName.asString()
 
-/** Si ambos símbolos están presentes, conserva el actual para cada par expect/actual de KSP. */
+/** Keeps the actual symbol of each KSP expect/actual pair when both are present. */
 internal fun <T : KSAnnotated> List<T>.preferActualDeclarations(): List<T> = withoutPairedExpects { symbol ->
     (symbol as? KSDeclaration)?.takeIf { it.isActual }?.findExpects().orEmpty()
 }
@@ -38,7 +38,7 @@ internal fun <T : Any> List<T>.withoutPairedExpects(expectsOf: (T) -> Sequence<A
     return distinct().filterNot { it in pairedExpects }
 }
 
-/** La llamada generada omite los argumentos con valor por defecto y usa el nombre de la función. */
+/** The generated call omits default arguments and uses the function name. */
 internal fun KSFunctionDeclaration.reportOverloads(
     label: String,
     resolver: Resolver,
@@ -54,8 +54,8 @@ internal fun KSFunctionDeclaration.reportOverloads(
     val hasOverloads = (declarations + this).preferActualDeclarations().size > 1
     if (hasOverloads) {
         logger.error(
-            message = "$label tiene sobrecargas: Kore la llama por su nombre " +
-                "y no puede elegir la anotada. Cámbiale el nombre",
+            message = "$label is overloaded. Kore calls it by name " +
+                "and cannot select the annotated overload. Rename it",
             symbol = this,
         )
     }
@@ -70,22 +70,22 @@ internal fun KSClassDeclaration.isConcreteClass(): Boolean =
 
 internal fun KSClassDeclaration.isGenericOrInner(): Boolean = typeParameters.isNotEmpty() || Modifier.INNER in modifiers
 
-/** Las clases del módulo, incluidas las anidadas. Sus anotaciones pueden venir del classpath. */
+/** Module classes, including nested classes. Their annotations may come from the classpath. */
 internal fun Resolver.sourceClasses(): Sequence<KSClassDeclaration> =
     getAllFiles().flatMap { it.declarations.filterIsInstance<KSClassDeclaration>() }.flatMap { it.withNested() }
 
 private fun KSClassDeclaration.withNested(): Sequence<KSClassDeclaration> =
     sequenceOf(element = this) + declarations.filterIsInstance<KSClassDeclaration>().flatMap { it.withNested() }
 
-/** El clasificador de un tipo, siguiendo los alias hasta su declaración. */
+/** The classifier of a type after following aliases to its declaration. */
 internal tailrec fun KSDeclaration.expandedDeclaration(): KSDeclaration =
     if (this is KSTypeAlias) type.resolve().declaration.expandedDeclaration() else this
 
 internal fun KSAnnotation.argument(name: String): Any? = arguments.firstOrNull { it.name?.asString() == name }?.value
 
 /**
- * Un [KSPLogger] que recuerda si se reportó algún error. Los resolutores reportan todos los errores de una vez, contra
- * el símbolo exacto, y el procesador no genera nada si hubo alguno.
+ * A [KSPLogger] that tracks errors. Resolvers report all errors against their exact symbols in one round. Any error
+ * prevents code generation.
  */
 internal class TrackingLogger(
     private val delegate: KSPLogger,
@@ -114,11 +114,11 @@ internal fun KSClassDeclaration.isOrExtends(qualifiedName: String?): Boolean =
                 ?.asString() == qualifiedName
         }
 
-/** El código generado debe poder acceder tanto a la declaración como a sus contenedores. */
+/** Generated code needs access to both the declaration and its containers. */
 internal fun KSDeclaration.isAccessibleInModule(): Boolean =
     generateSequence(seed = this) { it.parentDeclaration }.all { it.isVisibleInModule() }
 
-/** Las llamadas generadas no proporcionan parámetros de contexto. */
+/** Generated calls supply no context parameters. */
 internal fun KSFunctionDeclaration.reportContextParameters(
     label: String,
     logger: TrackingLogger,
@@ -127,7 +127,7 @@ internal fun KSFunctionDeclaration.reportContextParameters(
         return false
     }
     logger.error(
-        message = "$label no admite parámetros de contexto",
+        message = "$label does not support context parameters",
         symbol = this,
     )
     return true

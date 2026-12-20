@@ -3,7 +3,7 @@ package com.keltam.kore.compiler.resolver
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 
-/** Valida la llamada que Koin hace a una función proveedora, independientemente de su retorno. */
+/** Validates Koin's provider call independently of its return type. */
 internal fun KSFunctionDeclaration.isValidKoinProvider(
     label: String,
     logger: TrackingLogger,
@@ -14,28 +14,28 @@ internal fun KSFunctionDeclaration.isValidKoinProvider(
     )
     if (parentDeclaration != null || qualifiedName == null) {
         logger.error(
-            message = "$label debe ser una función de primer nivel",
+            message = "$label must be a top-level function",
             symbol = this,
         )
         valid = false
     }
     if (!isVisibleInModule()) {
         logger.error(
-            message = "$label debe ser pública o internal: la llama el módulo de Koin generado",
+            message = "$label must be public or internal because the generated Koin module calls it",
             symbol = this,
         )
         valid = false
     }
     if (extensionReceiver != null || typeParameters.isNotEmpty()) {
         logger.error(
-            message = "$label no puede ser de extensión ni genérica",
+            message = "$label cannot be an extension or generic",
             symbol = this,
         )
         valid = false
     }
     if (Modifier.SUSPEND in modifiers) {
         logger.error(
-            message = "$label no puede ser suspend: Koin la llama desde un bloque sin suspensión",
+            message = "$label cannot be suspend because Koin calls it from a non-suspending block",
             symbol = this,
         )
         valid = false

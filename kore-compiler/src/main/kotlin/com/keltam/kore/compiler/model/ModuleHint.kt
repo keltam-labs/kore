@@ -3,7 +3,7 @@ package com.keltam.kore.compiler.model
 import com.keltam.kore.compiler.KoreNames
 import com.squareup.kotlinpoet.ClassName
 
-/** Los datos de un módulo y de todo lo que incluye, con el id original de cada registro. */
+/** A module and all its includes, preserving each registration's original id. */
 internal data class ModuleHint(
     val id: String,
     val type: ClassName,
@@ -31,8 +31,8 @@ internal data class ModuleHint(
 
     companion object {
         /**
-         * Conserva los alfanuméricos ASCII y codifica cada unidad UTF-16 restante: `__` para `_`, `_c` para
-         * `:` y `_x` seguido de cuatro dígitos hexadecimales para las demás. Cada escape empieza con `_`.
+         * Keeps ASCII letters and digits. Encodes each remaining UTF-16 unit as `__` for `_`, `_c` for `:` or `_x`
+         * followed by four hexadecimal digits. Every escape starts with `_`.
          */
         fun typeOf(id: String): ClassName = ClassName(
             packageName = KoreNames.GENERATED_PACKAGE,

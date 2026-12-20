@@ -12,7 +12,7 @@ import com.keltam.kore.compiler.model.ProvidedInstance
 import com.keltam.kore.compiler.model.RemoteClientRequirement
 import com.squareup.kotlinpoet.ksp.toClassName
 
-/** Lee las pistas compiladas que están en el classpath de este módulo. */
+/** Reads compiled hints on this module's classpath. */
 internal object ModuleHintResolver {
     @OptIn(KspExperimental::class)
     fun discover(resolver: Resolver): List<ModuleHint> = resolver

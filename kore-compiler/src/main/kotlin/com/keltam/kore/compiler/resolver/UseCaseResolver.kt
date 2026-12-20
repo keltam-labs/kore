@@ -16,7 +16,7 @@ import com.google.devtools.ksp.symbol.Visibility
 import com.keltam.kore.compiler.model.LayerNames
 import com.keltam.kore.compiler.model.UseCaseType
 
-/** Comprueba el nombre y la superficie declarada de un caso de uso y lo registra como factory. */
+/** Checks a use case's name and declared API and registers it as a factory. */
 internal object UseCaseResolver {
     fun resolve(
         declaration: KSClassDeclaration,
@@ -30,7 +30,7 @@ internal object UseCaseResolver {
         val base = LayerNames.useCaseBase(name = declaration.simpleName.asString())
         if (base == null) {
             logger.error(
-                message = "@UseCase $name debe llamarse <Base>UC",
+                message = "@UseCase $name must be named <Base>UC",
                 symbol = declaration,
             )
         }
@@ -44,7 +44,7 @@ internal object UseCaseResolver {
         }
         if (invokes.size != 1) {
             logger.error(
-                message = "@UseCase $name debe declarar una sola función pública operator fun invoke",
+                message = "@UseCase $name must declare exactly one public operator fun invoke",
                 symbol = declaration,
             )
         }
@@ -56,7 +56,7 @@ internal object UseCaseResolver {
             }.toList()
         exposed.forEach {
             logger.error(
-                message = "@UseCase $name debe declarar como private el miembro ${it.simpleName.asString()}",
+                message = "@UseCase $name must declare member ${it.simpleName.asString()} as private",
                 symbol = it,
             )
         }
@@ -75,7 +75,7 @@ internal object UseCaseResolver {
             }
             if (ownParams.size > 1) {
                 logger.error(
-                    message = "@UseCase $name admite a lo sumo un parámetro de invoke de una clase del mismo paquete",
+                    message = "@UseCase $name allows at most one invoke parameter whose class is in the same package",
                     symbol = invoke,
                 )
                 valid = false
@@ -84,7 +84,7 @@ internal object UseCaseResolver {
                 val expectedParams = LayerNames.params(base = base)
                 ownParams.filter { (_, type) -> type != expectedParams }.forEach { (parameter, type) ->
                     logger.error(
-                        message = "@UseCase $name: la clase de parámetros $type debe llamarse $expectedParams",
+                        message = "@UseCase $name: parameter class $type must be named $expectedParams",
                         symbol = parameter,
                     )
                     valid = false
@@ -101,7 +101,7 @@ internal object UseCaseResolver {
                     .filter { it != expectedResult }
                     .forEach { type ->
                         logger.error(
-                            message = "@UseCase $name: la clase de resultado $type debe llamarse $expectedResult",
+                            message = "@UseCase $name: result class $type must be named $expectedResult",
                             symbol = result,
                         )
                         valid = false

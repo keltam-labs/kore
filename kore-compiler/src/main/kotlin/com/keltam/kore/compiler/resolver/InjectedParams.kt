@@ -5,7 +5,7 @@ import com.google.devtools.ksp.symbol.KSValueParameter
 import com.keltam.kore.compiler.KoreNames
 import com.keltam.kore.compiler.model.InjectedParamSpec
 
-/** Solo la cadena vacía representa la ausencia de calificador. */
+/** Only the empty string denotes an absent qualifier. */
 internal fun String?.reportBlankQualifier(
     label: String,
     symbol: KSNode,
@@ -15,13 +15,13 @@ internal fun String?.reportBlankQualifier(
         return false
     }
     logger.error(
-        message = "$label: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+        message = "$label: the name cannot be blank. Omit it for an unnamed registration",
         symbol = symbol,
     )
     return true
 }
 
-/** Valida también los nombres de los parámetros que Kotlin completa con su valor por defecto. */
+/** Also validates names on parameters for which Kotlin supplies default values. */
 internal fun List<KSValueParameter>.injectedParams(logger: TrackingLogger): List<InjectedParamSpec>? {
     var valid = true
     val params = mapNotNull { parameter ->

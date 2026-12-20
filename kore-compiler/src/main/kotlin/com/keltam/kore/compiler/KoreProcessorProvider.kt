@@ -4,7 +4,7 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 
-/** Crea el [KoreProcessor]. KSP lo encuentra por `META-INF/services`. */
+/** Creates the [KoreProcessor]. KSP discovers it through `META-INF/services`. */
 public class KoreProcessorProvider : SymbolProcessorProvider {
     override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor = KoreProcessor(
         codeGenerator = environment.codeGenerator,

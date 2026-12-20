@@ -34,7 +34,7 @@ internal fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin(
     value class Odd(val value: Int)
 
     @Serializable
-    @Description("Parte del formulario")
+    @Description("Form section")
     data class Part(
         @SerialName("part~/name") @Length(min = 3, max = 3) ${if (invalid) """@Pattern("(?i)bad")""" else ""}
         private val name: String = "abc",
@@ -64,13 +64,17 @@ internal fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin(
     sealed interface Intent : UiIntent {
         @Serializable
         @SerialName("save")
-        @Description("Guarda el formulario")
+        @Description("Save the form")
         @OptIn(ExperimentalSerializationApi::class)
         data class Save(
             ${if (invalid) "@Length @Min(2) @Max(1)" else "@Min(9007199254740993L) @Max(9007199254740994L)"}
             val id: Long,
             @DecimalMin(-1.5) @DecimalMax(${if (invalid) "Double.POSITIVE_INFINITY" else "2.5"}) val rating: Double,
-            @JsonNames("legacyTitle") @Description("Título visible") @NotBlank @Length(max = 3) @Pattern("${if (invalid) "[" else "X"}")
+            @JsonNames("legacyTitle")
+            @Description("Visible title")
+            @NotBlank
+            @Length(max = 3)
+            @Pattern("${if (invalid) "[" else "X"}")
             val title: String,
             @Size(min = ${if (invalid) -1 else 1}, max = 2) val labels: Set<String>,
             @Size(max = 1) val parts: List<Part?>,
@@ -80,14 +84,14 @@ internal fun constrainedSource(invalid: Boolean = false) = SourceFile.kotlin(
             val odd: Odd,
             @DecimalMax(1.0) val ratio: Float? = null,
             @EncodeDefault(EncodeDefault.Mode.NEVER)
-            @Length(max = 20) @Pattern("^[A-Z]\\d+$") val code: String = "inválido",
+            @Length(max = 20) @Pattern("^[A-Z]\\d+$") val code: String = "invalid",
             @Transient val ignored: String = "",
             val details: Details? = null,
             @Polymorphic val extension: Extension? = null,
         ) : Intent
     }
 
-    data class State(@Description("Acciones recibidas") val handled: Int = 0) : UiState
+    data class State(@Description("Received actions") val handled: Int = 0) : UiState
     sealed interface Effect : UiEffect
 
     @KoreModel
@@ -147,7 +151,7 @@ internal fun constraintDispatchCheck() = SourceFile.kotlin(
                         check(error.violations.map { it.field to it.rule }.toSet() == expected.toSet()) {
                             error.violations.toString()
                         }
-                        check(error.violations.all { it.message.startsWith("Debe") })
+                        check(error.violations.all { it.message.startsWith("Must") })
                         check(vm.uiState.handled == 2)
                     }
 
@@ -166,7 +170,7 @@ internal fun constraintDispatchCheck() = SourceFile.kotlin(
                     reject("/title" to "notBlank", "/parts/0/child/part~0~1name" to "minLength",
                         "/lookup/~0k~1/part~0~1name" to "maxLength")
 
-                    dispatch(code = "inválido")
+                    dispatch(code = "invalid")
                     reject("/code" to "pattern")
                     dispatch(labels = "[\"a\",\"a\",\"a\"]")
                     reject("/labels" to "maxItems")

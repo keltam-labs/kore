@@ -18,7 +18,7 @@ internal val arrayTypes = setOf(
     "kotlin.collections.MutableSet",
 )
 
-// Char.isWhitespace(): categorías Zs, Zl y Zp, más U+0009–U+000D y U+001C–U+001F.
+// Char.isWhitespace() covers categories Zs, Zl and Zp plus U+0009–U+000D and U+001C–U+001F.
 private const val WHITESPACE = "\\u0009-\\u000D\\u001C-\\u0020\\u00A0\\u1680" +
     "\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000"
 private const val NOT_BLANK_PATTERN = "[^$WHITESPACE]"
@@ -48,8 +48,8 @@ internal class IntentConstraints(
                 candidate.getAllProperties().any { it.hasConstraints() }
         } ?: return
         logger.warn(
-            message = "[Kore] El polimorfismo abierto de $name no valida " +
-                "las restricciones de ${constrained.displayName()}",
+            message = "[Kore] Open polymorphism for $name does not validate " +
+                "the constraints on ${constrained.displayName()}",
             symbol = declaration,
         )
     }
@@ -89,7 +89,7 @@ private fun constraints(
     )
     if (type.isError) {
         if (property.hasConstraints()) {
-            error(message = "no se puede resolver el tipo del campo con restricciones")
+            error(message = "cannot resolve the type of the constrained field")
         }
         return@buildList
     }
@@ -102,7 +102,7 @@ private fun constraints(
     ) = property.findAnnotation(fqn = "com.keltam.kore.$shortName")?.takeIf {
         (name in types).also { valid ->
             if (!valid) {
-                error(message = "@$shortName requiere $expected")
+                error(message = "@$shortName requires $expected")
             }
         }
     }
@@ -110,22 +110,22 @@ private fun constraints(
     val min = annotation(
         shortName = "Min",
         types = integerTypes,
-        expected = "un entero con signo",
+        expected = "a signed integer",
     )?.argument(name = "value") as? Long
     val max = annotation(
         shortName = "Max",
         types = integerTypes,
-        expected = "un entero con signo",
+        expected = "a signed integer",
     )?.argument(name = "value") as? Long
     if (min != null && max != null && min > max) {
-        error(message = "@Min debe ser menor o igual que @Max")
+        error(message = "@Min must be less than or equal to @Max")
     }
     min?.let {
         add(
             element = IntentRule(
                 keyword = "minimum",
                 value = JsonPrimitive(value = it),
-                message = "Debe ser mayor o igual que $it",
+                message = "Must be greater than or equal to $it",
             ),
         )
     }
@@ -134,7 +134,7 @@ private fun constraints(
             element = IntentRule(
                 keyword = "maximum",
                 value = JsonPrimitive(value = it),
-                message = "Debe ser menor o igual que $it",
+                message = "Must be less than or equal to $it",
             ),
         )
     }
@@ -143,13 +143,13 @@ private fun constraints(
         val value = annotation(
             shortName = shortName,
             types = decimalTypes,
-            expected = "un Float o Double",
+            expected = "a Float or Double",
         )?.argument(name = "value") as? Double
         return value?.takeIf {
             it.isFinite().also {
                 finite ->
                 if (!finite) {
-                    error(message = "@$shortName requiere un límite finito")
+                    error(message = "@$shortName requires a finite bound")
                 }
             }
         }
@@ -158,14 +158,14 @@ private fun constraints(
     val decimalMin = decimal(shortName = "DecimalMin")
     val decimalMax = decimal(shortName = "DecimalMax")
     if (decimalMin != null && decimalMax != null && decimalMin > decimalMax) {
-        error(message = "@DecimalMin debe ser menor o igual que @DecimalMax")
+        error(message = "@DecimalMin must be less than or equal to @DecimalMax")
     }
     decimalMin?.let {
         add(
             element = IntentRule(
                 keyword = "minimum",
                 value = JsonPrimitive(value = it),
-                message = "Debe ser mayor o igual que $it",
+                message = "Must be greater than or equal to $it",
             ),
         )
     }
@@ -174,7 +174,7 @@ private fun constraints(
             element = IntentRule(
                 keyword = "maximum",
                 value = JsonPrimitive(value = it),
-                message = "Debe ser menor o igual que $it",
+                message = "Must be less than or equal to $it",
             ),
         )
     }
@@ -183,7 +183,7 @@ private fun constraints(
     val notBlank = annotation(
         shortName = "NotBlank",
         types = strings,
-        expected = "un String",
+        expected = "a String",
     ) != null
 
     fun countLimits(
@@ -207,7 +207,7 @@ private fun constraints(
             b = floor,
         )
         if (lower < 0 || minimum > upper) {
-            error(message = "@$shortName requiere límites no negativos y min ≤ max")
+            error(message = "@$shortName requires nonnegative bounds and min ≤ max")
         }
         if (minimum > 0) {
             val noun = if (minimum == 1) singular else plural
@@ -215,7 +215,7 @@ private fun constraints(
                 element = IntentRule(
                     keyword = "min$suffix",
                     value = JsonPrimitive(value = minimum),
-                    message = "Debe tener al menos $minimum $noun",
+                    message = "Must have at least $minimum $noun",
                 ),
             )
         }
@@ -225,7 +225,7 @@ private fun constraints(
                 element = IntentRule(
                     keyword = "max$suffix",
                     value = JsonPrimitive(value = upper),
-                    message = "Debe tener como máximo $upper $noun",
+                    message = "Must have at most $upper $noun",
                 ),
             )
         }
@@ -233,48 +233,48 @@ private fun constraints(
     countLimits(
         shortName = "Length",
         types = strings,
-        expected = "un String",
+        expected = "a String",
         suffix = "Length",
-        singular = "carácter",
-        plural = "caracteres",
+        singular = "character",
+        plural = "characters",
         floor = if (notBlank) 1 else 0,
     )
     countLimits(
         shortName = "Size",
         types = arrayTypes,
-        expected = "una lista o set",
+        expected = "a list or set",
         suffix = "Items",
-        singular = "elemento",
-        plural = "elementos",
+        singular = "element",
+        plural = "elements",
         floor = 0,
     )
 
     val pattern = annotation(
         shortName = "Pattern",
         types = strings,
-        expected = "un String",
+        expected = "a String",
     )?.argument(name = "regex") as? String
     if (pattern != null) {
         if (none { it.keyword == "maxLength" }) {
-            error(message = "@Pattern requiere @Length(max = …) en el mismo campo; por ejemplo, @Length(max = 100)")
+            error(message = "@Pattern requires @Length(max = …) on the same field, for example @Length(max = 100)")
         }
         val portable = portablePattern(pattern = pattern)
         if (portable?.risky == true) {
             error(
-                message = "@Pattern contiene una regex con riesgo de backtracking catastrófico: " +
-                    "grupo cuantificado con cuantificadores internos o alternativas que pueden solaparse",
+                message = "@Pattern contains a regex at risk of catastrophic backtracking: " +
+                    "a quantified group with nested quantifiers or potentially overlapping alternatives",
             )
         } else if (portable == null) {
             error(
-                message = "@Pattern contiene una regex inválida o fuera " +
-                    "del subconjunto común de Kotlin Regex y ECMA-262",
+                message = "@Pattern contains an invalid regex or one outside " +
+                    "the common subset of Kotlin Regex and ECMA-262",
             )
         } else {
             add(
                 element = IntentRule(
                     keyword = "pattern",
                     value = JsonPrimitive(value = portable.regex),
-                    message = "Debe contener una coincidencia con $pattern",
+                    message = "Must contain a match for $pattern",
                     runtimePattern = portable.regex,
                 ),
             )
@@ -285,7 +285,7 @@ private fun constraints(
             element = IntentRule(
                 keyword = "notBlank",
                 value = JsonPrimitive(value = NOT_BLANK_PATTERN),
-                message = "Debe contener un carácter que no sea un espacio",
+                message = "Must contain a non-whitespace character",
                 runtimePattern = NOT_BLANK_PATTERN,
             ),
         )
@@ -316,8 +316,8 @@ private class PatternGroup(
         branchStart = end + 1
     }
 
-    // Compara los prefijos literales. Un prefijo vacío (p. ej. una clase o un escape inicial)
-    // se considera ambiguo, igual que un prefijo que puede iniciar otra alternativa.
+    // Compare literal prefixes. An empty prefix (such as an initial class or escape) is ambiguous, as is a prefix
+    // that can start another alternative.
     fun finish(
         pattern: String,
         end: Int,
@@ -334,7 +334,7 @@ private class PatternGroup(
     }
 }
 
-// Valida la sintaxis y explicita las clases y anclas cuyo significado varía entre motores.
+// Validate syntax and expand character classes and anchors whose meaning varies across engines.
 private fun portablePattern(pattern: String): PortablePattern? {
     val portable = StringBuilder()
     var index = 0
@@ -366,7 +366,7 @@ private fun portablePattern(pattern: String): PortablePattern? {
                             'w' -> "A-Za-z0-9_"
                             else -> WHITESPACE
                         }
-                        // En una clase se usan rangos explícitos, evitando escapes ambiguos junto a un guion.
+                        // Use explicit ranges in character classes to avoid ambiguous escapes next to hyphens.
                         if (inClass) {
                             return null
                         }

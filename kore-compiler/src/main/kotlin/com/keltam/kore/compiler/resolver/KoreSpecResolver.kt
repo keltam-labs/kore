@@ -18,7 +18,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Lee las declaraciones validadas y conserva sus tipos como texto, también cuando no son públicos. */
+/** Reads validated declarations and keeps types as text even when they are not public. */
 internal object KoreSpecResolver {
     private const val SUBSTATE = "com.keltam.kore.UiSubstate"
 
@@ -308,7 +308,7 @@ internal object KoreSpecResolver {
         actions: List<ActionSpec>,
         payload: IntentPayload,
     ): JsonObject = buildJsonObject {
-        // El when generado ejecuta la primera rama compatible.
+        // The generated when executes the first matching branch.
         val action = actions.first { declaration.isOrExtends(qualifiedName = it.intent.canonicalName) }
         put(
             key = "name",

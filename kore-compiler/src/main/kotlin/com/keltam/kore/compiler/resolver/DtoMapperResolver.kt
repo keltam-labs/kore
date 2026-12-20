@@ -61,8 +61,8 @@ internal object DtoMapperResolver {
             Modifier.SUSPEND in function.modifiers
         ) {
             logger.error(
-                message = "$label debe ser una extensión de primer nivel pública o internal, " +
-                    "sin parámetros, genéricos ni suspend",
+                message = "$label must be a public or internal top-level extension " +
+                    "without parameters, type parameters or suspend",
                 symbol = function,
             )
             return null
@@ -72,7 +72,7 @@ internal object DtoMapperResolver {
         val resultClass = result?.rawClass()
         if (receiver == null || result == null || resultClass == null) {
             logger.error(
-                message = "$label requiere tipos de receptor y retorno resueltos",
+                message = "$label requires resolved receiver and return types",
                 symbol = function,
             )
             return null
@@ -80,7 +80,7 @@ internal object DtoMapperResolver {
         val expectedName = "to${resultClass.simpleName}"
         if (function.simpleName.asString() != expectedName) {
             logger.error(
-                message = "$label debe llamarse $expectedName",
+                message = "$label must be named $expectedName",
                 symbol = function,
             )
             return null
@@ -99,7 +99,7 @@ internal fun TypeName.rawClass(): ClassName? = when (this) {
     else -> null
 }
 
-/** Expande los alias con sus argumentos antes de comparar firmas completas. */
+/** Expands aliases with their arguments before comparing full signatures. */
 internal fun KSType.expandedType(substitutions: Map<KSTypeParameter, TypeName> = emptyMap()): TypeName? {
     if (isError) {
         return null

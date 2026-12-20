@@ -1,6 +1,6 @@
 package com.keltam.kore.compiler.resolver
 
-/** Índices de delimitadores y ámbitos para recorrer expresiones sin construir un AST de Kotlin. */
+/** Delimiter and scope indices for traversing expressions without building a Kotlin AST. */
 internal class DesignSyntax(
     source: String,
 ) {

@@ -8,7 +8,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Compila las capas con KSP y comprueba el registro generado en Koin. */
+/** Compiles layers with KSP and checks the generated Koin registration. */
 @OptIn(ExperimentalCompilerApi::class)
 class LayersProcessorTest {
     @Test
@@ -31,11 +31,11 @@ class LayersProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] @Single app.products.text no admite parámetros de contexto",
+            other = "[Kore] @Single app.products.text does not support context parameters",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] @Factory app.products.size no admite parámetros de contexto",
+            other = "[Kore] @Factory app.products.size does not support context parameters",
         )
     }
 
@@ -99,7 +99,7 @@ class LayersProcessorTest {
         for (annotation in listOf("@Single", "@Factory", "@Named")) {
             assertContains(
                 charSequence = result.messages,
-                other = "[Kore] $annotation: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+                other = "[Kore] $annotation: the name cannot be blank. Omit it for an unnamed registration",
             )
         }
     }
@@ -107,7 +107,7 @@ class LayersProcessorTest {
     @Test
     fun givenBlankNamedDefault_whenRegisteringFunction_thenReportsInvalidQualifier() {
         assertError(
-            expected = "@Named: el nombre no puede quedar en blanco",
+            expected = "@Named: the name cannot be blank",
             feature(
                 body = """
             @Single fun count(@Named(" ") text: String = ""): Int = text.length
@@ -263,31 +263,31 @@ class LayersProcessorTest {
 
     @Test
     fun givenRegistrationOnObject_thenRequiresConcreteClass() = assertError(
-        expected = "@Single app.products.Value debe ser una clase concreta",
+        expected = "@Single app.products.Value must be a concrete class",
         feature(body = "@Single object Value"),
     )
 
     @Test
     fun givenGenericLayerClass_thenRejectsIt() = assertError(
-        expected = "@RemoteDS app.products.ProductRemoteDS no puede ser genérica ni inner",
+        expected = "@RemoteDS app.products.ProductRemoteDS cannot be generic or inner",
         feature(body = "@RemoteDS class ProductRemoteDS<T>"),
     )
 
     @Test
     fun givenPrivateClass_thenRejectsIt() = assertError(
-        expected = "@Single app.products.Value debe ser pública o internal",
+        expected = "@Single app.products.Value must be public or internal",
         feature(body = "@Single private class Value"),
     )
 
     @Test
     fun givenOnlySecondaryConstructor_thenRequiresPrimaryConstructor() = assertError(
-        expected = "@Single app.products.Value necesita un constructor primario",
+        expected = "@Single app.products.Value needs a primary constructor",
         feature(body = "@Single class Value { constructor(x: Int) }"),
     )
 
     @Test
     fun givenPrivateConstructor_thenRejectsIt() = assertError(
-        expected = "El constructor de @Single app.products.Value debe ser público o internal",
+        expected = "The constructor of @Single app.products.Value must be public or internal",
         feature(body = "@Single class Value private constructor()"),
     )
 
@@ -314,37 +314,37 @@ class LayersProcessorTest {
 
     @Test
     fun givenUseCaseReturningMisnamedSealedInterface_thenRejectsTheResult() = assertError(
-        expected = "@UseCase app.products.SaveUC: la clase de resultado SaveOutcome debe llamarse SaveResult",
+        expected = "@UseCase app.products.SaveUC: result class SaveOutcome must be named SaveResult",
         feature(
             body = """
                 sealed interface SaveOutcome
-                @UseCase class SaveUC { operator fun invoke(): SaveOutcome = error("Sin resultado") }
+                @UseCase class SaveUC { operator fun invoke(): SaveOutcome = error("No result") }
                 """,
         ),
     )
 
     @Test
     fun givenUseCaseWithoutSuffix_thenRejectsItsName() = assertError(
-        expected = "@UseCase app.products.Read debe llamarse <Base>UC",
+        expected = "@UseCase app.products.Read must be named <Base>UC",
         feature(body = "@UseCase class Read { operator fun invoke() {} }"),
     )
 
     @Test
     fun givenUseCaseWithTwoInvokes_thenRejectsItsSurface() = assertError(
-        expected = "@UseCase app.products.ReadUC debe declarar una sola función pública operator fun invoke",
+        expected = "@UseCase app.products.ReadUC must declare exactly one public operator fun invoke",
         feature(body = "@UseCase class ReadUC { operator fun invoke() {}; operator fun invoke(i: Int) {} }"),
     )
 
     @Test
     fun givenUseCaseWithInternalProperty_thenRejectsTheProperty() = assertError(
-        expected = "@UseCase app.products.ReadUC debe declarar como private el miembro id",
+        expected = "@UseCase app.products.ReadUC must declare member id as private",
         feature(body = "@UseCase class ReadUC(internal val id: Int) { operator fun invoke() {} }"),
     )
 
     @Test
     fun givenUseCaseWithTwoOwnParameters_thenRejectsTheirCount() = assertError(
-        expected = "@UseCase app.products.ReadUC admite a lo sumo " +
-            "un parámetro de invoke de una clase del mismo paquete",
+        expected = "@UseCase app.products.ReadUC allows at most " +
+            "one invoke parameter whose class is in the same package",
         feature(
             body = "class ReadParams; @UseCase class ReadUC { operator fun invoke(a: ReadParams, b: ReadParams) {} }",
         ),
@@ -352,13 +352,13 @@ class LayersProcessorTest {
 
     @Test
     fun givenUseCaseWithMisnamedParameterType_thenRejectsTheParameter() = assertError(
-        expected = "@UseCase app.products.ReadUC: la clase de parámetros Input debe llamarse ReadParams",
+        expected = "@UseCase app.products.ReadUC: parameter class Input must be named ReadParams",
         feature(body = "class Input; @UseCase class ReadUC { operator fun invoke(input: Input) {} }"),
     )
 
     @Test
     fun givenUseCaseWithMisnamedNestedReturnType_thenRejectsTheReturn() = assertError(
-        expected = "@UseCase app.products.ReadUC: la clase de resultado Output debe llamarse ReadResult",
+        expected = "@UseCase app.products.ReadUC: result class Output must be named ReadResult",
         feature(
             body = "class Output; @UseCase class ReadUC { " +
                 "operator fun invoke(): Result<List<Output>> = Result.success(emptyList()) }",
@@ -367,14 +367,14 @@ class LayersProcessorTest {
 
     @Test
     fun givenRepositoryWithoutSuffix_thenRejectsItsName() = assertError(
-        expected = "@Repository app.products.Products debe llamarse <Base>RepositoryImpl",
+        expected = "@Repository app.products.Products must be named <Base>RepositoryImpl",
         feature(body = "@Repository class Products"),
     )
 
     @Test
     fun givenRepositoryWithOnlyIndirectInterface_thenRejectsIt() = assertError(
-        expected = "@Repository app.products.ProductRepositoryImpl debe implementar " +
-            "directamente una única interfaz ProductRepository",
+        expected = "@Repository app.products.ProductRepositoryImpl must directly implement " +
+            "exactly one ProductRepository interface",
         feature(
             body = "interface ProductRepository; interface Child : ProductRepository; " +
                 "@Repository class ProductRepositoryImpl : Child",
@@ -383,19 +383,19 @@ class LayersProcessorTest {
 
     @Test
     fun givenDataSourceWithTwoAnnotations_thenReportsBoth() = assertError(
-        expected = "app.products.ProductRemoteDS lleva más de una anotación de fuente de datos: @RemoteDS, @LocalDS",
+        expected = "app.products.ProductRemoteDS has multiple data source annotations: @RemoteDS, @LocalDS",
         feature(body = "@RemoteDS @LocalDS class ProductRemoteDS"),
     )
 
     @Test
     fun givenDataSourceWithoutMatchingSuffix_thenRejectsItsName() = assertError(
-        expected = "La fuente de datos app.products.Products debe terminar en RemoteDS",
+        expected = "Data source app.products.Products must end in RemoteDS",
         feature(body = "@RemoteDS class Products"),
     )
 
     @Test
     fun givenUnusedDataSourceAnnotationWithoutSuffix_thenRejectsItsName() = assertError(
-        expected = "La anotación @DataSource app.products.Cache debe terminar en DS",
+        expected = "The @DataSource annotation app.products.Cache must end in DS",
         feature(
             body = "@DataSource annotation class Cache",
             entry = "",
@@ -404,43 +404,43 @@ class LayersProcessorTest {
 
     @Test
     fun givenBindOfUnrelatedType_thenRejectsTheBind() = assertError(
-        expected = "@Single app.products.Value: kotlin.String en binds debe ser un supertipo de la clase",
+        expected = "@Single app.products.Value: kotlin.String in binds must be a supertype of the class",
         feature(body = "@Single(binds = [String::class]) class Value"),
     )
 
     @Test
     fun givenMemberFunctionRegistration_thenRequiresTopLevelFunction() = assertError(
-        expected = "@Factory app.products.Owner.create debe ser una función de primer nivel",
+        expected = "@Factory app.products.Owner.create must be a top-level function",
         feature(body = "class Owner { @Factory fun create(): String = \"\" }"),
     )
 
     @Test
     fun givenPrivateRegisteredFunction_thenRejectsIt() = assertError(
-        expected = "@Factory app.products.create debe ser pública o internal",
+        expected = "@Factory app.products.create must be public or internal",
         feature(body = "@Factory private fun create(): String = \"\""),
     )
 
     @Test
     fun givenGenericExtensionRegistration_thenRejectsIt() = assertError(
-        expected = "@Factory app.products.create no puede ser de extensión ni genérica",
+        expected = "@Factory app.products.create cannot be an extension or generic",
         feature(body = "@Factory fun <T> T.create(): String = \"\""),
     )
 
     @Test
     fun givenSuspendRegistration_thenRejectsIt() = assertError(
-        expected = "@Factory app.products.create no puede ser suspend",
+        expected = "@Factory app.products.create cannot be suspend",
         feature(body = "@Factory suspend fun create(): String = \"\""),
     )
 
     @Test
     fun givenBindsOnFunction_thenRejectsThem() = assertError(
-        expected = "@Single app.products.create no admite binds en una función",
+        expected = "@Single app.products.create does not support binds on a function",
         feature(body = "@Single(binds = [CharSequence::class]) fun create(): String = \"\""),
     )
 
     @Test
     fun givenNullableOrUnitRegistration_thenRejectsTheReturnType() = assertError(
-        expected = "@Single app.products.create debe devolver un tipo resuelto, no nulo y distinto de Unit y Nothing",
+        expected = "@Single app.products.create must return a resolved, non-null type other than Unit or Nothing",
         feature(body = "@Single fun create(): String? = null\n@Factory fun unit(): Unit = Unit"),
     )
 
@@ -448,8 +448,8 @@ class LayersProcessorTest {
     fun givenRegisteredFunctionWithUnannotatedOverload_thenRejectsIt() {
         for (annotation in listOf("Single", "Factory")) {
             assertError(
-                expected = "@$annotation app.products.create tiene sobrecargas: Kore la llama por su nombre " +
-                    "y no puede elegir la anotada. Cámbiale el nombre",
+                expected = "@$annotation app.products.create is overloaded. Kore calls it by name " +
+                    "and cannot select the annotated overload. Rename it",
                 feature(
                     body = """
                     @$annotation fun create(value: String = "annotated"): String = value
@@ -476,7 +476,7 @@ class LayersProcessorTest {
         )
 
         assertError(
-            expected = "@Single app.products.create tiene sobrecargas",
+            expected = "@Single app.products.create is overloaded",
             feature(body = "@Single fun create(value: String = \"annotated\"): String = value"),
             classpath = listOf(element = library.outputDirectory),
         )
@@ -499,14 +499,15 @@ class LayersProcessorTest {
             actual = result.exitCode,
             message = result.messages,
         )
-        val conflict = "registran app.products.ProductRepository (sin name) en Koin: quedaría solo una"
+        val conflict = "register app.products.ProductRepository (without a name) in Koin. " +
+            "Only one registration would remain"
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] app.products.ProductRepositoryImpl y app.products.productRepository $conflict",
+            other = "[Kore] app.products.ProductRepositoryImpl and app.products.productRepository $conflict",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] app.products.productRepository y app.products.ProductRepositoryImpl $conflict",
+            other = "[Kore] app.products.productRepository and app.products.ProductRepositoryImpl $conflict",
         )
         assertTrue(actual = result.generatedFiles().isEmpty())
     }
@@ -526,28 +527,28 @@ class LayersProcessorTest {
             actual = result.exitCode,
             message = result.messages,
         )
-        val conflict = "registran app.products.Clock (con name = \"utc\") en Koin: quedaría solo una"
+        val conflict = "register app.products.Clock (with name = \"utc\") in Koin. Only one registration would remain"
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] app.products.SystemClock y app.products.clock $conflict",
+            other = "[Kore] app.products.SystemClock and app.products.clock $conflict",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] app.products.clock y app.products.SystemClock $conflict",
+            other = "[Kore] app.products.clock and app.products.SystemClock $conflict",
         )
         assertTrue(actual = result.generatedFiles().isEmpty())
     }
 
     @Test
     fun givenTwoRegistrationAnnotations_thenNamesBoth() = assertError(
-        expected = "app.products.ReadUC lleva más de una anotación de registro de Kore: @UseCase, @Single",
+        expected = "app.products.ReadUC has multiple Kore registration annotations: @UseCase, @Single",
         feature(body = "@UseCase @Single class ReadUC { operator fun invoke() {} }"),
     )
 
     @Test
     fun givenKoinSingleAndKoreFactory_thenReportsDoubleRegistration() = assertError(
-        expected = "app.products.Value tiene @Factory de Kore y @Single " +
-            "de Koin Annotations: quedaría registrada dos veces",
+        expected = "app.products.Value has Kore's @Factory and Koin Annotations' @Single, " +
+            "which would register it twice",
         feature(body = "@org.koin.core.annotation.Single @Factory class Value"),
         SourceFile.kotlin(
             name = "KoinSingle.kt",
@@ -562,14 +563,14 @@ class LayersProcessorTest {
             entry = "",
         )
         assertError(
-            expected = "Este módulo Gradle usa Kore pero no tiene punto de entrada",
+            expected = "This Gradle module uses Kore but has no entry point",
             source,
         )
         val result = compile(source)
         assertEquals(
             expected = 1,
             actual = Regex(
-                pattern = "\\[Kore] Este módulo Gradle usa Kore pero no tiene punto de entrada",
+                pattern = "\\[Kore] This Gradle module uses Kore but has no entry point",
             ).findAll(input = result.messages).count(),
         )
         assertTrue(actual = result.generatedFiles().isEmpty())

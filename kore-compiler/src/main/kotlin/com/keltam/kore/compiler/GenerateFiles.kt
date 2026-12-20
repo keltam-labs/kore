@@ -19,7 +19,7 @@ import com.keltam.kore.compiler.resolver.ResolvedViewModel
 import com.keltam.kore.compiler.resolver.ViewModelResolver
 import com.squareup.kotlinpoet.ksp.writeTo
 
-/** Escribe las salidas solo después de validar el grafo y los payloads, con sus dependencias incrementales. */
+/** Writes outputs with incremental dependencies only after validating the graph and payloads. */
 internal fun ProcessorRound.generateFiles(
     codeGenerator: CodeGenerator,
     config: ProcessorOptions,
@@ -62,14 +62,15 @@ internal fun ProcessorRound.generateFiles(
             val local = modelsByName[model.qualifiedName?.asString()]
             if (local == null && model.containingFile == null) {
                 logger.warn(
-                    message = "[Kore] El ViewModel de la pantalla está en otro módulo. " +
-                        "Ese módulo necesita kore-driver para publicar el estado.",
+                    message = "[Kore] The screen's ViewModel is in another module. " +
+                        "That module needs kore-driver to publish its state.",
                     symbol = screen.function,
                 )
             }
             if (!(local?.serializableState ?: ViewModelResolver.hasSerializableState(declaration = model))) {
                 logger.warn(
-                    message = "[Kore] El UiState de la pantalla no es @Serializable: el driver solo publica su forma.",
+                    message = "[Kore] The screen's UiState is missing @Serializable. " +
+                        "The driver only publishes its shape.",
                     symbol = screen.function,
                 )
             }
@@ -99,7 +100,7 @@ internal fun ProcessorRound.generateFiles(
             )
     }
     remoteSources.forEach { source ->
-        // También depende de la incorporación de un mapper que antes no existía.
+        // Adding a previously absent mapper also affects this output.
         RemoteDataSourceGenerator
             .generate(spec = source.spec)
             .writeTo(
@@ -190,7 +191,7 @@ internal fun ProcessorRound.generateFiles(
     if (entry is EntryPointSpec.App && config.appOption == "true" && config.startOption == "false" &&
         appPackage != null
     ) {
-        // La entrada anotada conserva su extensión y comparte la lista con el arranque del plugin.
+        // The annotated entry keeps its extension and shares the list with plugin startup.
         KoinModuleGenerator
             .export(
                 entryPoint = null,

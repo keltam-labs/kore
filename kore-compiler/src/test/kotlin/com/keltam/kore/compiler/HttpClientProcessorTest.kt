@@ -12,7 +12,7 @@ class HttpClientProcessorTest {
     @Test
     fun givenContextClient_whenRegistering_thenReportsMissingContext() {
         assertError(
-            expected = "@HttpClientInstance notes.client no admite parámetros de contexto",
+            expected = "@HttpClientInstance notes.client does not support context parameters",
             source(
                 pkg = "notes",
                 body = """
@@ -27,12 +27,12 @@ class HttpClientProcessorTest {
     @Test
     fun givenBlankClientName_whenRegistering_thenReportsInvalidQualifier() {
         assertError(
-            expected = "@HttpClientInstance: el nombre no puede quedar en blanco. Omítelo para el registro sin nombre",
+            expected = "@HttpClientInstance: the name cannot be blank. Omit it for an unnamed registration",
             source(
                 pkg = "notes",
                 body = """
                 @KoreModule class NotesKore
-                @HttpClientInstance(" ") fun client(): HttpClient = error("sin cliente")
+                @HttpClientInstance(" ") fun client(): HttpClient = error("no client")
             """,
             ),
         )
@@ -50,14 +50,14 @@ class HttpClientProcessorTest {
 
                 class Config(val engine: MockEngine)
                 @HttpClientInstance("")
-                fun publicClient(): Api = HttpClient(MockEngine { respond("público") })
+                fun publicClient(): Api = HttpClient(MockEngine { respond("public") })
 
                 @HttpClientInstance("auth")
                 internal fun authClient(config: Config): HttpClient = HttpClient(config.engine)
 
                 object Check {
                     fun run(): String = runBlocking {
-                        val engine = MockEngine { respond("privado") }
+                        val engine = MockEngine { respond("private") }
                         val app = koinApplication {
                             allowOverride(false)
                             modules(NotesKore().koinModule, module { single { Config(engine) } })
@@ -115,7 +115,7 @@ class HttpClientProcessorTest {
             ).findAll(input = generated).count(),
         )
         assertEquals(
-            expected = "público privado",
+            expected = "public private",
             actual = result.run(className = "notes.Check"),
         )
     }
@@ -129,16 +129,16 @@ class HttpClientProcessorTest {
                     body = """
             @KoreModule class NotesKore
             object Clients {
-                @HttpClientInstance fun nested(): HttpClient = error("sin cliente")
+                @HttpClientInstance fun nested(): HttpClient = error("no client")
             }
-            @HttpClientInstance private fun hidden(): HttpClient = error("sin cliente")
-            @HttpClientInstance fun String.extension(): HttpClient = error("sin cliente")
-            @HttpClientInstance fun <T> generic(): HttpClient = error("sin cliente")
+            @HttpClientInstance private fun hidden(): HttpClient = error("no client")
+            @HttpClientInstance fun String.extension(): HttpClient = error("no client")
+            @HttpClientInstance fun <T> generic(): HttpClient = error("no client")
             typealias NullableApi = HttpClient?
             @HttpClientInstance fun nullable(): HttpClient? = null
             @HttpClientInstance fun nullableAlias(): NullableApi = null
             @HttpClientInstance fun wrong(): String = ""
-            @HttpClientInstance suspend fun suspending(): HttpClient = error("sin cliente")
+            @HttpClientInstance suspend fun suspending(): HttpClient = error("no client")
         """,
                 ),
             )
@@ -148,14 +148,14 @@ class HttpClientProcessorTest {
             message = result.messages,
         )
         for ((name, message) in mapOf(
-            "Clients.nested" to "debe ser una función de primer nivel",
-            "hidden" to "debe ser pública o internal",
-            "extension" to "no puede ser de extensión ni genérica",
-            "generic" to "no puede ser de extensión ni genérica",
-            "nullable" to "debe devolver HttpClient",
-            "nullableAlias" to "debe devolver HttpClient",
-            "wrong" to "debe devolver HttpClient",
-            "suspending" to "no puede ser suspend",
+            "Clients.nested" to "must be a top-level function",
+            "hidden" to "must be public or internal",
+            "extension" to "cannot be an extension or generic",
+            "generic" to "cannot be an extension or generic",
+            "nullable" to "must return HttpClient",
+            "nullableAlias" to "must return HttpClient",
+            "wrong" to "must return HttpClient",
+            "suspending" to "cannot be suspend",
         )) {
             assertContains(
                 charSequence = result.messages,
@@ -196,11 +196,11 @@ class HttpClientProcessorTest {
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] El HttpClient por defecto se declara más de una vez: :notes, :status",
+            other = "[Kore] The default HttpClient is declared more than once: :notes, :status",
         )
         assertContains(
             charSequence = result.messages,
-            other = "[Kore] El HttpClient con nombre \"auth\" se declara más de una vez: :notes, :status",
+            other = "[Kore] The HttpClient named \"auth\" is declared more than once: :notes, :status",
         )
     }
 
@@ -227,7 +227,7 @@ class HttpClientProcessorTest {
         )
 
         assertError(
-            expected = "El HttpClient con nombre \"auth\" se declara más de una vez: app.authClient, notes.NotesKore",
+            expected = "The HttpClient named \"auth\" is declared more than once: app.authClient, notes.NotesKore",
             source(
                 pkg = "app",
                 body = """
@@ -240,8 +240,8 @@ class HttpClientProcessorTest {
     }
 
     private fun clients(): String = """
-        @HttpClientInstance fun publicClient(): HttpClient = error("sin cliente")
-        @HttpClientInstance("auth") fun authClient(): HttpClient = error("sin cliente")
+        @HttpClientInstance fun publicClient(): HttpClient = error("no client")
+        @HttpClientInstance("auth") fun authClient(): HttpClient = error("no client")
     """
 
     private fun source(

@@ -1,6 +1,6 @@
 package com.keltam.kore.compiler.model
 
-/** Las convenciones de nombre de las capas, independientes de KSP. */
+/** Layer naming conventions independent of KSP. */
 internal object LayerNames {
     fun useCaseBase(name: String): String? = baseBefore(
         name = name,
@@ -32,7 +32,7 @@ internal object LayerNames {
         }?.removeSuffix(suffix = suffix)
 }
 
-/** Un tipo y sus argumentos. [className] falta si el tipo no representa una clase. */
+/** A type and its arguments. [className] is absent for types that do not represent a class. */
 internal data class UseCaseType(
     val className: String? = null,
     val packageName: String? = null,
@@ -44,7 +44,7 @@ internal data class UseCaseType(
         useCase: String,
     ): String? = className?.takeIf { this.packageName == packageName && useCase !in enclosingClasses }
 
-    /** Las clases propias que aparecen en el tipo, incluso dentro de varios envoltorios. */
+    /** Local classes in the type, including those inside nested wrappers. */
     fun ownClasses(
         packageName: String,
         useCase: String,

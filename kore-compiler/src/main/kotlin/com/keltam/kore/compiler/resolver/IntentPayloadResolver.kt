@@ -177,7 +177,7 @@ internal data class PayloadValue(
                 }
             }
         }
-        val detail = listOfNotNull(description.takeIf { it.isNotEmpty() }, unknownType?.let { "Tipo Kotlin: $it." })
+        val detail = listOfNotNull(description.takeIf { it.isNotEmpty() }, unknownType?.let { "Kotlin type: $it." })
         if (detail.isNotEmpty()) {
             put(
                 key = "description",
@@ -287,7 +287,7 @@ internal data class IntentPayload(
     }
 }
 
-/** Resuelve las claves, descripciones y restricciones una vez para el spec y el despacho generado. */
+/** Resolves keys, descriptions and constraints once for the spec and generated dispatch code. */
 internal class IntentPayloadResolver(
     private val constraints: IntentConstraints,
 ) {

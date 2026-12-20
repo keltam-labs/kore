@@ -30,4 +30,7 @@ un id libre, por ejemplo `<!-- kore-d0216 -->`. En `doc/diagnostics.en.json` cad
 con `message` (incluido `[Kore]`), `correction` y, para avisos, `context`. El explorador usa el español
 para cada campo que falte. Regenera el catálogo después de editar cualquiera de las dos fuentes.
 
+Los mensajes de KSP se muestran en inglés en ambos idiomas. El buscador acepta también los textos
+anteriores en español de `src/data/diagnostics.legacy-es.json`, asociados por id estable.
+
 El explorador se puede probar en `/kore/referencia/errores/`.

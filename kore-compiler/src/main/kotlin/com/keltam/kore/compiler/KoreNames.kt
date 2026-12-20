@@ -4,9 +4,9 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.MemberName
 
 /**
- * Los nombres que el procesador lee y escribe. No depende de `kore` en Gradle (es un módulo KMP y el procesador corre
- * en la JVM del compilador): lo nombra aquí por su nombre calificado. Si algo de esta lista se mueve o se renombra en
- * `kore`, se cambia aquí; el test de compilación (`KoreProcessorTest`) compila contra el `kore` real y lo detecta.
+ * Names read and written by the processor. The compiler runs on the JVM, so KoreNames refers to the KMP module
+ * `kore` by fully qualified name without a Gradle dependency. Update these names when declarations move or change
+ * names. `KoreProcessorTest` compiles against the real module to catch stale references.
  */
 internal object KoreNames {
     private const val KORE_PACKAGE = "com.keltam.kore"
@@ -65,7 +65,7 @@ internal object KoreNames {
 
     const val KOIN_CORE_VIEW_MODEL = "org.koin.core.annotation.KoinViewModel"
 
-    /** El método de `KoreViewModel` que conecta el `when` generado. */
+    /** The `KoreViewModel` method that connects the generated `when`. */
     const val BIND_KORE_INTENTS = "bindKoreIntents"
 
     val KORE_MANIFEST_CLASS = ClassName(
@@ -73,13 +73,13 @@ internal object KoreNames {
         "KoreManifest",
     )
 
-    /** Opt-in de nivel `ERROR` para los contratos que consume el código generado. */
+    /** An `ERROR`-level opt-in for contracts used by generated code. */
     val KORE_INTERNAL_API = ClassName(
         packageName = KORE_PACKAGE,
         "KoreInternalApi",
     )
 
-    /** Admite `@Named` de Kore, de Koin Annotations y otras anotaciones con el mismo nombre corto. */
+    /** Accepts `@Named` from Kore, Koin Annotations and other annotations with the same short name. */
     const val NAMED_SHORT_NAME = "Named"
 
     val OPT_IN = ClassName(
@@ -137,7 +137,7 @@ internal object KoreNames {
         "NetworkOutput",
     )
 
-    // NetworkOutput se expande a Output<T, NetworkError> en KSP.
+    // KSP expands NetworkOutput to Output<T, NetworkError>.
     val OUTPUT = ClassName(
         packageName = "$KORE_PACKAGE.output",
         "Output",

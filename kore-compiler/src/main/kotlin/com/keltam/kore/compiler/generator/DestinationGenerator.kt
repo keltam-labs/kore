@@ -16,7 +16,7 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 
-/** Genera los destinos tipados y los fragmentos que la app reúne por id de módulo. */
+/** Generates typed destinations and fragments that the app collects by module id. */
 internal object DestinationGenerator {
     private const val NAVIGATION = "com.keltam.kore.navigation"
     val registry = ClassName(

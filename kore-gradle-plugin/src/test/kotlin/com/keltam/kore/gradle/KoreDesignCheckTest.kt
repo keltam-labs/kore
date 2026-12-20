@@ -64,7 +64,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
 
         val result = runner(fixture, ":brand:compileKotlin").buildAndFail()
 
-        assertContains(result.output, "Badge.kt:2 BadgeColors requiere @Immutable")
+        assertContains(result.output, "Badge.kt:2 BadgeColors requires @Immutable")
     }
 
     @Test
@@ -260,8 +260,8 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
 
         val task = ":consumer:compileKotlinDesktop"
         val invalid = runner(fixture, task).buildAndFail()
-        assertContains(invalid.output, "Shared.kt:2 Color.Black fija un color")
-        assertFalse("Color.White fija un color" in invalid.output, invalid.output)
+        assertContains(invalid.output, "Shared.kt:2 Color.Black hardcodes a color")
+        assertFalse("Color.White hardcodes a color" in invalid.output, invalid.output)
 
         common.writeText("$importColor\nval sharedInk = Color.Transparent")
         val valid = runner(fixture, task).build()
@@ -319,15 +319,15 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         assertEquals(TaskOutcome.SUCCESS, valid.task("$good:compileKotlin")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, valid.task("$aboutDomain:compileKotlin")?.outcome)
         val invalid = runner(fixture, "$bad:compileKotlin").buildAndFail()
-        assertContains(invalid.output, "Screen.kt:2 Color.Black fija un color")
+        assertContains(invalid.output, "Screen.kt:2 Color.Black hardcodes a color")
 
         val script = fixture.moduleScript(bad)
         script.appendText("\nkore { designCheck = com.keltam.kore.gradle.KoreModuleCheck.Warn }\n")
         val warn = runner(fixture, "$bad:compileKotlin").build()
-        assertContains(warn.output, "Screen.kt:2 Color.Black fija un color")
+        assertContains(warn.output, "Screen.kt:2 Color.Black hardcodes a color")
 
         script.appendText("\nkore { designCheck = com.keltam.kore.gradle.KoreModuleCheck.Off }\n")
         val off = runner(fixture, "$bad:compileKotlin").build()
-        assertFalse("Color.Black fija un color" in off.output)
+        assertFalse("Color.Black hardcodes a color" in off.output)
     }
 }

@@ -4,7 +4,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.keltam.kore.compiler.KoreNames
 
-/** Las anotaciones que registran esta declaración, incluidas las fuentes propias. */
+/** Annotations that register this declaration, including custom data sources. */
 internal fun KSDeclaration.registrationAnnotations(): List<String> = annotations
     .mapNotNull { annotation ->
         val type = annotation.annotationType
@@ -37,8 +37,8 @@ internal fun KSDeclaration.reportRegistrationConflicts(
 ) {
     if (registrations.size > 1) {
         logger.error(
-            message = "${displayName()} lleva más de una anotación " +
-                "de registro de Kore: ${registrations.joinToString()}",
+            message = "${displayName()} has multiple Kore " +
+                "registration annotations: ${registrations.joinToString()}",
             symbol = this,
         )
     }
@@ -88,8 +88,8 @@ private fun KSDeclaration.reportDoubleRegistration(
     logger: TrackingLogger,
 ) {
     logger.error(
-        message = "${displayName()} tiene ${registrations.joinToString()} de Kore " +
-            "y @$annotation de Koin Annotations: quedaría registrada dos veces en Koin",
+        message = "${displayName()} has Kore's ${registrations.joinToString()} " +
+            "and Koin Annotations' @$annotation, which would register it twice in Koin",
         symbol = this,
     )
 }

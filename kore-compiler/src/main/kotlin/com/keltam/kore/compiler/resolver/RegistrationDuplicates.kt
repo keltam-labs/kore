@@ -2,7 +2,7 @@ package com.keltam.kore.compiler.resolver
 
 import com.google.devtools.ksp.symbol.KSDeclaration
 
-/** Koin identifica cada registro por su clase (sin argumentos de tipo) y su qualifier. */
+/** Koin identifies each registration by its class without type arguments and its qualifier. */
 internal data class RegistrationKey(
     val type: String,
     val name: String? = null,
@@ -13,7 +13,7 @@ internal fun reportRegistrationDuplicates(
     clientRegistrations: List<Pair<RegistrationKey, KSDeclaration>>,
     logger: TrackingLogger,
 ) {
-    // La validación de clientes ya reporta los grupos formados solo por sus instancias.
+    // Client validation already reports groups consisting entirely of client instances.
     val generalKeys = registrations.map { it.first }.toSet()
     (registrations + clientRegistrations.filter { it.first in generalKeys })
         .groupBy(
@@ -26,12 +26,12 @@ internal fun reportRegistrationDuplicates(
                 return@forEach
             }
 
-            val qualifier = key.name?.let { "con name = \"$it\"" } ?: "sin name"
+            val qualifier = key.name?.let { "with name = \"$it\"" } ?: "without a name"
             distinct.forEach { declaration ->
                 val others = distinct.filterNot { it == declaration }.joinToString { it.displayName() }
                 logger.error(
-                    message = "${declaration.displayName()} y $others registran ${key.type} ($qualifier) " +
-                        "en Koin: quedaría solo una",
+                    message = "${declaration.displayName()} and $others register ${key.type} ($qualifier) " +
+                        "in Koin. Only one registration would remain",
                     symbol = declaration,
                 )
             }

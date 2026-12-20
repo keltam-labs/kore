@@ -23,7 +23,7 @@ internal class ModuleGraph(
     val dependencyKeys: List<String>,
 )
 
-/** Valida en orden los clientes, los destinos y las claves antes de construir la pista del módulo. */
+/** Validates clients, destinations and keys in order before building the module hint. */
 internal fun ProcessorRound.validateModuleGraph(
     id: String,
     config: ProcessorOptions,
@@ -55,10 +55,10 @@ internal fun ProcessorRound.validateModuleGraph(
         val names = availableClients.map { it.name }.toSet()
         val declarations = local.remoteSources.associate { it.spec.contract.canonicalName to it.declaration }
         remoteClients.filterNot { it.client in names }.forEach { requirement ->
-            val client = requirement.client?.let { "con nombre \"$it\"" } ?: "por defecto"
+            val client = requirement.client?.let { "HttpClient named \"$it\"" } ?: "default HttpClient"
             logger.error(
-                message = "@RemoteDS ${requirement.contract} pide el HttpClient $client (de ${requirement.module}), " +
-                    "pero ni la app ni sus features lo declaran con @HttpClientInstance",
+                message = "@RemoteDS ${requirement.contract} requests the $client (from ${requirement.module}), " +
+                    "but neither the app nor its features declare it with @HttpClientInstance",
                 symbol = declarations[requirement.contract] ?: node,
             )
         }
@@ -133,7 +133,7 @@ private fun ProcessorRound.reportDestinationDuplicates(
     val routes = destinations.groupBy { it.route }
     routes.filterValues { it.size > 1 }.forEach { (route, matches) ->
         logger.error(
-            message = "La ruta $route se registra más de una vez: ${matches.joinToString { it.module }}",
+            message = "Route $route is registered more than once: ${matches.joinToString { it.module }}",
             symbol = node,
         )
     }
@@ -142,7 +142,7 @@ private fun ProcessorRound.reportDestinationDuplicates(
         .filterValues { matches -> matches.distinctBy { it.route }.size > 1 }
         .forEach { (type, matches) ->
             logger.error(
-                message = "El nombre serial de ruta '$type' es ambiguo: ${matches.joinToString { it.route }}",
+                message = "Route serial name '$type' is ambiguous: ${matches.joinToString { it.route }}",
                 symbol = node,
             )
         }
@@ -154,8 +154,8 @@ internal fun ProcessorRound.reportHttpClientDuplicates(
     instances: List<ResolvedClientInstance>,
 ) {
     duplicateInstances(instances = provided).forEach { (qualifier, origins) ->
-        val name = qualifier?.let { "con nombre \"$it\"" } ?: "por defecto"
-        val message = "El HttpClient $name se declara más de una vez: ${origins.joinToString()}"
+        val name = qualifier?.let { "HttpClient named \"$it\"" } ?: "default HttpClient"
+        val message = "The $name is declared more than once: ${origins.joinToString()}"
         nodesOf(
             origins = origins,
             instances = instances,
@@ -169,7 +169,7 @@ internal fun ProcessorRound.reportHttpClientDuplicates(
     }
 }
 
-/** Las funciones que crean clientes de este módulo entre [origins]; si todas son de features, el punto de entrada. */
+/** Local client factories in [origins], or the entry point if all factories belong to feature modules. */
 private fun nodesOf(
     origins: List<String>,
     instances: List<ResolvedClientInstance>,
