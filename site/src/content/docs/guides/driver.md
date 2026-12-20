@@ -54,17 +54,24 @@ has changed. Dispatch has two outcomes.
   retries. Check the error and any captured state, effects and navigation orders. If the action
   reaches an excluded destination, the state is `KoreDriverState.Excluded`.
 
-Both `stale` (the instance changed) and `unavailable` (no available ViewModel) can occur in either
-branch. In `Rejected` they prevented execution. In `Handled` the ViewModel was cancelled after
-the queue started the turn. Tool JSON does not distinguish the branches. Check what changed in
-the app before repeating an operation.
+| Dispatch outcome | Error codes | Retry guidance |
+| --- | --- | --- |
+| `Rejected` | `forbidden`, `unknown_intent`, `decoding`, `validation`, `stale`, `unavailable`, `timeout_not_started` | Safe to retry after correcting the cause. |
+| `Handled` | `timeout_running`, `execution`, `stale`, `unavailable` | Check the app before retrying. The action may still run. |
+
+Tool argument and host checks can also reject a request with `invalid_arguments` or `unknown_host`
+before dispatch. Tool JSON omits the branch. If the screen instance changed (`stale`) or dispatch
+became unavailable (`unavailable`), check the app before retrying.
+Only the outer dispatch deadline can produce a timeout code. If a handler throws a timeout or
+a rejection-only error, the driver reports `execution` and keeps the original cause in Kotlin.
+Tool JSON preserves the primary error and visible captures even if reading or encoding state fails.
 
 `KoreDriverError` carries a `KoreDriverErrorCode`, a message and the cause when available.
 `code.wire` identifies the error in tool JSON.
 
 The timeout includes time spent waiting in the intent queue and the router.
 
-- `timeout_not_started` means the driver removed the intent from the queue. You can safely retry.
+- `timeout_not_started` means the deadline expired before the queue started the turn. You can safely retry.
 - `timeout_running` means the queue started the turn, possibly before binding or decoding finished.
   Avoid retrying. If the action fails after the timeout, the error goes to `UncaughtIntentErrors`.
 - A navigation command with an unknown outcome appears as `timed_out`. It keeps its place in

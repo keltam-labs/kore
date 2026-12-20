@@ -251,22 +251,6 @@ public class KoreDriver(
         }
     }
 
-    // Tools historically returned only the outer failure and empty captures in this case.
-    internal class DispatchReport(
-        val result: KoreDriverDispatchResult,
-        val toolFailure: KoreDriverError? = null,
-    ) {
-        // Tools retain the encoder exception's original code. For callers it is an execution failure.
-        fun apiResult(): KoreDriverDispatchResult {
-            val handled = result as? KoreDriverDispatchResult.Handled ?: return result
-            val failure = (handled.state as? KoreDriverState.Unavailable)?.error ?: return handled
-            if (handled.error?.cause !== failure || handled.error.code == KoreDriverErrorCode.Execution) {
-                return handled
-            }
-            return handled.copy(error = failure.executionError())
-        }
-    }
-
     /**
      * Waits for the action and router confirmations within a shared timeout.
      * For [screen], use the ID returned by [screens]. If the entry changes
@@ -282,25 +266,9 @@ public class KoreDriver(
         host: KoreHostKey = MainHost,
         screen: String? = null,
         timeout: Duration = 5.seconds,
-    ): KoreDriverDispatchResult = dispatchReport(
-        type = type,
-        json = json,
-        host = host,
-        screen = screen,
-        timeout = timeout,
-    ).apiResult()
-
-    internal suspend fun dispatchReport(
-        type: String,
-        json: String,
-        host: KoreHostKey,
-        screen: String?,
-        timeout: Duration = 5.seconds,
-    ): DispatchReport {
+    ): KoreDriverDispatchResult {
         if (timeout <= Duration.ZERO) {
-            return DispatchReport(
-                result = KoreDriverDispatchResult.Rejected(error = notStarted(timeout = timeout).driverError()),
-            )
+            return KoreDriverDispatchResult.Rejected(error = notStarted(timeout = timeout).driverError())
         }
         val started = TimeSource.Monotonic.markNow()
         return withContext(context = Dispatchers.Main.immediate) {
@@ -312,14 +280,12 @@ public class KoreDriver(
                 )
             } catch (error: Throwable) {
                 currentCoroutineContext().ensureActive()
-                return@withContext DispatchReport(
-                    result = KoreDriverDispatchResult.Rejected(error = error.driverError()),
-                )
+                return@withContext KoreDriverDispatchResult.Rejected(error = error.rejectedError())
             }
             val remaining = timeout - started.elapsedNow()
             if (remaining <= Duration.ZERO) {
-                return@withContext DispatchReport(
-                    result = KoreDriverDispatchResult.Rejected(error = notStarted(timeout = timeout).driverError()),
+                return@withContext KoreDriverDispatchResult.Rejected(
+                    error = notStarted(timeout = timeout).driverError(),
                 )
             }
 
@@ -341,17 +307,14 @@ public class KoreDriver(
                 }
             } catch (error: Throwable) {
                 currentCoroutineContext().ensureActive()
-                return@withContext DispatchReport(
-                    result = KoreDriverDispatchResult.Handled(
-                        state = KoreDriverState.Unavailable(
-                            shape = null,
-                            error = error,
-                        ),
-                        effects = emptyList(),
-                        navigation = emptyList(),
-                        error = error.executionError(),
+                return@withContext KoreDriverDispatchResult.Handled(
+                    state = KoreDriverState.Unavailable(
+                        shape = null,
+                        error = error,
                     ),
-                    toolFailure = error.driverError(),
+                    effects = emptyList(),
+                    navigation = emptyList(),
+                    error = error.handledError(),
                 )
             }
             finishDispatch(
@@ -428,42 +391,29 @@ public class KoreDriver(
         result: KoreDispatchResult,
         timeout: Duration,
         budget: Duration,
-    ): DispatchReport {
-        val failureBeforeAction = result.error as? KoreDriverException
-        if (!result.mayHaveRun && failureBeforeAction?.code == KoreDriverErrorCode.Forbidden) {
-            return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = failureBeforeAction.driverError()))
-        }
+    ): KoreDriverDispatchResult {
         val orders = mutableListOf<KoreDriverOrder>()
         var actionError: KoreDriverError? = null
         var executionFailure = result.stateError
-        var toolFailure = executionFailure?.driverError()
-        if (!result.mayHaveRun && toolFailure != null) {
-            return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = toolFailure))
-        }
         var state: KoreDriverState = KoreDriverState.Excluded
         try {
-            val failure = result.error
+            // Only this request's queue signal can establish a timeout.
             actionError = when {
-                result.cancelled -> {
-                    val sameScreen = target.id == navigation.activeScreenId(host = target.host)
-                    (if (sameScreen) unavailable() else stale()).driverError()
-                }
                 result.timedOut -> KoreDispatchTimeoutException(
                     timeout = timeout,
                     started = result.mayHaveRun,
                 ).driverError()
-                failure is KoreDispatchTimeoutException -> failure.executionError()
-                else -> failure?.driverError()
-            }
-
-            // The original tool response omitted the snapshot on these early exits.
-            if (result.cancelled || actionError?.code == KoreDriverErrorCode.Stale ||
-                actionError?.code == KoreDriverErrorCode.TimeoutNotStarted
-            ) {
-                toolFailure = toolFailure ?: checkNotNull(value = actionError)
-                if (!result.mayHaveRun) {
-                    return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = toolFailure))
+                result.cancelled -> {
+                    val sameScreen = target.id == navigation.activeScreenId(host = target.host)
+                    (if (sameScreen) unavailable() else stale()).driverError()
                 }
+                result.mayHaveRun -> result.error?.handledError()
+                else -> result.error?.rejectedError()
+            }
+            val omitSnapshot = result.cancelled || result.timedOut || result.stateError != null ||
+                actionError?.code == KoreDriverErrorCode.Stale || actionError?.code == KoreDriverErrorCode.Forbidden
+            if (!result.mayHaveRun && omitSnapshot) {
+                return KoreDriverDispatchResult.Rejected(error = checkNotNull(value = actionError))
             }
             if (budget > Duration.ZERO && result.navigationCommands.isNotEmpty()) {
                 var receiptFailure: Throwable? = null
@@ -479,7 +429,6 @@ public class KoreDriver(
                     }
                 }
                 executionFailure = executionFailure ?: receiptFailure
-                toolFailure = toolFailure ?: receiptFailure?.driverError()
             }
             val excluded = collectOrders(
                 target = target,
@@ -501,10 +450,9 @@ public class KoreDriver(
         } catch (error: Throwable) {
             currentCoroutineContext().ensureActive()
             if (!result.mayHaveRun) {
-                return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = error.driverError()))
+                return KoreDriverDispatchResult.Rejected(error = actionError ?: error.rejectedError())
             }
             executionFailure = executionFailure ?: error
-            toolFailure = toolFailure ?: error.driverError()
             state = KoreDriverState.Unavailable(
                 shape = null,
                 error = error,
@@ -519,27 +467,18 @@ public class KoreDriver(
                 )
             }
         }
-        val error = when {
-            actionError?.code == KoreDriverErrorCode.TimeoutRunning -> actionError
-            executionFailure != null -> executionFailure.executionError()
-            else -> actionError ?: (state as? KoreDriverState.Unavailable)?.error?.driverError()
-        }
-        val outcome = if (!result.mayHaveRun) {
-            KoreDriverDispatchResult.Rejected(
-                error = checkNotNull(value = error),
+        if (!result.mayHaveRun) {
+            return KoreDriverDispatchResult.Rejected(
+                error = checkNotNull(value = actionError),
                 snapshot = state,
             )
-        } else {
-            KoreDriverDispatchResult.Handled(
-                state = state,
-                effects = result.effects,
-                navigation = orders,
-                error = error,
-            )
         }
-        return DispatchReport(
-            result = outcome,
-            toolFailure = toolFailure,
+        val secondary = executionFailure ?: (state as? KoreDriverState.Unavailable)?.error
+        return KoreDriverDispatchResult.Handled(
+            state = state,
+            effects = result.effects,
+            navigation = orders,
+            error = actionError ?: secondary?.handledError(),
         )
     }
 
@@ -894,14 +833,27 @@ private fun Throwable.driverCode(): KoreDriverErrorCode = when (this) {
     else -> KoreDriverErrorCode.Execution
 }
 
-private fun Throwable.executionError() = KoreDriverError(
-    code = KoreDriverErrorCode.Execution,
-    message = message.orEmpty(),
-    cause = this,
-)
+internal fun Throwable.handledError(): KoreDriverError = when (driverCode()) {
+    KoreDriverErrorCode.Stale, KoreDriverErrorCode.Unavailable -> driverError()
+    else -> driverError(code = KoreDriverErrorCode.Execution)
+}
 
-internal fun Throwable.driverError() = KoreDriverError(
-    code = driverCode(),
+// An unexpected failure before admission makes dispatch unavailable, never a running timeout.
+private fun Throwable.rejectedError(): KoreDriverError = when (driverCode()) {
+    KoreDriverErrorCode.Forbidden,
+    KoreDriverErrorCode.UnknownIntent,
+    KoreDriverErrorCode.Decoding,
+    KoreDriverErrorCode.Validation,
+    KoreDriverErrorCode.Stale,
+    KoreDriverErrorCode.Unavailable,
+    KoreDriverErrorCode.InvalidArguments,
+    KoreDriverErrorCode.UnknownHost,
+    -> driverError()
+    else -> driverError(code = KoreDriverErrorCode.Unavailable)
+}
+
+internal fun Throwable.driverError(code: KoreDriverErrorCode = driverCode()) = KoreDriverError(
+    code = code,
     message = message.orEmpty(),
     cause = this,
 )

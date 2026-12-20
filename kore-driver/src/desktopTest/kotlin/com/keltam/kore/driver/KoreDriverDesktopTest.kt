@@ -337,7 +337,7 @@ class KoreDriverDesktopTest {
         )
         assertEquals(
             expected = """{"stateAvailable":false,"state":null,$shape,"effects":[],"navigation":[],"error":""" +
-                """{"code":"forbidden","message":"Bad state"}}""",
+                """{"code":"execution","message":"Bad state"}}""",
             actual = driver
                 .call(
                     name = "kore_dispatch",
@@ -1251,6 +1251,50 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenPolicyTimeout_whenDispatchIsRejected_thenDoesNotReportQueueTimeout() = runComposeUiTest {
+        val navigation = startNavigation()
+        val failure = KoreDriverException(
+            code = KoreDriverErrorCode.TimeoutRunning,
+            message = "Policy timed out",
+        )
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { operation ->
+                if (operation is KoreOperation.Dispatch) {
+                    throw failure
+                }
+                true
+            },
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        val rejected = assertIs<KoreDriverDispatchResult.Rejected>(value = result)
+        assertSame(
+            expected = failure,
+            actual = rejected.error.cause,
+        )
+        assertEquals(
+            expected = KoreDriverErrorCode.Unavailable,
+            actual = rejected.error.code,
+        )
+        assertEquals(
+            expected = "unavailable",
+            actual = errorCode(json = rejected.toDriverJson(driver = driver)),
+        )
+    }
+
+    @Test
     fun givenDelayedBinding_whenVisibilityFailsAfterTimeout_thenTurnCanStillRun() = runComposeUiTest {
         val navigation = startNavigation(bindImmediately = false)
         var dispatched = false
@@ -1274,22 +1318,25 @@ class KoreDriverDesktopTest {
         }
         onNodeWithText(text = "main").assertIsDisplayed()
         val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
-        val report = driver.dispatchReport(
+        val report = driver.dispatch(
             type = "open",
             json = "{}",
             host = MainHost,
             screen = navigation.activeScreenId(host = MainHost),
             timeout = 200.milliseconds,
         )
-        val result = assertIs<KoreDriverDispatchResult.Handled>(value = report.result)
+        val result = assertIs<KoreDriverDispatchResult.Handled>(value = report)
         assertEquals(
             expected = KoreDriverErrorCode.TimeoutRunning,
             actual = result.error?.code,
         )
         assertEquals(
-            expected = """{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":""" +
-                """{"code":"execution","message":"Visibility failed"}}""",
-            actual = report.toDriverJson(driver = driver).toString(),
+            expected = "Visibility failed",
+            actual = assertIs<KoreDriverState.Unavailable>(value = result.state).error?.message,
+        )
+        assertEquals(
+            expected = "timeout_running",
+            actual = errorCode(json = report.toDriverJson(driver = driver)),
         )
         dispatched = false
         model.bindKoreIntents(decoder = { _, _ -> Open() }) {
@@ -1340,10 +1387,23 @@ class KoreDriverDesktopTest {
                 )
             }
             waitUntil(timeoutMillis = 3_000) { request.isCompleted }
+            val json = request.await().jsonObject
             assertEquals(
-                expected = """{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":""" +
-                    """{"code":"stale","message":"The screen instance is no longer active on the host"}}""",
-                actual = request.await().toString(),
+                expected = "stale",
+                actual = errorCode(json = json),
+            )
+            assertEquals(
+                expected = "Changed",
+                actual = json
+                    .getValue(key = "effects")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+                    .string(key = "type"),
+            )
+            assertEquals(
+                expected = 1,
+                actual = json.getValue(key = "navigation").jsonArray.size,
             )
         }
         assertEquals(
@@ -1400,7 +1460,9 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenEffectSent_whenStateGetterFailsAtCancellation_thenDispatchIsHandled() = checkStateReadFailure {
+    fun givenEffectSent_whenStateGetterFailsAtCancellation_thenDispatchIsHandled() = checkStateReadFailure(
+        expectedCode = KoreDriverErrorCode.Unavailable,
+    ) {
         viewModelScope.cancel()
         awaitCancellation()
     }
@@ -1428,14 +1490,14 @@ class KoreDriverDesktopTest {
             model.failStateRead = true
             model.afterEffect()
         }
-        val report = driver.dispatchReport(
+        val report = driver.dispatch(
             type = "open",
             json = "{}",
             host = MainHost,
             screen = navigation.activeScreenId(host = MainHost),
             timeout = 200.milliseconds,
         )
-        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = report.result)
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = report)
         val state = assertIs<KoreDriverState.Unavailable>(value = handled.state)
         assertEquals(
             expected = "State read failed",
@@ -1449,10 +1511,23 @@ class KoreDriverDesktopTest {
             expected = listOf(element = Changed),
             actual = handled.effects,
         )
+        val json = report.toDriverJson(driver = driver)
         assertEquals(
-            expected = """{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":""" +
-                """{"code":"execution","message":"State read failed"}}""",
-            actual = report.toDriverJson(driver = driver).toString(),
+            expected = expectedCode.wire,
+            actual = errorCode(json = json),
+        )
+        assertEquals(
+            expected = "Changed",
+            actual = json
+                .getValue(key = "effects")
+                .jsonArray
+                .single()
+                .jsonObject
+                .string(key = "type"),
+        )
+        assertEquals(
+            expected = JsonPrimitive(value = false),
+            actual = json["stateAvailable"],
         )
     }
 
@@ -1655,7 +1730,24 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenNestedTimeout_whenActionMutatesState_thenReportsExecutionFailure() = runComposeUiTest {
+    fun givenNestedTimeout_whenActionMutatesState_thenReportsExecutionFailure() = checkActionFailure {
+        val result = dispatchAwaiting(
+            type = "open",
+            json = "{}",
+            timeout = 0.milliseconds,
+        )
+        assertIs<KoreDispatchTimeoutException>(value = result.error)
+    }
+
+    @Test
+    fun givenDriverTimeout_whenActionMutatesState_thenReportsExecutionFailure() = checkActionFailure {
+        KoreDriverException(
+            code = KoreDriverErrorCode.TimeoutNotStarted,
+            message = "Nested request did not start",
+        )
+    }
+
+    private fun checkActionFailure(failure: suspend Model.() -> Throwable) = runComposeUiTest {
         val navigation = startNavigation(bindImmediately = false)
         val driver = KoreDriver(
             navigation = navigation,
@@ -1670,15 +1762,10 @@ class KoreDriverDesktopTest {
         }
         onNodeWithText(text = "main").assertIsDisplayed()
         val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
-        lateinit var nested: KoreDispatchTimeoutException
+        lateinit var nested: Throwable
         model.bindKoreIntents(decoder = { _, _ -> Open() }) {
             model.setUiState(uiState = State(count = 1))
-            val result = model.dispatchAwaiting(
-                type = "open",
-                json = "{}",
-                timeout = 0.milliseconds,
-            )
-            nested = assertIs<KoreDispatchTimeoutException>(value = result.error)
+            nested = model.failure()
             throw nested
         }
         val result = driver.dispatch(
@@ -1752,6 +1839,16 @@ class KoreDriverDesktopTest {
         assertEquals(
             expected = KoreOrderStatus.Applied,
             actual = handled.navigation.single().status,
+        )
+        val json = handled.toDriverJson(driver = driver)
+        assertEquals(
+            expected = "applied",
+            actual = json
+                .getValue(key = "navigation")
+                .jsonArray
+                .single()
+                .jsonObject
+                .string(key = "status"),
         )
     }
 

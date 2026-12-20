@@ -54,17 +54,25 @@ la pantalla. El resultado de `dispatch` distingue dos casos.
   No reintentes a ciegas. Revisa el error, el estado, los efectos y las órdenes de navegación
   capturados. Si se alcanza un destino excluido, el estado es `KoreDriverState.Excluded`.
 
-Tanto `stale` (cambió la instancia) como `unavailable` (ViewModel no disponible) pueden aparecer
-en ambas ramas. En `Rejected` impidieron la ejecución. En `Handled` se canceló el ViewModel
-cuando la cola ya había iniciado el turno. El JSON de las herramientas no distingue las ramas.
-Antes de repetir una operación, comprueba qué cambió en la app.
+| Resultado del despacho | Códigos de error | Reintento |
+| --- | --- | --- |
+| `Rejected` | `forbidden`, `unknown_intent`, `decoding`, `validation`, `stale`, `unavailable`, `timeout_not_started` | Es seguro reintentar tras corregir la causa. |
+| `Handled` | `timeout_running`, `execution`, `stale`, `unavailable` | Comprueba la app antes de reintentar. La acción aún podría ejecutarse. |
+
+Antes del despacho, la herramienta también puede rechazar los argumentos o el host con
+`invalid_arguments` o `unknown_host`. El JSON omite la rama. Si cambió la instancia de pantalla
+(`stale`) o el despacho dejó de estar disponible (`unavailable`), comprueba la app antes de reintentar.
+Solo el plazo del despacho externo puede
+generar un código de timeout. Si el handler lanza un timeout o un error exclusivo de rechazo,
+el driver devuelve `execution` y conserva la causa original en Kotlin. El JSON mantiene el error
+primario y las capturas visibles aunque falle la lectura o la codificación del estado.
 
 `KoreDriverError` incluye un `KoreDriverErrorCode`, el mensaje y la causa cuando existe.
 `code.wire` identifica el error en el JSON de las herramientas.
 
 El plazo incluye la espera en la cola de intents y en el router.
 
-- `timeout_not_started` significa que el intent se retiró de la cola. Es seguro reintentar.
+- `timeout_not_started` significa que el plazo venció antes de iniciar el turno. Es seguro reintentar.
 - `timeout_running` significa que la cola inició el turno, incluso si aún esperaba el binding o la decodificación.
   Evita reintentar. Si la acción falla después del plazo, el error llega a `UncaughtIntentErrors`.
 - Una orden de navegación cuyo desenlace aún se desconoce aparece como `timed_out`. Conserva su turno

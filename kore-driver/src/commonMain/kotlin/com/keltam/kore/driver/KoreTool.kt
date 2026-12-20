@@ -4,6 +4,8 @@ import com.keltam.kore.navigation.KoreNavigationResult
 import com.keltam.kore.navigation.KoreObservedRoute
 import com.keltam.kore.navigation.NavCommand
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -256,7 +258,7 @@ internal suspend fun KoreDriver.executeTool(
                 )
             }
         }
-        "kore_dispatch" -> dispatchReport(
+        "kore_dispatch" -> dispatch(
             type = type,
             json = json,
             host = host(name = hostName),
@@ -421,13 +423,13 @@ private fun KoreDriverError.details(): JsonObject = buildJsonObject {
     )
 }
 
-internal suspend fun KoreDriver.DispatchReport.toDriverJson(driver: KoreDriver): JsonObject {
-    val handled = (result as? KoreDriverDispatchResult.Handled)?.takeIf { toolFailure == null }
-    val state = when (val dispatch = result) {
-        is KoreDriverDispatchResult.Rejected -> dispatch.snapshot
-        is KoreDriverDispatchResult.Handled -> handled?.state
+internal suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): JsonObject {
+    val handled = this as? KoreDriverDispatchResult.Handled
+    val state = when (val result = this) {
+        is KoreDriverDispatchResult.Rejected -> result.snapshot
+        is KoreDriverDispatchResult.Handled -> result.state
     }
-    val error = toolFailure ?: result.error
+    var dispatchError = error
     val orders = handled?.navigation.orEmpty().map { order ->
         if (order.status == KoreOrderStatus.TimedOut) {
             return@map buildJsonObject {
@@ -465,7 +467,13 @@ internal suspend fun KoreDriver.DispatchReport.toDriverJson(driver: KoreDriver):
             route?.let {
                 put(
                     key = "route",
-                    element = driver.describeRoute(route = it),
+                    element = try {
+                        driver.describeRoute(route = it)
+                    } catch (failure: Throwable) {
+                        currentCoroutineContext().ensureActive()
+                        dispatchError = dispatchError ?: failure.handledError()
+                        JsonNull
+                    },
                 )
             }
             order.error?.let {
@@ -495,7 +503,7 @@ internal suspend fun KoreDriver.DispatchReport.toDriverJson(driver: KoreDriver):
             key = "navigation",
             element = JsonArray(content = orders),
         )
-        error?.let {
+        dispatchError?.let {
             put(
                 key = "error",
                 element = it.details(),
