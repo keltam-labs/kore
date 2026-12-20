@@ -17,4 +17,5 @@ kotlin {
 tasks.named("desktopTest") {
     inputs.file(rootProject.file("cli/kore-spec.schema.json"))
     inputs.dir(rootProject.file("cli/testdata"))
+    inputs.dir(rootProject.file("kore-compiler/src/test/resources/spec"))
 }

@@ -12,6 +12,20 @@ import (
 	"testing"
 )
 
+func TestKotlinSpecFixtures(t *testing.T) {
+	for _, name := range []string{"notes", "raw", "graph"} {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", "kotlin-spec", name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := readSpec(data); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestDocsGolden(t *testing.T) {
 	root := tempProject(t)
 	spec := filepath.Join("testdata", "docs", "spec.json")

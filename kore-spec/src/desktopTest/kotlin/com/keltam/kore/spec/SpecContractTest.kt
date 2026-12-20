@@ -1,6 +1,7 @@
 package com.keltam.kore.spec
 
 import com.keltam.kore.spec.fixtures.driverSpec
+import com.keltam.kore.spec.fixtures.emptyInputSchema
 import com.keltam.kore.spec.fixtures.singleScreenSpec
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames
@@ -39,6 +40,68 @@ class SpecContractTest {
                 message = name,
             )
         }
+    }
+
+    @Test
+    fun givenCompilerFixtures_whenEncoding_thenMatchCliFixtures() {
+        for (name in listOf("notes", "raw", "graph")) {
+            val source = File("../kore-compiler/src/test/resources/spec/$name.json").readText()
+            // Solo notes ya incluye la envoltura de versión del documento.
+            val document = if (name == "notes") source else """{"schemaVersion":4,"modules":[$source]}"""
+            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = document))
+            assertEquals(
+                expected = KoreSpecJson.parseToJsonElement(string = document),
+                actual = KoreSpecJson.parseToJsonElement(string = encoded),
+                message = name,
+            )
+            assertEquals(
+                expected = File("../cli/testdata/kotlin-spec/$name.json").readText().trimEnd(),
+                actual = encoded,
+                message = name,
+            )
+        }
+    }
+
+    @Test
+    fun givenUnsupportedVersion_whenEncoding_thenRejectIt() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            encodeKoreSpec(spec = KoreSpec(schemaVersion = 3))
+        }
+        assertEquals(
+            expected = "Unsupported schemaVersion: 3. Expected 4.",
+            actual = error.message,
+        )
+    }
+
+    @Test
+    fun givenInvalidScreen_whenEncoding_thenIdentifyModuleAndScreen() {
+        val cases = mapOf(
+            """"kind":"Screen"""" to "missing inputSchema",
+            """"kind":"Future","inputSchema":$emptyInputSchema""" to "unknown screen kind",
+            """"kind":"Screen","inputSchema":$emptyInputSchema,"guards":["Auth","Auth"]""" to "duplicate guards",
+        )
+        for ((fields, reason) in cases) {
+            val screen = """{"route":{"name":"Home"},$fields}"""
+            val json = """{"schemaVersion":4,"modules":[{"id":"app","screens":[$screen]}]}"""
+            val spec = decodeKoreSpec(json = json)
+            val error = assertFailsWith<IllegalArgumentException> { encodeKoreSpec(spec = spec) }
+            assertEquals(
+                expected = "Module app, screen Home: $reason.",
+                actual = error.message,
+            )
+        }
+    }
+
+    @Test
+    fun givenMissingIntentSchema_whenEncoding_thenIdentifyModuleAndIntent() {
+        val model = """{"name":"Editor","intents":[{"name":"Save"}]}"""
+        val json = """{"schemaVersion":4,"modules":[{"id":"notes","viewModels":[$model]}]}"""
+        val spec = decodeKoreSpec(json = json)
+        val error = assertFailsWith<IllegalArgumentException> { encodeKoreSpec(spec = spec) }
+        assertEquals(
+            expected = "Module notes, ViewModel Editor, intent Save: missing inputSchema.",
+            actual = error.message,
+        )
     }
 
     @Test
@@ -130,14 +193,21 @@ class SpecContractTest {
     private inline fun <reified T> encodedKeys(value: T): Pair<String, Set<String>> =
         serializer<T>().descriptor.serialName to KoreSpecJson.encodeToJsonElement(value = value).jsonObject.keys
 
+    private val inputSchema = KoreSpecJson.parseToJsonElement(string = emptyInputSchema).jsonObject
+
     private val emitted = mapOf(
         encodedKeys(value = KoreSpec(schemaVersion = 4)),
         encodedKeys(value = ModuleSpec()),
         encodedKeys(value = ShellSpec()),
-        encodedKeys(value = ScreenSpec()),
+        encodedKeys(
+            value = ScreenSpec(
+                kind = ScreenKind.Screen,
+                inputSchema = inputSchema,
+            ),
+        ),
         encodedKeys(value = GraphSpec()),
         encodedKeys(value = ViewModelSpec()),
-        encodedKeys(value = IntentSpec()),
+        encodedKeys(value = IntentSpec(inputSchema = inputSchema)),
         encodedKeys(value = ActionSpec()),
         encodedKeys(value = ShapeSpec()),
         encodedKeys(value = FieldSpec()),
@@ -166,7 +236,7 @@ class SpecContractTest {
             message = descriptor.serialName,
         )
         assertEquals(
-            expected = required - "inputSchema",
+            expected = required,
             actual = emitted.getValue(key = descriptor.serialName),
             message = descriptor.serialName,
         )

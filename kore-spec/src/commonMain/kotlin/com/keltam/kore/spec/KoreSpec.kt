@@ -21,13 +21,44 @@ public val KoreSpecJson: Json = Json {
     explicitNulls = true
 }
 
-/** Reads a complete v4 module or app spec. */
+/**
+ * Lee v4 de forma tolerante para el driver. Ignora claves desconocidas y admite destinos
+ * de tipo desconocido y esquemas de entrada ausentes que [encodeKoreSpec] rechaza al escribir.
+ */
 public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromString<KoreSpec>(string = json).also {
     require(value = it.schemaVersion == 4) { "Unsupported schemaVersion: ${it.schemaVersion}. Expected 4." }
 }
 
-/** Writes a complete v4 module or app spec. */
-public fun encodeKoreSpec(spec: KoreSpec): String = KoreSpecJson.encodeToString(value = spec)
+/**
+ * Escribe un documento v4. A diferencia de [decodeKoreSpec], exige tipos de pantalla
+ * conocidos, guards sin repetir y un inputSchema para cada pantalla e intent.
+ * El contenido de cada inputSchema se conserva como un objeto JSON opaco.
+ *
+ * @throws IllegalArgumentException si el modelo incumple estas condiciones o la versión no es 4.
+ */
+public fun encodeKoreSpec(spec: KoreSpec): String {
+    require(value = spec.schemaVersion == 4) { "Unsupported schemaVersion: ${spec.schemaVersion}. Expected 4." }
+    for ((index, module) in spec.modules.withIndex()) {
+        val location = "Module ${module.id.ifEmpty { "[$index]" }}"
+        for ((position, screen) in module.screens.orEmpty().withIndex()) {
+            val destination = "$location, screen ${screen.route.name.ifEmpty { "[$position]" }}"
+            require(value = screen.kind != ScreenKind.Unknown) { "$destination: unknown screen kind." }
+            requireNotNull(value = screen.inputSchema) { "$destination: missing inputSchema." }
+            val guards = screen.guards.orEmpty()
+            require(value = guards.size == guards.toSet().size) { "$destination: duplicate guards." }
+        }
+        for ((position, model) in module.viewModels.withIndex()) {
+            for ((variant, intent) in model.intents.withIndex()) {
+                requireNotNull(value = intent.inputSchema) {
+                    val owner = model.name.ifEmpty { "[$position]" }
+                    val name = intent.name.ifEmpty { "[$variant]" }
+                    "$location, ViewModel $owner, intent $name: missing inputSchema."
+                }
+            }
+        }
+    }
+    return KoreSpecJson.encodeToString(value = spec)
+}
 
 /** A versioned inventory of the declarations in one module or an entire app. */
 @Serializable
