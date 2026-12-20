@@ -1,11 +1,11 @@
-Creados: 2
+Creados: 3
 Modificados: 0
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUC.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase result
+// kore:test usecase v2 result
 @UseCase
 class CargarUC {
     data class Result(
@@ -19,6 +19,7 @@ class CargarUC {
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
+import com.ejemplo.notas.features.notes.fixture.buildCargarResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,8 +30,16 @@ class CargarUCTest {
         val result = useCase()
 
         assertEquals(
-            expected = CargarUC.Result(text = "Listo"),
+            expected = buildCargarResult(),
             actual = result,
         )
     }
+}
+=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/CargarFixture.kt ===
+package com.ejemplo.notas.features.notes.fixture
+
+import com.ejemplo.notas.features.notes.domain.usecase.CargarUC
+
+fun buildCargarResult(text: String = "Listo"): CargarUC.Result {
+    return CargarUC.Result(text = text)
 }

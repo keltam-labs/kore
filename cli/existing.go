@@ -77,7 +77,12 @@ func (g *generator) existingTest(feature, name string) {
 			case "repository":
 				m.Name = strings.TrimSuffix(name, "RepositoryImpl")
 			}
-			g.test(m, name, kind+"-test")
+			// Las recetas anteriores a los mocks no disponen de los nuevos constructores ni builders.
+			template := kind + "-test"
+			if !slices.Contains(flags, "v2") && (kind == "repository" || kind == "usecase" || kind == "viewmodel" && m.Example) {
+				template = "legacy-" + template
+			}
+			g.test(m, name, template)
 			return nil
 		}); err != nil {
 			g.err = fmt.Errorf("no se pudo buscar el componente %s: %w", name, err)

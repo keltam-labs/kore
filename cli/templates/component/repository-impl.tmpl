@@ -1,16 +1,34 @@
 package {{.Package}}
 
 import com.keltam.kore.Repository
+import com.keltam.kore.Single
 import {{.FeaturePackage}}.domain.repository.{{.Name}}Repository
 
-// kore:test repository
+// kore:test repository v2
 @Repository
-class {{.Name}}RepositoryImpl : {{.Name}}Repository {
+class {{.Name}}RepositoryImpl(
+    private val store: {{.Name}}Store,
+) : {{.Name}}Repository {
+    override suspend fun list(): List<String> = store.list()
+
+    override suspend fun add(text: String) {
+        store.add(text = text)
+    }
+}
+
+interface {{.Name}}Store {
+    suspend fun list(): List<String>
+
+    suspend fun add(text: String)
+}
+
+@Single(binds = [{{.Name}}Store::class])
+class Memory{{.Name}}Store : {{.Name}}Store {
     private val items = mutableListOf<String>()
 
-    override fun list(): List<String> = items.toList()
+    override suspend fun list(): List<String> = items.toList()
 
-    override fun add(text: String) {
+    override suspend fun add(text: String) {
         items.add(element = text)
     }
 }

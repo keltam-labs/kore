@@ -21,6 +21,7 @@ kore {
 | `app()` | Marca el módulo como app. El plugin también lo infiere con `application` o `com.android.application`. | `kore.app=true` y `kore.start=false` en apps. |
 | `androidHost(sharedPackage = "…")` | Delega el arranque del launcher Android al paquete del módulo KMP. Permite activar el [puente MCP](/kore/guias/mcp/) únicamente en variantes depurables. | Ninguno. |
 | `formatting = false` | Impide que Kore agregue su formato Kotlin en este módulo. Conserva los formatos propios y la configuración de E3. | Ninguno. |
+| `mocks = false` | Desactiva Mokkery en este módulo. Es independiente de `testing()`. | Ninguno. |
 | `namedArguments = false` | Desactiva E3 en este módulo. Por defecto está activo y requiere Kotlin 2.5.x. | Ninguno. |
 | `design()` | Declara un módulo del [design system](/kore/guias/design-system/). | `kore.layer=design`. |
 | `designCheck` | Elige `Strict` (predeterminado), `Warn` u `Off` para las reglas del tema. | `kore.designCheck`. |
@@ -32,6 +33,20 @@ kore {
 | Ruta del proyecto | Identifica al módulo sin necesidad de configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
 La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+
+## Mocks
+
+Kore aplica `dev.mokkery` 3.7.0 por defecto con Kotlin 2.5.x. La regla de Mokkery selecciona los
+source sets cuyo nombre empieza por `test` o contiene `Test`. Incluye `commonTest`, `jvmTest`,
+`desktopTest`, `androidHostTest`, `iosTest` y `test` de JVM. Mokkery agrega su runtime a
+`testImplementation` en JVM y a `commonTest` en KMP. Las compilaciones de producción
+estándar quedan fuera. Consulta la [guía de pruebas](/kore/guias/pruebas/).
+
+Con otra versión de Kotlin, Kore omite Mokkery y emite un aviso por build, incluso con E3 desactivado.
+Para usar Mokkery en los tests unitarios de una app con Kotlin integrado de AGP 9, declara
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en los plugins de la raíz.
+Si usas la versión incompatible que trae AGP, puedes probar el módulo KMP compartido con
+`androidHostTest` y silenciar el aviso en la app con `kore { mocks = false }`.
 
 ## Argumentos nombrados y formato
 
@@ -131,6 +146,7 @@ con precedencia para la capa explícita de su script.
 |---|---|---|
 | Runtime o anotaciones según la capa e integraciones opcionales | `implementation` | `commonMainImplementation` |
 | `kore-compiler` | `ksp` | `kspCommonMainMetadata` |
+| Runtime de Mokkery | `testImplementation` | `commonTestImplementation` en la jerarquía estándar |
 | `kore-test` con `testing()` | `testImplementation` | `commonTestImplementation` |
 
 El plugin agrega los artefactos de Kore con su misma versión. En multiplataforma agrega

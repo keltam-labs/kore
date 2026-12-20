@@ -23,6 +23,14 @@
 			"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
 		},
 		{
+			"message": "[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
+			"correction": "Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`.",
+			"group": "Mocks",
+			"severity": "warning",
+			"anchor": "kore-38f30eb12d37",
+			"context": "Una vez por build si se solicitan mocks con otra versión de Kotlin."
+		},
+		{
 			"message": "[Kore] kore.app=false no admite un punto de entrada @Kore",
 			"correction": "Declarar la entrada en la app.",
 			"group": "Opciones y descubrimiento",

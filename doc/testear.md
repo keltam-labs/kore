@@ -6,6 +6,16 @@ plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cam
 un mensaje claro si no pasa, y `collectUiEffects`, que junta los efectos que envía el ViewModel.
 Los tests de Kore usan este mismo artefacto.
 
+## Qué se prueba y qué se sustituye
+
+El tipo bajo prueba es real. Mokkery sustituye interfaces externas, como repositorios, fuentes de datos y servicios.
+Para probar un ViewModel, construye sus casos de uso reales e inyecta los mocks en sus constructores.
+Para probar un caso de uso, llama a su único `invoke` y comprueba el resultado y las llamadas al repositorio.
+Para probar un repositorio, sustituye sus fuentes. Los mappers son funciones puras y se prueban sin mocks.
+
+El módulo `fixture` comparte solo builders de datos. Cada función da valores por defecto que el test puede
+sobrescribir, por ejemplo `buildNote(text = "Regar")`. El mock se crea en el test que define su comportamiento.
+
 ## Probar la pantalla
 
 Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
@@ -15,11 +25,21 @@ usa el estado de `ScreenPreview` sin iniciar Koin.
 
 ```kotlin
 setContent {
-    ScreenPreview(NotesUiState()) { NotesScreen() }
+    ScreenPreview(uiState = NotesUiState()) {
+        NotesScreen()
+    }
 }
 ```
 
 ## La dependencia
+
+Con Kotlin 2.5.x, el plugin de Kore configura Mokkery 3.7.0 para tests de KMP, JVM y Android.
+Para los tests unitarios de apps con Kotlin integrado de AGP 9, declara
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en el bloque `plugins` de la raíz.
+Con una versión de Kotlin incompatible, Kore omite Mokkery y avisa una vez por build.
+`kore { mocks = false }` lo desactiva sin aviso. Usa `kore { testing() }` para agregar `kore-test` de forma independiente.
+
+Si configuras las dependencias a mano, aplica `id("dev.mokkery") version "3.7.0"` al módulo y agrega lo siguiente.
 
 ```kotlin
 // build.gradle.kts del módulo con los ViewModels
@@ -43,19 +63,41 @@ dispatchers de test quedan a mano sin otra dependencia. Usa la misma versión qu
 ## Un test
 
 ```kotlin
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+
 class SessionViewModelTest {
 
     @Test
     fun givenOpenSession_whenClose_thenStateIsClosedAndSendsClosed() = runKoreTest {
-        val viewModel = SessionViewModel(SavedStateHandle(), FakeSessionRepository())
-        viewModel.bindKoreIntents { intent -> dispatchSessionViewModelIntent(viewModel, intent) }
-        val effects = collectUiEffects(viewModel)
+        val repository = mock<SessionRepository>()
+        everySuspend { repository.close() } returns Unit
+        val viewModel = SessionViewModel(
+            savedStateHandle = SavedStateHandle(),
+            repository = repository,
+        )
+        viewModel.bindKoreIntents { intent ->
+            dispatchSessionViewModelIntent(
+                viewModel = viewModel,
+                intent = intent,
+            )
+        }
+        val effects = collectUiEffects(handler = viewModel)
 
-        viewModel.execUiIntent(SessionUiIntent.Close)
-        awaitIdle(viewModel)
+        viewModel.execUiIntent(intent = SessionUiIntent.Close)
+        awaitIdle(owner = viewModel)
 
-        assertEquals(SessionUiState(open = false), viewModel.uiState)
-        assertEquals(listOf<SessionUiEffect>(SessionUiEffect.Closed), effects)
+        assertEquals(
+            expected = SessionUiState(open = false),
+            actual = viewModel.uiState,
+        )
+        assertEquals(
+            expected = listOf<SessionUiEffect>(element = SessionUiEffect.Closed),
+            actual = effects,
+        )
+        verifySuspend { repository.close() }
     }
 }
 ```
@@ -72,31 +114,33 @@ Paso a paso:
    el módulo de Koin generado. Se conecta una sola vez por ViewModel. Sin
    `bindKoreIntents`, los intents esperan sin atenderse: a los 5 segundos del primer intent Kore avisa una vez en
    `UncaughtIntentErrors`, y el mensaje de `awaitIdle` sugiere esa causa.
-4. **`collectUiEffects(viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que
+4. **`collectUiEffects(handler = viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que
    los va juntando, en orden. Cada efecto queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se
    enviaron antes de llamarla llegan enseguida. Como cada efecto se entrega una sola vez, el test no colecta además
    con `viewModel.collectUiEffects { }`. Recibe con un `UnconfinedTestDispatcher`, que es API experimental de
    coroutines, pero el opt-in queda dentro de `kore-test`: el test no necesita `@OptIn`.
 5. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
    correr ahí mismo, sin avanzar el reloj, hasta su primera suspensión.
-6. **`awaitIdle(viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
+6. **`awaitIdle(owner = viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
    que termina su corrutina, con lo que lanzó dentro (`coroutineScope { launch { } }`, `awaitAll`), y también los
    intents que envió a su vez. Después, el test afirma sobre `uiState`, los substates o los efectos recibidos.
+7. **`verifySuspend`** comprueba la llamada una vez que termina el intent. Para trabajo independiente,
+   espera con `awaitCondition` un cambio observable de estado y verifica la llamada una sola vez.
 
 ## Esperar
 
 | Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
 |---|---|---|
-| `awaitIdle(viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` sigue con intents en curso después de esperar 10s» |
+| `awaitIdle(owner = viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` sigue con intents en curso después de esperar 10s» |
 | `awaitCondition { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «La condición de awaitCondition no se cumplió después de esperar 10s» |
 
 `awaitIdle` es la que conviene casi siempre. `awaitCondition` sirve para lo que no cuenta como intent en curso: lo que
 el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a
-`UncaughtIntentErrors`. Las dos aceptan otro plazo: `awaitIdle(viewModel, timeout = 2.seconds)`.
+`UncaughtIntentErrors`. Las dos aceptan otro plazo: `awaitIdle(owner = viewModel, timeout = 2.seconds)`.
 
 Las dos vuelven sin suspender si el ViewModel ya está ocioso o la condición ya se cumple. Si no, esperan con el reloj
 real, en un hilo de `Dispatchers.Default`: el intent puede estar esperando a otro hilo (un
-`withContext(Dispatchers.Default)` en un repositorio) y con el reloj del test el plazo vencería enseguida. Mientras
+`withContext(context = Dispatchers.Default)` en un repositorio) y con el reloj del test el plazo vencería enseguida. Mientras
 esperan, el test queda suspendido y `runTest` avanza el reloj del test, así que los temporizadores del ViewModel
 pueden vencer entretanto (ver abajo).
 

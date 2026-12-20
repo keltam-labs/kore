@@ -1,11 +1,11 @@
-Creados: 2
+Creados: 3
 Modificados: 0
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUC.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase params
+// kore:test usecase v2 params
 @UseCase
 class EditarUC {
     data class Params(
@@ -17,6 +17,7 @@ class EditarUC {
 === features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUCTest.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 
+import com.ejemplo.notas.features.notes.fixture.buildEditarParams
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,7 +25,7 @@ class EditarUCTest {
     @Test
     fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
         val useCase = EditarUC()
-        val params = EditarUC.Params(text = " Listo ")
+        val params = buildEditarParams()
         val result = useCase(params = params)
 
         assertEquals(
@@ -32,4 +33,12 @@ class EditarUCTest {
             actual = result,
         )
     }
+}
+=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/EditarFixture.kt ===
+package com.ejemplo.notas.features.notes.fixture
+
+import com.ejemplo.notas.features.notes.domain.usecase.EditarUC
+
+fun buildEditarParams(text: String = " Listo "): EditarUC.Params {
+    return EditarUC.Params(text = text)
 }

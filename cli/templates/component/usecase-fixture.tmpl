@@ -1,0 +1,12 @@
+package {{.Package}}
+
+import {{.FeaturePackage}}.domain.usecase.{{.Name}}UC
+{{if .Params}}
+fun build{{.Name}}Params(text: String = "{{if .Example}}Comprar pan{{else}} Listo {{end}}"): {{.Name}}UC.Params {
+    return {{.Name}}UC.Params(text = text)
+}
+{{end}}{{if .Result}}
+fun build{{.Name}}Result(text: String{{if .Example}}?{{end}} = "{{if .Example}}Comprar pan{{else}}Listo{{end}}"): {{.Name}}UC.Result {
+    return {{.Name}}UC.Result(text = text)
+}
+{{end -}}

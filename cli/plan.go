@@ -28,6 +28,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"quote":              kotlinString,
 	"split":              strings.Fields,
 	"featurePackageName": featurePackageName,
+	"usecaseBase":        func(name string) string { return strings.TrimSuffix(name, "UC") },
 	"apiBase":            func(name string) string { return strings.TrimSuffix(name, "RemoteDS") },
 }).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
 

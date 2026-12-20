@@ -24,7 +24,7 @@ Todos usan el grupo Maven `com.keltam.kore`.
 | `kore-test` | Helpers de ViewModel, reloj virtual y `fakeHttpClient`. |
 | `kore-compiler` | Procesador KSP2, para la configuración de procesamiento. |
 | `kore-networking` | Contratos HTTP, clientes Ktor y errores de red tipados. |
-| `kore-gradle-plugin` | Implementación del plugin Gradle `com.keltam.kore`, publicado con su marcador. |
+| `kore-gradle-plugin` | Implementación del plugin Gradle `com.keltam.kore`, con su marcador y Mokkery para tests. |
 | `kore-ktlint-rules` | Reglas de formato de Kore para ktlint y Spotless. |
 | `kore-named-arguments` | Plugin FIR para comprobar y migrar los argumentos nombrados (E3). |
 
@@ -111,6 +111,7 @@ desde el repositorio de tu app se requiere el token clásico.
 | Requisito | Versión o plataforma |
 |---|---|
 | Kotlin | 2.5 o superior para las bibliotecas. E3 y su migración requieren 2.5.x. Con otra versión se omite E3 y se avisa una vez por build. |
+| Mokkery | 3.7.0 con Kotlin 2.5.x. Tests de KMP, JVM y Android. [Configuración para AGP 9](/kore/referencia/plugin/#mocks). |
 | Gradle | 9.6.0 o superior para el plugin de Kore. |
 | KSP | KSP2 (2.3.15). |
 | JVM y Android | JDK 17 o superior. |

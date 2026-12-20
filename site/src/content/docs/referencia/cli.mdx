@@ -51,11 +51,11 @@ kore new screen perfil Detalle --description "Muestra el perfil"
 | `kore new screen <feature> <Nombre>` | `--graph <Grafo>` selecciona el grafo. `--shell <Clave>` agrega `@InShell`. `--description <texto>` genera `@Description` en la clase de la ruta. `--route-args <campo,...>` agrega argumentos obligatorios al patrón predeterminado. `--deep-link <patrón>` elige el patrón completo y genera un argumento obligatorio por cada marcador `{campo}`. | Ruta tipada, pantalla con `@KoreScreen`, contrato MVI, ViewModel y test. |
 | `kore new graph <Nombre>` | `--shell <Clave>` y `--host <Clave>` eligen claves existentes de rutas. | Objeto `KoreGraph` en `navigation/routes`. |
 | `kore new shell <Nombre>` | | Clave con sufijo `Shell` en rutas y composable `@KoreShell` en `apps/main`. |
-| `kore new usecase <feature> <Nombre>` | `--params` y `--result` agregan los tipos correspondientes. | Caso de uso con sufijo `UC` y test. |
-| `kore new repository <feature> <Nombre>` | | Contrato `Repository` en dominio, `RepositoryImpl` en datos, fake en `fixture` y test. |
+| `kore new usecase <feature> <Nombre>` | `--params` y `--result` agregan los tipos correspondientes. | Caso de uso con sufijo `UC`, test y builders en `fixture` para los tipos solicitados. |
+| `kore new repository <feature> <Nombre>` | | Contrato `Repository` en dominio, `RepositoryImpl` en datos, builder de datos en `fixture` y test del repositorio real con un mock del almacén. |
 | `kore new datasource <feature> <Nombre>` | Exactamente uno de `--local` y `--remote`. | Fuente `LocalDS` o `RemoteDS` y test. |
 | `kore new api <feature> <Nombre>` | | Interfaz `@RemoteDS`, modelo, DTO, mapper y prueba con `fakeHttpClient`. Configura `networking()`, `testing()` y serialización en datos. |
-| `kore new test <feature> <Clase>` | | Test para una clase existente. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
+| `kore new test <feature> <Clase>` | | Reproduce el test del componente generado, incluidos sus mocks de Mokkery. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
 | `kore docs` | `--spec`, `--out`, `--observed`, `--check`, `--force`. | Documentación a partir del Kore spec v4. La CLI también lee v2 y v3. |
 | `kore mcp` | `--dir <ruta>` selecciona la raíz del proyecto. | Servidor MCP por stdio para consultar el spec y operar una app depurable con el puente activo. |
 | `kore version` | `--json` permite leer la versión desde un script. | La versión de la CLI. |

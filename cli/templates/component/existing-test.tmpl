@@ -10,15 +10,15 @@ class {{.Name}}Test {
     @Ignore
     @Test
     fun `Dado un componente cuando se ejecuta entonces cumple su contrato`(){{if eq .Description "viewmodel"}} = runKoreTest{{else if eq .Description "api"}} = runTest{{end}} {
-        {{if eq .Description "viewmodel"}}// Prepara el ViewModel y vincula el despacho generado.
+        {{if eq .Description "viewmodel"}}// Usa mock<Repositorio>() de Mokkery y casos de uso reales. Vincula el despacho generado.
         // Envía un intent y espera a que el ViewModel quede inactivo.
-        // Comprueba el estado o los efectos.
+        // Comprueba el estado y los efectos. Verifica las llamadas con verifySuspend.
         {{else if eq .Description "api"}}// Prepara un MockEngine y crea la API con el cliente de prueba.
         // Ejecuta la petición.
         // Comprueba la ruta de la petición y la respuesta decodificada.
-        {{else}}// Prepara el componente con las dependencias que necesita.
+        {{else}}// Usa el componente real y mock<Interfaz>() de Mokkery para sus dependencias externas.
         // Ejecuta la operación que quieres probar.
-        // Comprueba el resultado o el estado.
+        // Comprueba el resultado y las llamadas con verify o verifySuspend.
         {{end}}fail(message = "Completa la prueba de {{.Name}} y quita @Ignore")
     }
 }

@@ -1,29 +1,40 @@
 package {{.Package}}
 
-import kotlin.test.Test
+{{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import kotlinx.coroutines.test.runTest
+{{end}}{{if .Params}}import {{.FeaturePackage}}.fixture.build{{usecaseBase .Name}}Params
+{{end}}{{if .Result}}import {{.FeaturePackage}}.fixture.build{{usecaseBase .Name}}Result
+{{end}}import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class {{.Name}}Test {
     @Test
-    {{if .Example}}fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
-        val useCase = {{.Name}}()
-        val params = {{.Name}}.Params(text = " Comprar pan ")
+    {{if .Example}}fun `Dado un texto con espacios cuando se agrega entonces se guarda limpio`() = runTest {
+        val repository = mock<NotesRepository>()
+        everySuspend { repository.add(text = "Comprar pan") } returns Unit
+        val useCase = {{.Name}}(repository = repository)
+        val params = buildAddNoteParams(text = " Comprar pan ")
 
         val result = useCase(params = params)
 
         assertEquals(
-            expected = {{.Name}}.Result(text = "Comprar pan"),
+            expected = buildAddNoteResult(),
             actual = result,
         )
+        verifySuspend { repository.add(text = "Comprar pan") }
     }
     {{else}}fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
         val useCase = {{.Name}}()
-        {{if .Params}}val params = {{.Name}}.Params(text = " Listo ")
+        {{if .Params}}val params = build{{usecaseBase .Name}}Params()
         {{end}}
         val result = useCase({{if .Params}}params = params{{end}})
 
         assertEquals(
-            expected = {{if .Result}}{{.Name}}.Result(text = "Listo"){{else}}"Listo"{{end}},
+            expected = {{if .Result}}build{{usecaseBase .Name}}Result(){{else}}"Listo"{{end}},
             actual = result,
         )
     }

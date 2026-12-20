@@ -39,7 +39,15 @@ cuando recibe la tarea guardada. Al borrar, quita del estado la tarea con el id 
 
 ## Pruébalo
 
-El escenario `editing` se ejecuta con el repositorio fake. En `reload`, un doble que falla una vez prueba la recuperación sin tocar el origen de datos de la app.
+`buildTask` da valores por defecto para que el test solo indique el título de la tarea.
+El test crea un mock de `TasksRepository` con Mokkery. `everySuspend` define cómo responde al cargar y
+agregar. El ViewModel y `SaveTaskUC` son reales. Después de `awaitIdle`, `verifySuspend` comprueba que
+el repositorio recibe el título sin espacios en los extremos. El test comprueba también el estado y el efecto.
+
+<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[23, 63]} />
+
+El escenario `editing` comprueba las llamadas al agregar, editar y borrar. En `reload`, la primera
+consulta falla y la segunda devuelve las tareas iniciales.
 
 <MviTimeline step={step} />
 
@@ -57,7 +65,7 @@ El escenario `editing` se ejecuta con el repositorio fake. En `reload`, un doble
   question="¿Qué recibe el ViewModel para poder sustituir los datos en el test?"
   options={["La interfaz TasksRepository", "Un TasksRemoteDS construido dentro de la acción", "La lista que pinta Compose"]}
   answer={0}
-  explanation="El constructor permite usar MemoryTasks en el test y el repositorio registrado por KSP en la app."
+  explanation="El constructor permite usar un mock de TasksRepository en el test y el repositorio registrado por KSP en la app."
 />
 
 <StepProgress step={step} />

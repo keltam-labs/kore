@@ -8,6 +8,10 @@ import com.keltam.kore.handler.getUiSubstate
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.collectUiEffects
 import com.keltam.kore.test.runKoreTest
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -18,13 +22,16 @@ import kotlin.test.assertNull
 class SnackbarTest {
     @Test
     fun addingTaskFocusesDraftAndDismissesNoticeAfterThreeSeconds() = runKoreTest {
-        val fake = MemoryTasks()
+        val repository = mock<TasksRepository>()
+        val added = buildTask(title = "Ordenar la mesa")
+        everySuspend { repository.reload() } returns emptyList()
+        everySuspend { repository.add(title = added.title) } returns added
         val vm =
             TasksViewModel(
                 handle = SavedStateHandle(),
-                repository = fake,
+                repository = repository,
                 saveTask = SaveTaskUC(
-                    repository = fake,
+                    repository = repository,
                     policy = TitlePolicy(),
                 ),
             )
@@ -46,11 +53,9 @@ class SnackbarTest {
                 actual = vm.getUiSubstate<Notice>(),
             )
             awaitIdle(owner = vm)
+            verifySuspend { repository.add(title = added.title) }
             assertEquals(
-                expected = Task(
-                    id = 3,
-                    title = "Ordenar la mesa",
-                ),
+                expected = added,
                 actual = vm.uiState.tasks.last(),
             )
             assertEquals(

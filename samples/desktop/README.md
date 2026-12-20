@@ -16,6 +16,8 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 - **`feature:about`** contiene la pantalla «Acerca de» y su ViewModel, que publica la señal al terminar el reinicio.
 - **`navigation:routes`** declara las rutas, el grafo `NotesGraph` y la clave de su Shell.
 - **`app`** implementa con `@KoreShell` el menú lateral y aporta el motor de `FakeServer` a Koin.
+  El servidor mantiene las notas entre peticiones HTTP de la app y también sirve a las pruebas de la app.
+  Las pruebas unitarias de Notas usan Mokkery para sustituir la interfaz del repositorio.
   «Inicio» y «Acerca de» usan `navigate(R) { restoreStack() }`. Abre «Ayuda» en Inicio y
   «Detalles del servidor» en Acerca de para comprobar cómo se restaura cada pila al cambiar de sección.
 

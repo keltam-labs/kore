@@ -617,15 +617,26 @@ al archivo de prueba para usar `bindKoreIntents`.
 ```kotlin
 @Test
 fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
-    val repository = FakeNotesRepository()
-    val viewModel = NotesViewModel(SavedStateHandle(), AddNoteUC(repository), repository).also { viewModel ->
-        viewModel.bindKoreIntents { intent -> dispatchNotesViewModelIntent(viewModel, intent) }
+    val repository = mock<NotesRepository>()
+    val viewModel = NotesViewModel(
+        savedStateHandle = SavedStateHandle(),
+        addNote = AddNoteUC(repository = repository),
+        repository = repository,
+    )
+    viewModel.bindKoreIntents { intent ->
+        dispatchNotesViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
     }
 
-    viewModel.execUiIntent(NotesUiIntent.UpdateDraft("Llamar a Ana"))
-    awaitIdle(viewModel)
+    viewModel.execUiIntent(intent = NotesUiIntent.UpdateDraft(text = "Llamar a Ana"))
+    awaitIdle(owner = viewModel)
 
-    assertEquals("Llamar a Ana", viewModel.uiState.draft)
+    assertEquals(
+        expected = "Llamar a Ana",
+        actual = viewModel.uiState.draft,
+    )
 }
 ```
 

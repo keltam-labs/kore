@@ -190,6 +190,12 @@ Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la
 |---|---|---|
 | E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>. | Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`. | Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP. |
 
+### Mocks
+
+| Mensaje | Qué hacer | Cuándo sale |
+|---|---|---|
+| Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>. | Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`. | Una vez por build si se solicitan mocks con otra versión de Kotlin. |
+
 ### Opciones y descubrimiento
 
 | Mensaje | Qué hacer |

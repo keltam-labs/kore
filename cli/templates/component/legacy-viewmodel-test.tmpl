@@ -1,0 +1,44 @@
+@file:OptIn(KoreInternalApi::class)
+
+package {{.Package}}
+
+import androidx.lifecycle.SavedStateHandle
+import com.keltam.kore.KoreInternalApi
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
+import {{.FeaturePackage}}.domain.usecase.AddNoteUC
+import {{.FeaturePackage}}.fixture.FakeNotesRepository
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class {{.Name}}ViewModelTest {
+    @Test
+    fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
+        val repository = FakeNotesRepository()
+        val vm = {{.Name}}ViewModel(
+            savedStateHandle = SavedStateHandle(),
+            repository = repository,
+            addNote = AddNoteUC(),
+        )
+        vm.bindKoreIntents {
+            dispatch{{.Name}}ViewModelIntent(
+                viewModel = vm,
+                intent = it,
+            )
+        }
+        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "Comprar pan"))
+        awaitIdle(owner = vm)
+
+        vm.execUiIntent(intent = {{.Name}}UiIntent.Add)
+        awaitIdle(owner = vm)
+
+        assertEquals(
+            expected = listOf(element = "Comprar pan"),
+            actual = vm.uiState.notes,
+        )
+        assertEquals(
+            expected = "",
+            actual = vm.uiState.draft,
+        )
+    }
+}

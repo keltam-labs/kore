@@ -55,7 +55,7 @@ La documentación:
 | `com.keltam.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
 | `com.keltam.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
 | `com.keltam.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
-| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime, KSP, el formato y E3 en Kotlin Multiplatform, JVM y apps Android |
+| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime, KSP, el formato y E3. Agrega Mokkery a los tests de Kotlin Multiplatform, JVM y Android |
 | `com.keltam.kore:kore-ktlint-rules` | Con tests | Reglas de formato de Kore para ktlint |
 | `com.keltam.kore:kore-named-arguments` | Con tests | Plugin FIR para comprobar y migrar los argumentos nombrados (E3) |
 
@@ -105,6 +105,10 @@ Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/)
   (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.13.0 (`runtime` y `ui`) y
   `koin-compose-viewmodel` 4.2.2. `kore-networking` suma `ktor-client-core` 3.6.2 y
   `kotlinx-serialization-json` 1.11.0.
+
+| Herramienta de mocks | Versión | Compilaciones |
+|---|---|---|
+| Mokkery (`dev.mokkery`) | 3.7.0 con Kotlin 2.5.x | Tests de KMP (incluido `androidHostTest`), JVM y apps Android. |
 
 ## Usarlo
 
@@ -202,6 +206,7 @@ kore {
     packageName.set("com.ejemplo.app")
     // compose()   // agrega kore-compose
     // networking() // habilita Ktor, las interfaces @RemoteDS y @DtoMapper
+    // mocks = false // desactiva Mokkery en este módulo
     // testing()   // agrega kore-test a las dependencias de test
 }
 ```
@@ -352,6 +357,11 @@ Lo que conviene saber del runtime:
   demora al siguiente, pero no lo cancela. Lo que se reemplaza al llegar algo nuevo (un diálogo, un snackbar) es un
   `UiSubstate`. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y el descarte llega a
   `UncaughtIntentErrors`.
+
+Kore aplica Mokkery por defecto con Kotlin 2.5.x. Con otra versión avisa una vez por build y lo omite.
+Para los tests unitarios de apps con Kotlin integrado de AGP 9, declara
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en el bloque `plugins` de la raíz.
+La CLI genera builders de datos en `fixture`. Los tests usan ViewModels y casos de uso reales con mocks de las interfaces externas.
 
 Para probar los ViewModels está `com.keltam.kore:kore-test`. `runKoreTest { }` instala en
 `KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace

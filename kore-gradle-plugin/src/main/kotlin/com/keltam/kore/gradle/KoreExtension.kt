@@ -12,6 +12,9 @@ abstract class KoreExtension
         /** Comprueba E3 en todas las compilaciones de este módulo. */
         var namedArguments: Boolean = true
 
+        /** Habilita Mokkery en las compilaciones de test del módulo. */
+        var mocks: Boolean = true
+
         /** Agrega el formato Kotlin de Kore a Spotless si el proyecto no tiene uno propio. */
         var formatting: Boolean = true
 

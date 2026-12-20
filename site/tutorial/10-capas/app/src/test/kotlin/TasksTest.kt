@@ -9,6 +9,11 @@ import com.keltam.kore.test.awaitCondition
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.collectNavigation
 import com.keltam.kore.test.runKoreTest
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
@@ -24,12 +29,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+internal fun buildTask(
+    id: Int = 1,
+    title: String = "Comprar pan",
+): Task = Task(
+    id = id,
+    title = title,
+)
+
 private val initial = listOf(
-    Task(
-        id = 1,
-        title = "Comprar pan",
-    ),
-    Task(
+    buildTask(),
+    buildTask(
         id = 2,
         title = "Regar las plantas",
     ),
@@ -47,7 +57,25 @@ class TasksTest {
     }
 
     private suspend fun TestScope.editing(timeline: Timeline) {
-        val vm = newViewModel(repository = MemoryTasks())
+        val repository = mock<TasksRepository>()
+        val added = buildTask(
+            id = 3,
+            title = "Ordenar el escritorio",
+        )
+        val edited = buildTask(
+            id = 2,
+            title = "Regar el jardín",
+        )
+        everySuspend { repository.reload() } returns initial
+        everySuspend { repository.add(title = added.title) } returns added
+        everySuspend {
+            repository.edit(
+                id = edited.id,
+                title = edited.title,
+            )
+        } returns edited
+        everySuspend { repository.delete(id = 1) } returns Unit
+        val vm = newViewModel(repository = repository)
         val observer = observe(vm = vm)
         try {
             vm.execUiIntent(intent = TasksIntent.Init)
@@ -78,10 +106,7 @@ class TasksTest {
             vm.execUiIntent(intent = TasksIntent.Add)
             awaitIdle(owner = vm)
             assertEquals(
-                expected = Task(
-                    id = 3,
-                    title = "Ordenar el escritorio",
-                ),
+                expected = added,
                 actual = vm.uiState.tasks.last(),
             )
             assertEquals(
@@ -166,10 +191,7 @@ class TasksTest {
             awaitIdle(owner = vm)
             assertNull(actual = vm.getUiSubstate<EditTask>())
             assertEquals(
-                expected = Task(
-                    id = 2,
-                    title = "Regar el jardín",
-                ),
+                expected = edited,
                 actual = vm.uiState.tasks[1],
             )
             observer.capture(
@@ -198,6 +220,15 @@ class TasksTest {
                 id = "delete",
                 origin = "ui",
             )
+            verifySuspend {
+                repository.reload()
+                repository.add(title = added.title)
+                repository.edit(
+                    id = edited.id,
+                    title = edited.title,
+                )
+                repository.delete(id = 1)
+            }
             timeline.scenario(
                 id = "editing",
                 label = "Agregar, editar y borrar tareas",
@@ -211,17 +242,15 @@ class TasksTest {
     private suspend fun TestScope.reload(timeline: Timeline) {
         val response = CompletableDeferred<Unit>()
         var attempts = 0
-        val vm = newViewModel(
-            repository = object : TasksRepository by MemoryTasks() {
-                override suspend fun reload(): List<Task> {
-                    if (++attempts == 1) {
-                        response.await()
-                        error(message = "Fallo simulado de carga")
-                    }
-                    return initial
-                }
-            },
-        )
+        val repository = mock<TasksRepository>()
+        everySuspend { repository.reload() } calls {
+            if (++attempts == 1) {
+                response.await()
+                error(message = "Fallo simulado de carga")
+            }
+            initial
+        }
+        val vm = newViewModel(repository = repository)
         val observer = observe(vm = vm)
         try {
             vm.execUiIntent(intent = TasksIntent.Init)
@@ -275,16 +304,14 @@ class TasksTest {
     }
 
     private suspend fun TestScope.signal(timeline: Timeline) {
-        val refreshed = initial + Task(
+        val refreshed = initial + buildTask(
             id = 3,
             title = "Doblar la ropa",
         )
         var loads = 0
-        val vm = newViewModel(
-            repository = object : TasksRepository by MemoryTasks() {
-                override suspend fun reload(): List<Task> = if (++loads == 1) initial else refreshed
-            },
-        )
+        val repository = mock<TasksRepository>()
+        everySuspend { repository.reload() } calls { if (++loads == 1) initial else refreshed }
+        val vm = newViewModel(repository = repository)
         val sync = RefreshViewModel(handle = SavedStateHandle())
         val receiver = observe(vm = vm)
         val tasksNavigation = collectNavigation(viewModel = vm)
@@ -474,35 +501,3 @@ class TasksTest {
 }
 
 private fun Task.json() = mapOf("id" to id, "title" to title)
-
-internal class MemoryTasks : TasksRepository {
-    private var tasks = initial
-    private var nextId = 3
-
-    override suspend fun reload() = tasks
-
-    override suspend fun add(title: String): Task {
-        val task = Task(
-            id = nextId++,
-            title = title,
-        )
-        tasks = tasks + task
-        return task
-    }
-
-    override suspend fun edit(
-        id: Int,
-        title: String,
-    ): Task {
-        val task = Task(
-            id = id,
-            title = title,
-        )
-        tasks = tasks.map { if (it.id == id) task else it }
-        return task
-    }
-
-    override suspend fun delete(id: Int) {
-        tasks = tasks.filterNot { it.id == id }
-    }
-}

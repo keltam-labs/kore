@@ -43,7 +43,7 @@ del plugin de Kore y de las dependencias de `gradle/libs.versions.toml`. La vers
 se fija en `gradle/wrapper/gradle-wrapper.properties`.
 
 `apps/main` reúne las features, arranca Kore y aloja el `NavHost`. Cada capa de una feature es
-un proyecto Gradle. `fixture` es opcional y comparte datos y dobles entre tests.
+un proyecto Gradle. `fixture` es opcional y comparte solo builders de datos entre tests.
 
 ## Cuándo crear una feature
 
@@ -102,14 +102,14 @@ infracción. El [plugin](/kore/referencia/plugin/) permite elegir `Strict` (fall
 
 | Prueba | Qué comprueba |
 |---|---|
-| ViewModel | En `commonTest`, usa `kore-test` para conectar el despacho generado, enviar el intent y comprobar estado o efectos. |
-| Caso de uso | En `domain/commonTest`, llama a `invoke` con una entrada y comprueba la regla de negocio. |
-| Mapper | En `data/commonTest`, transforma un DTO y comprueba el modelo de dominio. |
-| Repositorio | En `data/commonTest`, conecta el repositorio real con sus fuentes y comprueba el resultado a través de su contrato de dominio. |
+| ViewModel | En `commonTest`, usa `kore-test` para conectar el despacho generado, enviar el intent y comprobar estado y efectos. Usa casos de uso reales y verifica las llamadas a los mocks de repositorios. |
+| Caso de uso | En `domain/commonTest`, llama a `invoke` con una entrada y comprueba el resultado y las llamadas al repositorio mockeado. |
+| Mapper | En `data/commonTest`, sin mocks, transforma un DTO y comprueba el modelo de dominio. |
+| Repositorio | En `data/commonTest`, conecta el repositorio real con mocks de sus fuentes y comprueba el resultado a través de su contrato de dominio. |
 | API | En `data/commonTest`, prueba la implementación generada con `fakeHttpClient` para comprobar método, ruta y decodificación. |
 | DI | Carga los módulos de Koin del escenario y resuelve los contratos, casos de uso o ViewModels que conecta el registro generado. |
 | UI | En `desktopTest`, usa `runComposeUiTest` para comprobar lo que muestra la pantalla y las interacciones. |
 
-Comparte los fakes escritos a mano y los builders en `fixture`. Nombra los tests con backticks,
+En `fixture`, crea funciones con valores por defecto para construir modelos y sobrescribe solo los datos del escenario. Crea los mocks con Mokkery en el test. Nombra los tests con backticks,
 en español, con ASCII y sin guiones bajos, por ejemplo
 `` `Dado un borrador cuando se agrega entonces aparece la nota` ``.

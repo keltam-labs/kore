@@ -7,6 +7,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- El plugin de Kore aplica Mokkery 3.7.0 a los tests de KMP, JVM y Android con Kotlin 2.5.x.
+  Con Kotlin integrado de AGP 9, declara `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en la raíz.
+  `kore { mocks = false }` lo desactiva por módulo. La CLI genera builders de datos en `fixture`
+  y pruebas con mocks de repositorios y fuentes de datos.
+
 - Se publican `com.keltam.kore:kore-named-arguments` y `com.keltam.kore:kore-ktlint-rules`
   con la versión de Kore. El plugin configura Spotless si falta un formato Kotlin.
 

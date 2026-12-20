@@ -29,6 +29,10 @@ La prueba del escenario de señales también recoge las órdenes del ViewModel.
 `assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
 Consulta [Pruebas de ViewModel](/kore/guias/pruebas/#navegación).
 
+Este ViewModel guarda las tareas en su estado. En [Capas](/kore/tutorial/10-capas/) aparece
+la interfaz del repositorio y el test usa Mokkery para controlar sus respuestas. El ViewModel
+y el caso de uso siguen siendo reales.
+
 ## Pruébalo
 
 Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.
