@@ -1,66 +1,58 @@
-# Notas, la app de ejemplo
+# Notes desktop sample
 
-Una app de escritorio en Compose Multiplatform que compila y se prueba en el CI con el código de Kore de este
-repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora de 400 ms para mostrar la carga.
+Notes is a Compose Multiplatform desktop app. CI builds and tests it against the Kore source in this repository.
+A Ktor `MockEngine` handles requests in memory with a 400 ms delay so you can see the loading state.
+
+Run these commands from the repository root with JDK 21.
 
 ```bash
 ./gradlew :samples:desktop:app:run
 ./gradlew :samples:desktop:app:test :samples:desktop:feature:notes:test
 ```
 
-- **`core:network`** registra dos clientes con `@HttpClientInstance`. `NotesRemoteDS` usa el de
-  defecto, y `StatusRemoteDS` usa el cliente `status` para consultar el estado y reiniciar las notas.
-- **`feature:notes`** convierte el DTO de red a `Note` con `@DtoMapper` y envía el alta como JSON.
-  `NotesScreenTest` escribe y guarda una nota con la pantalla y el ViewModel reales y un mock del repositorio.
-  `NotesRepositoryIntegrationTest` verifica el POST y la traducción de errores con la fuente generada y `fakeHttpClient`.
-  El repositorio comparte una cola para altas y bajas con `@SharedQueue`; la lectura usa `@Concurrent`
-  para poder consultar la lista mientras una escritura está en curso.
-- **`feature:about`** contiene la pantalla «Acerca de» y su ViewModel, que publica la señal al terminar el reinicio.
-- **`navigation:routes`** declara las rutas, el grafo `NotesGraph` y la clave de su Shell.
-- **`app`** implementa con `@KoreShell` el menú lateral y aporta el motor de `FakeServer` a Koin.
-  El servidor mantiene las notas entre peticiones HTTP de la app y también sirve a las pruebas de la app.
-  Las pruebas unitarias de Notas usan Mokkery para sustituir la interfaz del repositorio.
-  «Inicio» y «Acerca de» usan `navigate(R) { restoreStack() }`. Abre «Ayuda» en Inicio y
-  «Detalles del servidor» en Acerca de para comprobar cómo se restaura cada pila al cambiar de sección.
+## Modules
 
-El plugin `com.keltam.kore`, incluido desde el repositorio, agrega las dependencias y configura KSP. Usa la ruta
-Gradle de cada proyecto como id y genera `koreModules` y `startKore` en el paquete de la app. Las features declaran la red con
-`implementation`. La app depende de las dos features y sus módulos generados incluyen el de red. Las pruebas de
-la app registran el servidor de mentira y el cliente falso del chat con la voz desactivada.
+- **`core:network`** registers two HTTP clients with `@HttpClientInstance`. `NotesRemoteDS` uses the default
+  client. `StatusRemoteDS` uses the `status` client to check server status and reset the notes.
+- **`feature:notes`** maps the network DTO to `Note` with `@DtoMapper` and sends new notes as JSON.
+  The repository uses `@SharedQueue` to process additions and deletions in order. Reads use `@Concurrent`
+  so the screen can fetch notes while a write is in progress.
+- **`feature:about`** contains the About screen and its ViewModel, which sends an app signal after a reset.
+- **`navigation:routes`** declares the routes, the `NotesGraph` navigation graph and its shell key.
+- **`app`** implements the sidebar with `@KoreShell` and registers the `FakeServer` engine in Koin.
+  The server keeps notes in memory across HTTP requests. The app tests use the same server implementation.
 
-```kotlin
-startKore {
-    modules(serverModule(server), notesChatModule(FakeNotesLlm(), AgentChatConfig(voiceEnabled = false)))
-}
-```
+The build includes the `com.keltam.kore` plugin from this repository. The plugin adds dependencies, configures
+KSP, uses each Gradle project path as the module ID and generates `koreModules` and `startKore` in the app package.
+Both feature modules declare the network module as an `implementation` dependency. The app depends on both
+features, and their generated modules include the network module.
 
-Las pruebas controlan la respuesta del reinicio para comprobar que Notas recarga aun si se vuelve
-antes de que termine.
+## Try the screens
 
-En «Acerca de», el guard de «Detalles del servidor» comprueba que el servidor responda. Si falla,
-el host vuelve a Notas con la pila limpia. «Marcar como leído» vuelve a «Acerca de» y entrega un
-intent de resultado que muestra la confirmación en esa entrada.
+1. Open **Home** and wait for the initial list. Add a note, try adding it again with different capitalization,
+   then delete a note.
+2. Open **About**, check the note count and select **Reset notes**. Return to **Home** to see the initial list.
+3. Open **Help** under **Home** and **Server details** under **About**. Switch between sections to see how
+   `navigate(R) { restoreStack() }` restores each back stack.
 
-## Probar Notas y Estado
+The navigation guard for **Server details** checks whether the server responds. If the check fails, the host
+clears the back stack and returns to Notes. **Mark as read** returns a result to the About back stack entry,
+which displays a confirmation.
 
-En «Inicio», verifica que carga la lista inicial. Agrega una nota, intenta repetirla con otra capitalización
-y borra una nota. Abre «Acerca de», comprueba el contador del servidor y elige «Reiniciar las notas».
-Vuelve a «Inicio» para comprobar que se restaura la lista inicial. Los dos clientes usan el servidor simulado.
+## Try the chat
 
-## Probar el chat
+Open **Chat** on the Notes screen. The app selects the client at startup. If `ANTHROPIC_API_KEY` is set,
+the app uses the real client from `kore-agent`. The notes server runs in memory with either client.
+To force offline mode, run `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run`.
 
-Ejecuta la muestra con JDK 21. Abre «Chat» sobre Notas. La app elige su cliente al arrancar.
-Sin `ANTHROPIC_API_KEY`, el cliente falso responde a estos mensajes:
+The offline client recognizes three commands.
 
-- «Consulta las notas» lee la pantalla con `kore_screen`.
-- «Añade: Compras» pide una sola confirmación y muestra el texto que se guardará.
-- «Limpia las notas» pide confirmar el borrado de cada nota y muestra su identificador y texto.
+- **Show notes** reads the screen with `kore_screen`.
+- **Add: Groceries** asks for approval once and shows the text it will save. Notes can span multiple lines.
+- **Clear notes** asks for approval for each deletion and shows the note ID and text.
 
-Aprueba el guardado de una nota y comprueba que aparece en la lista. Repite con otro texto
-y rechaza el guardado. La segunda nota debe quedar fuera de la lista. Puedes guardar notas de
-varias líneas. Usa `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run` para forzar
-el modo sin red. Con la variable definida en el entorno, la misma tarea usa el cliente real de
-`kore-agent`. El servidor de Notas es simulado en ambos casos.
+Approve a new note and check that it appears in the list. Try again with different text and reject the request.
+The second note should stay out of the list.
 
 ```bash
 ./gradlew :samples:desktop:app:run
@@ -69,12 +61,33 @@ el modo sin red. Con la variable definida en el entorno, la misma tarea usa el c
 ./gradlew :samples:desktop:app:run --args="--voice"
 ```
 
-La primera variante monta `AgentChat` con configuración explícita. La segunda usa
-`AgentChatScaffold` con colores y cabecera propios. La tercera observa `AgentChatViewModel`
-y dibuja su propia interfaz de texto. Los tres ejemplos se compilan con la app.
-`--voice` habilita Whisper en las variantes con controles de Kore. Al iniciar el dictado o el
-modo voz por primera vez, el backend prepara el modelo y lo guarda en caché.
+The default chat uses `AgentChat` with an explicit configuration. The styled chat uses `AgentChatScaffold`
+with custom colors and a header. The custom chat observes `AgentChatViewModel` and renders its own text UI.
+All three variants compile with the app.
 
-Las pruebas de la app cubren estado cargado, error de carga, consulta y operaciones aprobadas o
-rechazadas con el cliente falso. `NotesUiState` publica la variante del recurso, los datos y
-el mensaje de error mediante un serializer local.
+`--voice` enables Whisper on variants that use Kore controls. Speech recognition uses Kore's default language
+(`en`). The first time you start dictation or voice mode, the backend prepares and caches the model.
+
+## Tests
+
+The Notes unit tests use Mokkery to mock the repository. `NotesScreenTest` enters and saves a note using the
+real screen and ViewModel with a mock repository. `NotesRepositoryIntegrationTest` checks the POST request
+and error mapping with the generated remote data source and `fakeHttpClient`.
+
+The app tests register the fake server and offline chat client with voice disabled.
+
+```kotlin
+startKore {
+    modules(
+        serverModule(server = server),
+        notesChatModule(
+            llm = FakeNotesLlm(),
+            config = AgentChatConfig(voiceEnabled = false),
+        ),
+    )
+}
+```
+
+The tests control when the reset completes to verify that Notes reloads even if the user returns early.
+They also cover successful and failed loads, chat queries, and approved and rejected changes.
+A local serializer exposes the resource variant, data and error message from `NotesUiState` to the driver.

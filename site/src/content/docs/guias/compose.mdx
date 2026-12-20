@@ -57,15 +57,15 @@ fun NotesScreenPreview() = MaterialTheme {
                 data = listOf(
                     Note(
                         id = 1,
-                        text = "Comprar pan",
+                        text = "Buy bread",
                     ),
                     Note(
                         id = 2,
-                        text = "Llamar a Ana",
+                        text = "Call Anna",
                     ),
                 ),
             ),
-            draft = "Regar las plantas",
+            draft = "Water the plants",
         ),
         intents = {
             on<NotesUiIntent.UpdateDraft> { intent -> setUiState { copy(draft = intent.text) } }

@@ -147,7 +147,7 @@ ni `@Kore`:
 
 - `:core:network`: los clientes HTTP y el contrato de estado.
 - `:feature:notes`: la de hoy (dominio, datos y pantalla), que depende de `:core:network` con `implementation`.
-- `:feature:about`: la pantalla «Acerca de» y su ViewModel. Usa la API de estado de `:core:network` con
+- `:feature:about`: la pantalla «About» y su ViewModel. Usa la API de estado de `:core:network` con
   `implementation`.
 - `:app`: depende solo de las dos features; `:core:network` le llega de forma indirecta, que es lo que la demo prueba.
 
@@ -168,7 +168,7 @@ Cada fase es una rama y un PR a `main`.
    y lo que necesite el CI.
 3. **La demo multimódulo. Hecha (#28).** La app marca `app()` porque el DSL de Compose Desktop configura
    su propia aplicación. El `group` da el paquete de `koreModules`. Las dos features incluyen la red con
-   `implementation`. La app conecta el efecto de reinicio de «Acerca de» con la señal de recarga de notas.
+   `implementation`. La app conecta el efecto de reinicio de «About» con la señal de recarga de notas.
    El plugin incorpora `testing()` para agregar `kore-test` a las pruebas de notas. La prueba de integración carga
    los registros generados y resuelve los ViewModels, el caso de uso, el repositorio y el cliente HTTP.
 4. **La documentación y la `v0.3.0`. Hecha (#29).** El README («Usarlo» pasa a ser el plugin, con la

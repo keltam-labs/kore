@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 class AddNoteUCTest {
     @Test
     fun givenTextWithDifferentCaseAndSpaces_whenAdd_thenDoesNotWriteIt() = runTest {
-        val original = buildNote(text = " Comprar pan ")
+        val original = buildNote(text = " Buy bread ")
         val repository = mock<NotesRepository>()
         everySuspend { repository.notes() } returns Output.Success(data = listOf(element = original))
         val addNote = AddNoteUC(
@@ -29,10 +29,10 @@ class AddNoteUCTest {
             lock = NoteAddLock(),
         )
 
-        val result = addNote(params = AddNoteParams(text = "  COMPRAR pan  "))
+        val result = addNote(params = AddNoteParams(text = "  BUY bread  "))
 
         assertEquals(
-            expected = Output.Success(data = AddNoteResult.Duplicate(text = "COMPRAR pan")),
+            expected = Output.Success(data = AddNoteResult.Duplicate(text = "BUY bread")),
             actual = result,
         )
         verifySuspend(mode = VerifyMode.exhaustiveOrder) { repository.notes() }
@@ -42,7 +42,7 @@ class AddNoteUCTest {
     fun givenTwoConcurrentAdds_whenTextsMatch_thenOnlyOneIsWritten() = runTest {
         val note = buildNote(
             id = 3,
-            text = " Comprar pan ",
+            text = " Buy bread ",
         )
         val repository = mock<NotesRepository>()
         var saved = false
@@ -64,15 +64,15 @@ class AddNoteUCTest {
             lock = lock,
         )
 
-        val first = async { addNote(params = AddNoteParams(text = " Comprar pan ")) }
-        val second = async { addOtherNote(params = AddNoteParams(text = "comprar pan")) }
+        val first = async { addNote(params = AddNoteParams(text = " Buy bread ")) }
+        val second = async { addOtherNote(params = AddNoteParams(text = "buy bread")) }
 
         assertEquals(
             expected = Output.Success(data = AddNoteResult.Added(note = note)),
             actual = first.await(),
         )
         assertEquals(
-            expected = Output.Success(data = AddNoteResult.Duplicate(text = "comprar pan")),
+            expected = Output.Success(data = AddNoteResult.Duplicate(text = "buy bread")),
             actual = second.await(),
         )
         verifySuspend(mode = VerifyMode.exhaustiveOrder) {

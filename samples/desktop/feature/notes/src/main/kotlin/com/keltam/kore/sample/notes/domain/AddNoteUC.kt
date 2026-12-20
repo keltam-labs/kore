@@ -9,7 +9,7 @@ import com.keltam.kore.sample.notes.domain.error.NotesError
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Coordina la consulta y el alta entre las instancias del caso de uso. */
+/** Coordinates reads and additions across instances of the use case. */
 @Single
 class NoteAddLock {
     internal val mutex = Mutex()

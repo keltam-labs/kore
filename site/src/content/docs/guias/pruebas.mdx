@@ -29,7 +29,7 @@ repositorio. Prueba los mappers como funciones puras.
 
 El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
 Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
-Puedes sobrescribir los valores por defecto, como en `buildNote(text = "Regar")`.
+Puedes sobrescribir los valores por defecto, como en `buildNote(text = "Water plants")`.
 
 ## Probar el mismo dispatch que usa Koin
 
@@ -116,7 +116,7 @@ El filtro espera a que el usuario deje de escribir. Con el reloj virtual puedes 
 esa espera y después del debounce. Parte de un ViewModel inicializado con dos notas.
 
 ```kotlin
-viewModel.execUiIntent(intent = NotesUiIntent.UpdateFilter(text = "ana"))
+viewModel.execUiIntent(intent = NotesUiIntent.UpdateFilter(text = "anna"))
 runCurrent()
 assertEquals(
     expected = 2,
@@ -128,7 +128,7 @@ assertEquals(
     expected = listOf(
         element = buildNote(
             id = 2,
-            text = "Llamar a Ana",
+            text = "Call Anna",
         ),
     ),
     actual = (viewModel.uiState.visibleNotes as ResourceState.Success).data,
@@ -204,14 +204,14 @@ Solo la prueba de pantalla registra esa instancia en Koin y lo cierra en `@After
 @OptIn(ExperimentalTestApi::class)
 class NotesScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun stopKoinAfterTest() {
         stopKoin()
     }
 
     @Test
-    fun `Dada una lista vacia cuando se agrega una nota entonces aparece en pantalla`() = runComposeUiTest {
+    fun givenEmptyList_whenAddingNote_thenShowsNote() = runComposeUiTest {
         val repository = mock<NotesRepository>()
-        val note = buildNote(text = "Regar")
+        val note = buildNote(text = "Water plants")
         everySuspend { repository.notes() } returns Output.Success(data = emptyList())
         everySuspend { repository.add(text = note.text) } returns Output.Success(data = note)
         val vm = notesViewModel(repository = repository)

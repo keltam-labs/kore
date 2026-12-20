@@ -17,12 +17,12 @@ import kotlinx.serialization.Serializable
 data class NotesUiState(
     @Serializable(with = NotesResourceSerializer::class)
     val notes: ResourceState<List<Note>> = noneResource(),
-    @Description(value = "Texto de la nota que se está editando")
+    @Description(value = "Text of the note being edited")
     val draft: String = "",
     val filter: String = "",
     val appliedFilter: String = "",
 ) : UiState {
-    /** Las notas que pasan el filtro: se derivan del estado, no se guardan. */
+    /** Computes matching notes from the current state without storing a separate list. */
     val visibleNotes: ResourceState<List<Note>>
         get() = notes.transform { list ->
             list.filter {
@@ -37,62 +37,62 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Carga las notas al abrir la pantalla")
+    @Description(value = "Load notes when the screen opens")
     data object Initialization : NotesUiIntent
 
     @Serializable
-    @Description(value = "Vuelve a cargar las notas")
+    @Description(value = "Reload notes")
     data object Reload : NotesUiIntent
 
     @Serializable
     @SerialName(value = "update-draft")
-    @Description(value = "Cambia el borrador de la nota")
+    @Description(value = "Update the note draft")
     data class UpdateDraft(
-        @Description(value = "Texto de la nueva nota")
+        @Description(value = "New note text")
         @NotBlank
         @Length(max = 500)
         val text: String,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Añade una nota")
+    @Description(value = "Add a note")
     data class Add(
-        @Description(value = "Texto que se guardará")
+        @Description(value = "Text to save")
         @NotBlank
         @Length(max = 500)
         val text: String,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Cambia el texto de búsqueda")
+    @Description(value = "Update the search text")
     data class UpdateFilter(
         val text: String,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Abre el detalle de la nota")
+    @Description(value = "Show note details")
     data class ShowDetail(
         val note: Note,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Pide confirmación para borrar la nota")
+    @Description(value = "Ask for confirmation before deleting the note")
     data class RequestDelete(
         val note: Note,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Borra la nota confirmada")
+    @Description(value = "Delete the confirmed note")
     data class ConfirmDelete(
         val note: Note,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Abre la guía de notas")
+    @Description(value = "Open Notes help")
     data object OpenHelp : NotesUiIntent
 
     @Serializable
-    @Description(value = "Abre la pantalla Acerca de")
+    @Description(value = "Open the About screen")
     data object OpenAbout : NotesUiIntent
 }
 

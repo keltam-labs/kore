@@ -357,7 +357,7 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   ```
 
   En la muestra, comprueba la carga, el alta, el rechazo de duplicados y el borrado en Notas.
-  Desde «Acerca de», consulta Estado, reinicia y verifica que Notas recupera la lista inicial.
+  Desde «About», consulta Estado, reinicia y verifica que Notas recupera la lista inicial.
 
   Para compilar la fuente generada contra la publicación local:
 

@@ -1,4 +1,4 @@
-// La app de ejemplo, de escritorio (ver samples/desktop/README.md): no se publica. `./gradlew :samples:desktop:app:run`.
+// Unpublished desktop sample (see samples/desktop/README.md). `./gradlew :samples:desktop:app:run`.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -32,7 +32,7 @@ dependencies {
     implementation(project(":samples:desktop:feature:about"))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    // El servidor de la app es de mentira: un MockEngine de Ktor que responde en memoria.
+    // A Ktor MockEngine handles requests in memory.
     implementation(libs.ktor.client.mock)
 
     testImplementation(libs.kotlin.test)

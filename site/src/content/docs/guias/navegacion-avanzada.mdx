@@ -66,10 +66,10 @@ fun SessionMenu(content: @Composable () -> Unit) {
     viewModel.NavigateWithKore()
     Column {
         TextButton(onClick = { viewModel.execUiIntent(intent = SessionMenuIntent.OpenNotes) }) {
-            Text(text = "Notas")
+            Text(text = "Notes")
         }
         TextButton(onClick = { viewModel.execUiIntent(intent = SessionMenuIntent.OpenAbout) }) {
-            Text(text = "Acerca de")
+            Text(text = "About")
         }
         content()
     }

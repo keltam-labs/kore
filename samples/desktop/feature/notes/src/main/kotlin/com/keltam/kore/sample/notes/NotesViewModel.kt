@@ -29,8 +29,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * Las notas: las carga del servidor, agrega, filtra y borra. Cada intent lo atiende una `@Action`, y el despacho y el
- * registro en Koin los genera Kore.
+ * Loads notes from the server, adds, filters and deletes them. Each `@Action` handles an intent.
+ * Kore generates intent dispatch and Koin registration.
  */
 @KoreModel
 class NotesViewModel(
@@ -45,11 +45,11 @@ class NotesViewModel(
     private var latestLoad = 0L
 
     init {
-        // Un substate que solo refleja el estado: el aviso de error de carga está abierto mientras el recurso falló.
+        // This substate keeps the warning open while the resource is in the error state.
         deriveUiSubstate(kClass = UiSubstate.LoadFailed::class) { state ->
             (state.notes as? ResourceState.Error)?.let { UiSubstate.LoadFailed(message = it.error) }
         }
-        // Otra pantalla cambió las notas (la de «Acerca de» las reinicia): se vuelven a cargar.
+        // Reload when another screen changes the notes, such as when About resets them.
         onSignal(key = NOTES_CHANGED) { UiIntent.Reload.exec() }
     }
 
@@ -65,7 +65,7 @@ class NotesViewModel(
                 val loadedNotes = when (loaded) {
                     is Output.Success -> successResource(data = loaded.data)
                     is Output.Failure -> errorResource(
-                        error = "No se pudieron cargar las notas",
+                        error = "Could not load notes",
                         cause = loaded.error.cause,
                     )
                 }
@@ -80,7 +80,7 @@ class NotesViewModel(
                 setUiState {
                     copy(
                         notes = errorResource(
-                            error = "No se pudieron cargar las notas",
+                            error = "Could not load notes",
                             cause = e,
                         ),
                     )
@@ -108,7 +108,7 @@ class NotesViewModel(
             when (val output = addNote(params = AddNoteParams(text = text))) {
                 is Output.Success -> when (val result = output.data) {
                     is AddNoteResult.Added -> {
-                        // Mientras se guarda, el usuario puede empezar otra nota.
+                        // The user can start a new note while this one is being saved.
                         setUiState {
                             copy(
                                 draft = if (draft == text) "" else draft,
@@ -117,18 +117,18 @@ class NotesViewModel(
                         }
                         UiSubstate.NoteAdded(text = result.note.text).enable()
                     }
-                    is AddNoteResult.Duplicate -> ErrorNotice(message = "Ya hay una nota «${result.text}»").enable()
+                    is AddNoteResult.Duplicate -> ErrorNotice(message = "A note already says “${result.text}”").enable()
                 }
-                is Output.Failure -> ErrorNotice(message = "No se pudo agregar la nota").enable()
+                is Output.Failure -> ErrorNotice(message = "Could not add the note").enable()
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ErrorNotice(message = "No se pudo agregar la nota").enable()
+            ErrorNotice(message = "Could not add the note").enable()
         }
     }
 
-    /** El filtro se escribe al instante, pero se aplica cuando el usuario deja de teclear. */
+    /** Updates the filter text immediately and applies it when the user stops typing. */
     @Action(UiIntent.UpdateFilter::class)
     fun updateFilter(intent: UiIntent.UpdateFilter) {
         setUiState { copy(filter = intent.text) }
@@ -152,7 +152,7 @@ class NotesViewModel(
             is Output.Success -> setUiState {
                 copy(notes = notes.transform { list -> list.filterNot { it.id == intent.note.id } })
             }
-            is Output.Failure -> ErrorNotice(message = "No se pudo borrar la nota").enable()
+            is Output.Failure -> ErrorNotice(message = "Could not delete the note").enable()
         }
     }
 

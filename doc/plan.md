@@ -205,7 +205,7 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    `v0.1.0`, con la que termina este plan.
 
    Quedó así: la feature de notas (`NotesViewModel`, la fuente remota y `NotesScreen` con su preview) y la app (dos
-   clientes de red, la pantalla «Acerca de», un servidor de mentira con `MockEngine` y la
+   clientes de red, la pantalla «About», un servidor de mentira con `MockEngine` y la
    raíz con un substate global). Sus tests son `NotesViewModelTest` (con `kore-test`) y `AppTest`, un test de Compose
    de la app entera con Koin. Los dos módulos son Kotlin JVM, con el procesador en `ksp(...)`: los módulos
    multiplataforma ya los cubre `fixtures/`. La app se abrió en macOS con `./gradlew :samples:desktop:app:run`. Los

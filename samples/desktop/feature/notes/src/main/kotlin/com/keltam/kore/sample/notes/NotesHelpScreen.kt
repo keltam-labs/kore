@@ -26,12 +26,12 @@ internal fun NotesHelpScreen() = Stateful<NotesHelpViewModel> {
         verticalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
         Text(
-            text = "Ayuda de notas",
+            text = "Notes help",
             style = MaterialTheme.typography.headlineSmall,
         )
-        Text(text = "Escribe una nota y pulsa Agregar. Puedes filtrar la lista por el texto de la nota.")
+        Text(text = "Type a note and click Add. You can filter the list by note text.")
         TextButton(onClick = { execUiIntent(intent = UiIntent.Back) }) {
-            Text(text = "← Volver")
+            Text(text = "← Back")
         }
     }
 }

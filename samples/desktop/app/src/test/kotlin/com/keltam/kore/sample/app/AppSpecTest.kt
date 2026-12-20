@@ -34,11 +34,11 @@ class AppSpecTest {
 
     @Test
     fun givenDesktopSpec_whenReadingTypes_thenPreservesSerializedNames() {
-        // Sin @SerialName, IntentPayloadResolver y ViewModelResolver usan displayName().
-        // No traducir los paquetes, rutas ni variantes de abajo. UpdateDraft ya usa "update-draft".
-        // En los escenarios del tutorial se conservan tutorial.tasks.{TasksRoute,RefreshRoute}
-        // y los nombres de TasksIntent (Init, Draft, Add, Edit, Save, AskDelete, Delete, Reload,
-        // OpenRefresh, ReloadFromSignal) y RefreshIntent (Request, Back) de las grabaciones.
+        // Without @SerialName, IntentPayloadResolver and ViewModelResolver use displayName().
+        // Keep the packages, routes and variants below unchanged. UpdateDraft already uses "update-draft".
+        // Tutorial recordings also depend on tutorial.tasks.{TasksRoute,RefreshRoute},
+        // the TasksIntent names (Init, Draft, Add, Edit, Save, AskDelete, Delete, Reload,
+        // OpenRefresh, ReloadFromSignal) and the RefreshIntent names (Request, Back).
         val spec = Json.parseToJsonElement(string = koreSpec).jsonObject
         val modules = spec.getValue(key = "modules").jsonArray
         val screens = modules.flatMap { it.jsonObject.getValue(key = "screens").jsonArray }
@@ -186,7 +186,7 @@ class AppSpecTest {
             .getValue(key = "text")
             .jsonObject
         assertEquals(
-            expected = JsonPrimitive(value = "Texto de la nueva nota"),
+            expected = JsonPrimitive(value = "New note text"),
             actual = text["description"],
         )
         assertEquals(
@@ -227,26 +227,26 @@ class AppSpecTest {
             val navController = rememberNavController()
             App(navController = navController)
             navController.currentBackStackEntryAsState().value?.let { entry ->
-                // El puente comparte el ViewModel del destino.
+                // The bridge shares the destination's ViewModel.
                 val viewModel = koinViewModel<NotesViewModel>(viewModelStoreOwner = entry)
                 SideEffect { bridgeViewModel = viewModel }
             }
         }
-        awaitText(text = "Comprar pan")
+        awaitText(text = "Buy bread")
 
         bridgeViewModel.dispatch(
             type = typeOf(intent = "UpdateDraft"),
-            json = """{"text":"Nota vía spec"}""",
+            json = """{"text":"Note via spec"}""",
         )
-        awaitText(text = "Nota vía spec")
+        awaitText(text = "Note via spec")
         bridgeViewModel.dispatch(
             type = typeOf(intent = "Add"),
-            json = """{"text":"Nota vía spec"}""",
+            json = """{"text":"Note via spec"}""",
         )
-        awaitText(text = "Nota agregada: Nota vía spec")
+        awaitText(text = "Note added: Note via spec")
 
         bridgeViewModel.dispatch(
-            type = "desconocido",
+            type = "unknown",
             json = "{}",
         )
         bridgeViewModel.dispatch(
@@ -257,7 +257,7 @@ class AppSpecTest {
         runOnUiThread {
             val types = errors.map { assertIs<KoreIntentDecodingException>(value = it).type }.toSet()
             assertEquals(
-                expected = setOf("desconocido", "update-draft"),
+                expected = setOf("unknown", "update-draft"),
                 actual = types,
             )
             errors.clear()
@@ -290,7 +290,7 @@ class AppSpecTest {
         }
     }
 
-    /** Comprueba la forma de cada inputSchema contra su definición en el esquema del Kore spec. */
+    /** Checks each inputSchema against its definition in the Kore spec schema. */
     private fun validateInputSchema(
         definition: JsonObject,
         value: JsonObject,
@@ -339,7 +339,7 @@ class AppSpecTest {
                         )
                     }
                 }
-                else -> error(message = "Tipo inesperado en el esquema del spec: $type")
+                else -> error(message = "Unexpected type in the spec schema: $type")
             }
         }
     }

@@ -35,9 +35,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /**
- * La app entera, como corre: Koin con el registro que genera Kore, el servidor de mentira con demora controlada y las dos
- * pantallas. Los ViewModels viven en el hilo principal de verdad, así que cada paso espera a que la UI muestre su
- * resultado.
+ * Runs the app with Kore's generated Koin registrations, a fake server with configurable latency and both
+ * screens. The ViewModels run on the real main thread, so each step waits for the UI to show the result.
  */
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
@@ -52,7 +51,7 @@ class AppTest {
             assertNotNull(actual = koin.getOrNull<NotesRepository>())
             assertNotNull(actual = koin.getOrNull<AddNoteUC>())
 
-            // Compose entrega este parámetro al crear un ViewModel. Aquí lo damos al pedirlo directamente.
+            // Compose supplies this parameter when creating a ViewModel. Here we request it directly.
             koin.get<NotesViewModel> { parametersOf(SavedStateHandle()) }.viewModelScope.cancel()
             koin.get<AboutViewModel> { parametersOf(SavedStateHandle()) }.viewModelScope.cancel()
         }
@@ -62,7 +61,7 @@ class AppTest {
     fun givenNotesScreen_whenQueriedAndOperatedThroughDriver_thenExposesIntentsAndAddsNote() = runComposeUiTest {
         val koin = startApp()
         setContent { App() }
-        awaitText(text = "Comprar pan")
+        awaitText(text = "Buy bread")
 
         val driver = koin.get<KoreDriver>()
         val screen = driver
@@ -89,7 +88,7 @@ class AppTest {
             actual = notes["variant"],
         )
         assertEquals(
-            expected = JsonPrimitive(value = "Comprar pan"),
+            expected = JsonPrimitive(value = "Buy bread"),
             actual = notes
                 .getValue(key = "data")
                 .jsonArray
@@ -104,19 +103,19 @@ class AppTest {
         )
         val edit = driver.dispatch(
             type = "update-draft",
-            json = """{"text":"Nota vía driver"}""",
+            json = """{"text":"Note via driver"}""",
         )
         assertNull(actual = edit.error)
-        awaitText(text = "Nota vía driver")
+        awaitText(text = "Note via driver")
         val added = driver
             .call(
                 name = "kore_dispatch",
-                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Nota vía driver"},"screen":${screen.getValue(
+                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Note via driver"},"screen":${screen.getValue(
                     key = "screen",
                 )}}""",
             ).jsonObject
         assertNull(actual = added["error"])
-        awaitText(text = "Nota agregada: Nota vía driver")
+        awaitText(text = "Note added: Note via driver")
     }
 
     @Test
@@ -124,38 +123,38 @@ class AppTest {
         startApp()
         setContent { App() }
 
-        // Carga: OnInit envía la inicialización y la lista llega del servidor.
-        awaitText(text = "Comprar pan")
-        awaitText(text = "Pagar la luz")
+        // OnInit dispatches the initialization intent and the server returns the list.
+        awaitText(text = "Buy bread")
+        awaitText(text = "Pay the power bill")
 
-        // Agregar: la nota aparece y el snackbar avisa.
-        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar las plantas")
+        // The new note appears and a snackbar confirms the addition.
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Water the plants")
         onNodeWithTag(testTag = NotesTags.ADD).performClick()
-        awaitText(text = "Nota agregada: Regar las plantas")
-        awaitText(text = "Regar las plantas")
+        awaitText(text = "Note added: Water the plants")
+        awaitText(text = "Water the plants")
 
-        // Repetida: el diálogo global muestra el aviso del caso de uso.
-        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "  comprar pan  ")
+        // The global dialog shows the duplicate warning from the use case.
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "  buy bread  ")
         onNodeWithTag(testTag = NotesTags.ADD).performClick()
-        awaitText(text = "Ya hay una nota «comprar pan»")
+        awaitText(text = "A note already says “buy bread”")
         onNodeWithTag(testTag = AppTags.DISMISS).performClick()
-        awaitGone(text = "Ya hay una nota «comprar pan»")
+        awaitGone(text = "A note already says “buy bread”")
 
-        // Borrar: pide confirmación en un diálogo.
+        // Deleting a note requires confirmation in a dialog.
         onNodeWithTag(testTag = NotesTags.delete(id = 1)).performClick()
-        awaitText(text = "¿Borrar la nota?")
+        awaitText(text = "Delete this note?")
         onNodeWithTag(testTag = NotesTags.CONFIRM).performClick()
-        awaitGone(text = "¿Borrar la nota?")
-        awaitGone(text = "Comprar pan")
+        awaitGone(text = "Delete this note?")
+        awaitGone(text = "Buy bread")
 
-        // Acerca de: el Navigator abre el destino y reiniciar avisa a la pantalla de notas.
+        // The Navigator opens About. Resetting the list notifies the Notes screen.
         onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Servidor de prueba · 3 notas")
+        awaitText(text = "Test server · 3 notes")
         onNodeWithTag(testTag = AboutTags.RESET).performClick()
-        awaitText(text = "Notas reiniciadas")
+        awaitText(text = "Notes reset")
         onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Comprar pan")
-        awaitGone(text = "Regar las plantas")
+        awaitText(text = "Buy bread")
+        awaitGone(text = "Water the plants")
     }
 
     @Test
@@ -169,22 +168,22 @@ class AppTest {
         startApp(server = server)
         try {
             setContent { App() }
-            awaitText(text = "Comprar pan")
-            onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar las plantas")
+            awaitText(text = "Buy bread")
+            onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Water the plants")
             onNodeWithTag(testTag = NotesTags.ADD).performClick()
-            awaitText(text = "Regar las plantas")
+            awaitText(text = "Water the plants")
 
             onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
-            awaitText(text = "Servidor de prueba · 4 notas")
+            awaitText(text = "Test server · 4 notes")
             onNodeWithTag(testTag = AboutTags.RESET).performClick()
             waitUntil(timeoutMillis = 5_000) { resetRequested.isCompleted }
             onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
-            awaitGone(text = "Reiniciar las notas")
-            awaitText(text = "Regar las plantas")
+            awaitGone(text = "Reset notes")
+            awaitText(text = "Water the plants")
 
             allowReset.complete(value = Unit)
-            awaitGone(text = "Regar las plantas")
-            awaitText(text = "Comprar pan")
+            awaitGone(text = "Water the plants")
+            awaitText(text = "Buy bread")
         } finally {
             allowReset.complete(value = Unit)
         }
@@ -196,32 +195,32 @@ class AppTest {
         setContent { App() }
 
         onNodeWithTag(testTag = NotesTags.HELP).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Ayuda de notas")
+        awaitText(text = "Notes help")
         onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
         onNodeWithTag(testTag = AboutTags.DETAILS).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Servidor del ejemplo")
+        awaitText(text = "Sample server")
 
         onNodeWithTag(testTag = AppTags.HOME).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Ayuda de notas")
+        awaitText(text = "Notes help")
         onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Servidor del ejemplo")
+        awaitText(text = "Sample server")
         onNodeWithTag(testTag = ServerInfoTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Detalles del servidor")
+        awaitText(text = "Server details")
         onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Ayuda")
+        awaitText(text = "Help")
     }
 
     @Test
     fun givenAboutDetail_whenMarkingAsRead_thenReturnsResultToAbout() = runComposeUiTest {
         startApp()
         setContent { App() }
-        awaitText(text = "Acerca de")
+        awaitText(text = "About")
         onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Detalles del servidor")
+        awaitText(text = "Server details")
         onNodeWithTag(testTag = AboutTags.DETAILS).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Marcar como leído")
+        awaitText(text = "Mark as read")
         onNodeWithTag(testTag = ServerInfoTags.CONFIRM).performSemanticsAction(key = SemanticsActions.OnClick)
-        awaitText(text = "Detalles del servidor leídos")
+        awaitText(text = "Server details marked as read")
     }
 
     private fun ComposeUiTest.awaitGone(text: String) =

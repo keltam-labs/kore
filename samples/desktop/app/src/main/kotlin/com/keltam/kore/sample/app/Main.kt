@@ -41,13 +41,12 @@ private fun runNotesApp(
     args: Array<String>,
 ) {
     val config = AgentChatConfig(
-        systemPrompt = "Ayuda al usuario a consultar, añadir y borrar notas. " +
-            "Consulta kore_screen para ver el estado y los intents. " +
-            "Para añadir, envía el texto que se guardará en Add. " +
-            "Para borrar, pasa la nota consultada con su id y texto a ConfirmDelete. " +
-            "Respeta las denegaciones y detente si el usuario rechaza una operación.",
+        systemPrompt = "Help the user view, add and delete notes. " +
+            "Use kore_screen to inspect the state and intents. " +
+            "To create a note, call Add with the text to save. " +
+            "To delete a note, pass the retrieved note with its ID and text to ConfirmDelete. " +
+            "Respect permission decisions and stop if the user rejects an operation.",
         voiceEnabled = voiceEnabled,
-        voiceLanguageTag = "es-PE",
     )
     startKore {
         modules(
@@ -62,7 +61,7 @@ private fun runNotesApp(
         application(exitProcessOnExit = false) {
             Window(
                 onCloseRequest = ::exitApplication,
-                title = "Notas · Kore",
+                title = "Notes · Kore",
                 state = rememberWindowState(
                     width = 720.dp,
                     height = 640.dp,

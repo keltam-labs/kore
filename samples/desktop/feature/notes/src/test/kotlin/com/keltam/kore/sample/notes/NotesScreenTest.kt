@@ -24,14 +24,14 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class NotesScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun stopKoinAfterTest() {
         stopKoin()
     }
 
     @Test
-    fun `Dada una lista vacia cuando se agrega una nota entonces aparece en pantalla`() = runComposeUiTest {
+    fun givenEmptyList_whenAddingNote_thenShowsNote() = runComposeUiTest {
         val repository = mock<NotesRepository>()
-        val note = buildNote(text = "Regar")
+        val note = buildNote(text = "Water plants")
         everySuspend { repository.notes() } returns Output.Success(data = emptyList())
         everySuspend { repository.add(text = note.text) } returns Output.Success(data = note)
         val vm = notesViewModel(repository = repository)
@@ -40,7 +40,7 @@ class NotesScreenTest {
             NotesScreen()
         }
         waitUntil(timeoutMillis = 5_000) { vm.uiState.notes is ResourceState.Success }
-        onNodeWithText(text = "No hay notas").assertIsDisplayed()
+        onNodeWithText(text = "No notes").assertIsDisplayed()
 
         onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = note.text)
         waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == note.text }
