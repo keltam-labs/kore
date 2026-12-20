@@ -62,6 +62,15 @@ test('all renamed Spanish pages redirect to their published equivalents with que
 	}
 });
 
+test('all 45 renamed Spanish pages retain identical Markdown at their original paths', async () => {
+	assert.equal(Object.keys(routes).length, 45);
+	for (const [old, slug] of Object.entries(routes)) {
+		const legacy = await readFile(new URL(`${old}/index.md`, dist));
+		const current = await readFile(new URL(`${spanish(slug)}/index.md`, dist));
+		assert.deepEqual(legacy, current, old);
+	}
+});
+
 test('shared paths redirect Spanish headings and keep unfragmented English pages', async () => {
 	for (const [slug, fragments] of Object.entries(legacyFragments)) {
 		const page = await html(slug);

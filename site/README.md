@@ -32,10 +32,14 @@ run `npm ci` to reproduce the CI installation.
 
 ## Markdown for agents
 
-`npm run build` generates an index in `llms.txt` and full content in `llms-full.txt`
-for English under `/kore/` and Spanish under `/kore/es/`. Each documentation
-page has an `index.md` alongside its `index.html`, such as `/kore/guides/networking/index.md`. Each page advertises
-that file with `rel="alternate"` and `type="text/markdown"`.
+`npm run build` generates Markdown for both languages. Paths below are relative to `/kore/`.
+
+| Language | Index | Full content | Individual page |
+|---|---|---|---|
+| English (`/kore/`) | `llms.txt` | `llms-full.txt` | `<slug>/index.md` |
+| Spanish (`/kore/es/`) | `es/llms.txt` | `es/llms-full.txt` | `es/<slug>/index.md` |
+
+Each documentation page advertises its Markdown file with `rel="alternate"` and `type="text/markdown"`.
 
 ## Project layout
 
@@ -52,9 +56,14 @@ that file with `rel="alternate"` and `type="text/markdown"`.
 
 ## Legacy links
 
-The build writes static redirects from `scripts/legacy-routes.json` after indexing the site.
+After indexing the site, the build writes HTML redirects for the 45 old Spanish paths in
+`scripts/legacy-routes.json`. Each path keeps a full copy of the corresponding Spanish `index.md`.
+For example, `/kore/guias/red/index.md` has the same content as `/kore/es/guides/networking/index.md`.
+
 The six paths in `src/lib/legacy-fragments.ts` still serve English pages. Spanish headings on
 these paths redirect to the corresponding Spanish page. An unfragmented URL opens English.
+On these six shared paths, `index.md` under `/kore/` is now in English. Use the same path under
+`/kore/es/` for Spanish.
 
 ## Add a page
 

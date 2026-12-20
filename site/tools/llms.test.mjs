@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse } from 'parse5';
+import routes from '../scripts/legacy-routes.json' with { type: 'json' };
 
 for (const prefix of ['', 'es/']) {
 	test(`agent indexes include every page under /kore/${prefix} in its own language`, async () => {
@@ -17,6 +18,7 @@ for (const prefix of ['', 'es/']) {
 		const pages = files.filter((file) => {
 			if (!file.isFile() || file.name !== 'index.md') return false;
 			const path = relative(fileURLToPath(dist), file.parentPath).split(sep).join('/');
+			if (Object.hasOwn(routes, path)) return false;
 			return (path === 'es' || path.startsWith('es/')) === Boolean(prefix);
 		});
 		assert.ok(pages.length >= 51);

@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, constants, copyFile, mkdir, writeFile } from 'node:fs/promises';
 import routes from './legacy-routes.json' with { type: 'json' };
 
 // Generate static files after Starlight has indexed the documentation.
@@ -12,6 +12,7 @@ export function redirects() {
 					const destination = `/kore/es/${slug}/`;
 					const folder = new URL(`${old}/`, dir);
 					await mkdir(folder, { recursive: true });
+					await copyFile(new URL(`es/${slug}/index.md`, dir), new URL('index.md', folder), constants.COPYFILE_EXCL);
 					await writeFile(new URL('index.html', folder), `<!doctype html>
 <html lang="es">
 <head>
