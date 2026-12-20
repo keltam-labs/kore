@@ -1,43 +1,44 @@
-# Trabajar en {{.Project}}
+# Working on {{.Project}}
 
-- Usa `./gradlew spotlessCheck build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
-- `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
-- Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
-- Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla con `@Description(value = "…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
-  sin recibir el ViewModel. Declara `<X>ViewModel` con `@KoreModel` en el mismo paquete, también para diálogos y hojas.
-  Usa `--shell <Clave>` para agregar `@InShell`.
-{{if .ReceiveLinks}}  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
-  `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
-  o `--deep-link 'notes/detalle/{id}'` para elegir el patrón.
+- Run `./gradlew spotlessCheck build` to build the project and run the tests. On Linux, add `-Pkore.ios=false`.
+- `apps/main` hosts the KMP app and loads the generated registry with `KoreNavHost(start = NotesRoute)`.
+- Keep typed routes, navigation graphs, shell keys and host keys in `navigation/routes`.
+- Create a screen with `kore new screen <feature> <Name> --graph <Graph> --description "<text>"`.
+  Describe the screen with `@Description(value = "…")` on the route class. The `<X>Screen` function uses
+  `Stateful<XViewModel> { … }` without taking a ViewModel parameter. Declare `<X>ViewModel` with `@KoreModel`
+  in the same package. This also applies to dialogs and bottom sheets. Use `--shell <Key>` to add `@InShell`.
+{{if .ReceiveLinks}}  Each `Screen` destination declares either a `deepLink` pattern with its required arguments or
+  `KoreScreen.NO_LINK`. Use `--route-args id` to append `{id}` to the default pattern
+  or `--deep-link 'notes/detail/{id}'` to specify the pattern.
 {{end -}}
-- Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
-- Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
-- Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
-  y llama a `nav.navigate(route = DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
-- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. Reserva `fixture` para los builders
-  de modelos compartidos entre los tests de `data` y `ui`. Usa valores por defecto que cada test pueda sobrescribir.
-  Los builders de `Params` y `Result` van junto al test del caso de uso en `commonTest` de `domain`.
-- Prueba el tipo real. Usa Mokkery para interfaces de repositorios, fuentes y servicios. Usa casos de uso reales
-  y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
-- En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
-  el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
-- En `ui/src/desktopTest`, monta la pantalla real y su ViewModel con `runComposeUiTest` y Koin. Usa Mokkery
-  para el repositorio. Comparte con el test unitario una función en `commonTest` que cree el ViewModel
-  y conecte el despacho. Declara `<X>Tags` junto a la pantalla con valores `pantalla.elemento`. Espera el cambio
-  con `waitUntil`, comprueba el contenido y cierra Koin en `@AfterTest`.
-- Reserva `apps/main/src/androidHostTest` para arranque, recursos y configuración con Robolectric.
-- En `data/src/commonTest`, conecta el repositorio y las fuentes reales en `<X>RepositoryIntegrationTest`.
-  Si no hay repositorio, prueba la fuente remota generada y su mapper en `<X>RemoteDSIntegrationTest`.
-  Usa una base en memoria si corresponde y `fakeHttpClient` para el servidor. Comprueba petición, mapeo y errores.
-- Ejecuta los tres niveles con `./gradlew desktopTest testAndroidHostTest`.
-- El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe cada intent con `@Description` en su clase. Declara intents serializables.
-- Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
-  La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
-  En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
-- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
-  o configura tu cliente MCP para ejecutar `kore mcp --dir /ruta/al/proyecto` por stdio.
-  Para conectar una app depurable, agrega `kore.mcp=true` a `local.properties` o pasa
-  `-Pkore.mcp=true` al arrancar. Usa `kore_apps` para comprobar la conexión.
-- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
+- Create a navigation graph with `kore new graph <Name>`. Use `--shell <Key>` and `--host <Key>` to assign a shell and host.
+- Create a shell with `kore new shell <Name>`. Customize the `@KoreShell` composable in `apps/main` and keep the `content()` call.
+- Declare allowed destinations in `@Action(navigatesTo = [DestinationRoute::class])`. Take a `Navigator` parameter
+  in the action and call `nav.navigate(route = DestinationRoute)`. If the shell's ViewModel handles navigation,
+  call `viewModel.NavigateWithKore()` in the shell composable.
+- Each feature lives in `features/<name>` and includes `domain`, `data` and `ui`. Reserve `fixture` for model builders
+  shared by `data` and `ui` tests. Provide defaults that each test can override.
+  Keep `Params` and `Result` builders next to the use case test in the `domain` module's `commonTest` source set.
+- Test the real implementation. Use Mokkery to mock repository, data source and service interfaces.
+  Run real use cases and verify their results and calls. Test mappers as pure functions.
+- In `runKoreTest`, dispatch public intents to the real ViewModel, collect effects with `collectUiEffects`
+  and check the state after `awaitIdle` or `awaitCondition`. Verify suspending calls with `verifySuspend`.
+- In `ui/src/desktopTest`, render the real screen with its ViewModel using `runComposeUiTest` and Koin.
+  Mock the repository with Mokkery. Share a function in `commonTest` with the unit test to create the ViewModel
+  and bind intent dispatch. Declare `<X>Tags` alongside the screen with values like `screen.element`.
+  Use `waitUntil` to wait for changes, check the content and stop Koin in `@AfterTest`.
+- Reserve `apps/main/src/androidHostTest` for Robolectric tests of startup, resources and configuration.
+- In `data/src/commonTest`, connect the real repository and data sources in `<X>RepositoryIntegrationTest`.
+  If there is no repository, test the generated remote data source and its mapper in `<X>RemoteDSIntegrationTest`.
+  Use an in-memory database where appropriate and `fakeHttpClient` for the server. Check requests, mapping and errors.
+- Run all three test levels with `./gradlew desktopTest testAndroidHostTest`.
+- The `com.keltam.kore` plugin infers the layer from the Gradle path. Keep the `// kore:…` markers for the generators.
+- Describe each intent with `@Description` on its class. Make intents serializable.
+- Generate documentation with `kore docs` and commit `docs/kore` along with its `.kore-docs.json` manifest.
+  The CLI refreshes the Kore spec with Gradle and removes generated pages for deleted features.
+  In CI, run `kore docs --check` to verify the documentation against the updated spec.
+- Register the development server from the project root with `claude mcp add kore -- kore mcp`
+  or configure your MCP client to run `kore mcp --dir /path/to/project` over stdio.
+  To connect a debuggable app, add `kore.mcp=true` to `local.properties` or pass
+  `-Pkore.mcp=true` at startup. Use `kore_apps` to check the connection.
+- Follow Arrange–Act–Assert and write English test names in ASCII inside backticks.

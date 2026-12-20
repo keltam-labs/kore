@@ -1,0 +1,19 @@
+Created: 1
+Modified: 0
+=== features/my-profile/domain/src/commonTest/kotlin/other/pkg/CustomCaseUCTest.kt ===
+package other.pkg
+
+import kotlin.test.Ignore
+import kotlin.test.Test
+import kotlin.test.fail
+
+class CustomCaseUCTest {
+    @Ignore
+    @Test
+    fun `Given a component when run then it meets its contract`() {
+        // Use the real component and Mokkery's mock<Interface>() for its external dependencies.
+        // Run the operation under test.
+        // Check the result and verify calls with verify or verifySuspend.
+        fail(message = "Complete the test for CustomCaseUC and remove @Ignore")
+    }
+}

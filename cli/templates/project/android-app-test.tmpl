@@ -15,18 +15,18 @@ import kotlin.test.assertEquals
 
 @RunWith(value = RobolectricTestRunner::class)
 @Config(
-    // Robolectric 4.17 admite el SDK 35 con Java 17 del CI. El SDK 36 requiere Java 21.
+    // Robolectric 4.17 supports SDK 35 with Java 17 in CI. SDK 36 requires Java 21.
     sdk = [35],
     qualifiers = "es-rPE",
 )
 class AndroidAppTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dada la configuracion de Android cuando arranca la app entonces recibe el idioma de los recursos`() {
+    fun `Given an Android configuration when the app starts then it receives the resource language`() {
         startKore()
         Robolectric.buildActivity(ComponentActivity::class.java).use { controller ->
             val activity = controller

@@ -1,10 +1,10 @@
 Created: 1
 Modified: 0
-=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt ===
+=== features/my-profile/ui/src/commonTest/kotlin/com/example/notes/features/my_profile/ui/detail/DetailViewModelTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
@@ -13,12 +13,12 @@ import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class DetalleViewModelTest {
+class DetailViewModelTest {
     @Test
-    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = detalleViewModel()
+    fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
+        val vm = detailViewModel()
 
-        vm.execUiIntent(intent = DetalleUiIntent.Increment)
+        vm.execUiIntent(intent = DetailUiIntent.Increment)
         awaitIdle(owner = vm)
 
         assertEquals(
@@ -28,10 +28,10 @@ class DetalleViewModelTest {
     }
 }
 
-internal fun detalleViewModel() = DetalleViewModel(savedStateHandle = SavedStateHandle()).also {
+internal fun detailViewModel() = DetailViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
-        dispatchDetalleViewModelIntent(
+        dispatchDetailViewModelIntent(
             viewModel = viewModel,
             intent = intent,
         )

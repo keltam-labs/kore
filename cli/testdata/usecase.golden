@@ -1,15 +1,15 @@
 Created: 2
 Modified: 0
-=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUC.kt ===
+=== features/my-profile/domain/src/commonMain/kotlin/com/example/notes/features/my_profile/domain/usecase/SaveUC.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.domain.usecase
+package com.example.notes.features.my_profile.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase v2 params result
+// kore:test usecase v2 params result v3
 @UseCase
-class GuardarUC {
+class SaveUC {
     data class Params(
         val text: String,
     )
@@ -20,28 +20,28 @@ class GuardarUC {
 
     operator fun invoke(params: Params): Result = Result(text = params.text.trim())
 }
-=== features/mi-perfil/domain/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUCTest.kt ===
+=== features/my-profile/domain/src/commonTest/kotlin/com/example/notes/features/my_profile/domain/usecase/SaveUCTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.domain.usecase
+package com.example.notes.features.my_profile.domain.usecase
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class GuardarUCTest {
+class SaveUCTest {
     @Test
-    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
-        val useCase = GuardarUC()
-        val params = buildGuardarParams()
+    fun `Given a use case when invoked then it returns the text`() {
+        val useCase = SaveUC()
+        val params = buildSaveParams()
         val result = useCase(params = params)
 
         assertEquals(
-            expected = buildGuardarResult(),
+            expected = buildSaveResult(),
             actual = result,
         )
     }
 }
 
-private fun buildGuardarParams(text: String = " Listo "): GuardarUC.Params = GuardarUC.Params(text = text)
+private fun buildSaveParams(text: String = " Ready "): SaveUC.Params = SaveUC.Params(text = text)
 
-private fun buildGuardarResult(text: String = "Listo"): GuardarUC.Result = GuardarUC.Result(text = text)
+private fun buildSaveResult(text: String = "Ready"): SaveUC.Result = SaveUC.Result(text = text)

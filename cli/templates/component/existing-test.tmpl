@@ -9,16 +9,16 @@ import kotlin.test.fail
 class {{.Name}}Test {
     @Ignore
     @Test
-    fun `Dado un componente cuando se ejecuta entonces cumple su contrato`(){{if eq .Description "viewmodel"}} = runKoreTest{{else if eq .Description "api"}} = runTest{{end}} {
-        {{if eq .Description "viewmodel"}}// Usa mock<Repositorio>() de Mokkery y casos de uso reales. Vincula el despacho generado.
-        // Envía un intent y espera a que el ViewModel quede inactivo.
-        // Comprueba el estado y los efectos. Verifica las llamadas con verifySuspend.
-        {{else if eq .Description "api"}}// Prepara un MockEngine y crea la API con el cliente de prueba.
-        // Ejecuta la petición.
-        // Comprueba la ruta de la petición y la respuesta decodificada.
-        {{else}}// Usa el componente real y mock<Interfaz>() de Mokkery para sus dependencias externas.
-        // Ejecuta la operación que quieres probar.
-        // Comprueba el resultado y las llamadas con verify o verifySuspend.
-        {{end}}fail(message = "Completa la prueba de {{.Name}} y quita @Ignore")
+    fun `Given a component when run then it meets its contract`(){{if eq .Description "viewmodel"}} = runKoreTest{{else if eq .Description "api"}} = runTest{{end}} {
+        {{if eq .Description "viewmodel"}}// Use Mokkery's mock<Repository>() and real use cases. Bind the generated intent dispatch.
+        // Dispatch an intent and wait for the ViewModel to become idle.
+        // Check the state and effects. Verify calls with verifySuspend.
+        {{else if eq .Description "api"}}// Set up a MockEngine and create the API with the test client.
+        // Send the request.
+        // Check the request path and the decoded response.
+        {{else}}// Use the real component and Mokkery's mock<Interface>() for its external dependencies.
+        // Run the operation under test.
+        // Check the result and verify calls with verify or verifySuspend.
+        {{end}}fail(message = "Complete the test for {{.Name}} and remove @Ignore")
     }
 }

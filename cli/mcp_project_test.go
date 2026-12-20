@@ -70,7 +70,7 @@ func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := specDocument{Modules: []specModule{{ID: ":app", Graphs: []specGraph{{Name: "Notas"}}}}}
+	doc := specDocument{Modules: []specModule{{ID: ":app", Graphs: []specGraph{{Name: "Notes"}}}}}
 	p := mcpProject{root: t.TempDir(), current: &specLoad{file: file, spec: &projectSpec{doc: doc}}}
 	path := filepath.Join(p.root, "docs", "kore", "index.jsonl")
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
@@ -99,7 +99,7 @@ func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *tes
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	checkIndex("graph:Notas")
+	checkIndex("graph:Notes")
 	writeIndex("B")
 	checkIndex("B")
 }
@@ -109,7 +109,7 @@ func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	graphs := []specGraph{{Name: "Notas", Shell: "A"}}
+	graphs := []specGraph{{Name: "Notes", Shell: "A"}}
 	doc := specDocument{Modules: []specModule{{ID: ":app", Graphs: graphs}}}
 	encode := func() []byte {
 		t.Helper()

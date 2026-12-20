@@ -19,20 +19,20 @@ data class {{.Name}}UiState(
 @Serializable
 sealed interface {{.Name}}UiIntent : UiIntent {
     {{if .Example}}@Serializable
-    @Description(value = "Carga las notas guardadas")
+    @Description(value = "Loads saved notes")
     data object Load : {{.Name}}UiIntent
 
     @Serializable
-    @Description(value = "Actualiza el texto del borrador")
+    @Description(value = "Updates the draft text")
     data class Edit(
         val text: String,
     ) : {{.Name}}UiIntent
 
     @Serializable
-    @Description(value = "Guarda el borrador y actualiza la lista")
+    @Description(value = "Saves the draft and refreshes the list")
     data object Add : {{.Name}}UiIntent
     {{else}}@Serializable
-    @Description(value = "Incrementa el contador")
+    @Description(value = "Increments the counter")
     data object Increment : {{.Name}}UiIntent
     {{end}}
 }

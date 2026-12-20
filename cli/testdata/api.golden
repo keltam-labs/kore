@@ -1,43 +1,43 @@
 Created: 4
 Modified: 1
-=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
+=== features/my-profile/data/src/commonMain/kotlin/com/example/notes/features/my_profile/data/api/ProfileDto.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.api
+package com.example.notes.features.my_profile.data.api
 
-import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
+import com.example.notes.features.my_profile.domain.model.Profile
 import com.keltam.kore.networking.DtoMapper
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class PerfilDto(
+internal data class ProfileDto(
     val text: String,
 )
 
 @DtoMapper
-internal fun PerfilDto.toPerfil() = Perfil(text = text)
-=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDS.kt ===
+internal fun ProfileDto.toProfile() = Profile(text = text)
+=== features/my-profile/data/src/commonMain/kotlin/com/example/notes/features/my_profile/data/api/ProfileRemoteDS.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.api
+package com.example.notes.features.my_profile.data.api
 
-import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
+import com.example.notes.features.my_profile.domain.model.Profile
 import com.keltam.kore.RemoteDS
 import com.keltam.kore.networking.Get
 import com.keltam.kore.networking.NetworkOutput
 
-// kore:test api
+// kore:test api v3
 @RemoteDS
-interface PerfilRemoteDS {
+interface ProfileRemoteDS {
     @Get(path = "items")
-    suspend fun items(): NetworkOutput<List<Perfil>>
+    suspend fun items(): NetworkOutput<List<Profile>>
 }
-=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilRemoteDSIntegrationTest.kt ===
+=== features/my-profile/data/src/commonTest/kotlin/com/example/notes/features/my_profile/data/api/ProfileRemoteDSIntegrationTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.api
+package com.example.notes.features.my_profile.data.api
 
-import com.ejemplo.notas.features.mi_perfil.domain.model.Perfil
+import com.example.notes.features.my_profile.domain.model.Profile
 import com.keltam.kore.networking.NetworkError
 import com.keltam.kore.output.Output
 import com.keltam.kore.test.fakeHttpClient
@@ -52,9 +52,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class PerfilRemoteDSIntegrationTest {
+class ProfileRemoteDSIntegrationTest {
     @Test
-    fun `Dado el JSON cuando se consultan los elementos entonces se convierten al dominio`() = runTest {
+    fun `Given JSON when fetching items then they map to domain models`() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = HttpMethod.Get,
@@ -65,7 +65,7 @@ class PerfilRemoteDSIntegrationTest {
                 actual = request.url.encodedPath,
             )
             respond(
-                content = """[{"text":"Comprar pan"}]""",
+                content = """[{"text":"Buy bread"}]""",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -73,11 +73,11 @@ class PerfilRemoteDSIntegrationTest {
             )
         }
         try {
-            val remote = PerfilRemoteDSImpl(
+            val remote = ProfileRemoteDSImpl(
                 client = client,
                 errorMapper = null,
             )
-            val item = Perfil(text = "Comprar pan")
+            val item = Profile(text = "Buy bread")
             assertEquals(
                 expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),
@@ -88,7 +88,7 @@ class PerfilRemoteDSIntegrationTest {
     }
 
     @Test
-    fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva el codigo`() = runTest {
+    fun `Given an HTTP error when fetching items then the status code is preserved`() = runTest {
         val client = fakeHttpClient {
             respond(
                 content = "",
@@ -96,7 +96,7 @@ class PerfilRemoteDSIntegrationTest {
             )
         }
         try {
-            val remote = PerfilRemoteDSImpl(
+            val remote = ProfileRemoteDSImpl(
                 client = client,
                 errorMapper = null,
             )
@@ -115,15 +115,15 @@ class PerfilRemoteDSIntegrationTest {
         }
     }
 }
-=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/model/Perfil.kt ===
+=== features/my-profile/domain/src/commonMain/kotlin/com/example/notes/features/my_profile/domain/model/Profile.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.domain.model
+package com.example.notes.features.my_profile.domain.model
 
-data class Perfil(
+data class Profile(
     val text: String,
 )
-=== features/mi-perfil/data/build.gradle.kts ===
+=== features/my-profile/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -147,7 +147,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.data"
+        namespace = "com.example.notes.features.my_profile.data"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -180,13 +180,13 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             // kore:dependencies
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":features:mi-perfil:fixture"))
+            implementation(project(":features:my-profile:fixture"))
             // kore:test-dependencies
         }
     }

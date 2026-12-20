@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# En local, ejecuta antes ./gradlew publishToMavenLocal -Pkore.ios=false.
+# For local runs, first run ./gradlew publishToMavenLocal -Pkore.ios=false.
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
-: "${version:?Falta kore.version en gradle.properties}"
+: "${version:?Missing kore.version in gradle.properties}"
 foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
-: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
+: "${foojay:?Missing foojay version in settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
@@ -42,7 +42,7 @@ rootProject.name = "output-consumer"
 include(":features:notes:domain", ":features:notes:data", ":features:notes:ui", ":features:notes:fixture", ":apps:main")
 GRADLE
 
-# Los plugins se declaran en la raíz para que los módulos, con y sin Kore, compartan su classloader.
+# Declare plugins at the root so all modules share a classloader, including those without Kore.
 cat > build.gradle.kts <<GRADLE
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
@@ -63,7 +63,7 @@ kotlin { jvmToolchain(17) }
 GRADLE
 done
 
-# Como en la plantilla de la CLI, fixture no aplica el plugin de Kore.
+# As in the CLI template, the fixture module omits the Kore plugin.
 mkdir -p features/notes/fixture/src/main/kotlin
 cat > features/notes/fixture/build.gradle.kts <<GRADLE
 plugins {
@@ -86,7 +86,7 @@ done
 cat >> apps/main/build.gradle.kts <<'GRADLE'
 kore {
     app()
-    packageName.set("com.ejemplo.notas")
+    packageName.set("com.example.notes")
 }
 dependencies {
     implementation(project(":features:notes:data"))
@@ -95,12 +95,12 @@ dependencies {
 GRADLE
 
 cat > features/notes/domain/src/main/kotlin/NotesRepository.kt <<'KOTLIN'
-package com.ejemplo.notas.domain
+package com.example.notes.domain
 
 import com.keltam.kore.output.Output
 
 sealed interface NotesError {
-    data object SinNotas : NotesError
+    data object NoNotes : NotesError
 }
 
 interface NotesRepository {
@@ -109,50 +109,50 @@ interface NotesRepository {
 KOTLIN
 
 cat > features/notes/fixture/src/main/kotlin/NotesFixture.kt <<'KOTLIN'
-package com.ejemplo.notas.fixture
+package com.example.notes.fixture
 
-import com.ejemplo.notas.domain.NotesError
+import com.example.notes.domain.NotesError
 import com.keltam.kore.output.Output
 
-fun buildNote(text: String = "Nota de prueba"): Output<String, NotesError> = Output.Success(data = text)
+fun buildNote(text: String = "Test note"): Output<String, NotesError> = Output.Success(data = text)
 KOTLIN
 
 cat > features/notes/data/src/main/kotlin/NotesRepositoryImpl.kt <<'KOTLIN'
-package com.ejemplo.notas.data
+package com.example.notes.data
 
-import com.ejemplo.notas.domain.NotesError
-import com.ejemplo.notas.domain.NotesRepository
+import com.example.notes.domain.NotesError
+import com.example.notes.domain.NotesRepository
 import com.keltam.kore.Repository
 import com.keltam.kore.output.Output
 
 @Repository
 class NotesRepositoryImpl : NotesRepository {
-    override suspend fun firstNote(): Output<String, NotesError> = Output.Success(data = "Primera nota")
+    override suspend fun firstNote(): Output<String, NotesError> = Output.Success(data = "First note")
 }
 KOTLIN
 
 cat > features/notes/ui/src/main/kotlin/NotesPresentation.kt <<'KOTLIN'
-package com.ejemplo.notas.ui
+package com.example.notes.ui
 
-import com.ejemplo.notas.domain.NotesError
-import com.ejemplo.notas.domain.NotesRepository
+import com.example.notes.domain.NotesError
+import com.example.notes.domain.NotesRepository
 import com.keltam.kore.output.fold
 import com.keltam.kore.output.onFailure
 
 suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit): String {
     val output = repository.firstNote()
         .onFailure { report(it) }
-        .onFailure(type = NotesError.SinNotas::class) { println(message = "Todavía no hay notas") }
-    return output.fold(onSuccess = { it }, onFailure = { "No hay notas" })
+        .onFailure(type = NotesError.NoNotes::class) { println(message = "No notes yet") }
+    return output.fold(onSuccess = { it }, onFailure = { "No notes" })
 }
 KOTLIN
 
-# Incluye Positional.kt desde la primera compilación. Al crear el archivo entre builds, el
-# watcher de Gradle en macOS puede dejar compileKotlin UP-TO-DATE sin haberlo leído.
-# Una llamada posicional debe fallar por E3 con el checker publicado en Maven local.
+# Include Positional.kt in the first build. If created between builds, the Gradle file watcher
+# on macOS may leave compileKotlin UP-TO-DATE without reading the file.
+# The E3 checker published to Maven Local must reject a positional call.
 source=features/notes/domain/src/main/kotlin/Positional.kt
 cat > "$source" <<'KOTLIN'
-package com.ejemplo.notas.domain
+package com.example.notes.domain
 
 annotation class Composable
 
@@ -166,7 +166,7 @@ val title = label(42)
 val pair = Pair(first = 1, second = 2)
 KOTLIN
 if "$repo/gradlew" -p "$project" --console=plain :features:notes:domain:compileKotlin > e3.log 2>&1; then
-    echo "E3 aceptó label(42)" >&2
+    echo "E3 accepted label(42)" >&2
     exit 1
 fi
 grep -F '[Kore] E3: name the argument: `value = …`' e3.log || { cat e3.log; exit 1; }

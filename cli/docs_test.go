@@ -95,19 +95,19 @@ func TestDocsIDsStayStableWhenAddingDeclarations(t *testing.T) {
 		case ":features:notes:ui":
 			model := &module.ViewModels[0]
 			intent := model.Intents[0]
-			intent.Name, intent.Type = "com.ejemplo.notes.NotesIntent.Reopen", "reopen_note"
+			intent.Name, intent.Type = "com.example.notes.NotesIntent.Reopen", "reopen_note"
 			otherModel := *model
-			otherModel.Name = "com.ejemplo.other.NotesViewModel"
+			otherModel.Name = "com.example.other.NotesViewModel"
 			model.Intents = append(model.Intents, intent)
 			module.ViewModels = append(module.ViewModels, otherModel)
 
 			screen := module.Screens[0]
-			screen.Route = specRoute{Name: "com.ejemplo.other.NotesRoute", Type: "other_notes"}
+			screen.Route = specRoute{Name: "com.example.other.NotesRoute", Type: "other_notes"}
 			screen.ViewModel = otherModel.Name
 			module.Screens = append(module.Screens, screen)
 		case ":features:notes:domain":
 			useCase := module.UseCases[0]
-			useCase.Name = "com.ejemplo.other.LoadNote"
+			useCase.Name = "com.example.other.LoadNote"
 			module.UseCases = append(module.UseCases, useCase)
 		}
 	}
@@ -228,7 +228,7 @@ func TestDocsMigratesLegacyActionDescription(t *testing.T) {
 		}
 		for _, name := range []string{"feature-notes.md", "index.jsonl"} {
 			content := string(files[name])
-			if !strings.Contains(content, "Selecciona la nota indicada.") || strings.Contains(content, "Opens the note details.") {
+			if !strings.Contains(content, "Selects the specified note.") || strings.Contains(content, "Opens the note details.") {
 				t.Errorf("%s should use only the Open intent description", name)
 			}
 		}
@@ -312,7 +312,7 @@ func TestDocsProjectSpec(t *testing.T) {
 		t.Skip("mock wrapper requires sh")
 	}
 	root := tempProject(t)
-	writeDocsFixture(t, filepath.Join(root, "kore.json"), []byte(`{"basePackage":"com.ejemplo.app","koreVersion":"0.1.0"}`))
+	writeDocsFixture(t, filepath.Join(root, "kore.json"), []byte(`{"basePackage":"com.example.app","koreVersion":"0.1.0"}`))
 	module := filepath.Join(root, app)
 	writeDocsFixture(t, filepath.Join(module, "build.gradle.kts"), nil)
 	build := filepath.Join(module, "build", "kore")

@@ -3,11 +3,11 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
-: "${version:?Falta kore.version en gradle.properties}"
+: "${version:?Missing kore.version in gradle.properties}"
 agp=$(sed -n 's/^agp = "\(.*\)"$/\1/p' "$repo/gradle/libs.versions.toml")
-: "${agp:?Falta agp en gradle/libs.versions.toml}"
+: "${agp:?Missing agp in gradle/libs.versions.toml}"
 foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
-: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
+: "${foojay:?Missing foojay version in settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 cd "$project"
@@ -16,7 +16,7 @@ mkdir gradle
 cp "$repo/gradle/libs.versions.toml" gradle/
 cat > gradle.properties <<'PROPERTIES'
 android.useAndroidX=true
-# Empaquetar las bibliotecas nativas de Whisper en el APK no cabe en el heap por defecto de Gradle.
+# Packaging native Whisper libraries in the APK exceeds the default Gradle heap size.
 org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
 org.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_17_arm64,JAVA_HOME_21_arm64,JAVA_HOME_17_ARM64,JAVA_HOME_21_ARM64
 PROPERTIES
@@ -67,7 +67,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ejemplo.speech"
+    namespace = "com.example.speech"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -141,6 +141,6 @@ fun recognizer() = KoreSpeechWhisper.recognizer()'
 base_manifest=$(find android-base/build/intermediates/merged_manifest -name AndroidManifest.xml -print -quit)
 test -s "$base_manifest"
 if grep -Fq 'android.permission.RECORD_AUDIO' "$base_manifest"; then
-    echo "::error::El consumidor Android base declara RECORD_AUDIO en su manifest combinado"
+    echo "::error::The base Android consumer declares RECORD_AUDIO in its merged manifest"
     exit 1
 fi

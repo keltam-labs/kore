@@ -5,25 +5,25 @@ import kotlin.test.assertEquals
 
 class {{.Name}}Test {
     @Test
-    {{if .Example}}fun `Dado un texto con espacios cuando se prepara entonces se devuelve limpio`() {
+    {{if .Example}}fun `Given padded text when prepared then the result is trimmed`() {
         val useCase = {{.Name}}()
-        val params = {{.Name}}.Params(text = " Comprar pan ")
+        val params = {{.Name}}.Params(text = " {{.Literals.Note}} ")
 
         val result = useCase(params = params)
 
         assertEquals(
-            expected = {{.Name}}.Result(text = "Comprar pan"),
+            expected = {{.Name}}.Result(text = "{{.Literals.Note}}"),
             actual = result,
         )
     }
-    {{else}}fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
+    {{else}}fun `Given a use case when invoked then it returns the text`() {
         val useCase = {{.Name}}()
-        {{if .Params}}val params = {{.Name}}.Params(text = " Listo ")
+        {{if .Params}}val params = {{.Name}}.Params(text = " {{.Literals.Ready}} ")
         {{end}}
         val result = useCase({{if .Params}}params = params{{end}})
 
         assertEquals(
-            expected = {{if .Result}}{{.Name}}.Result(text = "Listo"){{else}}"Listo"{{end}},
+            expected = {{if .Result}}{{.Name}}.Result(text = "{{.Literals.Ready}}"){{else}}"{{.Literals.Ready}}"{{end}},
             actual = result,
         )
     }

@@ -10,8 +10,8 @@ import com.keltam.kore.KoreViewModel
 {{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
 import {{.FeaturePackage}}.domain.usecase.AddNoteUC
 {{end}}
-{{if .Example}}// kore:test viewmodel example v2
-{{else}}// kore:test viewmodel
+{{if .Example}}// kore:test viewmodel example v2 v3
+{{else}}// kore:test viewmodel v3
 {{end}}@KoreModel
 class {{.Name}}ViewModel(
     savedStateHandle: SavedStateHandle,

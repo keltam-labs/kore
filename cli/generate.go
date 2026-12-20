@@ -28,6 +28,13 @@ func supportsTemplates(koreVersion string) bool {
 		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
 }
 
+func checkCLIVersion(koreVersion string) error {
+	if semver.Compare(semver.MajorMinor("v"+koreVersion), semver.MajorMinor("v"+version)) > 0 {
+		return fmt.Errorf("Kore %s is newer than this kore CLI (%s). Update the kore CLI.", koreVersion, version)
+	}
+	return nil
+}
+
 var versionsHeader = regexp.MustCompile(`^\[\s*versions\s*\]$`)
 
 // The generated catalog also declares kore under [plugins] as a version reference.
@@ -69,7 +76,20 @@ type generator struct {
 	themeProject  string
 }
 
+type sampleLiterals struct {
+	Ready, Note string
+}
+
+// v2 introduced mocks and builders. v3 independently selects English sample text.
+func (m model) Literals() sampleLiterals {
+	if m.SpanishSamples {
+		return sampleLiterals{Ready: "Listo", Note: "Comprar pan"}
+	}
+	return sampleLiterals{Ready: "Ready", Note: "Buy bread"}
+}
+
 type model struct {
+	SpanishSamples bool
 	config
 	MaxLineLength                                                       int
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string
@@ -151,6 +171,9 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	if !supportsTemplates(g.cfg.KoreVersion) {
 		return g, fmt.Errorf("This CLI generates code for Kore %s or later (requested %s).", minKoreVersion, g.cfg.KoreVersion)
+	}
+	if err := checkCLIVersion(g.cfg.KoreVersion); err != nil {
+		return g, err
 	}
 	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 	if o.has("link-domains") {
@@ -321,6 +344,9 @@ func newComponent(o options, cwd string) (generator, error) {
 	if !supportsTemplates(cfg.KoreVersion) {
 		return g, fmt.Errorf("The project uses Kore %s and this CLI generates code for Kore %s or later. "+
 			"Update koreVersion in kore.json and the Kore version in gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
+	}
+	if err := checkCLIVersion(cfg.KoreVersion); err != nil {
+		return g, err
 	}
 	g.plan, g.cfg = makePlan(root), cfg
 	g.maxLineLength = kotlinLineLength(root)

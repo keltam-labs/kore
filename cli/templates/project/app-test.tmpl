@@ -11,16 +11,16 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el inicio de la app cuando se muestra la pantalla entonces aparece Notas`() = runComposeUiTest {
+    fun `Given a fresh launch when the screen opens then Notes appears`() = runComposeUiTest {
         startKore()
         setContent {
             App()
         }
-        onNodeWithText(text = "Notas").assertIsDisplayed()
+        onNodeWithText(text = "Notes").assertIsDisplayed()
     }
 }

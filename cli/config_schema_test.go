@@ -37,7 +37,7 @@ func TestGivenProjectConfig_whenValidated_thenSchemaAndCLIAgree(t *testing.T) {
 		{"com.example.int", "app", "/", false},
 		{"com.example", "../app", "/", false},
 		{"com.example", "app/", "/", false},
-		{"com.example", "app", "/notas/", true},
+		{"com.example", "app", "/notes/", true},
 		{"com.example", "app", "/a\x00/", false},
 		{"com.example", "app", "/a\\/", false},
 	} {

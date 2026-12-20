@@ -1,21 +1,21 @@
 Created: 6
 Modified: 3
-=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImpl.kt ===
+=== features/my-profile/data/src/commonMain/kotlin/com/example/notes/features/my_profile/data/repository/ProfileRepositoryImpl.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.repository
+package com.example.notes.features.my_profile.data.repository
 
-import com.ejemplo.notas.features.mi_perfil.domain.repository.PerfilRepository
+import com.example.notes.features.my_profile.domain.repository.ProfileRepository
 import com.keltam.kore.Repository
 import com.keltam.kore.Single
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// kore:test repository v2
+// kore:test repository v2 v3
 @Repository
-class PerfilRepositoryImpl(
-    private val store: PerfilStore,
-) : PerfilRepository {
+class ProfileRepositoryImpl(
+    private val store: ProfileStore,
+) : ProfileRepository {
     override suspend fun list(): List<String> = store.list()
 
     override suspend fun add(text: String) {
@@ -23,14 +23,14 @@ class PerfilRepositoryImpl(
     }
 }
 
-interface PerfilStore {
+interface ProfileStore {
     suspend fun list(): List<String>
 
     suspend fun add(text: String)
 }
 
-@Single(binds = [PerfilStore::class])
-class PerfilStoreImpl : PerfilStore {
+@Single(binds = [ProfileStore::class])
+class ProfileStoreImpl : ProfileStore {
     private val mutex = Mutex()
     private val items = mutableListOf<String>()
 
@@ -40,12 +40,12 @@ class PerfilStoreImpl : PerfilStore {
         mutex.withLock { items.add(element = text) }
     }
 }
-=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryImplTest.kt ===
+=== features/my-profile/data/src/commonTest/kotlin/com/example/notes/features/my_profile/data/repository/ProfileRepositoryImplTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.repository
+package com.example.notes.features.my_profile.data.repository
 
-import com.ejemplo.notas.features.mi_perfil.fixture.buildPerfilItems
+import com.example.notes.features.my_profile.fixture.buildProfileItems
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -54,15 +54,15 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PerfilRepositoryImplTest {
+class ProfileRepositoryImplTest {
     @Test
-    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
-        val items = buildPerfilItems()
+    fun `Given text when saving and listing then the repository delegates to the store`() = runTest {
+        val items = buildProfileItems()
         val text = items.single()
-        val store = mock<PerfilStore>()
+        val store = mock<ProfileStore>()
         everySuspend { store.add(text = text) } returns Unit
         everySuspend { store.list() } returns items
-        val repository = PerfilRepositoryImpl(store = store)
+        val repository = ProfileRepositoryImpl(store = store)
 
         repository.add(text = text)
         val result = repository.list()
@@ -77,22 +77,22 @@ class PerfilRepositoryImplTest {
         }
     }
 }
-=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/repository/PerfilRepositoryIntegrationTest.kt ===
+=== features/my-profile/data/src/commonTest/kotlin/com/example/notes/features/my_profile/data/repository/ProfileRepositoryIntegrationTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.repository
+package com.example.notes.features.my_profile.data.repository
 
-import com.ejemplo.notas.features.mi_perfil.fixture.buildPerfilItems
+import com.example.notes.features.my_profile.fixture.buildProfileItems
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class PerfilRepositoryIntegrationTest {
+class ProfileRepositoryIntegrationTest {
     @Test
-    fun `Dado un almacen vacio cuando se agrega un elemento entonces se recupera al consultar`() = runTest {
-        val items = buildPerfilItems()
-        val store = PerfilStoreImpl()
-        val repository = PerfilRepositoryImpl(store = store)
+    fun `Given an empty store when adding an item then the list contains it`() = runTest {
+        val items = buildProfileItems()
+        val store = ProfileStoreImpl()
+        val repository = ProfileRepositoryImpl(store = store)
 
         repository.add(text = items.single())
 
@@ -102,17 +102,17 @@ class PerfilRepositoryIntegrationTest {
         )
     }
 }
-=== features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/repository/PerfilRepository.kt ===
+=== features/my-profile/domain/src/commonMain/kotlin/com/example/notes/features/my_profile/domain/repository/ProfileRepository.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.domain.repository
+package com.example.notes.features.my_profile.domain.repository
 
-interface PerfilRepository {
+interface ProfileRepository {
     suspend fun list(): List<String>
 
     suspend fun add(text: String)
 }
-=== features/mi-perfil/fixture/build.gradle.kts ===
+=== features/my-profile/fixture/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -126,7 +126,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.fixture"
+        namespace = "com.example.notes.features.my_profile.fixture"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -158,18 +158,18 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             implementation(libs.kore.output)
         }
     }
 }
-=== features/mi-perfil/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/fixture/PerfilItems.kt ===
+=== features/my-profile/fixture/src/commonMain/kotlin/com/example/notes/features/my_profile/fixture/ProfileItems.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.fixture
+package com.example.notes.features.my_profile.fixture
 
-fun buildPerfilItems(text: String = "Comprar pan"): List<String> = listOf(element = text)
-=== features/mi-perfil/data/build.gradle.kts ===
+fun buildProfileItems(text: String = "Buy bread"): List<String> = listOf(element = text)
+=== features/my-profile/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -190,7 +190,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.data"
+        namespace = "com.example.notes.features.my_profile.data"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -223,18 +223,18 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             // kore:dependencies
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":features:mi-perfil:fixture"))
+            implementation(project(":features:my-profile:fixture"))
             // kore:test-dependencies
         }
     }
 }
-=== features/mi-perfil/ui/build.gradle.kts ===
+=== features/my-profile/ui/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -257,7 +257,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.ui"
+        namespace = "com.example.notes.features.my_profile.ui"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -290,7 +290,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             implementation(project(":navigation:routes"))
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
@@ -304,13 +304,13 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
-            implementation(project(":features:mi-perfil:fixture"))
+            implementation(project(":features:my-profile:fixture"))
             // kore:test-dependencies
         }
     }
 }
 
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === settings.gradle.kts ===
@@ -357,14 +357,14 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Notas"
+rootProject.name = "Notes"
 include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
 include(":features:notes:domain")
 include(":features:notes:data")
 include(":features:notes:ui")
 include(":features:notes:fixture")
-include(":features:mi-perfil:domain")
-include(":features:mi-perfil:data")
-include(":features:mi-perfil:ui")
-include(":features:mi-perfil:fixture")
+include(":features:my-profile:domain")
+include(":features:my-profile:data")
+include(":features:my-profile:ui")
+include(":features:my-profile:fixture")
 // kore:features

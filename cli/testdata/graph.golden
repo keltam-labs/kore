@@ -1,13 +1,13 @@
 Created: 1
 Modified: 0
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Cuenta.kt ===
-package com.ejemplo.notas.navigation.routes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/Account.kt ===
+package com.example.notes.navigation.routes
 
-import com.ejemplo.notas.navigation.routes.SessionShell
+import com.example.notes.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreGraph
 import com.keltam.kore.navigation.MainHost
 
-object Cuenta : KoreGraph(
+object Account : KoreGraph(
     shell = SessionShell,
     host = MainHost,
 )

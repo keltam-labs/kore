@@ -3,7 +3,7 @@ package {{.Package}}
 import com.keltam.kore.UseCase
 {{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
 {{end}}
-// kore:test usecase v2{{if .Example}} example{{end}}{{if .Params}} params{{end}}{{if .Result}} result{{end}}
+// kore:test usecase v2{{if .Example}} example{{end}}{{if .Params}} params{{end}}{{if .Result}} result{{end}} v3
 @UseCase
 class {{.Name}}{{if .Example}}(
     private val repository: NotesRepository,
@@ -23,7 +23,7 @@ class {{.Name}}{{if .Example}}(
         }
         return Result(text = text)
     }
-    {{else}}{{$text := or (and .Params "params.text.trim()") `"Listo"`}}
+    {{else}}{{$text := or (and .Params "params.text.trim()") (printf "%q" .Literals.Ready)}}
     operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(text = {{$text}}){{else}}String = {{$text}}{{end}}
     {{end}}
 }

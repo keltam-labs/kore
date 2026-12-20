@@ -1,9 +1,9 @@
 name: CI
 
-# Los jobs con Gradle corren en el runner propio de la Mac de Pablo (etiqueta kore): en un repo privado, los runners
-# hospedados del plan Free no tienen memoria para el build y gastan minutos.
-# build corre en cada PR, en cada push a main y a mano. Compila sin iOS y comprueba la publicación en Maven local.
-# build-macos corre solo a mano (workflow_dispatch) e incluye iOS. El release compila y prueba iOS antes de publicar.
+# Gradle jobs run on a self-hosted Mac labeled kore. Hosted runners on the Free plan for private repositories lack
+# enough memory for the build and use the plan’s included minutes.
+# build runs on every PR, push to main and manual dispatch. It skips iOS and checks publication to Maven Local.
+# build-macos runs only on manual dispatch and includes iOS. Releases build and test iOS before publishing.
 on:
   pull_request:
   push:
@@ -14,141 +14,141 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Ningún paso escribe en el repo: la caché de actions/cache y de setup-gradle usa el token de runtime de Actions, no
-# este. Así los permisos no dependen del ajuste por defecto del repo.
+# No step writes to the repository. actions/cache and setup-gradle use the Actions runtime token for caching. Set
+# repository permissions explicitly to avoid relying on defaults.
 permissions:
   contents: read
 
 jobs:
   build:
     runs-on: [self-hosted, kore]
-    # La CLI genera otro proyecto y su primer build descarga el wrapper y compila también para Web.
+    # The CLI generates another project. Its first build downloads the wrapper and also targets the web.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
+          # The last JDK sets JAVA_HOME and runs the daemon. Android lint requires Java 21 for kore-speech-whisper.
           java-version: |
             17
             21
-      # v5 y no v6: desde v6 la caché de setup-gradle es un componente propietario con sus propios términos de uso.
-      # Pasar a v6 es aceptarlos; dependabot.yml no propone ese salto.
+      # Stay on v5. Upgrading to v6 accepts separate terms for the proprietary setup-gradle cache. dependabot.yml
+      # excludes this upgrade.
       - uses: gradle/actions/setup-gradle@v5
         with:
-          # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
+          # The self-hosted runner keeps GRADLE_USER_HOME across runs, so we can skip the Actions cache.
           cache-disabled: true
       - run: ./gradlew spotlessCheck
-      # build no corre las tareas de publicación: los POM, el Gradle Module Metadata y los jars de fuentes solo se
-      # generan al publicar. publishToMavenLocal las corre sin credenciales, así que un error en la publicación
-      # (por ejemplo al subir Gradle, AGP o Kotlin) aparece en el PR y no al empujar el tag.
-      # build también corre TestKit en el build incluido de kore-gradle-plugin.
+      # Only publication generates POMs, Gradle Module Metadata and source JARs. publishToMavenLocal runs those tasks
+      # without credentials so publication errors after Gradle, AGP or Kotlin upgrades surface in the PR before
+      # tagging.
+      # build also runs TestKit in the included kore-gradle-plugin build.
       - run: ./gradlew build publishToMavenLocal -Pkore.ios=false --console=plain
-      # La lista de artefactos va a mano: un módulo publicado nuevo se agrega también en el for. Cada uno define su
-      # description: el paso falla si un POM trae la genérica del plugin de publicación.
-      - name: Comprobar los POM en ~/.m2
+      # Add each new published module to the loop and set its description. This check rejects the default POM
+      # description from the publishing plugin.
+      - name: Check POMs in ~/.m2
         run: |
           version=$(sed -n 's/^kore\.version=//p' gradle.properties)
           if [[ -z "$version" ]]; then
-            echo "::error::No encontré kore.version en gradle.properties"
+            echo "::error::Missing kore.version in gradle.properties"
             exit 1
           fi
-          fallo=0
-          for artefacto in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin kore-ktlint-rules kore-named-arguments; do
+          failed=0
+          for artifact in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin kore-ktlint-rules kore-named-arguments; do
             for extension in pom module; do
-              archivo="$HOME/.m2/repository/com/keltam/kore/$artefacto/$version/$artefacto-$version.$extension"
-              if [[ ! -s "$archivo" ]]; then
-                echo "::error::Falta $archivo"
-                fallo=1
-              elif [[ "$extension" == pom ]] && grep -q "<description>Kore: MVI framework" "$archivo"; then
-                echo "::error::$archivo trae la descripción genérica: falta description en su build.gradle.kts"
-                fallo=1
+              file="$HOME/.m2/repository/com/keltam/kore/$artifact/$version/$artifact-$version.$extension"
+              if [[ ! -s "$file" ]]; then
+                echo "::error::Missing $file"
+                failed=1
+              elif [[ "$extension" == pom ]] && grep -q "<description>Kore: MVI framework" "$file"; then
+                echo "::error::$file uses the default description. Set description in its build.gradle.kts"
+                failed=1
               fi
             done
           done
-          marcador="com.keltam.kore.gradle.plugin"
-          pom="$HOME/.m2/repository/com/keltam/kore/$marcador/$version/$marcador-$version.pom"
+          marker="com.keltam.kore.gradle.plugin"
+          pom="$HOME/.m2/repository/com/keltam/kore/$marker/$version/$marker-$version.pom"
           if [[ ! -s "$pom" ]] || ! grep -q '<artifactId>kore-gradle-plugin</artifactId>' "$pom"; then
-            echo "::error::Falta el marcador del plugin o su dependencia en $pom"
-            fallo=1
+            echo "::error::Missing plugin marker or dependency in $pom"
+            failed=1
           fi
-          for artefacto in kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
-            archivo="$HOME/.m2/repository/com/keltam/kore/$artefacto/$version/$artefacto-$version.module"
-            if [[ "$artefacto" == kore-speech-whisper ]]; then
-              esperado='[]'
+          for artifact in kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
+            file="$HOME/.m2/repository/com/keltam/kore/$artifact/$version/$artifact-$version.module"
+            if [[ "$artifact" == kore-speech-whisper ]]; then
+              expected='[]'
             else
-              esperado='["js","wasm"]'
+              expected='["js","wasm"]'
             fi
-            if ! jq -e --argjson esperado "$esperado" '
+            if ! jq -e --argjson expected "$expected" '
               [.variants[].attributes["org.jetbrains.kotlin.platform.type"] | select(. == "js" or . == "wasm")]
-              | unique == $esperado
-            ' "$archivo" >/dev/null; then
-              echo "::error::Variantes Web inesperadas en $archivo"
-              fallo=1
+              | unique == $expected
+            ' "$file" >/dev/null; then
+              echo "::error::Unexpected web variants in $file"
+              failed=1
             fi
           done
-          exit "$fallo"
-      - name: Consumir los artefactos de voz desde Maven local
+          exit "$failed"
+      - name: Test speech artifacts from Maven Local
         run: bash .github/scripts/check-speech-consumers.sh
-      - name: Consumir el chat publicado con arranque automático y manual
+      - name: Test published chat with automatic and manual startup
         run: bash .github/scripts/check-agent-chat-consumers.sh
-      - name: Consumir los resultados tipados desde Maven local
+      - name: Test typed results from Maven Local
         run: bash .github/scripts/check-output-consumers.sh
-      - name: Consumir las colas por clave desde Maven local
+      - name: Test per-key queues from Maven Local
         run: bash .github/scripts/check-sync-consumers.sh
-      - name: Consumir la base de red desde Maven local
+      - name: Test networking from Maven Local
         run: bash .github/scripts/check-networking-consumers.sh
-      - name: Consumir la base de red desde Maven local en KMP
+      - name: Test networking from Maven Local in KMP
         run: bash .github/scripts/check-networking-consumers.sh --kmp
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod
           cache: false
-      - name: Revisar y probar la CLI
+      - name: Vet and test the CLI
         working-directory: cli
         run: |
           go vet ./...
           go test ./...
-      # El proyecto generado resuelve Kore desde ~/.m2 y usa su propio wrapper de Gradle.
-      - name: Compilar los proyectos generados por la CLI con y sin Web
+      # The generated project resolves Kore from ~/.m2 and uses its own Gradle wrapper.
+      - name: Build CLI-generated projects with and without web support
         shell: bash
         run: |
           version=$(sed -n 's/^kore\.version=//p' gradle.properties)
           if [[ -z "$version" ]]; then
-            echo "::error::No encontré kore.version en gradle.properties"
+            echo "::error::Missing kore.version in gradle.properties"
             exit 1
           fi
-          temporal=$(mktemp -d)
-          kore="$temporal/kore"
+          tmpdir=$(mktemp -d)
+          kore="$tmpdir/kore"
           (cd cli && go build -o "$kore" ./cmd/kore)
-          "$kore" init Notas --dir "$temporal/sin-web" --no-shell --package com.ejemplo.notas --kore-version "$version" --maven-local
-          (cd "$temporal/sin-web" && ./gradlew spotlessCheck desktopTest testAndroidHostTest build -Pkore.ios=false --console=plain)
-          bash .github/scripts/check-cli-theme.sh "$kore" "$temporal/sin-web"
-          # Libera memoria antes del webpack de la variante Web.
-          (cd "$temporal/sin-web" && ./gradlew --stop)
-          cd "$temporal"
-          "$kore" init Notas --package com.ejemplo.notas --web --kore-version "$version" --maven-local
-          cd Notas
+          "$kore" init Notes --dir "$tmpdir/no-web" --no-shell --package com.example.notes --kore-version "$version" --maven-local
+          (cd "$tmpdir/no-web" && ./gradlew spotlessCheck desktopTest testAndroidHostTest build -Pkore.ios=false --console=plain)
+          bash .github/scripts/check-cli-theme.sh "$kore" "$tmpdir/no-web"
+          # Free up memory before webpack runs for the web variant.
+          (cd "$tmpdir/no-web" && ./gradlew --stop)
+          cd "$tmpdir"
+          "$kore" init Notes --package com.example.notes --web --kore-version "$version" --maven-local
+          cd Notes
           bash "$GITHUB_WORKSPACE/.github/scripts/check-init-spec.sh" "$kore"
-          "$kore" new feature perfil
-          "$kore" new shell Perfil
-          "$kore" new graph Cuenta --shell SessionShell --host MainHost
-          "$kore" new screen perfil Detalle --graph Cuenta --shell PerfilShell
-          "$kore" new usecase perfil Guardar --params --result
-          "$kore" new repository perfil Perfil
-          "$kore" new datasource perfil Cache --local
-          "$kore" new datasource perfil Perfil --remote
-          "$kore" new api perfil Perfil
-          "$kore" new test perfil DetalleViewModel --force
+          "$kore" new feature profile
+          "$kore" new shell Profile
+          "$kore" new graph Account --shell SessionShell --host MainHost
+          "$kore" new screen profile Detail --graph Account --shell ProfileShell
+          "$kore" new usecase profile Save --params --result
+          "$kore" new repository profile Profile
+          "$kore" new datasource profile Cache --local
+          "$kore" new datasource profile Profile --remote
+          "$kore" new api profile Profile
+          "$kore" new test profile DetailViewModel --force
           ./gradlew spotlessCheck desktopTest testAndroidHostTest build -Pkore.ios=false --console=plain
-      # Un fallo propio del runner (navegador headless, simulador de iOS) solo deja la consola: los reportes HTML y
-      # los XML de los tests quedan como artefacto. El nombre lleva el job para que no choquen.
-      - name: Subir los reportes de tests
+      # Keep HTML and XML test reports for runner failures involving headless browsers or iOS simulators. Include the
+      # job name to avoid collisions.
+      - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: reportes-tests-${{ github.job }}
+          name: test-reports-${{ github.job }}
           path: |
             **/build/reports/tests/
             **/build/test-results/
@@ -163,22 +163,22 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
+          # The last JDK sets JAVA_HOME and runs the daemon. Android lint requires Java 21 for kore-speech-whisper.
           java-version: |
             17
             21
       - uses: gradle/actions/setup-gradle@v5
         with:
-          # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
+          # The self-hosted runner keeps GRADLE_USER_HOME across runs, so we can skip the Actions cache.
           cache-disabled: true
-      # kore.ios=true explícito: si gradle.properties quedara con false, este job dejaría de probar iOS en verde.
+      # Set kore.ios=true explicitly so a change to gradle.properties cannot silently disable iOS tests.
       - run: ./gradlew build :kore-speech-whisper:publishToMavenLocal -Pkore.ios=true --console=plain
-      # Como en el job build, los reportes de tests quedan como artefacto si algo falla.
-      - name: Subir los reportes de tests
+      # As in the build job, keep test reports on failure.
+      - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: reportes-tests-${{ github.job }}
+          name: test-reports-${{ github.job }}
           path: |
             **/build/reports/tests/
             **/build/test-results/

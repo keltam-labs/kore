@@ -1,5 +1,5 @@
-# Verifica y construye en cada PR. En main publica en keltam-labs/docs, bajo kore/.
-# El sitio se sirve en https://docs.keltam.com/kore/.
+# Verify and build each PR. On main, publish to keltam-labs/docs under kore/.
+# The site is served at https://docs.keltam.com/kore/.
 name: Pages
 
 on:
@@ -11,14 +11,14 @@ on:
 permissions:
   contents: read
 
-# En un pull request, un push nuevo cancela la verificación anterior.
+# Each push to a pull request cancels the previous check.
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-tutorial:
-    name: Verificar el tutorial
+    name: Verify the tutorial
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,15 +27,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Como en ci.yml: el runner trae el SDK de Android y AGP baja la plataforma que falte al configurar la raíz.
+      # As in ci.yml, the runner has the Android SDK and AGP downloads missing platforms during root project
+      # configuration.
       - uses: gradle/actions/setup-gradle@v5
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Verificar grabaciones y KSP
+      - name: Verify recordings and KSP
         working-directory: site
         run: npm run verify
-      - name: Probar cada paso como proyecto independiente
+      - name: Test each step as a standalone project
         run: |
           for settings in site/tutorial/*/settings.gradle.kts; do
             ./gradlew -p "${settings%/settings.gradle.kts}" -Pkore.ios=false --build-cache --console=plain test
@@ -43,12 +44,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: reportes-tutorial
+          name: tutorial-reports
           path: site/tutorial/**/build/reports/tests/
           retention-days: 7
 
   build:
-    name: Construir el sitio
+    name: Build the site
     needs: verify-tutorial
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -64,9 +65,9 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: npm ci
         run: npm ci
-      - name: Verificar catálogo de diagnósticos
+      - name: Verify the diagnostic catalog
         run: npm run diagnostics -- --check
-      - name: Construir el sitio y ejecutar sus tests
+      - name: Build and test the site
         run: npm test
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -76,33 +77,32 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: Desplegar
+    name: Deploy
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Un despliegue a la vez; uno en curso no se cancela, para no dejar el
-    # sitio a medias.
+    # Serialize deployments and let each finish to avoid leaving the site partially deployed.
     concurrency:
       group: pages
       cancel-in-progress: false
-    # Sin environment: en GitHub Free los repos privados no tienen environments. DOCS_DEPLOY_KEY es un secreto del repo.
+    # Private repositories on GitHub Free lack environments. Store DOCS_DEPLOY_KEY as a repository secret.
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: kore-docs
           path: site/dist
-      # Clona el repo público de la documentación, reemplaza solo kore/ y sube el cambio. No toca la raíz ni las
-      # carpetas de otros productos, y no deja páginas viejas en kore/.
-      - name: Publicar en keltam-labs/docs
+      # Clone the public documentation repository and replace kore/ to remove stale pages. Leave the root and other
+      # products untouched.
+      - name: Publish to keltam-labs/docs
         env:
           DOCS_DEPLOY_KEY: ${{ secrets.DOCS_DEPLOY_KEY }}
         run: |
           set -euo pipefail
-          clave="$RUNNER_TEMP/docs-deploy-key"
-          printf '%s\n' "$DOCS_DEPLOY_KEY" > "$clave"
-          chmod 600 "$clave"
-          export GIT_SSH_COMMAND="ssh -i $clave -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          key="$RUNNER_TEMP/docs-deploy-key"
+          printf '%s\n' "$DOCS_DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           docs="$RUNNER_TEMP/docs"
           git clone --depth 1 --branch main git@github.com:keltam-labs/docs.git "$docs"
           rm -rf "$docs/kore"
@@ -110,17 +110,17 @@ jobs:
           cd "$docs"
           git add -A kore
           if git diff --cached --quiet; then
-            echo "La documentación no cambió."
+            echo "Documentation is unchanged."
             exit 0
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Kore: documentación de ${GITHUB_SHA::7}"
-          # Si otro producto publicó a la vez, el push no es fast-forward: se rebasa y se reintenta.
+            commit -q -m "Kore: documentation from ${GITHUB_SHA::7}"
+          # If another product published concurrently, rebase and retry the rejected push.
           for _ in 1 2 3; do
             if git push -q origin HEAD:main; then
               exit 0
             fi
             git pull -q --rebase origin main
           done
-          echo "::error::No se pudo publicar la documentación después de 3 intentos."
+          echo "::error::Failed to publish documentation after 3 attempts."
           exit 1

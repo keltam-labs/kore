@@ -11,66 +11,68 @@ xcuserdata/
 DerivedData/
 node_modules/
 === AGENTS.md ===
-# Trabajar en Notas
+# Working on Notes
 
-- Usa `./gradlew spotlessCheck build` para compilar y correr las pruebas. En Linux usa `-Pkore.ios=false`.
-- `apps/main` aloja la app KMP y monta el registro generado con `KoreNavHost(start = NotesRoute)`.
-- Las rutas tipadas, los grafos y las claves de Shell y de host viven en `navigation/routes`.
-- Crea una pantalla con `kore new screen <feature> <Nombre> --graph <Grafo> --description "<texto>"`.
-  Describe la pantalla con `@Description(value = "…")` en la clase de la ruta. La función `<X>Screen` usa `Stateful<XViewModel> { … }`
-  sin recibir el ViewModel. Declara `<X>ViewModel` con `@KoreModel` en el mismo paquete, también para diálogos y hojas.
-  Usa `--shell <Clave>` para agregar `@InShell`.
-  Cada destino de tipo `Screen` declara un patrón `deepLink` con sus argumentos obligatorios o
-  `KoreScreen.NO_LINK`. Usa `--route-args id` para agregar `{id}` al patrón predeterminado
-  o `--deep-link 'notes/detalle/{id}'` para elegir el patrón.
-- Crea un grafo con `kore new graph <Nombre>`. Puedes asignarle una Shell con `--shell <Clave>` y un host con `--host <Clave>`.
-- Crea una Shell con `kore new shell <Nombre>`. Adapta el composable con `@KoreShell` en `apps/main` y conserva la llamada a `content()`.
-- Declara los destinos permitidos en `@Action(navigatesTo = [DestinoRoute::class])`. Recibe un `Navigator` en la acción
-  y llama a `nav.navigate(route = DestinoRoute)`. Si la Shell tiene un ViewModel que navega, llama a `viewModel.NavigateWithKore()` en su composable.
-- Cada feature vive en `features/<nombre>` y tiene `domain`, `data` y `ui`. Reserva `fixture` para los builders
-  de modelos compartidos entre los tests de `data` y `ui`. Usa valores por defecto que cada test pueda sobrescribir.
-  Los builders de `Params` y `Result` van junto al test del caso de uso en `commonTest` de `domain`.
-- Prueba el tipo real. Usa Mokkery para interfaces de repositorios, fuentes y servicios. Usa casos de uso reales
-  y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
-- En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
-  el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
-- En `ui/src/desktopTest`, monta la pantalla real y su ViewModel con `runComposeUiTest` y Koin. Usa Mokkery
-  para el repositorio. Comparte con el test unitario una función en `commonTest` que cree el ViewModel
-  y conecte el despacho. Declara `<X>Tags` junto a la pantalla con valores `pantalla.elemento`. Espera el cambio
-  con `waitUntil`, comprueba el contenido y cierra Koin en `@AfterTest`.
-- Reserva `apps/main/src/androidHostTest` para arranque, recursos y configuración con Robolectric.
-- En `data/src/commonTest`, conecta el repositorio y las fuentes reales en `<X>RepositoryIntegrationTest`.
-  Si no hay repositorio, prueba la fuente remota generada y su mapper en `<X>RemoteDSIntegrationTest`.
-  Usa una base en memoria si corresponde y `fakeHttpClient` para el servidor. Comprueba petición, mapeo y errores.
-- Ejecuta los tres niveles con `./gradlew desktopTest testAndroidHostTest`.
-- El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
-- Describe cada intent con `@Description` en su clase. Declara intents serializables.
-- Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
-  La CLI actualiza el spec con Gradle y retira las páginas generadas de features eliminadas.
-  En CI ejecuta `kore docs --check` para comprobar la documentación contra el spec actualizado.
-- Registra el servidor de desarrollo desde la raíz con `claude mcp add kore -- kore mcp`
-  o configura tu cliente MCP para ejecutar `kore mcp --dir /ruta/al/proyecto` por stdio.
-  Para conectar una app depurable, agrega `kore.mcp=true` a `local.properties` o pasa
-  `-Pkore.mcp=true` al arrancar. Usa `kore_apps` para comprobar la conexión.
-- Escribe tests en Arrange–Act–Assert, con nombres en español ASCII entre backticks.
+- Run `./gradlew spotlessCheck build` to build the project and run the tests. On Linux, add `-Pkore.ios=false`.
+- `apps/main` hosts the KMP app and loads the generated registry with `KoreNavHost(start = NotesRoute)`.
+- Keep typed routes, navigation graphs, shell keys and host keys in `navigation/routes`.
+- Create a screen with `kore new screen <feature> <Name> --graph <Graph> --description "<text>"`.
+  Describe the screen with `@Description(value = "…")` on the route class. The `<X>Screen` function uses
+  `Stateful<XViewModel> { … }` without taking a ViewModel parameter. Declare `<X>ViewModel` with `@KoreModel`
+  in the same package. This also applies to dialogs and bottom sheets. Use `--shell <Key>` to add `@InShell`.
+  Each `Screen` destination declares either a `deepLink` pattern with its required arguments or
+  `KoreScreen.NO_LINK`. Use `--route-args id` to append `{id}` to the default pattern
+  or `--deep-link 'notes/detail/{id}'` to specify the pattern.
+- Create a navigation graph with `kore new graph <Name>`. Use `--shell <Key>` and `--host <Key>` to assign a shell and host.
+- Create a shell with `kore new shell <Name>`. Customize the `@KoreShell` composable in `apps/main` and keep the `content()` call.
+- Declare allowed destinations in `@Action(navigatesTo = [DestinationRoute::class])`. Take a `Navigator` parameter
+  in the action and call `nav.navigate(route = DestinationRoute)`. If the shell's ViewModel handles navigation,
+  call `viewModel.NavigateWithKore()` in the shell composable.
+- Each feature lives in `features/<name>` and includes `domain`, `data` and `ui`. Reserve `fixture` for model builders
+  shared by `data` and `ui` tests. Provide defaults that each test can override.
+  Keep `Params` and `Result` builders next to the use case test in the `domain` module's `commonTest` source set.
+- Test the real implementation. Use Mokkery to mock repository, data source and service interfaces.
+  Run real use cases and verify their results and calls. Test mappers as pure functions.
+- In `runKoreTest`, dispatch public intents to the real ViewModel, collect effects with `collectUiEffects`
+  and check the state after `awaitIdle` or `awaitCondition`. Verify suspending calls with `verifySuspend`.
+- In `ui/src/desktopTest`, render the real screen with its ViewModel using `runComposeUiTest` and Koin.
+  Mock the repository with Mokkery. Share a function in `commonTest` with the unit test to create the ViewModel
+  and bind intent dispatch. Declare `<X>Tags` alongside the screen with values like `screen.element`.
+  Use `waitUntil` to wait for changes, check the content and stop Koin in `@AfterTest`.
+- Reserve `apps/main/src/androidHostTest` for Robolectric tests of startup, resources and configuration.
+- In `data/src/commonTest`, connect the real repository and data sources in `<X>RepositoryIntegrationTest`.
+  If there is no repository, test the generated remote data source and its mapper in `<X>RemoteDSIntegrationTest`.
+  Use an in-memory database where appropriate and `fakeHttpClient` for the server. Check requests, mapping and errors.
+- Run all three test levels with `./gradlew desktopTest testAndroidHostTest`.
+- The `com.keltam.kore` plugin infers the layer from the Gradle path. Keep the `// kore:…` markers for the generators.
+- Describe each intent with `@Description` on its class. Make intents serializable.
+- Generate documentation with `kore docs` and commit `docs/kore` along with its `.kore-docs.json` manifest.
+  The CLI refreshes the Kore spec with Gradle and removes generated pages for deleted features.
+  In CI, run `kore docs --check` to verify the documentation against the updated spec.
+- Register the development server from the project root with `claude mcp add kore -- kore mcp`
+  or configure your MCP client to run `kore mcp --dir /path/to/project` over stdio.
+  To connect a debuggable app, add `kore.mcp=true` to `local.properties` or pass
+  `-Pkore.mcp=true` at startup. Use `kore_apps` to check the connection.
+- Follow Arrange–Act–Assert and write English test names in ASCII inside backticks.
 === README.md ===
-# Notas
+# Notes
 
-Proyecto Kotlin Multiplatform con Kore 0.0.0-local.
+A Kotlin Multiplatform project using Kore 0.0.0-local.
 
-- Compilar y probar con `./gradlew spotlessCheck build`. En Linux agrega `-Pkore.ios=false`.
-- Ejecutar pruebas unitarias, de UI y de integración con `./gradlew desktopTest testAndroidHostTest`.
-- Abrir Desktop con `./gradlew :apps:main:run`.
-- Instalar Android con `./gradlew :apps:main:androidApp:installDebug` y abrir la app en un dispositivo o emulador.
-- Para iOS, abre `apps/main/iosApp/iosApp.xcodeproj` en Xcode y selecciona un simulador ARM64. Para un dispositivo físico configura tu equipo de firma en Xcode.
-- Abrir Web con `./gradlew :apps:main:wasmJsBrowserDevelopmentRun` o `./gradlew :apps:main:jsBrowserDevelopmentRun`.
+- Build and test with `./gradlew spotlessCheck build`. On Linux, add `-Pkore.ios=false`.
+- Run unit, UI and integration tests with `./gradlew desktopTest testAndroidHostTest`.
+- Launch the desktop app with `./gradlew :apps:main:run`.
+- Install the Android app with `./gradlew :apps:main:androidApp:installDebug` and open it on a device or emulator.
+- For iOS, open `apps/main/iosApp/iosApp.xcodeproj` in Xcode and select an ARM64 simulator.
+  To run on a physical device, configure your signing team in Xcode.
+- Launch the web app with `./gradlew :apps:main:wasmJsBrowserDevelopmentRun` or `./gradlew :apps:main:jsBrowserDevelopmentRun`.
 
-Necesitas un JDK 17, Android SDK 37.1, Xcode para iOS y Chrome o Chromium para los tests Web.
- Gradle resuelve Kore desde Maven Local.
+You need JDK 17, Android SDK 37.1, Xcode for iOS and Chrome or Chromium for web tests.
+Gradle resolves Kore from Maven Local.
 
-Si agregas una API, configura su URL base en `core/network`.
+If you add an API, configure its base URL in `core/network`.
 
-Consulta [AGENTS.md](AGENTS.md) para la estructura de módulos y sus convenciones.
+See [AGENTS.md](AGENTS.md) for the module structure and conventions.
 === apps/main/androidApp/build.gradle.kts ===
 plugins {
     alias(libs.plugins.android.application)
@@ -78,10 +80,10 @@ plugins {
     alias(libs.plugins.kore)
 }
 
-kore { androidHost(sharedPackage = "com.ejemplo.notas") }
+kore { androidHost(sharedPackage = "com.example.notes") }
 
 android {
-    namespace = "com.ejemplo.notas.android"
+    namespace = "com.example.notes.android"
     compileSdk {
         version = release(
             version = libs.versions.android.compileSdk
@@ -94,7 +96,7 @@ android {
         }
     }
     defaultConfig {
-        applicationId = "com.ejemplo.notas"
+        applicationId = "com.example.notes"
         minSdk = libs.versions.android.minSdk
             .get()
             .toInt()
@@ -119,10 +121,10 @@ dependencies {
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:name="com.ejemplo.notas.KoreApplication"
-        android:label="Notas"
+        android:name="com.example.notes.KoreApplication"
+        android:label="Notes"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name="com.ejemplo.notas.MainActivity" android:exported="true" android:launchMode="singleTop">
+        <activity android:name="com.example.notes.MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -131,20 +133,20 @@ dependencies {
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.ejemplo.notas" />
+                <data android:scheme="com.example.notes" />
             </intent-filter>
         </activity>
     </application>
 </manifest>
-=== apps/main/androidApp/src/main/kotlin/com/ejemplo/notas/MainActivity.kt ===
-package com.ejemplo.notas
+=== apps/main/androidApp/src/main/kotlin/com/example/notes/MainActivity.kt ===
+package com.example.notes
 
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.ejemplo.notas.android.startKore as startAndroidKore
+import com.example.notes.android.startKore as startAndroidKore
 import com.keltam.kore.navigation.KoreDeepLinks
 
 class KoreApplication : Application() {
@@ -185,7 +187,7 @@ plugins {
 }
 
 kore {
-    packageName.set("com.ejemplo.notas")
+    packageName.set("com.example.notes")
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -194,7 +196,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas"
+        namespace = "com.example.notes"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -269,11 +271,11 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.ejemplo.notas.MainKt"
+        mainClass = "com.example.notes.MainKt"
     }
 }
 
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === apps/main/iosApp/Info.plist ===
@@ -290,7 +292,7 @@ tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") 
             <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>com.ejemplo.notas</string>
+                <string>com.example.notes</string>
             </array>
         </dict>
     </array>
@@ -336,8 +338,8 @@ private struct KotlinView: UIViewControllerRepresentable {
             attributes = { LastUpgradeCheck = 1600; };
             buildConfigurationList = A00000000000000000000002;
             compatibilityVersion = "Xcode 14.0";
-            developmentRegion = es;
-            knownRegions = (es, Base);
+            developmentRegion = en;
+            knownRegions = (en, Base);
             mainGroup = A00000000000000000000003;
             productRefGroup = A00000000000000000000004;
             projectDirPath = "";
@@ -411,7 +413,7 @@ private struct KotlinView: UIViewControllerRepresentable {
             alwaysOutOfDate = 1;
             buildActionMask = 2147483647;
             files = ();
-            name = "Compilar framework de Kore";
+            name = "Build Kore framework";
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
             shellScript = "set -eu\ncd \"$SRCROOT/../../..\"\n./gradlew :apps:main:embedAndSignAppleFrameworkForXcode";
@@ -438,12 +440,12 @@ private struct KotlinView: UIViewControllerRepresentable {
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = Info.plist;
-                INFOPLIST_KEY_CFBundleDisplayName = "Notas";
+                INFOPLIST_KEY_CFBundleDisplayName = "Notes";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 MARKETING_VERSION = 1.0;
                 OTHER_LDFLAGS = ("$(inherited)", "-framework", KoreApp);
-                PRODUCT_BUNDLE_IDENTIFIER = "com.ejemplo.notas";
+                PRODUCT_BUNDLE_IDENTIFIER = "com.example.notes";
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
                 SWIFT_VERSION = 5.0;
@@ -461,12 +463,12 @@ private struct KotlinView: UIViewControllerRepresentable {
                 FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)");
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = Info.plist;
-                INFOPLIST_KEY_CFBundleDisplayName = "Notas";
+                INFOPLIST_KEY_CFBundleDisplayName = "Notes";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
                 INFOPLIST_KEY_UILaunchScreen_Generation = YES;
                 MARKETING_VERSION = 1.0;
                 OTHER_LDFLAGS = ("$(inherited)", "-framework", KoreApp);
-                PRODUCT_BUNDLE_IDENTIFIER = "com.ejemplo.notas";
+                PRODUCT_BUNDLE_IDENTIFIER = "com.example.notes";
                 PRODUCT_NAME = "$(TARGET_NAME)";
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
                 SWIFT_VERSION = 5.0;
@@ -512,15 +514,14 @@ private struct KotlinView: UIViewControllerRepresentable {
     <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>
 === apps/main/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== apps/main/src/androidHostTest/kotlin/com/ejemplo/notas/AndroidAppTest.kt ===
-package com.ejemplo.notas
+=== apps/main/src/androidHostTest/kotlin/com/example/notes/AndroidAppTest.kt ===
+package com.example.notes
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -537,18 +538,18 @@ import kotlin.test.assertEquals
 
 @RunWith(value = RobolectricTestRunner::class)
 @Config(
-    // Robolectric 4.17 admite el SDK 35 con Java 17 del CI. El SDK 36 requiere Java 21.
+    // Robolectric 4.17 supports SDK 35 with Java 17 in CI. SDK 36 requires Java 21.
     sdk = [35],
     qualifiers = "es-rPE",
 )
 class AndroidAppTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dada la configuracion de Android cuando arranca la app entonces recibe el idioma de los recursos`() {
+    fun `Given an Android configuration when the app starts then it receives the resource language`() {
         startKore()
         Robolectric.buildActivity(ComponentActivity::class.java).use { controller ->
             val activity = controller
@@ -571,12 +572,12 @@ class AndroidAppTest {
         }
     }
 }
-=== apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt ===
-package com.ejemplo.notas
+=== apps/main/src/commonMain/kotlin/com/example/notes/App.kt ===
+package com.example.notes
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
+import com.example.notes.navigation.routes.notes.NotesRoute
 import com.keltam.kore.navigation.KoreNavHost
 
 @Composable
@@ -585,8 +586,8 @@ fun App() {
         KoreNavHost(start = NotesRoute)
     }
 }
-=== apps/main/src/commonMain/kotlin/com/ejemplo/notas/SessionShellFrame.kt ===
-package com.ejemplo.notas
+=== apps/main/src/commonMain/kotlin/com/example/notes/SessionShellFrame.kt ===
+package com.example.notes
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -595,7 +596,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.navigation.routes.SessionShell
+import com.example.notes.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreShell
 
 @KoreShell(key = SessionShell::class)
@@ -607,8 +608,8 @@ internal fun SessionShellFrame(content: @Composable () -> Unit) {
         }
     }
 }
-=== apps/main/src/desktopMain/kotlin/com/ejemplo/notas/Main.kt ===
-package com.ejemplo.notas
+=== apps/main/src/desktopMain/kotlin/com/example/notes/Main.kt ===
+package com.example.notes
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -625,14 +626,14 @@ fun main(args: Array<String>) {
     application {
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Notas",
+            title = "Notes",
         ) {
             App()
         }
     }
 }
-=== apps/main/src/desktopTest/kotlin/com/ejemplo/notas/AppTest.kt ===
-package com.ejemplo.notas
+=== apps/main/src/desktopTest/kotlin/com/example/notes/AppTest.kt ===
+package com.example.notes
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -645,21 +646,21 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el inicio de la app cuando se muestra la pantalla entonces aparece Notas`() = runComposeUiTest {
+    fun `Given a fresh launch when the screen opens then Notes appears`() = runComposeUiTest {
         startKore()
         setContent {
             App()
         }
-        onNodeWithText(text = "Notas").assertIsDisplayed()
+        onNodeWithText(text = "Notes").assertIsDisplayed()
     }
 }
-=== apps/main/src/iosMain/kotlin/com/ejemplo/notas/MainViewController.kt ===
-package com.ejemplo.notas
+=== apps/main/src/iosMain/kotlin/com/example/notes/MainViewController.kt ===
+package com.example.notes
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.keltam.kore.navigation.KoreDeepLinks
@@ -674,8 +675,8 @@ fun openDeepLink(url: String) = KoreDeepLinks.open(url = url)
 fun mainViewController(): UIViewController = ComposeUIViewController {
     App()
 }
-=== apps/main/src/jsMain/kotlin/com/ejemplo/notas/Main.kt ===
-package com.ejemplo.notas
+=== apps/main/src/jsMain/kotlin/com/example/notes/Main.kt ===
+package com.example.notes
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
@@ -690,19 +691,19 @@ fun main() {
 }
 === apps/main/src/jsMain/resources/index.html ===
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Notas</title>
+    <title>Notes</title>
 </head>
 <body>
     <script src="main.js"></script>
 </body>
 </html>
-=== apps/main/src/wasmJsMain/kotlin/com/ejemplo/notas/Main.kt ===
-package com.ejemplo.notas
+=== apps/main/src/wasmJsMain/kotlin/com/example/notes/Main.kt ===
+package com.example.notes
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
@@ -717,12 +718,12 @@ fun main() {
 }
 === apps/main/src/wasmJsMain/resources/index.html ===
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Notas</title>
+    <title>Notes</title>
 </head>
 <body>
     <script src="main.js"></script>
@@ -766,7 +767,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.core.network"
+        namespace = "com.example.notes.core.network"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -821,15 +822,14 @@ kotlin {
     }
 }
 === core/network/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== core/network/src/commonMain/kotlin/com/ejemplo/notas/core/network/Network.kt ===
-package com.ejemplo.notas.core.network
+=== core/network/src/commonMain/kotlin/com/example/notes/core/network/Network.kt ===
+package com.example.notes.core.network
 
 import com.keltam.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
@@ -868,7 +868,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.data"
+        namespace = "com.example.notes.features.notes.data"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -913,23 +913,22 @@ kotlin {
     }
 }
 === features/notes/data/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== features/notes/data/src/commonMain/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImpl.kt ===
-package com.ejemplo.notas.features.notes.data.repository
+=== features/notes/data/src/commonMain/kotlin/com/example/notes/features/notes/data/repository/NotesRepositoryImpl.kt ===
+package com.example.notes.features.notes.data.repository
 
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.repository.NotesRepository
 import com.keltam.kore.Repository
 import com.keltam.kore.Single
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// kore:test repository v2
+// kore:test repository v2 v3
 @Repository
 class NotesRepositoryImpl(
     private val store: NotesStore,
@@ -958,10 +957,10 @@ class NotesStoreImpl : NotesStore {
         mutex.withLock { items.add(element = text) }
     }
 }
-=== features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryImplTest.kt ===
-package com.ejemplo.notas.features.notes.data.repository
+=== features/notes/data/src/commonTest/kotlin/com/example/notes/features/notes/data/repository/NotesRepositoryImplTest.kt ===
+package com.example.notes.features.notes.data.repository
 
-import com.ejemplo.notas.features.notes.fixture.buildNotesItems
+import com.example.notes.features.notes.fixture.buildNotesItems
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -972,7 +971,7 @@ import kotlin.test.assertEquals
 
 class NotesRepositoryImplTest {
     @Test
-    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
+    fun `Given text when saving and listing then the repository delegates to the store`() = runTest {
         val items = buildNotesItems()
         val text = items.single()
         val store = mock<NotesStore>()
@@ -993,17 +992,17 @@ class NotesRepositoryImplTest {
         }
     }
 }
-=== features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryIntegrationTest.kt ===
-package com.ejemplo.notas.features.notes.data.repository
+=== features/notes/data/src/commonTest/kotlin/com/example/notes/features/notes/data/repository/NotesRepositoryIntegrationTest.kt ===
+package com.example.notes.features.notes.data.repository
 
-import com.ejemplo.notas.features.notes.fixture.buildNotesItems
+import com.example.notes.features.notes.fixture.buildNotesItems
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NotesRepositoryIntegrationTest {
     @Test
-    fun `Dado un almacen vacio cuando se agrega un elemento entonces se recupera al consultar`() = runTest {
+    fun `Given an empty store when adding an item then the list contains it`() = runTest {
         val items = buildNotesItems()
         val store = NotesStoreImpl()
         val repository = NotesRepositoryImpl(store = store)
@@ -1032,7 +1031,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.domain"
+        namespace = "com.example.notes.features.notes.domain"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -1071,21 +1070,21 @@ kotlin {
         }
     }
 }
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/repository/NotesRepository.kt ===
-package com.ejemplo.notas.features.notes.domain.repository
+=== features/notes/domain/src/commonMain/kotlin/com/example/notes/features/notes/domain/repository/NotesRepository.kt ===
+package com.example.notes.features.notes.domain.repository
 
 interface NotesRepository {
     suspend fun list(): List<String>
 
     suspend fun add(text: String)
 }
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUC.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonMain/kotlin/com/example/notes/features/notes/domain/usecase/AddNoteUC.kt ===
+package com.example.notes.features.notes.domain.usecase
 
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.repository.NotesRepository
 import com.keltam.kore.UseCase
 
-// kore:test usecase v2 example params result
+// kore:test usecase v2 example params result v3
 @UseCase
 class AddNoteUC(
     private val repository: NotesRepository,
@@ -1106,10 +1105,10 @@ class AddNoteUC(
         return Result(text = text)
     }
 }
-=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/AddNoteUCTest.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonTest/kotlin/com/example/notes/features/notes/domain/usecase/AddNoteUCTest.kt ===
+package com.example.notes.features.notes.domain.usecase
 
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.repository.NotesRepository
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -1120,11 +1119,11 @@ import kotlin.test.assertEquals
 
 class AddNoteUCTest {
     @Test
-    fun `Dado un texto con espacios cuando se agrega entonces se guarda limpio`() = runTest {
+    fun `Given padded text when added then the saved text is trimmed`() = runTest {
         val repository = mock<NotesRepository>()
-        everySuspend { repository.add(text = "Comprar pan") } returns Unit
+        everySuspend { repository.add(text = "Buy bread") } returns Unit
         val useCase = AddNoteUC(repository = repository)
-        val params = buildAddNoteParams(text = " Comprar pan ")
+        val params = buildAddNoteParams(text = " Buy bread ")
 
         val result = useCase(params = params)
 
@@ -1132,13 +1131,13 @@ class AddNoteUCTest {
             expected = buildAddNoteResult(),
             actual = result,
         )
-        verifySuspend { repository.add(text = "Comprar pan") }
+        verifySuspend { repository.add(text = "Buy bread") }
     }
 }
 
-private fun buildAddNoteParams(text: String = "Comprar pan"): AddNoteUC.Params = AddNoteUC.Params(text = text)
+private fun buildAddNoteParams(text: String = "Buy bread"): AddNoteUC.Params = AddNoteUC.Params(text = text)
 
-private fun buildAddNoteResult(text: String? = "Comprar pan"): AddNoteUC.Result = AddNoteUC.Result(text = text)
+private fun buildAddNoteResult(text: String? = "Buy bread"): AddNoteUC.Result = AddNoteUC.Result(text = text)
 === features/notes/fixture/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -1153,7 +1152,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.fixture"
+        namespace = "com.example.notes.features.notes.fixture"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -1190,10 +1189,10 @@ kotlin {
         }
     }
 }
-=== features/notes/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/notes/fixture/NotesItems.kt ===
-package com.ejemplo.notas.features.notes.fixture
+=== features/notes/fixture/src/commonMain/kotlin/com/example/notes/features/notes/fixture/NotesItems.kt ===
+package com.example.notes.features.notes.fixture
 
-fun buildNotesItems(text: String = "Comprar pan"): List<String> = listOf(element = text)
+fun buildNotesItems(text: String = "Buy bread"): List<String> = listOf(element = text)
 === features/notes/ui/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -1217,7 +1216,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.notes.ui"
+        namespace = "com.example.notes.features.notes.ui"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -1270,19 +1269,18 @@ kotlin {
     }
 }
 
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === features/notes/ui/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesContract.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/notes/NotesContract.kt ===
+package com.example.notes.features.notes.ui.notes
 
 import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
@@ -1299,23 +1297,23 @@ data class NotesUiState(
 @Serializable
 sealed interface NotesUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Carga las notas guardadas")
+    @Description(value = "Loads saved notes")
     data object Load : NotesUiIntent
 
     @Serializable
-    @Description(value = "Actualiza el texto del borrador")
+    @Description(value = "Updates the draft text")
     data class Edit(
         val text: String,
     ) : NotesUiIntent
 
     @Serializable
-    @Description(value = "Guarda el borrador y actualiza la lista")
+    @Description(value = "Saves the draft and refreshes the list")
     data object Add : NotesUiIntent
 }
 
 sealed interface NotesUiEffect : UiEffect
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesScreen.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/notes/NotesScreen.kt ===
+package com.example.notes.features.notes.ui.notes
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -1331,10 +1329,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent as UiIntent
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
-import com.ejemplo.notas.navigation.routes.Session
-import com.ejemplo.notas.navigation.routes.notes.NotesRoute
+import com.example.notes.features.notes.ui.notes.NotesUiIntent as UiIntent
+import com.example.notes.features.notes.ui.notes.NotesUiState as UiState
+import com.example.notes.navigation.routes.Session
+import com.example.notes.navigation.routes.notes.NotesRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.OnInit
 import com.keltam.kore.compose.ScreenPreview
@@ -1365,7 +1363,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(text = "Notas")
+        Text(text = "Notes")
         OutlinedTextField(
             value = state.draft,
             onValueChange = {
@@ -1373,7 +1371,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             },
             modifier = Modifier.testTag(tag = NotesTags.DRAFT),
             label = {
-                Text(text = "Nueva nota")
+                Text(text = "New note")
             },
         )
         Button(
@@ -1383,7 +1381,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             modifier = Modifier.testTag(tag = NotesTags.ADD),
             enabled = state.draft.isNotBlank(),
         ) {
-            Text(text = "Agregar")
+            Text(text = "Add")
         }
         state.notes.forEach {
             Text(text = it)
@@ -1394,24 +1392,24 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 @Preview
 @Composable
 private fun NotesScreenPreview() = MaterialTheme {
-    ScreenPreview(uiState = UiState(notes = listOf(element = "Comprar pan"))) {
+    ScreenPreview(uiState = UiState(notes = listOf(element = "Buy bread"))) {
         NotesScreen()
     }
 }
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModel.kt ===
-package com.ejemplo.notas.features.notes.ui.notes
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/notes/NotesViewModel.kt ===
+package com.example.notes.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
-import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiEffect as UiEffect
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent as UiIntent
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
+import com.example.notes.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.usecase.AddNoteUC
+import com.example.notes.features.notes.ui.notes.NotesUiEffect as UiEffect
+import com.example.notes.features.notes.ui.notes.NotesUiIntent as UiIntent
+import com.example.notes.features.notes.ui.notes.NotesUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
-// kore:test viewmodel example v2
+// kore:test viewmodel example v2 v3
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,
@@ -1448,15 +1446,15 @@ class NotesViewModel(
         }
     }
 }
-=== features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesViewModelTest.kt ===
+=== features/notes/ui/src/commonTest/kotlin/com/example/notes/features/notes/ui/notes/NotesViewModelTest.kt ===
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.notes.ui.notes
+package com.example.notes.features.notes.ui.notes
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
-import com.ejemplo.notas.features.notes.domain.usecase.AddNoteUC
-import com.ejemplo.notas.features.notes.fixture.buildNotesItems
+import com.example.notes.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.usecase.AddNoteUC
+import com.example.notes.features.notes.fixture.buildNotesItems
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.test.awaitIdle
 import com.keltam.kore.test.runKoreTest
@@ -1469,7 +1467,7 @@ import kotlin.test.assertEquals
 
 class NotesViewModelTest {
     @Test
-    fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
+    fun `Given a draft when added then the note appears`() = runKoreTest {
         val notes = buildNotesItems()
         val text = notes.single()
         val repository = mock<NotesRepository>()
@@ -1510,10 +1508,10 @@ internal fun notesViewModel(repository: NotesRepository) = NotesViewModel(
         )
     }
 }
-=== features/notes/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesScreenTest.kt ===
+=== features/notes/ui/src/desktopTest/kotlin/com/example/notes/features/notes/ui/notes/NotesScreenTest.kt ===
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.ejemplo.notas.features.notes.ui.notes
+package com.example.notes.features.notes.ui.notes
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -1522,7 +1520,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import com.example.notes.features.notes.domain.repository.NotesRepository
 import dev.mokkery.answering.calls
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -1536,31 +1534,31 @@ import kotlin.test.Test
 
 class NotesScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dada una nota cuando se escribe y agrega otra entonces se guarda el texto`() = runComposeUiTest {
+    fun `Given a note when adding another then its text is saved`() = runComposeUiTest {
         val repository = mock<NotesRepository>()
         val notes = mutableListOf<String>()
-        everySuspend { repository.list() } calls { listOf(element = "Comprar pan") + notes }
-        everySuspend { repository.add(text = "Regar") } calls { notes += "Regar" }
+        everySuspend { repository.list() } calls { listOf(element = "Buy bread") + notes }
+        everySuspend { repository.add(text = "Water plants") } calls { notes += "Water plants" }
         val vm = notesViewModel(repository = repository)
         startKoin { modules(modules = module { viewModel { vm } }) }
         setContent {
             NotesScreen()
         }
         waitUntil(timeoutMillis = 5_000) { vm.uiState.notes.isNotEmpty() }
-        onNodeWithText(text = "Comprar pan").assertIsDisplayed()
+        onNodeWithText(text = "Buy bread").assertIsDisplayed()
 
-        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar")
-        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == "Regar" }
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Water plants")
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == "Water plants" }
         onNodeWithTag(testTag = NotesTags.ADD).performClick()
 
         waitUntil(timeoutMillis = 5_000) { vm.uiState.draft.isEmpty() }
-        onNodeWithText(text = "Regar").assertIsDisplayed()
-        verifySuspend { repository.add(text = "Regar") }
+        onNodeWithText(text = "Water plants").assertIsDisplayed()
+        verifySuspend { repository.add(text = "Water plants") }
     }
 }
 === gradle.properties ===
@@ -1571,29 +1569,28 @@ kotlin.code.style=official
 [versions]
 kore = "0.0.0-local"
 androidx-activity = "1.13.0"
-# Versiones probadas juntas: Kotlin, KSP, AGP y Compose Multiplatform se suben a la vez. Fuera de este catálogo hay
-# dos versiones que se revisan en la misma subida: Gradle (gradle/wrapper/gradle-wrapper.properties) y el plugin
-# foojay de settings.gradle.kts.
-# Al subir Kotlin, Compose o una dependencia con parte npm: `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
-# y versionar lo que cambie en kotlin-js-store/. Subir Kotlin, minSdk o una dependencia `api` de kore (coroutines,
-# lifecycle, Koin) cambia los requisitos del README.
+# Upgrade Kotlin, KSP, AGP and Compose Multiplatform together. These versions have been tested as a set.
+# Also review Gradle in gradle/wrapper/gradle-wrapper.properties and the foojay plugin in settings.gradle.kts.
+# After upgrading Kotlin, Compose or a dependency that uses npm, run `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`
+# and commit changes in kotlin-js-store/. Upgrading Kotlin, minSdk or a Kore `api` dependency (coroutines,
+# lifecycle, Koin) changes the requirements in the README.
 kotlin = "2.5.0"
 ksp = "2.3.15"
 agp = "9.5.3"
 android-compileSdk = "37"
-# La versión menor del SDK (37.1): Compose Multiplatform 1.13 (androidx.compose 1.13) la pide para compilar.
+# Compose Multiplatform 1.13 (androidx.compose 1.13) requires SDK 37.1 to compile.
 android-compileSdkMinor = "1"
 android-minSdk = "24"
 composeMultiplatform = "1.13.0"
-# Material 3 de Compose Multiplatform lleva su propia versión: la que trae la versión de composeMultiplatform.
+# Use the Material 3 version bundled with this release of Compose Multiplatform.
 composeMaterial3 = "1.13.0"
 androidx-lifecycle = "2.11.0"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2"
 ktor = "3.6.2"
 kotlinpoet = "2.4.0"
-# Compila código con KSP dentro de los tests de kore-compiler. Trae su propio compilador de Kotlin y su KSP (solo en los
-# tests; Gradle usa la mayor de las dos versiones de KSP): se sube junto con Kotlin y KSP.
+# Compiles code with KSP in kore-compiler tests. It bundles its own Kotlin compiler and KSP for tests only.
+# Gradle selects the higher KSP version. Upgrade this dependency alongside Kotlin and KSP.
 kctfork = "0.16.0"
 
 [libraries]
@@ -1658,7 +1655,7 @@ SHA-256 a5a5c199ba02189ae8c46a334223371a20599d9c298ef65e7540ede4a3f72d59
 SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
-  "basePackage": "com.ejemplo.notas",
+  "basePackage": "com.example.notes",
   "koreVersion": "0.0.0-local",
   "targets": [
     "android",
@@ -1670,7 +1667,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
     "basePath": "/"
   },
   "deepLinks": {
-    "scheme": "com.ejemplo.notas"
+    "scheme": "com.example.notes"
   }
 }
 === navigation/routes/build.gradle.kts ===
@@ -1688,7 +1685,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.navigation.routes"
+        namespace = "com.example.notes.navigation.routes"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -1725,27 +1722,27 @@ kotlin {
         }
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Public.kt ===
-package com.ejemplo.notas.navigation.routes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/Public.kt ===
+package com.example.notes.navigation.routes
 
 import com.keltam.kore.navigation.KoreGraph
 
 object Public : KoreGraph()
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/Session.kt ===
-package com.ejemplo.notas.navigation.routes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/Session.kt ===
+package com.example.notes.navigation.routes
 
-import com.ejemplo.notas.navigation.routes.SessionShell
+import com.example.notes.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreGraph
 
 object Session : KoreGraph(shell = SessionShell)
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/SessionShell.kt ===
-package com.ejemplo.notas.navigation.routes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/SessionShell.kt ===
+package com.example.notes.navigation.routes
 
 import com.keltam.kore.navigation.KoreShellKey
 
 object SessionShell : KoreShellKey
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/NotesRoute.kt ===
-package com.ejemplo.notas.navigation.routes.notes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/notes/NotesRoute.kt ===
+package com.example.notes.navigation.routes.notes
 
 import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
@@ -1775,7 +1772,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Notas"
+rootProject.name = "Notes"
 include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
 include(":features:notes:domain")
 include(":features:notes:data")

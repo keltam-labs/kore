@@ -2,13 +2,13 @@
 
 ## LoginRoute
 
-`com.ejemplo.routes.LoginRoute`
+`com.example.routes.LoginRoute`
 
-Inicia sesión.
+Signs in.
 
 - Serialized route: `login`
 - Type: Screen
-- Graph: Public (`com.ejemplo.routes.Public`)
+- Graph: Public (`com.example.routes.Public`)
 - Shell: —
 - Guards: —
 - Transition: —

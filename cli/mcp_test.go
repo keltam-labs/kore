@@ -26,7 +26,7 @@ import (
 func testBridge(t *testing.T) *appBridge {
 	t.Helper()
 	root := t.TempDir()
-	projectID := bridgeProjectID("com.ejemplo.app", "")
+	projectID := bridgeProjectID("com.example.app", "")
 	return &appBridge{ctx: t.Context(), root: root, build: filepath.Join(root, "build", "kore"),
 		projectID: projectID, key: bridgeProjectKey(strings.Repeat("ab", 32), projectID), apps: make(map[string]*bridgeApp), timeout: time.Second,
 		log: func(message string) { t.Error(message) }}
@@ -85,7 +85,7 @@ func TestMCPProjectWithoutApp(t *testing.T) {
 		{"kore_spec", nil, "\"modules\""},
 		{"kore_apps", nil, "[]"},
 		{"kore_find", map[string]any{"query": "note"}, "screen:"},
-		{"kore_explain", map[string]any{"id": "screen:com.ejemplo.routes.DetailRoute"}, "\"kind\":\"screen\""},
+		{"kore_explain", map[string]any{"id": "screen:com.example.routes.DetailRoute"}, "\"kind\":\"screen\""},
 	} {
 		got, failed := callTestMCP(t, session, tool.name, tool.args)
 		if failed || !strings.Contains(got, tool.expect) {
@@ -721,7 +721,7 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 func TestMCPDefaultPortRejectsAppFromAnotherProject(t *testing.T) {
 	bridge := testBridge(t)
 	other := testBridge(t)
-	other.projectID = bridgeProjectID("com.ejemplo.app", "Otro")
+	other.projectID = bridgeProjectID("com.example.app", "Other")
 	other.key = bridgeProjectKey(strings.Repeat("ab", 32), other.projectID)
 	logs := make(chan string, 2)
 	bridge.log = func(message string) { logs <- message }

@@ -1,4 +1,4 @@
-package com.ejemplo.chat
+package com.example.chat
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -28,12 +28,12 @@ data class NotesState(
 sealed interface NotesIntent : UiIntent {
     @Serializable
     @SerialName("add-note")
-    @Description("Añade una nota")
+    @Description("Add a note")
     data object Add : NotesIntent
 
     @Serializable
     @SerialName("clear-notes")
-    @Description("Limpia las notas")
+    @Description("Clear notes")
     data object Clear : NotesIntent
 }
 
@@ -65,5 +65,5 @@ class NotesViewModel(
 @Composable
 fun NotesScreen() = Stateful<NotesViewModel> {
     val state = uiState()
-    BasicText("Notas: ${state.value.count}")
+    BasicText("Notes: ${state.value.count}")
 }

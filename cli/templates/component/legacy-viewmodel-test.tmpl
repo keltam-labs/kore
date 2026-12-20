@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 
 class {{.Name}}ViewModelTest {
     @Test
-    fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
+    fun `Given a draft when added then the note appears`() = runKoreTest {
         val repository = FakeNotesRepository()
         val vm = {{.Name}}ViewModel(
             savedStateHandle = SavedStateHandle(),
@@ -26,14 +26,14 @@ class {{.Name}}ViewModelTest {
                 intent = it,
             )
         }
-        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "Comprar pan"))
+        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "{{.Literals.Note}}"))
         awaitIdle(owner = vm)
 
         vm.execUiIntent(intent = {{.Name}}UiIntent.Add)
         awaitIdle(owner = vm)
 
         assertEquals(
-            expected = listOf(element = "Comprar pan"),
+            expected = listOf(element = "{{.Literals.Note}}"),
             actual = vm.uiState.notes,
         )
         assertEquals(

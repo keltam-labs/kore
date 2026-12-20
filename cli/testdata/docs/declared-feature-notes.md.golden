@@ -2,15 +2,15 @@
 
 ## DetailRoute
 
-`com.ejemplo.routes.DetailRoute`
+`com.example.routes.DetailRoute`
 
-Consulta la nota seleccionada.
+Displays the selected note.
 
 - Serialized route: `detail`
 - Type: Screen
-- Graph: Session (`com.ejemplo.routes.Session`)
+- Graph: Session (`com.example.routes.Session`)
 - Shell: —
-- Guards: Auth (`com.ejemplo.routes.Auth`), NoteExists (`com.ejemplo.routes.NoteExists`)
+- Guards: Auth (`com.example.routes.Auth`), NoteExists (`com.example.routes.NoteExists`)
 - Transition: com.keltam.kore.navigation.SlideHorizontal
 - Deep link: notes/{id}
 
@@ -18,26 +18,26 @@ Consulta la nota seleccionada.
 
 | Field | JSON type or constraint | Required | Description |
 | --- | --- | --- | --- |
-| id | integer | Yes | Identificador de la nota. |
+| id | integer | Yes | Note ID. |
 | preview | {"default":false,"type":"boolean"} | No |  |
 
-### com.ejemplo.notes.NotesViewModel state
+### com.example.notes.NotesViewModel state
 
 | Field | Kotlin type | Description |
 | --- | --- | --- |
-| notes | List&lt;Note&gt; | Notas cargadas. |
+| notes | List&lt;Note&gt; | Loaded notes. |
 
 ## NotesRoute
 
-`com.ejemplo.routes.NotesRoute`
+`com.example.routes.NotesRoute`
 
-Consulta la lista de notas.
+Displays the list of notes.
 
 - Serialized route: `notes`
 - Type: Screen
-- Graph: Session (`com.ejemplo.routes.Session`)
-- Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
-- Guards: Auth (`com.ejemplo.routes.Auth`)
+- Graph: Session (`com.example.routes.Session`)
+- Shell: SessionShell (`com.example.routes.SessionShell`)
+- Guards: Auth (`com.example.routes.Auth`)
 - Transition: com.keltam.kore.navigation.SlideHorizontal
 - Deep link: notes
 
@@ -45,36 +45,36 @@ Consulta la lista de notas.
 
 No arguments.
 
-### com.ejemplo.notes.NotesViewModel state
+### com.example.notes.NotesViewModel state
 
 | Field | Kotlin type | Description |
 | --- | --- | --- |
-| notes | List&lt;Note&gt; | Notas cargadas. |
+| notes | List&lt;Note&gt; | Loaded notes. |
 
-## com.ejemplo.notes.LoadNote use case
+## com.example.notes.LoadNote use case
 
-Returns com.ejemplo.notes.Note.
+Returns com.example.notes.Note.
 
 | Field | Kotlin type | Description |
 | --- | --- | --- |
 | id | Int |  |
 
-## com.ejemplo.notes.NotesViewModel intents
+## com.example.notes.NotesViewModel intents
 
-Consulta las notas.
+Fetches notes.
 
 ### Open
 
-`com.ejemplo.notes.NotesIntent.Open`
+`com.example.notes.NotesIntent.Open`
 
-Selecciona la nota indicada.
+Selects the specified note.
 
 - Serialized type: `open_note`
 - Action: open
-- Declared destinations: DetailRoute (`com.ejemplo.routes.DetailRoute`)
-- Results: com.ejemplo.routes.NoteResult
+- Declared destinations: DetailRoute (`com.example.routes.DetailRoute`)
+- Results: com.example.routes.NoteResult
 
 | Field | JSON type or constraint | Required | Description |
 | --- | --- | --- | --- |
-| id | integer | Yes | Identificador de la nota. |
+| id | integer | Yes | Note ID. |
 | preview | {"default":false,"type":"boolean"} | No |  |
