@@ -47,11 +47,17 @@ val result = driver.dispatch(
 the driver checks the instance when processing the queued intent. Query the screen again if it
 has changed. Dispatch has two outcomes.
 
-- `KoreDriverDispatchResult.Rejected` means the handler did not start. This includes permission,
-  stale instance (`stale`), decoding and validation failures before execution.
-- `KoreDriverDispatchResult.Handled` carries state, effects, navigation orders and any execution,
-  timeout or encoding error. When the action reaches an excluded destination, the state is
-  `KoreDriverState.Excluded`.
+- `KoreDriverDispatchResult.Rejected` guarantees the action did not run and will never run for this
+  request. Retrying is safe. Examples include permission, decoding and validation failures that
+  prevented the call to the handler.
+- `KoreDriverDispatchResult.Handled` means the action may have run or may still run. Avoid blind
+  retries. Check the error and any captured state, effects and navigation orders. If the action
+  reaches an excluded destination, the state is `KoreDriverState.Excluded`.
+
+Both `stale` (the instance changed) and `unavailable` (no available ViewModel) can occur in either
+branch. In `Rejected` they prevented execution. In `Handled` the ViewModel was cancelled after
+the queue started the turn. Tool JSON does not distinguish the branches. Check what changed in
+the app before repeating an operation.
 
 `KoreDriverError` carries a `KoreDriverErrorCode`, a message and the cause when available.
 `code.wire` identifies the error in tool JSON.
@@ -59,8 +65,8 @@ has changed. Dispatch has two outcomes.
 The timeout includes time spent waiting in the intent queue and the router.
 
 - `timeout_not_started` means the driver removed the intent from the queue. You can safely retry.
-- `timeout_running` means the intent had already started. Avoid retrying. If the action fails after
-  the timeout, the error goes to `UncaughtIntentErrors`.
+- `timeout_running` means the queue started the turn, possibly before binding or decoding finished.
+  Avoid retrying. If the action fails after the timeout, the error goes to `UncaughtIntentErrors`.
 - A navigation command with an unknown outcome appears as `timed_out`. It keeps its place in
   the router. Its JSON contains only the `status` field.
 

@@ -89,7 +89,8 @@ y validación de la pantalla activa.
 
 Si cambia la instancia de pantalla mientras esperas la aprobación, `kore_dispatch` puede devolver
 `stale`. El ID `screen` de la herramienta identifica la instancia que devuelve `KoreDriver.screens()`
-en `KoreDriverScreen.Visible.screen`.
+en `KoreDriverScreen.Visible.screen`. También puede aparecer `stale` o `unavailable` si se cancela
+el ViewModel después de iniciar el turno. Comprueba el resultado antes de reintentar.
 
 En una UI propia, muestra `pendingApproval.description` y envía
 `AgentChatUiIntent.Approve(id = request.id)` o `AgentChatUiIntent.Reject(id = request.id)` con el ID

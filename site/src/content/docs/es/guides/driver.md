@@ -47,11 +47,17 @@ val result = driver.dispatch(
 el driver verifica la instancia al procesar el intent en la cola. Si cambió, vuelve a consultar
 la pantalla. El resultado de `dispatch` distingue dos casos.
 
-- `KoreDriverDispatchResult.Rejected` indica que el handler no empezó. Incluye los errores de
-  permisos, instancia obsoleta (`stale`), decodificación y validación previos a la ejecución.
-- `KoreDriverDispatchResult.Handled` incluye el estado, los efectos, las órdenes de navegación y
-  un posible error de ejecución, plazo o codificación. Si la acción llega a un destino excluido,
-  el estado es `KoreDriverState.Excluded`.
+- `KoreDriverDispatchResult.Rejected` garantiza que la acción no se ejecutó ni se ejecutará. Es seguro
+  reintentar sin duplicarla. Incluye permisos denegados y fallos de decodificación o validación
+  que impidieron llamar al handler.
+- `KoreDriverDispatchResult.Handled` indica que la acción pudo ejecutarse o seguir en curso.
+  No reintentes a ciegas. Revisa el error, el estado, los efectos y las órdenes de navegación
+  capturados. Si se alcanza un destino excluido, el estado es `KoreDriverState.Excluded`.
+
+Tanto `stale` (cambió la instancia) como `unavailable` (ViewModel no disponible) pueden aparecer
+en ambas ramas. En `Rejected` impidieron la ejecución. En `Handled` se canceló el ViewModel
+cuando la cola ya había iniciado el turno. El JSON de las herramientas no distingue las ramas.
+Antes de repetir una operación, comprueba qué cambió en la app.
 
 `KoreDriverError` incluye un `KoreDriverErrorCode`, el mensaje y la causa cuando existe.
 `code.wire` identifica el error en el JSON de las herramientas.
@@ -59,8 +65,8 @@ la pantalla. El resultado de `dispatch` distingue dos casos.
 El plazo incluye la espera en la cola de intents y en el router.
 
 - `timeout_not_started` significa que el intent se retiró de la cola. Es seguro reintentar.
-- `timeout_running` significa que el intent ya había empezado. Evita reintentar. Si la acción falla después
-  del plazo, el error llega a `UncaughtIntentErrors`.
+- `timeout_running` significa que la cola inició el turno, incluso si aún esperaba el binding o la decodificación.
+  Evita reintentar. Si la acción falla después del plazo, el error llega a `UncaughtIntentErrors`.
 - Una orden de navegación cuyo desenlace aún se desconoce aparece como `timed_out`. Conserva su turno
   en el router. En JSON solo lleva el campo `status`.
 

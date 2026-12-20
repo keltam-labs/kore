@@ -256,7 +256,7 @@ internal suspend fun KoreDriver.executeTool(
                 )
             }
         }
-        "kore_dispatch" -> dispatch(
+        "kore_dispatch" -> dispatchReport(
             type = type,
             json = json,
             host = host(name = hostName),
@@ -421,12 +421,13 @@ private fun KoreDriverError.details(): JsonObject = buildJsonObject {
     )
 }
 
-private suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): JsonObject {
-    val handled = this as? KoreDriverDispatchResult.Handled
-    val state = when (this) {
-        is KoreDriverDispatchResult.Rejected -> snapshot
-        is KoreDriverDispatchResult.Handled -> state
+internal suspend fun KoreDriver.DispatchReport.toDriverJson(driver: KoreDriver): JsonObject {
+    val handled = (result as? KoreDriverDispatchResult.Handled)?.takeIf { toolFailure == null }
+    val state = when (val dispatch = result) {
+        is KoreDriverDispatchResult.Rejected -> dispatch.snapshot
+        is KoreDriverDispatchResult.Handled -> handled?.state
     }
+    val error = toolFailure ?: result.error
     val orders = handled?.navigation.orEmpty().map { order ->
         if (order.status == KoreOrderStatus.TimedOut) {
             return@map buildJsonObject {

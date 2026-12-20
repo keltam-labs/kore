@@ -274,6 +274,7 @@ class KoreDispatchAwaitingTest {
             json = "-1",
             timeout = 1.seconds,
         )
+        assertFalse(actual = result.mayHaveRun)
         val error = assertIs<KoreIntentValidationException>(value = result.error)
         assertEquals(
             expected = "Intent 'set' violates its constraints: /value: Must be positive",
@@ -328,6 +329,7 @@ class KoreDispatchAwaitingTest {
             json = "1",
             timeout = 10.milliseconds,
         )
+        assertFalse(actual = result.mayHaveRun)
         assertFalse(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
         queue.runCurrent()
         assertEquals(
@@ -362,6 +364,7 @@ class KoreDispatchAwaitingTest {
             timeout = 10.milliseconds,
         )
         val timeout = assertIs<KoreDispatchTimeoutException>(value = result.error)
+        assertTrue(actual = result.mayHaveRun)
         assertTrue(actual = timeout.started)
         assertEquals(
             expected = "Dispatch did not finish within 10ms",
