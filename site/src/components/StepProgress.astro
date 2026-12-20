@@ -20,7 +20,7 @@ const total = pages.length;
 	class="kore-progress kore-card not-content kore-ui"
 	data-kore-progress
 	data-demo={demo ? '' : undefined}
-	data-current={current?.slug}
+	data-current={current?.id}
 	aria-label="Progreso del tutorial"
 >
 	<div class="kore-pr-head">
@@ -36,7 +36,7 @@ const total = pages.length;
 			{pages.map((page, index) => (
 				<li
 					class="kore-pr-row"
-					data-step={page.slug}
+					data-step={page.id}
 					data-current={page.slug === current?.slug ? '' : undefined}
 					data-available={page.href || demo ? '' : undefined}
 				>

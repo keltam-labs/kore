@@ -23,7 +23,7 @@ indicador al salir.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[96, 113]} />
 
-Compose observa `isLoading()` para mostrar la barra. Reintentar envía `Reload` y Cerrar
+Compose observa `isLoading()` para mostrar la barra. «Retry» envía `Reload` y «Close»
 descarta el aviso.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: 'val loading by isLoading()' }} />
@@ -50,7 +50,7 @@ En `loading` la respuesta sigue pendiente. `error` apaga el indicador y abre `Fa
   question="¿Qué intent vuelve a iniciar la carga después de un fallo?"
   options={["Reload", "Draft", "Add"]}
   answer={0}
-  explanation="El botón Reintentar envía Reload, que comparte la acción de carga con Init."
+  explanation="El botón «Retry» envía Reload, que comparte la acción de carga con Init."
 />
 
 <StepProgress step={step} />

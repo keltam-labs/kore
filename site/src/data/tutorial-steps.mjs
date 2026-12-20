@@ -1,4 +1,4 @@
-// Use project names for recordings and progress. Published pages still use Spanish URLs.
+// Use project names for recordings and step numbers for progress. Published pages still use Spanish URLs.
 export const tutorialSteps = [
 	{ slug: '01-installation', pageSlug: '01-instalacion', title: 'Instalación', summary: 'Configura Compose Desktop, KSP y el plugin de Kore.' },
 	{ slug: '02-viewmodel', title: 'ViewModel y acciones', summary: 'Carga tareas de ejemplo con el primer intent y su acción.' },
@@ -13,4 +13,4 @@ export const tutorialSteps = [
 	{ slug: '11-injection', pageSlug: '11-inyeccion', title: 'Inyección', summary: 'Declara registros con @Single, @Factory y @Named.' },
 	{ slug: '12-networking', pageSlug: '12-red', title: 'Red', summary: 'Conecta una API y prueba sus respuestas con un motor HTTP simulado.' },
 	{ slug: '13-multimodule', pageSlug: '13-multimodulo', title: 'Multimódulo', summary: 'Separa la app, las features y la red, y arranca con startKore().' },
-].map((step) => ({ pageSlug: step.slug, ...step }));
+].map((step) => ({ id: step.slug.slice(0, 2), pageSlug: step.slug, ...step }));
