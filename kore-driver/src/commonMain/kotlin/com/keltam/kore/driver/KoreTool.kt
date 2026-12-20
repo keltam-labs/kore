@@ -354,8 +354,12 @@ private fun KoreDriverScreen.toDriverJson(): JsonObject = buildJsonObject {
                     value = it,
                 )
             }
-            // A failing encoder aborts kore_screen, while Kotlin exposes the failure per entry.
-            (state as? KoreDriverState.Unavailable)?.error?.let { throw it }
+            // Una dependencia cancelada solo afecta al estado de este host.
+            (state as? KoreDriverState.Unavailable)?.error?.let { error ->
+                if (error !is CancellationException) {
+                    throw error
+                }
+            }
             putState(state = state)
             put(
                 key = "intents",

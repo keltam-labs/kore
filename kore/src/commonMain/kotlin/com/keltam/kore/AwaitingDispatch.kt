@@ -161,11 +161,12 @@ internal class AwaitingDispatch<I : UiIntent>(
             result.cancel()
             // Report the result if the action completed it just before the wait was canceled.
             if (!received && result.isCompleted && !result.isCancelled) {
-                result
-                    .getCompleted()
-                    .error
-                    ?.takeUnless { it is KoreDispatchTimeoutException || it is BeforeActionFailure }
-                    ?.let(block = UncaughtIntentErrors::report)
+                val completed = result.getCompleted()
+                if (!completed.timedOut) {
+                    completed.error
+                        ?.takeUnless { it is BeforeActionFailure }
+                        ?.let(block = UncaughtIntentErrors::report)
+                }
             }
         }
     }

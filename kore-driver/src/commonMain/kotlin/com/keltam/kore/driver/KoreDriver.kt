@@ -747,16 +747,15 @@ public class KoreDriver(
             ),
         )
 
-    private fun liveState(
+    private suspend fun liveState(
         omitReadErrors: Boolean,
         route: String,
         viewModel: KoreViewModel<*, *, *>?,
     ): KoreDriverState {
         val state = try {
             viewModel?.uiState
-        } catch (error: CancellationException) {
-            throw error
         } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
             return KoreDriverState.Unavailable(
                 shape = model(route = route)?.uiState,
                 error = if (omitReadErrors) null else error,
@@ -769,7 +768,7 @@ public class KoreDriver(
         )
     }
 
-    private fun encodeState(
+    private suspend fun encodeState(
         route: String,
         viewModel: KoreViewModel<*, *, *>?,
         state: UiState?,
@@ -788,9 +787,8 @@ public class KoreDriver(
                     shape = shape,
                 )
             }
-        } catch (error: CancellationException) {
-            throw error
         } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
             KoreDriverState.Unavailable(
                 shape = shape,
                 error = error,

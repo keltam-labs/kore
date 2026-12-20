@@ -312,15 +312,7 @@ class KoreDispatchAwaitingTest {
     @Test
     fun givenPausedIntentQueue_whenDeadlineExpires_thenSkipsTheExpiredIntent() = runKoreTest {
         val queue = TestCoroutineScheduler()
-        val previous = KoreDispatchers.provider
-        KoreDispatchers.provider = object : DispatcherProvider {
-            override val main = StandardTestDispatcher(scheduler = queue)
-        }
-        val model = try {
-            Model()
-        } finally {
-            KoreDispatchers.provider = previous
-        }
+        val model = modelOnQueue(queue = queue)
         val handled = mutableListOf<Int>()
         model.bind { handled += it.value }
 
@@ -370,6 +362,45 @@ class KoreDispatchAwaitingTest {
             expected = nested,
             actual = result.error,
         )
+    }
+
+    @Test
+    fun givenNestedTimeout_whenCallerCancelsBeforeReceivingResult_thenReportsItOnce() = runKoreTest {
+        val queue = TestCoroutineScheduler()
+        val model = modelOnQueue(queue = queue)
+        val nested = KoreDispatchTimeoutException(
+            timeout = 10.milliseconds,
+            started = true,
+        )
+        val errors = mutableListOf<Throwable>()
+        UncaughtIntentErrors.install { errors.add(element = it) }
+        try {
+            model.bind { throw nested }
+            val caller = async {
+                model.dispatchAwaiting(
+                    type = "set",
+                    json = "1",
+                    timeout = INFINITE,
+                )
+            }
+            testScheduler.runCurrent()
+            assertFalse(actual = model.pendingWork.isIdle)
+            // La cola completa el resultado sin reanudar al llamador en su planificador.
+            queue.runCurrent()
+            assertTrue(actual = model.pendingWork.isIdle)
+            assertTrue(actual = caller.isActive)
+            assertTrue(actual = errors.isEmpty())
+
+            caller.cancel()
+            testScheduler.runCurrent()
+            assertTrue(actual = caller.isCancelled)
+            assertEquals(
+                expected = nested,
+                actual = errors.single(),
+            )
+        } finally {
+            UncaughtIntentErrors.uninstall()
+        }
     }
 
     @Test
@@ -472,6 +503,18 @@ class KoreDispatchAwaitingTest {
             assertTrue(actual = errors.isEmpty())
         } finally {
             UncaughtIntentErrors.uninstall()
+        }
+    }
+
+    private fun modelOnQueue(queue: TestCoroutineScheduler): Model {
+        val previous = KoreDispatchers.provider
+        KoreDispatchers.provider = object : DispatcherProvider {
+            override val main = StandardTestDispatcher(scheduler = queue)
+        }
+        return try {
+            Model()
+        } finally {
+            KoreDispatchers.provider = previous
         }
     }
 

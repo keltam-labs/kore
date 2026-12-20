@@ -41,6 +41,7 @@ import com.keltam.kore.navigation.KoreNavigationScope
 import com.keltam.kore.navigation.Main
 import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.koreDestination
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -189,7 +190,22 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenMultipleHosts_whenStateGetterFails_thenOnlyThatStateIsUnavailable() = runComposeUiTest {
+    fun givenMultipleHosts_whenStateGetterFails_thenOnlyThatStateIsUnavailable() =
+        checkUnavailableState(failure = IllegalStateException("State read failed")) { stateReadFailure = it }
+
+    @Test
+    fun givenMultipleHosts_whenStateGetterThrowsCancellation_thenOnlyThatStateIsUnavailable() =
+        checkUnavailableState(failure = CancellationException("State dependency cancelled")) { stateReadFailure = it }
+
+    @Test
+    fun givenMultipleHosts_whenEncoderThrowsCancellation_thenOnlyThatStateIsUnavailable() = checkUnavailableState(
+        failure = CancellationException("Encoder dependency cancelled"),
+    ) { failure -> bindDriverState { throw failure } }
+
+    private fun checkUnavailableState(
+        failure: Throwable,
+        configure: Model.(Throwable) -> Unit,
+    ) = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
             navigation = navigation,
@@ -223,14 +239,14 @@ class KoreDriverDesktopTest {
             .getValue(key = "screens")
             .jsonArray
         val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
-        model.failStateRead = true
+        model.configure(failure)
         val screens = driver.screens()
         val main = assertIs<KoreDriverScreen.Visible>(value = screens.single { it.host == MainHost })
         val panel = assertIs<KoreDriverScreen.Visible>(value = screens.single { it.host == Panel })
         val unavailable = assertIs<KoreDriverState.Unavailable>(value = main.state)
-        assertEquals(
-            expected = "State read failed",
-            actual = unavailable.error?.message,
+        assertSame(
+            expected = failure,
+            actual = unavailable.error,
         )
         assertIs<KoreDriverState.Encoded>(value = panel.state)
         val expected = before.map { entry ->
@@ -1487,7 +1503,7 @@ class KoreDriverDesktopTest {
         val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
         model.bindKoreIntents(decoder = { _, _ -> Open() }) {
             model.sendUiEffect(effect = Changed)
-            model.failStateRead = true
+            model.stateReadFailure = IllegalStateException("State read failed")
             model.afterEffect()
         }
         val report = driver.dispatch(
@@ -1825,7 +1841,7 @@ class KoreDriverDesktopTest {
                     returnsResult = emptySet(),
                     context = currentCoroutineContext(),
                 ).navigate(route = Protected)
-            model.failStateRead = true
+            model.stateReadFailure = IllegalStateException("State read failed")
         }
         val result = driver.dispatch(
             type = "open",
@@ -2033,11 +2049,11 @@ class KoreDriverDesktopTest {
         savedStateHandle = handle,
         defaultUiState = { State() },
     ) {
-        var failStateRead = false
+        var stateReadFailure: Throwable? = null
 
         override val uiState: State
             get() {
-                check(value = !failStateRead) { "State read failed" }
+                stateReadFailure?.let { throw it }
                 return super.uiState
             }
 
