@@ -1,20 +1,16 @@
 package com.keltam.kore
 
 /**
- * Un ViewModel que Kore registra en Koin (`viewModel { }`) y cuyos intents despacha solo.
+ * View model registered in Koin (`viewModel { }`) with automatic intent dispatch. Use a concrete public or
+ * `internal` subclass of [KoreViewModel] with a `sealed` intent and one [Action] per intent. Kore generates
+ * `dispatch<ViewModel>Intent` in the same package. Its `when (intent)` calls each [Action]. Kore binds it at
+ * construction through [KoreViewModel.bindKoreIntents], so no manual `handleIntent` is needed. Tests in the same
+ * Gradle module can bind this `internal` function.
  *
- * Debe ser una clase concreta, pública o `internal`, que extienda [KoreViewModel] con un intent `sealed`, y tener una
- * función [Action] por cada intent. Kore genera en su paquete `dispatch<ViewModel>Intent`, el `when (intent)` que
- * llama a cada [Action], y lo conecta al crear el ViewModel ([KoreViewModel.bindKoreIntents]): no se escribe un
- * `handleIntent`. La función es `internal`: un test del mismo módulo Gradle conecta el despacho con ella.
- *
- * En clases anidadas, todos los contenedores deben ser públicos o `internal`. Sus nombres se concatenan con el
- * del ViewModel y el resultado debe ser único entre los ViewModels del paquete.
- *
- * Koin lo crea con su constructor primario y pide los parámetros con `get()` o `getOrNull()` si admiten null.
- * Con [Named] pasa el qualifier al mismo getter. Los parámetros con valor por defecto conservan ese valor.
- *
- * Si algo no cumple estas reglas, la compilación falla con un error `[Kore]` sobre el símbolo que lo causa.
+ * Enclosing classes must be public or `internal`. Their names combined with the view model name must be unique among
+ * view models in the package. Koin calls the primary constructor, resolving parameters with `get()` or `getOrNull()`
+ * for nullable types and passing any [Named] qualifier. Default arguments keep their values. Violations produce a
+ * compile-time `[Kore]` error on the offending symbol.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.BINARY)

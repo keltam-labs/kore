@@ -26,10 +26,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * El [DispatcherProvider] es la única fuente del dispatcher del ViewModel: con solo instalarlo en
- * [KoreDispatchers.provider], sin `Dispatchers.setMain`, el `viewModelScope` y lo que corre en él (los substates
- * temporizados, `singleJobHandler()`) usan el dispatcher del test. Cada test comprueba el dispatcher o el reloj con
- * que corrió la corrutina, así que detecta un uso de `Dispatchers.Main` aunque la plataforma lo tenga.
+ * [DispatcherProvider] is the sole view model dispatcher source. Installing [KoreDispatchers.provider] alone without
+ * `Dispatchers.setMain` runs `viewModelScope`, timed substates and `singleJobHandler()` on the test dispatcher.
+ * Checking the actual dispatcher or clock detects accidental `Dispatchers.Main` use even where available.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DispatcherProviderTest {
@@ -79,11 +78,11 @@ class DispatcherProviderTest {
         val viewModel = newViewModel()
         val ran = mutableListOf<String>()
 
-        viewModel.singleJobHandler().invoke(debounce = 500.milliseconds) { ran += "corrió" }
+        viewModel.singleJobHandler().invoke(debounce = 500.milliseconds) { ran += "ran" }
         advanceTimeBy(delayTimeMillis = 501)
 
         assertEquals(
-            expected = listOf(element = "corrió"),
+            expected = listOf(element = "ran"),
             actual = ran,
         )
     }
@@ -105,7 +104,7 @@ class DispatcherProviderTest {
         )
     }
 
-    /** Instala en [KoreDispatchers.provider] un dispatcher con el reloj del test, y solo eso. */
+    /** Install only a dispatcher backed by the test clock in [KoreDispatchers.provider]. */
     private fun TestScope.installProvider(): CoroutineDispatcher {
         val dispatcher = StandardTestDispatcher(scheduler = testScheduler)
         KoreDispatchers.provider = object : DispatcherProvider {

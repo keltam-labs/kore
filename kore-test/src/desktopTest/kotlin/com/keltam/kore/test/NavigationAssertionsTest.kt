@@ -14,37 +14,37 @@ import kotlin.test.assertFailsWith
 @OptIn(KoreInternalApi::class)
 class NavigationAssertionsTest {
     @Test
-    fun `comprueba cada orden en secuencia y señala las diferencias`() = runKoreTest {
+    fun `checks each command in order and reports mismatches`() = runKoreTest {
         val vm = Model()
         val nav = vm.navigatorForAction(
             viewModel = "Model",
-            action = "acción",
+            action = "action",
             navigatesTo = setOf(element = String::class),
             returnsResult = setOf(element = Int::class),
         )
-        nav.navigate(route = "notas")
+        nav.navigate(route = "notes")
         nav.back(result = 2)
         nav.backTo<String>(inclusive = true)
-        nav.replaceAll(route = "inicio")
+        nav.replaceAll(route = "start")
 
         val orders = collectNavigation(viewModel = vm)
-        assertFailure(message = "No se esperaba navegación, pero llegó Navigate") { orders.assertNoNavigation() }
+        assertFailure(message = "Expected no navigation but received Navigate") { orders.assertNoNavigation() }
         assertFailure(
-            message = "Se esperaba Navigate(otra), pero llegó Navigate",
-        ) { orders.assertNavigated(route = "otra") }
-        orders.assertNavigated(route = "notas")
-        assertFailure(message = "Se esperaba Back(3), pero llegó Back") { orders.assertBack(result = 3) }
+            message = "Expected Navigate(other) but received Navigate",
+        ) { orders.assertNavigated(route = "other") }
+        orders.assertNavigated(route = "notes")
+        assertFailure(message = "Expected Back(3) but received Back") { orders.assertBack(result = 3) }
         orders.assertBack(result = 2)
         assertFailure(
-            message = "Se esperaba BackTo(String, inclusive=false), pero llegó BackTo",
+            message = "Expected BackTo(String, inclusive=false) but received BackTo",
         ) { orders.assertBackTo<String>() }
         orders.assertBackTo<String>(inclusive = true)
         assertFailure(
-            message = "Se esperaba ReplaceAll(otra), pero llegó ReplaceAll",
-        ) { orders.assertReplacedAll(route = "otra") }
-        orders.assertReplacedAll(route = "inicio")
+            message = "Expected ReplaceAll(other) but received ReplaceAll",
+        ) { orders.assertReplacedAll(route = "other") }
+        orders.assertReplacedAll(route = "start")
         orders.assertNoNavigation()
-        assertFailure(message = "Se esperaba Back(null), pero no llegó ninguna orden") { orders.assertBack() }
+        assertFailure(message = "Expected Back(null) but received no command") { orders.assertBack() }
     }
 
     private fun assertFailure(

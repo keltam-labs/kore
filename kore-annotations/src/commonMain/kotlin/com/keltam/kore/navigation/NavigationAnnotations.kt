@@ -2,40 +2,40 @@ package com.keltam.kore.navigation
 
 import kotlin.reflect.KClass
 
-/** Cambia la Shell del grafo para esta pantalla. */
+/** Overrides the graph shell for this screen. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class InShell(
     val key: KClass<out KoreShellKey>,
 )
 
-/** Quita la Shell del grafo para esta pantalla. */
+/** Removes the graph shell for this screen. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class NoShell
 
-/** Cambia la transición del grafo para esta pantalla. */
+/** Overrides the graph transition for this screen. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class WithTransition(
     val key: KClass<out KoreTransitionKey>,
 )
 
-/** Registra un composable sin parámetros de contexto que envuelve al host. */
+/** Registers a composable that wraps the host and takes no context parameters. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreShell(
     val key: KClass<out KoreShellKey>,
 )
 
-/** Registra un objeto que implementa una transición. */
+/** Registers an object that implements a transition. */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreTransition(
     val key: KClass<out KoreTransitionKey>,
 )
 
-/** Agrega un guard después de los guards del grafo. */
+/** Adds a navigation guard after the graph's guards. */
 @Repeatable
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.SOURCE)
@@ -43,7 +43,7 @@ public annotation class Guarded(
     val key: KClass<out KoreGuardKey>,
 )
 
-/** Registra en Koin la implementación de una clave de guard. */
+/** Registers the implementation of a guard key in Koin. */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.SOURCE)
 public annotation class KoreGuard(

@@ -1,15 +1,13 @@
 package com.keltam.kore
 
 /**
- * Pista que genera Kore para que otros módulos descubran este módulo. No se escribe a mano.
- *
- * [includes] reúne los ids de las dependencias directas e indirectas.
- * [featureEntry] es el nombre calificado del @KoreModule, si hay uno. [hasSpec] indica que este módulo publica su Kore spec.
- * [hasDestinations] indica que el módulo ofrece destinos o implementaciones de navegación, propios o transitivos. [destinationModules], [destinationRoutes] y
- * [destinationTypes] conservan el origen, nombre calificado y nombre serial de cada ruta.
- * [httpClients] y [httpClientsBy] conservan el nombre y el id de origen de los clientes HTTP.
- * [remoteClients] y [remoteClientsBy] emparejan cada cliente HTTP con la interfaz que lo pide.
- * [navigationKeys] reúne los nombres calificados de las claves de navegación públicas.
+ * Generated hint for module discovery. Do not write it by hand. [includes] lists direct and transitive dependency
+ * IDs. [featureEntry] gives the fully qualified name of the @KoreModule, if present. [hasSpec] indicates whether
+ * this module publishes its Kore spec. [hasDestinations] covers local and transitive destinations or navigation
+ * implementations. [destinationModules], [destinationRoutes] and [destinationTypes] preserve each route's origin,
+ * fully qualified name and serial name. [httpClients] and [httpClientsBy] preserve HTTP client names and origin IDs.
+ * [remoteClients] and [remoteClientsBy] pair each HTTP client with the interface requesting it. [navigationKeys]
+ * lists fully qualified names of public navigation keys.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.BINARY)
@@ -36,6 +34,6 @@ public annotation class KoreModuleHint(
     val remoteClients: Array<String> = [],
     @property:KoreInternalApi
     val remoteClientsBy: Array<String> = [],
-    /** Los módulos de origen de las interfaces en [remoteClientsBy]. */
+    /** Source modules for the interfaces in [remoteClientsBy]. */
     val remoteClientModules: Array<String> = [],
 )

@@ -2,14 +2,14 @@ package com.keltam.kore.navigation
 
 import com.keltam.kore.KoreInternalApi
 
-/** Confirmación enviada por el router a quien emitió la orden. */
+/** Acknowledgment from the router to the command sender. */
 @KoreInternalApi
 public data class NavOutcome(
     public val status: Status,
     public val error: Throwable? = null,
     public val routeType: String? = null,
 ) {
-    /** Resultado de aplicar la orden tras comprobar los guards. */
+    /** Result of applying the command after checking navigation guards. */
     public enum class Status {
         Applied,
         Redirected,

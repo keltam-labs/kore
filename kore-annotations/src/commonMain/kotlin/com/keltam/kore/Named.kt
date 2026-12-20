@@ -1,13 +1,11 @@
 package com.keltam.kore
 
 /**
- * Pide una dependencia de Koin con el nombre [value], usando `get(named("…"))`.
- *
- * Va en un parámetro del constructor de un ViewModel, caso de uso, repositorio, fuente de datos o clase con
- * [Single] o [Factory]. También va en parámetros de funciones con [Single], [Factory] o `@HttpClientInstance`.
- * Si [value] es la cadena vacía, se pide sin calificador. Kore rechaza los nombres formados solo por espacios.
- * Para tipos que admiten null se usa `getOrNull`.
- * Los parámetros con valor por defecto conservan ese valor. El `@Named` de Koin Annotations sigue funcionando.
+ * Requests a Koin dependency named [value] with `get(named("…"))`. Use on constructor parameters of view models, use
+ * cases, repositories, data sources and classes annotated with [Single] or [Factory]. Also applies to parameters of
+ * [Single], [Factory] and `@HttpClientInstance` functions. An empty [value] requests an unqualified dependency. Kore
+ * rejects whitespace-only names. Nullable types use `getOrNull`. Default arguments retain their values. Koin
+ * Annotations' `@Named` also works.
  *
  * ```kotlin
  * @Single
@@ -18,6 +16,6 @@ package com.keltam.kore
 @Target(AnnotationTarget.VALUE_PARAMETER)
 @Retention(value = AnnotationRetention.BINARY)
 public annotation class Named(
-    /** El nombre de la dependencia que se pide a Koin. */
+    /** Name of the dependency requested from Koin. */
     val value: String,
 )

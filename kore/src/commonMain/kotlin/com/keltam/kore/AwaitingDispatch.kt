@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
-/** Coordina el turno de cola, el vencimiento y la entrega del resultado de un despacho. */
+/** Coordinates queue access, timeout and result delivery for a dispatch. */
 @OptIn(KoreInternalApi::class)
 internal class AwaitingDispatch<I : UiIntent>(
     private val scope: CoroutineScope,
@@ -48,7 +48,7 @@ internal class AwaitingDispatch<I : UiIntent>(
             )
         }
         val result = CompletableDeferred<KoreDispatchResult>(parent = scope.coroutineContext[Job])
-        // La cola y el temporizador compiten por el turno. Solo quien lo toma puede iniciar el intento.
+        // The queue and timer race for the turn. Only the winner can start the attempt.
         val claimed = MutableStateFlow(value = false)
         val deadline = if (timeout == Duration.INFINITE) {
             null
@@ -120,7 +120,7 @@ internal class AwaitingDispatch<I : UiIntent>(
                 update = true,
             )
             result.cancel()
-            // Si la acción completó el resultado justo antes de cancelar la espera, el llamador lo reporta.
+            // Report the result if the action completed it just before the wait was canceled.
             if (!received && result.isCompleted && !result.isCancelled) {
                 result
                     .getCompleted()

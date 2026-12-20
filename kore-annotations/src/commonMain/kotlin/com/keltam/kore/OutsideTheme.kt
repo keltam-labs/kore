@@ -1,8 +1,8 @@
 package com.keltam.kore
 
 /**
- * Identifica código visual ajeno al tema, como un mapa, un código de barras o un color elegido por el usuario.
- * Usa el alcance más pequeño que cubra la excepción y explica en [reason] por qué la pieza tiene sus propios valores.
+ * Marks visuals outside the theme, such as a map, barcode or user-selected color. Use the narrowest applicable scope
+ * and explain in [reason] why the component needs its own values.
  */
 @Target(AnnotationTarget.FILE, AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(value = AnnotationRetention.SOURCE)

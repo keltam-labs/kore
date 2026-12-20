@@ -7,7 +7,7 @@ import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
 import com.keltam.kore.UiSubstate
 
-/** El ViewModel de los tests: conecta el despacho a mano, como lo haría el módulo de Koin generado. */
+/** Test view model that wires dispatch manually as the generated Koin module would. */
 internal class CounterViewModel(
     savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : KoreViewModel<CounterUiState, CounterUiIntent, CounterUiEffect>(

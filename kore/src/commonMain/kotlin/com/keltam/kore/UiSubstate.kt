@@ -1,7 +1,7 @@
 package com.keltam.kore
 
 /**
- * Un substate de UI: algo que se queda a la vista hasta que se cierra (un diálogo, un bottom sheet, un snackbar).
- * Hay un slot por tipo: habilitado es tener un valor; deshabilitado, `null`.
+ * UI substate visible until dismissed, such as a dialog, bottom sheet or snackbar. Each type has one slot holding a
+ * value when enabled and `null` when disabled.
  */
 public interface UiSubstate

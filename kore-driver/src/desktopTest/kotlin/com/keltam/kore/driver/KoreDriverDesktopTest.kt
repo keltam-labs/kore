@@ -287,7 +287,7 @@ class KoreDriverDesktopTest {
                     ).error,
             )
         assertEquals(
-            expected = "El intent «open» incumple sus restricciones: /value: Debe ser positivo",
+            expected = "Intent 'open' violates its constraints: /value: Debe ser positivo",
             actual = validation.message,
         )
 

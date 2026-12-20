@@ -9,8 +9,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * El `SavedStateHandle` del ViewModel solo le da a `defaultUiState` los argumentos de la navegación: el estado y la
- * marca de inicializado viven en memoria, así que un ViewModel nuevo con el mismo handle empieza de cero.
+ * The view model's `SavedStateHandle` supplies route arguments to `defaultUiState`. State and initialization live in
+ * memory, so a new view model starts fresh with the same handle.
  */
 class SavedStateHandleTest {
     @Test
@@ -39,7 +39,7 @@ class SavedStateHandleTest {
         previous.setUiState(
             uiState = DetailState(
                 id = "42",
-                title = "Cargado",
+                title = "Loaded",
             ),
         )
         assertTrue(actual = previous.isInitialized)
@@ -62,7 +62,7 @@ class SavedStateHandleTest {
         viewModel.setUiState(
             uiState = DetailState(
                 id = "42",
-                title = "Cargado",
+                title = "Loaded",
             ),
         )
 

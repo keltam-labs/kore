@@ -17,11 +17,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * El trabajo en curso de [KoreViewModel] (`pendingWork`): cada intent cuenta desde que se envía hasta que termina su
- * corrutina, con lo que lanzó dentro.
+ * [KoreViewModel] tracks each intent in `pendingWork` from submission through completion of its coroutine and
+ * children.
  */
 class PendingWorkTest {
-    /** La respuesta que espera el intent `Wait`. */
+    /** Response awaited by the `Wait` intent. */
     private val answer = CompletableDeferred<Unit>()
 
     @AfterTest fun tearDown() {
@@ -40,7 +40,7 @@ class PendingWorkTest {
         val viewModel = WorkViewModel()
 
         viewModel.execUiIntent(intent = WorkIntent.Wait)
-        awaitCondition { viewModel.uiState.log == listOf(element = "esperando") }
+        awaitCondition { viewModel.uiState.log == listOf(element = "waiting") }
 
         assertFalse(actual = viewModel.pendingWork.isIdle)
     }
@@ -49,13 +49,13 @@ class PendingWorkTest {
     fun givenIntentWaiting_whenAnswerArrives_thenAwaitIdleReturnsWithIntentDone() = runKoreTest {
         val viewModel = WorkViewModel()
         viewModel.execUiIntent(intent = WorkIntent.Wait)
-        awaitCondition { viewModel.uiState.log == listOf(element = "esperando") }
+        awaitCondition { viewModel.uiState.log == listOf(element = "waiting") }
 
         answer.complete(value = Unit)
         awaitIdle(owner = viewModel)
 
         assertEquals(
-            expected = listOf("esperando", "respondido"),
+            expected = listOf("waiting", "answered"),
             actual = viewModel.uiState.log,
         )
         assertTrue(actual = viewModel.pendingWork.isIdle)
@@ -69,7 +69,7 @@ class PendingWorkTest {
         awaitIdle(owner = viewModel)
 
         assertEquals(
-            expected = listOf("rapida", "lenta"),
+            expected = listOf("fast", "slow"),
             actual = viewModel.uiState.log,
         )
     }
@@ -82,7 +82,7 @@ class PendingWorkTest {
         awaitIdle(owner = viewModel)
 
         assertEquals(
-            expected = listOf("encadena", "rapida", "lenta"),
+            expected = listOf("chain", "fast", "slow"),
             actual = viewModel.uiState.log,
         )
     }
@@ -121,22 +121,22 @@ class PendingWorkTest {
         private fun log(entry: String) = setUiState { copy(log = log + entry) }
 
         private suspend fun waitForAnswer() {
-            log(entry = "esperando")
+            log(entry = "waiting")
             answer.await()
-            log(entry = "respondido")
+            log(entry = "answered")
         }
 
-        /** Varias partes que cargan a la par: la lenta escribe al final. */
+        /** Several parts load in parallel. The slowest writes last. */
         private suspend fun loadInParallel() = coroutineScope {
-            launch { log(entry = "rapida") }
+            launch { log(entry = "fast") }
             launch {
                 withContext(context = Dispatchers.Default) { delay(timeMillis = 50) }
-                log(entry = "lenta")
+                log(entry = "slow")
             }
         }
 
         private fun chain() {
-            log(entry = "encadena")
+            log(entry = "chain")
             execUiIntent(intent = WorkIntent.LoadInParallel)
         }
     }

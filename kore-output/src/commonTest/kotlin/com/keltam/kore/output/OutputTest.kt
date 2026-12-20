@@ -17,18 +17,18 @@ class OutputTest {
         data object Offline : NotesError
     }
 
-    private val success: Output<String, NotesError> = Output.Success(data = "nota")
+    private val success: Output<String, NotesError> = Output.Success(data = "note")
     private val failure: Output<String, NotesError> = Output.Failure(error = NotesError.Missing(id = 7))
 
     @Test
     fun givenSuccess_whenCheckingVariants_thenContractExposesData() {
         if (success.isSuccess()) {
             assertEquals(
-                expected = "nota",
+                expected = "note",
                 actual = success.data,
             )
         } else {
-            fail(message = "Se esperaba un éxito")
+            fail(message = "Expected a success")
         }
         assertFalse(actual = success.isFailure())
     }
@@ -41,7 +41,7 @@ class OutputTest {
                 actual = failure.error,
             )
         } else {
-            fail(message = "Se esperaba un fallo")
+            fail(message = "Expected a failure")
         }
         assertFalse(actual = failure.isSuccess())
     }
@@ -53,15 +53,15 @@ class OutputTest {
             actual = success
                 .onSuccess {
                     assertEquals(
-                        expected = "nota",
+                        expected = "note",
                         actual = it,
                     )
-                }.onFailure { fail(message = "Se ejecutó la acción de fallo") },
+                }.onFailure { fail(message = "Failure action ran") },
         )
         assertSame(
             expected = failure,
             actual = failure
-                .onSuccess { fail(message = "Se ejecutó la acción de éxito") }
+                .onSuccess { fail(message = "Success action ran") }
                 .onFailure {
                     assertEquals(
                         expected = NotesError.Missing(id = 7),
@@ -91,11 +91,11 @@ class OutputTest {
         )
         assertSame(
             expected = failure,
-            actual = failure.onFailure(type = NotesError.Offline::class) { fail(message = "Subtipo inesperado") },
+            actual = failure.onFailure(type = NotesError.Offline::class) { fail(message = "Unexpected subtype") },
         )
         assertSame(
             expected = success,
-            actual = success.onFailure(type = NotesError.Missing::class) { fail(message = "Se esperaba un éxito") },
+            actual = success.onFailure(type = NotesError.Missing::class) { fail(message = "Expected a success") },
         )
     }
 
@@ -107,7 +107,7 @@ class OutputTest {
         )
         assertSame(
             expected = failure,
-            actual = failure.map { fail(message = "Se transformó un fallo") },
+            actual = failure.map { fail(message = "Transformed a failure") },
         )
     }
 
@@ -115,17 +115,17 @@ class OutputTest {
     fun givenBothVariants_whenMappingError_thenOnlyFailureChanges() {
         assertSame(
             expected = success,
-            actual = success.mapFailure { fail(message = "Se transformó un éxito") },
+            actual = success.mapFailure { fail(message = "Transformed a success") },
         )
         assertEquals(
-            expected = Output.Failure(error = "sin nota"),
-            actual = failure.mapFailure { "sin nota" },
+            expected = Output.Failure(error = "no note"),
+            actual = failure.mapFailure { "no note" },
         )
     }
 
     @Test
     fun givenListResults_whenMappingEachItem_thenOnlySuccessItemsChange() {
-        val notes: Output<List<String>, NotesError> = Output.Success(data = listOf("a", "nota"))
+        val notes: Output<List<String>, NotesError> = Output.Success(data = listOf("a", "note"))
         val empty: Output<List<String>, NotesError> = Output.Success(data = emptyList())
         val failed: Output<List<String>, NotesError> = Output.Failure(error = NotesError.Offline)
         assertEquals(
@@ -133,7 +133,7 @@ class OutputTest {
             actual = notes.mapEach { it.length },
         )
         val mappedEmpty: Output<List<Int>, NotesError> = empty.mapEach {
-            fail(message = "Se transformó una lista vacía")
+            fail(message = "Transformed an empty list")
         }
         assertEquals(
             expected = Output.Success(data = emptyList()),
@@ -141,7 +141,7 @@ class OutputTest {
         )
         assertSame(
             expected = failed,
-            actual = failed.mapEach { fail(message = "Se transformó un fallo") },
+            actual = failed.mapEach { fail(message = "Transformed a failure") },
         )
     }
 
@@ -158,7 +158,7 @@ class OutputTest {
         )
         assertSame(
             expected = failure,
-            actual = failure.flatMap { fail(message = "Se continuó tras un fallo") },
+            actual = failure.flatMap { fail(message = "Continued after a failure") },
         )
     }
 
@@ -168,13 +168,13 @@ class OutputTest {
             expected = 4,
             actual = success.fold(
                 onSuccess = { it.length },
-                onFailure = { fail(message = "Se plegó como fallo") },
+                onFailure = { fail(message = "Folded as a failure") },
             ),
         )
         assertEquals(
             expected = NotesError.Missing(id = 7),
             actual = failure.fold(
-                onSuccess = { fail(message = "Se plegó como éxito") },
+                onSuccess = { fail(message = "Folded as a success") },
                 onFailure = { it },
             ),
         )
@@ -183,7 +183,7 @@ class OutputTest {
     @Test
     fun givenBothVariants_whenAccessingNullableValues_thenOnlyPresentValueIsReturned() {
         assertEquals(
-            expected = "nota",
+            expected = "note",
             actual = success.getOrNull(),
         )
         assertNull(actual = success.errorOrNull())

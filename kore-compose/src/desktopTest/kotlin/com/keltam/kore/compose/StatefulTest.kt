@@ -32,12 +32,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
-/** Los interactores de [StatefulScope] con un `KoreViewModel` real. */
+/** [StatefulScope] interactors with a real `KoreViewModel`. */
 @OptIn(ExperimentalTestApi::class, KoreInternalApi::class)
 class StatefulTest {
     private val previous = KoreDispatchers.provider
 
-    // Sin confinar, cada intent corre dentro de execUiIntent: el estado ya cambió cuando la UI espera estar ociosa.
+    // Unconfined dispatch runs each intent inside execUiIntent, updating state before the UI waits for idle.
     @BeforeTest fun setUp() {
         KoreDispatchers.provider = object : DispatcherProvider {
             override val main: CoroutineDispatcher = Dispatchers.Unconfined
@@ -123,16 +123,16 @@ class StatefulTest {
         setContent {
             Stateful<CounterViewModel> {
                 val loading by isLoading()
-                Text(text = if (loading) "cargando" else "listo")
+                Text(text = if (loading) "loading" else "ready")
             }
         }
-        onNodeWithText(text = "listo").assertExists()
+        onNodeWithText(text = "ready").assertExists()
 
         viewModel.isLoading = true
-        onNodeWithText(text = "cargando").assertExists()
+        onNodeWithText(text = "loading").assertExists()
 
         viewModel.isLoading = false
-        onNodeWithText(text = "listo").assertExists()
+        onNodeWithText(text = "ready").assertExists()
     }
 
     @Test
@@ -143,34 +143,34 @@ class StatefulTest {
             Stateful<CounterViewModel> {
                 val enabled by uiSubstateIsEnabled<Confirm>()
                 Column {
-                    Text(text = if (enabled) "abierto" else "cerrado")
-                    UiSubstateIsEnabled<Confirm> { Text(text = "texto=${it.text}") }
+                    Text(text = if (enabled) "opened" else "closed")
+                    UiSubstateIsEnabled<Confirm> { Text(text = "text=${it.text}") }
                     Text(
-                        text = "abrir",
-                        modifier = Modifier.clickable { enableUiSubstate(value = Confirm(text = "hola")) },
+                        text = "open",
+                        modifier = Modifier.clickable { enableUiSubstate(value = Confirm(text = "hello")) },
                     )
                     Text(
-                        text = "cerrar",
+                        text = "close",
                         modifier = Modifier.clickable { disableUiSubstate<Confirm>() },
                     )
                 }
             }
         }
 
-        onNodeWithText(text = "abrir").performClick()
-        onNodeWithText(text = "abierto").assertExists()
-        onNodeWithText(text = "texto=hola").assertExists()
+        onNodeWithText(text = "open").performClick()
+        onNodeWithText(text = "opened").assertExists()
+        onNodeWithText(text = "text=hello").assertExists()
         assertEquals(
-            expected = Confirm(text = "hola"),
+            expected = Confirm(text = "hello"),
             actual = viewModel.getUiSubstate(kClass = Confirm::class),
         )
 
-        onNodeWithText(text = "cerrar").performClick()
-        onNodeWithText(text = "cerrado").assertExists()
-        onNodeWithText(text = "texto=hola").assertDoesNotExist()
+        onNodeWithText(text = "close").performClick()
+        onNodeWithText(text = "closed").assertExists()
+        onNodeWithText(text = "text=hello").assertDoesNotExist()
 
-        viewModel.enableUiSubstate(value = Confirm(text = "desde el ViewModel"))
-        onNodeWithText(text = "texto=desde el ViewModel").assertExists()
+        viewModel.enableUiSubstate(value = Confirm(text = "from the view model"))
+        onNodeWithText(text = "text=from the view model").assertExists()
     }
 
     @Test
@@ -178,7 +178,7 @@ class StatefulTest {
         val model = CounterViewModel()
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = model,
             ) {
                 Stateful<CounterViewModel> {
@@ -199,7 +199,7 @@ class StatefulTest {
         startKoin { modules(modules = module { viewModel { panel } }) }
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = screen,
             ) {
                 Stateful<CounterViewModel> {
@@ -234,7 +234,7 @@ class StatefulTest {
         var showPanel by mutableStateOf(value = true)
         setContent {
             TestEntry(
-                route = "Contador",
+                route = "Counter",
                 model = screen,
             ) {
                 Stateful<CounterViewModel> {
@@ -242,7 +242,7 @@ class StatefulTest {
                         expected = screen,
                         actual = handler,
                     )
-                    Text(text = "Pantalla $revision")
+                    Text(text = "Screen $revision")
                 }
                 if (showPanel) {
                     Stateful<OtherViewModel> {
@@ -255,16 +255,16 @@ class StatefulTest {
                 }
             }
         }
-        onNodeWithText(text = "Pantalla 0").assertExists()
+        onNodeWithText(text = "Screen 0").assertExists()
         onNodeWithText(text = "Panel 0").assertExists()
         runOnIdle { revision++ }
-        onNodeWithText(text = "Pantalla 1").assertExists()
+        onNodeWithText(text = "Screen 1").assertExists()
         onNodeWithText(text = "Panel 1").assertExists()
         runOnIdle {
             showPanel = false
             revision++
         }
-        onNodeWithText(text = "Pantalla 2").assertExists()
+        onNodeWithText(text = "Screen 2").assertExists()
         onNodeWithText(text = "Panel 1").assertDoesNotExist()
         onNodeWithText(text = "Panel 2").assertDoesNotExist()
     }
@@ -276,7 +276,7 @@ class StatefulTest {
         startKoin { modules(modules = module { viewModel { panel } }) }
         setContent {
             TestEntry(
-                route = "Derivada",
+                route = "Derived",
                 model = screen,
             ) {
                 Stateful<DerivedViewModel> {
@@ -301,7 +301,7 @@ class StatefulTest {
         val model = OtherViewModel()
         setContent {
             TestEntry(
-                route = "Otra",
+                route = "Other",
                 model = model,
             ) {
                 ScreenPreview(uiState = CounterUiState(count = 7)) {

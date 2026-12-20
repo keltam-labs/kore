@@ -17,7 +17,7 @@ class DarwinConnectivityTest {
     fun givenDarwinUrlErrors_whenWrapped_thenDistinguishesTimeout() = runTest {
         for ((code, isTimeout) in listOf(NSURLErrorCannotConnectToHost to false, NSURLErrorTimedOut to true)) {
             val cause = DarwinHttpRequestException(NSError(NSURLErrorDomain, code, null))
-            val failure = IllegalStateException("transporte", cause)
+            val failure = IllegalStateException("transport", cause)
             assertEquals(Output.Failure(NetworkError.Connectivity(failure, isTimeout)), safeApiCall { throw failure })
         }
     }

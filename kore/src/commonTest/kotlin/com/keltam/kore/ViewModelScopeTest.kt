@@ -30,11 +30,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * El scope de [KoreViewModel] es el `viewModelScope` de androidx: lo que lanza un helper fuera de la clase
- * (`singleJobHandler()`) corre en el dispatcher de Kore y muere con el ViewModel, también cuando lo limpia su
- * `ViewModelStore`, y un error que nadie atrapa llega a [UncaughtIntentErrors], también una `CancellationException`
- * que no viene de cancelar el intent. La cancelación del intent no es un error. Que un `onSignal()` deja de escuchar
- * al limpiar el ViewModel lo prueba `AppSignalTest`.
+ * [KoreViewModel] shares the AndroidX `viewModelScope`. External helpers such as `singleJobHandler()` use Kore's
+ * dispatcher and stop when the view model is cleared, including by its `ViewModelStore`. Uncaught errors reach
+ * [UncaughtIntentErrors], including `CancellationException` unrelated to intent cancellation. Canceling the intent
+ * itself is expected. `AppSignalTest` covers `onSignal()` cleanup.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelScopeTest {
@@ -48,7 +47,7 @@ class ViewModelScopeTest {
             store = store,
             factory = factory,
         )[ProbeViewModel::class]
-        // androidx envuelve el scope que recibe en el suyo, con el mismo contexto: el mismo Job y el mismo dispatcher.
+        // AndroidX wraps the supplied scope with the same context, preserving the Job and dispatcher.
         assertSame(
             expected = viewModel.koreScope.coroutineContext,
             actual = viewModel.viewModelScope.coroutineContext,
@@ -57,17 +56,17 @@ class ViewModelScopeTest {
         val singleJob = viewModel.singleJobHandler()
         val debounced = mutableListOf<String>()
 
-        // El debounce corre con el reloj del test: el scope de androidx es el de Kore, en el dispatcher de runKoreTest.
-        singleJob(debounce = 500.milliseconds) { debounced += "antes" }
+        // Debounce uses the test clock because AndroidX shares Kore's scope on the runKoreTest dispatcher.
+        singleJob(debounce = 500.milliseconds) { debounced += "before" }
         advanceTimeBy(delayTimeMillis = 501)
-        singleJob(debounce = 500.milliseconds) { debounced += "después" }
+        singleJob(debounce = 500.milliseconds) { debounced += "after" }
         store.clear()
         advanceTimeBy(delayTimeMillis = 501)
 
         assertFalse(actual = job.isActive)
         assertFalse(actual = viewModel.koreScope.isActive)
         assertEquals(
-            expected = listOf(element = "antes"),
+            expected = listOf(element = "before"),
             actual = debounced,
         )
     }
@@ -78,7 +77,7 @@ class ViewModelScopeTest {
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = ProbeViewModel()
 
-        viewModel.viewModelScope.launch { error(message = "falló") }
+        viewModel.viewModelScope.launch { error(message = "failed") }
 
         awaitCondition { recorded.isNotEmpty() }
         assertIs<IllegalStateException>(value = recorded.single())
@@ -91,7 +90,7 @@ class ViewModelScopeTest {
         val viewModel = ProbeViewModel().also { vm ->
             vm.bindKoreIntents { intent ->
                 when (intent) {
-                    ProbeIntent.Fail -> error(message = "falló")
+                    ProbeIntent.Fail -> error(message = "failed")
                     ProbeIntent.Count -> vm.count()
                     ProbeIntent.Wait -> Unit
                 }
@@ -158,15 +157,15 @@ class ViewModelScopeTest {
         awaitIdle(owner = viewModel)
         assertTrue(
             actual = recorded.isEmpty(),
-            message = "Registrado: $recorded",
+            message = "Recorded: $recorded",
         )
     }
 
-    /** Un [ProbeViewModel] cuyo intent `Wait` corre [wait] y cuyo intent `Count` suma uno. */
+    /** A [ProbeViewModel] whose `Wait` intent runs [wait] and whose `Count` intent increments the count. */
     private fun probeViewModel(wait: suspend () -> Unit) = ProbeViewModel().also { vm ->
         vm.bindKoreIntents { intent ->
             when (intent) {
-                ProbeIntent.Fail -> error(message = "falló")
+                ProbeIntent.Fail -> error(message = "failed")
                 ProbeIntent.Count -> vm.count()
                 ProbeIntent.Wait -> wait()
             }
@@ -194,7 +193,7 @@ class ViewModelScopeTest {
                 ProbeState()
             },
         ) {
-        /** El scope propio de [KoreViewModel], el que ven las acciones dentro de la clase. */
+        /** [KoreViewModel] scope visible to actions inside the class. */
         val koreScope: CoroutineScope get() = viewModelScope
 
         fun count() = setUiState { copy(value = value + 1) }

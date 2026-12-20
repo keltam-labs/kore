@@ -2,7 +2,7 @@ package com.keltam.kore.navigation
 
 import kotlin.reflect.KClass
 
-/** Encola órdenes de una acción para que el host las aplique en el orden de emisión. */
+/** Queues an action's navigation commands for the host to apply in emission order. */
 public class Navigator internal constructor(
     private val viewModel: String,
     private val action: String,
@@ -11,8 +11,7 @@ public class Navigator internal constructor(
     private val send: (NavCommand) -> Unit,
 ) {
     /**
-     * Abre [route] con las [options] indicadas. Las clases de [route] y del destino de `popUpTo`,
-     * si se indica, deben estar en `navigatesTo`.
+     * Opens [route] with [options]. Declare the classes of [route] and any `popUpTo` destination in `navigatesTo`.
      */
     public fun navigate(
         route: Any,
@@ -21,7 +20,7 @@ public class Navigator internal constructor(
         requireDeclared(
             type = route::class,
             declared = navigatesTo,
-            kind = "ruta",
+            kind = "route",
             argument = "navigatesTo",
         )
         val resolved = NavOptionsBuilder().apply(block = options).build()
@@ -29,7 +28,7 @@ public class Navigator internal constructor(
             requireDeclared(
                 type = it.route,
                 declared = navigatesTo,
-                kind = "ruta",
+                kind = "route",
                 argument = "navigatesTo",
             )
         }
@@ -43,13 +42,13 @@ public class Navigator internal constructor(
         )
     }
 
-    /** Vuelve una entrada si hay una anterior. Si lleva [result], su clase debe estar en `returnsResult`. */
+    /** Goes back one entry if possible. Declare the class of any [result] in `returnsResult`. */
     public fun back(result: Any? = null): Unit {
         if (result != null) {
             requireDeclared(
                 type = result::class,
                 declared = returnsResult,
-                kind = "tipo de resultado",
+                kind = "result type",
                 argument = "returnsResult",
             )
         }
@@ -62,7 +61,7 @@ public class Navigator internal constructor(
         )
     }
 
-    /** Vuelve a [route], declarada en `navigatesTo`, y la retira también si [inclusive] es verdadero. */
+    /** Goes back to [route], declared in `navigatesTo`, removing it too when [inclusive] is true. */
     public fun backTo(
         route: KClass<*>,
         inclusive: Boolean = false,
@@ -70,7 +69,7 @@ public class Navigator internal constructor(
         requireDeclared(
             type = route,
             declared = navigatesTo,
-            kind = "ruta",
+            kind = "route",
             argument = "navigatesTo",
         )
         send(
@@ -83,12 +82,12 @@ public class Navigator internal constructor(
         )
     }
 
-    /** Sustituye la pila por [route]. Su clase debe estar en `navigatesTo`. */
+    /** Replaces the back stack with [route]. Declare its class in `navigatesTo`. */
     public fun replaceAll(route: Any): Unit {
         requireDeclared(
             type = route::class,
             declared = navigatesTo,
-            kind = "ruta",
+            kind = "route",
             argument = "navigatesTo",
         )
         send(
@@ -108,18 +107,18 @@ public class Navigator internal constructor(
     ) {
         if (type !in declared) {
             val name = type.simpleName ?: type.toString()
-            throw UndeclaredNavigationException(message = "$viewModel.$action: $kind $name sin declarar en $argument")
+            throw UndeclaredNavigationException(message = "$viewModel.$action: $kind $name missing from $argument")
         }
     }
 }
 
-/** Vuelve a [R], y la retira también si [inclusive] es verdadero. */
+/** Goes back to [R], removing it too when [inclusive] is true. */
 public inline fun <reified R : Any> Navigator.backTo(inclusive: Boolean = false): Unit = backTo(
     route = R::class,
     inclusive = inclusive,
 )
 
-/** Una acción intentó enviar una orden fuera de su contrato de navegación. */
+/** An action attempted a command outside its navigation contract. */
 public class UndeclaredNavigationException(
     message: String,
 ) : IllegalStateException(message)

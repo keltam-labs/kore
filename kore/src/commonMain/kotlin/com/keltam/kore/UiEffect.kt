@@ -1,8 +1,7 @@
 package com.keltam.kore
 
 /**
- * Interfaz marcadora para los efectos de UI: lo que el ViewModel le avisa a la UI una sola vez (navegar, devolver
- * un resultado, mover el foco). Lo que se queda a la vista y se cierra (un diálogo, un snackbar) es un
- * [UiSubstate].
+ * Marker for one-off effects from the view model to the UI, such as navigation, returning a result or moving focus.
+ * Persistent elements such as dialogs and snackbars use [UiSubstate].
  */
 public interface UiEffect

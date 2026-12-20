@@ -24,12 +24,12 @@ private class NavigationCapture(
     companion object Key : CoroutineContext.Key<NavigationCapture>
 }
 
-/** Mantiene la captura activa de un único ViewModel durante cada tramo de ejecución. */
+/** Keeps capture active for a single view model during each execution segment. */
 internal class DispatchCapture(
     private val owner: KoreViewModel<*, *, *>,
 ) {
-    // Se instala solo mientras se ejecuta un tramo de la corrutina en main. Otros intents pueden
-    // avanzar mientras este está suspendido sin que se mezclen sus emisiones.
+    // Installed only while a coroutine segment runs on main. Other intents can run while it is suspended
+    // without mixing their emissions into this capture.
     private var dispatchCapture: MutableStateFlow<DispatchEmissions>? = null
 
     private open inner class CapturingDispatcher(
@@ -65,7 +65,7 @@ internal class DispatchCapture(
         }
     }
 
-    // Delega los temporizadores para conservar el reloj virtual del dispatcher de test.
+    // Delegate timers to preserve the test dispatcher's virtual clock.
     @OptIn(InternalCoroutinesApi::class)
     private inner class CapturingDelayDispatcher(
         main: CoroutineDispatcher,

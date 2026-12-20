@@ -1,13 +1,12 @@
 package com.keltam.kore
 
-/** Convierte el nombre serial y el objeto JSON de un intent en el valor que atiende el ViewModel. */
+/** Converts an intent's serial name and JSON object to the value handled by the view model. */
 @KoreInternalApi
 public fun interface KoreIntentDecoder<I : UiIntent> {
     /**
-     * Decodifica [json] como el intent identificado por [type].
-     * El decodificador generado comprueba las restricciones de los campos presentes en [json] y lanza
-     * [KoreIntentValidationException] si alguna falla. Los campos omitidos toman los valores por defecto
-     * del código, que se consideran confiables y quedan fuera de la validación.
+     * Decodes [json] as the intent identified by [type]. The generated decoder checks field constraints on supplied
+     * fields and throws [KoreIntentValidationException] on failure. Omitted fields use trusted code defaults and
+     * skip validation.
      */
     public fun decode(
         type: String,
@@ -15,7 +14,7 @@ public fun interface KoreIntentDecoder<I : UiIntent> {
     ): I
 }
 
-/** Un fallo al preparar el intent de nombre serial [type] para su despacho. */
+/** Failure preparing an intent with serial name [type] for dispatch. */
 public class KoreIntentDecodingException(
     public val type: String,
     message: String,

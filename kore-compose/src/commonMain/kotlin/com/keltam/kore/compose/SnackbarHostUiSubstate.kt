@@ -15,20 +15,18 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** El receptor del contenido de un snackbar ([SnackbarHostUiSubstateScope.SnackbarUiSubstate]). */
+/** Snackbar content receiver ([SnackbarHostUiSubstateScope.SnackbarUiSubstate]). */
 public interface UiSubstateSnackbarScope {
-    /** Quita el snackbar antes de que venza su tiempo; el siguiente de la cola aparece enseguida. */
+    /** Dismisses the snackbar early so the next queued snackbar appears immediately. */
     public fun dismiss()
 }
 
 /**
- * Un host de snackbars pilotados por substates: dibuja, donde se declara (el `snackbarHost` de un `Scaffold`), el
- * snackbar que toca. Dentro, [content] declara un [SnackbarHostUiSubstateScope.SnackbarUiSubstate] por cada substate
- * que se muestra como snackbar, con su composable: Kore no trae uno propio.
+ * Renders the current snackbar in place, typically in the `snackbarHost` of a `Scaffold`. In [content], declare a
+ * [SnackbarHostUiSubstateScope.SnackbarUiSubstate] with your own composable for each snackbar substate.
  *
- * Los snackbars se encolan y se muestran de a uno, cada uno durante [defaultDuration] salvo que su declaración diga
- * otro. Cada substate se deshabilita en cuanto entra en la cola, así que el ViewModel puede volver a habilitarlo
- * enseguida para encolar otro.
+ * Queued snackbars appear one at a time for [defaultDuration] unless overridden. Enqueueing immediately disables the
+ * substate so the view model can enable it again to queue another snackbar.
  */
 @Composable
 public fun StatefulScope<*>.SnackbarHostUiSubstate(
@@ -76,14 +74,14 @@ public fun StatefulScope<*>.SnackbarHostUiSubstate(
     }
 }
 
-/** El receptor de [SnackbarHostUiSubstate], donde se declara cada substate que se muestra como snackbar. */
+/** Receiver for [SnackbarHostUiSubstate] where each snackbar substate is declared. */
 public class SnackbarHostUiSubstateScope internal constructor(
     private val statefulScope: StatefulScope<*>,
     private val queue: Channel<QueuedSnackbar>,
 ) {
     /**
-     * Muestra como snackbar cada valor del substate [kClass]: al habilitarse, lo encola con [content] y lo
-     * deshabilita. [duration] es su tiempo en pantalla; sin valor, el del host.
+     * Queues each enabled value of substate [kClass] with [content], then disables it. The snackbar stays visible
+     * for [duration] or the host default.
      */
     @Composable
     public fun <E : UiSubstate> SnackbarUiSubstate(
@@ -107,7 +105,7 @@ public class SnackbarHostUiSubstateScope internal constructor(
         }
     }
 
-    /** Muestra como snackbar cada valor del substate [E]; ver la versión con `KClass`. */
+    /** Shows each value of substate [E] as a snackbar. See the `KClass` overload. */
     @Composable
     public inline fun <reified E : UiSubstate> SnackbarUiSubstate(
         duration: Duration? = null,
@@ -121,7 +119,7 @@ public class SnackbarHostUiSubstateScope internal constructor(
     }
 }
 
-/** Un snackbar en la cola: su tiempo (o `null`, el del host) y su contenido. */
+/** Queued snackbar content and duration (`null` uses the host default). */
 internal class QueuedSnackbar(
     internal val duration: Duration?,
     internal val content: @Composable UiSubstateSnackbarScope.() -> Unit,

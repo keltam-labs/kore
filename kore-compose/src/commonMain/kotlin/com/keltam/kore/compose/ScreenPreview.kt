@@ -25,8 +25,8 @@ import kotlin.reflect.KClass
 import kotlin.time.Duration
 
 /**
- * Una preview de una pantalla hecha con [Stateful], sin ViewModel ni Koin: cada `Stateful` de [content] usa
- * [uiState] como estado, empieza con los substates de [substates] habilitados y atiende los intents de [intents].
+ * Previews a [Stateful] screen without a view model or Koin. Each `Stateful` in [content] uses [uiState], starts
+ * with [substates] enabled and handles [intents].
  *
  * ```kotlin
  * @Preview
@@ -42,8 +42,7 @@ import kotlin.time.Duration
  * }
  * ```
  *
- * No aplica tema: la app envuelve la preview con el suyo. `OnInit { }` no corre en una preview, y `OnUiEffect { }`
- * no recibe nada.
+ * Wrap the preview in the app theme. `OnInit { }` is skipped and `OnUiEffect { }` receives nothing.
  */
 @Composable
 public fun <S : UiState> ScreenPreview(
@@ -69,15 +68,15 @@ public fun <S : UiState> ScreenPreview(
     )
 }
 
-/** Si se está dibujando dentro de un [ScreenPreview]. */
+/** Whether rendering inside a [ScreenPreview]. */
 @Composable
 public fun isPreview(): Boolean = screenPreviewData() != null
 
-/** Los substates con que empieza una [ScreenPreview]. */
+/** Initial substates for a [ScreenPreview]. */
 public class UiSubstatePreviewBuilder internal constructor() {
     internal val substates = mutableMapOf<KClass<out UiSubstate>, UiSubstate>()
 
-    /** Empieza con el substate [kClass] habilitado con [value]. */
+    /** Starts with substate [kClass] enabled with [value]. */
     public fun <E : UiSubstate> enable(
         kClass: KClass<E>,
         value: E,
@@ -85,17 +84,17 @@ public class UiSubstatePreviewBuilder internal constructor() {
         substates[kClass] = value
     }
 
-    /** Empieza con este substate habilitado, en el slot de su clase. */
+    /** Starts with this substate enabled in its class slot. */
     public fun UiSubstate.enable() {
         substates[this::class] = this
     }
 }
 
-/** Lo que hace cada intent en una [ScreenPreview]; los que no se declaran no hacen nada. */
+/** Intent handlers for a [ScreenPreview]. Undeclared intents do nothing. */
 public class UiIntentPreviewBuilder<S : UiState> internal constructor() {
     internal val handlers = mutableMapOf<KClass<*>, suspend UiIntentScope<S>.(UiIntent) -> Unit>()
 
-    /** Cuando llega un intent de la clase [kClass] (la exacta, no un supertipo), corre [handle]. */
+    /** Runs [handle] for intents whose exact class is [kClass]. Supertypes do not match. */
     public fun <I : UiIntent> on(
         kClass: KClass<I>,
         handle: suspend UiIntentScope<S>.(I) -> Unit,
@@ -104,7 +103,7 @@ public class UiIntentPreviewBuilder<S : UiState> internal constructor() {
         handlers[kClass] = handle as suspend UiIntentScope<S>.(UiIntent) -> Unit
     }
 
-    /** Cuando llega un intent de la clase [I] (la exacta, no un supertipo), corre [handle]. */
+    /** Runs [handle] for intents whose exact class is [I]. Supertypes do not match. */
     public inline fun <reified I : UiIntent> on(noinline handle: suspend UiIntentScope<S>.(I) -> Unit) {
         on(
             kClass = I::class,
@@ -113,20 +112,20 @@ public class UiIntentPreviewBuilder<S : UiState> internal constructor() {
     }
 }
 
-/** El receptor de lo que hace un intent en una [ScreenPreview]: cambia el estado y los substates de la preview. */
+/** Receiver for a [ScreenPreview] intent handler that updates preview state and substates. */
 public class UiIntentScope<S : UiState> internal constructor(
     private val stateHandler: UiStateHandler<S>,
     substateHandler: UiSubstateHandler,
 ) : UiSubstateHandler by substateHandler {
-    /** El estado actual de la preview. */
+    /** Current preview state. */
     public val uiState: S get() = stateHandler.uiState
 
-    /** Cambia el estado de la preview. */
+    /** Updates preview state. */
     public fun setUiState(reduce: S.() -> S) {
         stateHandler.updateUiState(reducer = reduce)
     }
 
-    /** Habilita este substate en el slot de su clase; con [duration], se cierra solo al pasar ese tiempo. */
+    /** Enables this substate in its class slot, optionally closing it after [duration]. */
     public fun UiSubstate.enable(duration: Duration? = null) {
         @Suppress("UNCHECKED_CAST")
         val kClass = this::class as KClass<UiSubstate>
@@ -159,8 +158,8 @@ private val LocalScreenPreview = staticCompositionLocalOf<ScreenPreviewData?> { 
 internal fun screenPreviewData(): ScreenPreviewData? = LocalScreenPreview.current
 
 /**
- * El handler de un [Stateful] dentro de un [ScreenPreview]: tiene los handlers de un `KoreViewModel`, con el estado
- * y los substates de la preview, y atiende cada intent con lo que la preview declaró para su clase.
+ * Handler for [Stateful] inside [ScreenPreview]. Uses the handlers of a `KoreViewModel` with preview state and
+ * substates and dispatches each intent to the preview handler for its class.
  */
 internal class PreviewHandler private constructor(
     data: ScreenPreviewData,

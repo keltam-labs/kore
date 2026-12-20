@@ -1,9 +1,9 @@
 package com.keltam.kore.networking
 
 /**
- * Marca una extensión de primer nivel que convierte un DTO o prepara el cuerpo de la petición.
- * Si hace falta un mapper, Kore lo busca por el retorno para una respuesta y por el receptor para un [Body].
- * Por ejemplo, `@DtoMapper fun NoteDto.toNote(): Note = Note(id, text)`.
+ * Marks a top-level extension that converts a DTO or prepares a request body. Kore finds a DTO mapper by return type
+ * for a response and by receiver for a [Body]. For example, `@DtoMapper fun NoteDto.toNote(): Note = Note(id,
+ * text)`.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(value = AnnotationRetention.BINARY)

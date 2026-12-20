@@ -15,8 +15,8 @@ class WebConnectivityTest {
     fun givenKtorFetchRejectionWithArbitraryMessage_whenCallingApi_thenReturnsConnectivity() = runTest {
         val rejection =
             Error(
-                message = "mensaje independiente del navegador",
-                cause = IllegalStateException(message = "rechazo de fetch"),
+                message = "browser-independent message",
+                cause = IllegalStateException(message = "fetch rejection"),
             )
         assertEquals(
             expected = Output.Failure(
@@ -32,8 +32,8 @@ class WebConnectivityTest {
     @Test
     fun givenFetchWrapperWithNestedAssertionError_whenCallingApi_thenPropagatesOriginalFailure() = runTest {
         val failure = Error(
-            message = "rechazo",
-            cause = AssertionError(message = "invariante"),
+            message = "rejection",
+            cause = AssertionError(message = "invariant"),
         )
         assertEquals(
             expected = failure,
@@ -44,7 +44,7 @@ class WebConnectivityTest {
     @Test
     fun givenClosedLoopbackPort_whenBrowserFetches_thenReturnsConnectivity() = runTest {
         HttpClient(engineFactory = Js).use { client ->
-            // Karma no usa este puerto. Debe quedar libre al ejecutar la suite.
+            // Karma leaves this port unused. Keep it free while the suite runs.
             val result = safeApiCall { client.get(urlString = "http://127.0.0.1:65534/") }
             val error =
                 assertIs<NetworkError.Connectivity>(

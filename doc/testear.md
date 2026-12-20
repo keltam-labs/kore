@@ -132,8 +132,8 @@ Paso a paso:
 
 | Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
 |---|---|---|
-| `awaitIdle(owner = viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` sigue con intents en curso después de esperar 10s» |
-| `awaitCondition { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «La condición de awaitCondition no se cumplió después de esperar 10s» |
+| `awaitIdle(owner = viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` still has pending intents after waiting 10s (did you forget to call bindKoreIntents?)» |
+| `awaitCondition { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «awaitCondition was not satisfied after waiting 10s» |
 
 `awaitIdle` es la que conviene casi siempre. `awaitCondition` sirve para lo que no cuenta como intent en curso: lo que
 el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a

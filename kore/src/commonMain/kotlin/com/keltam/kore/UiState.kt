@@ -1,4 +1,4 @@
 package com.keltam.kore
 
-/** Interfaz marcadora para los estados de UI: lo que se renderiza. */
+/** Marker for UI state rendered by the screen. */
 public interface UiState

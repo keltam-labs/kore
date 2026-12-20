@@ -2,7 +2,7 @@ plugins {
     id("kore.kmp-library")
 }
 
-description = "Kore: clientes HTTP y resultados tipados para llamadas de red"
+description = "Kore: HTTP clients and typed network call results"
 
 kotlin {
     applyDefaultHierarchyTemplate()

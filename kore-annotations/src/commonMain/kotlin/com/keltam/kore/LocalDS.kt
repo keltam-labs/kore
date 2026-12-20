@@ -1,9 +1,8 @@
 package com.keltam.kore
 
 /**
- * Una fuente de datos local que Kore registra en Koin como `factory { }`.
- *
- * La clase termina en `LocalDS` y sigue las reglas de [DataSource].
+ * Local data source registered in Koin as `factory { }`. The class name ends in `LocalDS` and follows [DataSource]
+ * rules.
  *
  * ```kotlin
  * @LocalDS

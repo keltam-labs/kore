@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** La carga global ([LoaderHandler]) dentro de un [KoreViewModel]: la enciende una acción y es de cada ViewModel. */
+/** Actions control global loading ([LoaderHandler]) independently for each [KoreViewModel]. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoreViewModelLoaderTest {
     @Test
@@ -28,7 +28,7 @@ class KoreViewModelLoaderTest {
         viewModel.execUiIntent(intent = LoadingIntent.Load)
         assertTrue(
             actual = viewModel.isLoading,
-            message = "La acción sigue en curso",
+            message = "The action is still running",
         )
         gate.complete(value = Unit)
 

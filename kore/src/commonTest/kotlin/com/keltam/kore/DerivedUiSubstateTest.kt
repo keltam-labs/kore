@@ -13,10 +13,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Los substates derivados del estado (`deriveUiSubstate`): siguen al estado por cada entrada que lo cambia
- * (`setUiState(valor)`, `compareAndSetUiState`, `updateUiState { }` y `setUiState { }`), solo se vuelven a evaluar
- * si el estado cambió, toman el valor nuevo estando habilitados, se vuelven a evaluar a pedido si leen algo fuera del
- * estado y siguen como los pide el estado después de cerrar todos los substates.
+ * Derived substates (`deriveUiSubstate`) track actual changes through `setUiState(value)`, `compareAndSetUiState`,
+ * `updateUiState { }` and `setUiState { }`. They update in place, support explicit reevaluation for external inputs
+ * and reflect state after closing all substates.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DerivedUiSubstateTest {
@@ -257,7 +256,7 @@ class DerivedUiSubstateTest {
         val key: String,
     ) : UiSubstate
 
-    /** Un substate que se habilita a mano, no derivado del estado. */
+    /** Manually enabled substate independent of state derivation. */
     private data object Dialog : UiSubstate
 
     private data class SheetState(
@@ -275,10 +274,10 @@ class DerivedUiSubstateTest {
                 SheetState()
             },
         ) {
-        /** Algo que no es del estado y que la derivación lee (como otro substate abierto). */
+        /** External input read during derivation, such as another open substate. */
         private var held = false
 
-        /** Cuántas veces se evaluó la derivación, contando la de su declaración. */
+        /** Derivation count including initial registration. */
         var derivations = 0
             private set
 

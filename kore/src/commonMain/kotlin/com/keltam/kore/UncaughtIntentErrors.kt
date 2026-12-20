@@ -8,59 +8,50 @@ import kotlin.concurrent.Volatile
 import kotlin.reflect.KClass
 
 /**
- * Los errores de un intent (o de algo lanzado en el `viewModelScope` de un `KoreViewModel`) que nadie atrapó.
+ * Receives uncaught errors from intents and work launched in a `KoreViewModel`'s `viewModelScope`. The runtime
+ * catches them so the app and subsequent intents keep running.
  *
- * El runtime atrapa estos errores para que un fallo no tumbe la app ni deje de procesar los intents siguientes, y
- * los entrega aquí. La app los recibe por dos caminos:
+ * Each error is recorded once. By default `printStackTrace()` leaves a trace. Call [install] at startup to use a
+ * logger or crash reporter and [uninstall] to restore the default. Consecutive reports of the same error count once.
+ * For example, failed dispatch to `main` when `Dispatchers.Main` is missing can report the same error from the
+ * intent coroutine and queue reader. Throwing the same cached instance twice also counts once unless another error
+ * intervenes.
  *
- * - El registro: cada error se registra una vez. Mientras la app no llame a [install], el registro por defecto
- *   imprime la traza (`printStackTrace()`), así que un error nunca desaparece sin dejar rastro. [install] lo
- *   reemplaza por una función propia (un reporte de fallos, un log) y se llama una vez, al arrancar; [uninstall]
- *   vuelve al registro por defecto. Un error que llega dos veces seguidas se registra una sola vez: si falla el
- *   despacho de un intent a `main` (por ejemplo, porque falta `Dispatchers.Main`), coroutines entrega el mismo error a
- *   la corrutina del intent y al lector de la cola, y los dos llegan aquí. Por eso también la misma instancia lanzada
- *   dos veces seguidas (un `object`, una excepción guardada) se registra una vez; si entre las dos llega otro error,
- *   se registra cada vez.
- * - [collect]: para mostrarlos en la UI. El canal es *conflated* a propósito: sin red fallan varias pantallas a la
- *   vez y solo interesa el último error. Un `collect` tardío recibe solo el último error pendiente. Cada error llega
- *   a un solo colector (ver [collect]).
+ * Use [collect] to display errors. The conflated channel keeps only the latest pending error for late collectors,
+ * useful when several screens fail together offline. Each error reaches one collector.
  *
- * Se usa desde cualquier hilo (es una de las excepciones a la regla de hilos de `KoreViewModel`): los errores llegan
- * de los intents, del `viewModelScope` y de las señales, cada uno desde su hilo. Por eso el registro instalado puede
- * llamarse desde cualquier hilo, y desde dos a la vez con dos errores distintos.
+ * This API is exempt from `KoreViewModel` thread confinement. Intents, `viewModelScope` and signals can report from
+ * any thread. Distinct errors may invoke the recorder concurrently.
  */
 public object UncaughtIntentErrors {
     private val errors = Channel<Throwable>(capacity = Channel.CONFLATED)
 
     /**
-     * El registro que se usa mientras la app no instale uno: imprime la traza. Es interno y variable solo para que los
-     * tests comprueben que un error llega a él sin llenar la salida de trazas.
+     * Default stack trace recorder. Internal and mutable so tests can verify delivery without printing stack traces.
      */
     @Volatile
     internal var defaultRecorder: (Throwable) -> Unit = { it.printStackTrace() }
 
-    /** El registro que instaló la app, o `null` si se usa [defaultRecorder]. */
+    /** App-installed recorder, or `null` to use [defaultRecorder]. */
     @Volatile
     private var installedRecorder: ((Throwable) -> Unit)? = null
 
     /**
-     * La huella del último registrado, para no registrar dos veces el error que coroutines entrega dos veces (ver el
-     * KDoc del objeto). Es una huella y no el error para que la deduplicación no retenga su objeto (con su traza y lo
-     * que esta alcance) hasta el siguiente fallo; en código común no hay `WeakReference`. El canal de [collect] sí
-     * guarda el último error pendiente hasta que alguien lo colecta o se llama a [uninstall]. Es un `MutableStateFlow`
-     * por su `getAndUpdate` atómico: el mismo error informado desde dos hilos a la vez se registra una sola vez.
+     * Last recorded fingerprint for suppressing duplicate coroutine reports. Storing only a fingerprint avoids
+     * retaining the exception, stack trace and referenced objects until the next failure. Common code lacks
+     * `WeakReference`. The [collect] channel retains the latest pending error until collection or [uninstall].
+     * Atomic `getAndUpdate` on `MutableStateFlow` deduplicates simultaneous reports from two threads.
      */
     private val lastRecorded = MutableStateFlow<ErrorFingerprint?>(value = null)
 
-    /** Registra desde ahora cada error con [recorder], en lugar de imprimir su traza. Lo llama la app al arrancar. */
+    /** Routes future errors to [recorder] instead of printing stack traces. Call at app startup. */
     public fun install(recorder: (Throwable) -> Unit) {
         installedRecorder = recorder
     }
 
     /**
-     * Deja el objeto como al arrancar: con el registro por defecto, que imprime la traza, sin huella y sin un error
-     * pendiente en el canal. Es un singleton, así que los tests que lo instalan lo llaman al terminar para no pasarle
-     * su estado al siguiente.
+     * Restores the default stack trace recorder and clears the fingerprint and pending channel error. Tests reset
+     * this singleton afterward to isolate subsequent tests.
      */
     public fun uninstall() {
         installedRecorder = null
@@ -68,7 +59,7 @@ public object UncaughtIntentErrors {
         errors.tryReceive()
     }
 
-    /** Reporta un error del host al mismo canal que usan los intents. */
+    /** Reports a host error through the intent error channel. */
     @KoreInternalApi
     public fun reportNavigationError(error: Throwable): Unit = report(error = error)
 
@@ -78,17 +69,15 @@ public object UncaughtIntentErrors {
     }
 
     /**
-     * Entrega a [onError] cada error pendiente hasta que se cancele quien llama. Lo llama la app (o su capa de UI)
-     * para mostrar los errores; el registro ([install]) los recibe igual, se llame o no.
-     *
-     * Hay un solo flujo de errores: con dos colectores activos, cada error llega a uno solo. La app colecta en un solo
-     * lugar (la raíz de su UI) y, si tiene varias ventanas, reparte el error desde ahí.
+     * Delivers pending errors to [onError] until caller cancellation. Apps can display them in the UI. Recording via
+     * [install] works independently. Each error reaches only one active collector, so collect at the UI root and
+     * distribute errors to other windows from there.
      */
     public suspend fun collect(onError: suspend (Throwable) -> Unit) {
         errors.receiveAsFlow().collect { onError(it) }
     }
 
-    /** Leer la huella anterior y guardar la nueva es un solo paso: dos hilos no pueden ver los dos la anterior. */
+    /** Swap fingerprints atomically so two threads cannot both see the same previous value. */
     private fun record(error: Throwable) {
         val recorder = installedRecorder ?: defaultRecorder
         val fingerprint = error.fingerprint()
@@ -99,8 +88,8 @@ public object UncaughtIntentErrors {
     }
 
     /**
-     * Lo que identifica a un error sin retenerlo: su tipo, su mensaje y su hash. Dos errores distintos solo coinciden
-     * si son del mismo tipo, con el mismo mensaje y el mismo hash, y llegan uno detrás del otro.
+     * Identifies an error without retaining it. Distinct errors collide only when consecutive and identical in type,
+     * message and hash.
      */
     private data class ErrorFingerprint(
         val type: KClass<out Throwable>,

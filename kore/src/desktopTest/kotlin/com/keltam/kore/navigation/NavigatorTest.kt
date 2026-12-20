@@ -26,11 +26,11 @@ import kotlin.test.assertIs
 @OptIn(KoreInternalApi::class)
 class NavigatorTest {
     @Test
-    fun `conserva todas las órdenes antes del primer colector y las entrega una sola vez`() = runKoreTest {
+    fun `retains all commands before the first collector and delivers each once`() = runKoreTest {
         val vm = Model()
         val nav = vm.navigatorForAction(
             viewModel = "Model",
-            action = "abrir",
+            action = "open",
             navigatesTo = setOf(element = Route::class),
             returnsResult = setOf(element = String::class),
         )
@@ -41,7 +41,7 @@ class NavigatorTest {
                 popUpTo<Route>(inclusive = true)
             }
         }
-        nav.back(result = "guardado")
+        nav.back(result = "saved")
         nav.backTo<Route>(inclusive = true)
         nav.replaceAll(route = Route)
 
@@ -59,25 +59,25 @@ class NavigatorTest {
                 List(size = 65) {
                     NavCommand.Navigate(
                         viewModel = "Model",
-                        action = "abrir",
+                        action = "open",
                         route = Route,
                         options = options,
                     )
                 } + listOf(
                     NavCommand.Back(
                         viewModel = "Model",
-                        action = "abrir",
-                        result = "guardado",
+                        action = "open",
+                        result = "saved",
                     ),
                     NavCommand.BackTo(
                         viewModel = "Model",
-                        action = "abrir",
+                        action = "open",
                         route = Route::class,
                         inclusive = true,
                     ),
                     NavCommand.ReplaceAll(
                         viewModel = "Model",
-                        action = "abrir",
+                        action = "open",
                         route = Route,
                     ),
                 ),
@@ -86,14 +86,14 @@ class NavigatorTest {
         vm
             .navigatorForAction(
                 viewModel = "Model",
-                action = "volver",
+                action = "back",
                 navigatesTo = emptySet(),
                 returnsResult = emptySet(),
             ).back()
         assertEquals(
             expected = NavCommand.Back(
                 viewModel = "Model",
-                action = "volver",
+                action = "back",
                 result = null,
             ),
             actual = vm.navigationCommands.first(),
@@ -101,16 +101,16 @@ class NavigatorTest {
     }
 
     @Test
-    fun `al cancelar entre órdenes el siguiente colector recibe solo la pendiente`() = runKoreTest {
+    fun `after cancellation between commands the next collector receives only the pending command`() = runKoreTest {
         val vm = Model()
         val nav = vm.navigatorForAction(
             viewModel = "Model",
-            action = "volver",
+            action = "back",
             navigatesTo = emptySet(),
             returnsResult = setOf(element = String::class),
         )
-        nav.back(result = "primera")
-        nav.back(result = "segunda")
+        nav.back(result = "first")
+        nav.back(result = "second")
 
         val received = mutableListOf<NavCommand>()
         launch {
@@ -124,18 +124,18 @@ class NavigatorTest {
             expected = listOf<NavCommand>(
                 element = NavCommand.Back(
                     viewModel = "Model",
-                    action = "volver",
-                    result = "primera",
+                    action = "back",
+                    result = "first",
                 ),
             ),
             actual = received,
         )
-        nav.back(result = "tercera")
+        nav.back(result = "third")
         assertEquals(
-            expected = listOf("segunda", "tercera").map {
+            expected = listOf("second", "third").map {
                 NavCommand.Back(
                     viewModel = "Model",
-                    action = "volver",
+                    action = "back",
                     result = it,
                 )
             },
@@ -144,11 +144,11 @@ class NavigatorTest {
     }
 
     @Test
-    fun `al cancelar justo al recibir el siguiente colector conserva la cabeza de la cola`() = runKoreTest {
+    fun `cancellation on receipt preserves the head of the queue for the next collector`() = runKoreTest {
         val vm = Model()
         val nav = vm.navigatorForAction(
             viewModel = "Model",
-            action = "volver",
+            action = "back",
             navigatesTo = emptySet(),
             returnsResult = setOf(element = String::class),
         )
@@ -160,9 +160,9 @@ class NavigatorTest {
             vm.navigationCommands.collect { received += it }
         }
 
-        // El primer envío despierta al colector suspendido y queda en el dispatcher hasta que ceda el test.
-        nav.back(result = "primera")
-        nav.back(result = "segunda")
+        // The first send wakes the suspended collector, which stays queued on the dispatcher until the test yields.
+        nav.back(result = "first")
+        nav.back(result = "second")
         collector.cancelAndJoin()
 
         assertEquals(
@@ -170,32 +170,32 @@ class NavigatorTest {
             actual = received,
         )
         assertEquals(
-            expected = listOf("primera", "segunda").map {
+            expected = listOf("first", "second").map {
                 NavCommand.Back(
                     viewModel = "Model",
-                    action = "volver",
+                    action = "back",
                     result = it,
                 )
             },
             actual = vm.navigationCommands.take(count = 2).toList(),
         )
-        nav.back(result = "tercera")
+        nav.back(result = "third")
         assertEquals(
             expected = NavCommand.Back(
                 viewModel = "Model",
-                action = "volver",
-                result = "tercera",
+                action = "back",
+                result = "third",
             ),
             actual = vm.navigationCommands.first(),
         )
     }
 
     @Test
-    fun `rechaza rutas y resultados fuera del contrato de cada acción`() = runKoreTest {
+    fun `rejects routes and results outside each action contract`() = runKoreTest {
         val vm = Model()
         val nav = vm.navigatorForAction(
             viewModel = "Model",
-            action = "cerrar",
+            action = "close",
             navigatesTo = setOf(element = Route::class),
             returnsResult = emptySet(),
         )
@@ -210,7 +210,7 @@ class NavigatorTest {
             val error = assertFailsWith<UndeclaredNavigationException> { nav.command() }
             assertContains(
                 charSequence = error.message.orEmpty(),
-                other = "Model.cerrar",
+                other = "Model.close",
             )
             assertContains(
                 charSequence = error.message.orEmpty(),
@@ -221,7 +221,7 @@ class NavigatorTest {
         assertEquals(
             expected = NavCommand.Back(
                 viewModel = "Model",
-                action = "cerrar",
+                action = "close",
                 result = null,
             ),
             actual = vm.navigationCommands.first(),
@@ -229,7 +229,7 @@ class NavigatorTest {
     }
 
     @Test
-    fun `informa los incumplimientos como errores de la acción`() = runKoreTest {
+    fun `reports violations as action errors`() = runKoreTest {
         val vm = Model()
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors += it }
@@ -238,7 +238,7 @@ class NavigatorTest {
                 vm
                     .navigatorForAction(
                         viewModel = "Model",
-                        action = "abrir",
+                        action = "open",
                         navigatesTo = emptySet(),
                         returnsResult = emptySet(),
                     ).navigate(route = Route)
@@ -248,7 +248,7 @@ class NavigatorTest {
             val error = assertIs<UndeclaredNavigationException>(value = errors.single())
             assertContains(
                 charSequence = error.message.orEmpty(),
-                other = "Model.abrir",
+                other = "Model.open",
             )
             assertContains(
                 charSequence = error.message.orEmpty(),

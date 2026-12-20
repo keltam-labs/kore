@@ -11,15 +11,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Ejecuta un único trabajo activo por vez dentro de un [CoroutineScope].
+ * Runs one active job at a time in a [CoroutineScope]. Each call cancels the previous job including any pending
+ * debounce and schedules only the latest job. For view model searches, `onStart` can update loading immediately and
+ * `block` runs after the debounce.
  *
- * Cada invocación nueva cancela la anterior, incluido su debounce pendiente, y agenda solo la última. Sirve para
- * búsquedas desde un ViewModel: `onStart` actualiza el estado de carga enseguida y `block` corre después del
- * debounce.
- *
- * Se invoca desde `main`, como todo lo que cambia el ViewModel (la regla de hilos de `KoreViewModel`), así que el
- * trabajo activo no se sincroniza: dos hilos a la vez podrían dejar dos trabajos activos. `condition` y `onStart`
- * empiezan a correr en el hilo que invoca, sin despachar; `block`, en el dispatcher de [coroutineScope].
+ * Call from `main` under the `KoreViewModel` threading rule. Concurrent callers could leave two jobs active because
+ * access is unsynchronized. `condition` and `onStart` begin on the calling thread without dispatch. `block` uses the
+ * [coroutineScope] dispatcher.
  */
 public class SingleJobHandler(
     private val coroutineScope: CoroutineScope,
@@ -27,14 +25,13 @@ public class SingleJobHandler(
     private var job: Job? = null
 
     /**
-     * Cancela el trabajo anterior y agenda [block]. Lo llama el ViewModel de la app, desde `main`.
+     * Cancels the previous job and schedules [block]. Call from the view model on `main`.
      *
-     * @param condition si devuelve `false`, el trabajo termina sin correr [onStart] ni [block]. Se evalúa después de
-     *   cancelar el trabajo anterior, así que con `false` no queda ningún trabajo activo: también se descarta la
-     *   búsqueda pendiente.
-     * @param onStart corre enseguida, antes del debounce: por ejemplo, encender la carga.
-     * @param debounce cuánto espera, después de [onStart], antes de correr [block].
-     * @param block el trabajo; una invocación posterior lo cancela si todavía no terminó.
+     * @param condition Evaluated after cancellation. Returning `false` skips [onStart] and [block], leaving no
+     * active job or pending search.
+     * @param onStart Runs immediately before the debounce, for example to start loading.
+     * @param debounce Delay between [onStart] and [block].
+     * @param block Work canceled by a later invocation if still active.
      */
     public operator fun invoke(
         condition: suspend () -> Boolean = { true },
@@ -54,5 +51,5 @@ public class SingleJobHandler(
     }
 }
 
-/** Crea un [SingleJobHandler] atado al ciclo de vida del ViewModel. */
+/** Creates a [SingleJobHandler] bound to the view model lifecycle. */
 public fun ViewModel.singleJobHandler(): SingleJobHandler = SingleJobHandler(coroutineScope = viewModelScope)

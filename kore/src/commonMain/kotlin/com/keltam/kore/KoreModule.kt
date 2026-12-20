@@ -1,16 +1,16 @@
 package com.keltam.kore
 
 /**
- * El punto de entrada de Kore en un módulo Gradle de feature. Kore genera `val <Clase>.koinModule: Module` con sus
- * registros; la app lo suma listando la clase en [Kore.modules].
+ * Kore entry point in a feature module. Kore generates `val <Class>.koinModule: Module` with its registrations. The
+ * app includes it by listing the class in [Kore.modules].
  *
  * ```kotlin
  * @KoreModule
  * class SessionsKore
  * ```
  *
- * Debe ser pública y crearse con `SessionsKore()`: la app la lista y usa su `koinModule`. Junto a ella, Kore genera
- * `SessionsKoreManifest` ([KoreManifest]), que la app lee para comprobar que este módulo corre Kore.
+ * The app must be able to instantiate the public class with `SessionsKore()` and access its `koinModule`. Kore also
+ * generates `SessionsKoreManifest` ([KoreManifest]) so the app can verify that this module runs Kore.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(value = AnnotationRetention.SOURCE)

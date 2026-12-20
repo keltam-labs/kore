@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 
-/** Separa las órdenes de los avisos para poder reponer un aviso si se cancela el colector. */
+/** Separate commands from notifications so collector cancellation can restore a notification. */
 internal class NavigationQueue {
     private val navigationQueue = Channel<NavCommand>(capacity = Channel.UNLIMITED)
     private val navigationReady = Channel<Unit>(

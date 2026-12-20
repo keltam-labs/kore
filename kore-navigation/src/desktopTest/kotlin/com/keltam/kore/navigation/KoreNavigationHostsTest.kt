@@ -216,7 +216,7 @@ class KoreNavigationHostsTest {
             }
         }
         assertEquals(
-            expected = "KoreNavHost ya aplica la navegación de este ViewModel",
+            expected = "KoreNavHost already handles navigation for this view model",
             actual = error.message,
         )
     }

@@ -5,31 +5,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.concurrent.Volatile
 
 /**
- * Los dispatchers de [KoreViewModel]: es la única fuente de la que el ViewModel toma dónde corre. `main` es el del
- * `viewModelScope` (y con él, el de los substates temporizados y `singleJobHandler()`), el de la cola de intents y el
- * de cada intent. En la app son los de la plataforma ([PlatformDispatchers]).
+ * Sole dispatcher source for [KoreViewModel]. `main` runs `viewModelScope` (including timed substates and
+ * `singleJobHandler()`), the intent queue and each intent. Apps use [PlatformDispatchers].
  *
- * En un test basta con instalar un proveedor de dispatchers de test en [KoreDispatchers.provider] antes de construir
- * el ViewModel y restaurar el anterior al terminar. Con un `UnconfinedTestDispatcher` en `main`, cada intent empieza a
- * correr dentro de `execUiIntent`, sin avanzar el reloj; con un `StandardTestDispatcher` propio del mismo
- * `TestCoroutineScheduler`, distinto del de `runTest`, el test ve qué corre en `main` y lo avanza con `runCurrent()`.
- * Con ese proveedor instalado Kore no toca `Dispatchers.Main`, así que no hace falta `Dispatchers.setMain`; solo lo
- * necesita el código propio que lance en `Dispatchers.Main` directamente. `runKoreTest`, de kore-test, instala y
- * restaura un proveedor así; la guía está en `doc/testear.md`.
+ * Tests can replace [KoreDispatchers.provider] before constructing the view model and restore it afterward. An
+ * `UnconfinedTestDispatcher` starts each intent inside `execUiIntent` without advancing time. A dedicated
+ * `StandardTestDispatcher` sharing the `TestCoroutineScheduler` with `runTest` lets tests inspect work on `main` and
+ * advance it with `runCurrent()`.
  *
- * No tiene `io`: `Dispatchers.IO` no existe en JS.
+ * Only code launching directly on `Dispatchers.Main` needs `Dispatchers.setMain` with this setup. `runKoreTest` in
+ * kore-test installs and restores a test provider. See `doc/testear.md`. JS lacks `Dispatchers.IO`, so the provider
+ * omits `io`.
  */
 public interface DispatcherProvider {
-    /** Donde corren el `viewModelScope`, la cola de intents y cada intent. */
+    /** Dispatcher for `viewModelScope`, the intent queue and each intent. */
     public val main: CoroutineDispatcher
 }
 
 /**
- * Los dispatchers de la plataforma: `main` es `Dispatchers.Main.immediate`, o `Dispatchers.Main` donde la plataforma
- * no tiene despacho inmediato. Se leen al usarse, no al crearse, así que siguen a `Dispatchers.setMain`.
- *
- * En escritorio, Kore trae `kotlinx-coroutines-swing` en tiempo de ejecución: `Dispatchers.Main` es el hilo de eventos
- * de Swing, el mismo de Compose Desktop.
+ * Platform dispatchers. `main` uses `Dispatchers.Main.immediate` where supported and `Dispatchers.Main` elsewhere.
+ * Lookup at use time respects `Dispatchers.setMain`. On desktop, Kore includes `kotlinx-coroutines-swing` at runtime
+ * so `Dispatchers.Main` uses the same Swing event thread as Compose Desktop.
  */
 public object PlatformDispatchers : DispatcherProvider {
     override val main: CoroutineDispatcher
@@ -41,14 +37,14 @@ public object PlatformDispatchers : DispatcherProvider {
 }
 
 /**
- * El [DispatcherProvider] que toma cada ViewModel al construirse; lo lee una vez y lo usa toda su vida. En la app
- * nunca cambia; un test lo cambia mientras dura y lo restaura al terminar.
+ * Each view model reads its [DispatcherProvider] once at construction and keeps it for life. Apps leave it
+ * unchanged. Tests replace it temporarily and restore it afterward.
  */
 public object KoreDispatchers {
     /**
-     * El proveedor actual; por defecto, [PlatformDispatchers]. Lo leen `KoreViewModel` y `uiIntentHandler` al
-     * crearse; lo cambian `runKoreTest` de kore-test y los tests que instalan su propio proveedor. Es `@Volatile`
-     * porque el ViewModel puede construirse en un hilo distinto del que lo cambió.
+     * Current provider, defaulting to [PlatformDispatchers]. `KoreViewModel` and `uiIntentHandler` read it at
+     * construction. Tests and `runKoreTest` may replace it. `@Volatile` makes changes visible to view models
+     * constructed on other threads.
      */
     @Volatile
     public var provider: DispatcherProvider = PlatformDispatchers

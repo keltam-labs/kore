@@ -249,18 +249,18 @@ class KoreDispatchAwaitingTest {
     @Test
     fun givenInvalidText_whenAwaited_thenReturnsDecodingError() = runKoreTest {
         val model = Model()
-        model.bind { error(message = "No debe ejecutar la acción") }
+        model.bind { error(message = "The action must not run") }
         val error =
             assertIs<KoreIntentDecodingException>(
                 value = model
                     .dispatchAwaiting(
                         type = "set",
-                        json = "mal",
+                        json = "invalid",
                         timeout = 1.seconds,
                     ).error,
             )
         assertEquals(
-            expected = "No se pudo decodificar el intent (type: set)",
+            expected = "Could not decode the intent (type: set)",
             actual = error.message,
         )
     }
@@ -268,7 +268,7 @@ class KoreDispatchAwaitingTest {
     @Test
     fun givenRejectedInput_whenAwaited_thenReturnsValidationError() = runKoreTest {
         val model = Model()
-        model.bind { error(message = "No debe ejecutar la acción") }
+        model.bind { error(message = "The action must not run") }
         val result = model.dispatchAwaiting(
             type = "set",
             json = "-1",
@@ -276,7 +276,7 @@ class KoreDispatchAwaitingTest {
         )
         val error = assertIs<KoreIntentValidationException>(value = result.error)
         assertEquals(
-            expected = "El intent «set» incumple sus restricciones: /value: Debe ser positivo",
+            expected = "Intent 'set' violates its constraints: /value: Must be positive",
             actual = error.message,
         )
         assertEquals(
@@ -290,7 +290,7 @@ class KoreDispatchAwaitingTest {
         val model = Model()
         model.bind {
             sendUiEffect(effect = Effect(value = it.value))
-            error(message = "Falló la acción")
+            error(message = "Action failed")
         }
 
         val result = model.dispatchAwaiting(
@@ -299,7 +299,7 @@ class KoreDispatchAwaitingTest {
             timeout = 1.seconds,
         )
         assertEquals(
-            expected = "Falló la acción",
+            expected = "Action failed",
             actual = assertIs<IllegalStateException>(value = result.error).message,
         )
         assertEquals(
@@ -364,7 +364,7 @@ class KoreDispatchAwaitingTest {
         val timeout = assertIs<KoreDispatchTimeoutException>(value = result.error)
         assertTrue(actual = timeout.started)
         assertEquals(
-            expected = "El despacho no terminó en 10ms",
+            expected = "Dispatch did not finish within 10ms",
             actual = timeout.message,
         )
         assertEquals(
@@ -386,7 +386,7 @@ class KoreDispatchAwaitingTest {
     fun givenSuspendedAction_whenItFailsAfterDeadline_thenReportsTheError() = runKoreTest {
         val model = Model()
         val resume = CompletableDeferred<Unit>()
-        val failure = IllegalStateException("Falló después del plazo")
+        val failure = IllegalStateException("Failed after the deadline")
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors.add(element = it) }
         try {
@@ -407,7 +407,7 @@ class KoreDispatchAwaitingTest {
             )
             resume.complete(value = Unit)
             awaitIdle(owner = model)
-            // Las corrutinas pueden copiar la excepción para recuperar la traza: se compara tipo y mensaje.
+            // Coroutines may copy exceptions during stack trace recovery, so compare type and message.
             val reported = errors.single()
             assertEquals(
                 expected = failure::class,
@@ -429,14 +429,14 @@ class KoreDispatchAwaitingTest {
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors.add(element = it) }
         try {
-            model.bind { error(message = "La validación debía impedir la acción") }
+            model.bind { error(message = "Validation should have prevented the action") }
             val result = model.dispatchAwaiting(
                 type = "set",
                 json = "1",
                 timeout = 10.milliseconds,
             ) {
                 resume.await()
-                error(message = "La instancia dejó de estar activa")
+                error(message = "The instance is no longer active")
             }
 
             assertTrue(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
@@ -478,7 +478,7 @@ class KoreDispatchAwaitingTest {
                                 element = KoreIntentViolation(
                                     field = "/value",
                                     rule = "min",
-                                    message = "Debe ser positivo",
+                                    message = "Must be positive",
                                 ),
                             ),
                         )

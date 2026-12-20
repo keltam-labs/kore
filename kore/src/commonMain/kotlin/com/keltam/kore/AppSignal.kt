@@ -12,48 +12,44 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Un bus de señales global, por clave: para avisar algo entre pantallas que no se conocen (la sesión venció, se
- * guardó un registro que otra lista muestra). Es para casos especiales: lo normal es que la UI y el ViewModel se
- * hablen por intents, efectos y substates.
+ * Global, keyed app signal bus for unrelated screens, for example when a session expires or a record shown in
+ * another list is saved. Prefer intents, effects and substates for ordinary UI and view model interactions.
  *
- * Es una difusión: cada señal llega a todos los oyentes suscritos a su clave en el momento de enviarla, y una señal
- * que nadie escucha se descarta. Es a propósito: esos avisos valen para quien está en pantalla cuando ocurren. Si se
- * guardaran hasta que alguien escuchara, la primera pantalla que se abriera después recibiría un aviso viejo que ya
- * no le toca (un «la sesión venció» de hace rato), y con varias pantallas escuchando la misma clave solo una lo
- * recibiría.
+ * Each signal reaches all listeners subscribed to its key at send time. Signals without listeners are discarded so a
+ * screen opened later never receives a stale notification.
  *
- * Cada oyente recibe las señales en orden y de a una: la siguiente espera a que el listener termine con la
- * anterior, sin cancelarlo. Un error del listener va a [UncaughtIntentErrors] y el oyente sigue escuchando las
- * siguientes. Un oyente lento no frena a los demás: sus señales pendientes esperan en un búfer propio, sin límite.
+ * Each listener processes signals sequentially in order. The next signal waits without canceling the previous one.
+ * Listener errors go to [UncaughtIntentErrors] and collection continues. Each listener has its own unbounded buffer
+ * so slow listeners cannot block others.
  *
- * Es global, así que se usa desde cualquier hilo: [send], [receive] y `onSignal` son una de las excepciones a la regla
- * de hilos de `KoreViewModel`. El listener corre donde corre quien escucha: con `onSignal`, en el `viewModelScope`.
+ * [send], [receive] and `onSignal` can run on any thread as exceptions to the `KoreViewModel` threading rule.
+ * Listeners run in the collector's context, which for `onSignal` is `viewModelScope`.
  */
 public interface AppSignal {
-    /** Envía [data] a los oyentes de [key] suscritos ahora. Sin oyentes, la señal se descarta. */
+    /** Sends [data] to current listeners of [key]. Drops the signal if there are none. */
     public fun send(
         key: String,
         data: Any,
     )
 
-    /** Envía una señal sin datos a los oyentes de [key] suscritos ahora. */
+    /** Sends a signal without data to current listeners of [key]. */
     public fun send(key: String)
 
     /**
-     * Escucha [key] hasta que se cancele quien llama. Un error del [listener], también el de un tipo [T] que no
-     * corresponde a lo enviado o una `CancellationException` que no viene de cancelar a quien llama (la de un
-     * `withTimeout` que vence), va a [UncaughtIntentErrors] y la escucha sigue.
+     * Listens to [key] until the caller is canceled. Reports [listener] errors to [UncaughtIntentErrors] and
+     * continues listening. These include a mismatched [T] and a `CancellationException` unrelated to caller
+     * cancellation, such as an expired `withTimeout`.
      */
     public suspend fun <T> receive(
         key: String,
         listener: suspend (T) -> Unit,
     )
 
-    /** El bus de la app: se usa como `AppSignal.send(...)`. Lo llaman la app y `onSignal`. */
+    /** App-wide bus used by the app and `onSignal`. Call as `AppSignal.send(...)`. */
     public companion object : AppSignal {
         /**
-         * Un flow por clave. El mapa es inmutable y se reemplaza entero con `updateAndGet`, que es atómico: se envía
-         * y se escucha desde cualquier hilo. Sin `replay`, un flow sin oyentes no retiene ninguna señal.
+         * One flow per key. Atomic `updateAndGet` replaces the immutable map so any thread can send or listen.
+         * Without `replay`, a flow with no listeners retains no signals.
          */
         private val flows = MutableStateFlow<Map<String, MutableSharedFlow<Any>>>(value = emptyMap())
 
@@ -61,7 +57,7 @@ public interface AppSignal {
             key: String,
             data: Any,
         ) {
-            // Sin flow no hay oyentes: no se crea uno solo para descartar la señal.
+            // No flow means no listeners. Avoid creating a flow just to discard a signal.
             flows.value[key]?.tryEmit(value = data)
         }
 
@@ -81,8 +77,8 @@ public interface AppSignal {
                 try {
                     listener(data as T)
                 } catch (cancellation: CancellationException) {
-                    // Solo se relanza la cancelación de quien escucha. Si sigue activo, la excepción vino de otra
-                    // parte (un withTimeout que venció dentro del listener): es un error del listener.
+                    // Rethrow only cancellation of the collector. If still active, the exception came from elsewhere,
+                    // such as a timeout inside the listener, and counts as a listener error.
                     if (!currentCoroutineContext().isActive) {
                         throw cancellation
                     }
@@ -94,8 +90,8 @@ public interface AppSignal {
         }
 
         /**
-         * Olvida todas las claves: los oyentes que sigan suscritos dejan de recibir lo que se envíe desde ahora. Es un
-         * singleton, así que los tests del módulo lo llaman al terminar para no pasarle su estado al siguiente.
+         * Forgets all keys. Existing listeners stop receiving new signals. Module tests reset this singleton
+         * afterward to isolate subsequent tests.
          */
         internal fun reset() {
             flows.value = emptyMap()
@@ -103,7 +99,7 @@ public interface AppSignal {
 
         private fun flow(key: String): MutableSharedFlow<Any> {
             flows.value[key]?.let { return it }
-            // Búfer sin límite: `send` no suspende, y así un oyente lento no le hace perder señales a nadie.
+            // An unbounded buffer keeps `send` non-suspending and prevents slow listeners from causing signal loss.
             val flow = MutableSharedFlow<Any>(extraBufferCapacity = Channel.UNLIMITED)
             val registered = flows.updateAndGet { current ->
                 if (key in current) current else current + (key to flow)
@@ -114,12 +110,12 @@ public interface AppSignal {
 }
 
 /**
- * Escucha la señal [key] mientras viva el ViewModel: deja de escuchar cuando se limpia. Un error del [listener] va a
- * [UncaughtIntentErrors] y la escucha sigue.
+ * Listens to [key] until the view model is cleared. Reports [listener] errors to [UncaughtIntentErrors] and
+ * continues listening.
  *
- * La escucha empieza cuando arranca la corrutina en el `viewModelScope`. Llamado desde `main`, con el despacho
- * inmediato de la plataforma, es enseguida: ya escucha cuando `onSignal` vuelve. Desde otro hilo, o con un `main` sin
- * despacho inmediato, una señal enviada antes de que arranque se pierde, como cualquier señal sin oyentes.
+ * Subscription starts when the coroutine starts in `viewModelScope`. With immediate platform dispatch from `main`,
+ * the listener is active before `onSignal` returns. From another thread or without immediate dispatch, signals sent
+ * before startup are missed.
  */
 public fun <T> ViewModel.onSignal(
     key: String,
@@ -133,7 +129,7 @@ public fun <T> ViewModel.onSignal(
     }
 }
 
-/** Escucha la señal [key], sin datos, mientras viva el ViewModel. Empieza a escuchar como el otro `onSignal`. */
+/** Listens to [key] without data for the view model's lifetime. Starts like the other `onSignal` overload. */
 public fun ViewModel.onSignal(
     key: String,
     listener: suspend () -> Unit,

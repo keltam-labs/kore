@@ -2,12 +2,12 @@ plugins {
     id("kore.kmp-library")
 }
 
-description = "Kore: colas por clave para el código generado"
+description = "Kore: per-key queues for generated code"
 
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            // CallQueues y el módulo de Koin llevan KoreInternalApi.
+            // CallQueues and the Koin module use KoreInternalApi.
             api(project(":kore-annotations"))
             implementation(libs.kotlinx.coroutines.core)
             api(libs.koin.core)

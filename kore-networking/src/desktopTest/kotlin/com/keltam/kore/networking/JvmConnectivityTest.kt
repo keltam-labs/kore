@@ -16,7 +16,7 @@ class JvmConnectivityTest {
             UnknownHostException() to false,
             SocketTimeoutException() to true,
         )) {
-            val failure = IllegalStateException("fallo de transporte", cause)
+            val failure = IllegalStateException("transport failure", cause)
             assertEquals(
                 expected = Output.Failure(
                     error = NetworkError.Connectivity(
