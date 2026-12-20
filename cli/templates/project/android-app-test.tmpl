@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 
 @RunWith(value = RobolectricTestRunner::class)
 @Config(
+    // Robolectric 4.17 admite el SDK 35 con Java 17 del CI. El SDK 36 requiere Java 21.
     sdk = [35],
     qualifiers = "es-rPE",
 )

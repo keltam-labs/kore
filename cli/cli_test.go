@@ -1010,6 +1010,7 @@ func checkScreenGraph(t *testing.T, root string, result report, graph string) {
 func TestScreenImportCollisions(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
+	invoke(t, root, "new", "graph", "DetalleTags")
 	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
 
 object Button : KoreGraph()
@@ -1025,6 +1026,11 @@ object Paneles {
 		name, graph, shell string
 		expected           []string
 	}{
+		{"Detalle", "DetalleTags", "", []string{
+			"import com.ejemplo.notas.navigation.routes.DetalleTags as DetalleTagsGraph\n",
+			"graph = DetalleTagsGraph::class,",
+			"object DetalleTags {",
+		}},
 		{"Contrato", "UiIntent", "", []string{
 			"import ejemplo.nav.UiIntent as UiIntentGraph\n",
 			"ContratoUiIntent as UiIntent\n",
@@ -1324,5 +1330,72 @@ func TestAPIAndRepositoryHaveIndependentNames(t *testing.T) {
 		if !first {
 			invoke(t, root, "new", "api", "notes", "Catalogo")
 		}
+	}
+}
+
+func TestAPIIntegrationImportCollisions(t *testing.T) {
+	for _, name := range []string{"NetworkError", "HttpMethod", "HttpStatusCode"} {
+		t.Run(name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "api", "notes", name)
+			file := "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/" + name + "RemoteDSIntegrationTest.kt"
+			body := string(read(t, root, file))
+			for _, want := range []string{
+				"import com.ejemplo.notas.features.notes.domain.model." + name + " as DomainModel\n",
+				"import com.keltam.kore.networking.NetworkError\n",
+				"import io.ktor.http.HttpMethod\n",
+				"import io.ktor.http.HttpStatusCode\n",
+				`val item = DomainModel(text = "Comprar pan")`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("falta %q en %s", want, file)
+				}
+			}
+		})
+	}
+}
+
+func TestScreenDesktopTestAnchor(t *testing.T) {
+	const build = "features/notes/ui/build.gradle.kts"
+	const comment = "        /* comparación\n        commonTest.dependencies {\n        }\n        */\n"
+	for _, tc := range []struct {
+		name, block string
+		warn        bool
+	}{
+		{"directo", "commonTest.dependencies { }", false},
+		{"anidado", "commonTest { dependencies { } }", false},
+		{"delegado", "val commonTest by getting { dependencies { } }", false},
+		{"por nombre", `getByName("commonTest").dependencies { }`, false},
+		{"solo comentario", "", true},
+		{"ambiguo", "commonTest.dependencies { }\n        commonTest { }", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			original := string(read(t, root, build))
+			start := strings.Index(original, `        getByName("desktopTest").dependencies {`)
+			end := strings.Index(original, "        commonTest.dependencies {")
+			prefix := original[:start] + comment
+			suffix := "        " + tc.block + "\n    }\n}\n"
+			before := prefix + suffix
+			put(t, root, build, before)
+			for _, name := range []string{"Detalle", "Historial"} {
+				result := invoke(t, root, "new", "screen", "notes", name)
+				got := string(read(t, root, build))
+				if tc.warn {
+					if got != before || len(result.Warnings) != 1 || !strings.Contains(snapshot(t, root, result.Created), "class "+name+"ScreenTest") {
+						t.Fatalf("se esperaba generar la pantalla con aviso sin editar el build: %v", result)
+					}
+					for _, want := range []string{build, "desktopTest", "compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+						if !strings.Contains(result.Warnings[0], want) {
+							t.Errorf("falta %s en el aviso", want)
+						}
+					}
+				} else if got != prefix+original[start:end]+suffix || len(result.Warnings) != 0 {
+					t.Fatalf("inserción inesperada con %q: %s", tc.block, got)
+				}
+			}
+		})
 	}
 }

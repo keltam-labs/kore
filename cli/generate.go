@@ -64,6 +64,7 @@ type generator struct {
 	plan
 	cfg          config
 	next         []string
+	warnings     []string
 	themeProject string
 }
 
@@ -424,9 +425,8 @@ func (g *generator) module(dir, layer string, m model) {
 
 // Los módulos UI de la CLI anterior ya tienen los alias del catálogo, pero solo la app usa ui-test.
 func (g *generator) ensureDesktopTest(dir string) {
-	const marker = "commonTest.dependencies {"
 	build := dir + "/build.gradle.kts"
-	entry := g.editable(build, marker)
+	entry := g.editable(build, "las dependencias de desktopTest")
 	if entry == nil {
 		return
 	}
@@ -435,11 +435,12 @@ func (g *generator) ensureDesktopTest(dir string) {
 	header := regexp.MustCompile(`(?m)^([ \t]*)(?:getByName\s*\(\s*"desktopTest"\s*\)|desktopTest)\s*\.\s*dependencies\s*\{`)
 	blocks := header.FindAllStringSubmatchIndex(code, -1)
 	var desktop strings.Builder
+	invalid := false
 	for _, match := range blocks {
 		end := blockEnd(code, match[1])
 		if end < 0 {
-			g.err = fmt.Errorf("falta cerrar el bloque desktopTest en %s", build)
-			return
+			invalid = true
+			break
 		}
 		desktop.WriteString(code[match[1]:end])
 		desktop.WriteByte('\n')
@@ -448,32 +449,66 @@ func (g *generator) ensureDesktopTest(dir string) {
 	for _, dep := range []string{"compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
 		call := regexp.MustCompile(`\bimplementation\s*\(\s*` + regexp.QuoteMeta(dep) + `\s*\)`)
 		if !call.MatchString(desktop.String()) {
-			missing = append(missing, "    implementation("+dep+")")
+			missing = append(missing, "implementation("+dep+")")
 		}
 	}
 	if len(missing) == 0 {
 		return
 	}
-	if len(blocks) == 0 {
-		g.insert(build, marker, "getByName(\"desktopTest\").dependencies {\n"+strings.Join(missing, "\n")+"\n}")
-		return
-	}
-	// Los comentarios enmascarados pueden ocupar más bytes en el original.
-	match := blocks[0]
-	line := strings.Count(code[:match[1]], "\n")
 	lines := strings.Split(original, "\n")
 	newline := "\n"
 	if strings.Contains(original, "\r\n") {
 		newline = "\r\n"
 	}
-	indent := code[match[2]:match[3]]
-	before, after, _ := strings.Cut(lines[line], "{")
-	if strings.TrimSpace(after) != "" {
-		after = newline + indent + "    " + strings.TrimLeft(after, " \t")
+	warn := func() {
+		g.warnings = append(g.warnings, fmt.Sprintf(
+			"No se pudo identificar un bloque seguro en %s. Agrega a mano en desktopTest.dependencies: %s",
+			build, strings.Join(missing, ", ")))
 	}
-	lines[line] = before + "{" + newline + indent + strings.Join(missing, newline+indent) + after
+	if invalid || len(blocks) > 1 {
+		warn()
+		return
+	}
+	dependencies := func(indent string) string {
+		prefix := newline + indent + "    "
+		return prefix + strings.Join(missing, prefix)
+	}
+	if len(blocks) == 0 {
+		line, indent, ok := commonTestLine(original)
+		// No insertar antes de una línea que empieza dentro de un comentario.
+		if !ok || !strings.HasPrefix(lines[line], indent) {
+			warn()
+			return
+		}
+		lines[line] = indent + `getByName("desktopTest").dependencies {` + dependencies(indent) +
+			newline + indent + "}" + newline + lines[line]
+	} else {
+		match := blocks[0]
+		line := strings.Count(code[:match[1]], "\n")
+		indent := code[match[2]:match[3]]
+		before, after, _ := strings.Cut(lines[line], "{")
+		if strings.TrimSpace(after) != "" {
+			after = newline + indent + "    " + strings.TrimLeft(after, " \t")
+		}
+		lines[line] = before + "{" + dependencies(indent) + after
+	}
 	entry.data = []byte(strings.Join(lines, "\n"))
 	g.changes[build] = entry
+}
+
+// La línea del source set completo permite insertar un bloque hermano aunque dependencies
+// esté anidado. Los comentarios enmascarados pueden ocupar más bytes en el original.
+func commonTestLine(original string) (int, string, bool) {
+	code := projectCode(original, "commonTest")
+	header := regexp.MustCompile(`(?m)^([ \t]*)(?:val\s+commonTest\s+by\s+getting|(?:commonTest|getByName\s*\(\s*"commonTest"\s*\))(?:\s*\.\s*dependencies)?)\s*\{`)
+	matches := header.FindAllStringSubmatchIndex(code, -1)
+	if len(matches) != 1 || blockEnd(code, matches[0][1]) < 0 {
+		return 0, "", false
+	}
+	match := matches[0]
+	line := strings.Count(code[:match[0]], "\n")
+	indent := code[match[2]:match[3]]
+	return line, indent, true
 }
 
 func (g *generator) checkNewFeature(name string) error {

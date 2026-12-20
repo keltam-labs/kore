@@ -203,6 +203,7 @@ type report struct {
 	Created         []string `json:"created"`
 	Modified        []string `json:"modified"`
 	Removed         []string `json:"removed,omitempty"`
+	Warnings        []string `json:"warnings,omitempty"`
 	Next            []string `json:"next"`
 	Version         string   `json:"version,omitempty"`
 	Help            string   `json:"help,omitempty"`
@@ -258,6 +259,9 @@ func Run(args []string, cwd string, stdout, stderr io.Writer) int {
 	for _, path := range result.Removed {
 		fmt.Fprintln(stdout, "Eliminar:", path)
 	}
+	for _, warning := range result.Warnings {
+		fmt.Fprintln(stderr, "Aviso:", warning)
+	}
 	for _, cmd := range result.Next {
 		fmt.Fprintln(stdout, "Siguiente:", cmd)
 	}
@@ -301,6 +305,7 @@ func execute(o options, cwd string) (report, error) {
 		return r, err
 	}
 	r.Next = g.next
+	r.Warnings = g.warnings
 	if !o.has("dry-run") {
 		err = g.plan.write(&r)
 	}
