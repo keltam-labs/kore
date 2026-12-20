@@ -7,7 +7,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Properties
 
-/** Proyectos temporales y tareas de Gradle compartidos por las pruebas del plugin. */
+/** Temporary projects and Gradle tasks shared by plugin tests. */
 internal open class KorePluginTestKit {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
@@ -81,8 +81,8 @@ internal open class KorePluginTestKit {
             id("com.keltam.kore") version "$koreVersion"
             id("application")
         }
-        group = "com.ejemplo.start"
-        application { mainClass.set("com.ejemplo.start.MainKt") }
+        group = "com.example.start"
+        application { mainClass.set("com.example.start.MainKt") }
         repositories {
             google()
             mavenCentral()
@@ -143,7 +143,7 @@ internal open class KorePluginTestKit {
         modules.forEach { (module, dependencies) ->
             val script = moduleScript(module)
             script.parentFile.mkdirs()
-            // Las capas con el mismo nombre tienen coordenadas distintas en cada feature.
+            // Layers with the same name have distinct coordinates in each feature.
             val parentPackage = module.removePrefix(":").substringBeforeLast(':').replace(':', '.')
             script.writeText(
                 """
@@ -152,8 +152,8 @@ internal open class KorePluginTestKit {
                     id("com.google.devtools.ksp") version "$kspVersion"
                     id("com.keltam.kore") version "$koreVersion"
                 }
-                group = "com.ejemplo.capas.$parentPackage"
-                // Comprueba el enganche a check sin compilar ni resolver artefactos de la fase 1.
+                group = "com.example.layers.$parentPackage"
+                // Check integration with check without compiling or resolving phase 1 artifacts.
                 kore { formatting = false }
                 tasks.named("check") { setDependsOn(emptyList<Any>()) }
                 """.trimIndent() + "\n",
@@ -183,7 +183,7 @@ internal open class KorePluginTestKit {
     ): File = temporaryFolder.newFolder().apply {
         val modules = if (withKoreProject) """include(":kore")""" else ""
         val repository = System.getProperty("testPluginRepository")
-        // Los fixtures con withKoreBuild compilan Kore y corren KSP en el daemon de TestKit.
+        // Fixtures using withKoreBuild compile Kore and run KSP in the TestKit daemon.
         resolve("gradle.properties").writeText(
             "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\n",
         )

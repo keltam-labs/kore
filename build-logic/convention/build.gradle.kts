@@ -5,13 +5,13 @@ plugins {
 group = "com.keltam.kore.buildlogic"
 
 /**
- * La dependencia de un plugin a partir de su alias del catálogo, por su marcador
- * (`<id>:<id>.gradle.plugin:<versión>`).
+ * Resolves a plugin dependency from its catalog alias using the marker artifact
+ * (`<id>:<id>.gradle.plugin:<version>`).
  */
 fun Provider<PluginDependency>.asDependency(): Provider<String> =
     map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}" }
 
-// compileOnly: los plugins los carga el build principal (`apply false` en su build.gradle.kts raíz).
+// The main build loads these compileOnly plugins with `apply false` in its root build.gradle.kts.
 dependencies {
     compileOnly(
         libs.plugins.kotlin.multiplatform

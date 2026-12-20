@@ -61,7 +61,7 @@ jobs:
               if [[ ! -s "$archivo" ]]; then
                 echo "::error::Falta $archivo"
                 fallo=1
-              elif [[ "$extension" == pom ]] && grep -q "<description>Kore: framework MVI" "$archivo"; then
+              elif [[ "$extension" == pom ]] && grep -q "<description>Kore: MVI framework" "$archivo"; then
                 echo "::error::$archivo trae la descripción genérica: falta description en su build.gradle.kts"
                 fallo=1
               fi

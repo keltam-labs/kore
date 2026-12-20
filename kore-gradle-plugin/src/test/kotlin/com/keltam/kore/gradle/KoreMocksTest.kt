@@ -15,7 +15,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
             parentFile.mkdirs()
             writeText(
                 """
-                package com.ejemplo
+                package com.example
 
                 import dev.mokkery.answering.returns
                 import dev.mokkery.everySuspend
@@ -91,7 +91,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
                     val productionClasspath = productionConfigurations.getByName(productionClasspathName)
                     val components = productionClasspath.incoming.resolutionResult.allComponents
                     check(components.none { it.moduleVersion?.group == "dev.mokkery" }) {
-                        "Mokkery en ${'$'}{productionClasspath.name}: ${'$'}components"
+                        "Mokkery in ${'$'}{productionClasspath.name}: ${'$'}components"
                     }
                 }
             }
@@ -153,7 +153,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
         project.checkMocks(true, "implementation")
         project.runMockTest("test")
 
-        // El archivo debe existir antes del primer build para que Gradle lo incluya entre las entradas.
+        // Create the file before the first build so Gradle includes it in the inputs.
         val production = jvmAppFixture(withKoreBuild = true)
         production.writeJvmSource(
             ":consumer",
@@ -242,7 +242,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
         project.resolve("settings.gradle.kts").appendText("\ninclude(\":other\")\n")
         project.moduleScript(":consumer").copyTo(project.moduleScript(":other"))
         val result = runner(project, ":consumer:help", ":other:help", "--parallel").build()
-        val warning = "[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21."
+        val warning = "[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses 2.4.21."
         assertEquals(1, result.output.split(warning).size - 1)
     }
 
@@ -262,7 +262,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
             }
             kotlin {
                 android {
-                    ${androidSdkConfig("com.ejemplo.notes")}
+                    ${androidSdkConfig("com.example.notes")}
                     withHostTest {}
                 }
                 jvm("desktop")
@@ -293,11 +293,11 @@ internal class KoreMocksTest : KorePluginTestKit() {
             }
             android {
                 ${androidSdkConfig(
-                "com.ejemplo.android",
+                "com.example.android",
                 app = true,
             )}
             }
-            kore { androidHost("com.ejemplo.shared") }
+            kore { androidHost("com.example.shared") }
             repositories {
                 google()
                 mavenCentral()
@@ -318,7 +318,7 @@ internal class KoreMocksTest : KorePluginTestKit() {
             ":consumer",
             "Shared.kt",
             """
-            package com.ejemplo.shared
+            package com.example.shared
 
             import org.koin.core.context.startKoin
             import org.koin.dsl.KoinAppDeclaration

@@ -51,10 +51,10 @@ class KoreRulesTest {
         checkFormat("val a = f(\n    x = 1,\n)", "val a = f(x = 1)")
         checkFormat("@A(x = 1)\nclass C")
         checkFormat("val a = f(1, 2)")
-        checkFormat("val a = f(\n    // conservar\n    x = 1,\n)")
+        checkFormat("val a = f(\n    // keep\n    x = 1,\n)")
         checkFormat(
-            "val a = f(x = 1, y = 2 // conservar\n)",
-            "val a = f(\n    x = 1,\n    y = 2, // conservar\n)",
+            "val a = f(x = 1, y = 2 // keep\n)",
+            "val a = f(\n    x = 1,\n    y = 2, // keep\n)",
         )
     }
 
@@ -131,7 +131,7 @@ class KoreRulesTest {
         .first { Files.isRegularFile(it.resolve(".editorconfig")) }
 
     private fun combinedEngine(): KtLintRuleEngine {
-        // ktlint comparte la caché por ruta. El motor de los tests aislados desconoce los tipos estándar.
+        // ktlint shares its cache by path. The isolated test engine does not recognize standard types.
         engine.trimMemory()
         val providers = ServiceLoader
             .load(RuleSetProviderV3::class.java)
@@ -155,7 +155,7 @@ class KoreRulesTest {
         assertTrue(violations.containsAll(expectedRules), violations.toString())
         val result = combined.format(code) { _ -> ALLOW_AUTOCORRECT }
         val formatted = Code.fromSnippetWithPath(result, path)
-        // Dos reglas pueden deshacer sus cambios y aun así devolver el mismo texto.
+        // Two rules can undo each other's changes and still return the original text.
         combined.lint(formatted) { fail(it.toString()) }
         assertEquals(result, combined.format(formatted) { error -> fail(error.toString()) })
         return result
@@ -168,7 +168,7 @@ class KoreRulesTest {
             fun dispatch() {
                 if (allow(
                         operation = $operation,
-                    ) // conservar el comentario
+                    ) // keep this comment
                 ) {
                     return
                 }
@@ -177,7 +177,7 @@ class KoreRulesTest {
         checkFormat(source)
         assertEquals(source, engine.format(Code.fromSnippet(source)) { fail(it.toString()) })
         val result = checkCombined(source)
-        assertTrue("allow(\n" in result && ") // conservar el comentario" in result, result)
+        assertTrue("allow(\n" in result && ") // keep this comment" in result, result)
     }
 
     @Test
@@ -286,11 +286,11 @@ class KoreRulesTest {
     fun shortExpressionsRespectBoundaries() {
         checkFormat("@A(\n    x = 1\n)\nclass C", "@A(x = 1)\nclass C")
         checkFormat("val a = if (\n    ok\n) x else y", "val a = if (ok) x else y")
-        checkFormat("val a = f(\n    x = 1, // conservar\n)")
+        checkFormat("val a = f(\n    x = 1, // keep\n)")
         checkFormat("val a = f(\n    x = {\n        work()\n    },\n)")
-        checkFormat("val a = f(\n    x = \"\"\"uno\ndos\"\"\",\n)")
-        checkFormat("val a = a && // conservar\n    b")
-        checkFormat("val a = if (\n    /* conservar */ ok\n) x else y")
+        checkFormat("val a = f(\n    x = \"\"\"one\ntwo\"\"\",\n)")
+        checkFormat("val a = a && // keep\n    b")
+        checkFormat("val a = if (\n    /* keep */ ok\n) x else y")
         checkFormat(
             "val a = run {\n    first()\n    f(\n        x = 1,\n    )\n}",
             "val a = run {\n    first()\n    f(x = 1)\n}",

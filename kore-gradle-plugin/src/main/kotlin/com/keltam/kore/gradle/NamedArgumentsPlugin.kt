@@ -20,7 +20,7 @@ private const val REPORT = "kore/named-arguments.tsv"
 private const val APPLY = "applyKoreNameArguments"
 private const val MIGRATE = "koreNameArguments"
 
-/** También se aplica sin el runtime ni KSP a los módulos internos de Kore. */
+/** Internal Kore modules also apply this plugin without the runtime or KSP. */
 class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
     private var migrating = false
 
@@ -32,11 +32,12 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
             val reset = target.tasks.register("resetKoreNameArguments", Delete::class.java) { it.delete(report) }
             compilations.configureEach { task ->
                 task.dependsOn(reset)
-                // El informe es un efecto de FIR. Ni la caché ni una compilación incremental lo reconstruyen.
+                // FIR produces the report as a side effect. Neither the cache nor incremental compilation
+                // recreates it.
                 task.outputs.upToDateWhen { false }
-                task.outputs.doNotCacheIf("Migración de E3") { true }
+                task.outputs.doNotCacheIf("E3 migration") { true }
             }
-            // Una sola escritura por build, después de compilar todos los módulos seleccionados.
+            // Write once per build after compiling all selected modules.
             val root = target.rootProject
             val apply = if (APPLY in root.tasks.names) {
                 root.tasks.named(APPLY, KoreNameArguments::class.java)
@@ -52,7 +53,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
             }
             val sources = target.objects.fileCollection()
             target.afterEvaluate {
-                // En Kotlin Android, KGP 2.5 rechaza sourceSets. Las fuentes de la app las aporta AGP.
+                // On Kotlin Android, KGP 2.5 rejects sourceSets. AGP provides the app sources.
                 val kotlin = target.extensions.findByType(KotlinJvmProjectExtension::class.java)
                     ?: target.extensions.findByType(KotlinMultiplatformExtension::class.java)
                 if (kotlin != null) {
@@ -70,11 +71,11 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
         }
         target.tasks.register(MIGRATE) { task ->
             task.group = "Kore"
-            task.description = "Compila el módulo y nombra los argumentos posicionales de Kotlin."
+            task.description = "Compiles the module and names positional Kotlin arguments."
             if (migrating) {
                 task.dependsOn(":$APPLY")
             } else {
-                task.doLast { error("[Kore] Ejecuta koreNameArguments directamente con su nombre completo.") }
+                task.doLast { error("[Kore] Run koreNameArguments directly using its full name.") }
             }
         }
         target.afterEvaluate {
@@ -83,7 +84,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
                 if (!target.supportsCompilerPlugins()) {
                     if (migrating) {
                         throw GradleException(
-                            "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: $version.",
+                            "[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: $version.",
                         )
                     }
                     target.warnIncompatibleKotlin("E3", "namedArguments")
@@ -92,7 +93,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
         }
     }
 
-    // Kotlin fija las opciones de FIR antes de que Gradle termine de construir el grafo de tareas.
+    // Kotlin finalizes FIR options before Gradle finishes building the task graph.
     private fun Project.isMigrationRequested(): Boolean {
         val start = gradle.startParameter
         val selectors = start.taskNames.filter { it.substringAfterLast(':') == MIGRATE }
@@ -104,7 +105,7 @@ class NamedArgumentsPlugin : KotlinCompilerPluginSupportPlugin {
             return true
         }
 
-        // projectDir puede estar reasignado en settings. La descendencia la determina la ruta de Gradle.
+        // Settings can remap projectDir. The Gradle path determines which projects are descendants.
         val directory = (start.projectDir ?: start.currentDir).canonicalFile
         val invocation = generateSequence(this) { it.parent }
             .firstOrNull { it.projectDir.canonicalFile == directory } ?: return false

@@ -59,7 +59,7 @@ internal abstract class KoreRule(
 
 internal fun ASTNode.startsLine(): Boolean = treePrev?.psi is PsiWhiteSpace && '\n' in treePrev.text
 
-// Cuenta también lo que sigue al cierre, por ejemplo «) {» o el resto de una llamada exterior.
+// Include text after the closing delimiter, such as “) {” or the rest of an enclosing call.
 internal fun PsiElement.remainingLineLength(): Int {
     var length = 0
     var leaf = PsiTreeUtil.nextLeaf(this)
@@ -110,12 +110,12 @@ internal abstract class FilteredStandardRule<T>(
     override fun afterLastNode() = delegate.afterLastNode()
 }
 
-// Evita el nivel adicional del supertipo sin omitir sus hijos, que incluyen los argumentos.
+// Skip the extra supertype level but keep its children, including arguments.
 internal class KoreIndentRule : FilteredStandardRule<IndentationRule>(IndentationRule()) {
     override fun skip(node: ASTNode) = node.psi is KtSuperTypeList
 }
 
-// E12 conserva el salto incluso después del cierre de un bloque o de una lista de argumentos.
+// E12 preserves the line break even after a closing brace or argument list.
 internal class KoreChainRule : FilteredStandardRule<ChainMethodContinuationRule>(ChainMethodContinuationRule()) {
     override fun skip(node: ASTNode): Boolean {
         if (node.elementType != KtTokens.DOT) {

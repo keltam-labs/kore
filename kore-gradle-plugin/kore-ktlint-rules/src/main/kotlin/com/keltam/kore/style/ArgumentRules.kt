@@ -72,7 +72,7 @@ internal class ModifierChainArgumentRule : KoreRule("modifier-chain-argument") {
         while (receiver is KtDotQualifiedExpression) {
             val dot = receiver.operationTokenNode
             if (receiver.selectorExpression is KtCallExpression && !dot.startsLine()) {
-                emit(dot.startOffset, "Cada llamada de Modifier va en su línea", true).ifAutocorrectAllowed {
+                emit(dot.startOffset, "Put each Modifier call on its own line", true).ifAutocorrectAllowed {
                     dot.upsertWhitespaceBeforeMe("$indent    ")
                 }
             }
@@ -106,7 +106,7 @@ private fun KtValueArgumentList.wrap(emit: Emit) {
     ) {
         return
     }
-    emit(node.startOffset, "Separa los argumentos por líneas y agrega la coma final", true).ifAutocorrectAllowed {
+    emit(node.startOffset, "Put each argument on its own line and add a trailing comma", true).ifAutocorrectAllowed {
         val indent = node.indent20
         missingBreaks.forEach {
             it.node

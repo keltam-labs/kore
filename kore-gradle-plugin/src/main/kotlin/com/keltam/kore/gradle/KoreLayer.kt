@@ -1,6 +1,6 @@
 package com.keltam.kore.gradle
 
-/** Capa de un proyecto. Kore la infiere de su ruta Gradle y [KoreExtension.layer] permite corregirla. */
+/** Project layer inferred from the Gradle path. Override it with [KoreExtension.layer]. */
 enum class KoreLayer {
     Domain,
     Data,
@@ -12,15 +12,15 @@ enum class KoreLayer {
     Design,
 }
 
-/** Nivel de las validaciones de módulos y design system. */
+/** Validation level for module and design system checks. */
 enum class KoreModuleCheck {
-    /** Falla si hay infracciones. */
+    /** Fails on violations. */
     Strict,
 
-    /** Muestra las infracciones como advertencias. */
+    /** Reports violations as warnings. */
     Warn,
 
-    /** Desactiva la validación para este proyecto. */
+    /** Disables validation for this project. */
     Off,
 }
 

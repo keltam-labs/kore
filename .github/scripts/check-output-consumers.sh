@@ -169,7 +169,7 @@ if "$repo/gradlew" -p "$project" --console=plain :features:notes:domain:compileK
     echo "E3 aceptó label(42)" >&2
     exit 1
 fi
-grep -F '[Kore] E3: nombra el argumento: `value = …`' e3.log || { cat e3.log; exit 1; }
+grep -F '[Kore] E3: name the argument: `value = …`' e3.log || { cat e3.log; exit 1; }
 "$repo/gradlew" -p "$project" --console=plain :features:notes:domain:koreNameArguments
 grep -F 'label(value = 42)' "$source"
 "$repo/gradlew" -p "$project" --console=plain :features:notes:domain:spotlessApply

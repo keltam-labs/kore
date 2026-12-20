@@ -32,7 +32,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         limit = editorConfig[MAX_LINE_LENGTH_PROPERTY]
     }
 
-    // De dentro hacia fuera: al llegar al if ya conocemos el ancho real de su condición.
+    // Work from the inside out so we know the condition's actual width when we reach the if.
     override fun afterVisitChildNodes(
         node: ASTNode,
         emit: Emit,
@@ -62,7 +62,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         val width = node.column - 1 + arg.textLength + 2 + tail
         val body = if (width > limit) movableBody(width) ?: return else null
         val lambda = simpleLambda(arg.textLength + 2)
-        emit(node.startOffset, "Deja el argumento corto en una línea", true).ifAutocorrectAllowed {
+        emit(node.startOffset, "Keep the short argument on one line", true).ifAutocorrectAllowed {
             if (body != null) {
                 body.node.upsertWhitespaceBeforeMe("${body.node.indent20}    ")
             }
@@ -78,7 +78,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         }
     }
 
-    // Si la firma es larga, parte después del igual solo si cabe el cuerpo completo.
+    // For long signatures, break after the equals sign only if the entire body fits.
     private fun KtValueArgumentList.movableBody(width: Int): PsiElement? {
         val function = PsiTreeUtil.getParentOfType(this, KtNamedFunction::class.java) ?: return null
         val body = function.bodyExpression ?: return null
@@ -95,7 +95,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         return body.takeIf { '\n' !in prefix && '\n' !in suffix && width - body.node.column + 1 + indent <= limit }
     }
 
-    // Solo se quitan las llaves en líneas propias si la única llamada estaba partida por su argumento.
+    // Remove braces on separate lines only when the sole call wraps because of its argument.
     private fun KtValueArgumentList.simpleLambda(length: Int): KtLambdaExpression? {
         val call = parent as? KtCallExpression ?: return null
         val statement = (call.parent as? KtQualifiedExpression) ?: call
@@ -137,7 +137,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         val prefix = if (before) op.prevSibling.node.column else op.node.column - 1
         val width = prefix + op.textLength + 1 + rhs.textLength + lineTail()
         if (width <= limit) {
-            emit(op.textOffset, "Une el operador con su operando", true).ifAutocorrectAllowed {
+            emit(op.textOffset, "Keep the operator and its operand on the same line", true).ifAutocorrectAllowed {
                 if (before) {
                     op.node.upsertWhitespaceBeforeMe(" ")
                 }
@@ -148,13 +148,13 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
         }
     }
 
-    // Si la expresión es toda la condición, reserva también el cierre «) {».
+    // If the expression is the entire condition, leave room for the closing “) {” too.
     private fun PsiElement.lineTail(): Int {
         val owner = parent.parent as? KtIfExpression
         val close = owner?.rightParenthesis
         val tail = remainingLineLength()
         return if (owner?.condition == this && close != null && close.node.startsLine()) {
-            // Un comentario tras la condición puede ocupar más que el cierre del if.
+            // A trailing comment can take more space than the end of the if condition.
             maxOf(tail, 1 + close.remainingLineLength())
         } else {
             tail
@@ -173,7 +173,7 @@ internal class ShortExpressionRule : KoreRule("short-expression", setOf(MAX_LINE
             return
         }
         if (open.node.column - 1 + test.textLength + 2 + close.remainingLineLength() <= limit) {
-            emit(open.textOffset, "Deja la condición corta en una línea", true).ifAutocorrectAllowed {
+            emit(open.textOffset, "Keep the short condition on one line", true).ifAutocorrectAllowed {
                 container.removeSpaceBefore()
                 close.removeSpaceBefore()
             }

@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
-// La decoración de KorePlugin debe funcionar incluso cuando AGP no está en el classpath.
+// Gradle must be able to decorate KorePlugin even when AGP is absent from the classpath.
 internal object AndroidKoreStart {
     fun addGeneratedSources(
         project: Project,
@@ -32,7 +32,7 @@ internal object AndroidKoreStart {
                 return@onVariants
             }
             val kotlin = variant.sources.kotlin ?: throw GradleException(
-                "Kore (${project.path}): la app Android requiere el Kotlin integrado de AGP.",
+                "Kore (${project.path}): the Android app requires AGP's built-in Kotlin.",
             )
             val mcp = project.mcpEnabled()
             val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
@@ -63,7 +63,7 @@ internal object AndroidKoreStart {
                 val hasJvm = project.objects.property(Boolean::class.java).convention(false)
                 val compileClasspath = variant.compileConfiguration
                 project.gradle.projectsEvaluated {
-                    // Los targets del módulo compartido pueden configurarse después del launcher.
+                    // The shared module's targets may be configured after the launcher.
                     val hostPackage = kore.hostPackage ?: return@projectsEvaluated
                     val sharedModules = compileClasspath.allDependencies
                         .withType(ProjectDependency::class.java)
@@ -128,7 +128,7 @@ internal object AndroidKoreStart {
             }
             kotlin.addGeneratedSourceDirectory(generated, GenerateKoreStart::outputDirectory)
 
-            // El IDE pide esta tarea al sincronizar las fuentes de la variante.
+            // The IDE requests this task when syncing variant sources.
             ideSources.configureEach { it.dependsOn(generated) }
         }
     }
@@ -171,14 +171,15 @@ internal fun Project.multiplatformAndroidNamespace(): String? {
 
 internal fun KotlinTarget.isMultiplatformAndroidTarget(): Boolean = this is KotlinMultiplatformAndroidLibraryTarget
 
-// Las variantes pueden añadir rutas que no figuran en el DSL. Solo se admiten las estáticas.
+// Variants can add paths outside the DSL. Only static paths are supported.
 internal fun Project.addAndroidMigrationSources(sources: ConfigurableFileCollection) {
     val directories = objects.fileCollection()
     extensions.getByType(ApplicationAndroidComponentsExtension::class.java).onVariants { variant ->
         variant.sources.kotlin?.let { directories.from(it.static) }
         variant.sources.java?.let { java ->
             directories.from(java.static)
-            // kotlin-android ya compila los .kt de Java. Solo el Kotlin integrado de AGP filtra por **/*.java.
+            // kotlin-android already compiles .kt files in Java source directories. Only AGP's built-in Kotlin
+            // filters by **/*.java.
             if (!usesBuiltInKotlin()) {
                 return@let
             }

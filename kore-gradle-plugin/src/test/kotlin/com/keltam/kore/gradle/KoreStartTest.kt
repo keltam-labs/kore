@@ -21,7 +21,7 @@ internal class KoreStartTest : KorePluginTestKit() {
             kotlin { jvm() }
             kore {
                 app()
-                packageName.set("com.ejemplo.sync")
+                packageName.set("com.example.sync")
             }
             """,
         )
@@ -38,9 +38,9 @@ internal class KoreStartTest : KorePluginTestKit() {
         assertTrue(result.tasks.none { it.path.substringAfterLast(':').startsWith("compile") })
         val generated = fixture
             .resolve(
-                "consumer/build/generated/kore/start/kotlin/com/ejemplo/sync/KoreStart.kt",
+                "consumer/build/generated/kore/start/kotlin/com/example/sync/KoreStart.kt",
             ).readText()
-        assertContains(generated, "package `com`.`ejemplo`.`sync`")
+        assertContains(generated, "package `com`.`example`.`sync`")
         assertContains(generated, "fun startKore(config: KoinAppDeclaration): KoinApplication")
         assertContains(generated, "fun startKore(): KoinApplication")
         assertTrue(generated.indexOf("config()") < generated.indexOf("modules(koreModules)"))
@@ -58,7 +58,7 @@ internal class KoreStartTest : KorePluginTestKit() {
             }
             android {
                 ${androidSdkConfig(
-                "com.ejemplo.android",
+                "com.example.android",
                 app = true,
             )}
             }
@@ -70,7 +70,7 @@ internal class KoreStartTest : KorePluginTestKit() {
             withKoreBuild = true,
         )
         val result = runner(fixture, ":consumer:generateDebugSources", "--configuration-cache").build()
-        assertSyncStart(fixture, result, "com.ejemplo.android")
+        assertSyncStart(fixture, result, "com.example.android")
     }
 
     @Test
@@ -85,14 +85,14 @@ internal class KoreStartTest : KorePluginTestKit() {
             }
             kotlin {
                 android {
-                    ${androidSdkConfig("com.ejemplo.kmp.android")}
+                    ${androidSdkConfig("com.example.kmp.android")}
                 }
             }
             kore { app() }
             """,
         )
         val result = runner(fixture, ":consumer:prepareKotlinIdeaImport").build()
-        assertSyncStart(fixture, result, "com.ejemplo.kmp.android")
+        assertSyncStart(fixture, result, "com.example.kmp.android")
     }
 
     private fun assertSyncStart(
@@ -101,19 +101,19 @@ internal class KoreStartTest : KorePluginTestKit() {
         packageName: String,
     ) {
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
-        // Solo cuentan las tareas de la app: las del build de Kore incluido se compilan para poder usarlo. KSP sí
-        // puede correr en el sync de Android, porque AGP prepara sus fuentes generadas; startKore no depende de él.
+        // Count only app tasks. Gradle compiles the included Kore build to use it. KSP may run during Android
+        // sync because AGP prepares generated sources, but startKore does not depend on it.
         val unexpectedTasks = result.tasks.map { it.path }.filter { path ->
             val name = path.substringAfterLast(':')
             path.startsWith(":consumer:") && name.startsWith("compile") && "Kotlin" in name
         }
-        assertTrue(unexpectedTasks.isEmpty(), "Tareas de compilación durante el sync: $unexpectedTasks")
+        assertTrue(unexpectedTasks.isEmpty(), "Compilation tasks during sync: $unexpectedTasks")
         val segments = packageName.split('.')
         val generated = fixture
             .resolve("consumer/build/generated/kore/start/kotlin")
             .resolve(segments.joinToString("/"))
             .resolve("KoreStart.kt")
-        assertTrue(generated.isFile, "No se generó $generated")
+        assertTrue(generated.isFile, "Failed to generate $generated")
         assertContains(generated.readText(), "package ${segments.joinToString(".") { "`$it`" }}")
     }
 

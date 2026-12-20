@@ -8,7 +8,7 @@ import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.get
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
-/** Una librería JVM de Kore (el procesador), publicada con sus fuentes por [PublishConventionPlugin]. */
+/** A Kore JVM library (the symbol processor) published with its sources by [PublishConventionPlugin]. */
 class JvmLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("org.jetbrains.kotlin.jvm")

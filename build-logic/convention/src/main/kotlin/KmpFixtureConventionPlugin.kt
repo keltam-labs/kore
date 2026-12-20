@@ -4,7 +4,7 @@ import org.gradle.kotlin.dsl.configure
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
-/** Mantiene la integración manual de KSP en las fixtures sin aplicar el plugin de Kore ni publicar. */
+/** Keeps manual KSP integration in fixtures without applying the Kore plugin or publishing artifacts. */
 class KmpFixtureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         configureKmpTargets(
@@ -15,7 +15,7 @@ class KmpFixtureConventionPlugin : Plugin<Project> {
             sourceSets.getByName("commonMain").kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
         }
 
-        // Tanto las compilaciones como las tareas KSP de cada target leen las fuentes de commonMain.
+        // Both compilation and KSP tasks for each target read commonMain sources.
         val metadata = "kspCommonMainKotlinMetadata"
         tasks.configureEach {
             if (name != metadata && (this is KotlinCompilationTask<*> || name.startsWith("ksp"))) {

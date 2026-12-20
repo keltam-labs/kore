@@ -33,7 +33,7 @@ internal class IfStatementBracesRule : KoreRule("if-statement-braces") {
             if (branch is KtBlockExpression) {
                 continue
             }
-            emit(branch.textOffset, "La rama del if necesita llaves", true).ifAutocorrectAllowed {
+            emit(branch.textOffset, "Use braces around the if branch", true).ifAutocorrectAllowed {
                 val indent = node.indent20
                 val block = KtPsiFactory(statement.project).createBlock("${indent.trimStart('\n')}    ${branch.text}")
                 block.rBrace
@@ -45,7 +45,7 @@ internal class IfStatementBracesRule : KoreRule("if-statement-braces") {
         }
     }
 
-    // El último valor de una lambda, un when o un try puede ser el resultado de una expresión.
+    // The last value of a lambda, when or try can be the result of an expression.
     private fun PsiElement.isStatement(): Boolean = when (val owner = parent) {
         is KtBlockExpression -> {
             when {

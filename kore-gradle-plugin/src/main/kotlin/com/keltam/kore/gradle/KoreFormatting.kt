@@ -18,16 +18,16 @@ internal fun Project.configureKoreFormatting(
         if (!kore.formatting) {
             return@afterEvaluate
         }
-        // Spotless registra la tarea al declarar el formato. No mezclar dos pasos ktlint ni cambiar
-        // los objetivos del usuario. En Kore el formato de la raíz ya cubre los subproyectos.
+        // Spotless registers the task when the format is declared. Avoid duplicate ktlint steps and preserve
+        // user targets. Kore's root format already covers subprojects.
         if ("spotlessKotlin" in tasks.names || "spotlessKotlin" in rootProject.tasks.names) {
             return@afterEvaluate
         }
         pluginManager.apply("com.diffplug.spotless")
         val format = extensions.getByType(SpotlessExtension::class.java)
         val rules = listOf("com.keltam.kore:kore-ktlint-rules:${versions.getProperty("koreVersion")}")
-        // Spotless pasa este archivo como EditorConfigDefaults. ktlint resuelve la jerarquía y los
-        // patrones del usuario por archivo. Solo los reemplazos de reglas tienen mayor prioridad.
+        // Spotless passes this file as EditorConfigDefaults. ktlint resolves the user's hierarchy and patterns
+        // for each file. Only rule overrides take precedence.
         val defaults = providers
             .of(KoreEditorConfig::class.java) {
                 it.parameters.directory.set(layout.projectDirectory.dir(".gradle/kore"))
@@ -57,14 +57,14 @@ internal fun Project.configureKoreFormatting(
     }
 }
 
-// Spotless firma el archivo en setEditorConfigPath, antes de ejecutar tareas. Fuera de build sobrevive
-// a clean y la ruta por contenido permite reutilizar la configuración sin confundir versiones en ktlint.
+// Spotless fingerprints the file in setEditorConfigPath before tasks run. Storing it outside build lets it
+// survive clean. A content-based path lets ktlint reuse the configuration without mixing versions.
 internal abstract class KoreEditorConfig : ValueSource<File, KoreEditorConfig.Parameters> {
     interface Parameters : ValueSourceParameters {
         val directory: DirectoryProperty
     }
 
-    // Gradle revalida el valor de la ruta al reutilizar la caché, incluso si se borró el archivo.
+    // Gradle rechecks the path value when reusing the cache, even if the file was deleted.
     override fun obtain(): File {
         val settings = koreKotlinSettings()
         val digest = MessageDigest.getInstance("SHA-256").digest(settings.toByteArray())
@@ -79,7 +79,7 @@ internal abstract class KoreEditorConfig : ValueSource<File, KoreEditorConfig.Pa
     }
 }
 
-// Solo la sección común. Las excepciones de rutas como kore*/**/*.kt pertenecen al repo.
+// Use only the common section. Path exceptions such as kore*/**/*.kt belong to the repository.
 private fun koreKotlinSettings(): String =
     checkNotNull(KorePlugin::class.java.getResourceAsStream("/kore.editorconfig"))
         .bufferedReader()

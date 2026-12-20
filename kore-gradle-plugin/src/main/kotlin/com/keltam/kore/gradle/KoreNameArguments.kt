@@ -19,7 +19,7 @@ internal class MigrationModule(
     val sources: ConfigurableFileCollection,
 )
 
-@DisableCachingByDefault(because = "Edita las fuentes de los módulos solicitados")
+@DisableCachingByDefault(because = "Edits the requested modules' sources")
 abstract class KoreNameArguments : DefaultTask() {
     @get:Internal
     internal val modules = mutableListOf<MigrationModule>()
@@ -34,7 +34,7 @@ abstract class KoreNameArguments : DefaultTask() {
             if (file.exists()) MigrationReport(module.directory, file, module.sources.files) else null
         }
         val count = applyInsertions(reports, buildDirectories.files)
-        logger.lifecycle("[Kore] E3: $count inserciones. Ejecuta spotlessApply para dar formato.")
+        logger.lifecycle("[Kore] E3: $count insertions. Run spotlessApply to format the code.")
     }
 }
 
@@ -64,7 +64,7 @@ internal fun applyInsertions(
         report.useLines { lines ->
             lines.forEachIndexed { index, row ->
                 fun invalid(): Nothing = throw IllegalArgumentException(
-                    "[Kore] Inserción inválida en $report, fila ${index + 1}: $row",
+                    "[Kore] Invalid insertion in $report, row ${index + 1}: $row",
                 )
                 val fields = row.split('\t')
                 if (fields.size != 3 || !insertion.matches(fields[2])) {
@@ -81,36 +81,36 @@ internal fun applyInsertions(
                 }
                 require(
                     path.lastModified() <= report.lastModified(),
-                ) { "[Kore] Fuente más reciente que el informe: $path" }
+                ) { "[Kore] Source file is newer than the report: $path" }
                 val edit = Insertion(text, report, index + 1)
                 val previous = edits.getOrPut(path) { mutableMapOf() }.putIfAbsent(offset, edit)
                 require(
                     previous == null || previous.text == text,
-                ) { "[Kore] Los módulos o targets discrepan en $path, offset $offset" }
+                ) { "[Kore] Modules or targets disagree on $path, offset $offset" }
             }
         }
     }
 
-    // Validar todos los archivos antes de escribir el primero.
+    // Validate all files before writing the first one.
     val changes = edits.mapValues { (path, positions) ->
         val raw = path.readBytes().decodeToString(throwOnInvalidSequence = true)
         val bom = if (raw.startsWith('\uFEFF')) "\uFEFF" else ""
         val newline = if ("\r\n" in raw) "\r\n" else "\n"
         val content = raw.removePrefix(bom).replace("\r\n", "\n")
         require('\r' !in content && bom + content.replace("\n", newline) == raw) {
-            "[Kore] Finales de línea inconsistentes en $path"
+            "[Kore] Inconsistent line endings in $path"
         }
-        // StringBuilder y FIR cuentan unidades UTF-16 sin BOM y con saltos LF.
+        // StringBuilder and FIR count UTF-16 code units without the BOM and with LF line endings.
         val result = StringBuilder(content)
         for ((offset, edit) in positions.toSortedMap(reverseOrder())) {
             require(offset in content.indices && !content[offset].isLowSurrogate()) {
-                "[Kore] Offset inválido en ${edit.report}, fila ${edit.line}: $path, offset $offset"
+                "[Kore] Invalid offset in ${edit.report}, row ${edit.line}: $path, offset $offset"
             }
             result.insert(offset, edit.text)
         }
         bom + result.toString().replace("\n", newline)
     }
-    // Preparar el lote completo antes de sustituir el primer original. La atomicidad es por archivo.
+    // Stage the entire batch before replacing any originals. Each file replacement is atomic.
     val staged = mutableMapOf<File, File>()
     try {
         for ((source, text) in changes) {

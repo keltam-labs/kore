@@ -8,7 +8,7 @@ import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
-/** Targets compartidos por las librerías publicadas y las fixtures de KSP. */
+/** Targets shared by published libraries and KSP fixtures. */
 internal fun Project.configureKmpTargets(
     androidNamespace: String,
     headless: Boolean,
@@ -27,10 +27,10 @@ internal fun Project.configureKmpTargets(
                 }
             }
             minSdk = libs.versionOf("android-minSdk").toInt()
-            // commonTest también corre en la JVM contra la variante Android de Kore y de lifecycle, la que usan
-            // los tests de host de quien usa la librería. Sin Robolectric, android.jar solo trae stubs que lanzan
-            // al llamarlos: se deja así (sin isReturnDefaultValues) para que un test que toque uno falle en vez
-            // de pasar con un 0 o un null inventado.
+            // commonTest also runs on the JVM against the Android variants of Kore and lifecycle used by
+            // consumers' host tests. Without Robolectric, android.jar only provides stubs that throw when
+            // called. Leave isReturnDefaultValues off so tests that call them fail instead of passing with a
+            // synthetic zero or null.
             withHostTest {}
         }
         if (iosEnabled) {
@@ -38,8 +38,8 @@ internal fun Project.configureKmpTargets(
             iosSimulatorArm64()
         }
         jvm("desktop") {
-            // Sin pantalla: el EDT de Swing (el Dispatchers.Main de escritorio) funciona igual, y en macOS no
-            // hay que levantar AppKit, que en un runner de CI sin sesión gráfica puede tardar o colgarse.
+            // Swing's EDT (Dispatchers.Main on desktop) works in headless mode. On macOS this avoids starting
+            // AppKit, which can be slow or hang on CI runners without a graphical session.
             if (headless) {
                 testRuns.named("test") {
                     executionTask.configure { systemProperty("java.awt.headless", "true") }
@@ -59,9 +59,9 @@ internal fun Project.configureKmpTargets(
 }
 
 /**
- * La versión [alias] del catálogo, o un error que dice cuál falta: un `findVersion(alias).get()` solo diría
- * «No value present».
+ * Returns the catalog version for [alias] or reports the missing alias. Calling `findVersion(alias).get()`
+ * would only report “No value present”.
  */
 private fun VersionCatalog.versionOf(alias: String): String = findVersion(alias)
-    .orElseThrow { IllegalStateException("Falta la versión '$alias' en gradle/libs.versions.toml") }
+    .orElseThrow { IllegalStateException("Missing version '$alias' in gradle/libs.versions.toml") }
     .requiredVersion

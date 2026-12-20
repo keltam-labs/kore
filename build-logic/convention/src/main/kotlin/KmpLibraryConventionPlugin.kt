@@ -9,9 +9,9 @@ import org.gradle.kotlin.dsl.getByType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * Una librería KMP de Kore: Android, iOS (salvo con `kore.ios=false`, ver [koreIosEnabled]), Desktop
- * (`jvm("desktop")`), `js` y `wasmJs`, con API explícita y publicada con [PublishConventionPlugin].
- * Cada módulo puede omitir Web fijando `extra["kore.webTargets"] = false` antes de aplicar la convención.
+ * A Kore KMP library with explicit API mode, published by [PublishConventionPlugin]. Targets Android, iOS
+ * (unless `kore.ios=false`, see [koreIosEnabled]), Desktop (`jvm("desktop")`), `js` and `wasmJs`. Modules can
+ * skip web targets by setting `extra["kore.webTargets"] = false` before applying the convention.
  */
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -35,21 +35,19 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
 }
 
 /**
- * La versión de Java de todo Kore: la que pide la librería a quien la usa.
- *
- * Si cambia, hay que cambiar también `java-version` en `.github/workflows/ci.yml` (jobs `build` y `build-macos`) y
- * en `release.yml`, el comentario de foojay en `settings.gradle.kts` y el README. Si no, nada falla: foojay baja el
- * otro JDK en cada corrida del CI, que solo se vuelve más lento.
+ * Java version required by all Kore libraries. When changing it, update `java-version` in the `build` and
+ * `build-macos` jobs in `.github/workflows/ci.yml` and in `release.yml`, the foojay comment in
+ * `settings.gradle.kts` and the README. Otherwise foojay silently downloads another JDK on every CI run,
+ * slowing down the build.
  */
 internal const val KORE_JVM_TOOLCHAIN = 17
 
 /**
- * El namespace de Android: `com.keltam.kore` para `:kore` y `com.keltam.kore.compose` para `:kore-compose`.
- *
- * Repite el prefijo de [KORE_GROUP]: si cambia el grupo, cambia también aquí.
+ * Android namespace, e.g. `com.keltam.kore` for `:kore` and `com.keltam.kore.compose` for `:kore-compose`. Keep
+ * the prefix in sync with [KORE_GROUP].
  */
 internal fun Project.koreNamespace(): String = "com.keltam." + name.replace('-', '.')
 
-/** La librería [alias] del catálogo, o un error que dice cuál falta. */
+/** Returns the catalog library for [alias] or reports the missing alias. */
 private fun VersionCatalog.libraryOf(alias: String): Provider<MinimalExternalModuleDependency> =
-    findLibrary(alias).orElseThrow { IllegalStateException("Falta la librería '$alias' en gradle/libs.versions.toml") }
+    findLibrary(alias).orElseThrow { IllegalStateException("Missing library '$alias' in gradle/libs.versions.toml") }

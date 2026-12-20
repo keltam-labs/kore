@@ -8,18 +8,14 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.withType
 
 /**
- * Las coordenadas y el destino de cada artefacto: `com.keltam.kore:<módulo>:<kore.version>`, en el GitHub
- * Packages del repo.
- *
- * Las credenciales nunca van en el repo y se toman como pareja de una sola fuente: en GitHub Actions
- * (`GITHUB_ACTIONS=true`), de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.user` y
- * `keltam.gpr.token` en `~/.gradle/gradle.properties`. Así un `GITHUB_TOKEN` de otra cuenta exportado en la
- * terminal no se mezcla con el usuario local. El prefijo `keltam.` evita chocar con las propiedades `gpr.*` de
- * otros repositorios de GitHub Packages.
- *
- * Subir a GitHub Packages no tiene vuelta atrás (una versión no se puede volver a subir), así que las tareas
- * [PublishToMavenRepository] fallan antes de subir si faltan las credenciales, si `kore.version` no es `X.Y.Z` o
- * si iOS está apagado. `build` y `publishToMavenLocal` no pasan por esas tareas y siguen sin pedir nada.
+ * Publishes `com.keltam.kore:<module>:<kore.version>` to the repository's GitHub Packages registry. Keep
+ * credentials out of the repository and read both values from the same source. GitHub Actions
+ * (`GITHUB_ACTIONS=true`) uses `GITHUB_ACTOR` and `GITHUB_TOKEN`. Local builds use `keltam.gpr.user` and
+ * `keltam.gpr.token` in `~/.gradle/gradle.properties` so an exported token for another account cannot be paired
+ * with the local username. The `keltam.` prefix avoids conflicts with other repositories' `gpr.*` properties.
+ * GitHub Packages versions cannot be uploaded twice. [PublishToMavenRepository] tasks fail before upload if
+ * credentials are missing, `kore.version` does not match `X.Y.Z` or iOS is disabled. These checks do not apply
+ * to `build` or `publishToMavenLocal`.
  */
 class PublishConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -29,18 +25,18 @@ class PublishConventionPlugin : Plugin<Project> {
         group = KORE_GROUP
         version = koreVersion
 
-        val enCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
-        val (usuario, token) = if (enCi) {
+        val inCi = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+        val (publishingUser, token) = if (inCi) {
             providers.environmentVariable("GITHUB_ACTOR").orNull to providers.environmentVariable("GITHUB_TOKEN").orNull
         } else {
             providers.gradleProperty("keltam.gpr.user").orNull to providers.gradleProperty("keltam.gpr.token").orNull
         }
-        val origenCredenciales = if (enCi) {
-            "GITHUB_ACTOR / GITHUB_TOKEN en el entorno del job"
+        val credentialSource = if (inCi) {
+            "GITHUB_ACTOR / GITHUB_TOKEN in the job environment"
         } else {
-            "keltam.gpr.user / keltam.gpr.token en ~/.gradle/gradle.properties"
+            "keltam.gpr.user / keltam.gpr.token in ~/.gradle/gradle.properties"
         }
-        val credencialesCompletas = !usuario.isNullOrBlank() && !token.isNullOrBlank()
+        val hasCredentials = !publishingUser.isNullOrBlank() && !token.isNullOrBlank()
         val iosEnabled = koreIosEnabled()
 
         extensions.configure<PublishingExtension> {
@@ -48,11 +44,11 @@ class PublishConventionPlugin : Plugin<Project> {
                 maven {
                     name = "GitHubPackages"
                     url = uri("https://maven.pkg.github.com/keltam-labs/kore")
-                    // Sin la pareja completa no se declaran: con un valor nulo, Gradle rechaza la tarea antes del
-                    // doFirst con un «Value not set» que no dice de dónde salen.
-                    if (credencialesCompletas) {
+                    // Only declare complete credentials. Gradle rejects null values before doFirst with a
+                    // “Value not set” error that omits the source.
+                    if (hasCredentials) {
                         credentials {
-                            username = usuario
+                            username = publishingUser
                             password = token
                         }
                     }
@@ -61,16 +57,17 @@ class PublishConventionPlugin : Plugin<Project> {
             publications.withType<MavenPublication>().configureEach {
                 pom {
                     name.set(project.name)
-                    // Perezoso: el plugin se aplica en `plugins {}`, antes de que el módulo asigne su `description`.
+                    // Read lazily because the module sets its description after applying the plugin in `plugins
+                    // {}`.
                     description.set(
                         project.provider {
-                            project.description ?: "Kore: framework MVI para Kotlin y Compose Multiplatform"
+                            project.description ?: "Kore: MVI framework for Kotlin and Compose Multiplatform"
                         },
                     )
                     url.set("https://github.com/keltam-labs/kore")
                     licenses {
                         license {
-                            name.set("Licencia comercial de Kore")
+                            name.set("Kore commercial license")
                             url.set("https://docs.keltam.com/kore/licencia/")
                         }
                     }
@@ -78,23 +75,23 @@ class PublishConventionPlugin : Plugin<Project> {
             }
         }
 
-        // Solo valores capturados, nada de `project`: la acción se guarda en la configuration cache.
+        // Capture values only. The configuration cache stores the action and cannot retain the project.
         tasks.withType<PublishToMavenRepository>().configureEach {
             doFirst {
-                val problemas = buildList {
-                    if (!credencialesCompletas) {
-                        add("Faltan las credenciales: $origenCredenciales")
+                val problems = buildList {
+                    if (!hasCredentials) {
+                        add("Missing credentials: $credentialSource")
                     }
-                    if (!VERSION_PUBLICABLE.matches(koreVersion)) {
-                        add("kore.version=$koreVersion no se publica: usa X.Y.Z (el release la toma del tag)")
+                    if (!PUBLISHABLE_VERSION.matches(koreVersion)) {
+                        add("kore.version=$koreVersion cannot be published. Use X.Y.Z from the release tag")
                     }
                     if (!iosEnabled) {
-                        add("No se publica sin iOS (kore.ios=false): corre la publicación en macOS con kore.ios=true")
+                        add("Publishing requires iOS (kore.ios=false). Publish on macOS with kore.ios=true")
                     }
                 }
-                if (problemas.isNotEmpty()) {
+                if (problems.isNotEmpty()) {
                     throw GradleException(
-                        "No se sube nada a GitHub Packages:\n" + problemas.joinToString("\n") { "- $it" },
+                        "Cannot upload to GitHub Packages:\n" + problems.joinToString("\n") { "- $it" },
                     )
                 }
             }
@@ -103,10 +100,10 @@ class PublishConventionPlugin : Plugin<Project> {
 }
 
 /**
- * El grupo Maven de todos los artefactos. Se repite en [koreNamespace] (el namespace de Android), en el paso
- * «Comprobar los POM» de `.github/workflows/ci.yml` (la ruta en `~/.m2`) y en el README: si cambia, cambia en todos.
+ * Maven group for all artifacts. Keep [koreNamespace], the local Maven path in the POM check in
+ * `.github/workflows/ci.yml` and the README in sync.
  */
 internal const val KORE_GROUP = "com.keltam.kore"
 
-/** La forma que exige el release a la versión que sale del tag `vX.Y.Z`. */
-private val VERSION_PUBLICABLE = Regex("""\d+\.\d+\.\d+""")
+/** Required format of the release version derived from the `vX.Y.Z` tag. */
+private val PUBLISHABLE_VERSION = Regex("""\d+\.\d+\.\d+""")

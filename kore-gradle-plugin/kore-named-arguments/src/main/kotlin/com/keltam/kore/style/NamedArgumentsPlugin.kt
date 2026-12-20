@@ -27,14 +27,14 @@ class NamedArgumentsCommandLineProcessor : CommandLineProcessor {
     override val pluginOptions = listOf(
         CliOption(
             "buildDirectory",
-            "<ruta>",
-            "Directorio de fuentes generadas del módulo",
+            "<path>",
+            "Module directory for generated sources",
             required = false,
         ),
         CliOption(
             "fixOutput",
-            "<ruta>",
-            "Inserciones de E3",
+            "<path>",
+            "E3 insertions",
             required = false,
         ),
     )
@@ -48,7 +48,7 @@ class NamedArgumentsCommandLineProcessor : CommandLineProcessor {
         val key = when (option.optionName) {
             "fixOutput" -> output
             "buildDirectory" -> buildDirectory
-            else -> error("Opción de E3 desconocida: ${option.optionName}")
+            else -> error("Unknown E3 option: ${option.optionName}")
         }
         configuration.put(key, value)
     }

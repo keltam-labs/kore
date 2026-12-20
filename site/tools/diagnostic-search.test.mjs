@@ -88,17 +88,28 @@ test('conserva la búsqueda parcial sin distinguir mayúsculas ni tildes', () =>
 
 test('encuentra los diagnósticos de E3 del compilador y del plugin de Gradle', () => {
 	for (const message of [
-		'e: file:///src/Example.kt:3:4 [Kore] E3: nombra el argumento: `value = …`',
-		'[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.6.0. Para silenciar el aviso usa kore { namedArguments = false }.',
-		'[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: 2.4.21.',
+		'e: file:///src/Example.kt:3:4 [Kore] E3: name the argument: `value = …`',
+		'[Kore] E3 disabled: requires Kotlin 2.5.x, but the project uses 2.6.0. To silence this warning, use kore { namedArguments = false }.',
+		'[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: 2.4.21.',
 	]) {
 		assert.deepEqual(find(message).map(({ group }) => group), ['Estilo de Kotlin']);
 	}
 });
 
 test('encuentra el aviso de Mokkery con la versión y la indicación del plugin', () => {
-	const message = '[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21. Para silenciar el aviso usa kore { mocks = false }.';
+	const message = '[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses 2.4.21. To silence this warning, use kore { mocks = false }.';
 	assert.deepEqual(find(message).map(({ group }) => group), ['Mocks']);
+});
+
+test('conserva la búsqueda de los avisos y errores anteriores de E3 y Mokkery', () => {
+	for (const [id, message] of [
+		['kore-d0001', '[Kore] E3: nombra el argumento: `value = …`'],
+		['kore-d0002', '[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: 2.4.21.'],
+		['kore-d0003', '[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.6.0.'],
+		['kore-d0004', '[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21.'],
+	]) {
+		assert.deepEqual(find(message).map((entry) => entry.id), [id]);
+	}
 });
 
 test('el enlace publicado del caso de uso y su id llevan al mismo diagnóstico', () => {

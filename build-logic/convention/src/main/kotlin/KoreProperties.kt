@@ -1,13 +1,13 @@
 import org.gradle.api.Project
 
 /**
- * Si el build incluye los targets de iOS, según la propiedad `kore.ios`: `true` (o sin definir) los incluye y
- * `false` los quita. Cualquier otro valor falla al configurar, para que un `kore.ios=ture` o un `-Pkore.ios=1` no
- * apaguen iOS en silencio. La leen igual [KmpLibraryConventionPlugin], que decide los targets, y
- * [PublishConventionPlugin], que no publica en GitHub Packages sin iOS.
+ * Whether to include iOS targets. The `kore.ios` property defaults to `true`. Only `false` disables iOS. Reject
+ * other values at configuration time so typos like `kore.ios=ture` or `-Pkore.ios=1` cannot silently disable
+ * it. [KmpLibraryConventionPlugin] uses this setting to select targets and [PublishConventionPlugin] requires
+ * iOS to publish to GitHub Packages.
  */
-internal fun Project.koreIosEnabled(): Boolean = when (val valor = findProperty("kore.ios")?.toString()?.trim()) {
+internal fun Project.koreIosEnabled(): Boolean = when (val value = findProperty("kore.ios")?.toString()?.trim()) {
     null, "true" -> true
     "false" -> false
-    else -> error("kore.ios debe ser true o false, no '$valor'")
+    else -> error("kore.ios must be true or false, got '$value'")
 }

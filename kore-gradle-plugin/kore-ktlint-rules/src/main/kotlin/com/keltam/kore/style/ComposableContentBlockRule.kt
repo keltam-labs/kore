@@ -42,7 +42,7 @@ internal class ComposableContentBlockRule : KoreRule("composable-content-block")
         ) {
             return
         }
-        emit(node.startOffset, "El contenido del composable va en bloque", true).ifAutocorrectAllowed {
+        emit(node.startOffset, "Give composable content its own block", true).ifAutocorrectAllowed {
             val indent = node.indent20
             start.upsertWhitespaceBeforeMe("$indent    ")
             if (missingBreaks.isNotEmpty()) {

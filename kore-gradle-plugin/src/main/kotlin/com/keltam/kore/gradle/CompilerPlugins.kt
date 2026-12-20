@@ -14,15 +14,15 @@ internal fun Project.warnIncompatibleKotlin(
     val android = pluginManager.hasPlugin(KorePlugin.ANDROID_APP) && usesBuiltInKotlin()
     val hint = if (android) {
         val kotlin = KorePlugin.versions.getProperty("kotlinVersion")
-        "Con Kotlin integrado de AGP, agrega al bloque plugins de la raíz " +
+        "With AGP's built-in Kotlin, add the following to the root plugins block: " +
             "id(\"org.jetbrains.kotlin.jvm\") version \"$kotlin\" apply false. "
     } else {
         ""
     }
     warnOnce(
         option,
-        "[Kore] $feature desactivado: requiere Kotlin 2.5.x, el proyecto usa ${getKotlinPluginVersion()}. " +
-            hint + "Para silenciar el aviso usa kore { $option = false }.",
+        "[Kore] $feature disabled: requires Kotlin 2.5.x, but the project uses ${getKotlinPluginVersion()}. " +
+            hint + "To silence this warning, use kore { $option = false }.",
     )
 }
 
@@ -49,8 +49,8 @@ internal fun Project.configureMocks(kore: KoreExtension) {
         }
         return
     }
-    // Kotlin registra los subplugins antes de afterEvaluate. Mokkery consulta la misma regla
-    // para elegir las compilaciones y para agregar el runtime a los conjuntos de fuentes.
+    // Kotlin registers subplugins before afterEvaluate. Mokkery uses the same rule to select compilations and
+    // add the runtime to source sets.
     pluginManager.apply("dev.mokkery")
     val mokkery = extensions.getByType(MokkeryGradleExtension::class.java)
     mokkery.rule.convention(

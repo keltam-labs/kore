@@ -3,7 +3,7 @@ plugins {
     id("kore.publish")
 }
 
-description = "Kore: checker FIR de argumentos nombrados para Kotlin"
+description = "Kore: FIR checker for named arguments in Kotlin"
 
 kotlin { jvmToolchain(17) }
 java { withSourcesJar() }

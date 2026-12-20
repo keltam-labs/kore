@@ -96,7 +96,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
     @Test
     fun givenCustomDesignPath_whenConfiguringOnlyUi_thenActivatesDesignCheck() {
         val fixture = layeredFixture()
-        fixture.addDesignModule(":brand", "kore { design() }; error(\"No debe configurarse :brand\")")
+        fixture.addDesignModule(":brand", "kore { design() }; error(\":brand must not be configured\")")
         fixture.resolve("gradle.properties").appendText("kore.designModules=:brand\n")
         val ui = fixture.moduleScript(":features:notes:ui")
         ui.appendText("\n${diagnostics("implementation", "ksp", "testImplementation")}\n")
@@ -111,7 +111,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
 
     @Test
     fun givenAndroidHostWithoutKsp_whenCheckingDesign_thenRespectsWarnStrictAndOff() {
-        val message = "el design system requiere KSP"
+        val message = "the design system requires KSP"
         for (mode in listOf("Warn", "Strict", "Off")) {
             val fixture = androidFixture(
                 """
@@ -122,12 +122,12 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
                 }
                 android {
                     ${androidSdkConfig(
-                    "com.ejemplo.android",
+                    "com.example.android",
                     app = true,
                 )}
                 }
                 kore {
-                    androidHost("com.ejemplo.shared")
+                    androidHost("com.example.shared")
                     designCheck = com.keltam.kore.gradle.KoreModuleCheck.$mode
                 }
                 tasks.register("assertNoKsp") {
@@ -207,10 +207,10 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
         for (source in forbiddenConsumers) {
             assertContains(result.output, "Kore ($source): implementation → :core:design.")
             val layer = if (source == ":core:http") "core" else source.substringAfterLast(':')
-            assertContains(result.output, "$layer no puede depender de design.")
+            assertContains(result.output, "$layer cannot depend on design.")
         }
         for (target in forbiddenTargets) {
-            assertContains(result.output, "Kore (:core:design): implementation → $target. design solo puede depender")
+            assertContains(result.output, "Kore (:core:design): implementation → $target. design can only depend")
         }
     }
 
@@ -222,7 +222,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
 
         val result = runner(fixture, "$ui:koreCheckModules").buildAndFail()
 
-        assertContains(result.output, "ui solo puede depender de domain, core, navigation y design.")
+        assertContains(result.output, "ui can only depend on domain, core, navigation and design.")
     }
 
     @Test
@@ -235,7 +235,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
                 id("com.keltam.kore") version "$koreVersion"
             }
             repositories { google(); mavenCentral() }
-            group = "com.ejemplo.kmp"
+            group = "com.example.kmp"
             kotlin {
                 jvm("desktop")
                 js { nodejs() }

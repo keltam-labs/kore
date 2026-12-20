@@ -12,13 +12,13 @@ private fun isReportRow(line: String): Boolean {
         insertion.matches(fields[2])
 }
 
-/** Una escritura por compilación. Varios targets pueden comprobar el mismo commonMain en paralelo. */
+/** Write once per compilation. Several targets may check the same commonMain in parallel. */
 internal class Fixes(
     private val output: File,
 ) {
     init {
         require(output.extension == "tsv" && output.canonicalFile.extension == "tsv") {
-            "El informe de E3 debe ser un archivo .tsv: $output"
+            "The E3 report must be a .tsv file: $output"
         }
     }
 
@@ -34,7 +34,7 @@ internal class Fixes(
 
     fun flush() {
         output.absoluteFile.parentFile.mkdirs()
-        // FileLock coordina procesos, pero falla si otro classloader de la misma JVM ya tiene el lock.
+        // FileLock coordinates processes but fails if another class loader in the same JVM holds the lock.
         synchronized(output.canonicalPath.intern()) {
             RandomAccessFile(output, "rw").use { file ->
                 file.channel.lock().use {
@@ -44,7 +44,7 @@ internal class Fixes(
                     if (report.isNotEmpty()) {
                         val rows = report.removeSuffix("\n").removeSuffix("\r").lineSequence()
                         for (row in rows) {
-                            require(isReportRow(row)) { "El archivo no es un informe TSV de E3: $output" }
+                            require(isReportRow(row)) { "Not an E3 TSV report: $output" }
                             lines.remove(row)
                         }
                         if (lines.isNotEmpty() && !report.endsWith('\n')) {
