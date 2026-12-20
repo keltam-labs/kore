@@ -6,6 +6,8 @@ import com.keltam.kore.spec.fixtures.singleScreenSpec
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -62,66 +64,241 @@ class SpecContractTest {
         """.trimIndent()
 
     @Test
-    fun givenInvalidFlags_whenRoundTripped_thenOmitThem() {
+    fun givenInvalidFlags_whenEncoding_thenDefaultRequiredAndOmitOptionalFlags() {
         val cases = listOf("\"true\"" to "\"false\"", "1" to "0", "null" to "null", "[]" to "{}")
         for ((dispatchable, driver) in cases) {
             val json = flagsSpec(
                 dispatchable = dispatchable,
                 driver = driver,
             )
-            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+            val spec = decodeKoreSpec(json = json)
+            val model = spec.modules
+                .single()
+                .viewModels
+                .single()
+            assertNull(actual = model.dispatchable)
+            assertNull(
+                actual = model.intents
+                    .single()
+                    .fields
+                    .single()
+                    .required,
+            )
+            val encoded = encodeKoreSpec(spec = spec)
+            assertTrue(actual = """"dispatchable":false""" in encoded)
+            assertTrue(actual = """"required":false""" in encoded)
+            assertFalse(actual = """"driver":""" in encoded)
+            assertFalse(actual = """"navigates":""" in encoded)
+        }
+    }
+
+    @Test
+    fun givenExplicitFlags_whenEncoding_thenOnlyEmitAllowedConstants() {
+        for (value in listOf(true, false)) {
+            val json = flagsSpec(
+                dispatchable = value.toString(),
+                driver = value.toString(),
+            )
+            val spec = decodeKoreSpec(json = json)
+            val original = spec.modules.single()
+            val action = original.viewModels
+                .single()
+                .intents
+                .single()
+                .action
+            assertEquals(
+                expected = value,
+                actual = original.screens
+                    .orEmpty()
+                    .single()
+                    .driver,
+            )
+            assertEquals(
+                expected = value,
+                actual = action.driver,
+            )
+            assertEquals(
+                expected = value,
+                actual = action.navigates,
+            )
+            val encoded = encodeKoreSpec(spec = spec)
             val module = decodeKoreSpec(json = encoded).modules.single()
             val model = module.viewModels.single()
             val intent = model.intents.single()
-            assertNull(actual = model.dispatchable)
-            assertNull(
+            assertEquals(
+                expected = value,
+                actual = model.dispatchable,
+            )
+            assertEquals(
+                expected = value,
+                actual = intent.fields.single().required,
+            )
+            assertEquals(
+                expected = if (value) null else false,
                 actual = module.screens
                     .orEmpty()
                     .single()
                     .driver,
             )
-            assertNull(actual = intent.action.driver)
-            assertNull(actual = intent.action.navigates)
-            assertNull(actual = intent.fields.single().required)
-            assertFalse(actual = """"dispatchable":""" in encoded)
-            assertFalse(actual = """"driver":""" in encoded)
-            assertFalse(actual = """"navigates":""" in encoded)
-            assertFalse(actual = """"required":null""" in encoded)
-        }
-    }
-
-    @Test
-    fun givenExplicitFlags_whenRoundTripped_thenKeepBothBooleanValues() {
-        for (value in listOf("true", "false")) {
-            val json = flagsSpec(
-                dispatchable = value,
-                driver = value,
-            )
-            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
             assertEquals(
-                expected = KoreSpecJson.parseToJsonElement(string = json),
-                actual = KoreSpecJson.parseToJsonElement(string = encoded),
+                expected = if (value) null else false,
+                actual = intent.action.driver,
+            )
+            assertEquals(
+                expected = if (value) true else null,
+                actual = intent.action.navigates,
             )
         }
     }
 
+    // KORE_UPDATE_SPEC_FIXTURES=1 ./gradlew :kore-spec:desktopTest --rerun-tasks
     @Test
-    fun givenCompilerFixtures_whenEncoding_thenMatchCliFixtures() {
+    fun givenKotlinModels_whenEncoding_thenMatchAllCliFixtures() {
+        val directory = File("../cli/testdata/kotlin-spec")
+        val fixtures = mutableMapOf(
+            "empty" to KoreSpec(schemaVersion = 4),
+            "defaults" to KoreSpec(
+                schemaVersion = 4,
+                modules = listOf(ModuleSpec(), populatedDefaults()),
+            ),
+            "flags" to KoreSpec(
+                schemaVersion = 4,
+                modules = listOf(element = flagVariants()),
+            ),
+        )
         for (name in listOf("notes", "raw", "graph")) {
             val source = File("../kore-compiler/src/test/resources/spec/$name.json").readText()
             // Solo notes ya incluye la envoltura de versión del documento.
             val document = if (name == "notes") source else """{"schemaVersion":4,"modules":[$source]}"""
-            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = document))
+            val spec = decodeKoreSpec(json = document)
             assertEquals(
                 expected = KoreSpecJson.parseToJsonElement(string = document),
-                actual = KoreSpecJson.parseToJsonElement(string = encoded),
+                actual = KoreSpecJson.parseToJsonElement(string = encodeKoreSpec(spec = spec)),
                 message = name,
             )
+            fixtures[name] = spec
+        }
+        fixtures.forEach { (name, spec) ->
+            val file = directory.resolve(relative = "$name.json")
+            val encoded = encodeKoreSpec(spec = spec) + "\n"
+            if (System.getenv("KORE_UPDATE_SPEC_FIXTURES") == "1") {
+                directory.mkdirs()
+                file.writeText(text = encoded)
+            }
             assertEquals(
-                expected = File("../cli/testdata/kotlin-spec/$name.json").readText().trimEnd(),
+                expected = file.readText(),
                 actual = encoded,
                 message = name,
             )
+        }
+        assertEquals(
+            expected = fixtures.keys,
+            actual = directory
+                .listFiles()
+                .orEmpty()
+                .filter { it.extension == "json" }
+                .map { it.nameWithoutExtension }
+                .toSet(),
+        )
+    }
+
+    private fun populatedDefaults(): ModuleSpec = ModuleSpec(
+        screens = listOf(
+            element = ScreenSpec(
+                kind = ScreenKind.Screen,
+                inputSchema = inputSchema,
+            ),
+        ),
+        guards = listOf(element = GuardSpec()),
+        shells = listOf(element = ShellSpec()),
+        graphs = listOf(element = GraphSpec()),
+        viewModels = listOf(
+            ViewModelSpec(),
+            ViewModelSpec(
+                intents = listOf(
+                    IntentSpec(inputSchema = inputSchema),
+                    IntentSpec(
+                        inputSchema = inputSchema,
+                        fields = listOf(element = IntentFieldSpec()),
+                    ),
+                ),
+            ),
+        ),
+        useCases = listOf(CallableSpec(), CallableSpec(params = listOf(element = FieldSpec()))),
+        repositories = listOf(element = BindingSpec()),
+        dataSources = listOf(element = BindingSpec()),
+        apis = listOf(ApiSpec(), ApiSpec(endpoints = listOf(element = EndpointSpec()))),
+        substates = listOf(ShapeSpec(), ShapeSpec(fields = listOf(element = FieldSpec()))),
+    )
+
+    private fun flagVariants(): ModuleSpec {
+        val flags = listOf(null, false, true)
+        val schema = KoreSpecJson
+            .parseToJsonElement(
+                string = $$"""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object",
+                "description":"","properties":{"":{"enum":[null,true,1.0000000000000001,18446744073709551616]}},
+                "required":["",""],"additionalProperties":false,"$defs":{"x":{"extra":42}}}""",
+            ).jsonObject
+        return ModuleSpec(
+            screens = listOf(
+                ScreenSpec(
+                    kind = ScreenKind.Screen,
+                    inputSchema = schema,
+                    guards = emptyList(),
+                ),
+                ScreenSpec(
+                    kind = ScreenKind.Dialog,
+                    inputSchema = schema,
+                    driver = false,
+                    shell = ScreenShell.Override(key = null),
+                    guards = listOf("", "A", "a"),
+                ),
+                ScreenSpec(
+                    kind = ScreenKind.BottomSheet,
+                    inputSchema = schema,
+                    driver = true,
+                    shell = ScreenShell.Override(key = ""),
+                ),
+            ),
+            graphs = listOf(element = GraphSpec(guards = listOf("", ""))),
+            viewModels = flags.map { flag ->
+                ViewModelSpec(
+                    dispatchable = flag,
+                    intents = flags.map { navigates ->
+                        IntentSpec(
+                            inputSchema = schema,
+                            fields = flags.map { IntentFieldSpec(required = it) },
+                            action = ActionSpec(
+                                driver = flag,
+                                navigates = navigates,
+                                navigatesTo = listOf(element = RouteSpec()),
+                            ),
+                        )
+                    },
+                )
+            },
+        )
+    }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @Test
+    fun givenInvalidNestedLiteral_whenEncoding_thenRejectIt() {
+        for (literal in listOf(JsonUnquotedLiteral(value = "0,1"), JsonPrimitive(value = Double.NaN))) {
+            val properties = JsonObject(content = mapOf(pair = "x" to literal))
+            val schema = JsonObject(content = inputSchema + ("properties" to properties))
+            val screen = ScreenSpec(
+                kind = ScreenKind.Screen,
+                inputSchema = schema,
+            )
+            val module = ModuleSpec(screens = listOf(element = screen))
+            assertFailsWith<IllegalArgumentException> {
+                encodeKoreSpec(
+                    spec = KoreSpec(
+                        schemaVersion = 4,
+                        modules = listOf(element = module),
+                    ),
+                )
+            }
         }
     }
 

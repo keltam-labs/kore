@@ -13,9 +13,16 @@ import (
 )
 
 func TestKotlinSpecFixtures(t *testing.T) {
-	for _, name := range []string{"notes", "raw", "graph"} {
-		t.Run(name, func(t *testing.T) {
-			data, err := os.ReadFile(filepath.Join("testdata", "kotlin-spec", name+".json"))
+	files, err := filepath.Glob(filepath.Join("testdata", "kotlin-spec", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no Kotlin spec fixtures found")
+	}
+	for _, file := range files {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			data, err := os.ReadFile(file)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -13,6 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonUnquotedLiteral
@@ -34,17 +35,31 @@ public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromStrin
 }
 
 /**
- * Escribe un documento v4. A diferencia de [decodeKoreSpec], exige tipos de pantalla
- * conocidos, guards sin repetir y un inputSchema para cada pantalla e intent.
- * Valida la cabecera de inputSchema y conserva sin interpretar las propiedades y definiciones.
+ * Escribe v4 según cli/kore-spec.schema.json. Solo normaliza la copia que se va a escribir.
  *
- * @throws IllegalArgumentException si el modelo incumple estas condiciones o la versión no es 4.
+ * | Restricción | Campos | Escritura |
+ * | --- | --- | --- |
+ * | const | schemaVersion | Rechaza versiones distintas de 4. |
+ * | required, type | viewModel.dispatchable, intentField.required | Usa false si faltan. |
+ * | const | screen.driver, action.driver, action.navigates | Solo emite driver=false y navigates=true. |
+ * | enum | screen.kind | Rechaza Unknown. Admite Screen, Dialog y BottomSheet. |
+ * | uniqueItems | screen.guards | Rechaza duplicados. graph.guards admite repeticiones. |
+ * | type | screen.shell | Omite Inherit, conserva null o la cadena de Override. |
+ * | required, type | screen.inputSchema, intent.inputSchema | Exige un objeto en ambos. |
+ * | required, const | inputSchema: $schema, type, additionalProperties | Exige draft 2020-12, object y false. |
+ * | required, type | inputSchema: properties, required | Exige un objeto y una lista de cadenas. |
+ * | type, additionalProperties | inputSchema | Solo admite además description (cadena) y $defs (objeto). |
+ * | JSON libre | Dentro de properties y $defs | Conserva el contenido y rechaza literales sin comillas inválidos. |
+ * | required, type, items, additionalProperties | Resto de objetos y listas | Tipos y `@EncodeDefault`. |
+ * | minLength, pattern, minItems | Ninguno | Se permiten cadenas y listas vacías. |
+ *
+ * @throws IllegalArgumentException si no hay representación válida equivalente.
  */
 public fun encodeKoreSpec(spec: KoreSpec): String {
     require(value = spec.schemaVersion == 4) { "Unsupported schemaVersion: ${spec.schemaVersion}. Expected 4." }
-    for ((index, module) in spec.modules.withIndex()) {
+    val modules = spec.modules.mapIndexed { index, module ->
         val location = "Module ${module.id.ifEmpty { "[$index]" }}"
-        for ((position, screen) in module.screens.orEmpty().withIndex()) {
+        val screens = module.screens?.mapIndexed { position, screen ->
             val destination = "$location, screen ${screen.route.name.ifEmpty { "[$position]" }}"
             require(value = screen.kind != ScreenKind.Unknown) { "$destination: unknown screen kind." }
             validateInputSchema(
@@ -53,19 +68,35 @@ public fun encodeKoreSpec(spec: KoreSpec): String {
             )
             val guards = screen.guards.orEmpty()
             require(value = guards.size == guards.toSet().size) { "$destination: duplicate guards." }
+            screen.copy(driver = screen.driver?.takeUnless { it })
         }
-        for ((position, model) in module.viewModels.withIndex()) {
-            for ((variant, intent) in model.intents.withIndex()) {
-                val owner = model.name.ifEmpty { "[$position]" }
+        val models = module.viewModels.mapIndexed { position, model ->
+            val owner = model.name.ifEmpty { "[$position]" }
+            val intents = model.intents.mapIndexed { variant, intent ->
                 val name = intent.name.ifEmpty { "[$variant]" }
                 validateInputSchema(
                     schema = intent.inputSchema,
                     location = "$location, ViewModel $owner, intent $name",
                 )
+                intent.copy(
+                    fields = intent.fields.map { it.copy(required = it.required ?: false) },
+                    action = intent.action.copy(
+                        driver = intent.action.driver?.takeUnless { it },
+                        navigates = intent.action.navigates?.takeIf { it },
+                    ),
+                )
             }
+            model.copy(
+                dispatchable = model.dispatchable ?: false,
+                intents = intents,
+            )
         }
+        module.copy(
+            screens = screens,
+            viewModels = models,
+        )
     }
-    return KoreSpecJson.encodeToString(value = spec)
+    return KoreSpecJson.encodeToString(value = spec.copy(modules = modules))
 }
 
 private object StrictBooleanSerializer : KSerializer<Boolean?> by Boolean.serializer().nullable {
@@ -97,10 +128,10 @@ private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.ser
     private fun JsonElement.withExactNumbers(): JsonElement = when (this) {
         is JsonObject -> withExactNumbers()
         is JsonArray -> JsonArray(content = map { it.withExactNumbers() })
-        is JsonPrimitive -> if (!isString && number.matches(input = content)) {
-            JsonUnquotedLiteral(value = content)
-        } else {
-            this
+        is JsonPrimitive -> when {
+            isString || this === JsonNull || content == "true" || content == "false" -> this
+            number.matches(input = content) -> JsonUnquotedLiteral(value = content)
+            else -> throw IllegalArgumentException("Invalid JSON literal in inputSchema: $content")
         }
     }
 }
