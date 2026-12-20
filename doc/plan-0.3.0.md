@@ -1,6 +1,6 @@
 # Plan de la 0.3.0: multimódulo sin configuración
 
-La `0.3.0` es la segunda etapa de la [hoja de ruta](hoja-de-ruta.md). Hoy cada feature declara una clase `@KoreModule` y
+La `0.3.0` es la segunda etapa de la [hoja de ruta](roadmap.es.md). Hoy cada feature declara una clase `@KoreModule` y
 la app la lista en `@Kore(modules = …)`: dos pasos a mano por módulo, y si uno se olvida, el módulo de Koin
 de la feature no se carga. Además, configurar KSP en un módulo multiplataforma requiere copiar varias líneas
 del README.
@@ -172,7 +172,7 @@ Cada fase es una rama y un PR a `main`.
    El plugin incorpora `testing()` para agregar `kore-test` a las pruebas de notas. La prueba de integración carga
    los registros generados y resuelve los ViewModels, el caso de uso, el repositorio y el cliente HTTP.
 4. **La documentación y la `v0.3.0`. Hecha (#29).** El README («Usarlo» pasa a ser el plugin, con la
-   configuración a mano como alternativa), la guía, `procesador.md`, la hoja de ruta y el CHANGELOG. El tag
+   configuración a mano como alternativa), la guía, `processor.es.md`, la hoja de ruta y el CHANGELOG. El tag
    se pone tras integrar el PR y preparar la sección de la versión en el CHANGELOG.
 
 ---

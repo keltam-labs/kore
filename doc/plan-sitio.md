@@ -30,7 +30,7 @@ verificación del proyecto `00-muestra` con Gradle.
 | Pruebas y registros contra Kore del checkout | Un PR del procesador o del runtime puede romper un ejemplo publicado. |
 | Una invocación Gradle para todo el tutorial | Comparte configuración, compilación de Kore y caché entre pasos. |
 | Grabador en los tests del tutorial | El formato sirve a la web y puede evolucionar junto con sus ejemplos. |
-| Diagnósticos derivados de `doc/procesador.md` | La referencia parte del catálogo que ya mantiene el repo. |
+| Diagnósticos derivados de `doc/processor.md` y `doc/processor.es.md` | La referencia parte del catálogo que ya mantiene el repo. |
 
 ### Forma del sitio
 
@@ -46,9 +46,9 @@ verificación del proyecto `00-muestra` con Gradle.
 ### Qué queda en el repo
 
 El [README](../README.md) conserva instalación, compatibilidad, comandos y enlace al sitio. La
-[guía](guia.md) se queda completa como recorrido compacto junto a [la demo Desktop](../samples/desktop/README.md).
+[guía](guide.es.md) se queda completa como recorrido compacto junto a [la demo Desktop](../samples/desktop/README.md).
 Al publicar, añadirle un enlace al tutorial ampliado. Las reglas de generación y diagnóstico viven en
-[El procesador](procesador.md) y el contrato de pruebas en [Testear un ViewModel](testear.md).
+[El procesador](processor.es.md) y el contrato de pruebas en [Testear un ViewModel](testing.es.md).
 
 | Sección | Contenido |
 |---|---|
@@ -162,7 +162,7 @@ respeto por movimiento reducido y una primera vista legible sin JavaScript. El b
 - El pipeline propio de Kore enlaza una anotación real con su lectura por KSP, el despacho y registro generados y
   la resolución en Koin. Usar una acción del paso 02 y, para descubrimiento de módulos, una pista y
   `KoreModules.kt` del paso 13. Cada etapa muestra su fuente y distingue compilación de ejecución.
-- `tools/diagnostics.mjs` extrae las tablas de [El procesador](procesador.md) y genera
+- `tools/diagnostics.mjs` extrae las tablas de [El procesador](processor.es.md) y [su versión en inglés](processor.md) y genera
   `src/data/diagnostics.json` con mensaje, corrección, grupo, severidad y ancla editorial. Buscar por mensaje y
   filtrar por grupo y severidad. Versionar y comprobar el JSON en CI con `npm run diagnostics -- --check`.
   Validar unicidad y enlaces, y admitir en el validador solo anclas dinámicas presentes en el catálogo.

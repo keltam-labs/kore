@@ -616,7 +616,9 @@ fails on the first artifact that already exists. Choose either recovery path.
 
 - Delete version `X.Y.Z` from each package that uploaded successfully in GitHub Packages.
   On the package page, open *Package settings* › *Manage versions*. Then rerun the workflow.
-- Skip that number and publish the next version, `vX.Y.(Z+1)`, from the same commit.
+- Skip that version. In a new commit on `main`, bump `var version` in `cli/cli.go` to the next
+  patch version and add a section for it to both `CHANGELOG.md` and `CHANGELOG.es.md`.
+  Then create the annotated tag `vX.Y.(Z+1)` on that new commit and push the tag.
 
 ## Commercial license
 

@@ -6,7 +6,7 @@ puede consultar en ejecución y las herramientas pueden leer como JSON.
 
 El plan recoge las decisiones D1 a D9 y las de metadatos de la especificación de la 0.5.0 del 6 de diciembre
 de 2026. El descubrimiento de módulos parte del mecanismo del [plan de la 0.3.0](plan-0.3.0.md).
-La [hoja de ruta](hoja-de-ruta.md) da el contexto de la versión.
+La [hoja de ruta](roadmap.es.md) da el contexto de la versión.
 
 ## Estado
 

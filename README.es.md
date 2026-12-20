@@ -614,7 +614,9 @@ ya subió. Hay dos salidas:
 
 - Borrar en GitHub Packages la versión `X.Y.Z` de cada paquete que alcanzó a subir (en la página del paquete,
   *Package settings* › *Manage versions*) y volver a correr el workflow.
-- Dejar ese número y publicar la siguiente versión, `vX.Y.(Z+1)`, desde el mismo commit.
+- Saltar esa versión. En un nuevo commit en `main`, subir `var version` en `cli/cli.go` a la siguiente
+  versión de parche y agregar la sección correspondiente en `CHANGELOG.md` y `CHANGELOG.es.md`.
+  Después, crear el tag anotado `vX.Y.(Z+1)` sobre ese nuevo commit y subir el tag.
 
 ## Licencia comercial
 

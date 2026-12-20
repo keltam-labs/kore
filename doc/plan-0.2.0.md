@@ -1,6 +1,6 @@
 # Plan de la 0.2.0: las capas de Clean Architecture
 
-La `0.2.0` es la primera etapa de la [hoja de ruta](hoja-de-ruta.md): anotaciones para los casos de uso, los
+La `0.2.0` es la primera etapa de la [hoja de ruta](roadmap.es.md): anotaciones para los casos de uso, los
 repositorios y las fuentes de datos, que el procesador valida al compilar y registra en Koin con el ciclo de vida de
 su capa, y `@Single`, `@Factory` y `@Named` propias de Kore para lo que no tiene capa, así un proyecto no necesita
 Koin Annotations. El multimódulo sin configuración es de la `0.3.0`; la comprobación de las dependencias entre capas,
@@ -212,8 +212,8 @@ Cada fase es una rama y un PR a `main`.
      ViewModel pide el caso de uso y el repositorio, y delega el acceso HTTP a la capa de datos. El `HttpClient` del `appModule`
      escrito a mano pasa a una función `@Single`; el `FakeServer` lo siguen pasando la app y el test, que lo quiere sin
      latencia.
-4. **La documentación y la `v0.2.0`.** Una sección «Las capas» en la [guía](guia.md), las reglas y los errores
-   nuevos en [El procesador](procesador.md), la hoja de ruta al día, la sección `0.2.0` del CHANGELOG y el tag.
+4. **La documentación y la `v0.2.0`.** Una sección «Las capas» en la [guía](guide.es.md), las reglas y los errores
+   nuevos en [El procesador](processor.es.md), la hoja de ruta al día, la sección `0.2.0` del CHANGELOG y el tag.
 
 ---
 
