@@ -7,6 +7,7 @@ description = "Kore: annotations and MVI runtime (KoreViewModel, UiState, UiInte
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":kore-spec"))
             api(project(":kore-annotations"))
             implementation(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)

@@ -60,6 +60,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -75,6 +76,52 @@ class KoreDriverDesktopTest {
     @AfterTest
     fun closeKoin() {
         stopKoin()
+    }
+
+    // Snapshots from origin/main (b2dd0107), one line per operation. Only the entry ID varies.
+    @Test
+    fun givenSpecVariants_whenReadingDriver_thenMatchesOriginalWireText() = runComposeUiTest {
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        val navigation = startNavigation()
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreenId(host = MainHost))
+        val directory = File("src/desktopTest/resources/driver")
+        val inputs = directory.listFiles().orEmpty().filter { it.name.endsWith(suffix = ".input.json") }
+        assertTrue(actual = inputs.isNotEmpty())
+        for (input in inputs) {
+            val driver = KoreDriver(
+                navigation = navigation,
+                specJson = input.readText(),
+            )
+            val name = input.name.removeSuffix(suffix = ".input.json")
+            val expected = directory.resolve(relative = "$name.expected.jsonl").readLines()
+            val screen = Json
+                .parseToJsonElement(string = expected.first())
+                .jsonObject
+                .objects(key = "screens")
+                .single()
+            val recorded = screen.string(key = "screen")
+            val screens = if (recorded == null) {
+                expected.first()
+            } else {
+                expected.first().replace(
+                    oldValue = """"screen":"$recorded"""",
+                    newValue = """"screen":"$active"""",
+                )
+            }
+            assertEquals(
+                expected = listOf(element = screens) + expected.drop(n = 1),
+                actual = listOf(
+                    driver.screens().toString(),
+                    driver.spec().toString(),
+                    Json.encodeToString(value = driver.tools()),
+                ),
+                message = name,
+            )
+        }
     }
 
     @Test

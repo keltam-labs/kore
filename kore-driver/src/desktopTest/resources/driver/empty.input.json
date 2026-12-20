@@ -1,0 +1,1 @@
+{"schemaVersion":4,"modules":[{"screens":[{"route":{"type":"main"},"viewModel":"M","driver":true},{"route":{"type":""}}],"viewModels":[{"name":"M","dispatchable":true,"intents":[{"type":""},{},{"type":1}]}]}]}

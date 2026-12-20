@@ -55,7 +55,7 @@ jobs:
             exit 1
           fi
           failed=0
-          for artifact in kore kore-annotations kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin kore-ktlint-rules kore-named-arguments; do
+          for artifact in kore kore-annotations kore-spec kore-output kore-sync kore-compose kore-navigation kore-driver kore-mcp kore-agent kore-agent-ui kore-speech kore-speech-whisper kore-networking kore-compiler kore-test kore-gradle-plugin kore-ktlint-rules kore-named-arguments; do
             for extension in pom module; do
               file="$HOME/.m2/repository/com/keltam/kore/$artifact/$version/$artifact-$version.$extension"
               if [[ ! -s "$file" ]]; then
@@ -73,7 +73,7 @@ jobs:
             echo "::error::Missing plugin marker or dependency in $pom"
             failed=1
           fi
-          for artifact in kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
+          for artifact in kore-spec kore-output kore-sync kore-networking kore-agent-ui kore-speech kore-speech-whisper; do
             file="$HOME/.m2/repository/com/keltam/kore/$artifact/$version/$artifact-$version.module"
             if [[ "$artifact" == kore-speech-whisper ]]; then
               expected='[]'
@@ -93,7 +93,7 @@ jobs:
         run: bash .github/scripts/check-speech-consumers.sh
       - name: Test published chat with automatic and manual startup
         run: bash .github/scripts/check-agent-chat-consumers.sh
-      - name: Test typed results from Maven Local
+      - name: Test typed results and serialization-core consumers from Maven Local
         run: bash .github/scripts/check-output-consumers.sh
       - name: Test per-key queues from Maven Local
         run: bash .github/scripts/check-sync-consumers.sh

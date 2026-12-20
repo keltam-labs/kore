@@ -13,6 +13,7 @@ description = "Kore: typed destinations and Navigation Compose hosts"
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":kore-spec"))
             api(project(":kore-compose"))
             api(libs.navigation.compose)
             api(libs.kotlinx.serialization.json)

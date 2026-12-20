@@ -2,11 +2,16 @@ package com.keltam.kore.navigation
 
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.normalizeKoreSpecModule
+import com.keltam.kore.spec.GraphSpec
+import com.keltam.kore.spec.KoreSpecJson
+import com.keltam.kore.spec.ScreenKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -40,6 +45,25 @@ public fun koreGraphSpec(
     }
     val module = Json.parseToJsonElement(string = moduleJson).jsonObject
     val graphList = module["graphs"] as JsonArray
+
+    fun resolve(name: String): GraphSpec {
+        val graph = graphs.getValue(key = name)
+        return GraphSpec(
+            name = name,
+            host = nameOf(type = graph.host::class),
+            compactHost = graph.compactHost?.let { nameOf(type = it::class) },
+            transition = graph.transition?.let { nameOf(type = it::class) },
+            shell = graph.shell?.let { nameOf(type = it::class) },
+            guards = graph.guards.map { nameOf(type = it::class) },
+        )
+    }
+    val resolved = graphList.map {
+        resolve(
+            name = it.jsonObject
+                .getValue(key = "name")
+                .jsonPrimitive.content,
+        )
+    }
     return buildJsonObject {
         module.forEach { (key, value) ->
             put(
@@ -47,49 +71,10 @@ public fun koreGraphSpec(
                 element = value,
             )
         }
-        putJsonArray(key = "graphs") {
-            graphList.forEach { element ->
-                val name = element.jsonObject
-                    .getValue(key = "name")
-                    .jsonPrimitive.content
-                val graph = graphs.getValue(key = name)
-                add(
-                    element = buildJsonObject {
-                        put(
-                            key = "name",
-                            value = name,
-                        )
-                        put(
-                            key = "host",
-                            value = nameOf(type = graph.host::class),
-                        )
-                        graph.compactHost
-                            ?.let { nameOf(type = it::class) }
-                            ?.let {
-                                put(
-                                    key = "compactHost",
-                                    value = it,
-                                )
-                            }
-                        graph.transition?.let { nameOf(type = it::class) }?.let {
-                            put(
-                                key = "transition",
-                                value = it,
-                            )
-                        }
-                        graph.shell?.let { nameOf(type = it::class) }?.let {
-                            put(
-                                key = "shell",
-                                value = it,
-                            )
-                        }
-                        putJsonArray(
-                            key = "guards",
-                        ) { graph.guards.map { nameOf(type = it::class) }.forEach { add(value = it) } }
-                    },
-                )
-            }
-        }
+        put(
+            key = "graphs",
+            element = KoreSpecJson.encodeToJsonElement(value = resolved),
+        )
         (module["screens"] as? JsonArray)?.let { screens ->
             putJsonArray(key = "screens") {
                 screens.forEach { element ->
@@ -102,7 +87,7 @@ public fun koreGraphSpec(
                         .jsonPrimitive.content
                     val graphShell = graph.shell?.let { nameOf(type = it::class) }
                     val graphTransition = graph.transition?.let { nameOf(type = it::class) }
-                    val isScreen = screen.getValue(key = "kind").jsonPrimitive.content == "Screen"
+                    val isScreen = screen.getValue(key = "kind").jsonPrimitive.content == ScreenKind.Screen.name
                     add(
                         element = buildJsonObject {
                             screen.forEach { (key, value) ->
@@ -171,40 +156,13 @@ public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
         )
         putJsonArray(key = "modules") {
             modules.forEach { module ->
-                add(
-                    element = buildJsonObject {
-                        module.forEach { (key, value) ->
-                            put(
-                                key = key,
-                                element = value,
-                            )
-                        }
-                        putJsonArray(key = "viewModels") {
-                            (module.getValue(key = "viewModels") as JsonArray).forEach { item ->
-                                val model = item.jsonObject
-                                val description = descriptions[model.getValue(key = "name").jsonPrimitive.content]
-                                if (description == null) {
-                                    add(element = model)
-                                } else {
-                                    add(
-                                        element = buildJsonObject {
-                                            model.forEach { (key, value) ->
-                                                put(
-                                                    key = key,
-                                                    element = value,
-                                                )
-                                            }
-                                            put(
-                                                key = "description",
-                                                element = description,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    },
-                )
+                val models = module.getValue(key = "viewModels") as JsonArray
+                val updated = models.map { item ->
+                    val model = item.jsonObject
+                    val description = descriptions[model.getValue(key = "name").jsonPrimitive.content]
+                    if (description == null) model else JsonObject(content = model + ("description" to description))
+                }
+                add(element = JsonObject(content = module + ("viewModels" to JsonArray(content = updated))))
             }
         }
     }.toString()

@@ -75,6 +75,7 @@ allprojects {
         resolutionStrategy.dependencySubstitution {
             substitute(module("com.keltam.kore:kore")).using(project(":kore"))
             substitute(module("com.keltam.kore:kore-annotations")).using(project(":kore-annotations"))
+            substitute(module("com.keltam.kore:kore-spec")).using(project(":kore-spec"))
             substitute(module("com.keltam.kore:kore-output")).using(project(":kore-output"))
             substitute(module("com.keltam.kore:kore-sync")).using(project(":kore-sync"))
             substitute(module("com.keltam.kore:kore-compose")).using(project(":kore-compose"))

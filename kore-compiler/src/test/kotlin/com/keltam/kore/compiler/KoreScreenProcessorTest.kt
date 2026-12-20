@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import com.keltam.kore.KoreInternalApi
 import com.keltam.kore.KoreModuleHint
 import com.keltam.kore.KoreViewModel
+import com.squareup.kotlinpoet.CodeBlock
 import com.tschuchort.compiletesting.JvmCompilationResult
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
@@ -298,8 +299,25 @@ class KoreScreenProcessorTest {
             actual = result.exitCode,
             message = result.messages,
         )
+        val literal = CodeBlock
+            .of(
+                format = "%S",
+                specFixture(name = "raw"),
+            ).toString()
+        val generated = result.generatedFilesByName().getValue(key = "KoreSpec_screens.kt")
+        assertEquals(
+            expected = literal,
+            actual = generated
+                .substringAfter(delimiter = "koreGraphSpec(")
+                .substringBefore(delimiter = ", mapOf("),
+        )
+        val json = result.run(className = "demo.ProbeQuery")
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[${specFixture(name = "graph")}]}""",
+            actual = json,
+        )
         val spec = Json
-            .parseToJsonElement(string = result.run(className = "demo.ProbeQuery"))
+            .parseToJsonElement(string = json)
             .jsonObject
             .getValue(key = "modules")
             .jsonArray

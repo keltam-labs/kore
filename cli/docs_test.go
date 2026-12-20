@@ -12,6 +12,44 @@ import (
 	"testing"
 )
 
+func TestKotlinSpecFixtures(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("testdata", "kotlin-spec", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no Kotlin spec fixtures found")
+	}
+	for _, file := range files {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := readSpec(data); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestKotlinSpecVersions(t *testing.T) {
+	for _, name := range []string{"valid", "invalid"} {
+		data, err := os.ReadFile(filepath.Join("testdata", "kotlin-spec", "versions", name+".jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, document := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+			t.Run(name+"/"+document, func(t *testing.T) {
+				_, err := readSpec([]byte(document))
+				if (err == nil) != (name == "valid") {
+					t.Fatalf("unexpected validation result for %s: %v", document, err)
+				}
+			})
+		}
+	}
+}
+
 func TestDocsGolden(t *testing.T) {
 	root := tempProject(t)
 	spec := filepath.Join("testdata", "docs", "spec.json")

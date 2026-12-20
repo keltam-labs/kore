@@ -2,6 +2,8 @@ package com.keltam.kore.compiler.generator
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.keltam.kore.compiler.model.ModuleHint
+import com.keltam.kore.spec.KoreSpecJson
+import com.keltam.kore.spec.ModuleSpec
 import com.squareup.kotlinpoet.ANY
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
@@ -16,7 +18,6 @@ import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.ksp.toClassName
-import kotlinx.serialization.json.JsonObject
 
 /** Writes the module JSON and references to transitive fragments. */
 internal object KoreSpecGenerator {
@@ -25,7 +26,7 @@ internal object KoreSpecGenerator {
 
     fun generate(
         hint: ModuleHint,
-        local: JsonObject,
+        local: ModuleSpec,
         included: List<ModuleHint>,
         graphs: List<KSClassDeclaration>,
         navigationKeys: List<KSClassDeclaration>,
@@ -46,7 +47,7 @@ internal object KoreSpecGenerator {
                             .builder()
                             .beginControlFlow(controlFlow = "lazy")
                             .apply {
-                                val raw = jsonLiteral(json = local.toString())
+                                val raw = jsonLiteral(json = KoreSpecJson.encodeToString(value = local))
                                 if (graphs.isEmpty()) {
                                     addStatement(
                                         format = "%L",

@@ -13,6 +13,7 @@ description = "Kore: query and operate an in-process app"
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":kore-spec"))
             api(project(":kore-navigation"))
         }
         named("desktopTest").dependencies {

@@ -139,3 +139,7 @@ private fun validate(
 internal fun JsonObject.objects(key: String) = getValue(key = key).jsonArray.map { it.jsonObject }
 
 internal fun JsonObject.string(key: String) = getValue(key = key).jsonPrimitive.content
+
+/** Output from origin/main (b2dd0107) before and after koreGraphSpec and without navigation. */
+internal fun specFixture(name: String): String =
+    checkNotNull(value = KoreSpecProcessorTest::class.java.getResource("/spec/$name.json")).readText()

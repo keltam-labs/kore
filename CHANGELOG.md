@@ -9,6 +9,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Added
 
+- `kore-spec` shares the typed v4 model across the compiler, runtime, navigation and driver. The JSON format stays the same.
+
 - The CLI generates desktop screen tests with Compose and Koin, Android startup tests with
   Robolectric and integration tests with real in-memory stores or `fakeHttpClient`. `kore new api`
   tests the generated implementation and mapper in `<X>RemoteDSIntegrationTest`. The generated
