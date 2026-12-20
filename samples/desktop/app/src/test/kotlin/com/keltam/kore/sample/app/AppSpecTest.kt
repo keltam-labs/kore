@@ -75,16 +75,23 @@ class AppSpecTest {
         )
         assertEquals(
             expected = routes,
-            actual = screens.map {
-                assertEquals(
-                    expected = "Screen",
-                    actual = it.jsonObject.getValue(key = "kind").jsonPrimitive.content,
-                )
-                routeType(route = it.jsonObject.getValue(key = "route").jsonObject)
-            }.toSet(),
+            actual = screens
+                .map {
+                    assertEquals(
+                        expected = "Screen",
+                        actual = it.jsonObject
+                            .getValue(key = "kind")
+                            .jsonPrimitive.content,
+                    )
+                    routeType(route = it.jsonObject.getValue(key = "route").jsonObject)
+                }.toSet(),
         )
         val destinations = intents.flatMap {
-            it.jsonObject.getValue(key = "action").jsonObject.getValue(key = "navigatesTo").jsonArray
+            it.jsonObject
+                .getValue(key = "action")
+                .jsonObject
+                .getValue(key = "navigatesTo")
+                .jsonArray
         }
         assertEquals(
             expected = routes,
@@ -113,7 +120,12 @@ class AppSpecTest {
                 "$app.NotesMenuIntent.OpenNotes",
                 "$app.NotesMenuIntent.OpenAbout",
             ),
-            actual = intents.map { it.jsonObject.getValue(key = "type").jsonPrimitive.content }.toSet(),
+            actual = intents
+                .map {
+                    it.jsonObject
+                        .getValue(key = "type")
+                        .jsonPrimitive.content
+                }.toSet(),
         )
     }
 
