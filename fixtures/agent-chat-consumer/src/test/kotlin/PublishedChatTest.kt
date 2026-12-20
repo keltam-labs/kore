@@ -121,7 +121,10 @@ class PublishedChatTest {
             onNodeWithText("Notes: 0").assertIsDisplayed()
             val screen = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
             val screenId = JsonPrimitive(value = screen.screen)
-            assertEquals(expected = "notas", actual = screen.route.type)
+            assertEquals(
+                expected = "notas",
+                actual = screen.route.type,
+            )
             assertEquals(
                 expected = mapOf("add-note" to "Add a note", "clear-notes" to "Clear notes"),
                 actual = screen.intents.associate { it.type to it.description },

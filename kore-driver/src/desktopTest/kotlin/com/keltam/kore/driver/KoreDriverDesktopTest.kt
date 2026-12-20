@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.keltam.kore.DestinationKind
 import com.keltam.kore.DispatcherProvider
+import com.keltam.kore.KoreDispatchTimeoutException
 import com.keltam.kore.KoreDispatchers
 import com.keltam.kore.KoreIntentDecodingException
 import com.keltam.kore.KoreIntentValidationException
@@ -48,6 +49,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -76,6 +78,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -1186,9 +1189,8 @@ class KoreDriverDesktopTest {
     )
 
     @Test
-    fun givenDelayedBinding_whenScreenIsHidden_thenRejectsBeforeDecoding() = checkRevocation(
-        revoked = KoreOperation.Screen(type = "main"),
-    )
+    fun givenDelayedBinding_whenScreenIsHidden_thenRejectsBeforeDecoding() =
+        checkRevocation(revoked = KoreOperation.Screen(type = "main"))
 
     private fun checkRevocation(revoked: KoreOperation) = runComposeUiTest {
         val navigation = startNavigation(bindImmediately = false)
@@ -1256,7 +1258,9 @@ class KoreDriverDesktopTest {
             navigation = navigation,
             specJson = driverSpec,
             policy = KoreDriverPolicy { operation ->
-                if (operation is KoreOperation.Dispatch) dispatched = true
+                if (operation is KoreOperation.Dispatch) {
+                    dispatched = true
+                }
                 check(value = !dispatched || operation !is KoreOperation.Screen) { "Visibility failed" }
                 true
             },
@@ -1651,6 +1655,118 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenNestedTimeout_whenActionMutatesState_thenReportsExecutionFailure() = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        lateinit var nested: KoreDispatchTimeoutException
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            model.setUiState(uiState = State(count = 1))
+            val result = model.dispatchAwaiting(
+                type = "open",
+                json = "{}",
+                timeout = 0.milliseconds,
+            )
+            nested = assertIs<KoreDispatchTimeoutException>(value = result.error)
+            throw nested
+        }
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = result)
+        assertEquals(
+            expected = JsonPrimitive(value = 1),
+            actual = assertIs<KoreDriverState.Encoded>(value = handled.state).value.jsonObject["count"],
+        )
+        assertEquals(
+            expected = KoreDriverErrorCode.Execution,
+            actual = handled.error?.code,
+        )
+        assertSame(
+            expected = nested,
+            actual = handled.error?.cause,
+        )
+        val screen = driver.screenId()
+        assertEquals(
+            expected = "execution",
+            actual = errorCode(
+                json = driver.call(
+                    name = "kore_dispatch",
+                    argumentsJson = """{"type":"open","json":{},"screen":$screen}""",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun givenDelayedGuard_whenStateGetterFails_thenWaitsForAppliedOrder() = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = guardedRegistry {
+            delay(duration = 50.milliseconds)
+            GuardResult.Allow
+        }
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            model
+                .navigatorForAction(
+                    viewModel = "Model",
+                    action = "open",
+                    navigatesTo = setOf(element = Protected::class),
+                    returnsResult = emptySet(),
+                    context = currentCoroutineContext(),
+                ).navigate(route = Protected)
+            model.failStateRead = true
+        }
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = result)
+        assertEquals(
+            expected = "State read failed",
+            actual = handled.error?.cause?.message,
+        )
+        assertEquals(
+            expected = KoreOrderStatus.Applied,
+            actual = handled.navigation.single().status,
+        )
+    }
+
+    private fun guardedRegistry(guard: Guard) = KoreDestinationRegistry(
+        destinations = listOf(
+            destination<Home>(type = "main"),
+            destination<Protected>(
+                type = "protected",
+                guarded = true,
+            ),
+        ),
+        guards = listOf(element = KoreGuardEntry(key = Access::class) { guard }),
+    )
+
+    @Test
     fun givenSuspendedGuard_whenOrderTimesOut_thenReportsTimeoutWithoutDispatchError() = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
@@ -1658,23 +1774,10 @@ class KoreDriverDesktopTest {
             specJson = driverSpec,
         )
         val releaseGuard = CompletableDeferred<Unit>()
-        val registry = KoreDestinationRegistry(
-            destinations = listOf(
-                destination<Home>(type = "main"),
-                destination<Protected>(
-                    type = "protected",
-                    guarded = true,
-                ),
-            ),
-            guards = listOf(
-                element = KoreGuardEntry(key = Access::class) {
-                    Guard {
-                        releaseGuard.await()
-                        GuardResult.Allow
-                    }
-                },
-            ),
-        )
+        val registry = guardedRegistry {
+            releaseGuard.await()
+            GuardResult.Allow
+        }
         setContent {
             KoreNavHost(
                 start = Home,
@@ -1848,7 +1951,9 @@ class KoreDriverDesktopTest {
                     value = it,
                 )
             }
-            if (bindImmediately) bind()
+            if (bindImmediately) {
+                bind()
+            }
         }
 
         private fun bind() {

@@ -330,6 +330,7 @@ class KoreDispatchAwaitingTest {
             timeout = 10.milliseconds,
         )
         assertFalse(actual = result.mayHaveRun)
+        assertTrue(actual = result.timedOut)
         assertFalse(actual = assertIs<KoreDispatchTimeoutException>(value = result.error).started)
         queue.runCurrent()
         assertEquals(
@@ -350,6 +351,28 @@ class KoreDispatchAwaitingTest {
     }
 
     @Test
+    fun givenTimeoutThrownByAction_whenDispatched_thenOwnDeadlineDidNotExpire() = runKoreTest {
+        val model = Model()
+        val nested = KoreDispatchTimeoutException(
+            timeout = 10.milliseconds,
+            started = true,
+        )
+        model.bind { throw nested }
+
+        val result = model.dispatchAwaiting(
+            type = "set",
+            json = "1",
+            timeout = 1.seconds,
+        )
+        assertTrue(actual = result.mayHaveRun)
+        assertFalse(actual = result.timedOut)
+        assertEquals(
+            expected = nested,
+            actual = result.error,
+        )
+    }
+
+    @Test
     fun givenSlowAction_whenDeadlineExpires_thenReturnsTimeoutAndActionCanFinish() = runKoreTest {
         val model = Model()
         model.bind {
@@ -365,6 +388,7 @@ class KoreDispatchAwaitingTest {
         )
         val timeout = assertIs<KoreDispatchTimeoutException>(value = result.error)
         assertTrue(actual = result.mayHaveRun)
+        assertTrue(actual = result.timedOut)
         assertTrue(actual = timeout.started)
         assertEquals(
             expected = "Dispatch did not finish within 10ms",

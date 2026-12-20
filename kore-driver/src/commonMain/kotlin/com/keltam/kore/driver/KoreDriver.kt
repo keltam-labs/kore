@@ -446,14 +446,15 @@ public class KoreDriver(
             actionError = when {
                 result.cancelled -> {
                     val sameScreen = target.id == navigation.activeScreenId(host = target.host)
-                    if (sameScreen) unavailable() else stale()
+                    (if (sameScreen) unavailable() else stale()).driverError()
                 }
-                failure is KoreDispatchTimeoutException -> KoreDispatchTimeoutException(
+                result.timedOut -> KoreDispatchTimeoutException(
                     timeout = timeout,
-                    started = failure.started,
-                )
-                else -> failure
-            }?.driverError()
+                    started = result.mayHaveRun,
+                ).driverError()
+                failure is KoreDispatchTimeoutException -> failure.executionError()
+                else -> failure?.driverError()
+            }
 
             // The original tool response omitted the snapshot on these early exits.
             if (result.cancelled || actionError?.code == KoreDriverErrorCode.Stale ||
@@ -464,17 +465,21 @@ public class KoreDriver(
                     return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = toolFailure))
                 }
             }
-            if (toolFailure == null && budget > Duration.ZERO && result.navigationCommands.isNotEmpty()) {
-                try {
-                    withTimeoutOrNull(timeout = budget) {
-                        for (command in result.navigationCommands) command.receipt?.await()
+            if (budget > Duration.ZERO && result.navigationCommands.isNotEmpty()) {
+                var receiptFailure: Throwable? = null
+                withTimeoutOrNull(timeout = budget) {
+                    for (command in result.navigationCommands) {
+                        try {
+                            command.receipt?.await()
+                        } catch (error: Throwable) {
+                            currentCoroutineContext().ensureActive()
+                            // Keep the first failure and wait for the remaining receipts.
+                            receiptFailure = receiptFailure ?: error
+                        }
                     }
-                } catch (error: Throwable) {
-                    currentCoroutineContext().ensureActive()
-                    // A failed receipt does not prevent visibility checks or state encoding.
-                    executionFailure = error
-                    toolFailure = error.driverError()
                 }
+                executionFailure = executionFailure ?: receiptFailure
+                toolFailure = toolFailure ?: receiptFailure?.driverError()
             }
             val excluded = collectOrders(
                 target = target,

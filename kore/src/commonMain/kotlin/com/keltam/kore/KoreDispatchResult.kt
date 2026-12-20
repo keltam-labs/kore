@@ -14,6 +14,7 @@ import kotlin.time.Duration
  * @property navigationCommands Navigation commands queued by the action in emission order.
  * @property error Decoding, validation or execution failure, timeout or ViewModel cancellation.
  * @property mayHaveRun True if the queue started the turn, unless decoding or validation definitively failed.
+ * @property timedOut Whether this dispatch reached its own deadline, independent of nested dispatches.
  * @property cancelled Whether the ViewModel was cancelled while waiting for the queue result.
  */
 @KoreInternalApi
@@ -25,6 +26,7 @@ public data class KoreDispatchResult(
     public val mayHaveRun: Boolean,
     public val cancelled: Boolean = false,
     public val stateError: Throwable? = null,
+    public val timedOut: Boolean = false,
 )
 
 /** Timed out waiting for the dispatch result. */

@@ -50,6 +50,7 @@ internal class AwaitingDispatch<I : UiIntent>(
             error: Throwable?,
             mayHaveRun: Boolean = turn.value == Turn.Started,
             cancelled: Boolean = false,
+            timedOut: Boolean = false,
         ): KoreDispatchResult {
             val emissions = capture.value
             val snapshot = runCatching { state() }
@@ -61,10 +62,12 @@ internal class AwaitingDispatch<I : UiIntent>(
                 error = error,
                 mayHaveRun = mayHaveRun,
                 cancelled = cancelled,
+                timedOut = timedOut,
             )
         }
         if (timeout <= Duration.ZERO) {
             return@coroutineScope snapshot(
+                timedOut = true,
                 error = KoreDispatchTimeoutException(
                     timeout = timeout,
                     started = false,
@@ -81,6 +84,7 @@ internal class AwaitingDispatch<I : UiIntent>(
                 val started = stopWaiting()
                 result.complete(
                     value = snapshot(
+                        timedOut = true,
                         error = KoreDispatchTimeoutException(
                             timeout = timeout,
                             started = started,
