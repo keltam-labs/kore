@@ -143,7 +143,7 @@ class StatefulTest {
             Stateful<CounterViewModel> {
                 val enabled by uiSubstateIsEnabled<Confirm>()
                 Column {
-                    Text(text = if (enabled) "open" else "closed")
+                    Text(text = if (enabled) "opened" else "closed")
                     UiSubstateIsEnabled<Confirm> { Text(text = "text=${it.text}") }
                     Text(
                         text = "open",
@@ -158,7 +158,7 @@ class StatefulTest {
         }
 
         onNodeWithText(text = "open").performClick()
-        onNodeWithText(text = "open").assertExists()
+        onNodeWithText(text = "opened").assertExists()
         onNodeWithText(text = "text=hello").assertExists()
         assertEquals(
             expected = Confirm(text = "hello"),

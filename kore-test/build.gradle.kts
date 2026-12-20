@@ -2,8 +2,7 @@ plugins {
     id("kore.kmp-library")
 }
 
-description =
-    "Kore: KoreViewModel test support (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)"
+description = "Kore: KoreViewModel test support (runKoreTest, awaitIdle, awaitCondition, collectUiEffects)"
 
 kotlin {
     // On JS the default module name would be `kore-kore-test`, also used by the `:kore` test bundle that depends
