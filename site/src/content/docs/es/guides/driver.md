@@ -111,6 +111,11 @@ Si falta la descripción, la línea contiene solo el nombre serial.
 Registra un `KoreDriverPolicy` en Koin para evaluar permisos en cada consulta y ejecución. Sin ese
 registro la política permite todas las operaciones que exponen las anotaciones.
 
+El driver comprueba la política en cada lectura. Si la política cambia durante una llamada,
+por ejemplo porque un getter o un encoder de la app la modifica, el cambio rige desde la siguiente.
+La llamada en curso puede devolver los datos que el driver ya leyó y comprobó. `dispatch` vuelve
+a comprobar el permiso justo antes de ejecutar el handler.
+
 ```kotlin
 startKore {
     modules(

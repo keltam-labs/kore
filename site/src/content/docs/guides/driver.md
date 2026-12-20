@@ -111,6 +111,10 @@ If the description is missing, the line contains only the serial name.
 Register a `KoreDriverPolicy` in Koin to evaluate permissions on each query and execution.
 Without that registration, the policy allows all operations the annotations expose.
 
+The driver checks the policy on each read. Changes during a call, for example by an app getter
+or encoder, take effect on the next call. The current call can return data already read and
+approved. `dispatch` rechecks permission immediately before running the handler.
+
 ```kotlin
 startKore {
     modules(

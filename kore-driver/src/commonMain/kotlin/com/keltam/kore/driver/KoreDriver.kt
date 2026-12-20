@@ -39,7 +39,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Optional Koin filter evaluated on every driver query or operation. */
+/**
+ * Optional Koin filter the driver checks on each read. Changes during a call take effect
+ * on the next call. The current call can return data already read and approved.
+ * [KoreDriver.dispatch] rechecks permission immediately before running the handler.
+ */
 public fun interface KoreDriverPolicy {
     public fun allow(operation: KoreOperation): Boolean
 }
@@ -177,7 +181,7 @@ public sealed interface KoreDriverDispatchResult {
  *
  * @param navigation Access to the same scope the UI uses.
  * @param specJson JSON produced by `koreSpecToJson()` in the app.
- * @param policy Filter evaluated on queries and operations. It can change during the session.
+ * @param policy [KoreDriverPolicy] checked on each read and again just before `dispatch` runs the handler.
  */
 @OptIn(KoreInternalApi::class)
 public class KoreDriver(
