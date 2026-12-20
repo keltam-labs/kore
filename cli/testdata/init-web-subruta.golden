@@ -1,4 +1,4 @@
-Creados: 56
+Creados: 59
 Modificados: 0
 === .github/workflows/ci.yml ===
 name: Compilar
@@ -20,7 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - uses: android-actions/setup-android@v3
       - run: sdkmanager 'platforms;android-37.1'
-      - run: ./gradlew spotlessCheck build
+      - run: ./gradlew spotlessCheck desktopTest testAndroidHostTest build
         env:
           KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
           KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
@@ -58,6 +58,15 @@ node_modules/
   y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
 - En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
   el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
+- En `ui/src/desktopTest`, monta la pantalla real y su ViewModel con `runComposeUiTest` y Koin. Usa Mokkery
+  para el repositorio. Comparte con el test unitario una función en `commonTest` que cree el ViewModel
+  y conecte el despacho. Declara `<X>Tags` junto a la pantalla con valores `pantalla.elemento`. Espera el cambio
+  con `waitUntil`, comprueba el contenido y cierra Koin en `@AfterTest`.
+- Reserva `apps/main/src/androidHostTest` para arranque, recursos y configuración con Robolectric.
+- En `data/src/commonTest`, conecta el repositorio y las fuentes reales en `<X>RepositoryIntegrationTest`.
+  Si no hay repositorio, prueba la fuente remota generada y su mapper en `<X>RemoteDSIntegrationTest`.
+  Usa una base en memoria si corresponde y `fakeHttpClient` para el servidor. Comprueba petición, mapeo y errores.
+- Ejecuta los tres niveles con `./gradlew desktopTest testAndroidHostTest`.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.
@@ -74,6 +83,7 @@ node_modules/
 Proyecto Kotlin Multiplatform con Kore 0.3.0.
 
 - Compilar y probar con `./gradlew spotlessCheck build`. En Linux agrega `-Pkore.ios=false`.
+- Ejecutar pruebas unitarias, de UI y de integración con `./gradlew desktopTest testAndroidHostTest`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
 - Instalar Android con `./gradlew :apps:main:androidApp:installDebug` y abrir la app en un dispositivo o emulador.
 - Para iOS, abre `apps/main/iosApp/iosApp.xcodeproj` en Xcode y selecciona un simulador ARM64. Para un dispositivo físico configura tu equipo de firma en Xcode.
@@ -229,7 +239,10 @@ kotlin {
         minSdk = libs.versions.android.minSdk
             .get()
             .toInt()
-        withHostTest {}
+        androidResources.enable = true
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
     }
     if (iosEnabled) {
         listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -272,6 +285,11 @@ kotlin {
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.activity.compose)
+        }
         getByName("desktopTest").dependencies {
             implementation(libs.compose.ui.test)
             implementation(libs.kotlin.test.junit)
@@ -285,7 +303,8 @@ compose.desktop {
     }
 }
 
-// Los tests de UI de la app corren solo en escritorio.
+// Los tests de UI de Compose corren en escritorio.
+
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === apps/main/iosApp/Info.plist ===
 <?xml version="1.0" encoding="UTF-8"?>
@@ -530,6 +549,57 @@ private struct KotlinView: UIViewControllerRepresentable {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
+=== apps/main/src/androidHostTest/kotlin/com/ejemplo/notas/AndroidAppTest.kt ===
+package com.ejemplo.notas
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import org.junit.runner.RunWith
+import org.koin.core.context.stopKoin
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@RunWith(value = RobolectricTestRunner::class)
+@Config(
+    sdk = [35],
+    qualifiers = "es-rPE",
+)
+class AndroidAppTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dada la configuracion de Android cuando arranca la app entonces recibe el idioma de los recursos`() {
+        startKore()
+        Robolectric.buildActivity(ComponentActivity::class.java).use { controller ->
+            val activity = controller
+                .create()
+                .start()
+                .resume()
+                .get()
+            var language: String? = null
+            activity.setContent {
+                val locale = LocalConfiguration.current.locales[0]
+                App()
+                SideEffect { language = locale.language }
+            }
+            controller.visible()
+
+            assertEquals(
+                expected = "es",
+                actual = language,
+            )
+        }
+    }
+}
 === apps/main/src/commonMain/kotlin/com/ejemplo/notas/App.kt ===
 package com.ejemplo.notas
 
@@ -596,7 +666,7 @@ package com.ejemplo.notas
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -961,6 +1031,29 @@ class NotesRepositoryImplTest {
         }
     }
 }
+=== features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/repository/NotesRepositoryIntegrationTest.kt ===
+package com.ejemplo.notas.features.notes.data.repository
+
+import com.ejemplo.notas.features.notes.fixture.buildNotesItems
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class NotesRepositoryIntegrationTest {
+    @Test
+    fun `Dado un almacen vacio cuando se agrega un elemento entonces se recupera al consultar`() = runTest {
+        val items = buildNotesItems()
+        val store = NotesStoreImpl()
+        val repository = NotesRepositoryImpl(store = store)
+
+        repository.add(text = items.single())
+
+        assertEquals(
+            expected = items,
+            actual = repository.list(),
+        )
+    }
+}
 === features/notes/domain/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -1202,6 +1295,11 @@ kotlin {
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.kotlinx.serialization.json)
         }
+        getByName("desktopTest").dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui.test)
+            implementation(libs.kotlin.test.junit)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(project(":features:notes:fixture"))
@@ -1210,7 +1308,8 @@ kotlin {
     }
 }
 
-// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+// Los tests de UI de Compose corren en escritorio.
+
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === features/notes/ui/karma.config.d/import-meta.js ===
 // kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
@@ -1267,6 +1366,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent as UiIntent
@@ -1279,6 +1379,12 @@ import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
+
+object NotesTags {
+    const val DRAFT = "notes.draft"
+
+    const val ADD = "notes.add"
+}
 
 @KoreScreen(
     route = NotesRoute::class,
@@ -1303,6 +1409,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             onValueChange = {
                 execUiIntent(intent = UiIntent.Edit(text = it))
             },
+            modifier = Modifier.testTag(tag = NotesTags.DRAFT),
             label = {
                 Text(text = "Nueva nota")
             },
@@ -1311,6 +1418,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
             onClick = {
                 execUiIntent(intent = UiIntent.Add)
             },
+            modifier = Modifier.testTag(tag = NotesTags.ADD),
             enabled = state.draft.isNotBlank(),
         ) {
             Text(text = "Agregar")
@@ -1405,17 +1513,7 @@ class NotesViewModelTest {
         val repository = mock<NotesRepository>()
         everySuspend { repository.add(text = text) } returns Unit
         everySuspend { repository.list() } returns notes
-        val vm = NotesViewModel(
-            savedStateHandle = SavedStateHandle(),
-            repository = repository,
-            addNote = AddNoteUC(repository = repository),
-        )
-        vm.bindKoreIntents {
-            dispatchNotesViewModelIntent(
-                viewModel = vm,
-                intent = it,
-            )
-        }
+        val vm = notesViewModel(repository = repository)
         vm.execUiIntent(intent = NotesUiIntent.Edit(text = text))
         awaitIdle(owner = vm)
 
@@ -1434,6 +1532,73 @@ class NotesViewModelTest {
             repository.add(text = text)
             repository.list()
         }
+    }
+}
+
+internal fun notesViewModel(repository: NotesRepository) = NotesViewModel(
+    savedStateHandle = SavedStateHandle(),
+    repository = repository,
+    addNote = AddNoteUC(repository = repository),
+).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchNotesViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
+    }
+}
+=== features/notes/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/notes/ui/notes/NotesScreenTest.kt ===
+@file:OptIn(ExperimentalTestApi::class)
+
+package com.ejemplo.notas.features.notes.ui.notes
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.ejemplo.notas.features.notes.domain.repository.NotesRepository
+import dev.mokkery.answering.calls
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+class NotesScreenTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dada una nota cuando se escribe y agrega otra entonces se guarda el texto`() = runComposeUiTest {
+        val repository = mock<NotesRepository>()
+        val notes = mutableListOf<String>()
+        everySuspend { repository.list() } calls { listOf(element = "Comprar pan") + notes }
+        everySuspend { repository.add(text = "Regar") } calls { notes += "Regar" }
+        val vm = notesViewModel(repository = repository)
+        startKoin { modules(modules = module { viewModel { vm } }) }
+        setContent {
+            NotesScreen()
+        }
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.notes.isNotEmpty() }
+        onNodeWithText(text = "Comprar pan").assertIsDisplayed()
+
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar")
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == "Regar" }
+        onNodeWithTag(testTag = NotesTags.ADD).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft.isEmpty() }
+        onNodeWithText(text = "Regar").assertIsDisplayed()
+        verifySuspend { repository.add(text = "Regar") }
     }
 }
 === gradle.properties ===
@@ -1470,6 +1635,7 @@ kotlinpoet = "2.4.0"
 kctfork = "0.16.0"
 
 [libraries]
+robolectric = { module = "org.robolectric:robolectric", version = "4.17" }
 kore-navigation = { module = "com.keltam.kore:kore-navigation", version.ref = "kore" }
 kore-annotations = { module = "com.keltam.kore:kore-annotations", version.ref = "kore" }
 kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }

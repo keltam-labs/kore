@@ -1,6 +1,6 @@
 ---
 title: Pruebas
-description: Prueba efectos y temporizadores de Kore con tiempo virtual.
+description: Prueba efectos y temporizadores con tiempo virtual y comprueba la navegación en Compose.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -27,11 +27,25 @@ envía los intents y observa `FocusDraft` y `Notice`.
 
 La prueba del escenario de señales también recoge las órdenes del ViewModel.
 `assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
-Consulta [Pruebas de ViewModel](/kore/guias/pruebas/#navegación).
+Consulta [Pruebas unitarias, de UI y de integración](/kore/guias/pruebas/#navegación).
 
 Este ViewModel guarda las tareas en su estado. En [Capas](/kore/tutorial/10-capas/) aparece
 la interfaz del repositorio y el test usa Mokkery para controlar sus respuestas. El ViewModel
 y el caso de uso siguen siendo reales.
+
+## Comprueba el destino visible
+
+`TasksScreenTest` monta la app con el registro generado. El botón lleva el tag `tasks.refresh`,
+definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al destino y comprueba su texto.
+`@AfterTest` cierra Koin.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksApp.kt" excerpt={{ from: '@Composable', through: '}' }} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: 'internal object TasksTags', through: '}' }} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/RefreshScreen.kt" excerpt={{ from: '@KoreScreen', through: 'Text(text = "Recargar tareas")' }} />
+
+<TutorialCode step={step} file="app/src/test/kotlin/TasksScreenTest.kt" lines={[23, 37]} />
 
 ## Pruébalo
 
@@ -46,7 +60,7 @@ Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos 
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test">
-  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer.
+  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer. La prueba de UI abre la sincronización.
 </Checkpoint>
 
 <Quiz

@@ -48,8 +48,10 @@ kotlin {
         minSdk = libs.versions.android.minSdk
             .get()
             .toInt()
-        {{if not (or $fixture $nav)}}withHostTest {}
-        {{end}}
+        {{if $app}}androidResources.enable = true
+        withHostTest {
+            isIncludeAndroidResources = true
+        }{{else if not (or $fixture $nav)}}withHostTest {}{{end}}
     }
     if (iosEnabled) {
         {{if $app}}listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -106,6 +108,11 @@ kotlin {
         {{end}}{{if $app}}getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.activity.compose)
+        }
         getByName("desktopTest").dependencies {
             implementation(libs.compose.ui.test)
             implementation(libs.kotlin.test.junit)
@@ -131,9 +138,7 @@ compose.desktop {
     }
 }
 {{end}}{{if and .Web (or $ui $app)}}
-{{if $app}}// Los tests de UI de la app corren solo en escritorio.
-{{else}}// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
-{{end -}}
+// Los tests de UI de Compose corren en escritorio.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 {{end}}

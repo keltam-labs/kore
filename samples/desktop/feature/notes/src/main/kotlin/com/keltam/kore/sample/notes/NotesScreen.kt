@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.KoreScreen
@@ -48,6 +49,20 @@ import com.keltam.kore.sample.notes.NotesUiSubstate as UiSubstate
 import com.keltam.kore.sample.notes.domain.Note
 import com.keltam.kore.successResource
 import kotlin.time.Duration.Companion.seconds
+
+object NotesTags {
+    const val DRAFT = "notes.draft"
+
+    const val ADD = "notes.add"
+
+    const val HELP = "notes.help"
+
+    const val CONFIRM = "notes.confirm"
+
+    fun delete(id: Int) = "notes.delete.$id"
+
+    fun title(id: Int) = "notes.title.$id"
+}
 
 /**
  * La pantalla de notas usa el ViewModel de la entrada. Sus interactores exponen el
@@ -88,7 +103,10 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                     TextButton(onClick = ::dismiss) {
                         Text(text = "Cancelar")
                     }
-                    TextButton(onClick = { execUiIntent(intent = UiIntent.ConfirmDelete(note = confirm.note)) }) {
+                    TextButton(
+                        onClick = { execUiIntent(intent = UiIntent.ConfirmDelete(note = confirm.note)) },
+                        modifier = Modifier.testTag(tag = NotesTags.CONFIRM),
+                    ) {
                         Text(text = "Borrar")
                     }
                 }
@@ -133,7 +151,10 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                     Text(text = "Notas")
                 },
                 actions = {
-                    TextButton(onClick = { execUiIntent(intent = UiIntent.OpenHelp) }) {
+                    TextButton(
+                        onClick = { execUiIntent(intent = UiIntent.OpenHelp) },
+                        modifier = Modifier.testTag(tag = NotesTags.HELP),
+                    ) {
                         Text(text = "Ayuda")
                     }
                 },
@@ -189,7 +210,9 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                 OutlinedTextField(
                     value = state.draft,
                     onValueChange = { execUiIntent(intent = UiIntent.UpdateDraft(text = it)) },
-                    modifier = Modifier.weight(weight = 1f),
+                    modifier = Modifier
+                        .weight(weight = 1f)
+                        .testTag(tag = NotesTags.DRAFT),
                     label = {
                         Text(text = "Nueva nota")
                     },
@@ -197,6 +220,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                 )
                 Button(
                     onClick = { execUiIntent(intent = UiIntent.Add(text = state.draft)) },
+                    modifier = Modifier.testTag(tag = NotesTags.ADD),
                     enabled = state.draft.isNotBlank(),
                 ) {
                     Text(text = "Agregar")
@@ -267,9 +291,13 @@ private fun NoteList(
                         text = note.text,
                         modifier = Modifier
                             .weight(weight = 1f)
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 12.dp)
+                            .testTag(tag = NotesTags.title(id = note.id)),
                     )
-                    TextButton(onClick = { onDelete(note) }) {
+                    TextButton(
+                        onClick = { onDelete(note) },
+                        modifier = Modifier.testTag(tag = NotesTags.delete(id = note.id)),
+                    ) {
                         Text(text = "Borrar")
                     }
                 }

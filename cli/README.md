@@ -61,9 +61,13 @@ rutas que dejó intactas. Con `--json`, también aparecen en la lista `rollbackS
 `new usecase` genera los builders de `--params` y `--result` en el archivo del test, en `commonTest` de `domain`.
 Al regenerar con `--force`, solo quedan los builders de los tipos solicitados.
 
-`new repository` genera el contrato, la implementación con su almacén y un test con Mokkery.
-La prueba usa el repositorio real y sustituye el almacén por un mock. El builder de modelos que comparten
-los tests de `data` y `ui` se genera en `fixture`.
+`new screen` genera el test del ViewModel en `commonTest` y el de la pantalla en `desktopTest`.
+`new repository` genera un test unitario con Mokkery y otro de integración con el almacén real.
+El builder que comparten `data` y `ui` vive en `fixture`. `new api` genera el contrato
+`@RemoteDS`, el modelo, el DTO y el mapper. `<X>RemoteDSIntegrationTest` comprueba el GET,
+el mapeo y un error HTTP con `fakeHttpClient`. `init` incluye el arranque con Robolectric en `apps/main/src/androidHostTest`.
+Ejecuta los tres niveles con `./gradlew desktopTest testAndroidHostTest`.
+
 `new test` regenera el test de un componente generado. Para una clase propia con una anotación
 compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario
 con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para ver todos los comandos.

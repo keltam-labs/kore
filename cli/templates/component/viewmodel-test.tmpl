@@ -25,17 +25,7 @@ class {{.Name}}ViewModelTest {
         everySuspend { repository.add(text = text) } returns Unit
         everySuspend { repository.list() } returns notes
     {{else}}fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-    {{end}}    val vm = {{.Name}}ViewModel(
-            savedStateHandle = SavedStateHandle(),
-{{if .Example}}            repository = repository,
-            addNote = AddNoteUC(repository = repository),
-{{end}}        )
-        vm.bindKoreIntents {
-            dispatch{{.Name}}ViewModelIntent(
-                viewModel = vm,
-                intent = it,
-            )
-        }
+    {{end}}    val vm = {{lowerFirst .Name}}ViewModel({{if .Example}}repository = repository{{end}})
 {{if .Example}}        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = text))
         awaitIdle(owner = vm)
 {{end}}
@@ -59,5 +49,19 @@ class {{.Name}}ViewModelTest {
             actual = vm.uiState.count,
         )
         {{end}}
+    }
+}
+
+internal fun {{lowerFirst .Name}}ViewModel({{if .Example}}repository: NotesRepository{{end}}) = {{.Name}}ViewModel(
+    savedStateHandle = SavedStateHandle(),
+{{if .Example}}    repository = repository,
+    addNote = AddNoteUC(repository = repository),
+{{end}}).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatch{{.Name}}ViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
     }
 }

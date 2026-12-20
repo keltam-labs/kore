@@ -27,6 +27,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.swing)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(compose.desktop.currentOs)
 }
 
 compose.desktop {

@@ -23,6 +23,8 @@ import (
 var files embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"lower":              strings.ToLower,
+	"lowerFirst":         func(name string) string { return strings.ToLower(name[:1]) + name[1:] },
 	"shortName":          shortName,
 	"htmlEscape":         html.EscapeString,
 	"quote":              kotlinString,

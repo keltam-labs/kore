@@ -16,15 +16,7 @@ import kotlin.test.assertEquals
 class DetalleViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = DetalleViewModel(
-            savedStateHandle = SavedStateHandle(),
-        )
-        vm.bindKoreIntents {
-            dispatchDetalleViewModelIntent(
-                viewModel = vm,
-                intent = it,
-            )
-        }
+        val vm = detalleViewModel()
 
         vm.execUiIntent(intent = DetalleUiIntent.Increment)
         awaitIdle(owner = vm)
@@ -32,6 +24,18 @@ class DetalleViewModelTest {
         assertEquals(
             expected = 1,
             actual = vm.uiState.count,
+        )
+    }
+}
+
+internal fun detalleViewModel() = DetalleViewModel(
+    savedStateHandle = SavedStateHandle(),
+).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchDetalleViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
         )
     }
 }

@@ -3,18 +3,19 @@ package com.keltam.kore.sample.app
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.keltam.kore.driver.KoreDriver
+import com.keltam.kore.sample.about.AboutTags
 import com.keltam.kore.sample.about.AboutViewModel
+import com.keltam.kore.sample.about.ServerInfoTags
+import com.keltam.kore.sample.notes.NotesTags
 import com.keltam.kore.sample.notes.NotesViewModel
 import com.keltam.kore.sample.notes.domain.AddNoteUC
 import com.keltam.kore.sample.notes.domain.NotesRepository
@@ -128,34 +129,31 @@ class AppTest {
         awaitText(text = "Pagar la luz")
 
         // Agregar: la nota aparece y el snackbar avisa.
-        onNode(
-            matcher = hasSetTextAction() and hasText(text = "Nueva nota"),
-        ).performTextInput(text = "Regar las plantas")
-        onNodeWithText(text = "Agregar").performClick()
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar las plantas")
+        onNodeWithTag(testTag = NotesTags.ADD).performClick()
         awaitText(text = "Nota agregada: Regar las plantas")
         awaitText(text = "Regar las plantas")
 
         // Repetida: el diálogo global muestra el aviso del caso de uso.
-        onNode(matcher = hasSetTextAction() and hasText(text = "Nueva nota")).performTextInput(text = "  comprar pan  ")
-        onNodeWithText(text = "Agregar").performClick()
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "  comprar pan  ")
+        onNodeWithTag(testTag = NotesTags.ADD).performClick()
         awaitText(text = "Ya hay una nota «comprar pan»")
-        onNodeWithText(text = "Entendido").performClick()
+        onNodeWithTag(testTag = AppTags.DISMISS).performClick()
         awaitGone(text = "Ya hay una nota «comprar pan»")
 
         // Borrar: pide confirmación en un diálogo.
-        onAllNodesWithText(text = "Borrar")[0].performClick()
+        onNodeWithTag(testTag = NotesTags.delete(id = 1)).performClick()
         awaitText(text = "¿Borrar la nota?")
-        // El botón del diálogo es el último «Borrar»: los de las tarjetas siguen debajo.
-        onAllNodesWithText(text = "Borrar").let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        onNodeWithTag(testTag = NotesTags.CONFIRM).performClick()
         awaitGone(text = "¿Borrar la nota?")
         awaitGone(text = "Comprar pan")
 
         // Acerca de: el Navigator abre el destino y reiniciar avisa a la pantalla de notas.
-        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Servidor de prueba · 3 notas")
-        onNodeWithText(text = "Reiniciar las notas").performClick()
+        onNodeWithTag(testTag = AboutTags.RESET).performClick()
         awaitText(text = "Notas reiniciadas")
-        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Comprar pan")
         awaitGone(text = "Regar las plantas")
     }
@@ -172,17 +170,15 @@ class AppTest {
         try {
             setContent { App() }
             awaitText(text = "Comprar pan")
-            onNode(
-                matcher = hasSetTextAction() and hasText(text = "Nueva nota"),
-            ).performTextInput(text = "Regar las plantas")
-            onNodeWithText(text = "Agregar").performClick()
+            onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar las plantas")
+            onNodeWithTag(testTag = NotesTags.ADD).performClick()
             awaitText(text = "Regar las plantas")
 
-            onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+            onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
             awaitText(text = "Servidor de prueba · 4 notas")
-            onNodeWithText(text = "Reiniciar las notas").performClick()
+            onNodeWithTag(testTag = AboutTags.RESET).performClick()
             waitUntil(timeoutMillis = 5_000) { resetRequested.isCompleted }
-            onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+            onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
             awaitGone(text = "Reiniciar las notas")
             awaitText(text = "Regar las plantas")
 
@@ -199,19 +195,19 @@ class AppTest {
         startApp()
         setContent { App() }
 
-        onNodeWithText(text = "Ayuda").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = NotesTags.HELP).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Ayuda de notas")
-        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
-        onNodeWithText(text = "Detalles del servidor").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AboutTags.DETAILS).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Servidor del ejemplo")
 
-        onNodeWithText(text = "Inicio").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AppTags.HOME).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Ayuda de notas")
-        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Servidor del ejemplo")
-        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = ServerInfoTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Detalles del servidor")
-        onNodeWithText(text = "← Volver").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AboutTags.BACK).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Ayuda")
     }
 
@@ -220,11 +216,11 @@ class AppTest {
         startApp()
         setContent { App() }
         awaitText(text = "Acerca de")
-        onNodeWithText(text = "Acerca de").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AppTags.ABOUT).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Detalles del servidor")
-        onNodeWithText(text = "Detalles del servidor").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = AboutTags.DETAILS).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Marcar como leído")
-        onNodeWithText(text = "Marcar como leído").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithTag(testTag = ServerInfoTags.CONFIRM).performSemanticsAction(key = SemanticsActions.OnClick)
         awaitText(text = "Detalles del servidor leídos")
     }
 

@@ -1,0 +1,22 @@
+package {{.Package}}
+
+import {{.FeaturePackage}}.fixture.build{{.Name}}Items
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class {{.Name}}RepositoryIntegrationTest {
+    @Test
+    fun `Dado un almacen vacio cuando se agrega un elemento entonces se recupera al consultar`() = runTest {
+        val items = build{{.Name}}Items()
+        val store = {{.Name}}StoreImpl()
+        val repository = {{.Name}}RepositoryImpl(store = store)
+
+        repository.add(text = items.single())
+
+        assertEquals(
+            expected = items,
+            actual = repository.list(),
+        )
+    }
+}

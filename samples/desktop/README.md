@@ -11,6 +11,8 @@ repositorio. Usa un `MockEngine` de Ktor que responde en memoria con una demora 
 - **`core:network`** registra dos clientes con `@HttpClientInstance`. `NotesRemoteDS` usa el de
   defecto, y `StatusRemoteDS` usa el cliente `status` para consultar el estado y reiniciar las notas.
 - **`feature:notes`** convierte el DTO de red a `Note` con `@DtoMapper` y envía el alta como JSON.
+  `NotesScreenTest` escribe y guarda una nota con la pantalla y el ViewModel reales y un mock del repositorio.
+  `NotesRepositoryIntegrationTest` verifica el POST y la traducción de errores con la fuente generada y `fakeHttpClient`.
   El repositorio comparte una cola para altas y bajas con `@SharedQueue`; la lectura usa `@Concurrent`
   para poder consultar la lista mientras una escritura está en curso.
 - **`feature:about`** contiene la pantalla «Acerca de» y su ViewModel, que publica la señal al terminar el reinicio.

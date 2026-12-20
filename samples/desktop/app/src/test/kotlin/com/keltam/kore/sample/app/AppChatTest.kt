@@ -10,11 +10,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.agent.ui.AgentChatItem
 import com.keltam.kore.agent.ui.AgentChatViewModel
@@ -22,6 +23,7 @@ import com.keltam.kore.agent.ui.agentChatViewModel
 import com.keltam.kore.agent.ui.rememberAgentChatOwner
 import com.keltam.kore.driver.KoreDriver
 import com.keltam.kore.output.getOrNull
+import com.keltam.kore.sample.notes.NotesTags
 import com.keltam.kore.sample.notes.domain.NotesRepository
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -69,8 +71,8 @@ class AppChatTest {
         awaitText(text = "Comprar pan")
 
         // Toca el texto dentro de la tarjeta, en la parte que queda a la izquierda del panel.
-        onNodeWithText(
-            text = "Comprar pan",
+        onNodeWithTag(
+            testTag = NotesTags.title(id = 1),
             useUnmergedTree = true,
         ).performTouchInput {
             click(

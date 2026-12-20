@@ -72,6 +72,9 @@ func (g *generator) existingTest(feature, name string) {
 			m.Params = slices.Contains(flags, "params")
 			m.Result = slices.Contains(flags, "result")
 			switch kind {
+			case "api":
+				g.apiTest(m)
+				return nil
 			case "viewmodel":
 				m.Name = strings.TrimSuffix(name, "ViewModel")
 			case "repository":

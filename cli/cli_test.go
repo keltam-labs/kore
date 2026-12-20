@@ -382,7 +382,7 @@ func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
 			t.Fatalf("se esperaba una sola llamada a %s en data", call)
 		}
 	}
-	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSTest.kt"
+	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSIntegrationTest.kt"
 	original := read(t, root, test)
 	if err := os.Remove(filepath.Join(root, test)); err != nil {
 		t.Fatal(err)
@@ -832,7 +832,7 @@ func TestAPIReusesNetworkingAndFixture(t *testing.T) {
 	}
 	invoke(t, root, "new", "feature", "perfil")
 	next = invoke(t, root, "new", "repository", "notes", "Usuarios")
-	if len(next.Modified) != 0 || len(next.Created) != 4 {
+	if len(next.Modified) != 0 || len(next.Created) != 5 {
 		t.Fatalf("el segundo repositorio reconfiguró fixture: %v", next)
 	}
 }
@@ -1258,5 +1258,71 @@ func TestRepositoryStoreNamesInEitherOrder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestScreenAddsDesktopTestsToPreviousUIOnce(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const build = "features/notes/ui/build.gradle.kts"
+	original := string(read(t, root, build))
+	start := strings.Index(original, `        getByName("desktopTest").dependencies {`)
+	end := strings.Index(original, "        commonTest.dependencies {")
+	if start < 0 || start >= end {
+		t.Fatal("falta el bloque de pruebas de escritorio")
+	}
+	put(t, root, build, original[:start]+original[end:])
+	for _, name := range []string{"Detalle", "Historial"} {
+		invoke(t, root, "new", "screen", "notes", name)
+		if string(read(t, root, build)) != original {
+			t.Fatal("new screen debe restaurar las dependencias de escritorio una sola vez")
+		}
+	}
+}
+
+func TestScreenCompletesDesktopDependencies(t *testing.T) {
+	const build = "features/notes/ui/build.gradle.kts"
+	const header = `        getByName("desktopTest").dependencies {`
+	for _, test := range []struct{ name, block string }{
+		{"otro source set", ""},
+		{"bloque parcial", header + "\n            implementation(libs.compose.ui.test)\n        }\n"},
+		{"bloque en una línea", header + " implementation(libs.kotlin.test.junit) }\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			original := string(read(t, root, build))
+			start := strings.Index(original, header)
+			end := strings.Index(original, "        commonTest.dependencies {")
+			other := strings.Replace(original[end:], "commonTest.dependencies {", "commonTest.dependencies {\n            implementation(libs.compose.ui.test)", 1)
+			put(t, root, build, original[:start]+test.block+other)
+			for _, name := range []string{"Detalle", "Historial"} {
+				invoke(t, root, "new", "screen", "notes", name)
+				result := string(read(t, root, build))
+				if !strings.HasSuffix(result, other) || strings.Count(result, header) != 1 {
+					t.Fatal("se modificó otro source set o se duplicó desktopTest")
+				}
+				desktop := strings.TrimSuffix(result, other)[start:]
+				for _, dep := range []string{"compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+					if strings.Count(desktop, "implementation("+dep+")") != 1 {
+						t.Fatalf("se esperaba una sola dependencia %s en %s", dep, desktop)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestAPIAndRepositoryHaveIndependentNames(t *testing.T) {
+	for _, first := range []bool{true, false} {
+		root := tempProject(t)
+		initForTest(t, root)
+		if first {
+			invoke(t, root, "new", "api", "notes", "Catalogo")
+		}
+		invoke(t, root, "new", "repository", "notes", "CatalogoApi")
+		if !first {
+			invoke(t, root, "new", "api", "notes", "Catalogo")
+		}
 	}
 }

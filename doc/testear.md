@@ -1,4 +1,18 @@
-# Testear un ViewModel
+# Pruebas unitarias, de UI y de integración
+
+| Nivel | Qué comprueba | Dónde vive | Clase | Herramientas | Qué se sustituye | Tarea Gradle |
+|---|---|---|---|---|---|---|
+| Unitaria | Estado, efectos o resultado de un tipo | `commonTest` del módulo | `NotesViewModelTest` | `runKoreTest`, Mokkery, `kotlin.test` | Interfaces externas al tipo, con casos de uso reales | `desktopTest` o `testAndroidHostTest` |
+| UI | Interacciones y contenido de la pantalla real | `ui/src/desktopTest` | `NotesScreenTest` | `runComposeUiTest`, Koin y Mokkery | Repositorios o fuentes externas a la pantalla | `desktopTest` |
+| UI de Android | Arranque, recursos y configuración de la raíz | `apps/main/src/androidHostTest` | `AndroidAppTest` | Robolectric y JUnit 4 | Entorno Android en la JVM | `testAndroidHostTest` |
+| Integración | Capa de datos real desde el repositorio o la fuente remota | `data/src/commonTest` | `NotesRepositoryIntegrationTest` o `NotesRemoteDSIntegrationTest` | `runTest`, `fakeHttpClient` y MockEngine | Servidor externo. Base de datos en memoria si existe | `desktopTest` o `testAndroidHostTest` |
+
+En un proyecto de la CLI, `./gradlew desktopTest testAndroidHostTest` ejecuta los tres niveles.
+Los tests de `commonTest` también corren en los demás targets del módulo. En la muestra JVM
+`samples/desktop`, las pruebas viven en `src/test` y corren con
+`./gradlew :samples:desktop:feature:notes:test :samples:desktop:app:test`.
+
+## Pruebas unitarias
 
 `kore-test` trae lo necesario para probar un `KoreViewModel` en un test común (`commonTest`), en cualquier
 plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cambiados por uno de test;
@@ -17,21 +31,6 @@ El módulo `fixture` reúne los builders de modelos que comparten los tests de `
 Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
 Cada función da valores por defecto que el test puede
 sobrescribir, por ejemplo `buildNote(text = "Regar")`. El mock se crea en el test que define su comportamiento.
-
-## Probar la pantalla
-
-Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
-La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
-En un test de Compose sin host, registra el ViewModel en un módulo de Koin. Para probar solo la UI,
-usa el estado de `ScreenPreview` sin iniciar Koin.
-
-```kotlin
-setContent {
-    ScreenPreview(uiState = NotesUiState()) {
-        NotesScreen()
-    }
-}
-```
 
 ## La dependencia
 
@@ -203,6 +202,121 @@ private val errors = mutableListOf<Throwable>()
   (`viewModel.viewModelScope.cancel()`, con la extensión de androidx).
 - **`KoreDispatchers.provider` es uno solo para todo el proceso.** Los tests que lo cambian no corren en paralelo
   dentro del mismo proceso.
+
+## Probar la pantalla
+
+`kore new screen` genera la prueba del ViewModel y otra de la pantalla. Declara las constantes
+en el objeto `<X>Tags` junto a `<X>Screen`. El tag identifica un control de Compose y queda fuera
+del contrato MVI. Usa `<pantalla>.<elemento>` en minúsculas, por ejemplo `notes.add`, y agrega el
+ID estable para filas repetidas, como `notes.delete.1`. Aplica `Modifier.testTag(tag = NotesTags.ADD)`
+al botón. El texto sirve para comprobar lo que ve la persona y el tag permanece al traducirlo.
+
+Cada componente declara los tags de los controles que crea. El chat de Kore encapsula sus botones
+y su campo de entrada sin exponer tags. Por eso `AppChatTest` usa el texto de los botones y la
+descripción accesible del campo. Si cambia el idioma, revisa esos selectores.
+
+Importa `androidx.compose.ui.test.v2.runComposeUiTest` para que Compose encole las corrutinas del test.
+En un host, `Stateful<VM>` usa el ViewModel de la entrada si coinciden el propietario y la clase.
+Fuera del host, lo resuelve con `koinViewModel`. En la feature construye el ViewModel real con
+`SavedStateHandle`, sus casos de uso reales y el repositorio de Mokkery. En `commonTest`, una sola función por ViewModel
+construye la instancia y conecta `bindKoreIntents` al despacho de KSP. La prueba unitaria y la de
+pantalla llaman a esa función, como `notesViewModel(repository = repository)` en la muestra.
+Solo la prueba de pantalla registra esa instancia en Koin y lo cierra en `@AfterTest`.
+`ScreenPreview` omite esta resolución y sirve para previews.
+
+```kotlin
+@OptIn(ExperimentalTestApi::class)
+class NotesScreenTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dada una lista vacia cuando se agrega una nota entonces aparece en pantalla`() = runComposeUiTest {
+        val repository = mock<NotesRepository>()
+        val note = buildNote(text = "Regar")
+        everySuspend { repository.notes() } returns Output.Success(data = emptyList())
+        everySuspend { repository.add(text = note.text) } returns Output.Success(data = note)
+        val vm = notesViewModel(repository = repository)
+        startKoin { modules(modules = module { viewModel { vm } }) }
+        setContent {
+            NotesScreen()
+        }
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.notes is ResourceState.Success }
+
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = note.text)
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == note.text }
+        onNodeWithTag(testTag = NotesTags.ADD).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft.isEmpty() }
+        onNodeWithText(text = note.text).assertIsDisplayed()
+        verifySuspend { repository.add(text = note.text) }
+    }
+}
+```
+
+`waitForIdle()` espera a Compose. Para una corrutina del ViewModel usa `waitUntil` con una
+condición observable y un límite. No anides `runKoreTest` en `runComposeUiTest`. Los tests que
+usan Koin global se ejecutan en serie y `@AfterTest` cierra Koin incluso si falla una aserción.
+
+Para comprobar navegación monta la raíz con `startKore()` y `setContent { App() }`, pulsa el control
+y comprueba el destino visible. El plugin genera `KoreStart.kt` en la app y KSP genera `koreModules`.
+El arranque carga esos módulos después de la configuración inicial. La feature usa su propio módulo
+de test porque carece del arranque de la app.
+
+`kore init` declara Compose UI Test y el runtime de escritorio en el proyecto generado. En
+`androidHostTest` de la app compartida agrega Robolectric, Activity Compose y JUnit, y activa
+`isIncludeAndroidResources` en `withHostTest`. El test monta `App()` en una `ComponentActivity`
+y comprueba que Compose recibe el idioma configurado. Las interacciones se cubren en escritorio.
+El catálogo limita esas dependencias a los targets que las usan. `testing()` agrega `kore-test`
+sin arrastrar Compose ni Robolectric a `commonTest`.
+
+## Integración de datos
+
+Prueba la capa de datos real en `data/src/commonTest`. Si hay repositorio, empieza por su contrato.
+`kore new repository` genera `<X>RepositoryIntegrationTest` con el almacén real en memoria.
+Si usas una base de datos, crea una en memoria por prueba.
+
+Cuando no hay repositorio, empieza por la fuente remota. `kore new api` genera
+`<X>RemoteDSIntegrationTest` y la receta `// kore:test api` en el contrato.
+Para regenerar la prueba de Notas, ejecuta `kore new test notes NotesRemoteDS`.
+
+Sustituye el servidor con `fakeHttpClient`. En el caso de éxito comprueba que `request.method` es
+`HttpMethod.Get` y que `request.url.encodedPath` es `/items`. Devuelve JSON con
+`Content-Type: application/json` y compara `Output.Success` con la lista de modelos esperada.
+Así se ejercitan la decodificación del DTO y el mapper real desde la implementación generada de
+`@RemoteDS`. Ante un rechazo HTTP, comprueba el tipo de error y el código de respuesta.
+
+```kotlin
+@Test
+fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva el codigo`() = runTest {
+    val client = fakeHttpClient {
+        respond(
+            content = "",
+            status = HttpStatusCode.BadRequest,
+        )
+    }
+    try {
+        val remote = NotesRemoteDSImpl(
+            client = client,
+            errorMapper = null,
+        )
+
+        val result = remote.items()
+
+        val error = assertIs<NetworkError.Http>(
+            value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+        )
+        assertEquals(
+            expected = 400,
+            actual = error.code,
+        )
+    } finally {
+        client.close()
+    }
+}
+```
 
 ### Fuentes remotas HTTP
 

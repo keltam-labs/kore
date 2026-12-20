@@ -34,7 +34,7 @@ La documentación:
 - [Integrar el agente](site/src/content/docs/guias/agente.md) para operar la app con un asistente embebido.
 - [Montar el chat del agente](site/src/content/docs/guias/kore-agent-ui.md) con burbuja, panel o una UI propia.
 - [Integrar voz](site/src/content/docs/guias/kore-speech.md) con el navegador o Whisper.
-- [Testear un ViewModel](doc/testear.md), con `kore-test`.
+- [Pruebas unitarias, de UI y de integración](doc/testear.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.md), de escritorio, que usa todo Kore y corre en el CI.
 - [La hoja de ruta](doc/hoja-de-ruta.md): la comprobación de la estructura y la CLI.
 
@@ -106,9 +106,11 @@ Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/)
   `koin-compose-viewmodel` 4.2.2. `kore-networking` suma `ktor-client-core` 3.6.2 y
   `kotlinx-serialization-json` 1.11.0.
 
-| Herramienta de mocks | Versión | Compilaciones |
+| Herramienta de pruebas | Versión | Compilaciones |
 |---|---|---|
 | Mokkery (`dev.mokkery`) | 3.7.0 con Kotlin 2.5.x | Tests de KMP (incluido `androidHostTest`), JVM y apps Android. |
+| Compose UI Test | 1.13.0 | Pantallas y raíz de la app en `desktopTest` y pruebas JVM de escritorio. |
+| Robolectric | 4.17 | Arranque de la app Android en `androidHostTest`, sobre la JVM. |
 
 ## Usarlo
 
@@ -370,7 +372,13 @@ Para probar los ViewModels está `com.keltam.kore:kore-test`. `runKoreTest { }` 
 falta `Dispatchers.setMain`. El test conecta el despacho con `bindKoreIntents` y la función que genera Kore para
 cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse. Kore avisa una vez en
 `UncaughtIntentErrors` a los 5 segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa.
-La guía está en [Testear un ViewModel](doc/testear.md).
+
+En los proyectos de la CLI, `./gradlew desktopTest testAndroidHostTest` corre las pruebas comunes,
+las pantallas reales con Compose y Mokkery, y la raíz Android con Robolectric. Las pruebas
+`*RepositoryIntegrationTest` conectan el repositorio con el almacén real en memoria. Cuando no hay
+repositorio, `*RemoteDSIntegrationTest` prueba la fuente generada y su mapper con `fakeHttpClient`.
+
+La guía está en [Pruebas unitarias, de UI y de integración](doc/testear.md).
 
 ### La capa de Compose
 
@@ -470,8 +478,9 @@ devuelven `Output.Success` con los datos o `Output.Failure` con un `NetworkError
 un cliente con nombre, usa el mismo nombre en `@HttpClientInstance(name = "status")` y
 `@RemoteDS(client = "status")`. La app valida los clientes en todos los módulos que carga.
 
-El comando `kore new api <feature> <Nombre>` genera la interfaz, el modelo, el DTO, el mapper
-y una prueba con `fakeHttpClient`. Consulta la [guía de clientes HTTP](doc/guia.md#6-clientes-http).
+El comando `kore new api <feature> <Nombre>` genera la interfaz `@RemoteDS`, el modelo, el DTO y el mapper.
+`<X>RemoteDSIntegrationTest` prueba el GET, el mapeo y un error HTTP con `fakeHttpClient`.
+Consulta la [guía de clientes HTTP](doc/guia.md#6-clientes-http).
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de Karma.
 Kotlinx-io, que llega con Ktor, deja un `import.meta` que el navegador rechaza en el bundle de los tests.

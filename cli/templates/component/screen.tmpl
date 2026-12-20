@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import {{.Package}}.{{.Name}}UiIntent as UiIntent
@@ -27,6 +28,14 @@ import com.keltam.kore.compose.uiState
 {{$imports.Fixed}}{{$imports.Add .Graph "Graph"}}
 {{if .Shell}}{{$imports.Add .Shell "Shell"}}
 {{end}}{{$imports.Add .Theme "Theme"}}
+
+object {{.Name}}Tags {
+    {{if .Example}}const val DRAFT = "notes.draft"
+
+    const val ADD = "notes.add"
+    {{else}}const val INCREMENT = "{{lower .Name}}.increment"
+    {{end}}
+}
 
 @KoreScreen(
     route = {{.Name}}Route::class,
@@ -53,6 +62,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             onValueChange = {
                 execUiIntent(intent = UiIntent.Edit(text = it))
             },
+            modifier = Modifier.testTag(tag = NotesTags.DRAFT),
             label = {
                 Text(text = "Nueva nota")
             },
@@ -61,6 +71,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             onClick = {
                 execUiIntent(intent = UiIntent.Add)
             },
+            modifier = Modifier.testTag(tag = NotesTags.ADD),
             enabled = state.draft.isNotBlank(),
         ) {
             Text(text = "Agregar")
@@ -73,6 +84,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
+            modifier = Modifier.testTag(tag = {{.Name}}Tags.INCREMENT),
         ) {
             Text(text = "Incrementar")
         }

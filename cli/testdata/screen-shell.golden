@@ -1,4 +1,4 @@
-Creados: 5
+Creados: 6
 Modificados: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiIntent as UiIntent
@@ -52,6 +53,10 @@ import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.keltam.kore.navigation.InShell
+
+object CuentaTags {
+    const val INCREMENT = "cuenta.increment"
+}
 
 @KoreScreen(
     route = CuentaRoute::class,
@@ -73,6 +78,7 @@ fun CuentaScreen() = Stateful<CuentaViewModel> {
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
+            modifier = Modifier.testTag(tag = CuentaTags.INCREMENT),
         ) {
             Text(text = "Incrementar")
         }
@@ -130,15 +136,7 @@ import kotlin.test.assertEquals
 class CuentaViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = CuentaViewModel(
-            savedStateHandle = SavedStateHandle(),
-        )
-        vm.bindKoreIntents {
-            dispatchCuentaViewModelIntent(
-                viewModel = vm,
-                intent = it,
-            )
-        }
+        val vm = cuentaViewModel()
 
         vm.execUiIntent(intent = CuentaUiIntent.Increment)
         awaitIdle(owner = vm)
@@ -147,6 +145,57 @@ class CuentaViewModelTest {
             expected = 1,
             actual = vm.uiState.count,
         )
+    }
+}
+
+internal fun cuentaViewModel() = CuentaViewModel(
+    savedStateHandle = SavedStateHandle(),
+).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchCuentaViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
+    }
+}
+=== features/mi-perfil/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaScreenTest.kt ===
+@file:Suppress("ktlint:standard:package-name")
+@file:OptIn(ExperimentalTestApi::class)
+
+package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+class CuentaScreenTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
+        val vm = cuentaViewModel()
+        startKoin { modules(modules = module { viewModel { vm } }) }
+        setContent {
+            CuentaScreen()
+        }
+
+        onNodeWithTag(testTag = CuentaTags.INCREMENT).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
+        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/CuentaRoute.kt ===

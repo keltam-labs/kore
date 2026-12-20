@@ -3,6 +3,7 @@
 Proyecto Kotlin Multiplatform con Kore {{.KoreVersion}}.
 
 - Compilar y probar con `./gradlew spotlessCheck build`. En Linux agrega `-Pkore.ios=false`.
+- Ejecutar pruebas unitarias, de UI y de integración con `./gradlew desktopTest testAndroidHostTest`.
 - Abrir Desktop con `./gradlew :apps:main:run`.
 - Instalar Android con `./gradlew :apps:main:androidApp:installDebug` y abrir la app en un dispositivo o emulador.
 - Para iOS, abre `apps/main/iosApp/iosApp.xcodeproj` en Xcode y selecciona un simulador ARM64. Para un dispositivo físico configura tu equipo de firma en Xcode.

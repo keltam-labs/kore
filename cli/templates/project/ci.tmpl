@@ -17,7 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - uses: android-actions/setup-android@v3
       - run: sdkmanager 'platforms;android-37.1'
-      - run: ./gradlew spotlessCheck build
+      - run: ./gradlew spotlessCheck desktopTest testAndroidHostTest build
         env:
           {{print "KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}"}}
           {{print "KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}"}}

@@ -191,6 +191,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.module(app, "app", m)
 	g.kotlin(app, "commonMain", "App", "app", m)
 	g.kotlin(app, "desktopMain", "Main", "desktop", m)
+	g.kotlin(app, "androidHostTest", "AndroidAppTest", "android-app-test", m)
 	g.kotlin(app, "desktopTest", "AppTest", "app-test", m)
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
@@ -413,9 +414,66 @@ func newComponent(o options, cwd string) (generator, error) {
 func (g *generator) module(dir, layer string, m model) {
 	m.Layer = layer
 	g.render(dir+"/build.gradle.kts", "module", m)
+	if layer == "ui" {
+		g.ensureDesktopTest(dir)
+	}
 	if m.Web && slices.Contains([]string{"app", "data", "network", "ui"}, layer) {
 		g.copy(dir+"/karma.config.d/import-meta.js", "project/karma.js", 0644)
 	}
+}
+
+// Los módulos UI de la CLI anterior ya tienen los alias del catálogo, pero solo la app usa ui-test.
+func (g *generator) ensureDesktopTest(dir string) {
+	const marker = "commonTest.dependencies {"
+	build := dir + "/build.gradle.kts"
+	entry := g.editable(build, marker)
+	if entry == nil {
+		return
+	}
+	original := string(entry.data)
+	code := projectCode(original, "desktopTest")
+	header := regexp.MustCompile(`(?m)^([ \t]*)(?:getByName\s*\(\s*"desktopTest"\s*\)|desktopTest)\s*\.\s*dependencies\s*\{`)
+	blocks := header.FindAllStringSubmatchIndex(code, -1)
+	var desktop strings.Builder
+	for _, match := range blocks {
+		end := blockEnd(code, match[1])
+		if end < 0 {
+			g.err = fmt.Errorf("falta cerrar el bloque desktopTest en %s", build)
+			return
+		}
+		desktop.WriteString(code[match[1]:end])
+		desktop.WriteByte('\n')
+	}
+	var missing []string
+	for _, dep := range []string{"compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+		call := regexp.MustCompile(`\bimplementation\s*\(\s*` + regexp.QuoteMeta(dep) + `\s*\)`)
+		if !call.MatchString(desktop.String()) {
+			missing = append(missing, "    implementation("+dep+")")
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	if len(blocks) == 0 {
+		g.insert(build, marker, "getByName(\"desktopTest\").dependencies {\n"+strings.Join(missing, "\n")+"\n}")
+		return
+	}
+	// Los comentarios enmascarados pueden ocupar más bytes en el original.
+	match := blocks[0]
+	line := strings.Count(code[:match[1]], "\n")
+	lines := strings.Split(original, "\n")
+	newline := "\n"
+	if strings.Contains(original, "\r\n") {
+		newline = "\r\n"
+	}
+	indent := code[match[2]:match[3]]
+	before, after, _ := strings.Cut(lines[line], "{")
+	if strings.TrimSpace(after) != "" {
+		after = newline + indent + "    " + strings.TrimLeft(after, " \t")
+	}
+	lines[line] = before + "{" + newline + indent + strings.Join(missing, newline+indent) + after
+	entry.data = []byte(strings.Join(lines, "\n"))
+	g.changes[build] = entry
 }
 
 func (g *generator) checkNewFeature(name string) error {
@@ -510,6 +568,7 @@ func (g *generator) screen(m model) {
 	}
 
 	dir := "features/" + m.Feature + "/ui"
+	g.ensureDesktopTest(dir)
 	if m.Theme == "" {
 		m.Theme = materialTheme
 	} else {
@@ -520,6 +579,7 @@ func (g *generator) screen(m model) {
 	g.kotlin(dir, "commonMain", m.Name+"ViewModel", "viewmodel", m)
 	g.kotlin(dir, "commonMain", m.Name+"Contract", "contract", m)
 	g.test(m, m.Name+"ViewModel", "viewmodel-test")
+	g.kotlin(dir, "desktopTest", m.Name+"ScreenTest", "screen-test", m)
 
 	route := m
 	route.Package = m.BasePackage + ".navigation.routes." + featurePackageName(m.Feature)
@@ -677,6 +737,7 @@ func (g *generator) repository(m model) {
 	m.Package += ".repository"
 	g.kotlin(dir+"/data", "commonMain", m.Name+"RepositoryImpl", "repository-impl", m)
 	g.test(m, m.Name+"RepositoryImpl", "repository-test")
+	g.test(m, m.Name+"RepositoryIntegration", "repository-integration-test")
 }
 
 var legacyKtorfit = regexp.MustCompile(`(?m)//[ \t]*kore:ktorfit\b|\bktorfit[ \t]*\([ \t]*\)`)
@@ -707,5 +768,10 @@ func (g *generator) api(m model) {
 	m.Package += ".api"
 	g.kotlin(dir, "commonMain", m.Name+"Dto", "dto", m)
 	m.Name += "RemoteDS"
-	g.component(m, "api")
+	g.kotlin(dir, "commonMain", m.Name, "api", m)
+	g.apiTest(m)
+}
+
+func (g *generator) apiTest(m model) {
+	g.test(m, m.Name+"Integration", "api-integration-test")
 }
