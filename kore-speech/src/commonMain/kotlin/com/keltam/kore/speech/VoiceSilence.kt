@@ -160,7 +160,6 @@ private val SPANISH_OPEN_WORDS = setOf(
 /** Phrases that typically end a request. */
 private val SPANISH_CLOSING_PHRASES = listOf(
     listOf(element = "gracias"),
-    listOf("por", "favor"),
     listOf("eso", "es", "todo"),
     listOf("eso", "sería", "todo"),
     listOf("nada", "más"),
@@ -209,14 +208,10 @@ private val ENGLISH_OPEN_WORDS = setOf(
 )
 
 private val ENGLISH_CLOSING_PHRASES = listOf(
-    listOf(element = "thanks"),
-    listOf("thank", "you"),
-    listOf(element = "please"),
     listOf("that's", "all"),
     listOf("that’s", "all"),
     listOf("that", "is", "all"),
     listOf("that's", "it"),
     listOf("that’s", "it"),
     listOf("nothing", "else"),
-    listOf(element = "done"),
 )

@@ -26,7 +26,7 @@ class VoiceSilenceTest {
 
     @Test
     fun givenEnglishClosings_whenComputingTimeout_thenWaitsLess() {
-        listOf("Add it please.", "Thanks", "Thank you", "That's all", "That’s it", "Nothing else").forEach {
+        listOf("That's all", "That’s it", "Nothing else").forEach {
             text ->
             assertEquals(
                 expected = 1_400.milliseconds,
@@ -37,6 +37,28 @@ class VoiceSilenceTest {
                 message = text,
             )
         }
+    }
+
+    @Test
+    fun givenAmbiguousEndings_whenComputingTimeout_thenUsesBase() {
+        listOf("Could you please", "Add it please.", "Thanks", "Thank you.", "Show done").forEach {
+            text ->
+            assertEquals(
+                expected = 2.seconds,
+                actual = silence.after(
+                    text = text,
+                    languageTag = "en",
+                ),
+                message = text,
+            )
+        }
+        assertEquals(
+            expected = 2.seconds,
+            actual = silence.after(
+                text = "Podrías por favor",
+                languageTag = "es-PE",
+            ),
+        )
     }
 
     @Test
@@ -53,7 +75,7 @@ class VoiceSilenceTest {
             assertEquals(
                 expected = 2.seconds,
                 actual = silence.after(
-                    text = "Thank you",
+                    text = "That's all",
                     languageTag = tag,
                 ),
             )
@@ -110,7 +132,7 @@ class VoiceSilenceTest {
     fun givenClearEnding_whenComputingTimeout_thenWaitsLess() {
         // Act / Assert
         val closed = 1_400.milliseconds
-        listOf("¿Cuánto debo?", "Crea el contacto, gracias.", "Agrégalo por favor", "Eso es todo", "¡Listo!").forEach {
+        listOf("¿Cuánto debo?", "Crea el contacto, gracias.", "Eso es todo", "¡Listo!").forEach {
             text ->
             assertEquals(
                 expected = closed,

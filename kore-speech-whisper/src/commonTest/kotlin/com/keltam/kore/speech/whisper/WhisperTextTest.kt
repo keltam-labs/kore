@@ -16,6 +16,57 @@ class WhisperTextTest {
     }
 
     @Test
+    fun givenEnglishVideoText_whenCleaning_thenDiscardsOnlyStandalonePhrases() {
+        listOf(
+            "[music] Thanks for watching!",
+            "Thank you for watching.",
+            " PLEASE   SUBSCRIBE ",
+            "Subtitles by Jane Doe",
+            "Subtitles by Team 42.",
+            "Subtitles by Amara.org.",
+        ).forEach {
+            text ->
+            assertEquals(
+                expected = "",
+                actual = WhisperText.clean(
+                    raw = text,
+                    language = "en",
+                ),
+                message = text,
+            )
+        }
+    }
+
+    @Test
+    fun givenPossibleSpeech_whenCleaning_thenKeepsThanksAndCommands() {
+        listOf(
+            "Thank you.",
+            "Thanks!",
+            "Please subscribe me to alerts.",
+            "Thank you for watching my dog.",
+            "Write Thanks for watching!",
+            "Show subtitles by Jane Doe.",
+            "Subtitles by Jane. Add bread.",
+        ).forEach {
+            text ->
+            assertEquals(
+                expected = text,
+                actual = WhisperText.clean(
+                    raw = text,
+                    language = "en",
+                ),
+            )
+        }
+        assertEquals(
+            expected = "Please subscribe",
+            actual = WhisperText.clean(
+                raw = "Please subscribe",
+                language = "es",
+            ),
+        )
+    }
+
+    @Test
     fun givenOtherLanguages_whenCleaning_thenKeepsTheOriginalSubtitleFilter() {
         val english = "Subtitles by the Amara.org community"
         assertEquals(

@@ -202,6 +202,34 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
+    fun givenPoliteRequest_whenSpeakerPausesAfterPlease_thenKeepsListening() = runTest {
+        val controller = controller()
+        controller.start(languageTag = "en")
+        runCurrent()
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Could you please"))
+        runCurrent()
+        advanceTimeBy(delayTimeMillis = 1_500)
+
+        val request = "Could you please add bread"
+        recognizer.emit(event = SpeechEvent.Partial(text = request))
+        runCurrent()
+        advanceTimeBy(delayTimeMillis = 501)
+        assertEquals(
+            expected = 0,
+            actual = recognizer.stopCount,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Listening,
+            actual = controller.state.phase,
+        )
+        assertEquals(
+            expected = request,
+            actual = controller.state.heard,
+        )
+    }
+
+    @Test
     fun givenEnglishVoiceTurn_whenClosingPhraseFollowsConnector_thenUpdatesTimeout() = runTest {
         controller().start(languageTag = "en-GB")
         runCurrent()
@@ -214,7 +242,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
             actual = recognizer.stopCount,
         )
 
-        recognizer.emit(event = SpeechEvent.Partial(text = "Add bread and milk, please."))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add bread and milk, that's all."))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 1_399)
         assertEquals(

@@ -12,6 +12,11 @@ internal object WhisperText {
         pattern = """subtitles?\s+(?:made\s+)?by\s+(?:the\s+)?amara\.org\s+community\.?""",
         option = RegexOption.IGNORE_CASE,
     )
+    private val englishVideoText = Regex(
+        pattern = """(?:(?:thanks|thank you) for watching|please subscribe|""" +
+            """subtitles? (?:made )?by [^.!?…]+(?:\.[^ .!?…]+)*)[.!?…]*""",
+        option = RegexOption.IGNORE_CASE,
+    )
     private val spanishCredit = Regex(
         pattern = """subt[ií]tulos?\s+(?:realizados\s+)?por\s+la\s+comunidad\s+de\s+amara\.org\.?""",
         option = RegexOption.IGNORE_CASE,
@@ -21,8 +26,10 @@ internal object WhisperText {
     private val leadingPunctuation = Regex(pattern = """^[\s,.;:]+""")
 
     /**
-     * Cleans segments using the base [language] from [SpeechLocales]. Other languages retain the original
-     * Spanish subtitle filter.
+     * Usa el idioma base [language] de [SpeechLocales]. En inglés, Whisper puede inventar despedidas de video
+     * y créditos al oír ruido. Solo se descartan si ocupan toda la transcripción, salvo el crédito conocido de
+     * Amara. Así se conservan pedidos como “Please subscribe me to alerts” y agradecimientos como “Thank you.”
+     * que pueden ser intencionales. Los demás idiomas conservan el filtro original de subtítulos en español.
      */
     fun clean(
         raw: String,
@@ -44,6 +51,9 @@ internal object WhisperText {
             regex = leadingPunctuation,
             replacement = "",
         ).trim()
+        .let { text ->
+            if (language == "en" && englishVideoText.matches(input = text)) "" else text
+        }
 
     /**
      * Returns [text] or an empty string when Whisper echoes [hint] as its `initial_prompt` on quiet input. Require at
