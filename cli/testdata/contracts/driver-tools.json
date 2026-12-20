@@ -1,0 +1,109 @@
+[
+  {
+    "name": "kore_screen",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "kore_dispatch",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": ""
+        },
+        "json": {
+          "type": "object"
+        },
+        "screen": {
+          "type": "string",
+          "description": ""
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "json",
+        "screen"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "kore_navigate",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "main",
+            "other",
+            "panel",
+            "protected",
+            "target"
+          ],
+          "description": ""
+        },
+        "json": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "type",
+        "json"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "kore_back",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "kore_history",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "kore_spec",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+]

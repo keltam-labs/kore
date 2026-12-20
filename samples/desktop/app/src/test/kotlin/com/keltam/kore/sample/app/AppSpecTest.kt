@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.keltam.kore.DestinationKind
 import com.keltam.kore.KoreIntentDecodingException
 import com.keltam.kore.KoreIntentValidationException
 import com.keltam.kore.KoreViewModel
@@ -30,6 +31,103 @@ import kotlin.test.assertTrue
 class AppSpecTest {
     @AfterTest
     fun tearDown() = stopApp()
+
+    @Test
+    fun givenDesktopSpec_whenReadingTypes_thenPreservesSerializedNames() {
+        // Sin @SerialName, IntentPayloadResolver y ViewModelResolver usan displayName().
+        // No traducir los paquetes, rutas ni variantes de abajo. UpdateDraft ya usa "update-draft".
+        // En los escenarios del tutorial se conservan tutorial.tasks.{TasksRoute,RefreshRoute}
+        // y los nombres de TasksIntent (Init, Draft, Add, Edit, Save, AskDelete, Delete, Reload,
+        // OpenRefresh, ReloadFromSignal) y RefreshIntent (Request, Back) de las grabaciones.
+        val spec = Json.parseToJsonElement(string = koreSpec).jsonObject
+        val modules = spec.getValue(key = "modules").jsonArray
+        val screens = modules.flatMap { it.jsonObject.getValue(key = "screens").jsonArray }
+        val intents = modules
+            .flatMap { it.jsonObject.getValue(key = "viewModels").jsonArray }
+            .filter {
+                it.jsonObject
+                    .getValue(key = "name")
+                    .jsonPrimitive.content
+                    .startsWith(prefix = "com.keltam.kore.sample.")
+            }.flatMap { it.jsonObject.getValue(key = "intents").jsonArray }
+        val notes = "com.keltam.kore.sample.notes"
+        val about = "com.keltam.kore.sample.about"
+        val app = "com.keltam.kore.sample.app"
+        val routes = setOf(
+            "$notes.NotesRoute",
+            "$notes.NotesHelpRoute",
+            "$notes.AboutRoute",
+            "$notes.ServerInfoRoute",
+        )
+
+        fun routeType(route: JsonObject): String {
+            val type = route.getValue(key = "type").jsonPrimitive.content
+            assertEquals(
+                expected = route.getValue(key = "name").jsonPrimitive.content,
+                actual = type,
+            )
+            return type
+        }
+
+        assertEquals(
+            expected = listOf("Screen", "Dialog", "BottomSheet"),
+            actual = DestinationKind.entries.map { it.name },
+        )
+        assertEquals(
+            expected = routes,
+            actual = screens
+                .map {
+                    assertEquals(
+                        expected = "Screen",
+                        actual = it.jsonObject
+                            .getValue(key = "kind")
+                            .jsonPrimitive.content,
+                    )
+                    routeType(route = it.jsonObject.getValue(key = "route").jsonObject)
+                }.toSet(),
+        )
+        val destinations = intents.flatMap {
+            it.jsonObject
+                .getValue(key = "action")
+                .jsonObject
+                .getValue(key = "navigatesTo")
+                .jsonArray
+        }
+        assertEquals(
+            expected = routes,
+            actual = destinations.map { routeType(route = it.jsonObject) }.toSet(),
+        )
+        assertEquals(
+            expected = setOf(
+                "$notes.NotesUiIntent.Initialization",
+                "$notes.NotesUiIntent.Reload",
+                "update-draft",
+                "$notes.NotesUiIntent.Add",
+                "$notes.NotesUiIntent.UpdateFilter",
+                "$notes.NotesUiIntent.ShowDetail",
+                "$notes.NotesUiIntent.RequestDelete",
+                "$notes.NotesUiIntent.ConfirmDelete",
+                "$notes.NotesUiIntent.OpenHelp",
+                "$notes.NotesUiIntent.OpenAbout",
+                "$notes.NotesHelpUiIntent.Back",
+                "$about.AboutUiIntent.Initialization",
+                "$about.AboutUiIntent.ResetNotes",
+                "$about.AboutUiIntent.Back",
+                "$about.AboutUiIntent.OpenServerInfo",
+                "$about.AboutUiIntent.ServerInfoRead",
+                "$about.ServerInfoUiIntent.Back",
+                "$about.ServerInfoUiIntent.ConfirmServerInfo",
+                "$app.NotesMenuIntent.OpenNotes",
+                "$app.NotesMenuIntent.OpenAbout",
+            ),
+            actual = intents
+                .map {
+                    it.jsonObject
+                        .getValue(key = "type")
+                        .jsonPrimitive.content
+                }.toSet(),
+        )
+    }
 
     @Test
     fun givenNotesSpec_whenDispatchingSerializedIntents_thenValidatesSchemasAndUpdatesEntry() = runComposeUiTest {

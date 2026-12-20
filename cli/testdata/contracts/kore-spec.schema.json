@@ -1,0 +1,567 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "",
+  "description": "",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 4
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/module"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "modules"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "module": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen"
+          }
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "implementation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "implementation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shell"
+          }
+        },
+        "graphs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/graph"
+          }
+        },
+        "viewModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/viewModel"
+          }
+        },
+        "useCases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/callable"
+          }
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        },
+        "dataSources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        },
+        "apis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/api"
+          }
+        },
+        "substates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "viewModels",
+        "useCases",
+        "repositories",
+        "dataSources",
+        "apis",
+        "substates"
+      ],
+      "additionalProperties": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "",
+      "properties": {
+        "$schema": {
+          "const": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "type": {
+          "const": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "$defs": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "$schema",
+        "type",
+        "properties",
+        "required",
+        "additionalProperties"
+      ],
+      "additionalProperties": false
+    },
+    "shell": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "function"
+      ],
+      "additionalProperties": false
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "const": false
+        },
+        "route": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "graph": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "Screen",
+            "Dialog",
+            "BottomSheet"
+          ]
+        },
+        "deepLink": {
+          "type": "string"
+        },
+        "guards": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "shell": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transition": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "viewModel": {
+          "type": "string"
+        },
+        "inputSchema": {
+          "$ref": "#/$defs/inputSchema"
+        }
+      },
+      "required": [
+        "route",
+        "graph",
+        "kind",
+        "description",
+        "viewModel",
+        "inputSchema"
+      ],
+      "additionalProperties": false
+    },
+    "graph": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "shell": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "compactHost": {
+          "type": "string"
+        },
+        "transition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "viewModel": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "dispatchable": {
+          "type": "boolean",
+          "description": ""
+        },
+        "uiState": {
+          "description": "",
+          "$ref": "#/$defs/shape"
+        },
+        "intents": {
+          "description": "",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/intent"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          }
+        },
+        "substates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "description": ""
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "dispatchable",
+        "uiState",
+        "intents",
+        "effects",
+        "substates"
+      ],
+      "additionalProperties": false
+    },
+    "intent": {
+      "type": "object",
+      "description": "",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": ""
+        },
+        "description": {
+          "type": "string"
+        },
+        "inputSchema": {
+          "$ref": "#/$defs/inputSchema"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/intentField"
+          }
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "description",
+        "inputSchema",
+        "fields",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "const": false
+        },
+        "name": {
+          "type": "string"
+        },
+        "navigatesTo": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": ""
+              },
+              "type": {
+                "type": "string",
+                "description": ""
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "returnsResult": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": ""
+          }
+        },
+        "navigates": {
+          "const": true,
+          "description": ""
+        },
+        "handles": {
+          "type": "string",
+          "description": ""
+        }
+      },
+      "required": [
+        "name",
+        "handles",
+        "navigatesTo",
+        "returnsResult"
+      ],
+      "additionalProperties": false
+    },
+    "shape": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": ""
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "intentField": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": ""
+        },
+        "type": {
+          "type": "string",
+          "description": ""
+        },
+        "required": {
+          "type": "boolean",
+          "description": ""
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "callable": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "params",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "registeredTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "registeredTypes"
+      ],
+      "additionalProperties": false
+    },
+    "api": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/endpoint"
+          }
+        },
+        "client": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "endpoints"
+      ],
+      "additionalProperties": false
+    },
+    "endpoint": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "method",
+        "path",
+        "params",
+        "result"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

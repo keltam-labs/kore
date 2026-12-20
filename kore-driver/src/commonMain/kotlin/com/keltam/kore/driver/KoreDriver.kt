@@ -70,6 +70,24 @@ public sealed interface KoreOperation {
     public data object Spec : KoreOperation
 }
 
+internal enum class DriverErrorCode(
+    val wire: String,
+) {
+    Decoding(wire = "decoding"),
+    Execution(wire = "execution"),
+    Forbidden(wire = "forbidden"),
+    InvalidArguments(wire = "invalid_arguments"),
+    Stale(wire = "stale"),
+    TimeoutNotStarted(wire = "timeout_not_started"),
+    TimeoutRunning(wire = "timeout_running"),
+    Unavailable(wire = "unavailable"),
+    UnknownHost(wire = "unknown_host"),
+    UnknownIntent(wire = "unknown_intent"),
+    UnknownRoute(wire = "unknown_route"),
+    UnknownTool(wire = "unknown_tool"),
+    Validation(wire = "validation"),
+}
+
 /** Fallo del driver con un código apto para consumidores de las herramientas. */
 public class KoreDriverException(
     public val code: String,
@@ -327,7 +345,7 @@ public class KoreDriver(
     ) {
         if (screen != null && screen != navigation.activeScreenId(host = host)) {
             throw KoreDriverException(
-                code = "stale",
+                code = DriverErrorCode.Stale.wire,
                 message = "La instancia de pantalla ya no está activa en el host",
             )
         }
@@ -353,7 +371,7 @@ public class KoreDriver(
         }
         val intent = declaredIntents(route = route).firstOrNull { it.string(key = "type") == type }
             ?: throw KoreDriverException(
-                code = "unknown_intent",
+                code = DriverErrorCode.UnknownIntent.wire,
                 message = "El intent «$type» no está disponible en la pantalla activa",
             )
         if (!dispatchable(
@@ -397,7 +415,7 @@ public class KoreDriver(
             )
             else -> error
         }
-        if (actionError is KoreDriverException && actionError.code == "stale") {
+        if (actionError is KoreDriverException && actionError.code == DriverErrorCode.Stale.wire) {
             throw actionError
         }
         if (actionError is KoreDispatchTimeoutException && !actionError.started) {
@@ -610,7 +628,7 @@ public class KoreDriver(
             Json.parseToJsonElement(string = argumentsJson)
         } catch (error: IllegalArgumentException) {
             return KoreDriverException(
-                code = "invalid_arguments",
+                code = DriverErrorCode.InvalidArguments.wire,
                 message = "Los argumentos deben formar un objeto JSON válido",
             ).toDriverJson()
         }
@@ -626,7 +644,7 @@ public class KoreDriver(
         }
         return navigation.activeHosts().singleOrNull { driverName(host = it) == name }
             ?: throw KoreDriverException(
-                code = "unknown_host",
+                code = DriverErrorCode.UnknownHost.wire,
                 message = "El host «$name» no está disponible o su nombre es ambiguo",
             )
     }
@@ -725,22 +743,26 @@ public class KoreDriver(
 }
 
 internal fun denied() = KoreDriverException(
-    code = "forbidden",
+    code = DriverErrorCode.Forbidden.wire,
     message = "La operación no está permitida por el driver",
 )
 
 private fun unavailable() = KoreDriverException(
-    code = "unavailable",
+    code = DriverErrorCode.Unavailable.wire,
     message = "No hay un ViewModel activo para este host",
 )
 
 @OptIn(KoreInternalApi::class)
 internal fun Throwable.driverCode(): String = when (this) {
     is KoreDriverException -> code
-    is KoreIntentDecodingException -> "decoding"
-    is KoreIntentValidationException -> "validation"
-    is KoreDispatchTimeoutException -> if (started) "timeout_running" else "timeout_not_started"
-    else -> "execution"
+    is KoreIntentDecodingException -> DriverErrorCode.Decoding.wire
+    is KoreIntentValidationException -> DriverErrorCode.Validation.wire
+    is KoreDispatchTimeoutException -> if (started) {
+        DriverErrorCode.TimeoutRunning.wire
+    } else {
+        DriverErrorCode.TimeoutNotStarted.wire
+    }
+    else -> DriverErrorCode.Execution.wire
 }
 
 internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject

@@ -1,9 +1,10 @@
 // Genera el catálogo del sitio a partir de las tablas de doc/procesador.md.
-import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 
+const translations = new URL('../../doc/diagnostics.en.json', import.meta.url);
 const source = new URL('../../doc/procesador.md', import.meta.url);
 const output = new URL('../src/data/diagnostics.json', import.meta.url);
+const english = new Map(Object.entries(JSON.parse(readFileSync(translations, 'utf8'))));
 const diagnostics = [];
 const anchors = new Set();
 function fail(message) {
@@ -47,15 +48,25 @@ for (const raw of lines.slice(start + 1)) {
 	if (columns.length !== (severity === 'warning' ? 3 : 2)) fail(`fila inválida: ${line}`);
 	if (columns.every((cell) => /^:?-+:?$/.test(cell))) continue;
 
-	const fullMessage = message.startsWith('[Kore] ') ? message : `[Kore] ${message}`;
-	// El ancla deriva del mensaje, sin depender del orden, grupo o corrección.
-	const hash = createHash('sha256').update(fullMessage.replaceAll('`', '')).digest('hex').slice(0, 12);
-	const anchor = `kore-${hash}`;
-	if (anchors.has(anchor)) fail(`ancla duplicada para ${fullMessage}`);
-	anchors.add(anchor);
-	diagnostics.push({ message: fullMessage, correction, group, severity, anchor, ...(context && { context }) });
+	// El comentario viaja con la fila. Los diagnósticos nuevos solo necesitan un id libre.
+	const match = /^(.+) <!-- (kore-d\d{4})(?: (kore-[a-f0-9]{12}))? -->$/.exec(message);
+	if (!match) fail(`falta el identificador del diagnóstico: ${line}`);
+	const [, text, id, legacyAnchor] = match;
+	for (const anchor of [id, legacyAnchor].filter(Boolean)) {
+		if (anchors.has(anchor)) fail(`ancla duplicada: ${anchor}`);
+		anchors.add(anchor);
+	}
+	const es = { message: text.startsWith('[Kore] ') ? text : `[Kore] ${text}`, correction, ...(context && { context }) };
+	const en = english.get(id);
+	if (english.has(id)) {
+		if (!en || typeof en !== 'object' || Array.isArray(en) || Object.entries(en).some(([key, value]) =>
+			!Object.hasOwn(es, key) || typeof value !== 'string' || !value.trim())) fail(`traducción inválida: ${id}`);
+		english.delete(id);
+	}
+	diagnostics.push({ id, legacyAnchor, group, severity, es, en });
 }
 
+if (english.size) fail(`traducciones sin diagnóstico: ${[...english.keys()]}`);
 if (!diagnostics.length) fail('no se encontraron diagnósticos');
 const data = JSON.stringify({ diagnostics }, null, '\t') + '\n';
 if (process.argv.includes('--check')) {

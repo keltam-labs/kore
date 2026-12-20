@@ -1,7 +1,8 @@
 ---
 import catalog from '../data/diagnostics.json';
+import { diagnosticText } from '../lib/diagnostic-text.mjs';
 
-const { diagnostics } = catalog;
+const diagnostics = catalog.diagnostics.map((entry) => diagnosticText(entry, Astro.currentLocale));
 const groups = [...new Set(diagnostics.map(({ group }) => group))];
 
 // Astro escapa cada fragmento, incluidos los parámetros <X> de los mensajes.
@@ -35,13 +36,14 @@ const inline = (text: string) => text.split('`');
 		<section data-diagnostic-group>
 			<h2>{group}</h2>
 			<ul>
-				{diagnostics.filter((entry) => entry.group === group).map(({ anchor, message, correction, severity, context }) => (
-					<li class="kore-card" id={anchor} tabindex="-1" data-diagnostic data-severity={severity}>
+				{diagnostics.filter((entry) => entry.group === group).map(({ id, legacyAnchor, message, correction, severity, context }) => (
+					<li class="kore-card" id={id} data-legacy-anchor={legacyAnchor} tabindex="-1" data-diagnostic data-severity={severity}>
+						{legacyAnchor && <span id={legacyAnchor} class="legacy-anchor" aria-hidden="true" />}
 						<p class="metadata">{severity === 'error' ? 'Error' : 'Aviso'} · {group}</p>
 						<p data-message>{inline(message).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
 						<p><strong>Qué hacer</strong> · {inline(correction).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>
 						{context && <p><strong>Cuándo sale</strong> · {inline(context).map((part, i) => i % 2 ? <code>{part}</code> : part)}</p>}
-						<a data-pagefind-ignore href={`#${anchor}`} aria-label={`Enlace a ${message.replaceAll('`', '')}`}>Enlace al mensaje</a>
+						<a data-pagefind-ignore href={`#${id}`} aria-label={`Enlace a ${message.replaceAll('`', '')}`}>Enlace al mensaje</a>
 					</li>
 				))}
 			</ul>
@@ -88,7 +90,7 @@ const inline = (text: string) => text.split('`');
 
 		function revealHash() {
 			filter();
-			const target = entries.find(({ item }) => `#${item.id}` === location.hash)?.item;
+			const target = entries.find(({ item }) => [item.id, item.dataset.legacyAnchor].includes(location.hash.slice(1)))?.item;
 			if (!target) return;
 			if (target.hidden) {
 				query.value = group.value = severity.value = '';
@@ -140,7 +142,8 @@ const inline = (text: string) => text.split('`');
 		overflow-wrap: anywhere;
 		scroll-margin-block-start: calc(var(--sl-nav-height) + 1rem);
 	}
-	li:target { outline: 2px solid var(--sl-color-accent); }
+	.legacy-anchor { display: block; scroll-margin-block-start: calc(var(--sl-nav-height) + 2rem); }
+	li:target, li:has(.legacy-anchor:target) { outline: 2px solid var(--sl-color-accent); }
 	p { margin-block: 0 0.5rem; }
 	[data-count] { margin-block: 0.75rem; }
 	.metadata, [data-count] { color: var(--kore-text-muted); font-size: var(--sl-text-sm); }

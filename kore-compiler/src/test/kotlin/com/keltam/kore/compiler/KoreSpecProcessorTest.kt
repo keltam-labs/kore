@@ -62,7 +62,27 @@ class KoreSpecProcessorTest {
             message = feature.messages,
         )
         val module = modules(json = feature.run(className = "notes.Check")).single()
+        // Se fijan las claves emitidas, incluidas las opcionales que el esquema permite omitir.
+        assertEquals(
+            expected = setOf(
+                "id",
+                "screens",
+                "shells",
+                "graphs",
+                "viewModels",
+                "useCases",
+                "repositories",
+                "dataSources",
+                "apis",
+                "substates",
+            ),
+            actual = module.keys,
+        )
         val vm = module.objects(key = "viewModels").single()
+        assertEquals(
+            expected = setOf("name", "dispatchable", "description", "uiState", "intents", "effects", "substates"),
+            actual = vm.keys,
+        )
         assertEquals(
             expected = "notes.NotesViewModel",
             actual = vm.string(key = "name"),
@@ -98,7 +118,15 @@ class KoreSpecProcessorTest {
             expected = "notes.Intent.Save",
             actual = intent.string(key = "type"),
         )
+        assertEquals(
+            expected = setOf("name", "type", "description", "inputSchema", "fields", "action"),
+            actual = intent.keys,
+        )
         val action = intent.getValue(key = "action").jsonObject
+        assertEquals(
+            expected = setOf("name", "handles", "navigatesTo", "returnsResult"),
+            actual = action.keys,
+        )
         assertEquals(
             expected = "save",
             actual = action.string(key = "name"),
