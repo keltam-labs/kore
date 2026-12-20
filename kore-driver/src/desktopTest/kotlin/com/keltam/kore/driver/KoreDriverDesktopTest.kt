@@ -1466,6 +1466,134 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenSuccessfulAction_whenVisibilityIsRevoked_thenOmitsPrivateStateFailure() = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        var visible = true
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it !is KoreOperation.Screen || visible },
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        val sentinel = "private-getter-sentinel"
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            model.sendUiEffect(effect = Changed)
+            visible = false
+            model.stateReadFailure = IllegalStateException(sentinel)
+        }
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = result)
+        assertIs<KoreDriverState.Excluded>(value = handled.state)
+        assertNull(actual = handled.error)
+        assertEquals(
+            expected = listOf(element = Changed),
+            actual = handled.effects,
+        )
+        assertTrue(actual = sentinel !in handled.toString())
+        val json = handled.toDriverJson(driver = driver)
+        assertNull(actual = json["error"])
+        assertTrue(actual = sentinel !in json.toString())
+        assertExcludedScreen(
+            driver = driver,
+            host = MainHost.serialName,
+        )
+    }
+
+    @Test
+    fun givenRevocationDuringEncoding_whenInspectingOrDispatching_thenOmitsPrivateFailure() = runComposeUiTest {
+        val navigation = startNavigation()
+        var excluded: String? = null
+        var revoke = "main"
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it !is KoreOperation.Screen || it.type != excluded },
+        )
+        val registry = guardedRegistry { GuardResult.Allow }
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        model.bindDriverState {
+            excluded = revoke
+            error(message = "private-encoder-sentinel")
+        }
+        assertIs<KoreDriverScreen.Excluded>(value = driver.screens().single())
+        excluded = null
+        val screens = driver
+            .call(name = "kore_screen")
+            .jsonObject
+            .getValue(key = "screens")
+            .jsonArray
+        assertEquals(
+            expected = setOf("host", "excluded"),
+            actual = screens.single().jsonObject.keys,
+        )
+        excluded = null
+        revoke = "protected"
+        val result = driver.dispatch(
+            type = "open",
+            json = "{}",
+        )
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = result)
+        assertIs<KoreDriverState.Excluded>(value = handled.state)
+        assertNull(actual = handled.navigation.single().command)
+        assertNull(actual = handled.error)
+        assertNull(actual = handled.toDriverJson(driver = driver)["error"])
+    }
+
+    @Test
+    fun givenPrivateRoute_whenReadingArguments_thenHidesEncoderFailure() = runComposeUiTest {
+        val navigation = startNavigation()
+        var visible = true
+        var failEncoding = false
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it !is KoreOperation.Screen || visible },
+        )
+        val home = destination<Home>(type = "main") {
+            if (failEncoding) {
+                visible = false
+                error(message = "private-route-sentinel")
+            }
+        }
+        val registry = KoreDestinationRegistry(destinations = listOf(element = home))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        failEncoding = true
+        assertExcludedScreen(
+            driver = driver,
+            host = MainHost.serialName,
+        )
+        visible = true
+        assertEquals(
+            expected = JsonNull,
+            actual = driver.describeRoute(route = Home),
+        )
+    }
+
+    @Test
     fun givenEffectSent_whenStateGetterFails_thenDispatchIsHandled() = checkStateReadFailure()
 
     @Test
@@ -1981,6 +2109,7 @@ class KoreDriverDesktopTest {
         graph: KoreGraph = Main,
         guarded: Boolean = false,
         modelRegistered: Boolean = true,
+        crossinline beforeEncode: () -> Unit = {},
     ) = KoreDestination(
         route = R::class,
         name = type,
@@ -2001,6 +2130,7 @@ class KoreDriverDesktopTest {
         screenGuards = if (guarded) listOf(element = Access::class) else emptyList(),
         readRoute = if (guarded) ({ it.toRoute<R>() }) else null,
         encodeRoute = {
+            beforeEncode()
             Json
                 .encodeToJsonElement(
                     serializer = serializer<R>(),

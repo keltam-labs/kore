@@ -216,15 +216,15 @@ public class KoreDriver(
     ) {
         navigation.activeHosts().mapNotNull { host ->
             val name = driverName(host = host) ?: return@mapNotNull null
-            val active = navigation.activeScreen(host = host) ?: return@mapNotNull null
-            val type = active.route.type
-            if (!visible(type = type)) {
-                return@mapNotNull KoreDriverScreen.Excluded(
-                    host = host,
-                    hostName = name,
-                )
-            }
-            KoreDriverScreen.Visible(
+            val type = navigation.activeScreenType(host = host) ?: return@mapNotNull null
+            val excluded = KoreDriverScreen.Excluded(
+                host = host,
+                hostName = name,
+            )
+            val active = readVisibleRoute(type = type) {
+                navigation.activeScreen(host = host) ?: return@mapNotNull null
+            } ?: return@mapNotNull excluded
+            val entry = KoreDriverScreen.Visible(
                 host = host,
                 hostName = name,
                 screen = active.id,
@@ -248,6 +248,7 @@ public class KoreDriver(
                     }
                 },
             )
+            if (visible(type = type)) entry else excluded
         }
     }
 
@@ -351,8 +352,10 @@ public class KoreDriver(
             host = host,
             screen = screen,
         )
-        val active = navigation.activeScreen(host = host) ?: throw unavailable()
-        val route = active.route.type
+        val route = navigation.activeScreenType(host = host) ?: throw unavailable()
+        val active = readVisibleRoute(type = route) {
+            navigation.activeScreen(host = host) ?: throw unavailable()
+        } ?: throw denied()
         requireDispatch(
             route = route,
             type = type,
@@ -394,7 +397,7 @@ public class KoreDriver(
     ): KoreDriverDispatchResult {
         val orders = mutableListOf<KoreDriverOrder>()
         var actionError: KoreDriverError? = null
-        var executionFailure = result.stateError
+        val receiptFailures = mutableMapOf<Int, Throwable>()
         var state: KoreDriverState = KoreDriverState.Excluded
         try {
             // Only this request's queue signal can establish a timeout.
@@ -416,26 +419,28 @@ public class KoreDriver(
                 return KoreDriverDispatchResult.Rejected(error = checkNotNull(value = actionError))
             }
             if (budget > Duration.ZERO && result.navigationCommands.isNotEmpty()) {
-                var receiptFailure: Throwable? = null
                 withTimeoutOrNull(timeout = budget) {
-                    for (command in result.navigationCommands) {
+                    for ((index, command) in result.navigationCommands.withIndex()) {
                         try {
                             command.receipt?.await()
                         } catch (error: Throwable) {
                             currentCoroutineContext().ensureActive()
-                            // Keep the first failure and wait for the remaining receipts.
-                            receiptFailure = receiptFailure ?: error
+                            // Solo se publica el fallo si la orden sigue visible.
+                            receiptFailures[index] = error
                         }
                     }
                 }
-                executionFailure = executionFailure ?: receiptFailure
             }
-            val excluded = collectOrders(
-                target = target,
-                commands = result.navigationCommands,
-                orders = orders,
-            )
-            if (!excluded) {
+
+            suspend fun collectOrdersAndCheckExclusion(): Boolean {
+                orders.clear()
+                return collectOrders(
+                    target = target,
+                    commands = result.navigationCommands,
+                    orders = orders,
+                )
+            }
+            if (!collectOrdersAndCheckExclusion()) {
                 state = result.stateError?.let { error ->
                     KoreDriverState.Unavailable(
                         shape = model(route = target.route)?.uiState,
@@ -446,13 +451,16 @@ public class KoreDriver(
                     viewModel = target.viewModel,
                     state = result.state,
                 )
+                // El codificador puede revocar el acceso al origen o a cualquier destino.
+                if (result.state != null && collectOrdersAndCheckExclusion()) {
+                    state = KoreDriverState.Excluded
+                }
             }
         } catch (error: Throwable) {
             currentCoroutineContext().ensureActive()
             if (!result.mayHaveRun) {
                 return KoreDriverDispatchResult.Rejected(error = actionError ?: error.rejectedError())
             }
-            executionFailure = executionFailure ?: error
             state = KoreDriverState.Unavailable(
                 shape = null,
                 error = error,
@@ -473,12 +481,13 @@ public class KoreDriver(
                 snapshot = state,
             )
         }
-        val secondary = executionFailure ?: (state as? KoreDriverState.Unavailable)?.error
+        val receiptFailure = receiptFailures.entries.firstOrNull { orders[it.key].command != null }?.value
+        val stateFailure = (state as? KoreDriverState.Unavailable)?.error
         return KoreDriverDispatchResult.Handled(
             state = state,
             effects = result.effects,
             navigation = orders,
-            error = actionError ?: secondary?.handledError(),
+            error = actionError ?: (receiptFailure ?: stateFailure)?.handledError(),
         )
     }
 
@@ -501,7 +510,7 @@ public class KoreDriver(
         commands: List<NavCommand>,
         orders: MutableList<KoreDriverOrder>,
     ): Boolean {
-        val activeType = navigation.activeScreen(host = target.host)?.route?.type
+        val activeType = navigation.activeScreenType(host = target.host)
         val excluded = !visible(type = target.route) || (activeType != null && !visible(type = activeType))
         var reachedExcluded = excluded
         for (command in commands) {
@@ -605,9 +614,9 @@ public class KoreDriver(
         } catch (_: KoreDriverException) {
             return null
         }
-        val active = navigation.activeScreen(host = key) ?: return null
-        val route = active.route.type
-        if (active.id != screen || active.viewModel == null || !visible(type = route)) {
+        val route = navigation.activeScreenType(host = key) ?: return null
+        val active = readVisibleRoute(type = route) { navigation.activeScreen(host = key) } ?: return null
+        if (active.id != screen || active.viewModel == null) {
             return null
         }
         val intent = intents(route = route).firstOrNull { it.type == type } ?: return null
@@ -675,9 +684,23 @@ public class KoreDriver(
         return host.qualifiedHostName()
     }
 
+    // La lectura de argumentos puede ejecutar código de la aplicación y cambiar la política.
+    private suspend inline fun <T> readVisibleRoute(
+        type: String,
+        read: () -> T,
+    ): T? {
+        if (!visible(type = type)) {
+            return null
+        }
+        val result = runCatching(block = read)
+        currentCoroutineContext().ensureActive()
+        return if (visible(type = type)) result.getOrThrow() else null
+    }
+
     internal suspend fun describeRoute(route: Any): JsonElement {
-        val observed = navigation.describeRoute(route = route) ?: return JsonNull
-        return if (visible(type = observed.type)) observed.toDriverJson() else JsonNull
+        val type = navigation.routeType(route = route::class) ?: return JsonNull
+        val observed = readVisibleRoute(type = type) { navigation.describeRoute(route = route) }
+        return observed?.toDriverJson() ?: JsonNull
     }
 
     private suspend fun KoreNavigationResult.redacted(): KoreDriverNavigationResult {
