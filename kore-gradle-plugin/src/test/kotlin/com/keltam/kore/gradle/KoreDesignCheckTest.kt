@@ -64,7 +64,7 @@ internal class KoreDesignCheckTest : KorePluginTestKit() {
 
         val result = runner(fixture, ":brand:compileKotlin").buildAndFail()
 
-        assertContains(result.output, "Badge.kt:2 BadgeColors requiere @Immutable")
+        assertContains(result.output, "Badge.kt:2 BadgeColors requires @Immutable")
     }
 
     @Test
