@@ -69,7 +69,20 @@ type generator struct {
 	themeProject  string
 }
 
+type sampleLiterals struct {
+	Ready, Note string
+}
+
+// v2 introduced mocks and builders. v3 independently selects English sample text.
+func (m model) Literals() sampleLiterals {
+	if m.SpanishSamples {
+		return sampleLiterals{Ready: "Listo", Note: "Comprar pan"}
+	}
+	return sampleLiterals{Ready: "Ready", Note: "Buy bread"}
+}
+
 type model struct {
+	SpanishSamples bool
 	config
 	MaxLineLength                                                       int
 	Project, Feature, FeaturePackage, Name, Package, Layer, Description string

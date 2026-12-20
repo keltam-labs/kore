@@ -30,7 +30,7 @@ class {{.Name}}IntegrationTest {
                 actual = request.url.encodedPath,
             )
             respond(
-                content = """[{"text":"Buy bread"}]""",
+                content = """[{"text":"{{.Literals.Note}}"}]""",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -42,7 +42,7 @@ class {{.Name}}IntegrationTest {
                 client = client,
                 errorMapper = null,
             )
-            val item = {{if $collision}}DomainModel{{else}}{{$model}}{{end}}(text = "Buy bread")
+            val item = {{if $collision}}DomainModel{{else}}{{$model}}{{end}}(text = "{{.Literals.Note}}")
             assertEquals(
                 expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),

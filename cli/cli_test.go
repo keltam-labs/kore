@@ -1234,25 +1234,73 @@ func TestRegenerateMockTests(t *testing.T) {
 	}
 }
 
+// These sources come from the init, usecase and api goldens before v3.
+func TestRegeneratePreV3Tests(t *testing.T) {
+	for _, tc := range []struct {
+		feature, layer, name string
+		want                 []string
+	}{
+		{"notes", "domain", "LeerUC", []string{`expected = "Listo"`}},
+		{"notes", "domain", "EditarUC", []string{`buildEditarParams(text: String = " Listo ")`, `expected = "Listo"`}},
+		{"notes", "domain", "CargarUC", []string{`expected = buildCargarResult()`, `buildCargarResult(text: String = "Listo")`}},
+		{"mi-perfil", "domain", "GuardarUC", []string{`buildGuardarParams(text: String = " Listo ")`, `buildGuardarResult(text: String = "Listo")`}},
+		{"notes", "domain", "AddNoteUC", []string{
+			`repository.add(text = "Comprar pan")`, `buildAddNoteParams(text = " Comprar pan ")`,
+			`buildAddNoteParams(text: String = "Comprar pan")`, `buildAddNoteResult(text: String? = "Comprar pan")`,
+		}},
+		{"notes", "data", "NotesRepositoryImpl", []string{"val items = buildNotesItems()", "expected = items"}},
+		{"notes", "ui", "NotesViewModel", []string{"val notes = buildNotesItems()", "expected = notes"}},
+		{"mi-perfil", "data", "PerfilRemoteDS", []string{`[{"text":"Comprar pan"}]`, `Perfil(text = "Comprar pan")`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			body := string(read(t, "testdata/pre-v3", tc.name+".kt"))
+			pkg := string(kotlinPackage.FindSubmatch([]byte(body))[1])
+			base, _, _ := strings.Cut(pkg, ".features.")
+			invoke(t, root, "init", "Notes", "--package", base, "--dir", ".")
+			if tc.feature != "notes" {
+				invoke(t, root, "new", "feature", tc.feature)
+			}
+			dir := "features/" + tc.feature + "/" + tc.layer
+			put(t, root, source(dir, "commonMain", pkg)+"/"+tc.name+".kt", body)
+			testName := tc.name + "Test.kt"
+			if tc.name == "PerfilRemoteDS" {
+				testName = tc.name + "IntegrationTest.kt"
+			}
+			test := source(dir, "commonTest", pkg) + "/" + testName
+			put(t, root, test, "// replace\n")
+			invoke(t, root, "new", "test", tc.feature, tc.name, "--force")
+			got := string(read(t, root, test))
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("missing %q in regenerated test:\n%s", want, got)
+				}
+			}
+			if strings.Contains(got, "Ready") || strings.Contains(got, "Buy bread") {
+				t.Errorf("unexpected English sample in regenerated test:\n%s", got)
+			}
+		})
+	}
+}
+
 // testdata/legacy preserves the pre-Mokkery sources and tests from init.golden and usecase.golden.
 func TestRegenerateLegacyTests(t *testing.T) {
 	root := tempProject(t)
 	invoke(t, root, "init", "Notes", "--package", "com.mi_empresa.app", "--dir", ".")
 	invoke(t, root, "new", "feature", "mi-perfil")
-	// Keep historical inputs and compare the entire test after translating only its name and sample text.
+	// Keep historical inputs and compare the entire test after translating only its name.
 	translated := strings.NewReplacer(
 		"Dado un borrador cuando se agrega entonces aparece la nota", "Given a draft when added then the note appears",
 		"Dado un texto con espacios cuando se prepara entonces se devuelve limpio", "Given padded text when prepared then the result is trimmed",
 		"Dado un caso de uso cuando se ejecuta entonces devuelve el texto", "Given a use case when invoked then it returns the text",
 		"Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista", "Given an empty repository when adding text then it appears in the list",
-		"Comprar pan", "Buy bread",
-		"Listo", "Ready",
 	)
 	for _, tc := range []struct{ feature, layer, name string }{
 		{"notes", "data", "NotesRepositoryImpl"},
 		{"notes", "domain", "AddNoteUC"},
 		{"notes", "ui", "NotesViewModel"},
 		{"mi-perfil", "domain", "GuardarUC"},
+		{"notes", "domain", "LeerUC"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			legacy := func(name string) string {
@@ -1273,16 +1321,20 @@ func TestRegenerateLegacyTests(t *testing.T) {
 }
 
 func TestRegenerateUseCaseWithBuilders(t *testing.T) {
-	root := tempProject(t)
-	initForTest(t, root)
-	invoke(t, root, "new", "feature", "profile")
-	invoke(t, root, "new", "usecase", "profile", "Save", "--params", "--result")
-	const file = "features/profile/domain/src/commonTest/kotlin/com/example/notes/features/profile/domain/usecase/SaveUCTest.kt"
-	original := read(t, root, file)
-	put(t, root, file, "// replace\n")
-	invoke(t, root, "new", "test", "profile", "SaveUC", "--force")
-	if !bytes.Equal(original, read(t, root, file)) {
-		t.Fatal("new test did not reproduce the test with SaveUC builders")
+	for _, flags := range [][]string{{}, {"--params"}, {"--result"}, {"--params", "--result"}} {
+		t.Run(strings.Join(flags, "_"), func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "feature", "profile")
+			invoke(t, root, append([]string{"new", "usecase", "profile", "Save"}, flags...)...)
+			const file = "features/profile/domain/src/commonTest/kotlin/com/example/notes/features/profile/domain/usecase/SaveUCTest.kt"
+			original := read(t, root, file)
+			put(t, root, file, "// replace\n")
+			invoke(t, root, "new", "test", "profile", "SaveUC", "--force")
+			if !bytes.Contains(original, []byte("Ready")) || !bytes.Equal(original, read(t, root, file)) {
+				t.Fatal("new test did not reproduce the English SaveUC test")
+			}
+		})
 	}
 }
 

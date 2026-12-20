@@ -7,7 +7,7 @@ package com.example.notes.features.my_profile.domain.usecase
 
 import com.keltam.kore.UseCase
 
-// kore:test usecase v2 params result
+// kore:test usecase v2 params result v3
 @UseCase
 class SaveUC {
     data class Params(

@@ -7,7 +7,7 @@ class {{.Name}}RepositoryImplTest {
     @Test
     fun `Given an empty repository when adding text then it appears in the list`() {
         val repository = {{.Name}}RepositoryImpl()
-        val text = "Buy bread"
+        val text = "{{.Literals.Note}}"
 
         repository.add(text = text)
 

@@ -7,23 +7,23 @@ class {{.Name}}Test {
     @Test
     {{if .Example}}fun `Given padded text when prepared then the result is trimmed`() {
         val useCase = {{.Name}}()
-        val params = {{.Name}}.Params(text = " Buy bread ")
+        val params = {{.Name}}.Params(text = " {{.Literals.Note}} ")
 
         val result = useCase(params = params)
 
         assertEquals(
-            expected = {{.Name}}.Result(text = "Buy bread"),
+            expected = {{.Name}}.Result(text = "{{.Literals.Note}}"),
             actual = result,
         )
     }
     {{else}}fun `Given a use case when invoked then it returns the text`() {
         val useCase = {{.Name}}()
-        {{if .Params}}val params = {{.Name}}.Params(text = " Ready ")
+        {{if .Params}}val params = {{.Name}}.Params(text = " {{.Literals.Ready}} ")
         {{end}}
         val result = useCase({{if .Params}}params = params{{end}})
 
         assertEquals(
-            expected = {{if .Result}}{{.Name}}.Result(text = "Ready"){{else}}"Ready"{{end}},
+            expected = {{if .Result}}{{.Name}}.Result(text = "{{.Literals.Ready}}"){{else}}"{{.Literals.Ready}}"{{end}},
             actual = result,
         )
     }

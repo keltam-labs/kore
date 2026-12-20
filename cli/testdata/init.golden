@@ -852,7 +852,7 @@ import com.my_company.app.features.notes.domain.repository.NotesRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// kore:test repository v2
+// kore:test repository v2 v3
 @Repository
 class NotesRepositoryImpl(
     private val store: NotesStore,
@@ -1005,7 +1005,7 @@ package com.my_company.app.features.notes.domain.usecase
 import com.keltam.kore.UseCase
 import com.my_company.app.features.notes.domain.repository.NotesRepository
 
-// kore:test usecase v2 example params result
+// kore:test usecase v2 example params result v3
 @UseCase
 class AddNoteUC(
     private val repository: NotesRepository,
@@ -1307,7 +1307,7 @@ import com.my_company.app.features.notes.ui.notes.NotesUiEffect as UiEffect
 import com.my_company.app.features.notes.ui.notes.NotesUiIntent as UiIntent
 import com.my_company.app.features.notes.ui.notes.NotesUiState as UiState
 
-// kore:test viewmodel example v2
+// kore:test viewmodel example v2 v3
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,

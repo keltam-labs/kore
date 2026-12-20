@@ -7,7 +7,7 @@ package com.example.notes.features.my_profile.data.datasource
 
 import com.keltam.kore.RemoteDS
 
-// kore:test datasource
+// kore:test datasource v3
 @RemoteDS
 class ProfileRemoteDS {
     fun read(): List<String> = emptyList()

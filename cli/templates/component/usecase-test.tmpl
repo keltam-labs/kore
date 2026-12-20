@@ -13,9 +13,9 @@ class {{.Name}}Test {
     @Test
     {{if .Example}}fun `Given padded text when added then the saved text is trimmed`() = runTest {
         val repository = mock<NotesRepository>()
-        everySuspend { repository.add(text = "Buy bread") } returns Unit
+        everySuspend { repository.add(text = "{{.Literals.Note}}") } returns Unit
         val useCase = {{.Name}}(repository = repository)
-        val params = buildAddNoteParams(text = " Buy bread ")
+        val params = buildAddNoteParams(text = " {{.Literals.Note}} ")
 
         val result = useCase(params = params)
 
@@ -23,7 +23,7 @@ class {{.Name}}Test {
             expected = buildAddNoteResult(),
             actual = result,
         )
-        verifySuspend { repository.add(text = "Buy bread") }
+        verifySuspend { repository.add(text = "{{.Literals.Note}}") }
     }
     {{else}}fun `Given a use case when invoked then it returns the text`() {
         val useCase = {{.Name}}()
@@ -32,7 +32,7 @@ class {{.Name}}Test {
         val result = useCase({{if .Params}}params = params{{end}})
 
         assertEquals(
-            expected = {{if .Result}}build{{usecaseBase .Name}}Result(){{else}}"Ready"{{end}},
+            expected = {{if .Result}}build{{usecaseBase .Name}}Result(){{else}}"{{.Literals.Ready}}"{{end}},
             actual = result,
         )
     }
@@ -40,13 +40,13 @@ class {{.Name}}Test {
 }
 {{if .Params}}
 {{/* ktlint keeps the expression body on the signature line when it fits. */ -}}
-{{$signature := printf "private fun build%sParams(text: String = \"%s\"): %s.Params =" (usecaseBase .Name) (or (and .Example "Buy bread") " Ready ") .Name -}}
+{{$signature := printf "private fun build%sParams(text: String = \"%s\"): %s.Params =" (usecaseBase .Name) (or (and .Example .Literals.Note) (printf " %s " .Literals.Ready)) .Name -}}
 {{$call := printf "%s.Params(text = text)" .Name -}}
 {{if gt (len (printf "%s %s" $signature $call)) $.MaxLineLength}}{{$signature}}
     {{$call}}
 {{else}}{{$signature}} {{$call}}
 {{end}}{{end}}{{if .Result}}
-{{$signature := printf "private fun build%sResult(text: String%s = \"%s\"): %s.Result =" (usecaseBase .Name) (or (and .Example "?") "") (or (and .Example "Buy bread") "Ready") .Name -}}
+{{$signature := printf "private fun build%sResult(text: String%s = \"%s\"): %s.Result =" (usecaseBase .Name) (or (and .Example "?") "") (or (and .Example .Literals.Note) .Literals.Ready) .Name -}}
 {{$call := printf "%s.Result(text = text)" .Name -}}
 {{if gt (len (printf "%s %s" $signature $call)) $.MaxLineLength}}{{$signature}}
     {{$call}}

@@ -967,7 +967,7 @@ import com.keltam.kore.Single
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// kore:test repository v2
+// kore:test repository v2 v3
 @Repository
 class NotesRepositoryImpl(
     private val store: NotesStore,
@@ -1123,7 +1123,7 @@ package com.example.notes.features.notes.domain.usecase
 import com.example.notes.features.notes.domain.repository.NotesRepository
 import com.keltam.kore.UseCase
 
-// kore:test usecase v2 example params result
+// kore:test usecase v2 example params result v3
 @UseCase
 class AddNoteUC(
     private val repository: NotesRepository,
@@ -1448,7 +1448,7 @@ import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
-// kore:test viewmodel example v2
+// kore:test viewmodel example v2 v3
 @KoreModel
 class NotesViewModel(
     savedStateHandle: SavedStateHandle,

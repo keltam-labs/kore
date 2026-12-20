@@ -7,7 +7,7 @@ package com.example.notes.features.my_profile.data.datasource
 
 import com.keltam.kore.LocalDS
 
-// kore:test datasource
+// kore:test datasource v3
 @LocalDS
 class CacheLocalDS {
     fun read(): List<String> = emptyList()

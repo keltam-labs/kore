@@ -102,7 +102,7 @@ import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
-// kore:test viewmodel
+// kore:test viewmodel v3
 @KoreModel
 class DetailViewModel(
     savedStateHandle: SavedStateHandle,

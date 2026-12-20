@@ -95,7 +95,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
 @Preview
 @Composable
 private fun {{.Name}}ScreenPreview() = {{or ($imports.Alias .Theme) (shortName .Theme)}} {
-    ScreenPreview(uiState = UiState({{if .Example}}notes = listOf(element = "Buy bread"){{end}})) {
+    ScreenPreview(uiState = UiState({{if .Example}}notes = listOf(element = "{{.Literals.Note}}"){{end}})) {
         {{.Name}}Screen()
     }
 }

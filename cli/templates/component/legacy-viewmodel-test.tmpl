@@ -26,14 +26,14 @@ class {{.Name}}ViewModelTest {
                 intent = it,
             )
         }
-        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "Buy bread"))
+        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = "{{.Literals.Note}}"))
         awaitIdle(owner = vm)
 
         vm.execUiIntent(intent = {{.Name}}UiIntent.Add)
         awaitIdle(owner = vm)
 
         assertEquals(
-            expected = listOf(element = "Buy bread"),
+            expected = listOf(element = "{{.Literals.Note}}"),
             actual = vm.uiState.notes,
         )
         assertEquals(

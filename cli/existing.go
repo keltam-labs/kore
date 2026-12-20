@@ -68,6 +68,7 @@ func (g *generator) existingTest(feature, name string) {
 				g.test(m, name, "existing-test")
 				return nil
 			}
+			m.SpanishSamples = !slices.Contains(flags, "v3")
 			m.Example = slices.Contains(flags, "example")
 			m.Params = slices.Contains(flags, "params")
 			m.Result = slices.Contains(flags, "result")
