@@ -73,7 +73,10 @@ private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.ser
         encoder: Encoder,
         value: JsonObject,
     ) {
-        JsonObject.serializer().serialize(encoder = encoder, value = value.withExactNumbers())
+        JsonObject.serializer().serialize(
+            encoder = encoder,
+            value = value.withExactNumbers(),
+        )
     }
 
     // JsonPrimitive puede pasar por Double al serializar. Solo emitimos sin comillas números JSON válidos.

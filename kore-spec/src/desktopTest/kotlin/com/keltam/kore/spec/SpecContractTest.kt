@@ -178,9 +178,18 @@ class SpecContractTest {
         val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
         val module = decodeKoreSpec(json = encoded).modules.single()
         val screen = module.screens.orEmpty().single()
-        val intent = module.viewModels.single().intents.single()
-        assertEquals(expected = schema.toString(), actual = screen.inputSchema.toString())
-        assertEquals(expected = schema.toString(), actual = intent.inputSchema.toString())
+        val intent = module.viewModels
+            .single()
+            .intents
+            .single()
+        assertEquals(
+            expected = schema.toString(),
+            actual = screen.inputSchema.toString(),
+        )
+        assertEquals(
+            expected = schema.toString(),
+            actual = intent.inputSchema.toString(),
+        )
     }
 
     @Test
