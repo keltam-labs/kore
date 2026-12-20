@@ -54,7 +54,7 @@ public sealed interface KoreDriverState {
         override val shape: JsonObject?,
     ) : KoreDriverState
 
-    /** No ViewModel or encoder, or an encoder that threw [error]. */
+    /** No ViewModel or encoder, or a failure [error] reading or encoding the state. */
     public data class Unavailable(
         override val shape: JsonObject?,
         public val error: Throwable?,

@@ -209,7 +209,11 @@ public class KoreDriver(
         }
 
     /** Returns named active hosts, exposing only host identity for excluded entries. */
-    public suspend fun screens(): List<KoreDriverScreen> = withContext(context = Dispatchers.Main.immediate) {
+    public suspend fun screens(): List<KoreDriverScreen> = screens(omitReadErrors = false)
+
+    internal suspend fun screens(omitReadErrors: Boolean): List<KoreDriverScreen> = withContext(
+        context = Dispatchers.Main.immediate,
+    ) {
         navigation.activeHosts().mapNotNull { host ->
             val name = driverName(host = host) ?: return@mapNotNull null
             val active = navigation.activeScreen(host = host) ?: return@mapNotNull null
@@ -226,7 +230,8 @@ public class KoreDriver(
                 screen = active.id,
                 route = active.route,
                 description = screenDescription(type = type),
-                state = encodeState(
+                state = liveState(
+                    omitReadErrors = omitReadErrors,
                     route = type,
                     viewModel = active.viewModel,
                 ),
@@ -329,6 +334,10 @@ public class KoreDriver(
                         host = target.host,
                         screen = screen,
                     )
+                    requireDispatch(
+                        route = target.route,
+                        type = type,
+                    )
                 }
             } catch (error: Throwable) {
                 currentCoroutineContext().ensureActive()
@@ -381,6 +390,22 @@ public class KoreDriver(
         )
         val active = navigation.activeScreen(host = host) ?: throw unavailable()
         val route = active.route.type
+        requireDispatch(
+            route = route,
+            type = type,
+        )
+        return Target(
+            host = host,
+            id = active.id,
+            route = route,
+            viewModel = active.viewModel ?: throw unavailable(),
+        )
+    }
+
+    private fun requireDispatch(
+        route: String,
+        type: String,
+    ) {
         if (!visible(type = route)) {
             throw denied()
         }
@@ -396,12 +421,6 @@ public class KoreDriver(
         ) {
             throw denied()
         }
-        return Target(
-            host = host,
-            id = active.id,
-            route = route,
-            viewModel = active.viewModel ?: throw unavailable(),
-        )
     }
 
     private suspend fun finishDispatch(
@@ -410,6 +429,10 @@ public class KoreDriver(
         timeout: Duration,
         budget: Duration,
     ): DispatchReport {
+        val failureBeforeAction = result.error as? KoreDriverException
+        if (!result.mayHaveRun && failureBeforeAction?.code == KoreDriverErrorCode.Forbidden) {
+            return DispatchReport(result = KoreDriverDispatchResult.Rejected(error = failureBeforeAction.driverError()))
+        }
         val orders = mutableListOf<KoreDriverOrder>()
         var actionError: KoreDriverError? = null
         var executionFailure = result.stateError
@@ -780,10 +803,32 @@ public class KoreDriver(
             ),
         )
 
+    private fun liveState(
+        omitReadErrors: Boolean,
+        route: String,
+        viewModel: KoreViewModel<*, *, *>?,
+    ): KoreDriverState {
+        val state = try {
+            viewModel?.uiState
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            return KoreDriverState.Unavailable(
+                shape = model(route = route)?.uiState,
+                error = if (omitReadErrors) null else error,
+            )
+        }
+        return encodeState(
+            route = route,
+            viewModel = viewModel,
+            state = state,
+        )
+    }
+
     private fun encodeState(
         route: String,
         viewModel: KoreViewModel<*, *, *>?,
-        state: UiState? = viewModel?.uiState,
+        state: UiState?,
     ): KoreDriverState {
         val shape = model(route = route)?.uiState
         return try {

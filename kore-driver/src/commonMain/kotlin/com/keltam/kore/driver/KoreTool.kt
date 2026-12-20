@@ -248,7 +248,7 @@ internal suspend fun KoreDriver.executeTool(
     )
     return when (name) {
         "kore_screen" -> {
-            val entries = screens()
+            val entries = screens(omitReadErrors = true)
             buildJsonObject {
                 put(
                     key = "screens",

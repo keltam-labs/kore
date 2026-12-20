@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -181,6 +182,69 @@ class KoreDriverDesktopTest {
         assertEquals(
             expected = "[]",
             actual = screen["intents"].toString(),
+        )
+    }
+
+    @Test
+    fun givenMultipleHosts_whenStateGetterFails_thenOnlyThatStateIsUnavailable() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(
+            destinations = listOf(
+                destination<Home>(type = "main"),
+                destination<PanelHome>(
+                    type = "panel",
+                    graph = PanelGraph,
+                ),
+            ),
+        )
+        setContent {
+            KoreNavigationScope(registry = registry) {
+                Row {
+                    KoreNavHost(start = Home)
+                    KoreNavHost(
+                        start = PanelHome,
+                        host = Panel,
+                    )
+                }
+            }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        onNodeWithText(text = "panel").assertIsDisplayed()
+        val before = driver
+            .call(name = "kore_screen")
+            .jsonObject
+            .getValue(key = "screens")
+            .jsonArray
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        model.failStateRead = true
+        val screens = driver.screens()
+        val main = assertIs<KoreDriverScreen.Visible>(value = screens.single { it.host == MainHost })
+        val panel = assertIs<KoreDriverScreen.Visible>(value = screens.single { it.host == Panel })
+        val unavailable = assertIs<KoreDriverState.Unavailable>(value = main.state)
+        assertEquals(
+            expected = "State read failed",
+            actual = unavailable.error?.message,
+        )
+        assertIs<KoreDriverState.Encoded>(value = panel.state)
+        val expected = before.map { entry ->
+            if (entry.jsonObject.string(key = "host") == main.hostName) {
+                JsonObject(
+                    content = entry.jsonObject + mapOf(
+                        "stateAvailable" to JsonPrimitive(value = false),
+                        "state" to JsonNull,
+                    ),
+                )
+            } else {
+                entry
+            }
+        }
+        assertEquals(
+            expected = """{"screens":${JsonArray(content = expected)}}""",
+            actual = driver.call(name = "kore_screen").toString(),
         )
     }
 
@@ -1114,6 +1178,77 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenDelayedBinding_whenDispatchIsRevoked_thenRejectsBeforeDecoding() = checkRevocation(
+        revoked = KoreOperation.Dispatch(
+            route = "main",
+            type = "open",
+        ),
+    )
+
+    @Test
+    fun givenDelayedBinding_whenScreenIsHidden_thenRejectsBeforeDecoding() = checkRevocation(
+        revoked = KoreOperation.Screen(type = "main"),
+    )
+
+    private fun checkRevocation(revoked: KoreOperation) = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        var allowed = true
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { allowed || it != revoked },
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        val id = driver.screenId()
+        withContext(context = Dispatchers.Main.immediate) {
+            val dispatch = async(start = CoroutineStart.UNDISPATCHED) {
+                driver.dispatch(
+                    type = "open",
+                    json = "{}",
+                    screen = id.content,
+                )
+            }
+            val tool = async(start = CoroutineStart.UNDISPATCHED) {
+                driver.call(
+                    name = "kore_dispatch",
+                    argumentsJson = """{"type":"open","json":{},"screen":$id}""",
+                )
+            }
+            yield()
+            assertTrue(actual = !model.pendingWork.isIdle)
+            allowed = false
+            var decoded = false
+            var handled = false
+            model.bindKoreIntents(
+                decoder = { _, _ ->
+                    decoded = true
+                    Open()
+                },
+            ) { handled = true }
+            val rejected = assertIs<KoreDriverDispatchResult.Rejected>(value = dispatch.await())
+            assertEquals(
+                expected = KoreDriverErrorCode.Forbidden,
+                actual = rejected.error.code,
+            )
+            assertEquals(
+                expected = """{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":""" +
+                    """{"code":"forbidden","message":"The driver does not allow this operation"}}""",
+                actual = tool.await().toString(),
+            )
+            assertTrue(actual = !decoded)
+            assertTrue(actual = !handled)
+        }
+    }
+
+    @Test
     fun givenDelayedBinding_whenVisibilityFailsAfterTimeout_thenTurnCanStillRun() = runComposeUiTest {
         val navigation = startNavigation(bindImmediately = false)
         var dispatched = false
@@ -1152,6 +1287,7 @@ class KoreDriverDesktopTest {
                 """{"code":"execution","message":"Visibility failed"}}""",
             actual = report.toDriverJson(driver = driver).toString(),
         )
+        dispatched = false
         model.bindKoreIntents(decoder = { _, _ -> Open() }) {
             model.setUiState(uiState = State(count = model.uiState.count + 1))
         }
