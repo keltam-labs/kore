@@ -4,19 +4,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Transcribe PCM mono de 16 kHz normalizado entre −1 y 1, sin abrir el micrófono. */
+/** Transcribes 16 kHz mono PCM normalized between -1 and 1 without opening the microphone. */
 public class WhisperSpeechTranscriber internal constructor(
     private val engine: WhisperEngine,
     private val prompt: String,
 ) {
-    /** Transcribe [samples] por ventanas. Devuelve un resultado vacío si no se reconoce texto. */
+    /** Transcribes [samples] in windows. Returns an empty result when no text is recognized. */
     public suspend fun transcribe(
         samples: FloatArray,
         languageTag: String,
         onPreparing: (Float?) -> Unit = {},
     ): Result<String> {
         val language = SpeechLocales.whisperLanguage(tag = languageTag)
-            ?: return Result.failure(exception = IllegalArgumentException("Whisper no admite el idioma «$languageTag»"))
+            ?: return Result.failure(exception = IllegalArgumentException("Unsupported language '$languageTag'"))
         if (samples.isEmpty()) {
             return Result.success(value = "")
         }

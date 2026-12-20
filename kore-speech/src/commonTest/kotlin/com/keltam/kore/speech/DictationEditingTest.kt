@@ -11,9 +11,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class DictationEditingTest : DictationFixture() {
     @Test
-    fun givenUnDictadoEnCurso_whenSeCancelaConLaBarra_thenElCampoVuelveAComoEstaba() = runTest {
+    fun givenDictation_whenToolbarCancels_thenRestoresField() = runTest {
         // Arrange
-        var text = "Hola"
+        var text = "Hello"
         val updates = mutableListOf<DictationUpdate>()
         val recognizer = FakeSpeechRecognizer()
         val controller = DictationController(
@@ -22,8 +22,8 @@ internal class DictationEditingTest : DictationFixture() {
             currentText = { text },
             corrections = SpeechCorrections {
                 it.replace(
-                    oldValue = "Mundo",
-                    newValue = "mundo",
+                    oldValue = "World",
+                    newValue = "world",
                 )
             },
             onUpdate = { update ->
@@ -31,9 +31,9 @@ internal class DictationEditingTest : DictationFixture() {
                 update.text?.let { text = it }
             },
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "mundo"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "world"))
         runCurrent()
 
         // Act
@@ -42,23 +42,23 @@ internal class DictationEditingTest : DictationFixture() {
 
         // Assert
         assertEquals(
-            expected = "Hola",
+            expected = "Hello",
             actual = text,
         )
         assertFalse(actual = controller.state.isListening)
     }
 
     @Test
-    fun givenTextoEnElCampo_whenLleganParcialesYElFinal_thenLoDictadoSeSumaYQuedaParaRevisar() = runTest {
+    fun givenExistingText_whenReceivingPartialAndFinalResults_thenAppendsDictationForReview() = runTest {
         // Arrange
-        field = "Saco harina,"
+        field = "Get flour,"
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         // Act
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
         val partialAudio = SpeechAudio(
             samples = shortArrayOf(10),
             sampleRate = 16_000,
@@ -69,13 +69,13 @@ internal class DictationEditingTest : DictationFixture() {
         )
         recognizer.emit(
             event = SpeechEvent.Partial(
-                text = "amaso 20 minutos",
+                text = "knead for 20 minutes",
                 audio = partialAudio,
             ),
         )
         recognizer.emit(
             event = SpeechEvent.Final(
-                text = "amaso 20 minutos y horneo",
+                text = "knead for 20 minutes and bake",
                 audio = finalAudio,
             ),
         )
@@ -83,12 +83,12 @@ internal class DictationEditingTest : DictationFixture() {
 
         // Assert
         assertEquals(
-            expected = "Saco harina, amaso 20 minutos y horneo",
+            expected = "Get flour, knead for 20 minutes and bake",
             actual = field,
         )
         assertEquals(
             expected = partialAudio,
-            actual = updates.single { it.state.heard == "amaso 20 minutos" }.audio,
+            actual = updates.single { it.state.heard == "knead for 20 minutes" }.audio,
         )
         val final = updates.single { it.isFinal }
         assertTrue(actual = final.needsReview)
@@ -103,20 +103,20 @@ internal class DictationEditingTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoEnCurso_whenElUsuarioEscribe_thenPideElFinalUnaVezYLoEscritoQuedaDespuesDeLoDictado() = runTest {
+    fun givenDictation_whenUserTypes_thenRequestsFinalOnceAndKeepsSuffix() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "Saco harina"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Get flour"))
         runCurrent()
 
         // Act
-        field = "Saco harina, amaso"
+        field = "Get flour, knead"
         controller.onUserTyped()
         controller.onUserTyped()
-        recognizer.emit(event = SpeechEvent.Final(text = "Saco harina y levadura"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Get flour and yeast"))
         runCurrent()
 
         // Assert
@@ -125,110 +125,110 @@ internal class DictationEditingTest : DictationFixture() {
             actual = recognizer.stopCount,
         )
         assertEquals(
-            expected = "Saco harina y levadura, amaso",
+            expected = "Get flour and yeast, knead",
             actual = field,
         )
         assertFalse(
             actual = updates.single { it.isFinal }.needsReview,
-            message = "ya estaba escribiendo: no se le pide revisar",
+            message = "Typing already started so skip review",
         )
     }
 
     @Test
-    fun givenLoDictadoEditadoPorElUsuario_whenLlegaElFinal_thenSuTextoQuedaTalCual() = runTest {
+    fun givenEditedDictation_whenFinalArrives_thenKeepsEdits() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "Saco harina"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Get flour"))
         runCurrent()
 
         // Act
-        field = "Saco arina"
-        recognizer.emit(event = SpeechEvent.Final(text = "Saco harina y levadura"))
+        field = "Get flower"
+        recognizer.emit(event = SpeechEvent.Final(text = "Get flour and yeast"))
         runCurrent()
 
         // Assert
         assertEquals(
-            expected = "Saco arina",
+            expected = "Get flower",
             actual = field,
         )
     }
 
     @Test
-    fun givenUnMaximoDeCaracteres_whenSeDictaDeMas_thenElCampoSeCortaEnElMaximo() = runTest {
+    fun givenCharacterLimit_whenDictationOverflows_thenTruncatesText() = runTest {
         // Arrange
         val controller = controller(maxLength = MAX_LENGTH)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         // Act
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso veinte minutos"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead twenty minutes"))
         runCurrent()
 
         // Assert
         assertEquals(
-            expected = "amaso vein",
+            expected = "knead twen",
             actual = field,
         )
     }
 
     @Test
-    fun givenUnLimiteYUnSufijoTecleado_whenLlegaElFinal_thenSoloSeRecortaElDictado() = runTest {
-        field = "hola"
+    fun givenLimitAndTypedSuffix_whenFinalArrives_thenTruncatesOnlyDictation() = runTest {
+        field = "hey"
         val controller = controller(maxLength = MAX_LENGTH)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
-        field += " tú"
+        field += " you"
         controller.onUserTyped()
         recognizer.emit(event = SpeechEvent.Partial(text = "h"))
         runCurrent()
         assertEquals(
-            expected = "hola h tú",
+            expected = "hey h you",
             actual = field,
         )
 
-        recognizer.emit(event = SpeechEvent.Final(text = "hola mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "hey world"))
         runCurrent()
 
         assertEquals(
-            expected = "hola ho tú",
+            expected = "hey he you",
             actual = field,
         )
     }
 
     @Test
-    fun givenTextoTecleadoSobreElLimite_whenLlegaElFinal_thenConservaTodoLoTecleado() = runTest {
-        field = "hola"
+    fun givenTypedOverflow_whenFinalArrives_thenKeepsAllTypedText() = runTest {
+        field = "hey"
         val controller = controller(maxLength = MAX_LENGTH)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
-        field += " tú y todos"
+        field += " you and everyone"
         controller.onUserTyped()
-        recognizer.emit(event = SpeechEvent.Final(text = "hola mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "hey world"))
         runCurrent()
 
         assertEquals(
-            expected = "hola tú y todos",
+            expected = "hey you and everyone",
             actual = field,
         )
     }
 
     @Test
-    fun givenDictadoEnCurso_whenLleganParcialesYNivel_thenReemplazaElTextoYConservaElNivel() = runTest {
+    fun givenDictation_whenReceivingPartialsAndLevel_thenReplacesTextAndKeepsLevel() = runTest {
         // Arrange
-        field = "Saco harina,"
+        field = "Get flour,"
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         // Act
         recognizer.emit(event = SpeechEvent.Listening)
         recognizer.emit(event = SpeechEvent.Level(value = LEVEL))
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso 20 minutos"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead for 20 minutes"))
         runCurrent()
         val afterPartials = controller.state
         recognizer.emit(event = SpeechEvent.Level(value = LEVEL / 2))
@@ -239,7 +239,7 @@ internal class DictationEditingTest : DictationFixture() {
             expected = DictationState(
                 isListening = true,
                 level = LEVEL,
-                heard = "amaso 20 minutos",
+                heard = "knead for 20 minutes",
             ),
             actual = afterPartials,
         )
@@ -247,23 +247,23 @@ internal class DictationEditingTest : DictationFixture() {
             expected = DictationState(
                 isListening = true,
                 level = LEVEL / 2,
-                heard = "amaso 20 minutos",
+                heard = "knead for 20 minutes",
             ),
             actual = controller.state,
         )
         assertEquals(
-            expected = "Saco harina, amaso 20 minutos",
+            expected = "Get flour, knead for 20 minutes",
             actual = field,
         )
     }
 
     @Test
-    fun givenLoOido_whenLlegaNoSpeech_thenLimpiaLaVistaYConservaElBorrador() = runTest {
+    fun givenTranscript_whenNoSpeech_thenClearsPreviewAndKeepsDraft() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
         runCurrent()
 
         // Act
@@ -276,7 +276,7 @@ internal class DictationEditingTest : DictationFixture() {
             actual = controller.state.heard,
         )
         assertEquals(
-            expected = "amaso",
+            expected = "knead",
             actual = field,
         )
         assertEquals(
@@ -286,13 +286,13 @@ internal class DictationEditingTest : DictationFixture() {
     }
 
     @Test
-    fun givenLoOido_whenSeDescartaConLaBarra_thenSeLimpiaYElCampoVuelveAComoEstaba() = runTest {
+    fun givenTranscript_whenToolbarDiscards_thenClearsPreviewAndRestoresField() = runTest {
         // Arrange
-        field = "Saco harina"
+        field = "Get flour"
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
         runCurrent()
 
         // Act
@@ -304,65 +304,65 @@ internal class DictationEditingTest : DictationFixture() {
             actual = controller.state,
         )
         assertEquals(
-            expected = "Saco harina",
+            expected = "Get flour",
             actual = field,
         )
     }
 
     @Test
-    fun givenUnComandoMalOido_whenSeDicta_thenElCampoLoMuestraCorregidoYLoDemasQuedaIgual() = runTest {
+    fun givenMisheardCommand_whenDictated_thenCorrectsOnlyCommand() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         // Act
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola Mundo para María"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello World for Mary"))
         runCurrent()
         val partial = field
         val heard = controller.state.heard
-        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo para María."))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hello World for Mary."))
         runCurrent()
 
         // Assert
         assertEquals(
-            expected = "Hola mundo para María",
+            expected = "Hello world for Mary",
             actual = partial,
         )
         assertEquals(
-            expected = "Hola mundo para María",
+            expected = "Hello world for Mary",
             actual = heard,
         )
         assertEquals(
-            expected = "Hola mundo para María.",
+            expected = "Hello world for Mary.",
             actual = field,
         )
     }
 
     @Test
-    fun givenTextoEnElCampo_whenLlegaUnFinalVacio_thenConservaLoEscritoSinMarcarRevision() = runTest {
-        field = "Texto existente"
+    fun givenExistingText_whenEmptyFinal_thenKeepsTextWithoutReview() = runTest {
+        field = "Existing text"
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Final(text = "  "))
         runCurrent()
 
         val final = updates.filter { it.isFinal }.single()
         assertEquals(
-            expected = "Texto existente",
+            expected = "Existing text",
             actual = final.text,
         )
         assertFalse(actual = final.needsReview)
     }
 
     @Test
-    fun givenEspacioSoloParaElSeparador_whenLlegaUnFinalConTexto_thenNoMarcaRevision() = runTest {
-        field = "Hola"
-        val controller = controller(maxLength = 5)
-        controller.start(languageTag = "es")
+    fun givenSpaceForSeparatorOnly_whenFinalArrives_thenSkipsReview() = runTest {
+        field = "Hello"
+        val controller = controller(maxLength = 6)
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Final(text = "mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "world"))
         runCurrent()
 
         assertFalse(actual = updates.filter { it.isFinal }.single().needsReview)

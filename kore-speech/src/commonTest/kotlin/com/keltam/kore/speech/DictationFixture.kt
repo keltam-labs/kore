@@ -7,7 +7,7 @@ import kotlin.time.Duration.Companion.seconds
 internal open class DictationFixture {
     protected val recognizer = FakeSpeechRecognizer()
 
-    /** El campo del ViewModel: lo que el controlador lee y lo que escribe con cada cambio. */
+    /** ViewModel field that the controller reads and updates on each change. */
     protected var field = ""
     protected val updates = mutableListOf<DictationUpdate>()
 
@@ -22,8 +22,8 @@ internal open class DictationFixture {
         currentText = { field },
         corrections = SpeechCorrections {
             it.replace(
-                oldValue = "Mundo",
-                newValue = "mundo",
+                oldValue = "World",
+                newValue = "world",
             )
         },
         onUpdate = { update ->

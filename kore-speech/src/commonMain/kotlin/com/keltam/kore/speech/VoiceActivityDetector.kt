@@ -2,9 +2,7 @@ package com.keltam.kore.speech
 
 import kotlin.math.max
 
-/**
- * Estima el ruido de fondo y detecta voz cuando varios bloques consecutivos superan el umbral.
- */
+/** Estimates background noise and detects speech when consecutive blocks exceed the threshold. */
 public class VoiceActivityDetector(
     private val minLevel: Float = MIN_VOICE_LEVEL,
     private val ratio: Float = VOICE_RATIO,
@@ -12,17 +10,17 @@ public class VoiceActivityDetector(
     private val fallRate: Float = FALL_RATE,
     private val minRun: Int = MIN_RUN,
 ) {
-    /** El ruido de fondo estimado hasta ahora, de 0 a 1; null antes del primer bloque. */
+    /** Estimated noise floor from 0 to 1, or null before the first block. */
     public var noiseFloor: Float? = null
         private set
 
-    /** Cuántos bloques seguidos pasaron el umbral hasta ahora. */
+    /** Consecutive blocks above the threshold so far. */
     private var run: Int = 0
 
-    /** Cuántos bloques se midieron desde que empezó la calibración. */
+    /** Blocks measured since calibration began. */
     private var measured: Int = 0
 
-    /** Si el bloque de nivel [level] (0 a 1) trae voz; de paso actualiza el ruido de fondo. */
+    /** Checks for speech at [level] (0 to 1) and updates the noise floor. */
     public fun isVoice(level: Float): Boolean {
         val value = level.coerceIn(
             minimumValue = 0f,
@@ -50,7 +48,7 @@ public class VoiceActivityDetector(
         return run >= minRun
     }
 
-    /** El micrófono se abrió de nuevo: el ruido de fondo se conserva y vuelve a ajustarse rápido, como al empezar. */
+    /** After reopening the microphone, keep the noise floor and resume fast calibration. */
     public fun recalibrate(): Unit {
         measured = 0
         run = 0
@@ -58,30 +56,30 @@ public class VoiceActivityDetector(
 
     public companion object {
         /**
-         * El nivel mínimo de la voz: un RMS de 0,02 (~-34 dBFS) con la ganancia de 4 del nivel. Una voz normal frente al
-         * micrófono da de 0,1 a 1; el ruido de un portátil en una oficina, menos de 0,05.
+         * Minimum speech level at 4x gain, equivalent to 0.02 RMS (about -34 dBFS). Normal speech near the microphone
+         * ranges from 0.1 to 1. Laptop noise in an office stays below 0.05.
          */
         public const val MIN_VOICE_LEVEL: Float = 0.08f
 
-        /** Cuántas veces el ruido de fondo tiene que sonar un bloque para contar como voz. */
+        /** Minimum multiple of the noise floor for a block to count as speech. */
         public const val VOICE_RATIO: Float = 2.5f
 
-        /** Cuánto sube el ruido de fondo por bloque hacia un nivel más alto (con bloques de 100 ms, ~10 s). */
+        /** Upward adjustment of the noise floor per block (about 10 seconds with 100 ms blocks). */
         public const val RISE_RATE: Float = 0.01f
 
-        /** Cuánto baja el ruido de fondo por bloque hacia un nivel más bajo (en medio segundo casi todo). */
+        /** Downward adjustment per block (almost complete in half a second). */
         public const val FALL_RATE: Float = 0.3f
 
-        /** Cuántos bloques seguidos tienen que pasar el umbral para que sea voz (con bloques de 100 ms, 0,2 s). */
+        /** Consecutive blocks required for speech (0.2 seconds with 100 ms blocks). */
         public const val MIN_RUN: Int = 2
 
-        /** Cuánto de [RISE_RATE] sube el ruido de fondo con un bloque que es voz. */
+        /** Fraction of [RISE_RATE] applied to speech blocks. */
         public const val VOICE_RISE_FACTOR: Float = 0.2f
 
-        /** Cuántos bloques dura la calibración (con bloques de 100 ms, medio segundo). */
+        /** Calibration length in blocks (half a second with 100 ms blocks). */
         public const val CALIBRATION_BLOCKS: Int = 5
 
-        /** Cuánto sube el ruido de fondo por bloque durante la calibración. */
+        /** Upward adjustment per block during calibration. */
         public const val CALIBRATION_RISE: Float = 0.2f
     }
 }

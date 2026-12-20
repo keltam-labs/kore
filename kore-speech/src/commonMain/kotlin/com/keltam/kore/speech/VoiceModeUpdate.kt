@@ -1,10 +1,9 @@
 package com.keltam.kore.speech
 
 /**
- * Cambio del modo voz. [utterance] contiene la frase del turno cuando este termina.
- * [retryError] avisa del fallo de la sesión de escucha antes de reintentar.
- * [audio] es el PCM del evento de reconocimiento. Al entregar un turno con varias sesiones,
- * corresponde al último final que aportó texto.
+ * Voice mode update. [utterance] holds the completed turn's text. [retryError] reports a session failure before
+ * retrying. [audio] carries PCM from the recognition event. For a turn spanning multiple sessions, it comes from the
+ * last final result that contributed text.
  */
 public data class VoiceModeUpdate(
     val state: VoiceModeState,
@@ -14,7 +13,7 @@ public data class VoiceModeUpdate(
     val audio: SpeechAudio? = null,
 ) {
     @Deprecated(
-        message = "Firma de compatibilidad binaria",
+        message = "Binary compatibility signature",
         level = DeprecationLevel.HIDDEN,
     )
     public constructor(
@@ -31,7 +30,7 @@ public data class VoiceModeUpdate(
     )
 
     @Deprecated(
-        message = "Firma de compatibilidad binaria",
+        message = "Binary compatibility signature",
         level = DeprecationLevel.HIDDEN,
     )
     public fun copy(
@@ -48,12 +47,15 @@ public data class VoiceModeUpdate(
     )
 }
 
-/** Por qué se apagó solo el modo voz. */
+/** Reason voice mode turned off automatically. */
 public sealed interface VoiceModeEnd {
-    /** Pasó el tiempo de espera escuchando sin que el usuario hablara. */
+    /** Listening timed out without speech. */
     public data object Idle : VoiceModeEnd
 
-    /** El reconocedor falló con algo que no es «no se oyó nada» (sin permiso, sin red, el micrófono mudo…). */
+    /**
+     * Recognition failed for a reason other than missing speech, such as denied permission, network loss or a muted
+     * microphone.
+     */
     public data class Failed(
         val error: SpeechError,
     ) : VoiceModeEnd

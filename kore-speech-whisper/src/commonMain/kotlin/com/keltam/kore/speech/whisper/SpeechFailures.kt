@@ -7,9 +7,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Traduce los fallos de Whisper (modelo, microfono y transcripcion) a [SpeechError]. */
+/** Maps Whisper model, microphone and transcription failures to [SpeechError]. */
 internal object WhisperSpeechErrors {
-    /** Propaga la cancelación de la escucha y traduce los fallos según la fase del reconocimiento. */
+    /** Propagates listening cancellation and maps failures by recognition phase. */
     suspend fun recognitionFailure(
         error: Exception,
         preparing: Boolean,
@@ -25,18 +25,18 @@ internal object WhisperSpeechErrors {
         return SpeechEvent.Failure(error = failure)
     }
 
-    /** Al preparar el modelo: cargar la libreria nativa, descargar el modelo o cargarlo en whisper.cpp. */
+    /** Model preparation includes native library loading, download and loading into whisper.cpp. */
     fun fromModel(error: Throwable): SpeechError = when (error) {
-        // Sin conexion (o el servidor no contesta): la primera vez el dictado necesita red.
+        // First use needs network access and the server is unreachable.
         is ModelNetworkException -> SpeechError.NoNetwork
-        // La descarga se corto, respondio con error, el archivo no es el modelo o whisper.cpp no pudo cargarlo.
+        // Download failed, the file is invalid or whisper.cpp could not load it.
         is ModelDownloadException -> SpeechError.ModelDownloadFailed
-        // Llamatik no trae su libreria nativa para este sistema o procesador, o no carga.
+        // Llamatik lacks a native library for this system or processor, or loading failed.
         is WhisperUnsupportedException -> SpeechError.Unavailable(reason = SpeechUnavailableReason.PlatformNotSupported)
         else -> SpeechError.Failed(cause = error)
     }
 
-    /** Al abrir o leer el microfono, o al transcribir (un fallo de whisper.cpp, [WhisperException], es `Failed`). */
+    /** Microphone or transcription failure. A whisper.cpp [WhisperException] maps to `Failed`. */
     fun fromAudio(error: Throwable): SpeechError = when (error) {
         is MicrophoneDeniedException -> SpeechError.PermissionDenied
         is MicrophoneSilentException -> SpeechError.NoAudio
@@ -47,68 +47,67 @@ internal object WhisperSpeechErrors {
     }
 }
 
-/** El sistema le nego el microfono a la app. */
+/** The system denied microphone access. */
 internal class MicrophoneDeniedException(
     cause: Throwable? = null,
-) : Exception("El sistema nego el microfono", cause)
+) : Exception("The system denied microphone access", cause)
 
-/** Otra app tiene la entrada de audio: es pasajero. */
+/** Another app temporarily holds the audio input. */
 internal class MicrophoneBusyException(
     cause: Throwable? = null,
-) : Exception("El microfono esta ocupado", cause)
+) : Exception("The microphone is busy", cause)
 
-/** No hay una entrada de audio con el formato que se graba (16 kHz, mono, 16 bits). */
+/** No audio input supports 16 kHz mono 16-bit recording. */
 internal class NoMicrophoneException(
     cause: Throwable? = null,
-) : Exception("No hay una entrada de audio", cause)
+) : Exception("No audio input available", cause)
 
 /**
- * El microfono solo entrego ceros durante [PcmMicrophone.SILENCE_LIMIT_MS]: es lo que da macOS (y Windows con el
- * microfono bloqueado en Privacidad) cuando la app no tiene permiso, pero tambien un microfono silenciado o con
- * el volumen de entrada en cero. Un microfono real siempre trae algo de ruido. Se informa como
+ * The microphone returned only zeros for [PcmMicrophone.SILENCE_LIMIT_MS]. Missing permission on macOS or Windows,
+ * mute or zero input volume can cause this. Working microphones always pick up some noise. Report
  * [SpeechError.NoAudio].
  */
 internal class MicrophoneSilentException :
-    Exception("El microfono solo entrega silencio: sin permiso del sistema, silenciado o sin volumen")
+    Exception("The microphone is silent. Check system permission, mute and input volume")
 
-/** El modelo de voz no se pudo descargar, instalar o cargar. Se traduce a [SpeechError.ModelDownloadFailed]. */
+/** Model download, installation or loading failed. Maps to [SpeechError.ModelDownloadFailed]. */
 internal open class ModelDownloadException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
 internal fun cancelledModelPreparation(cause: CancellationException): ModelDownloadException = ModelDownloadException(
-    message = "Se canceló la preparación del modelo de Whisper",
+    message = "Whisper model preparation cancelled",
     cause = cause,
 )
 
-/** No se pudo llegar al servidor del modelo. Se traduce a [SpeechError.NoNetwork]. */
+/** The model server was unreachable. Maps to [SpeechError.NoNetwork]. */
 internal class ModelNetworkException(
     cause: Throwable? = null,
 ) : ModelDownloadException(
-    message = "Sin conexion para descargar el modelo de voz",
+    message = "No connection to download the speech model",
     cause = cause,
 )
 
-/** Este sistema no puede correr Whisper, o su libreria nativa no carga. Se traduce a `PlatformNotSupported`. */
+/** Whisper cannot run on this system or its native library failed to load. Maps to `PlatformNotSupported`. */
 internal class WhisperUnsupportedException(
     cause: Throwable? = null,
-) : Exception("whisper.cpp no carga en este sistema", cause)
+) : Exception("whisper.cpp cannot load on this system", cause)
 
-/** whisper.cpp no pudo transcribir. Se traduce a [SpeechError.Failed]. */
+/** Transcription failed in whisper.cpp. Maps to [SpeechError.Failed]. */
 internal open class WhisperException(
     message: String,
 ) : RuntimeException(message)
 
-/** La inferencia falló para este tramo y se puede intentar con el siguiente. */
+/** Inference failed for this clip and can resume with the next one. */
 internal class WhisperClipInferenceException(
     message: String,
 ) : WhisperException(message = message)
 
-/** La captura agotó el espacio para los tramos de la orden pendientes de transcripción. */
-internal class CommandAudioOverflowException : Exception("Demasiado audio de la orden pendiente de transcripción")
+/** Capture ran out of space for command clips awaiting transcription. */
+internal class CommandAudioOverflowException : Exception("Too much command audio awaiting transcription")
 
-/** Falló la escritura del WAV temporal de un tramo. */
+/** Writing a clip's temporary WAV file failed. */
 internal class WhisperWavWriteException(
     val ioError: okio.IOException,
-) : Exception("No se pudo escribir el WAV temporal", ioError)
+) : Exception("Could not write the temporary WAV file", ioError)

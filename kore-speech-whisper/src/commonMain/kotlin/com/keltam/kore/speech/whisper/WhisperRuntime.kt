@@ -10,7 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
-/** La preparación vive en el ámbito de la app y sobrevive a una colección de dictado. */
+/** Preparation runs in the app scope and outlives individual dictation collections. */
 internal object WhisperRuntime {
     private val scope = CoroutineScope(context = SupervisorJob() + Dispatchers.IO)
 

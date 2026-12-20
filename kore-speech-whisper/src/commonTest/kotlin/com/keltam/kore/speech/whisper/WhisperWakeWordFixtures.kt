@@ -11,7 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlin.test.assertEquals
 
 internal val phrase = WakeWord(
-    greeting = "Oye",
+    greeting = "Hey",
     name = "Luma",
 )
 
@@ -31,13 +31,14 @@ internal fun activationAudioWithPreRoll(): SpeechAudio {
 internal fun TestScope.startListening(
     engine: TestEngine,
     microphone: TestMicrophone,
+    wakeWord: WakeWord = phrase,
 ) = async {
     recognizer(
         engine = engine,
         microphone = microphone,
     ).listen(
-        wakeWord = phrase,
-        languageTag = "es",
+        wakeWord = wakeWord,
+        languageTag = engine.languageTag,
     ).toList()
 }.also { microphone.feed(amplitude = 1) }
 
@@ -53,6 +54,7 @@ internal fun TestScope.recognizer(
 )
 
 internal class TestEngine(
+    val languageTag: String = "en",
     private val result: suspend (FloatArray) -> String,
 ) : WhisperEngine {
     override val isSupported = true
@@ -74,7 +76,7 @@ internal class TestEngine(
         prompt: String,
     ): String {
         assertEquals(
-            expected = "es",
+            expected = languageTag,
             actual = language,
         )
         transcriptions++

@@ -8,9 +8,9 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import okio.FileSystem
 
-/** Crea el backend Whisper local para Android. */
+/** Creates the local Whisper backend for Android. */
 public object KoreSpeechWhisper {
-    /** Crea un reconocedor con el contexto de aplicación y la configuración de caché indicada. */
+    /** Creates a recognizer with the application context and supplied cache settings. */
     public fun recognizer(
         context: Context,
         config: WhisperConfig = WhisperConfig(),
@@ -28,7 +28,7 @@ public object KoreSpeechWhisper {
         )
     }
 
-    /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
+    /** Creates a wake word recognizer using local Whisper capture and inference. */
     public fun wakeWordRecognizer(
         context: Context,
         config: WhisperConfig = WhisperConfig(),
@@ -45,7 +45,7 @@ internal actual fun newWhisperHttpClient(configure: HttpClientConfig<*>.() -> Un
 
 internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(abis = Build.SUPPORTED_ABIS)
 
-// Los directorios jni/ del AAR de Llamatik 2.1.0 que contienen libwhisper.so.
+// Llamatik 2.1.0 AAR jni/ directories containing libwhisper.so.
 internal fun isWhisperSupported(abis: Array<out String>): Boolean = abis.any { it in whisperAbis }
 
 private val whisperAbis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")

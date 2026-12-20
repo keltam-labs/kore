@@ -1,8 +1,6 @@
 package com.keltam.kore.speech
 
-/**
- * Añade lo dictado al final del campo, respetando los espacios en blanco que ya escribió el usuario.
- */
+/** Appends dictation to the field, preserving whitespace the user typed. */
 internal fun String.withDictation(spoken: String): String {
     val dictated = spoken.trim()
     return when {
@@ -12,14 +10,13 @@ internal fun String.withDictation(spoken: String): String {
     }
 }
 
-/** Une los tramos que entrega un reconocedor en un solo texto. */
+/** Combines recognizer segments into a single transcript. */
 internal fun joinSpeechParts(parts: List<String>): String =
     parts.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(separator = " ")
 
 /**
- * Lo ya oído ([carried]) seguido de lo que oyó la sesión siguiente ([next]), para una frase que un reconocedor cortó a la
- * mitad. Si [replaysOverlap] está activo, se quitan las coincidencias de al menos [MIN_OVERLAP_WORDS] palabras
- * o de todo [next]. En los demás motores se conservan las repeticiones.
+ * Joins [carried] with [next] when a recognizer splits an utterance across sessions. If [replaysOverlap] is enabled,
+ * removes overlaps covering at least [MIN_OVERLAP_WORDS] words or all of [next]. Other engines preserve repetitions.
  */
 internal fun continueSpeech(
     carried: String,
@@ -53,11 +50,11 @@ internal fun continueSpeech(
     if (overlap == afterWords.size) {
         return before
     }
-    // lo repetido queda como lo escribió la sesión nueva: su puntuación es la que sigue con el resto
+    // Keep the newer punctuation because it connects to the rest of the new transcript.
     return joinSpeechParts(parts = listOf(beforeWords.dropLast(n = overlap).joinToString(separator = " "), after))
 }
 
-/** Una palabra para comparar: sin mayúsculas ni la puntuación que el reconocedor le haya pegado. */
+/** Lowercase word without surrounding punctuation for comparison. */
 private fun String.comparisonKey(): String = lowercase().trim { !it.isLetterOrDigit() }
 
 internal fun String.wordCount(): Int = if (isBlank()) 0 else trim().split(regex = SpeechWhitespace).size

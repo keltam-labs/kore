@@ -11,7 +11,7 @@ import okio.buffer
 import okio.use
 import kotlin.random.Random
 
-/** Adapta las pasadas de Whisper al puente nativo de Llamatik mediante WAV temporales. */
+/** Runs Whisper passes through Llamatik's native bridge using temporary WAV files. */
 internal class LlamatikWhisperEngine(
     private val store: WhisperModelStore,
     scope: CoroutineScope,
@@ -97,14 +97,17 @@ internal class LlamatikWhisperEngine(
                     throw WhisperClipInferenceException(message = raw)
                 }
                 WhisperText.withoutHintEcho(
-                    text = WhisperText.clean(raw = raw),
+                    text = WhisperText.clean(
+                        raw = raw,
+                        language = language,
+                    ),
                     hint = prompt,
                 )
             } finally {
                 try {
                     files.delete(path = wav)
                 } catch (_: IOException) {
-                    // Un fallo de limpieza no oculta el resultado de la pasada.
+                    // Cleanup failure must preserve the pass result.
                 }
             }
         }
@@ -120,7 +123,7 @@ internal class LlamatikWhisperEngine(
             }
             loadedPath = null
             if (!WhisperBridge.initModel(modelPath = store.modelPath.toString())) {
-                throw ModelDownloadException(message = "Whisper no pudo cargar el modelo verificado")
+                throw ModelDownloadException(message = "Whisper could not load the verified model")
             }
             loadedPath = store.modelPath
         }
@@ -136,7 +139,7 @@ internal class LlamatikWhisperEngine(
     }
 
     private companion object {
-        // El contexto nativo es global. Cargar y transcribir deben compartir la misma cola.
+        // The global native context requires a shared queue for loading and transcription.
         val nativeDispatcher = Dispatchers.IO.limitedParallelism(parallelism = 1)
         var loadedPath: Path? = null
     }

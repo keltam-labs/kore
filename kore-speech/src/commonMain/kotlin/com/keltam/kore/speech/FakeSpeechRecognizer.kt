@@ -4,10 +4,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/**
- * Reconocedor de prueba controlado por [emit] y [end]. Úsalo desde el contexto serializado
- * en el que se colecciona el flujo.
- */
+/** Test recognizer controlled by [emit] and [end]. Use it in the serialized context that collects the flow. */
 public class FakeSpeechRecognizer(
     override val availability: SpeechAvailability = SpeechAvailability.Available,
     override val partialCadence: SpeechPartialCadence = SpeechPartialCadence.Live,
@@ -17,13 +14,13 @@ public class FakeSpeechRecognizer(
     private var events: Channel<SpeechEvent>? = null
     private val languages = mutableListOf<String>()
 
-    /** Etiquetas recibidas al comenzar cada colección, en orden. */
+    /** Language tags in collection start order. */
     public val languageTags: List<String> get() = languages.toList()
 
-    /** Cantidad de colecciones iniciadas. */
+    /** Number of collections started. */
     public val listenCount: Int get() = languages.size
 
-    /** Cantidad de solicitudes de finalización. */
+    /** Number of requests for a final result. */
     public var stopCount: Int = 0
         private set
 
@@ -65,18 +62,18 @@ public class FakeSpeechRecognizer(
         }
     }
 
-    /** Encola un evento, con su audio si lo incluye, si hay una sesión activa. */
+    /** Queues an event and any accompanying audio if a session is active. */
     public fun emit(event: SpeechEvent): Unit {
         events?.trySend(element = event)
     }
 
-    /** Captura el destino de un callback para invocarlo incluso después de cerrar o reemplazar la sesión. */
+    /** Captures a callback target for use even after the session ends or another session replaces it. */
     public fun captureCallback(): (SpeechEvent) -> Unit {
         val channel = checkNotNull(value = events)
         return { event -> channel.trySend(element = event) }
     }
 
-    /** Cierra la sesión activa sin un evento terminal. */
+    /** Closes the active session without a terminal event. */
     public fun end(): Unit {
         events?.close()
     }

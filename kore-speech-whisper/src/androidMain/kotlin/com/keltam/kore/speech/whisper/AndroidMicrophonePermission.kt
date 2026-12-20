@@ -11,8 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Permiso de grabación de Android. Crea una instancia por Activity en su hilo principal,
- * durante `onCreate` y antes de que empiece el ciclo `STARTED`.
+ * Android recording permission. Create one instance per Activity on the main thread during `onCreate`, before the
+ * `STARTED` state.
  */
 public class AndroidMicrophonePermission(
     private val activity: ComponentActivity,

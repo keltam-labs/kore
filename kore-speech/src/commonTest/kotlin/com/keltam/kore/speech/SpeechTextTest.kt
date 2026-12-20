@@ -5,151 +5,151 @@ import kotlin.test.assertEquals
 
 class SpeechTextTest {
     @Test
-    fun givenUnCampoVacio_whenSeDicta_thenElTextoEsLoDictado() {
+    fun givenEmptyField_whenDictating_thenUsesDictatedText() {
         // Act
-        val text = "".withDictation(spoken = " amaso veinte minutos ")
+        val text = "".withDictation(spoken = " knead twenty minutes ")
 
         // Assert
         assertEquals(
-            expected = "amaso veinte minutos",
+            expected = "knead twenty minutes",
             actual = text,
         )
     }
 
     @Test
-    fun givenUnCampoConTexto_whenSeDicta_thenLoDictadoVaAlFinalSeparadoPorUnEspacio() {
+    fun givenExistingText_whenDictating_thenAppendsWithSpace() {
         // Act
-        val text = "Saco harina del almacen".withDictation(spoken = "y amaso")
+        val text = "Get flour from storage".withDictation(spoken = "y knead")
 
         // Assert
         assertEquals(
-            expected = "Saco harina del almacen y amaso",
+            expected = "Get flour from storage y knead",
             actual = text,
         )
     }
 
     @Test
-    fun givenUnCampoQueTerminaEnBlanco_whenSeDicta_thenConservaLosEspaciosYElSaltoDeLinea() {
+    fun givenTrailingWhitespace_whenDictating_thenPreservesSpacesAndNewline() {
         assertEquals(
-            expected = "Ingredientes  harina",
-            actual = "Ingredientes  ".withDictation(spoken = "harina"),
+            expected = "Ingredients  flour",
+            actual = "Ingredients  ".withDictation(spoken = "flour"),
         )
         assertEquals(
-            expected = "Ingredientes\nharina",
-            actual = "Ingredientes\n".withDictation(spoken = "harina"),
+            expected = "Ingredients\nflour",
+            actual = "Ingredients\n".withDictation(spoken = "flour"),
         )
         assertEquals(
-            expected = "\nharina",
-            actual = "\n".withDictation(spoken = "harina"),
+            expected = "\nflour",
+            actual = "\n".withDictation(spoken = "flour"),
         )
     }
 
     @Test
-    fun givenUnCampoConTexto_whenElDictadoEstaVacio_thenElTextoNoCambia() {
+    fun givenExistingText_whenDictationIsEmpty_thenKeepsText() {
         // Act
-        val text = "Horneo a 180 grados ".withDictation(spoken = "  ")
+        val text = "Bake at 180 degrees ".withDictation(spoken = "  ")
 
         // Assert
         assertEquals(
-            expected = "Horneo a 180 grados ",
+            expected = "Bake at 180 degrees ",
             actual = text,
         )
     }
 
     @Test
-    fun givenTramosConEspaciosYVacios_whenSeUnen_thenQuedaUnSoloTextoConUnEspacioEntreTramos() {
+    fun givenBlankAndPaddedSegments_whenJoining_thenSeparatesWithSingleSpaces() {
         // Act
-        val text = joinSpeechParts(parts = listOf("saco harina", " y levadura", "", "  amaso "))
+        val text = joinSpeechParts(parts = listOf("get flour", " and yeast", "", "  knead "))
 
         // Assert
         assertEquals(
-            expected = "saco harina y levadura amaso",
+            expected = "get flour and yeast knead",
             actual = text,
         )
     }
 
     @Test
-    fun givenLoOidoYUnaSesionNueva_whenSeContinua_thenSeConcatena() {
+    fun givenPreviousTranscript_whenContinuingSession_thenConcatenatesText() {
         // Act / Assert
         assertEquals(
-            expected = "Crea un contacto para mi empresa",
+            expected = "Create a contact for my company",
             actual = continueSpeech(
-                carried = "Crea un contacto",
-                next = "para mi empresa",
+                carried = "Create a contact",
+                next = "for my company",
             ),
         )
         assertEquals(
-            expected = "Crea un contacto",
+            expected = "Create a contact",
             actual = continueSpeech(
                 carried = "",
-                next = " Crea un contacto ",
+                next = " Create a contact ",
             ),
         )
         assertEquals(
-            expected = "Crea un contacto",
+            expected = "Create a contact",
             actual = continueSpeech(
-                carried = "Crea un contacto",
+                carried = "Create a contact",
                 next = "",
             ),
         )
     }
 
     @Test
-    fun givenUnReconocedorSinSolapamiento_whenSeRepiteTexto_thenSeConservaLaRepeticion() {
+    fun givenNoOverlap_whenRepeatingText_thenKeepsRepetition() {
         assertEquals(
-            expected = "muy muy",
+            expected = "very very",
             actual = continueSpeech(
-                carried = "muy",
-                next = "muy",
+                carried = "very",
+                next = "very",
             ),
         )
         assertEquals(
-            expected = "Crea un contacto un contacto para hoy",
+            expected = "Create a contact a contact for today",
             actual = continueSpeech(
-                carried = "Crea un contacto",
-                next = "un contacto para hoy",
+                carried = "Create a contact",
+                next = "a contact for today",
             ),
         )
         assertEquals(
-            expected = "Crea el contacto el lunes",
+            expected = "Create the contact on Monday",
             actual = continueSpeech(
-                carried = "Crea el contacto",
-                next = "el lunes",
+                carried = "Create the contact",
+                next = "on Monday",
             ),
         )
     }
 
     @Test
-    fun givenUnReconocedorConSolapamiento_whenSeRepiteTexto_thenSeQuitaLaCoincidencia() {
+    fun givenOverlap_whenRepeatingText_thenRemovesOverlap() {
         assertEquals(
-            expected = "muy",
+            expected = "very",
             actual = continueSpeech(
-                carried = "muy",
-                next = "muy",
+                carried = "very",
+                next = "very",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            expected = "Crea un contacto para hoy",
+            expected = "Create a contact for today",
             actual = continueSpeech(
-                carried = "Crea un contacto.",
-                next = "un contacto para hoy",
+                carried = "Create a contact.",
+                next = "a contact for today",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            expected = "Crea un contacto",
+            expected = "Create a contact",
             actual = continueSpeech(
-                carried = "Crea un contacto",
-                next = "crea un contacto.",
+                carried = "Create a contact",
+                next = "create a contact.",
                 replaysOverlap = true,
             ),
         )
         assertEquals(
-            expected = "Crea el contacto el lunes",
+            expected = "Create the contact on Monday",
             actual = continueSpeech(
-                carried = "Crea el contacto",
-                next = "el lunes",
+                carried = "Create the contact",
+                next = "on Monday",
                 replaysOverlap = true,
             ),
         )

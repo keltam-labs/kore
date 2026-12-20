@@ -1,27 +1,27 @@
 package com.keltam.kore.speech
 
-/** Evento de una colección de [SpeechRecognizer.listen]. */
+/** Event from a collection of [SpeechRecognizer.listen]. */
 public sealed interface SpeechEvent {
-    /** El motor se prepara. [progress] va de 0 a 1 o es nulo si no se conoce. */
+    /** The engine is preparing. [progress] ranges from 0 to 1 or is null when unknown. */
     public data class Preparing(
         val progress: Float? = null,
     ) : SpeechEvent
 
-    /** El reconocedor está listo para escuchar. Este evento es opcional. */
+    /** The recognizer is ready to listen. This event is optional. */
     public data object Listening : SpeechEvent
 
-    /** Nivel de entrada normalizado entre 0 y 1, cuando el motor lo ofrece. */
+    /** Input level normalized to the range 0 to 1, when available. */
     public data class Level(
         val value: Float,
     ) : SpeechEvent
 
-    /** La captura terminó y se está completando el resultado. */
+    /** Capture has ended and the engine is finishing the result. */
     public data object Transcribing : SpeechEvent
 
-    /** El motor detectó el fin del habla durante la sesión. */
+    /** The engine detected the end of speech during the session. */
     public data object SpeechEnded : SpeechEvent
 
-    /** Transcripción provisional completa de esta sesión. [audio] contiene el tramo si el motor lo ofrece. */
+    /** Full provisional transcript for this session. [audio] carries the segment when available. */
     public data class Partial(
         val text: String,
         val audio: SpeechAudio?,
@@ -32,7 +32,7 @@ public sealed interface SpeechEvent {
         )
     }
 
-    /** Transcripción definitiva. Termina la sesión. [audio] contiene el tramo si el motor lo ofrece. */
+    /** Final transcript. Ends the session. [audio] carries the segment when available. */
     public data class Final(
         val text: String,
         val audio: SpeechAudio?,
@@ -43,7 +43,7 @@ public sealed interface SpeechEvent {
         )
     }
 
-    /** Fallo terminal de la sesión. */
+    /** Terminal session failure. */
     public data class Failure(
         val error: SpeechError,
     ) : SpeechEvent

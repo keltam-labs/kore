@@ -1,6 +1,6 @@
 package com.keltam.kore.speech
 
-/** Busca la frase de activación en una transcripción y conserva el texto original de la orden. */
+/** Finds the wake phrase in a transcript and preserves the original command text. */
 public class WakeWordMatcher(
     wakeWord: WakeWord,
 ) {
@@ -13,7 +13,7 @@ public class WakeWordMatcher(
     private val name = normalizedWords(value = wakeWord.name)
     private val wholePhrases = wakeWord.wholePhrases.map(transform = ::normalizedWords).toSet()
 
-    /** Encuentra el saludo seguido del nombre, o una de las frases que valen por sí solas. */
+    /** Matches the greeting followed by the name or a standalone phrase. */
     public fun find(text: String): WakeWordMatch? {
         val tokens = words.findAll(input = text).toList()
         if (tokens.isEmpty()) {

@@ -1,40 +1,40 @@
 package com.keltam.kore.speech
 
-/** Motivo por el que una sesión termina sin un resultado de voz. */
+/** Reason a session ends without a speech result. */
 public sealed interface SpeechError {
-    /** La autorización necesaria para escuchar se denegó o se retiró. */
+    /** Microphone permission was denied or revoked. */
     public data object PermissionDenied : SpeechError
 
-    /** El navegador no permite usar el servicio de reconocimiento de voz. */
+    /** The browser blocks access to the speech recognition service. */
     public data object ServiceNotAllowed : SpeechError
 
-    /** El reconocedor no puede iniciar la sesión en este entorno. */
+    /** The recognizer cannot start a session in this environment. */
     public data class Unavailable(
         val reason: SpeechUnavailableReason,
     ) : SpeechError
 
-    /** El servicio necesita conexión a la red. */
+    /** The service requires a network connection. */
     public data object NoNetwork : SpeechError
 
-    /** Otra colección de escucha reemplazó esta sesión. */
+    /** Another listening collection replaced this session. */
     public data object Replaced : SpeechError
 
-    /** La sesión terminó sin voz reconocible. */
+    /** The session ended without recognizable speech. */
     public data object NoSpeech : SpeechError
 
-    /** Venció la espera del resultado final de la sesión. */
+    /** The session timed out waiting for the final result. */
     public data object FinalTimeout : SpeechError
 
-    /** La captura solo entregó silencio digital. */
+    /** Capture yielded only digital silence. */
     public data object NoAudio : SpeechError
 
-    /** El motor está ocupado o recibió demasiadas solicitudes. */
+    /** The engine is busy or received too many requests. */
     public data object Busy : SpeechError
 
-    /** Falló la descarga o carga del modelo de voz. */
+    /** The speech model failed to download or load. */
     public data object ModelDownloadFailed : SpeechError
 
-    /** Fallo del reconocedor con su causa original. */
+    /** Recognizer failure with its original cause. */
     public data class Failed(
         val cause: Throwable,
     ) : SpeechError

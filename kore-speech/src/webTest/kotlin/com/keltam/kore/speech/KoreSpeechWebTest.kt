@@ -24,7 +24,7 @@ class KoreSpeechWebTest {
             actual = recognizer
                 .listen(
                     wakeWord = WakeWord(
-                        greeting = "Oye",
+                        greeting = "Hey",
                         name = "Luma",
                     ),
                     languageTag = "es",

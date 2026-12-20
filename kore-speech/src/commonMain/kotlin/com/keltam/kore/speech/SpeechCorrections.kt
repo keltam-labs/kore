@@ -1,12 +1,12 @@
 package com.keltam.kore.speech
 
-/** Transformación de texto reconocido que la app puede inyectar en los controladores. */
+/** Transcript transformation that the app can inject into controllers. */
 public fun interface SpeechCorrections {
-    /** Devuelve el texto que se presentará como parcial o final. */
+    /** Returns the text to display as a partial or final result. */
     public fun correct(text: String): String
 
     public companion object {
-        /** Conserva el texto tal como llegó del reconocedor. */
+        /** Keeps the recognizer output unchanged. */
         public val Identity: SpeechCorrections = SpeechCorrections { it }
     }
 }

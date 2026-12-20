@@ -20,7 +20,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenQuietInput_whenListening_thenDoesNotLoadTheModel() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val engine = TestEngine { error(message = "Unexpected inference") }
         val recognizer = recognizer(
             engine = engine,
             microphone = microphone,
@@ -29,7 +29,7 @@ class WhisperWakeWordRecognizerTest {
             recognizer
                 .listen(
                     wakeWord = phrase,
-                    languageTag = "es-PE",
+                    languageTag = "en-US",
                 ).toList()
         }
         repeat(times = 80) { microphone.feed(amplitude = 1) }
@@ -56,7 +56,7 @@ class WhisperWakeWordRecognizerTest {
             if (peak == 8_000) {
                 release.await()
             }
-            if (peak == 11_000) "Oye Luma, abre la lista" else "Hablamos de Luma ayer"
+            if (peak == 11_000) "Hey Luma, open the list" else "We talked about Luma yesterday"
         }
         val recognizer = recognizer(
             engine = engine,
@@ -66,7 +66,7 @@ class WhisperWakeWordRecognizerTest {
             recognizer
                 .listen(
                     wakeWord = phrase,
-                    languageTag = "es-PE",
+                    languageTag = "en-US",
                 ).toList()
         }
         microphone.feed(amplitude = 1)
@@ -94,7 +94,7 @@ class WhisperWakeWordRecognizerTest {
         )
         assertTrue(actual = events.none { it is SpeechEvent.Partial || it is SpeechEvent.Failure })
         assertEquals(
-            expected = "Oye Luma, abre la lista",
+            expected = "Hey Luma, open the list",
             actual = (events.last() as SpeechEvent.Final).text,
         )
         assertTrue(actual = microphone.closed)
@@ -104,7 +104,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenMicrophoneInUse_whenStarting_thenWaitsForTheSharedLock() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val engine = TestEngine { error(message = "Unexpected inference") }
         val recognizer = recognizer(
             engine = engine,
             microphone = microphone,
@@ -114,7 +114,7 @@ class WhisperWakeWordRecognizerTest {
             recognizer
                 .listen(
                     wakeWord = phrase,
-                    languageTag = "es",
+                    languageTag = "en",
                 ).toList()
         }
         runCurrent()
@@ -132,7 +132,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenEngineEchoingItsPrompt_whenNoiseReachesInference_thenDoesNotActivate() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Debe devolver la pista") }.apply {
+        val engine = TestEngine { error(message = "Expected the hint") }.apply {
             echoPrompt = true
         }
         microphone.feed(amplitude = 1)
@@ -144,7 +144,7 @@ class WhisperWakeWordRecognizerTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
         assertEquals(
             expected = 1,
@@ -160,7 +160,7 @@ class WhisperWakeWordRecognizerTest {
     fun givenActivationWithCommand_whenContinuationFollowsAfterPause_thenDeliversFirstClipImmediately() = runTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { samples ->
-            if (samples.max() < 0.3f) "Oye Luma, abre" else "la lista"
+            if (samples.max() < 0.3f) "Hey Luma, open" else "the list"
         }
         val listening = startListening(
             engine = engine,
@@ -173,7 +173,7 @@ class WhisperWakeWordRecognizerTest {
         val expected = activationAudioWithPreRoll()
         assertEquals(
             expected = SpeechEvent.Final(
-                text = "Oye Luma, abre",
+                text = "Hey Luma, open",
                 audio = expected,
             ),
             actual = listening.await().last(),
@@ -196,9 +196,9 @@ class WhisperWakeWordRecognizerTest {
         val engine = TestEngine {
             if (it.max() < 0.3f) {
                 release.await()
-                "Oye Luma, abre la lista"
+                "Hey Luma, open the list"
             } else {
-                "ruido que parece voz"
+                "speech-like noise"
             }
         }
         val listening = startListening(
@@ -216,7 +216,7 @@ class WhisperWakeWordRecognizerTest {
 
         assertTrue(actual = listening.isCompleted)
         assertEquals(
-            expected = "Oye Luma, abre la lista",
+            expected = "Hey Luma, open the list",
             actual = (listening.await().last() as SpeechEvent.Final).text,
         )
         assertEquals(
@@ -229,7 +229,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenQuietVoiceAfterDigitalSilence_whenListening_thenUsesWhisperThreshold() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { "Oye Luma, abre la lista" }
+        val engine = TestEngine { "Hey Luma, open the list" }
         repeat(times = 5) { microphone.feed(amplitude = 0) }
         microphone.feed(amplitude = 1)
         microphone.utterance(amplitude = 500)
@@ -240,10 +240,10 @@ class WhisperWakeWordRecognizerTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
         assertEquals(
-            expected = "Oye Luma, abre la lista",
+            expected = "Hey Luma, open the list",
             actual = (events.last() as SpeechEvent.Final).text,
         )
         assertEquals(
@@ -255,7 +255,7 @@ class WhisperWakeWordRecognizerTest {
     @Test
     fun givenDigitalSilenceThenSteadyBackground_whenListening_thenCalibratesOnTheBackground() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val engine = TestEngine { error(message = "Unexpected inference") }
         repeat(times = 5) { microphone.feed(amplitude = 0) }
         repeat(times = 10) { microphone.feed(amplitude = 1_000) }
         microphone.blocks.close()
@@ -265,7 +265,7 @@ class WhisperWakeWordRecognizerTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
         assertEquals(
             expected = SpeechEvent.Failure(error = SpeechError.NoSpeech),

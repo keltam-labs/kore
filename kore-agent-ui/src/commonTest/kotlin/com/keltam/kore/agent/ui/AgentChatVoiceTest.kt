@@ -370,6 +370,10 @@ class AgentChatVoiceTest {
             val oldDictation = speech.captureCallback()
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 2 }
+            assertEquals(
+                expected = listOf("en", "en"),
+                actual = speech.languageTags,
+            )
             val oldVoice = speech.captureCallback()
             oldDictation(SpeechEvent.Final(text = "Previous dictation"))
             assertFalse(actual = uiState.voice.dictating)

@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class WakeWordDetectorTest {
     private val phrase = WakeWord(
-        greeting = "Oye",
+        greeting = "Hey",
         name = "Luma",
     )
 
@@ -49,10 +49,10 @@ class WakeWordDetectorTest {
             actual = matches,
         )
 
-        recognizer.emit(event = SpeechEvent.Final(text = "Oye Luma, arma una lista"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hey Luma, make a list"))
         runCurrent()
         assertEquals(
-            expected = listOf(element = WakeWordMatch(command = "arma una lista")),
+            expected = listOf(element = WakeWordMatch(command = "make a list")),
             actual = matches,
         )
         assertEquals(
@@ -77,15 +77,15 @@ class WakeWordDetectorTest {
     @Test
     fun givenPhraseAlone_whenCommandArrives_thenDeliversItAfterStopping() = runTest {
         assertAwaitingCommand(
-            finalText = "Oye Luma, abre la lista",
-            expected = WakeWordMatch(command = "abre la lista"),
+            finalText = "Hey Luma, open the list",
+            expected = WakeWordMatch(command = "open the list"),
         )
     }
 
     @Test
     fun givenPhraseAlone_whenWindowExpires_thenDeliversWithoutCommandAfterStopping() = runTest {
         assertAwaitingCommand(
-            finalText = "Oye Luma",
+            finalText = "Hey Luma",
             expected = WakeWordMatch(),
         )
     }
@@ -105,7 +105,7 @@ class WakeWordDetectorTest {
             deliveries += detector.state.value to it
         }
 
-        detector.start(languageTag = "es")
+        detector.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         runCurrent()
@@ -128,14 +128,14 @@ class WakeWordDetectorTest {
         }
         recognizer.emit(
             event = SpeechEvent.Partial(
-                text = "Oye Luma",
+                text = "Hey Luma",
                 audio = phraseAudio,
             ),
         )
         runCurrent()
         assertEquals(
             expected = WakeWordState.AwaitingCommand(
-                text = "Oye Luma",
+                text = "Hey Luma",
                 audio = phraseAudio,
             ),
             actual = detector.state.value,
@@ -173,13 +173,13 @@ class WakeWordDetectorTest {
                 recognizer = recognizer,
                 wakeWord = phrase,
                 scope = backgroundScope,
-            ) { error(message = "Activación inesperada") }
+            ) { error(message = "Unexpected activation") }
 
         assertEquals(
             expected = unavailable,
             actual = recognizer.checkAvailability(),
         )
-        detector.start(languageTag = "es")
+        detector.start(languageTag = "en")
         runCurrent()
         assertEquals(
             expected = WakeWordState.Off(error = SpeechError.Unavailable(reason = unavailable.reason)),
@@ -200,11 +200,11 @@ class WakeWordDetectorTest {
                 matches += it
             }
 
-        detector.start(languageTag = "es")
+        detector.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hablamos de Luma"))
-        recognizer.emit(event = SpeechEvent.Partial(text = "Oye Luma, abre la lista"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "We talked about Luma"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hey Luma, open the list"))
         runCurrent()
         assertEquals(
             expected = WakeWordState.Listening,
@@ -215,7 +215,7 @@ class WakeWordDetectorTest {
             actual = matches,
         )
 
-        recognizer.emit(event = SpeechEvent.Final(text = "Hablamos de Luma"))
+        recognizer.emit(event = SpeechEvent.Final(text = "We talked about Luma"))
         runCurrent()
         assertEquals(
             expected = WakeWordState.Off(),
@@ -239,12 +239,12 @@ class WakeWordDetectorTest {
             ) {
                 matches += it
             }
-        detector.start(languageTag = "es")
+        detector.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Final(text = "Oye Luma, cancela"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hey Luma, cancel"))
 
         detector.stop()
-        detector.start(languageTag = "es")
+        detector.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Final(text = "Luma"))
         runCurrent()

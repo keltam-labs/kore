@@ -12,8 +12,8 @@ internal open class VoiceModeFixture {
             scope = backgroundScope,
             corrections = SpeechCorrections {
                 it.replace(
-                    oldValue = "Mundo",
-                    newValue = "mundo",
+                    oldValue = "World",
+                    newValue = "world",
                 )
             },
             onUpdate = { updates += it },

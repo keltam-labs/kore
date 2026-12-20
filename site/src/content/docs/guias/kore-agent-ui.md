@@ -63,7 +63,7 @@ usa la registrada en Koin o los valores predeterminados. `AgentChatConfig` permi
 |---|---|
 | `maxSteps` | 10 pasos por turno. |
 | `voiceEnabled` | `true`. Los controles requieren un reconocedor disponible. |
-| `voiceLanguageTag` | `es` (etiqueta BCP 47). |
+| `voiceLanguageTag` | `en` (etiqueta BCP 47). |
 | `voiceFinalTimeout` | `null` usa el plazo según la cadencia del motor en dictado y modo voz. Son 5 segundos con parciales frecuentes (`Live`, como Web) y 60 segundos con parciales por tramos (`Chunked`, como Whisper). |
 
 ## Personalizar la interfaz

@@ -1,26 +1,25 @@
 package com.keltam.kore.speech.whisper
 
-/** Archivo GGML multilingüe de Whisper con su tamaño exacto y SHA-256 hexadecimal. */
+/** Multilingual Whisper GGML file with exact size and hexadecimal SHA-256 digest. */
 public data class WhisperModel(
     val url: String,
     val sizeBytes: Long,
     val sha256: String,
 ) {
     init {
-        require(value = sizeBytes > 0) { "El tamaño del modelo debe ser positivo" }
+        require(value = sizeBytes > 0) { "Model size must be positive" }
         require(
             value = Regex(pattern = "[a-fA-F0-9]{64}").matches(input = sha256),
-        ) { "El SHA-256 debe tener 64 dígitos hexadecimales" }
+        ) { "SHA-256 must contain 64 hexadecimal digits" }
         require(
             value = url.startsWith(prefix = "https://") || url.startsWith(prefix = "http://"),
-        ) { "La URL del modelo debe ser HTTP o HTTPS" }
+        ) { "Model URL must use HTTP or HTTPS" }
     }
 }
 
 /**
- * Configuración del backend. Si [model] o [cacheDirectory] son nulos, se usan los valores
- * de la plataforma. La caché debe ser un directorio privado y escribible de la app.
- * [prompt] es una pista de vocabulario opcional para Whisper.
+ * Backend settings. Null [model] or [cacheDirectory] values select platform defaults. The cache must be a private
+ * writable app directory. [prompt] supplies optional vocabulary hints for Whisper.
  */
 public data class WhisperConfig(
     val model: WhisperModel? = null,
@@ -28,9 +27,7 @@ public data class WhisperConfig(
     val prompt: String = "",
 ) {
     init {
-        require(
-            value = cacheDirectory == null || cacheDirectory.isNotBlank(),
-        ) { "El directorio de caché debe tener una ruta" }
+        require(value = cacheDirectory == null || cacheDirectory.isNotBlank()) { "The cache directory requires a path" }
     }
 }
 

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class KoreSpeechTest {
     @Test
-    fun givenLaFabricaBase_whenSeIntentaEscuchar_thenInformaElMotorAusente() = runTest {
+    fun givenBaseFactory_whenListening_thenReportsMissingEngine() = runTest {
         val recognizer = KoreSpeech.recognizer()
         val reason = SpeechUnavailableReason.BackendNotConfigured
 
@@ -43,7 +43,7 @@ class KoreSpeechTest {
             actual = recognizer
                 .listen(
                     wakeWord = WakeWord(
-                        greeting = "Oye",
+                        greeting = "Hey",
                         name = "Luma",
                     ),
                     languageTag = "es",

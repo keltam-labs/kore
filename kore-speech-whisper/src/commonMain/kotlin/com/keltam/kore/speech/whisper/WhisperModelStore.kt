@@ -15,7 +15,7 @@ import okio.buffer
 import okio.use
 import kotlin.random.Random
 
-/** Instala un modelo verificado mediante un movimiento atómico dentro de la caché. */
+/** Installs a verified model with an atomic move within the cache. */
 internal class WhisperModelStore(
     private val model: WhisperModel,
     directory: Path,
@@ -41,7 +41,7 @@ internal class WhisperModelStore(
                     onProgress = onProgress,
                 )
                 if (!isValid(path = partial)) {
-                    throw ModelDownloadException(message = "El modelo no coincide con su tamaño o SHA-256")
+                    throw ModelDownloadException(message = "Model size or SHA-256 mismatch")
                 }
                 context.ensureActive()
                 files.atomicMove(
@@ -53,13 +53,13 @@ internal class WhisperModelStore(
                 try {
                     files.delete(path = partial)
                 } catch (_: IOException) {
-                    // Un temporal residual no se toma como un modelo instalado.
+                    // Leftover temporary files never count as installed models.
                 }
             }
         } catch (error: IOException) {
             context.ensureActive()
             throw ModelDownloadException(
-                message = "No se pudo guardar o verificar el modelo de Whisper",
+                message = "Could not save or verify the Whisper model",
                 cause = error,
             )
         }
@@ -91,9 +91,7 @@ internal class WhisperModelStore(
             client.prepareGet(urlString = model.url).execute { response ->
                 receivedResponse = true
                 if (!response.status.isSuccess()) {
-                    throw ModelDownloadException(
-                        message = "La descarga del modelo respondió HTTP ${response.status.value}",
-                    )
+                    throw ModelDownloadException(message = "Model download returned HTTP ${response.status.value}")
                 }
                 val channel = response.bodyAsChannel()
                 val context = currentCoroutineContext()
@@ -120,9 +118,7 @@ internal class WhisperModelStore(
                                 continue
                             }
                             if (read.toLong() > model.sizeBytes - copied) {
-                                throw ModelDownloadException(
-                                    message = "La descarga supera el tamaño esperado del modelo",
-                                )
+                                throw ModelDownloadException(message = "Download exceeds expected model size")
                             }
                             sink.write(
                                 source = buffer,
@@ -146,7 +142,7 @@ internal class WhisperModelStore(
                 throw ModelNetworkException(cause = error)
             }
             throw ModelDownloadException(
-                message = "No se pudo completar la descarga del modelo",
+                message = "Could not complete the model download",
                 cause = error,
             )
         } finally {

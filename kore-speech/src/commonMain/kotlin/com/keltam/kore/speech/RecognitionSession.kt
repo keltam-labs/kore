@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
-/** Coordina una escucha y la limpieza de la anterior en el contexto serializado del controlador. */
+/** Coordinates listening and previous session cleanup in the controller's serialized context. */
 internal class RecognitionSession(
     private val recognizer: SpeechRecognizer,
     private val scope: CoroutineScope,
@@ -17,12 +17,12 @@ internal class RecognitionSession(
 ) {
     private var current: Listen? = null
 
-    /** La colección anterior puede seguir liberando el micrófono tras publicar el resultado. */
+    /** The previous collection may still be releasing the microphone after publishing its result. */
     private var cleanup: Job? = null
 
     val collecting: Boolean get() = current?.collecting == true
 
-    /** El fin de una sesión cuya parada se ha pedido cierra la frase. */
+    /** Ending a session after a stop request completes the utterance. */
     var stopRequested = false
         private set
 
@@ -129,7 +129,7 @@ internal class RecognitionSession(
                         finish(event = event)
                         return@takeWhile false
                     }
-                    // La primera confirmación de captura inicia un plazo completo para el final.
+                    // The first capture acknowledgement starts a full timeout for the final result.
                     if (event == SpeechEvent.Transcribing && !captureEnded) {
                         captureEnded = true
                         awaitFinalDeadline()

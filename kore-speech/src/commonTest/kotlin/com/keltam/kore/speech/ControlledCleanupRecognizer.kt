@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 
-/** Retiene la limpieza de la primera escucha hasta que la prueba permite volver a abrir el micrófono. */
+/** Delays cleanup of the first session until the test allows the microphone to reopen. */
 internal class ControlledCleanupRecognizer(
     recognizer: SpeechRecognizer,
     private val firstSession: suspend FlowCollector<SpeechEvent>.() -> Unit,

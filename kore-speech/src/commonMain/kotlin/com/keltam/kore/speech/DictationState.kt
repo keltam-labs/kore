@@ -1,8 +1,6 @@
 package com.keltam.kore.speech
 
-/**
- * Estado del reconocimiento y texto reconocido durante el dictado.
- */
+/** Recognition state and transcript during dictation. */
 public data class DictationState(
     val isListening: Boolean = false,
     val isPreparing: Boolean = false,

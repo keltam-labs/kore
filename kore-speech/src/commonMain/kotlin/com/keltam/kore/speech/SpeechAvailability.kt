@@ -1,16 +1,16 @@
 package com.keltam.kore.speech
 
-/** Disponibilidad del reconocimiento de voz. */
+/** Speech recognition availability. */
 public sealed interface SpeechAvailability {
-    /** Indica si hay un reconocedor disponible. */
+    /** Whether a recognizer is available. */
     public val isAvailable: Boolean
 
-    /** Hay un reconocedor disponible. El permiso se comprueba al escuchar. */
+    /** A recognizer is available. Listening checks permission. */
     public data object Available : SpeechAvailability {
         override val isAvailable: Boolean = true
     }
 
-    /** La voz está deshabilitada por el motivo indicado. */
+    /** Speech is disabled for the specified reason. */
     public data class Unavailable(
         val reason: SpeechUnavailableReason,
     ) : SpeechAvailability {

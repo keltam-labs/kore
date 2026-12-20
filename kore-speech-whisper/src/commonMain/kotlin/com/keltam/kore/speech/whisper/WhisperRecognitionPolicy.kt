@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-/** Comprueba la disponibilidad y el permiso de captura para las escuchas de Whisper. */
+/** Checks availability and capture permission for Whisper sessions. */
 internal class WhisperRecognitionPolicy(
     private val engine: WhisperEngine,
     microphone: PcmMicrophone,

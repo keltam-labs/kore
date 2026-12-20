@@ -23,7 +23,7 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenMicrophoneFailureDuringPreparation_whenListening_thenReportsTheAudioError() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }.apply {
+        val engine = TestEngine { error(message = "Unexpected inference") }.apply {
             prepareModel = { awaitCancellation() }
         }
         val listening =
@@ -33,7 +33,7 @@ class WhisperWakeWordRecoveryTest {
                     microphone = microphone,
                 ).listen(
                     wakeWord = phrase,
-                    languageTag = "es",
+                    languageTag = "en",
                 ).toList()
             }
         microphone.feed(amplitude = 1)
@@ -56,7 +56,7 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenModelPreparationFailure_whenListening_thenReportsTheModelError() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }.apply {
+        val engine = TestEngine { error(message = "Unexpected inference") }.apply {
             prepareModel = { throw ModelNetworkException() }
         }
         microphone.feed(amplitude = 1)
@@ -67,7 +67,7 @@ class WhisperWakeWordRecoveryTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
         assertEquals(
             expected = SpeechEvent.Failure(error = SpeechError.NoNetwork),
@@ -83,7 +83,7 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenMicrophoneStopsSendingAudio_whenReading_thenReportsNoAudioAtTheSharedLimit() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { error(message = "Inferencia inesperada") }
+        val engine = TestEngine { error(message = "Unexpected inference") }
         val listening =
             async {
                 recognizer(
@@ -91,7 +91,7 @@ class WhisperWakeWordRecoveryTest {
                     microphone = microphone,
                 ).listen(
                     wakeWord = phrase,
-                    languageTag = "es",
+                    languageTag = "en",
                 ).toList()
             }
         microphone.feed(amplitude = 1)
@@ -119,9 +119,9 @@ class WhisperWakeWordRecoveryTest {
         val microphone = TestMicrophone()
         val engine = TestEngine { samples ->
             if (samples.max() < 0.3f) {
-                throw WhisperClipInferenceException(message = "Falló la inferencia")
+                throw WhisperClipInferenceException(message = "Inference failed")
             }
-            "Oye Luma, abre la lista"
+            "Hey Luma, open the list"
         }
         microphone.feed(amplitude = 1)
         microphone.utterance(amplitude = 8_000)
@@ -133,11 +133,11 @@ class WhisperWakeWordRecoveryTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
         assertTrue(actual = events.none { it is SpeechEvent.Failure })
         assertEquals(
-            expected = "Oye Luma, abre la lista",
+            expected = "Hey Luma, open the list",
             actual = (events.last() as SpeechEvent.Final).text,
         )
         assertEquals(
@@ -153,7 +153,7 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenFatalFailureWithNativePrefix_whenTranscribing_thenDoesNotRetry() = runTest {
         val microphone = TestMicrophone()
-        val failure = WhisperException(message = "ERROR: modelo no disponible")
+        val failure = WhisperException(message = "ERROR: model unavailable")
         val engine = TestEngine { throw failure }
         microphone.feed(amplitude = 1)
         microphone.utterance(amplitude = 8_000)
@@ -164,7 +164,7 @@ class WhisperWakeWordRecoveryTest {
             microphone = microphone,
         ).listen(
             wakeWord = phrase,
-            languageTag = "es",
+            languageTag = "en",
         ).toList()
 
         val error = assertIs<SpeechError.Failed>(value = assertIs<SpeechEvent.Failure>(value = events.last()).error)
@@ -203,11 +203,11 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenConsecutiveClipFailures_whenThirdClipFails_thenEndsEvenDuringTheCommandWindow() = runTest {
         val microphone = TestMicrophone()
-        val failure = WhisperClipInferenceException(message = "Falló la inferencia")
-        val writeFailure = WhisperWavWriteException(ioError = okio.IOException("No se pudo escribir"))
+        val failure = WhisperClipInferenceException(message = "Inference failed")
+        val writeFailure = WhisperWavWriteException(ioError = okio.IOException("Write failed"))
         val results = listOf(
             Result.failure(exception = writeFailure),
-            Result.success(value = "Oye Luma"),
+            Result.success(value = "Hey Luma"),
             Result.failure(exception = failure),
             Result.failure(exception = writeFailure),
             Result.failure(exception = failure),
@@ -246,7 +246,7 @@ class WhisperWakeWordRecoveryTest {
     @Test
     fun givenCancelledInference_whenListening_thenPropagatesCancellation() = runTest {
         val microphone = TestMicrophone()
-        val engine = TestEngine { throw CancellationException("Inferencia cancelada") }
+        val engine = TestEngine { throw CancellationException("Inference cancelled") }
         microphone.feed(amplitude = 1)
         microphone.utterance(amplitude = 8_000)
 
@@ -256,7 +256,7 @@ class WhisperWakeWordRecoveryTest {
                 microphone = microphone,
             ).listen(
                 wakeWord = phrase,
-                languageTag = "es",
+                languageTag = "en",
             ).toList()
         }
         assertTrue(actual = microphone.closed)

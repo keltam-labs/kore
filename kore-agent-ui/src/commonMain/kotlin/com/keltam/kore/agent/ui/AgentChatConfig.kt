@@ -28,7 +28,7 @@ public data class AgentChatConfig(
     val maxSteps: Int = 10,
     val approvalPolicy: AgentChatApprovalPolicy = AgentChatApprovalPolicy.Default,
     val voiceEnabled: Boolean = true,
-    val voiceLanguageTag: String = "es",
+    val voiceLanguageTag: String = "en",
     val voiceFinalTimeout: Duration? = null,
 )
 

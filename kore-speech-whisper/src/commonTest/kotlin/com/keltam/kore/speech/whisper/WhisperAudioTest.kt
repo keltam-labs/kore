@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 
 class WhisperAudioTest {
     @Test
-    fun givenPCMDe16BitsLittleEndian_whenSeConvierte_thenDaMuestrasNormalizadasEntre1Y1() {
-        // Arrange: 0, 16384, -16384, 32767, -32768
+    fun givenLittleEndianPcm16_whenConverting_thenNormalizesSamples() {
+        // Arrange samples 0, 16384, -16384, 32767, -32768.
         val pcm = byteArrayOf(0x00, 0x00, 0x00, 0x40, 0x00, 0xC0.toByte(), 0xFF.toByte(), 0x7F, 0x00, 0x80.toByte())
 
         // Act
@@ -24,7 +24,7 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenUnBufferMasGrandeQueLoLeido_whenSeConvierte_thenSoloUsaLosBytesLeidos() {
+    fun givenOversizedBuffer_whenConverting_thenUsesOnlyBytesRead() {
         // Arrange
         val pcm = byteArrayOf(0x00, 0x40, 0x00, 0x40, 0x00, 0x40)
 
@@ -42,7 +42,7 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenUnByteSueltoAlFinal_whenSeConvierte_thenLoIgnora() {
+    fun givenOddTrailingByte_whenConverting_thenIgnoresIt() {
         // Act
         val result = WhisperAudio.toFloat(
             pcm = byteArrayOf(0x00, 0x40, 0x12),
@@ -57,7 +57,7 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenAudioDeMenosDeUnSegundo_whenSePreparaParaWhisper_thenSeCompletaConSilencio() {
+    fun givenShortAudio_whenPreparingForWhisper_thenPadsWithSilence() {
         // Arrange
         val short = FloatArray(size = 800) { 0.25f }
 
@@ -80,7 +80,7 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenUnasMuestras_whenSeArmaElWAV_thenEsPCMDe16BitsMonoA16KHzYVuelveADarLoMismo() {
+    fun givenSamples_whenEncodingWav_thenRoundTripsAsMono16BitPcmAt16Khz() {
         // Arrange
         val samples = floatArrayOf(0f, 0.5f, -0.5f, -1f)
 
@@ -160,7 +160,7 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenUnaMuestraQueSatura_whenSeArmaElWAV_thenQuedaEnElMaximoSinDarLaVuelta() {
+    fun givenClippingSample_whenEncodingWav_thenClampsWithoutWrapping() {
         // Act
         val wav = WhisperAudio.toWav(samples = floatArrayOf(1f))
 
@@ -182,8 +182,8 @@ class WhisperAudioTest {
     private fun ByteArray.intAt(index: Int): Int = shortAt(index = index) or (shortAt(index = index + 2) shl 16)
 
     @Test
-    fun givenVozNormalYRuidoDePortatil_whenSeMideElNivel_thenEsElRMSPor4Entre0Y1() {
-        // Arrange: el ruido de fondo del microfono de un MacBook en una sala tranquila (~0,005 de RMS) y una voz
+    fun givenSpeechAndLaptopNoise_whenMeasuringLevel_thenClampsFourTimesRms() {
+        // Arrange quiet room noise from a MacBook microphone (about 0.005 RMS) and speech.
         val noise = FloatArray(size = 1_600) { if (it % 2 == 0) 0.005f else -0.005f }
         val voice = FloatArray(size = 1_600) { if (it % 2 == 0) 0.05f else -0.05f }
         val clipped = FloatArray(size = 1_600) { if (it % 2 == 0) 0.9f else -0.9f }
@@ -210,8 +210,8 @@ class WhisperAudioTest {
     }
 
     @Test
-    fun givenElRuidoDeUnPortatilYLuegoUnaFrase_whenElDictadoDecideQueBloquesTraenVoz_thenSoloCuentaLaFrase() {
-        // Arrange: el detector con que lee el microfono el dictado
+    fun givenLaptopNoiseThenSpeech_whenDetectingVoice_thenCountsOnlySpeech() {
+        // Arrange the speech detector used for dictation capture.
         val detector = VoiceActivityDetector(
             minLevel = WhisperAudio.VOICE_LEVEL,
             ratio = 2f,
@@ -220,7 +220,7 @@ class WhisperAudioTest {
         val louderNoise = FloatArray(size = 1_600) { if (it % 2 == 0) 0.012f else -0.012f }
         val voice = FloatArray(size = 1_600) { if (it % 2 == 0) 0.05f else -0.05f }
 
-        // Act: ruido con un pico suelto de 100 ms, y medio segundo de voz
+        // Act with one 100 ms noise spike and half a second of speech.
         val duringNoise = (1..30).map { block ->
             detector.isVoice(
                 level = WhisperAudio.level(
@@ -237,13 +237,13 @@ class WhisperAudioTest {
         // Assert
         assertTrue(
             actual = duringNoise.none { it },
-            message = "3 s de ruido de fondo no son voz: Whisper no tiene nada que inventar",
+            message = "Three seconds of background noise should never trigger transcription",
         )
         assertTrue(actual = duringVoice.drop(n = 1).all { it })
     }
 
     @Test
-    fun givenAudioSuficiente_whenSePreparaParaWhisper_thenQuedaIgual() {
+    fun givenEnoughAudio_whenPreparingForWhisper_thenKeepsSamples() {
         // Arrange
         val audio = FloatArray(size = WhisperAudio.MIN_SAMPLES + 1)
 

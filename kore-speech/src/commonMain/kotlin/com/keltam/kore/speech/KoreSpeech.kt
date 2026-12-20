@@ -3,12 +3,12 @@ package com.keltam.kore.speech
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/** Punto de entrada de la voz en Kore. */
+/** Entry point for speech in Kore. */
 public object KoreSpeech {
-    /** Devuelve el reconocedor del navegador en Web. Los demás destinos requieren un backend. */
+    /** Returns the browser recognizer on Web. Other targets require a backend. */
     public fun recognizer(): SpeechRecognizer = platformSpeechRecognizer()
 
-    /** Permite consultar la disponibilidad de activación del módulo base. Android, iOS y Desktop requieren un backend. */
+    /** Checks wake word availability in the base module. Android, iOS and Desktop require a backend. */
     public fun wakeWordRecognizer(): WakeWordRecognizer =
         UnavailableWakeWordRecognizer(reason = platformWakeWordUnavailableReason())
 }
@@ -44,28 +44,28 @@ private class UnavailableWakeWordRecognizer(
 }
 
 /**
- * Valida la sintaxis BCP 47 para los backends de voz. Cada motor decide qué etiquetas admite.
+ * Validates BCP 47 syntax for speech backends. Each engine decides which tags it supports.
  *
- * @throws IllegalArgumentException si la etiqueta tiene una sintaxis inválida.
+ * @throws IllegalArgumentException if the tag syntax is invalid.
  */
 public fun requireLanguageTag(languageTag: String) {
     require(
         value = languageTag.matches(regex = LanguageTagShape) ||
             (languageTag.all { it.code < 128 } && languageTag.lowercase() in GrandfatheredLanguageTags),
     ) {
-        "Se requiere una etiqueta de idioma BCP 47"
+        "A BCP 47 language tag is required"
     }
 }
 
 private const val PRIVATE_USE = "[xX](?:-[A-Za-z0-9]{1,8})+"
 
 private val LanguageTagShape = Regex(
-    // Anclada: en JS `matches` no ancla y la primera coincidencia de una alternativa puede quedarse corta.
-    pattern = "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})" + // idioma y extlang
-        "(?:-[A-Za-z]{4})?" + // escritura
-        "(?:-(?:[A-Za-z]{2}|[0-9]{3}))?" + // región
-        "(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*" + // variantes
-        "(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*" + // extensiones
+    // Anchor the pattern because JS matches may stop at the first, shorter alternative.
+    pattern = "^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})" + // language and extlang
+        "(?:-[A-Za-z]{4})?" + // script
+        "(?:-(?:[A-Za-z]{2}|[0-9]{3}))?" + // region
+        "(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*" + // variants
+        "(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*" + // extensions
         "(?:-$PRIVATE_USE)?|$PRIVATE_USE)$",
 )
 

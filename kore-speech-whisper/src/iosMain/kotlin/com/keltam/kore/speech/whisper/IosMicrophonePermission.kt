@@ -13,7 +13,7 @@ import platform.AVFAudio.AVAudioSessionRecordPermissionGranted
 import platform.Foundation.NSProcessInfo
 import kotlin.coroutines.resume
 
-/** Permiso de grabación de iOS. La app explica su uso con `NSMicrophoneUsageDescription`. */
+/** iOS recording permission. The app explains its use in `NSMicrophoneUsageDescription`. */
 @OptIn(ExperimentalForeignApi::class)
 public object IosMicrophonePermission : SpeechMicrophonePermission {
     private val hasAudioApplication: Boolean

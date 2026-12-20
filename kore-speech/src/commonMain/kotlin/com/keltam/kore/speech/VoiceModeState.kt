@@ -1,8 +1,6 @@
 package com.keltam.kore.speech
 
-/**
- * Estado del turno, con el nivel y texto disponibles durante la escucha.
- */
+/** Turn state with the level and text available while listening. */
 public data class VoiceModeState(
     val isOn: Boolean = false,
     val phase: VoiceModePhase = VoiceModePhase.Off,
@@ -11,20 +9,20 @@ public data class VoiceModeState(
     val progress: Float? = null,
 )
 
-/** Qué hace el modo voz. */
+/** Current voice mode activity. */
 public enum class VoiceModePhase {
-    /** Apagado. */
+    /** Voice mode is off. */
     Off,
 
-    /** Prepara el reconocedor antes de escuchar. */
+    /** Preparing the recognizer before listening. */
     Preparing,
 
-    /** Escucha: el usuario puede hablar. */
+    /** Listening for the user to speak. */
     Listening,
 
-    /** El usuario hizo una pausa: se cierra la frase. */
+    /** The user paused and the utterance is ending. */
     Transcribing,
 
-    /** Se envió la frase y se espera la respuesta: el micrófono está cerrado hasta `resume`. */
+    /** Waiting for a reply after sending the utterance. The microphone stays closed until `resume`. */
     Paused,
 }

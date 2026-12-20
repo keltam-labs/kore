@@ -7,29 +7,22 @@ import com.keltam.kore.speech.VoiceActivityDetector
 import kotlin.math.sqrt
 
 /**
- * El audio como lo pide Whisper: muestras `float` de 16 kHz, mono, normalizadas a [-1, 1]. El
- * microfono ([PcmMicrophone]) entrega PCM de 16 bits con signo, little endian, y aqui se convierte.
- * Llamatik, en cambio, lee un archivo WAV: [toWav] lo arma.
+ * Whisper takes 16 kHz mono `float` samples normalized to [-1, 1]. Converts signed little-endian 16-bit PCM from
+ * [PcmMicrophone]. [toWav] builds the WAV file that Llamatik reads.
  */
 internal object WhisperAudio {
     const val SAMPLE_RATE = 16_000
 
-    /** Lo mas que Whisper transcribe de una vez: 30 s. Una sesion mas larga se parte en ventanas. */
+    /** Whisper processes at most 30 seconds per pass. Longer sessions use multiple windows. */
     const val WINDOW_SAMPLES = 30 * SAMPLE_RATE
 
-    /**
-     * Desde cuando una ventana se cierra en la primera pausa (un bloque sin voz) en lugar de esperar a
-     * los 30 s: asi el corte cae entre palabras y no a mitad de una.
-     */
+    /** After this point the first silent block closes the window early to avoid splitting words. */
     const val PAUSE_CUT_SAMPLES = 25 * SAMPLE_RATE
 
-    /**
-     * Lo minimo que se le pasa a Whisper: con menos de 1 s, whisper.cpp no transcribe ("input is too
-     * short"). El audio mas corto se completa con silencio.
-     */
+    /** Pad short audio with silence because whisper.cpp requires at least one second ("input is too short"). */
     const val MIN_SAMPLES = SAMPLE_RATE + SAMPLE_RATE / 10
 
-    /** Convierte los primeros [length] bytes de PCM de 16 bits (little endian) a muestras en [-1, 1]. */
+    /** Converts the first [length] bytes of little-endian 16-bit PCM to samples in [-1, 1]. */
     fun toFloat(
         pcm: ByteArray,
         length: Int = pcm.size,
@@ -45,7 +38,7 @@ internal object WhisperAudio {
         }
     }
 
-    /** Recupera el PCM de los tramos transcritos, en orden y sin el relleno del motor. */
+    /** Recovers PCM from transcribed clips in order without engine padding. */
     @OptIn(SpeechAudioOwnership::class)
     fun toSpeechAudio(windows: List<FloatArray>): SpeechAudio {
         val pcm = ShortArray(size = windows.sumOf { it.size })
@@ -64,20 +57,17 @@ internal object WhisperAudio {
         maximumValue = 32_767,
     )
 
-    /**
-     * Cuanto se multiplica el RMS para el nivel del microfono ([level]): la voz normal da un RMS
-     * de 0,05 a 0,3 y asi llena la animacion.
-     */
+    /** RMS multiplier for microphone [level]. Normal speech at 0.05 to 0.3 RMS fills the animation. */
     const val LEVEL_GAIN = 4f
 
     /**
-     * Desde que nivel ([level]) un bloque puede ser voz en el dictado, ademas de sobresalir del ruido de fondo
-     * ([VoiceActivityDetector]): un RMS de 0,01 (-40 dBFS). El ruido de un MacBook en una oficina da hasta ~0,05 en algun
-     * bloque suelto; una voz frente al microfono, de 0,1 en adelante.
+     * Minimum [level] for dictation in addition to the noise threshold from [VoiceActivityDetector]. This corresponds
+     * to 0.01 RMS (-40 dBFS). Office noise on a MacBook can reach 0.05 in isolated blocks. Nearby speech starts
+     * around 0.1.
      */
     const val VOICE_LEVEL = 0.04f
 
-    /** El volumen RMS de [samples], de 0 a 1; 0 sin muestras. */
+    /** RMS volume of [samples] from 0 to 1, or 0 for empty input. */
     fun rms(samples: FloatArray): Float {
         if (samples.isEmpty()) {
             return 0f
@@ -87,17 +77,20 @@ internal object WhisperAudio {
         return sqrt(x = sum / samples.size).toFloat()
     }
 
-    /** El nivel de [samples] para [SpeechEvent.Level] y el detector de voz: el RMS por [LEVEL_GAIN], de 0 a 1. */
+    /**
+     * Level of [samples] for [SpeechEvent.Level] and speech detection. Scales RMS by [LEVEL_GAIN] and clamps it to 0
+     * through 1.
+     */
     fun level(samples: FloatArray): Float = (rms(samples = samples) * LEVEL_GAIN).coerceIn(
         minimumValue = 0f,
         maximumValue = 1f,
     )
 
-    /** [samples], completado con silencio hasta [MIN_SAMPLES] si es mas corto. */
+    /** Pads [samples] with silence to at least [MIN_SAMPLES]. */
     fun padToMinimum(samples: FloatArray): FloatArray =
         if (samples.size >= MIN_SAMPLES) samples else samples.copyOf(newSize = MIN_SAMPLES)
 
-    /** [samples] como archivo WAV: PCM de 16 bits, little endian, mono a 16 kHz, lo unico que lee Llamatik. */
+    /** Encodes [samples] in the WAV format Llamatik reads (little-endian 16-bit mono PCM at 16 kHz). */
     fun toWav(samples: FloatArray): ByteArray {
         val dataBytes = samples.size * BYTES_PER_SAMPLE
         val wav = ByteArray(size = WAV_HEADER_BYTES + dataBytes)
@@ -112,7 +105,7 @@ internal object WhisperAudio {
         int(value = WAV_HEADER_BYTES - 8 + dataBytes)
         text(value = "WAVE")
         text(value = "fmt ")
-        int(value = 16) // lo que ocupa el resto de este bloque
+        int(value = 16) // Size of the remaining block.
         short(value = 1) // PCM
         short(value = 1) // mono
         int(value = SAMPLE_RATE)

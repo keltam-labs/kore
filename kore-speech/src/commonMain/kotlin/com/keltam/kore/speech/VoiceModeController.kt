@@ -13,18 +13,17 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Entrega una frase por turno, compuesta solo por texto de [SpeechEvent.Final], y queda en pausa
- * hasta que la app llama a [resume]. Los parciales se muestran durante la escucha y se descartan
- * al cerrar la sesión. Si una continuación con voz queda sin confirmar, se descarta la frase
- * completa y se vuelve a escuchar tras [RelistenDelay] mientras el modo siga activo.
- * Llama a sus métodos desde el mismo contexto serializado que usa [scope] para entregar [onUpdate].
+ * Delivers one utterance per turn using only [SpeechEvent.Final] text, then pauses until the app calls [resume].
+ * Partial results appear while listening and expire when the session closes. If a spoken continuation remains
+ * unconfirmed, discards the entire utterance and listens again after [RelistenDelay] while voice mode remains active.
+ * Call these methods from the serialized context that [scope] uses to deliver [onUpdate].
  *
- * @param idleTimeout tiempo de escucha sin voz antes de apagar el modo.
- * @param maxUtterance duración permitida desde la primera señal de voz.
- * @param finalTimeout plazo para confirmar la parada o entregar el resultado desde [SpeechRecognizer.stop].
- * La primera confirmación [SpeechEvent.Transcribing] inicia un nuevo plazo de la misma duración para
- * recibir el final. Por defecto son 5 segundos para motores Live y 60 para Chunked.
- * @param chunkedSilenceAllowance espera adicional entre tramos cuando el motor no da niveles.
+ * @param idleTimeout listening time without speech before voice mode turns off.
+ * @param maxUtterance maximum duration from the first sign of speech.
+ * @param finalTimeout time from [SpeechRecognizer.stop] to acknowledge stopping or deliver a result. The first
+ *   [SpeechEvent.Transcribing] restarts the timeout for the final result. Defaults to 5 seconds for Live engines and
+ *   60 for Chunked engines.
+ * @param chunkedSilenceAllowance extra time between chunks when the engine supplies no levels.
  */
 public class VoiceModeController(
     private val speechRecognizer: SpeechRecognizer,
@@ -39,7 +38,7 @@ public class VoiceModeController(
 ) {
     private val finalTimeout = finalTimeout ?: speechRecognizer.partialCadence.defaultFinalTimeout
 
-    /** Cómo está el modo voz: el último estado que se avisó por [onUpdate]. */
+    /** Last voice mode state reported through [onUpdate]. */
     public var state: VoiceModeState = VoiceModeState()
         private set
 
@@ -51,33 +50,33 @@ public class VoiceModeController(
         )
     private var reopenJob: Job? = null
 
-    /** La espera de [silence] desde la última voz: al cumplirse, se cierra la frase. */
+    /** Close the utterance after [silence] since the last speech. */
     private var silenceJob: Job? = null
 
-    /** La espera de [idleTimeout] desde la última voz: al cumplirse, se apaga. */
+    /** Turn off after [idleTimeout] since the last speech. */
     private var idleJob: Job? = null
 
-    /** La espera de [maxUtterance] desde la primera voz de la frase: al cumplirse, se cierra aunque siga sonando. */
+    /** Close the utterance after [maxUtterance] from speech onset even if speech continues. */
     private var utteranceJob: Job? = null
 
-    /** El reconocedor de esta sesión da el nivel del micrófono. */
+    /** The recognizer reports microphone levels for this session. */
     private var firstLevel = CompletableDeferred<Unit>()
 
-    /** El texto confirmado de esta frase en las sesiones que ya terminaron. */
+    /** Confirmed text from completed sessions in this utterance. */
     private var carried: String = ""
     private var carriedAudio: SpeechAudio? = null
 
-    /** El último parcial de esta sesión: uno igual no es voz nueva. */
+    /** Last partial result in this session. A duplicate does not indicate new speech. */
     private var lastPartial: String = ""
     private var lastPartialAudio: SpeechAudio? = null
 
-    /** En esta sesión hubo voz o texto: si se cierra, hay algo más que lo de [carried] por esperar. */
+    /** Speech or text in this session means we must wait for more than [carried] when it closes. */
     private var voiceInSession: Boolean = false
 
     private var detector = newDetector()
     private var languageTag: String? = null
 
-    /** Activa el modo voz y abre el primer turno en [languageTag]. Si ya estaba activo, no hace nada. */
+    /** Enables voice mode and starts the first turn in [languageTag]. Does nothing if already active. */
     public fun start(languageTag: String): Unit {
         if (state.isOn || !scope.isActive) {
             return
@@ -88,7 +87,7 @@ public class VoiceModeController(
         openSession()
     }
 
-    /** Deja de escuchar sin apagarse (se envía lo escrito o la frase y se espera la respuesta). */
+    /** Pauses listening while waiting for a reply to typed or spoken text. */
     public fun pause(): Unit {
         if (!state.isOn || state.phase == VoiceModePhase.Paused) {
             return
@@ -103,7 +102,7 @@ public class VoiceModeController(
         )
     }
 
-    /** Abre otro turno desde la pausa. Si [languageTag] es nulo, conserva el idioma del turno anterior. */
+    /** Starts another turn after a pause. A null [languageTag] keeps the previous language. */
     public fun resume(languageTag: String? = null): Unit {
         if (!state.isOn || state.phase != VoiceModePhase.Paused) {
             return
@@ -115,7 +114,7 @@ public class VoiceModeController(
         openSession()
     }
 
-    /** Apaga el modo voz y cancela la sesión activa. */
+    /** Turns off voice mode and cancels the active session. */
     public fun stop(): Unit {
         if (!state.isOn) {
             return
@@ -124,8 +123,8 @@ public class VoiceModeController(
     }
 
     /**
-     * Abre una sesión del reconocedor. Con [reopening], la frase sigue: lo oído se conserva a la vista y la espera del
-     * silencio sigue corriendo desde la última voz.
+     * Opens a recognition session. When [reopening], keeps the ongoing utterance visible and measures silence from
+     * the last speech.
      */
     private fun openSession(
         reopening: Boolean = false,
@@ -137,7 +136,7 @@ public class VoiceModeController(
         lastPartial = ""
         lastPartialAudio = null
         voiceInSession = false
-        // el ruido de la sala sigue siendo el mismo: empezar de cero tomaría como ruido a quien ya está hablando
+        // Keep the room noise estimate to avoid treating ongoing speech as noise.
         detector.recalibrate()
         if (!reopening) {
             silenceJob?.cancel()
@@ -198,7 +197,7 @@ public class VoiceModeController(
                     ),
                 )
             }
-            // El motor aún puede confirmar que capturó voz con Transcribing o con el final.
+            // Transcribing or a final result can still confirm captured speech.
             SpeechEvent.SpeechEnded -> finishUtterance(waitForTerminal = true)
             is SpeechEvent.Partial -> onPartial(
                 text = event.text,
@@ -272,12 +271,12 @@ public class VoiceModeController(
             startsListening -> onVoice()
             recognition.stopRequested || state.phase != VoiceModePhase.Listening -> Unit
             hasLevels && speechRecognizer.partialCadence == SpeechPartialCadence.Chunked -> {
-                // El motor puede reconocer voz por debajo del umbral. Un parcial tardío no alarga la pausa.
+                // The engine may detect quiet speech. A late partial result must not extend the pause.
                 if (silenceJob?.isActive != true) {
                     onVoice()
                 }
             }
-            // Los parciales también detectan voz cuando el nivel es bajo o no está disponible.
+            // Partial results also indicate speech when levels are low or unavailable.
             !hasLevels || hasNewWords -> onVoice()
             silenceJob?.isActive != true -> armSilence()
         }
@@ -297,7 +296,7 @@ public class VoiceModeController(
         )
     }
 
-    /** Llegó voz: la pausa y la espera de [idleTimeout] vuelven a contar desde ahora. */
+    /** Speech restarts both the silence timer and [idleTimeout]. */
     private fun onVoice() {
         voiceInSession = true
         armIdle()
@@ -346,11 +345,11 @@ public class VoiceModeController(
         }
     }
 
-    /** El usuario terminó de hablar: lo oído se entrega o, si esta sesión oyó algo, se pide su final. */
+    /** Deliver the utterance or request a final result if this session detected speech. */
     private fun finishUtterance(waitForTerminal: Boolean = false) {
         when {
             recognition.stopRequested -> Unit
-            // Se cierra con el texto acumulado si la reapertura no detectó voz.
+            // Use the accumulated text if reopening detected no speech.
             !waitForTerminal && carried.isNotEmpty() && !voiceInSession -> deliver(utterance = carried)
             state.phase == VoiceModePhase.Listening -> {
                 recognition.requestFinal(restartDeadline = true) {
@@ -421,7 +420,7 @@ public class VoiceModeController(
         }
     }
 
-    /** El reconocedor cerró por su cuenta con la frase a medias: lo oído se guarda y se sigue escuchando. */
+    /** The recognizer closed mid-utterance. Keep the transcript and continue listening. */
     private fun carryOn(
         heard: String,
         audio: SpeechAudio?,
@@ -431,7 +430,8 @@ public class VoiceModeController(
         lastPartial = ""
         lastPartialAudio = null
         voiceInSession = false
-        // la pausa cuenta desde la última voz; si no corría (sin parciales, o se estaba transcribiendo), desde ahora
+        // Measure from the last speech or start now if there was no timer during transcription or before partial
+        // results.
         if (silenceJob?.isActive != true) {
             armSilence()
         }
@@ -454,7 +454,7 @@ public class VoiceModeController(
         )
     }
 
-    /** La frase terminó: sale una sola vez, con la corrección configurada, y el modo queda en pausa. */
+    /** Deliver the corrected utterance once and pause voice mode. */
     private fun deliver(
         utterance: String,
         audio: SpeechAudio? = carriedAudio,
@@ -464,7 +464,7 @@ public class VoiceModeController(
         idleJob?.cancel()
         update(
             update = VoiceModeUpdate(
-                // la frase ya no es lo que se oye: sale en `utterance` y queda en la conversación
+                // The conversation now holds the text delivered in `utterance`. Clear the live transcript.
                 state = VoiceModeState(
                     isOn = true,
                     phase = VoiceModePhase.Paused,
@@ -487,7 +487,7 @@ public class VoiceModeController(
         )
     }
 
-    /** Corta la sesión en curso (o la espera para volver a escuchar), la pausa y lo oído: su fin ya no cuenta. */
+    /** Cancel the session or pending restart, clear the timer and transcript, and ignore completion. */
     private fun closeSession() {
         recognition.cancel()
         carried = ""
@@ -503,7 +503,7 @@ public class VoiceModeController(
         reopenJob = null
     }
 
-    /** Lo oído de la frase hasta ahora, con lo de las sesiones anteriores. */
+    /** Transcript so far, including previous sessions. */
     private fun phrase(next: String = lastPartial): String = continueSpeech(
         carried = carried,
         next = next,
@@ -518,19 +518,19 @@ public class VoiceModeController(
     }
 
     public companion object {
-        /** Escuchando sin voz este tiempo, el modo voz se apaga. */
+        /** Time without speech before voice mode turns off. */
         public val DefaultIdleTimeout: Duration = 2.minutes
 
-        /** El tope de una frase desde la primera voz. */
+        /** Maximum utterance duration from speech onset. */
         public val DefaultMaxUtterance: Duration = 5.minutes
 
-        /** La espera antes de volver a escuchar tras una sesión sin texto (un reconocedor que corta al instante). */
+        /** Delay before listening again after an empty session to handle immediate closures. */
         public val RelistenDelay: Duration = 300.milliseconds
 
-        /** La espera antes de reabrir con la frase a medias: la mínima para que el reconocedor suelte el micrófono. */
+        /** Minimum delay for microphone release before reopening mid-utterance. */
         public val ReopenDelay: Duration = 100.milliseconds
 
-        /** Umbral para estimar la pausa a partir de niveles normalizados. */
+        /** Threshold for estimating pauses from normalized levels. */
         private const val MIN_LEVEL = 0.05f
         private const val RATIO = 2f
 

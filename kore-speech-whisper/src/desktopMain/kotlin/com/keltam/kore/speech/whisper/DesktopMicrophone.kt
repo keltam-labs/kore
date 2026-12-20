@@ -12,21 +12,20 @@ import javax.sound.sampled.LineUnavailableException
 import javax.sound.sampled.TargetDataLine
 
 /**
- * El microfono del equipo con `javax.sound.sampled`: PCM de 16 kHz, mono, 16 bits con signo, little endian. La linea
- * bloquea: se abre, se lee y se cierra en `Dispatchers.IO`. En macOS el permiso lo pide el sistema al abrirla.
+ * Captures signed little-endian 16-bit mono PCM at 16 kHz through `javax.sound.sampled`. Blocking open, read and
+ * close operations run on `Dispatchers.IO`. macOS requests permission when the line opens.
  */
 internal object DesktopMicrophone : PcmMicrophone {
     val format: AudioFormat = AudioFormat(WhisperAudio.SAMPLE_RATE.toFloat(), 16, 1, true, false)
 
     private val lineInfo = DataLine.Info(TargetDataLine::class.java, format)
 
-    /** Las sesiones se turnan para usar el micrófono. */
+    /** Sessions take turns using the microphone. */
     override val lock: Mutex = Mutex()
 
     /**
-     * Si hay un microfono conectado: la entrada con el formato que se graba y, ademas, un dispositivo de
-     * captura de verdad. `isLineSupported` solo no alcanza: lo responde el mezclador por defecto del sistema
-     * ([VIRTUAL_CAPTURE_MIXERS]), que puede quedar aunque no haya ningun microfono.
+     * Requires both a compatible input format and a physical capture device. The default mixer
+     * ([VIRTUAL_CAPTURE_MIXERS]) may report `isLineSupported` even with no microphone connected.
      */
     override fun isAvailable(): Boolean = checkCapture {
         AudioSystem.isLineSupported(lineInfo) && hasCaptureDevice(captureMixers = captureMixerNames())
@@ -40,7 +39,7 @@ internal object DesktopMicrophone : PcmMicrophone {
         false
     }
 
-    /** Los mezcladores que graban (dan una `TargetDataLine`): en macOS, «Default Audio Device» y cada microfono. */
+    /** Mixers providing a `TargetDataLine`. On macOS these include “Default Audio Device” and each microphone. */
     private fun captureMixerNames(): List<String> = AudioSystem.getMixerInfo().mapNotNull { info ->
         info.name.takeIf { AudioSystem.getMixer(info).isLineSupported(anyCaptureLine) }
     }
@@ -48,15 +47,15 @@ internal object DesktopMicrophone : PcmMicrophone {
     private val anyCaptureLine = Line.Info(TargetDataLine::class.java)
 
     /**
-     * Si entre [captureMixers] hay un dispositivo que no es solo el de por defecto del sistema. Comprobado en macOS: con
-     * el microfono del equipo, «Default Audio Device» y «Micrófono de MacBook Pro».
+     * Checks [captureMixers] for a device beyond the system default. Verified on macOS with “Default Audio Device”
+     * and “Micrófono de MacBook Pro”.
      */
     internal fun hasCaptureDevice(captureMixers: List<String>): Boolean =
         captureMixers.any { name -> name !in VIRTUAL_CAPTURE_MIXERS }
 
     /**
-     * Los mezcladores que el sistema arma sobre el dispositivo por defecto: Windows (DirectSound, en ingles y en espanol)
-     * y macOS. Con otro nombre (otro idioma de Windows) cuenta como dispositivo.
+     * Virtual default mixers on Windows (DirectSound in English and Spanish) and macOS. Other names, including other
+     * Windows translations, count as devices.
      */
     private val VIRTUAL_CAPTURE_MIXERS = setOf(
         "Primary Sound Capture Driver",
@@ -80,13 +79,13 @@ internal object DesktopMicrophone : PcmMicrophone {
         }
     }
 
-    /** Lo que significa [error] al abrir la entrada. */
+    /** Interprets [error] when opening the input. */
     fun failure(error: Exception): Exception = when (error) {
-        // El sistema le nego el microfono a la app.
+        // The system denied microphone access.
         is SecurityException -> MicrophoneDeniedException(cause = error)
-        // Otra app tiene la entrada de audio: es pasajero.
+        // Another app temporarily holds the audio input.
         is LineUnavailableException -> MicrophoneBusyException(cause = error)
-        // No hay una entrada de audio con el formato que se graba (16 kHz, mono, 16 bits).
+        // No audio input supports 16 kHz mono 16-bit recording.
         is IllegalArgumentException -> NoMicrophoneException(cause = error)
         else -> error
     }
@@ -95,7 +94,7 @@ internal object DesktopMicrophone : PcmMicrophone {
         private val line: TargetDataLine,
     ) : PcmAudioStream {
         override suspend fun read(buffer: ByteArray): Int = withContext(context = Dispatchers.IO) {
-            // Leer solo el bloque disponible permite cancelar aunque el dispositivo deje de entregar audio.
+            // Read only available data so cancellation works even if the device stops supplying audio.
             while (line.isOpen && line.available() < buffer.size) delay(timeMillis = 10)
             if (line.isOpen) line.read(buffer, 0, buffer.size) else -1
         }

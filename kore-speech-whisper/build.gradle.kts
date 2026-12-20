@@ -27,7 +27,7 @@ configure<KotlinMultiplatformExtension> {
             api(libs.androidx.activity)
             implementation(libs.ktor.client.okhttp)
         }
-        // iosMain lo crea la jerarquía por defecto después: findByName aún no lo encontraría.
+        // The default hierarchy creates iosMain later, so findByName would miss it here.
         matching { it.name == "iosMain" }.configureEach {
             dependencies {
                 implementation(libs.ktor.client.darwin)

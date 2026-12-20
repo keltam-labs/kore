@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WhisperModelStoreTest {
-    private val payload = "lmgg-modelo".encodeUtf8()
+    private val payload = "lmgg-model".encodeUtf8()
     private val directory = Files.createTempDirectory("kore-whisper-test").toOkioPath()
     private val files = FileSystem.SYSTEM
     private val model =

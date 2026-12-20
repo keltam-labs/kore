@@ -4,13 +4,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/** Reconocedor de activación para pruebas en un contexto serializado. */
+/** Test wake word recognizer for use in a serialized context. */
 public class FakeWakeWordRecognizer(
     override val availability: SpeechAvailability = SpeechAvailability.Available,
 ) : WakeWordRecognizer {
     private val recognizer = FakeSpeechRecognizer(availability = availability)
 
-    /** Cantidad de escuchas iniciadas. */
+    /** Number of listening sessions started. */
     public val listenCount: Int get() = recognizer.listenCount
 
     override fun listen(
@@ -41,6 +41,6 @@ public class FakeWakeWordRecognizer(
         }
     }
 
-    /** Entrega un evento de prueba a la escucha activa, con su audio si lo incluye. */
+    /** Delivers a test event and any accompanying audio to the active listener. */
     public fun emit(event: SpeechEvent): Unit = recognizer.emit(event = event)
 }

@@ -5,54 +5,49 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * El microfono del dispositivo: PCM de 16 bits con signo, little endian, a 16 kHz y mono, leido en bloques de
- * 100 ms ([CHUNK_BYTES]). [WhisperAudio] lo convierte a lo que pide Whisper. Sus fallos son las excepciones de
- * `SpeechFailures.kt`.
+ * Device microphone supplying signed little-endian 16-bit mono PCM at 16 kHz in 100 ms blocks ([CHUNK_BYTES]).
+ * [WhisperAudio] converts it for Whisper. Failures use the exceptions in `SpeechFailures.kt`.
  */
 internal interface PcmMicrophone {
-    /** Quien lee el microfono, de a uno: una sesion nueva espera a que la anterior lo suelte. */
+    /** Only one reader at a time. Each session waits for the previous one to release the microphone. */
     val lock: Mutex
 
-    /** Si el dispositivo tiene una entrada de audio. No abre el microfono. */
+    /** Checks for an audio input without opening the microphone. */
     fun isAvailable(): Boolean
 
-    /** Abre el microfono y empieza a grabar. */
+    /** Opens the microphone and starts recording. */
     suspend fun open(): PcmAudioStream
 
     companion object {
-        /** Cuanto audio se lee de una vez: 100 ms (16 000 muestras/s x 2 bytes x 0,1 s). */
+        /** Bytes per read for 100 ms of audio (16,000 samples/s × 2 bytes × 0.1 s). */
         const val CHUNK_BYTES = 3_200
 
         /**
-         * Cuanto silencio digital (solo ceros) se tolera al empezar antes de decir que el microfono no entrega
-         * sonido ([MicrophoneSilentException]). Es largo a proposito: la primera vez, mientras macOS muestra su
-         * dialogo de permiso, la linea tambien entrega ceros.
+         * Initial digital silence allowed before reporting [MicrophoneSilentException]. The long timeout accommodates
+         * zero samples while macOS displays the first permission prompt.
          */
         const val SILENCE_LIMIT_MS = 10_000L
 
-        /** Los ms de audio que hay en [bytes] bytes. */
+        /** Duration of [bytes] bytes of audio in milliseconds. */
         fun durationMs(bytes: Long): Long = bytes * 1_000 / (WhisperAudio.SAMPLE_RATE * 2L)
     }
 }
 
-/** El microfono abierto ([PcmMicrophone.open]). */
+/** Open microphone from [PcmMicrophone.open]. */
 internal interface PcmAudioStream {
-    /**
-     * Espera el siguiente bloque y lo deja en [buffer]. Devuelve cuantos bytes dejo, o -1 si el microfono ya no
-     * entrega nada. Suspende: no bloquea a quien llama.
-     */
+    /** Suspends until the next block arrives in [buffer]. Returns the byte count or -1 at end of input. */
     suspend fun read(buffer: ByteArray): Int
 
-    /** Deja de grabar y suelta el microfono. Admite cierres repetidos y puede interrumpir un [read] pendiente. */
+    /** Stops recording and releases the microphone. Safe to repeat and may interrupt a pending [read]. */
     suspend fun close()
 }
 
-/** Limita la espera de un bloque si el micrófono deja de entregar audio. */
+/** Bounds the wait for a block if the microphone stops supplying audio. */
 internal suspend fun PcmAudioStream.readWithTimeout(buffer: ByteArray): Int =
     withTimeoutOrNull(timeMillis = PcmMicrophone.SILENCE_LIMIT_MS) { read(buffer = buffer) }
         ?: throw MicrophoneSilentException()
 
-/** Aplica el umbral de Whisper y evita que el silencio digital alimente el detector. */
+/** Applies the Whisper threshold and excludes digital silence from detection. */
 internal class WhisperVoiceActivity {
     private val detector = VoiceActivityDetector(
         minLevel = WhisperAudio.VOICE_LEVEL,
@@ -69,10 +64,7 @@ internal class WhisperVoiceActivity {
     ) && detector.isVoice(level = level)
 }
 
-/**
- * Vigila si el microfono entrega solo silencio digital al empezar ([PcmMicrophone.SILENCE_LIMIT_MS]): en cuanto
- * llega una muestra distinta de cero deja de vigilar.
- */
+/** Monitors initial digital silence up to [PcmMicrophone.SILENCE_LIMIT_MS] and stops at the first nonzero sample. */
 internal class SilenceWatch(
     private val limitMs: Long = PcmMicrophone.SILENCE_LIMIT_MS,
 ) {
@@ -80,8 +72,8 @@ internal class SilenceWatch(
     private var heardSignal = false
 
     /**
-     * Cuenta [length] bytes de [buffer]. Devuelve true si ya se paso el limite sin oir nada (sin
-     * permiso del sistema, o el microfono silenciado o sin volumen).
+     * Counts [length] bytes from [buffer]. Returns true if silence exceeds the limit due to missing permission, mute
+     * or zero volume.
      */
     fun isSilentTooLong(
         buffer: ByteArray,
@@ -103,7 +95,7 @@ internal class SilenceWatch(
     }
 
     companion object {
-        /** Si los primeros [length] bytes de [buffer] son todos cero. */
+        /** Whether the first [length] bytes of [buffer] are all zero. */
         fun isDigitalSilence(
             buffer: ByteArray,
             length: Int,

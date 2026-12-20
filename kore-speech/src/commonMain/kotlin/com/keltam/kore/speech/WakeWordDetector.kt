@@ -12,11 +12,10 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
- * Escucha hasta una activación y entrega la orden a [onDetected] tras liberar la captura.
- * Llama a [start] y [stop] desde el contexto serializado de [scope].
- * Confía en el contrato de [WakeWordRecognizer.listen]: un [SpeechEvent.Partial] cuyo texto es la frase sin orden
- * abre [WakeWordState.AwaitingCommand]. Un reconocedor que emite parciales provisionales sin filtrar puede abrirlo
- * antes de tiempo; se cierra con el [SpeechEvent.Final].
+ * Listens for a wake phrase and sends the command to [onDetected] after releasing capture. Call [start] and [stop] in
+ * the serialized context of [scope]. Under the [WakeWordRecognizer.listen] contract, a [SpeechEvent.Partial]
+ * containing the phrase alone opens [WakeWordState.AwaitingCommand]. Unfiltered provisional results may open it
+ * prematurely. [SpeechEvent.Final] closes it.
  */
 public class WakeWordDetector(
     private val recognizer: WakeWordRecognizer,
@@ -28,10 +27,10 @@ public class WakeWordDetector(
     private val current = MutableStateFlow<WakeWordState>(value = WakeWordState.Off())
     private var job: Job? = null
 
-    /** Estado observable de la escucha. */
+    /** Observable listening state. */
     public val state: StateFlow<WakeWordState> = current.asStateFlow()
 
-    /** Empieza a escuchar. Si ya hay una sesión activa, la conserva. */
+    /** Starts listening or keeps the current session if active. */
     public fun start(languageTag: String) {
         requireLanguageTag(languageTag = languageTag)
         if (job?.isActive == true) {
@@ -100,7 +99,7 @@ public class WakeWordDetector(
         }
     }
 
-    /** Cancela la escucha. */
+    /** Cancels listening. */
     public fun stop() {
         val previous = job
         job = null

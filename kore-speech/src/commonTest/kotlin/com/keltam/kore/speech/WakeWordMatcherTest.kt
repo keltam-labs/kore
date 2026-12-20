@@ -45,19 +45,19 @@ class WakeWordMatcherTest {
             actual = multiword.find(text = "Hey Kore Bot"),
         )
         assertEquals(
-            expected = WakeWordMatch(command = "abre la lista"),
-            actual = multiword.find(text = "Hey, Kore Bot: abre la lista"),
+            expected = WakeWordMatch(command = "open the list"),
+            actual = multiword.find(text = "Hey, Kore Bot: open the list"),
         )
         assertEquals(
-            expected = WakeWordMatch(command = "abre la lista"),
-            actual = multiword.find(text = "Hey Kora Bot, abre la lista"),
+            expected = WakeWordMatch(command = "open the list"),
+            actual = multiword.find(text = "Hey Kora Bot, open the list"),
         )
         assertEquals(
             expected = WakeWordMatch(),
             actual = multiword.find(text = "Kore Bot"),
         )
-        assertNull(actual = multiword.find(text = "Hey Kore y Bot"))
-        assertNull(actual = multiword.find(text = "Kore Bot, abre la lista"))
+        assertNull(actual = multiword.find(text = "Hey Kore and Bot"))
+        assertNull(actual = multiword.find(text = "Kore Bot, open the list"))
     }
 
     @Test

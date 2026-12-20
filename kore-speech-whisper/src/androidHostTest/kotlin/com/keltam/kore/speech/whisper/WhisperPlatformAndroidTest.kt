@@ -18,7 +18,7 @@ class WhisperPlatformAndroidTest {
     }
 
     @Test
-    fun givenUnaAbiSinBiblioteca_whenFallaElEnlace_thenWhisperInformaBackendIndisponible() {
+    fun givenMissingAbiLibrary_whenLinkingFails_thenReportsUnavailableBackend() {
         val failure = UnsatisfiedLinkError()
         assertTrue(actual = isNativeLoadFailure(error = failure))
         assertEquals(
