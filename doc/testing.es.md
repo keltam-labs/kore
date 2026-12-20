@@ -1,5 +1,7 @@
 # Pruebas unitarias, de UI y de integración
 
+[English](testing.md)
+
 | Nivel | Qué comprueba | Dónde vive | Clase | Herramientas | Qué se sustituye | Tarea Gradle |
 |---|---|---|---|---|---|---|
 | Unitaria | Estado, efectos o resultado de un tipo | `commonTest` del módulo | `NotesViewModelTest` | `runKoreTest`, Mokkery, `kotlin.test` | Interfaces externas al tipo, con casos de uso reales | `desktopTest` o `testAndroidHostTest` |
@@ -48,9 +50,9 @@ kotlin {
     sourceSets {
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("com.keltam.kore:kore-test:<versión>")
+            implementation("com.keltam.kore:kore-test:<version>")
         }
-        // El test conecta el despacho de intents con bindKoreIntents, que pide este opt-in.
+        // El test usa bindKoreIntents, que requiere este opt-in.
         matching { it.name.endsWith("Test") }.configureEach {
             languageSettings.optIn("com.keltam.kore.KoreInternalApi")
         }
@@ -133,7 +135,7 @@ Paso a paso:
 | Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
 |---|---|---|
 | `awaitIdle(owner = viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` still has pending intents after waiting 10s (did you forget to call bindKoreIntents?)» |
-| `awaitCondition { condición }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «awaitCondition was not satisfied after waiting 10s» |
+| `awaitCondition { condition }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «awaitCondition was not satisfied after waiting 10s» |
 
 `awaitIdle` es la que conviene casi siempre. `awaitCondition` sirve para lo que no cuenta como intent en curso: lo que
 el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a
@@ -156,11 +158,11 @@ controla con `advanceTimeBy` y `runCurrent`.
 fun givenSaved_whenTwoSecondsPass_thenToastCloses() = runKoreTest {
     val viewModel = newViewModel()
 
-    viewModel.execUiIntent(EditorUiIntent.Save)
-    assertTrue(viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
+    viewModel.execUiIntent(intent = EditorUiIntent.Save)
+    assertTrue(actual = viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
 
-    advanceTimeBy(2_001)
-    assertFalse(viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
+    advanceTimeBy(delayTimeMillis = 2_001)
+    assertFalse(actual = viewModel.isUiSubstateEnabled<EditorUiSubstate.Saved>())
 }
 ```
 
@@ -170,7 +172,7 @@ temporizador.
 
 `enable()` habilita el substate en el slot de la clase del valor, aunque se declare con su supertipo, así que el test
 lo observa por esa clase concreta (`EditorUiSubstate.Saved`). Para el slot de un supertipo, el ViewModel usa
-`enableUiSubstate(Supertipo::class, valor)` y el test lo observa por el supertipo.
+`enableUiSubstate(kClass = Supertype::class, value = value)` y el test lo observa por el supertipo.
 
 ## Errores no atrapados
 
@@ -207,7 +209,7 @@ private val errors = mutableListOf<Throwable>()
 
 `kore new screen` genera la prueba del ViewModel y otra de la pantalla. Declara las constantes
 en el objeto `<X>Tags` junto a `<X>Screen`. El tag identifica un control de Compose y queda fuera
-del contrato MVI. Usa `<pantalla>.<elemento>` en minúsculas, por ejemplo `notes.add`, y agrega el
+del contrato MVI. Usa `<screen>.<element>` en minúsculas, por ejemplo `notes.add`, y agrega el
 ID estable para filas repetidas, como `notes.delete.1`. Aplica `Modifier.testTag(tag = NotesTags.ADD)`
 al botón. El texto sirve para comprobar lo que ve la persona y el tag permanece al traducirlo.
 
@@ -244,6 +246,7 @@ class NotesScreenTest {
             NotesScreen()
         }
         waitUntil(timeoutMillis = 5_000) { vm.uiState.notes is ResourceState.Success }
+        onNodeWithText(text = "No notes").assertIsDisplayed()
 
         onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = note.text)
         waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == note.text }
@@ -279,8 +282,9 @@ Prueba la capa de datos real en `data/src/commonTest`. Si hay repositorio, empie
 Si usas una base de datos, crea una en memoria por prueba.
 
 Cuando no hay repositorio, empieza por la fuente remota. `kore new api` genera
-`<X>RemoteDSIntegrationTest` y la receta `// kore:test api` en el contrato.
-Para regenerar la prueba de Notas, ejecuta `kore new test notes NotesRemoteDS`.
+`<X>RemoteDSIntegrationTest` y la receta `// kore:test api v3` en el contrato.
+Como en CI, crea la API con `kore new api profile Profile` en la feature `profile`.
+Para regenerar su prueba, ejecuta `kore new test profile ProfileRemoteDS --force`.
 
 Sustituye el servidor con `fakeHttpClient`. En el caso de éxito comprueba que `request.method` es
 `HttpMethod.Get` y que `request.url.encodedPath` es `/items`. Devuelve JSON con
@@ -290,7 +294,7 @@ Así se ejercitan la decodificación del DTO y el mapper real desde la implement
 
 ```kotlin
 @Test
-fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva el codigo`() = runTest {
+fun `Given an HTTP error when fetching items then the status code is preserved`() = runTest {
     val client = fakeHttpClient {
         respond(
             content = "",
@@ -298,7 +302,7 @@ fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva
         )
     }
     try {
-        val remote = NotesRemoteDSImpl(
+        val remote = ProfileRemoteDSImpl(
             client = client,
             errorMapper = null,
         )
@@ -323,5 +327,5 @@ fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva
 Usa `fakeHttpClient` para responder sin red. Si la fuente pide
 `@RemoteDS(client = "status")`, registra el cliente de prueba en Koin con
 `single(named("status")) { client }` o pásalo al proveedor con ese nombre.
-El fixture usa este segundo camino con `@HttpClientInstance("status")`.
-[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/keltam/kore/fixtures/app/WiringTest.kt#L110).
+El fixture usa este segundo camino con `@HttpClientInstance(name = "status")`.
+[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/keltam/kore/fixtures/app/WiringTest.kt#L164).

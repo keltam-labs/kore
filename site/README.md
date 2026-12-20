@@ -1,11 +1,11 @@
-# Guía interactiva de Kore
+# Interactive Kore guide
 
-Sitio en español para aprender Kore construyendo una app de tareas con Compose Desktop. Usa Astro, Starlight,
-MDX y Expressive Code. La instalación y la compatibilidad de Kore se documentan en el [README del repo](../README.md).
+This Spanish-language site teaches Kore through a Compose Desktop task app. It uses Astro, Starlight,
+MDX and Expressive Code. See the [repository README](../README.md) for installation and compatibility.
 
-## Correrlo
+## Run the site
 
-Usa Node 24, la misma versión que en CI.
+Use Node 24, the same version as CI.
 
 ```sh
 cd site
@@ -13,85 +13,85 @@ npm install
 npm run dev
 ```
 
-Abre <http://localhost:4321/kore/>. La [muestra](http://localhost:4321/kore/muestra/) presenta el contrato y el
-ViewModel de un contador.
+Open <http://localhost:4321/kore/>. The [sample](http://localhost:4321/kore/muestra/) shows a counter's
+screen contract and ViewModel.
 
-| Comando | Qué hace |
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Sirve el sitio con recarga local. |
-| `npm run build` | Escribe `dist/` y valida enlaces internos y anclas. |
-| `npm run record [paso]` | Ejecuta pruebas JVM y actualiza las grabaciones y coteja los despachos KSP. |
-| `npm run verify [paso]` | Repite el flujo en un directorio temporal y compara con lo versionado. |
-| `npm run diagnostics` | Regenera el catálogo desde [doc/procesador.md](../doc/procesador.md). |
-| `npm run diagnostics -- --check` | Falla si el catálogo versionado difiere de la documentación. |
-| `npm test` | Construye el sitio y prueba la búsqueda del catálogo y las salidas Markdown para agentes. |
-| `npm run preview` | Sirve el build de producción en local, bajo `/kore/`. |
+| `npm run dev` | Serve the site locally with live reload. |
+| `npm run build` | Write `dist/` and validate internal links and anchors. |
+| `npm run record [step]` | Run JVM tests, update recordings and check KSP intent dispatch. |
+| `npm run verify [step]` | Repeat the recording process in a temporary directory and compare the results with the tracked files. |
+| `npm run diagnostics` | Regenerate the catalog from [processor.md](../doc/processor.md) and [processor.es.md](../doc/processor.es.md). |
+| `npm run diagnostics -- --check` | Fail if the tracked catalog differs from the documentation. |
+| `npm test` | Build the site and test catalog search and Markdown output for agents. |
+| `npm run preview` | Serve the production build locally under `/kore/`. |
 
-Versiona `package-lock.json` al generarlo o actualizar dependencias. Con el lockfile presente, usa `npm ci`
-para reproducir la instalación de CI.
+Track `package-lock.json` when you generate it or update dependencies. With the lockfile in place,
+run `npm ci` to reproduce the CI installation.
 
-## Markdown para agentes
+## Markdown for agents
 
-`npm run build` genera `llms.txt` con el índice y `llms-full.txt` con el contenido completo. Cada página de
-documentación tiene un `index.md` junto a su `index.html`. Por ejemplo, `/kore/guias/red/index.md`. Cada página
-anuncia ese archivo con `rel="alternate"` y `type="text/markdown"`.
+`npm run build` generates an index in `llms.txt` and full content in `llms-full.txt`. Each documentation
+page has an `index.md` alongside its `index.html`, such as `/kore/guias/red/index.md`. Each page advertises
+that file with `rel="alternate"` and `type="text/markdown"`.
 
-## Cómo está organizado
+## Project layout
 
-- `astro.config.mjs` configura Starlight, el menú, el idioma y la base `/kore/`.
-- `ec.config.mjs` configura los bloques de código, la numeración y las secciones plegables.
-- `src/content/docs/` contiene la portada, el índice del tutorial y la muestra. Starlight sirve el 404
-  y su texto se configura en `src/content/i18n/es.json`.
-- `src/data/diagnostics.json` contiene el catálogo generado. Al cambiar las tablas en `doc/procesador.md`,
-  corre `npm run diagnostics` y versiona el JSON junto con el documento.
-- `src/styles/theme.css` y `src/assets/` contienen el tema y las variantes del isotipo.
-- `src/data/tutorial-steps.mjs` fija el orden de los 13 pasos.
-- `tutorial/<paso>/` contiene cada proyecto Gradle.
-- [src/components/README.md](src/components/README.md) describe los componentes del tutorial.
+- `astro.config.mjs` configures Starlight, the menu, the language and the `/kore/` base path.
+- `ec.config.mjs` configures code blocks, line numbers and collapsible sections.
+- `src/content/docs/` includes the home page, tutorial index and sample. Starlight serves the 404 page
+  with text from `src/content/i18n/es.json`.
+- `src/data/diagnostics.json` contains the generated catalog. After editing the tables in `doc/processor.md`
+  and `doc/processor.es.md`, run `npm run diagnostics` and track the JSON alongside both documents.
+- `src/styles/theme.css` and `src/assets/` contain the theme and logo variants.
+- `src/data/tutorial-steps.mjs` sets the order of the 13 steps.
+- `tutorial/<step>/` contains each Gradle project.
+- [src/components/README.md](src/components/README.md) describes the tutorial components.
 
-## Agregar una página
+## Add a page
 
-1. Crea un `.mdx` en `src/content/docs/` con `title` y `description` en el frontmatter.
-2. Añádelo al menú en `astro.config.mjs` cuando esté listo. Para un paso, usa el slug del índice en
-   `src/data/tutorial-steps.mjs` y coloca el MDX en `src/content/docs/tutorial/`.
-3. Escribe enlaces internos con la base y la barra final, por ejemplo `/kore/tutorial/`.
-4. Corre `npm run build` para comprobar las rutas y las anclas.
+1. Create an `.mdx` file in `src/content/docs/` with `title` and `description` in the frontmatter.
+2. Add the page to the menu in `astro.config.mjs` when ready. For a tutorial step, use the slug from
+   `src/data/tutorial-steps.mjs` and put the MDX file in `src/content/docs/tutorial/`.
+3. Include the base path and trailing slash in internal links, as in `/kore/tutorial/`.
+4. Run `npm run build` to check routes and anchors.
 
-## Agregar o cambiar un paso
+## Add or change a step
 
-1. Usa el slug del índice para el proyecto y el MDX. Copia los settings de un paso piloto para incluir el checkout,
-   el plugin y el catálogo. Conserva `:app` como punto de entrada. Si ya usas varios módulos, las dependencias
-   entre ellos se resuelven con el prefijo del proyecto actual.
-2. Escribe los tests en el módulo que contiene cada ViewModel. Usa `runKoreTest`, el despacho interno de KSP
-   y un solo colector de efectos por ViewModel. Proyecta valores JSON explícitos y conserva los ids de escenarios
-   y eventos en las revisiones. En las pruebas con tiempo virtual, captura los puntos intermedios antes de avanzar
-   el reloj. El grabador compartido vive en `tutorial/recorder/`. Mantén una sola prueba escritora por paso y
-   reúne en ella los escenarios antes de exportar.
-3. Declara el módulo que escribe el JSON y los despachos KSP observados en `src/data/tutorial-recordings.mjs`.
-   Las ramas generadas se cotejan con la acción de cada intent grabado.
-4. Desde la raíz, ejecuta el comando del README del paso. Desde `site/`, corre `npm run record -- <paso>` y revisa
-   los cambios en `src/data/recordings/`. Versiona el JSON. Valida con
-   `npm run verify -- <paso>` y `npm run build`.
-5. En el MDX, referencia los archivos del proyecto con `TutorialCode` o `TutorialDiff` y documenta cómo probar
-   el paso con `Checkpoint`. Si `MviTimeline` selecciona eventos, usa sus ids del JSON. Agrega la página al menú
-   con su entrada en `src/data/tutorial-steps.mjs`, que también alimenta el menú.
+1. Use the index slug for the project and the MDX file. Copy the settings from an existing step to include
+   the checkout, plugin and catalog. Keep `:app` as the entry point. In a multi-module project, use the
+   current project prefix to resolve dependencies between modules.
+2. Write tests in the module that contains each ViewModel. Use `runKoreTest`, the internal KSP dispatcher
+   and one effect collector per ViewModel. Map values explicitly to JSON and preserve scenario and event IDs
+   across revisions. In virtual time tests, capture intermediate states before advancing the clock.
+   The shared recorder lives in `tutorial/recorder/`. Use one test per step to collect all scenarios and
+   write the recording.
+3. Declare the module that writes the JSON and the observed KSP dispatches in `src/data/tutorial-recordings.mjs`.
+   The script checks the generated branches against the action for each recorded intent.
+4. From the repository root, run the command in the step's README. From `site/`, run `npm run record -- <step>`
+   and review the changes in `src/data/recordings/`. Track the JSON. Run `npm run verify -- <step>` and
+   `npm run build` to check the result.
+5. In the MDX file, reference project files with `TutorialCode` or `TutorialDiff` and explain how to test the
+   step with `Checkpoint`. If `MviTimeline` selects events, use their IDs from the JSON. Add an entry in
+   `src/data/tutorial-steps.mjs` to include the page in the menu.
 
-`./gradlew tutorialTest -Pkore.tutorial=true -Pkore.ios=false` incluye los proyectos del tutorial y corre sus
-pruebas JVM en un solo build. Puedes agregar `-Pkore.tutorial.step=<paso>` para ejecutar uno. Los scripts graban
-desde este modo, porque la ruta Gradle del módulo forma parte de la salida de KSP. Las ejecuciones con `-p`
-compilan y prueban el mismo código con rutas cortas, como `:app`.
+`./gradlew tutorialTest -Pkore.tutorial=true -Pkore.ios=false` includes the tutorial projects and runs their
+JVM tests in one build. Add `-Pkore.tutorial.step=<step>` to run one step. The scripts record in this mode
+because KSP output includes the module's Gradle path. Runs with `-p` compile and test the same code with
+short paths such as `:app`.
 
-## Revisar el build
+## Check the build
 
-Corre `npm run diagnostics -- --check`, `npm test`, `npm run build` y `npm run preview`. Abre
-<http://localhost:4321/kore/> para probar la búsqueda de Starlight, cuyo índice se genera durante el build.
-En móvil revisa el menú lateral y las tablas anchas. Prueba el foco y el contraste en los dos temas y activa
-la preferencia de movimiento reducido. Un enlace a un diagnóstico debe llevar a su mensaje y una URL
-inexistente debe mostrar el 404 de Starlight.
+Run `npm run diagnostics -- --check`, `npm test`, `npm run build` and `npm run preview`. Open
+<http://localhost:4321/kore/> to test Starlight search. The build generates the search index.
+On mobile, check the sidebar and wide tables. Test focus and contrast in both themes and enable
+the reduced motion preference. A direct link to a diagnostic should open its message. A missing URL
+should show the Starlight 404 page.
 
-## Despliegue
+## Deployment
 
-El [workflow del sitio](../.github/workflows/pages.yml) verifica el tutorial y el catálogo y construye el sitio
-en cada PR, en cada push a `main` y en ejecuciones manuales. En `main` publica `site/dist` en la rama `main`
-de `keltam-labs/docs`, bajo `kore/`. El workflow usa el secreto `DOCS_DEPLOY_KEY` y el repo público
-sirve el sitio en <https://docs.keltam.com/kore/>.
+The [site workflow](../.github/workflows/pages.yml) verifies the tutorial and catalog and builds the site
+on each pull request, push to `main` and manual run. On `main`, it publishes `site/dist` under `kore/`
+on the `main` branch of `keltam-labs/docs`. The workflow uses the `DOCS_DEPLOY_KEY` secret.
+The public repository serves the site at <https://docs.keltam.com/kore/>.

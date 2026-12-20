@@ -1,28 +1,26 @@
-# Módulos de prueba del procesador
+# Processor test modules
 
-Dos módulos Gradle que no se publican: una feature (`:fixtures:feature`, con un `@KoreModule`) y una app
-(`:fixtures:app`, con un `@Kore` que la lista). Se configuran como lo haría quien usa Kore, con el procesador en
-`kspCommonMainMetadata`, y comprueban en el CI lo que un test JVM del procesador no ve:
+Two unpublished Gradle modules exercise Kore as a consumer project does. The feature module
+(`:fixtures:feature`) declares a `@KoreModule`. The app module (`:fixtures:app`) lists it in `@Kore`.
+Both configure the processor in `kspCommonMainMetadata`. CI checks behavior beyond the processor's JVM tests.
 
-- que el código generado en `commonMain` se ve y compila en todos los targets (Android, iOS, Desktop, `js` y
-  `wasmJs`);
-- que la app lee el manifiesto compilado de la feature y valida sus requisitos de clientes HTTP;
-- que `NotesRemoteDS` usa el cliente por defecto de la app y convierte el DTO al modelo de la feature
-  con `@DtoMapper`, y que `StatusRemoteDS` usa el cliente con nombre. Ambas pruebas usan `fakeHttpClient`;
-- que Koin resuelve el caso de uso, el repositorio por su interfaz y las fuentes de datos, incluida una anotación
-  propia que la app lee de la feature compilada, y respeta los ciclos de vida de `@Single` y `@Factory`;
-- que una pantalla con `Stateful<VM>` de `kore-compose` (`HomeScreen`) compila en cada target junto al código
-  generado;
-- que, al correr, el registro generado crea los ViewModels de los dos módulos y sus intents llegan a cada `@Action` (`WiringTest`, en `commonTest`, que corre en cada target).
+- All targets (Android, iOS, Desktop, `js` and `wasmJs`) see and compile the code KSP generates in `commonMain`.
+- The app reads the compiled feature manifest and validates its HTTP client requirements.
+- `NotesRemoteDS` uses the app's default client and converts the DTO to the feature model with `@DtoMapper`.
+  `StatusRemoteDS` uses the named client. Both tests use `fakeHttpClient`.
+- Koin resolves the use case, the repository through its interface and the data sources. This includes a custom
+  annotation that the app reads from the compiled feature. Koin respects the `@Single` and `@Factory` lifetimes.
+- `HomeScreen` uses `Stateful<VM>` from `kore-compose` and compiles alongside the generated code on each target.
+- At runtime, the generated registrations create the ViewModels for both modules. Their intents reach each
+  `@Action`. The `WiringTest` in `commonTest` runs on every target.
 
-La convención `kore.kmp-fixture` comparte los targets, las fuentes generadas y las dependencias entre tareas.
-Cada módulo aplica KSP y declara el procesador en `kspCommonMainMetadata`. El
-`karma.config.d` de la app es el ajuste para probar en el navegador un módulo que trae Ktor (ver «Fuentes de datos remotas»).
+The `kore.kmp-fixture` convention shares targets, generated sources and task dependencies. Each module applies
+KSP and declares the processor in `kspCommonMainMetadata`. The app's `karma.config.d` configures browser tests
+for a module that includes Ktor. See [Remote data sources](../README.md#remote-data-sources).
 
-`agent-chat-consumer` aporta las fuentes que el script `.github/scripts/check-agent-chat-consumers.sh`
-copia a dos apps Desktop. Tras `./gradlew publishToMavenLocal -Pkore.ios=false`, ambas usan el
-plugin publicado y registran su propio cliente del modelo. La app automática descubre la pista del chat
-y llama a `startKore`. La manual excluye la pista del chat del descubrimiento y llama a `startKoin`
-con `koreModules` para los registros de la app y `AgentChatKore().koinModule` para el chat.
-El test monta Notas, aprueba un despacho desde el chat y comprueba que el driver solo puede operar
-la pantalla de Notas.
+The script `.github/scripts/check-agent-chat-consumers.sh` copies the sources in `agent-chat-consumer` into
+two desktop apps. After `./gradlew publishToMavenLocal -Pkore.ios=false`, both apps use the published plugin
+and register their own model client. The automatic setup discovers the chat hint and calls `startKore`.
+The manual setup excludes the chat hint from discovery and calls `startKoin` with `koreModules` for the app
+registrations and `AgentChatKore().koinModule` for the chat. The test mounts Notes, approves an intent dispatch
+from the chat and checks that the driver can operate only the Notes screen.

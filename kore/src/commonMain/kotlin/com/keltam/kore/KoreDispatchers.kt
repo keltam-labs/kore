@@ -14,7 +14,7 @@ import kotlin.concurrent.Volatile
  * advance it with `runCurrent()`.
  *
  * Only code launching directly on `Dispatchers.Main` needs `Dispatchers.setMain` with this setup. `runKoreTest` in
- * kore-test installs and restores a test provider. See `doc/testear.md`. JS lacks `Dispatchers.IO`, so the provider
+ * kore-test installs and restores a test provider. See `doc/testing.md`. JS lacks `Dispatchers.IO`, so the provider
  * omits `io`.
  */
 public interface DispatcherProvider {

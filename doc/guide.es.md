@@ -1,9 +1,11 @@
 # Usar Kore
 
+[English](guide.md)
+
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
 registro en Koin, las capas y las fuentes remotas HTTP. La configuración de Gradle está en
-[«Usarlo» del README](../README.md#usarlo), los tests en [Pruebas unitarias, de UI y de integración](testear.md) y las reglas
-que el procesador comprueba al compilar en [El procesador](procesador.md).
+[«Usarlo» del README](../README.es.md#usarlo), los tests en [Pruebas unitarias, de UI y de integración](testing.es.md) y las reglas
+que el procesador comprueba al compilar en [El procesador](processor.es.md).
 
 El [tutorial interactivo de Kore](https://docs.keltam.com/kore/tutorial/) construye una app de tareas en 13 pasos.
 
@@ -28,8 +30,9 @@ sealed interface NotesUiIntent : UiIntent {
     data object Initialization : NotesUiIntent
     data object Reload : NotesUiIntent
     data class UpdateDraft(val text: String) : NotesUiIntent
-    @Description("Agrega el borrador a la lista de notas.")
+    @Description(value = "Add the draft to the list of notes")
     data object Add : NotesUiIntent
+    data class ConfirmDelete(val note: Note) : NotesUiIntent
     data object OpenAbout : NotesUiIntent
 }
 
@@ -45,7 +48,7 @@ Usa `com.keltam.kore.Description` en la clase de cada intent, en la ruta de cada
 Algunas reglas que conviene seguir desde el principio:
 
 - **El estado no guarda lo que se deriva.** Si algo se calcula a partir de otros campos (la lista filtrada), va como
-  propiedad calculada del `UiState`, no como campo: así nunca queda desfasado. En el ejemplo, `visibleNotes`.
+  propiedad calculada del `UiState`, no como campo: así nunca queda desfasado. En la demo, `visibleNotes`.
 - **Un intent por gesto, con nombre de lo que pasó o de lo que se pide** (`UpdateDraft`, `Add`), no de cómo se
   resuelve. La pantalla no decide qué hacer: lo manda y el ViewModel decide.
 - **Lo que se abre y se reemplaza es un substate, no un efecto.** Un efecto se entrega una vez y en orden; un diálogo
@@ -80,22 +83,27 @@ class NotesViewModel(
     @Action(NotesUiIntent.Add::class)
     suspend fun add() {
         val text = uiState.draft
-        if (text.isBlank()) return
-        if (addNote(text) is Output.Success) {
+        if (text.isBlank()) {
+            return
+        }
+        if (addNote(text = text) is Output.Success) {
             setUiState { if (draft == text) copy(draft = "") else this }
             NotesUiIntent.Reload.exec()
         }
     }
 
+    @Action(NotesUiIntent.ConfirmDelete::class)
+    suspend fun confirmDelete(intent: NotesUiIntent.ConfirmDelete) { … }
+
     @Action(NotesUiIntent.OpenAbout::class, navigatesTo = [AboutRoute::class])
     fun openAbout(nav: Navigator) {
-        nav.navigate(AboutRoute)
+        nav.navigate(route = AboutRoute)
     }
 }
 ```
 
 - **El constructor lo llena Koin.** Cada parámetro se pide con `get()`, el `SavedStateHandle` incluido. Uno con
-  `@Named("x")` de Kore se pide con ese qualifier, uno que admite null con `getOrNull()`, y uno con valor por
+  `@Named(value = "x")` de Kore se pide con ese qualifier, uno que admite null con `getOrNull()`, y uno con valor por
   defecto conserva ese valor (sirve de costura para los tests).
   `defaultUiState` recibe el `SavedStateHandle` como receptor, para armar el estado inicial con los argumentos de
   navegación.
@@ -106,14 +114,14 @@ class NotesViewModel(
 - **`setUiState { copy(…) }` cambia el estado.** El reductor puede correr más de una vez, así que es puro y no
   suspende: lo que hay que esperar se calcula antes. `uiState` lee el estado actual.
 - **`isLoading = true`** enciende la carga global de la pantalla, la que la UI lee con `isLoading()`.
-- **`Efecto.send()`** envía un efecto, y **`Intent.exec()`** encola otro intent desde el ViewModel (lo usa el ejemplo
-  para recargar tras reiniciar las notas).
-- **Los substates** se abren con `Valor.enable()` (o `enable(duration = 2.seconds)`, que lo cierra solo), se
+- **`Effect.send()`** envía un efecto, y **`Intent.exec()`** encola otro intent desde el ViewModel (lo usa el ejemplo
+  para recargar tras agregar una nota).
+- **Los substates** se abren con `value.enable()` (o `enable(duration = 2.seconds)`, que lo cierra solo), se
   reemplazan sin cerrarse con `enableOrReplace()` y se cierran con `disableUiSubstate<T>()`. Un substate que solo
   refleja el estado se declara una vez en el `init` con `deriveUiSubstate(T::class) { state -> … }`: está abierto
   mientras la función devuelve un valor.
 - **Los intents empiezan en orden y pueden ejecutarse a la vez.** Kore lanza una corrutina por intent. Un error
-  que se escapa de una `@Action` va a `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.md#usarlo)).
+  que se escapa de una `@Action` va a `UncaughtIntentErrors` (ver [«Usarlo» en el README](../README.es.md#usarlo)).
 
 Para dos casos especiales, `kore` trae dos ayudas más:
 
@@ -141,20 +149,20 @@ fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
 
-    OnInit { execUiIntent(NotesUiIntent.Initialization) }
-    Button(onClick = { execUiIntent(NotesUiIntent.OpenAbout) }) {
-        Text("About")
+    OnInit { execUiIntent(intent = NotesUiIntent.Initialization) }
+    Button(onClick = { execUiIntent(intent = NotesUiIntent.OpenAbout) }) {
+        Text(text = "About")
     }
 
     DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
         ConfirmDeleteDialog(
             note = confirm.note,
-            onConfirm = { execUiIntent(NotesUiIntent.ConfirmDelete(confirm.note)) },
+            onConfirm = { execUiIntent(intent = NotesUiIntent.ConfirmDelete(note = confirm.note)) },
             onCancel = ::dismiss,
         )
     }
 
-    NotesContent(state, loading, onAdd = { execUiIntent(NotesUiIntent.Add) })
+    NotesContent(state = state, loading = loading, onAdd = { execUiIntent(intent = NotesUiIntent.Add) })
 }
 ```
 
@@ -168,10 +176,10 @@ fun NotesScreen() = Stateful<NotesViewModel> {
   `UiSubstateIsEnabled<T> { }` dibuja algo en línea mientras el substate esté abierto. Kore no trae tema ni
   componentes visuales: el contenido lo pone la app.
 - **Los substates globales** se dibujan una sola vez, en la raíz: `GlobalUiSubstate(substates = { … }) { … }`. Cada
-  ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(mensaje).enable()`), y cada `Stateful` los
+  ViewModel los habilita sobre sí mismo, como cualquier otro (`ErrorNotice(message = message).enable()`), y cada `Stateful` los
   dibuja con el suyo.
 - **Las previews** dibujan la pantalla sin ViewModel ni Koin con
-  `ScreenPreview(uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen() }`.
+  `ScreenPreview(uiState = uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen() }`.
   En la preview, `Stateful` usa el estado y los handlers simulados sin consultar a Koin.
 
 ### Navegación
@@ -180,26 +188,26 @@ Declara las rutas serializables en `navigation/routes`, conecta cada composable 
 `@KoreScreen` y monta el host en la raíz de la app. El botón «About» envía
 `NotesUiIntent.OpenAbout`. La acción abre `AboutRoute` con el `Navigator` y declara
 esa ruta en `navigatesTo`. El host mantiene la pila y provee el ViewModel de cada destino. Declara `AboutViewModel`
-con `@KoreModel`, igual que el ViewModel de Notas.
+con `@KoreModel`, igual que el ViewModel de Notes.
 
 Para enlazar una pantalla, incluye en el camino cada argumento de ruta sin valor por defecto
-como `{campo}`. Los campos con valor por defecto pueden ir en la query. Si coinciden varios
+como `{field}`. Los campos con valor por defecto pueden ir en la query. Si coinciden varios
 patrones, el literal gana en el primer segmento que difiere entre literal y marcador.
 `urlFor` publica el enlace cuando este vuelve a la misma ruta con los mismos argumentos.
 
 ```kotlin
 @Serializable
-@Description("Consulta y edita las notas.")
+@Description(value = "View and edit notes")
 data object NotesRoute
 
 @Serializable
-@Description("Muestra información sobre la app.")
+@Description(value = "Show information about the app")
 data object AboutRoute
 
 @KoreScreen(route = AboutRoute::class, deepLink = "notes/about")
 @Composable
 fun AboutScreen() = Stateful<AboutViewModel> {
-    Text("Acerca de Notas")
+    Text(text = "About Notes")
 }
 
 @Composable
@@ -261,18 +269,18 @@ En Android llama a `startKore()` en `Application.onCreate`. Para pasar el contex
 
 ```kotlin
 import android.app.Application
-import com.ejemplo.app.startKore
+import com.example.notes.startKore
 import org.koin.android.ext.koin.androidContext
 
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        startKore { androidContext(this@App) }
+        startKore { androidContext(androidContext = this@App) }
     }
 }
 ```
 
-Con un launcher Android separado y `kore { androidHost("com.ejemplo.app") }`, importa el
+Con un launcher Android separado y `kore { androidHost("com.example.notes") }`, importa el
 `startKore` generado en el `namespace` del launcher. Ese arranque delega a la app compartida
 e inicia el puente en las variantes depurables habilitadas. Consulta la
 [guía MCP](../site/src/content/docs/guias/mcp.md).
@@ -284,14 +292,14 @@ e inicia el puente en las variantes depurables habilitadas. Consulta la
 2. Marca la app con `kore { app() }`. Kore también lo infiere con `application` o `com.android.application`.
 3. Para las fuentes remotas HTTP, configura un cliente en el módulo de red. [Clientes HTTP](#6-clientes-http).
 4. Importa `startKore` desde el paquete generado y llama a `startKore()`.
-   El paquete sale de `kore { packageName.set("com.ejemplo.app") }`, el `namespace` de Android o el `group`
+   El paquete sale de `kore { packageName.set("com.example.notes") }`, el `namespace` de Android o el `group`
    de Gradle, en ese orden.
 
 Cada módulo de Koin incluye los registros que el procesador descubre en su classpath de compilación. Si dos
 features dependen de la red con `implementation`, las dos incluyen el módulo de red y la app lo carga con ellas.
 Koin carga una sola vez el mismo módulo aunque llegue por los dos caminos.
 
-La [demo de escritorio](../samples/desktop/README.md) usa un motor HTTP simulado en memoria que registra con `serverModule`.
+La [demo de escritorio](../samples/desktop/README.es.md) usa un motor HTTP simulado en memoria que registra con `serverModule`.
 
 Para omitir una feature, usa `kore { exclude(":feature:x") }` con su ruta Gradle. El procesador comprueba que
 el id aparezca en una pista visible o en sus inclusiones. Si otra pista que vas a cargar ya incluye ese
@@ -317,7 +325,7 @@ import com.keltam.kore.output.map
 @UseCase
 class AddNoteUC(private val repository: NotesRepository) {
     suspend operator fun invoke(text: String): Output<AddNoteResult, NotesError> =
-        repository.add(text.trim()).map { AddNoteResult(it) }
+        repository.add(text = text.trim()).map { AddNoteResult(note = it) }
 }
 
 data class AddNoteResult(val note: Note)
@@ -336,7 +344,7 @@ data class AddNoteResult(val note: Note)
 `@Repository` marca la implementación en datos. `<Base>RepositoryImpl` implementa directamente una única interfaz
 llamada `<Base>Repository`. Puede implementar otras interfaces y la del repositorio puede estar en otro módulo
 Gradle. Kore registra el envoltorio de las funciones en cola por la interfaz del dominio.
-Consulta las [reglas de las colas](procesador.md#las-colas-de-los-repositorios).
+Consulta las [reglas de las colas](processor.es.md#las-colas-de-los-repositorios).
 
 ```kotlin
 factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get()) }
@@ -353,7 +361,7 @@ interface NotesRepository {
 @Repository
 class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
     override suspend fun add(text: String): Output<Note, NotesError> =
-        remote.add(NewNoteDto(text)).mapFailure { NotesError.Unavailable }
+        remote.add(note = NewNoteDto(text = text)).mapFailure { NotesError.Unavailable }
 }
 ```
 
@@ -364,7 +372,7 @@ puedes declarar el contrato HTTP directamente en una interfaz:
 ```kotlin
 @RemoteDS(client = "notes")
 interface NotesRemoteDS {
-    @Post("notes")
+    @Post(path = "notes")
     suspend fun add(
         @Body
         note: NewNoteDto,
@@ -378,16 +386,16 @@ data class NewNoteDto(val text: String)
 data class NoteDto(val id: Int, val text: String)
 
 @DtoMapper
-fun NoteDto.toNote(): Note = Note(id, text)
+fun NoteDto.toNote(): Note = Note(id = id, text = text)
 ```
 
 El repositorio usa `mapFailure` de `com.keltam.kore.output` para traducir el
 `NetworkError` a `NotesError` y conservar el dato cuando la operación tiene éxito.
 Kore genera la implementación y registra una fábrica de la interfaz. Con
 `@RemoteDS(client = "notes")`, la app carga un módulo que declara
-`@HttpClientInstance("notes")`. Si omites `client`, la interfaz pide el cliente
+`@HttpClientInstance(name = "notes")`. Si omites `client`, la interfaz pide el cliente
 declarado con `@HttpClientInstance` sin nombre. Consulta las [reglas de las fuentes
-remotas HTTP](procesador.md#fuentes-remotas-http).
+remotas HTTP](processor.es.md#fuentes-remotas-http).
 
 Para una conexión WebSocket o un SDK, implementa una clase `@RemoteDS` con sus dependencias
 en el constructor. Kore registra una fábrica de la clase en Koin.
@@ -413,7 +421,7 @@ de clase declara `@Concurrent`, el procesador emite un error. Consulta
 
 - **`@Single`** comparte una instancia, creada la primera vez que se pide. Sirve para una caché o una sesión.
 - **`@Factory`** crea una instancia cada vez que se pide. Sirve para objetos sin capa que deben crearse por separado.
-- **`@Named("x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
+- **`@Named(value = "x")`** va en un parámetro y pide el registro con el qualifier `"x"`. Para declarar ese registro, usa
   `@Single(name = "x")` o `@Factory(name = "x")`. El nombre distingue registros del mismo tipo. Si el nombre está vacío
   o solo contiene espacios, tanto el registro como la inyección se hacen sin qualifier.
 
@@ -430,7 +438,7 @@ Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incl
 `kore { layer(KoreLayer.Design) }` en el módulo.
 Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
 si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
-`kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
+`kore.designModules=:brand:theme`. Separa varias rutas con comas. La lista también declara la
 capa `design` para los módulos indicados, salvo que su script declare otra capa explícitamente.
 
 Los módulos `ui`, `app` y `navigation` pueden depender de `design`. Entre los proyectos con
@@ -438,7 +446,7 @@ capa conocida, `design` puede depender de `core` y de otros `design`. También a
 sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las dependencias hacia `design`.
 
 - **Tema.** En `design` viven los valores concretos de color, tipografía, formas y transparencias.
-  Declara un composable `<Prefijo>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
+  Declara un composable `<Prefix>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
   `.colors`, `.typography`, `.shapes` e `.isDark`. El composable traduce los roles a
   `ColorScheme`, `Typography` y `Shapes` de Material para que sus componentes hereden la marca.
   Marca el composable con `@KoreTheme` de `com.keltam.kore`. Es una función pública de nivel superior,
@@ -448,15 +456,15 @@ sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las 
 - **Colores.** Usa un nombre por color según su uso. Para fondos, `background` y `surface`. Para
   texto, `textPrimary` y `textSecondary`. Para bordes, `outline` y `divider`. Usa `brand` en
   rellenos, `accent` en texto, iconos y controles, y `accentContainer` como su fondo suave.
-  Para cada estado (`success`, `warning`, `danger`, `info`), define `<estado>` para el relleno,
-  `<estado>Text` para el texto de estado con contraste mínimo de 4.5:1, `<estado>Container` para su
-  fondo suave y `on<Estado>` para contenido sobre el relleno. Usa el rol `on…` correspondiente
+  Para cada estado (`success`, `warning`, `danger`, `info`), define `<status>` para el relleno,
+  `<status>Text` para el texto de estado con contraste mínimo de 4.5:1, `<status>Container` para su
+  fondo suave y `on<Status>` para contenido sobre el relleno. Usa el rol `on…` correspondiente
   para todo contenido sobre un relleno.
 - **Tipografía, formas y transparencias.** Da nombre a los roles de Material y a los del producto.
   Puedes ajustar el peso de un rol. Define un radio con nombre por tipo de pieza. Usa valores con
   nombre para la transparencia, como `Alpha.Disabled` y `Alpha.Hover`.
-- **Componentes.** Agrupa los colores de todos los estados en una `data class <Componente>Colors`
-  con `@Immutable`. Declara `object <Componente>Defaults` con `fun colors(…): <Componente>Colors`
+- **Componentes.** Agrupa los colores de todos los estados en una `data class <Component>Colors`
+  con `@Immutable`. Declara `object <Component>Defaults` con `fun colors(…): <Component>Colors`
   que lea del tema. El parámetro `colors` del componente usa esa función como valor por defecto.
   Pide las variantes con nombres como `style`, `tone` o `selected`.
 - **Excepciones.** Un mapa, un código de barras, un dibujo, un color elegido por el usuario o el estilo
@@ -468,7 +476,7 @@ paleta clara u oscura. El ejemplo muestra cómo se conectan esos roles a Materia
 
 ```kotlin
 private val LocalDemoTokens = staticCompositionLocalOf<DemoTokens> {
-    error("Falta DemoTheme en la raíz")
+    error(message = "Missing DemoTheme at the root")
 }
 
 object DemoTheme {
@@ -528,7 +536,7 @@ fun Notice(
     }
 }
 
-@OutsideTheme("El lector de códigos requiere módulos negros con fondo blanco.")
+@OutsideTheme(reason = "The barcode reader requires black modules on a white background.")
 private val barcodeInk = Color.Black
 ```
 
@@ -541,18 +549,18 @@ y la línea de cada uso que deba moverse al tema.
 
 | Si Kore encuentra… | Usa… |
 |---|---|
-| `MaterialTheme.colorScheme`, `typography` o `shapes`, incluso con alias, paréntesis alrededor del receptor o dentro de `with(MaterialTheme) { … }` | El rol equivalente de `<Prefijo>Theme`. |
-| `Color(0x…)`, `Color(r, g, b…)` con canales numéricos o colores de Compose como `Color.White` | Un rol de `<Prefijo>Theme.colors`. Se admiten `Color.Transparent` y `Color.Unspecified`. |
-| `isSystemInDarkTheme()` | `<Prefijo>Theme.isDark`. |
-| Argumentos `fontSize`, `lineHeight`, `fontFamily` o `letterSpacing`, en llamadas de Compose identificables como `Text`, `BasicText`, `TextStyle`, `SpanStyle`, `ParagraphStyle` o `copy` de un estilo o rol tipográfico | Un rol de `<Prefijo>Theme.typography`. |
-| `RoundedCornerShape` o `CutCornerShape` con medidas ajenas al tema | Una forma de `<Prefijo>Theme.shapes`. Se admiten `CircleShape` y las formas construidas solo con valores de `<Prefijo>Theme.shapes`. |
+| `MaterialTheme.colorScheme`, `typography` o `shapes`, incluso con alias, paréntesis alrededor del receptor o dentro de `with(MaterialTheme) { … }` | El rol equivalente de `<Prefix>Theme`. |
+| `Color(0x…)`, `Color(r, g, b…)` con canales numéricos o colores de Compose como `Color.White` | Un rol de `<Prefix>Theme.colors`. Se admiten `Color.Transparent` y `Color.Unspecified`. |
+| `isSystemInDarkTheme()` | `<Prefix>Theme.isDark`. |
+| Argumentos `fontSize`, `lineHeight`, `fontFamily` o `letterSpacing`, en llamadas de Compose identificables como `Text`, `BasicText`, `TextStyle`, `SpanStyle`, `ParagraphStyle` o `copy` de un estilo o rol tipográfico | Un rol de `<Prefix>Theme.typography`. |
+| `RoundedCornerShape` o `CutCornerShape` con medidas ajenas al tema | Una forma de `<Prefix>Theme.shapes`. Se admiten `CircleShape` y las formas construidas solo con valores de `<Prefix>Theme.shapes`. |
 | `copy(alpha = …)` con un número literal sobre un `Color` o un rol de color del tema | Una transparencia con nombre en `Alpha`. |
 
 Kore omite comentarios, el texto de las cadenas, fuentes generadas, funciones de preview y clases
 que implementan `PreviewParameterProvider`, incluso a través de un supertipo. Inspecciona el código
 dentro de las interpolaciones `${…}`. Usa los símbolos de KSP para identificar las anotaciones y
 expandir los alias de tipo. La anotación de Kore `@OutsideTheme` se admite en clases, funciones y
-propiedades. `@file:OutsideTheme("motivo")` cubre un archivo. El motivo debe contener texto.
+propiedades. `@file:OutsideTheme(reason = "reason")` cubre un archivo. El motivo debe contener texto.
 
 KSP no expone la resolución de todas las expresiones. Kore usa los imports, los ámbitos y los
 receptores visibles para identificar los usos. Si un uso coincide con una regla y su identidad
@@ -593,11 +601,11 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 
-@HttpClientInstance("notes")
+@HttpClientInstance(name = "notes")
 internal fun notesClient(): HttpClient = HttpClient(CIO) {
     expectSuccess = true
-    defaultRequest { url("https://notes.example/") }
-    install(ContentNegotiation) { json() }
+    defaultRequest { url(urlString = "https://notes.example/") }
+    install(plugin = ContentNegotiation) { json() }
 }
 ```
 
@@ -614,7 +622,7 @@ El cliente de prueba simula el servidor y configura JSON. Puedes comprobar la pe
 ## 7. Los tests
 
 En este ejemplo de prueba, crea el ViewModel dentro de `runKoreTest { }`, conecta el despacho que genera Kore y envía un intent.
-`awaitIdle(viewModel)` espera a que el despacho termine. Agrega `@file:OptIn(KoreInternalApi::class)`
+`awaitIdle(owner = viewModel)` espera a que el despacho termine. Agrega `@file:OptIn(KoreInternalApi::class)`
 al archivo de prueba para usar `bindKoreIntents`.
 
 ```kotlin
@@ -643,7 +651,7 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 }
 ```
 
-Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Pruebas unitarias, de UI y de integración](testear.md).
+Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Pruebas unitarias, de UI y de integración](testing.es.md).
 
 La demo prueba la app con Compose, Koin y el motor simulado en tres suites:
 

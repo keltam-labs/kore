@@ -1,23 +1,25 @@
 # El procesador
 
+[English](processor.md)
+
 `kore-compiler` es un procesador KSP2. Lee las anotaciones de Kore de un módulo Gradle, comprueba sus reglas y
 genera el despacho de los intents, el registro en Koin y las pistas de cada módulo. Esta página dice qué
 genera, con qué nombres, y qué hace fallar la compilación. La configuración de Gradle está en
-[«Usarlo» del README](../README.md#usarlo) y el uso de cada anotación, en la [guía](guia.md).
+[«Usarlo» del README](../README.es.md#usarlo) y el uso de cada anotación, en la [guía](guide.es.md).
 
 ## Cómo corre
 
 - **Fuentes principales.** En un módulo multiplataforma corre sobre `commonMain` (`kspCommonMainMetadata`) y lo
-  que genera lo ven todos los targets; en uno JVM, como los de [`samples/desktop`](../samples/desktop/README.md),
+  que genera lo ven todos los targets; en uno JVM, como los de [`samples/desktop`](../samples/desktop/README.es.md),
   sobre las fuentes principales (`ksp`). En apps Android con Kotlin integrado, KSP corre por variante de AGP
-  y genera las fuentes en `build/generated/ksp/<variante>/kotlin`.
+  y genera las fuentes en `build/generated/ksp/<variant>/kotlin`.
 - **En la primera ronda de KSP.** Lee las fuentes del módulo y las declaraciones compiladas de sus dependencias.
 - **Si hay errores, no genera nada.** Los reporta todos juntos, cada uno sobre el símbolo que lo causa, y la tarea de
   KSP falla.
 
 ## Opciones de KSP
 
-El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("clave", "valor") }`.
+El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `ksp { arg("key", "value") }`.
 
 | Opción | Qué hace | Valor con el plugin |
 |---|---|---|
@@ -27,7 +29,7 @@ El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, usa `
 | `kore.package` | Paquete para `KoreStart.kt` del plugin y para `koreModules` en apps. KSP requiere el paquete en la app. Las pistas siempre van en `com.keltam.kore.generated`. | `packageName`, `namespace` de Android o `group` de Gradle, en ese orden. |
 | `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)`. |
 | `kore.layer` | Capa del proyecto. `ui` y `app` activan reglas de uso del tema, y `design` activa reglas de declaración. | Nombre de la capa en minúsculas. |
-| `kore.design` | Habilita las reglas del [design system](guia.md#el-design-system). | `true` si el build contiene un módulo `design`. |
+| `kore.design` | Habilita las reglas del [design system](guide.es.md#el-design-system). | `true` si el build contiene un módulo `design`. |
 | `kore.designCheck` | Gravedad de los diagnósticos del design system. | `strict`, `warn` u `off`. Por defecto, `strict`. |
 
 La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
@@ -72,9 +74,9 @@ el procesador termina sin generar archivos.
 
 El módulo de Koin tiene, en este orden:
 
-- **Cada `@HttpClientInstance`** como `single<HttpClient> { función(param = get(), …) }`, con
+- **Cada `@HttpClientInstance`** como `single<HttpClient> { provider(param = get(), …) }`, con
   `named("…")` si tiene nombre. El registro llama a `close()` sobre el cliente al cerrar Koin.
-- **`@Single` y `@Factory`** como `single { Clase(…) }` o `factory { Clase(…) }` para clases. Para funciones
+- **`@Single` y `@Factory`** como `single { Example(…) }` o `factory { Example(…) }` para clases. Para funciones
   indica el tipo de retorno, como en `single<HttpClient> { httpClient(engine = get()) }`. Si hay nombre, añade el
   qualifier al registro, como en `factory<Formatter>(named("iso")) { isoFormatter() }`.
 - **Cada fuente de datos de clase** como `factory { NotesRemoteDS(api = get()) }`. Para una interfaz
@@ -93,8 +95,8 @@ El módulo de Koin tiene, en este orden:
 Los clientes HTTP se ordenan por nombre, con el cliente por defecto primero. Los demás grupos se ordenan por
 el nombre calificado de la interfaz, la clase o la función que genera el registro.
 
-En una clase con `binds`, el último supertipo se agrega con `bind Tipo::class`. Los anteriores se agregan con
-`.also { it bind Tipo::class }` para conservar la definición con su tipo original para el enlace siguiente:
+En una clase con `binds`, el último supertipo se agrega con `bind Type::class`. Los anteriores se agregan con
+`.also { it bind Type::class }` para conservar la definición con su tipo original para el enlace siguiente:
 
 ```kotlin
 single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
@@ -154,16 +156,16 @@ módulo generado incluye `koreSyncModule`. Koin carga los módulos incluidos com
 que todos los repositorios de una app comparten el mismo `single` de colas.
 
 Por defecto, cada función tiene su propia cola. La clave incluye la interfaz calificada, el nombre de
-la función y los tipos de los parámetros, como `com.app.notes.NotesRepository#save(kotlin.String)`.
+la función y los tipos de los parámetros, como `com.example.notes.NotesRepository#save(kotlin.String)`.
 Las claves de las funciones genéricas incluyen sus cotas para distinguir sobrecargas.
 Las anotaciones de `com.keltam.kore.sync` se escriben en la implementación de `@Repository`.
 
 - `@Concurrent` en una sobrescritura hace que la llamada pase directo. En la clase se aplica a todas sus funciones.
 - `@QueueKey` en un parámetro añade su valor a la clave. Con varios parámetros anotados, la clave es
-  `listOf(base, valor1, valor2, …)` en el orden de la firma. Se aceptan primitivos, `String`, enums, clases
+  `listOf(base, value1, value2, …)` en el orden de la firma. Se aceptan primitivos, `String`, enums, clases
   `data` y `value`, y `data object`, también si son nullables. La igualdad estructural y el hash se
   mantienen durante la llamada y la espera.
-- `@SharedQueue(Mutations::class)` usa una base como `shared:com.app.notes.Mutations`, común a las
+- `@SharedQueue(Mutations::class)` usa una base como `shared:com.example.notes.Mutations`, común a las
   funciones que nombran la misma clase marcadora, incluso en otros repositorios. En una misma
   compilación, todas deben usar la misma cantidad y los mismos tipos de parámetros `@QueueKey`
   en el mismo orden, o ninguna clave.
@@ -179,7 +181,7 @@ En las tablas, `<X>` y los demás valores entre ángulos representan datos que a
 
 ### Estilo de Kotlin
 
-Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la [migración de E3](estilo.md#migrar-argumentos-con-e3).
+Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la [migración de E3](style.es.md#migrar-argumentos-con-e3).
 
 | Mensaje | Qué hacer |
 |---|---|
@@ -218,7 +220,7 @@ Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la
 El detector usa KSP para resolver las declaraciones y un lexer para revisar las expresiones de
 las fuentes de la compilación. En Kotlin Multiplatform, el plugin ejecuta esta validación en
 `commonMain`. Los diagnósticos ambiguos terminan con «The identity could not be determined
-with certainty.» y se emiten como advertencias. Consulta el [contrato del detector](guia.md#el-design-system).
+with certainty.» y se emiten como advertencias. Consulta el [contrato del detector](guide.es.md#el-design-system).
 
 | Mensaje | Qué hacer |
 |---|---|
@@ -417,10 +419,10 @@ declarado con `@HttpClientInstance` sin nombre. La app valida ambos requisitos a
 las pistas y los manifiestos. Una clase anotada sigue el registro por constructor.
 
 - `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`. Método y ruta relativa a la URL base de Ktor, sin `/` inicial.
-- `@Path`. Sustituye cada marcador `{nombre}` por un valor codificado como segmento.
+- `@Path`. Sustituye cada marcador `{name}` por un valor codificado como segmento.
 - `@Query`. Añade un valor a la query, repite el nombre por cada elemento de un `Iterable` y omite parámetros nulos.
 - `@Header`. Añade una cabecera dinámica si el parámetro tiene valor.
-- `@Headers`. Añade las cabeceras fijas de la función con el formato `"Nombre: valor"`.
+- `@Headers`. Añade las cabeceras fijas de la función con el formato `"Name: value"`.
 - `@Body`. Envía un cuerpo JSON con el plugin ContentNegotiation del cliente.
 - `@Url`. Usa una URL completa como `String` o `Url`. La anotación de método lleva una ruta vacía.
 
@@ -432,7 +434,7 @@ decodificación.
 El Kore spec v4 publica el nombre del cliente en `apis[].client`. La CLI también lee v2 y v3.
 
 `@DtoMapper` marca una extensión pública o `internal` de primer nivel y del mismo módulo
-que la interfaz. Su nombre es `to<NombreSimpleDelRetorno>`. Por ejemplo, una extensión que
+que la interfaz. Su nombre es `to<ReturnTypeSimpleName>`. Por ejemplo, una extensión que
 devuelve `Page<Note>` se llama `toPage`. La función carece de parámetros de valor, de tipo
 y de contexto, y se ejecuta sin suspensión. La coincidencia compara los tipos completos.
 
@@ -557,7 +559,7 @@ El módulo que registra una fuente de datos necesita un id. La anotación propia
 ### `@Single` y `@Factory`
 
 En estas tablas, `<registration>` representa la anotación seguida por el nombre de la declaración
-(por ejemplo, `@Single ejemplo.Cliente`).
+(por ejemplo, `@Single example.Client`).
 
 | Mensaje | Qué hacer |
 |---|---|

@@ -1,5 +1,7 @@
 # Estilo de código Kotlin
 
+[English](style.md)
+
 Reglas del código de Kore y del que genera la CLI. Spotless aplica el formato con ktlint y `.editorconfig`.
 El compilador comprueba E3 en Kore. Las reglas que requieren revisión se indican como «manual».
 
@@ -13,7 +15,7 @@ en su propia línea y el último lleva coma final; así, agregar un argumento so
 ```kotlin
 copy(draft = intent.text)
 
-@Description(value = "Texto de la nota")
+@Description(value = "Note text")
 
 errorResource(
     error = "Could not load notes",
@@ -63,7 +65,7 @@ ScreenPreview(uiState = NotesUiState()) {
     NotesScreen()
 }
 
-ErrorNotice(message = "No se pudo borrar la nota").enable()
+ErrorNotice(message = "Could not delete the note").enable()
 ```
 
 Quedan exentos la lambda final fuera de los paréntesis (`Column(…) { }`), los argumentos de un
@@ -76,7 +78,7 @@ los paréntesis también se nombra.
 En los source sets comunes (`commonMain`, `commonTest` y los intermedios compartidos), E3 y el modo fix
 eximen las llamadas a declaraciones `expect` o `actual` y a constructores y miembros de clases `expect` o
 `actual`. FIR identifica el módulo del archivo que hace la llamada. Los nombres pueden cambiar entre targets
-y un `actual typealias` puede apuntar a Java en JVM. Por ejemplo, usa `IllegalStateException("falló")` y
+y un `actual typealias` puede apuntar a Java en JVM. Por ejemplo, usa `IllegalStateException("failed")` y
 `append(char)` en un `StringBuilder`. Si la biblioteca compilada pierde la marca `actual`, el checker reconoce
 por nombre completo los alias a Java enumerados en `platformAliases`. En fuentes de plataforma se mantiene E3.
 
@@ -123,7 +125,7 @@ Gradle sustituye sus coordenadas sin publicar y compila el checker sin aplicárs
 
 #### Migrar argumentos con E3
 
-Con los [requisitos de desarrollo](../README.md#desarrollo), corre desde la raíz cada comando por separado.
+Con los [requisitos de desarrollo](../README.es.md#desarrollo), corre desde la raíz cada comando por separado.
 En macOS deja iOS activo para cubrir sus fuentes.
 
 ```bash
@@ -138,7 +140,7 @@ La migración activa E3 en modo de corrección incluso si está desactivado en e
 disponibles y los tests, fuerza la ejecución sin reutilizar resultados y prepara un informe nuevo en
 `build/kore/named-arguments.tsv` por módulo. Los demás errores de compilación siguen activos.
 
-Cada fila contiene ruta, offset UTF-16 y texto que insertar (`nombre = `). La tarea reúne los informes de los módulos
+Cada fila contiene ruta, offset UTF-16 y texto que insertar (`name = `). La tarea reúne los informes de los módulos
 seleccionados antes de escribir. Solo acepta archivos de sus source sets, incluidas las fuentes compartidas,
 y excluye los directorios de compilación de todos los proyectos. Descarta duplicados y falla si dos módulos
 o targets proponen nombres distintos en una posición. Inserta desde el final, preserva el BOM y los saltos LF o CRLF.
@@ -230,10 +232,10 @@ las pantallas se lean igual y sin chocar con `State` de Compose ni con `Intent` 
 permitidos; fuera de ellos, un alias solo resuelve un choque de nombres.
 
 ```kotlin
-import com.ejemplo.notas.NotesUiEffect as UiEffect
-import com.ejemplo.notas.NotesUiIntent as UiIntent
-import com.ejemplo.notas.NotesUiState as UiState
-import com.ejemplo.notas.NotesUiSubstate as UiSubstate
+import com.example.notes.NotesUiEffect as UiEffect
+import com.example.notes.NotesUiIntent as UiIntent
+import com.example.notes.NotesUiState as UiState
+import com.example.notes.NotesUiSubstate as UiSubstate
 
 class NotesViewModel(…) : KoreViewModel<UiState, UiIntent, UiEffect>(…) {
     @Action(UiIntent.Reload::class)
@@ -295,7 +297,7 @@ Formateador: manual.
 
 ### E15 · Cuerpo de expresión solo en la Screen y en la Preview
 
-La Screen es `fun <X>Screen() = Stateful<<X>ViewModel> { … }` y la Preview, `fun <X>ScreenPreview() = <Tema> { … }`.
+La Screen es `fun <X>Screen() = Stateful<<X>ViewModel> { … }` y la Preview, `fun <X>ScreenPreview() = <Theme> { … }`.
 Los demás composables usan cuerpo de bloque.
 
 Formateador: manual.
@@ -309,7 +311,7 @@ Formateador: manual.
 
 ## Configuración
 
-Con los [requisitos de desarrollo](../README.md#desarrollo) instalados, corre estos comandos desde la raíz.
+Con los [requisitos de desarrollo](../README.es.md#desarrollo) instalados, corre estos comandos desde la raíz.
 
 ```bash
 ./gradlew :kore-gradle-plugin:kore-ktlint-rules:test   # prueba las reglas propias y su combinación con las estándar
@@ -317,7 +319,7 @@ Con los [requisitos de desarrollo](../README.md#desarrollo) instalados, corre es
 ./gradlew spotlessCheck                    # comprueba el resultado sin editarlo
 ```
 
-El test de referencia formatea en memoria los seis archivos de pantalla, ViewModel y contrato de Notas y Ayuda
+El test de referencia formatea en memoria los seis archivos de pantalla, ViewModel y contrato de Notes y NotesHelp
 del sample de escritorio con el `.editorconfig` del repo. Deben quedar idénticos y sin avisos.
 
 Revisa el diff después de aplicar el formato. Los avisos que ktlint no corrige, por ejemplo una línea demasiado
