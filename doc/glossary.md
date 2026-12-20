@@ -1,12 +1,12 @@
-# Glosario de Kore
+# Kore glossary
 
-Usa estas equivalencias en mensajes, ejemplos y documentación. Conserva los identificadores de la API,
-las claves y los valores serializados, los códigos de error, los nombres de herramientas y los ids de
-diagnósticos y escenarios. Sin `@SerialName`, el nombre calificado de una clase puede ser un dato del protocolo.
+Use these terms in messages, examples and documentation. Preserve API identifiers, serialized keys
+and values, error codes, tool names, diagnostic IDs and scenario IDs. Without `@SerialName`, a class's
+fully qualified name can be part of the protocol.
 
-## Arquitectura y MVI
+## Architecture and MVI
 
-| Español | Inglés |
+| Spanish | English |
 |---|---|
 | capa de presentación | presentation layer |
 | capa de dominio | domain layer |
@@ -26,7 +26,7 @@ diagnósticos y escenarios. Sin `@SerialName`, el nombre calificado de una clase
 | cola compartida | shared queue |
 | contrato de pantalla | screen contract |
 | pantalla | screen |
-| modelo de vista | view model (`ViewModel` en la API) |
+| modelo de vista | view model (`ViewModel` in the API) |
 | estado de la interfaz | UI state |
 | intent | intent |
 | acción | action |
@@ -41,9 +41,9 @@ diagnósticos y escenarios. Sin `@SerialName`, el nombre calificado de una clase
 | sistema de diseño | design system |
 | vista previa | preview |
 
-## Navegación
+## Navigation
 
-| Español | Inglés |
+| Spanish | English |
 |---|---|
 | ruta tipada | typed route |
 | destino inicial | start destination |
@@ -65,9 +65,9 @@ diagnósticos y escenarios. Sin `@SerialName`, el nombre calificado de una clase
 | historial de navegación | navigation history |
 | devolver un resultado | return a result |
 
-## Compilador, Gradle y agentes
+## Compiler, Gradle and agents
 
-| Español | Inglés |
+| Spanish | English |
 |---|---|
 | procesador de símbolos | symbol processor |
 | generación de código | code generation |
@@ -105,11 +105,11 @@ diagnósticos y escenarios. Sin `@SerialName`, el nombre calificado de una clase
 | dictado | dictation |
 | turno de voz | voice turn |
 
-## Reglas de estilo
+## Style rules
 
-Los códigos son los de [Estilo de Kotlin](estilo.md). La regla completa y sus excepciones se mantienen allí.
+See [Kotlin code style](style.md) for each rule and its exceptions.
 
-| Id | Español | Inglés |
+| Id | Spanish | English |
 |---|---|---|
 | E1 | Argumentos nombrados, uno por línea desde dos | One named argument per line for two or more arguments |
 | E2 | Parámetros de función, uno por línea desde dos | One function parameter per line for two or more parameters |
@@ -128,8 +128,7 @@ Los códigos son los de [Estilo de Kotlin](estilo.md). La regla completa y sus e
 | E15 | Cuerpo de expresión solo en la Screen y en la Preview | Expression bodies only for Screen and Preview |
 | E16 | Una pantalla por archivo | One screen per file |
 
-## Datos que se conservan en español
+## Data that stays in Spanish
 
-Se mantienen las listas españolas de palabras para reconocimiento de voz, las pruebas de tildes y eñes
-de Whisper, los casos históricos de compatibilidad de la CLI y la versión española de la documentación.
-El cambio del idioma predeterminado de voz a `en` corresponde a la fase de voz.
+Keep the Spanish speech recognition word lists, Whisper tests for accented letters and ñ, historical
+CLI compatibility cases and the Spanish documentation. Agent chat defaults to `en` for voice input.

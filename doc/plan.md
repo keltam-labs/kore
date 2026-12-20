@@ -11,14 +11,14 @@ El primer consumidor será una app de escritorio en Compose Multiplatform.
 | Fase | Estado |
 |---|---|
 | 0. Esqueleto | Hecha (`21758b8`). Falta comprobar que GitHub Packages resuelve desde otro proyecto, con la `0.1.1`. |
-| 1. `kore` | Hecha (`7a82f6f`), seguida de una ronda de correcciones antes de la primera versión, que agregó `kore-test` y [la guía de tests](testear.md). |
+| 1. `kore` | Hecha (`7a82f6f`), seguida de una ronda de correcciones antes de la primera versión, que agregó `kore-test` y [la guía de tests](testing.es.md). |
 | 2. `kore-compiler` | Hecha: el procesador del despacho y del registro en Koin, con tests JVM y los módulos de prueba de `fixtures/`. |
 | 3. `kore-compose` | Hecha: `Stateful` con sus interactores, `OnInit`, los componentes de cada substate, los substates globales y `ScreenPreview`, con tests de Compose en escritorio. |
 | 4. Red | Hecha: registro y validación de clientes y contratos HTTP, con pruebas de compilación y de consumo. |
-| 5. Ejemplo, documentación y `v0.1.0` | Hecha: la app de ejemplo de `samples/desktop`, [la guía de uso](guia.md), [la referencia del procesador](procesador.md) y el `CHANGELOG.md`. |
+| 5. Ejemplo, documentación y `v0.1.0` | Hecha: la app de ejemplo de `samples/desktop`, [la guía de uso](guide.es.md), [la referencia del procesador](processor.es.md) y el `CHANGELOG.md`. |
 
 La `0.1.0` es la primera versión, y con ella termina este plan (su publicación quedó incompleta y la completa la `0.1.1`). Lo que viene después (Clean Architecture y una CLI)
-está en la [hoja de ruta](hoja-de-ruta.md), y cada cambio se anota en el [CHANGELOG](../CHANGELOG.md), en «Sin
+está en la [hoja de ruta](roadmap.es.md), y cada cambio se anota en el [CHANGELOG](../CHANGELOG.md), en «Sin
 publicar».
 
 ---
@@ -103,7 +103,7 @@ El soporte de red es opcional. `kore-test` también es opcional y va solo en `co
 ### Cómo se usa
 
 La configuración real está en la app de ejemplo: los `build.gradle.kts` de
-[`samples/desktop/notes`](../samples/desktop/notes/build.gradle.kts) (una feature) y
+[`samples/desktop/feature/notes`](../samples/desktop/feature/notes/build.gradle.kts) (una feature) y
 [`samples/desktop/app`](../samples/desktop/app/build.gradle.kts) (la app), que piden los artefactos con
 `project(":kore")` en vez de coordenadas. En un proyecto que usa Kore publicado, el catálogo declara una sola versión:
 
@@ -120,9 +120,9 @@ kore-test = { module = "com.keltam.kore:kore-test", version.ref = "kore" }
 ```
 
 La configuración de un módulo multiplataforma está en «El procesador» del README, y el recorrido de una pantalla, en
-[Usar Kore](guia.md).
+[Usar Kore](guide.es.md).
 
-Las credenciales para leer el paquete se explican en la sección [«Usarlo» del README](../README.md#usarlo).
+Las credenciales para leer el paquete se explican en la sección [«Usarlo» del README](../README.es.md#usarlo).
 
 ---
 
@@ -173,7 +173,7 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    corre en macOS. Queda pendiente comprobar con la `0.1.0` que GitHub Packages resuelve desde otro proyecto.
 1. **`kore`.** *Hecha.* Las anotaciones y el runtime, con sus tests (`KoreIntentBindingTest`, los de los handlers,
    `ResourceState`). Después, una ronda de correcciones agregó `kore-test`, con el que corren también los tests de
-   `kore`, y la guía [Testear un ViewModel](testear.md).
+   `kore`, y la guía [Testear un ViewModel](testing.es.md).
 2. **`kore-compiler`.** *Hecha.* El procesador, con los nombres del runtime en `KoreNames.kt`. Valida los
    `@KoreModel`, sus `@Action` y el punto de entrada, y genera `dispatch<ViewModel>Intent`, `<Entrada>.koinModule` o
    `<Entrada>.koinModules` (el archivo declara `@OptIn(KoreInternalApi::class)`) y `<Entrada>Manifest`. Lo prueban
@@ -198,7 +198,7 @@ Cada fase es una rama y un PR a `main`; el mantenedor fusiona.
    un `import.meta` que trae kotlinx-io.
 5. **Ejemplo y documentación.** *Hecha.* `samples/desktop` con dos módulos (app + feature) que ejercita todo lo anterior y
    compila en el CI; vive en este repo y no se publica. Documentación en `doc/`: la guía de uso de MVI con Kore, que
-   enlaza [Testear un ViewModel](testear.md), y la referencia del procesador. Antes del tag, probar Kore en una app
+   enlaza [Testear un ViewModel](testing.es.md), y la referencia del procesador. Antes del tag, probar Kore en una app
    de escritorio. `CHANGELOG.md` (formato Keep a Changelog) con la sección `0.1.0` antes del tag, y una línea en
    «Publicar una versión» del README: antes de cada tag se añade la sección de la versión al CHANGELOG. El GitHub
    Release de la `v0.1.0`, con esa sección, se crea a mano: `release.yml` sigue con `contents: read`. Release

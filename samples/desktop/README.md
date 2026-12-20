@@ -1,5 +1,7 @@
 # Notes desktop sample
 
+[Español](README.es.md)
+
 Notes is a Compose Multiplatform desktop app. CI builds and tests it against the Kore source in this repository.
 A Ktor `MockEngine` handles requests in memory with a 400 ms delay so you can see the loading state.
 

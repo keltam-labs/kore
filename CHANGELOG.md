@@ -1,134 +1,135 @@
-# Registro de cambios
+# Changelog
 
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
-[versionado semántico](https://semver.org/lang/es/).
+[Español](CHANGELOG.es.md)
 
-## Sin publicar
+This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/).
 
-### Agregado
+## Unreleased
 
-- La CLI genera pruebas de pantalla con Compose y Koin en escritorio, de arranque Android con
-  Robolectric y de integración con almacenes reales en memoria o `fakeHttpClient`. `kore new api`
-  prueba la implementación generada y el mapper en `<X>RemoteDSIntegrationTest`. El CI generado
-  ejecuta los tres niveles.
+### Added
 
-- El plugin de Kore aplica Mokkery 3.7.0 a los tests de KMP, JVM y Android con Kotlin 2.5.x.
-  Con Kotlin integrado de AGP 9, declara `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en la raíz.
-  `kore { mocks = false }` lo desactiva por módulo. La CLI genera pruebas con mocks de repositorios y fuentes de datos.
-  Los builders compartidos por `data` y `ui` van en `fixture` y los de `Params` y `Result` junto al test en `domain`.
+- The CLI generates desktop screen tests with Compose and Koin, Android startup tests with
+  Robolectric and integration tests with real in-memory stores or `fakeHttpClient`. `kore new api`
+  tests the generated implementation and mapper in `<X>RemoteDSIntegrationTest`. The generated
+  CI workflow runs all three levels.
+- The Kore plugin applies Mokkery 3.7.0 to KMP, JVM and Android tests with Kotlin 2.5.x.
+  With AGP 9 built-in Kotlin, declare `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` at the root.
+  Use `kore { mocks = false }` to disable it per module. The CLI generates tests with mock repositories and
+  data sources. Builders shared by `data` and `ui` live in `fixture`. Builders for `Params` and `Result`
+  live alongside the test in `domain`.
+- Kore publishes `com.keltam.kore:kore-named-arguments` and `com.keltam.kore:kore-ktlint-rules`
+  with the Kore version. The plugin configures Spotless if no Kotlin format exists.
+- `@KoreTheme` marks the design system theme that `kore new screen` applies to new screen previews.
+  KSP checks its signature and allows one per module. `kore init` always generates the app root
+  with `MaterialTheme`. To use your theme, change it in `App.kt`.
+- `kore_screen` includes descriptions of each visible screen and the destinations in
+  `intents[].navigatesTo`. The `type` schema in `kore_navigate` describes navigable destinations.
+- `kore-speech` supports a configurable wake word, including greetings and multiword names.
+- The wake word detector enters `AwaitingCommand` when it hears the phrase alone and starts
+  waiting for a command.
+- Whisper supports local wake word detection on Android, iOS and Desktop. It shares the voice
+  filter and read limit with dictation, prepares the model when it detects speech and transcribes
+  without a prompt. If it hears the phrase alone, it waits up to three seconds for the command
+  to start. It joins segments across short pauses and stops listening if Whisper keeps failing.
+- `SpeechAudio` and optional audio in `SpeechEvent.Final` and `SpeechEvent.Partial`. For dictation,
+  Whisper returns PCM from the last window it transcribes (up to 30 seconds). For wake words,
+  the partial event carries the phrase segment. The final event adds the segments that contribute
+  to the recognized command. Whisper skips windows without speech. The detector exposes audio in
+  `AwaitingCommand` and `WakeWordMatch`. Dictation and voice mode updates also carry audio when
+  the engine provides it. `SpeechAudio.size` gives the sample count and `toShortArray()` returns a copy.
 
-- Se publican `com.keltam.kore:kore-named-arguments` y `com.keltam.kore:kore-ktlint-rules`
-  con la versión de Kore. El plugin configura Spotless si falta un formato Kotlin.
+### Changed
 
-- `@KoreTheme` marca el tema del design system que la CLI aplica en las previews de las pantallas
-  nuevas con `kore new screen`. KSP valida su firma y admite uno por módulo. `kore init` siempre
-  genera la raíz de la app con `MaterialTheme`. Para usar tu tema, cámbialo a mano en `App.kt`.
-- `kore_screen` incluye la descripción de cada pantalla visible y de los destinos de
-  `intents[].navigatesTo`. El esquema de `type` de `kore_navigate` describe los destinos navegables.
-- Palabra de activación configurable en `kore-speech`, con saludos y nombres de varias palabras.
-- El detector de activación pasa a `AwaitingCommand` al reconocer la frase sola y abrir la espera
-  de la orden.
-- Activación local con Whisper en Android, iOS y Desktop. Comparte el filtro de voz y el límite de lectura
-  del dictado, prepara el modelo al detectar voz y transcribe sin pista. Si la frase llega sola,
-  espera hasta tres segundos a que empiece la orden. Une tramos separados por pausas breves y
-  termina la escucha si Whisper falla de forma persistente.
-- `SpeechAudio` y audio opcional en `SpeechEvent.Final` y `SpeechEvent.Partial`: Whisper entrega el PCM
-  de la última ventana transcrita del dictado (hasta 30 s). En la activación, el parcial lleva
-  el tramo de la frase y el final añade los tramos que aportan la orden reconocida.
-  Se omiten las ventanas sin voz. El detector expone el audio en `AwaitingCommand` y
-  `WakeWordMatch`. Las actualizaciones del dictado y del modo voz también llevan audio
-  cuando el motor lo proporciona. `SpeechAudio.size` indica cuántas muestras hay y
-  `toShortArray()` obtiene una copia.
-
-### Cambiado
-
-- El dictado y el modo voz del chat usan inglés (`en`) por defecto. Para usar español, configura
+- Chat dictation and voice mode default to English (`en`). For Spanish, set
   `AgentChatConfig(voiceLanguageTag = "es")`.
-- **Formato Kotlin obligatorio por defecto.** Si ni el módulo ni la raíz declaran un formato Kotlin en
-  Spotless, Kore agrega el suyo y lo exige en `check` y `build`, aunque ya uses Spotless para otros formatos.
-  Para aplazarlo por módulo, usa `kore { formatting = false }`. Para migrar, quita esa opción, ejecuta
-  `./gradlew spotlessApply` y revisa el diff.
-- **E3 activo por defecto.** Con Kotlin 2.5.x, los argumentos posicionales no exentos ahora impiden
-  compilar producción y tests. Desactiva la comprobación por módulo con `kore { namedArguments = false }`.
-  Para migrar, ejecuta `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa el diff
-  y quita la desactivación. Con otra versión de Kotlin, Kore avisa una vez por build y omite E3.
-  La tarea de migración requiere 2.5.x.
-- Las plantillas de la CLI pasan directamente por `spotlessCheck` en el workflow generado.
+- **Kotlin formatting is mandatory by default.** If neither the module nor the root declares a
+  Kotlin format in Spotless, Kore adds its own and enforces it in `check` and `build`, even if you
+  use Spotless for other formats. To defer formatting in a module, use `kore { formatting = false }`.
+  To migrate, remove that option, run `./gradlew spotlessApply` and review the diff.
+- **E3 is on by default.** With Kotlin 2.5.x, nonexempt positional arguments prevent production
+  and test code from compiling. Use `kore { namedArguments = false }` to disable the check per module.
+  To migrate, run `./gradlew koreNameArguments`, then `./gradlew spotlessApply`, review the diff
+  and remove the override. With other Kotlin versions, Kore warns once per build and skips E3.
+  The migration task requires 2.5.x.
+- CLI templates pass `spotlessCheck` directly in the generated workflow.
+- `kore init` and `kore new` require Kore 0.3.0 or later and support development versions `0.0.0-*`.
+- **Breaking change.** `<X>Screen` no longer takes a ViewModel or supports overloads.
+  KSP resolves the `@KoreModel` class `<X>ViewModel` in the same package. Use `Stateful<XViewModel> { … }`
+  in place of `Stateful(handlerFactory = …)`. In `koreDestination`, content changes from
+  `@Composable (VM) -> Unit` to `@Composable () -> Unit`. Only the overload that takes `registry`
+  requires `@OptIn(KoreInternalApi::class)`.
+- **Breaking change.** `@Action` and `@KoreScreen` drop `description`. Move the text to
+  `@Description` on the intent class and route class, respectively.
+- The Kore spec moves to `schemaVersion: 4` and keeps `intents[].description` without `action.description`.
+- Shared Whisper preparation downloads, verifies and loads the model. Canceling wake word detection
+  releases the microphone even while loading continues. `cancelPreparation()` cancels the shared task.
+- Voice mode grants a fresh `finalTimeout` when it requests a stop after `Transcribing`.
+  Dictation keeps the deadline that starts with the first transcription signal.
+- The CLI generates component and app tests with English names in backticks, without underscores,
+  in the form “Given … when … then …”.
+- `SpeechEvent.Final` and `SpeechEvent.Partial` keep the one-argument constructor from 0.2.0.
+  Adding `audio` changes the signature of `copy`. Recompile consumers that call it.
+- The final wake word transcript can reconstruct the greeting and name to identify a command
+  that follows. The audio retains the original recording.
+- Whisper identifies recoverable inference failures by type.
+- Speech and networking use Kotlin’s default web hierarchy. Networking configures Darwin when
+  Kotlin creates `iosMain`.
+- Direct use of `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec`
+  and `startKoreMcp` requires `@OptIn(KoreInternalApi::class)`. KSP and the Gradle plugin include
+  the opt-in in generated code.
 
-- `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones de desarrollo `0.0.0-*`.
-- **Rompe compatibilidad.** La pantalla `<X>Screen` ya no recibe el ViewModel ni admite sobrecargas.
-  KSP resuelve `<X>ViewModel` con `@KoreModel` en el mismo paquete. Se elimina `Stateful(handlerFactory = …)`
-  y queda `Stateful<XViewModel> { … }`. En `koreDestination`, el contenido pasa de `@Composable (VM) -> Unit`
-  a `@Composable () -> Unit`. Solo la sobrecarga que recibe `registry` exige `@OptIn(KoreInternalApi::class)`.
-- **Rompe compatibilidad.** Se elimina `description` de `@Action` y `@KoreScreen`.
-  Mueve el texto a `@Description` en la clase del intent y en la clase de la ruta, respectivamente.
-- El Kore spec pasa a `schemaVersion: 4` y conserva `intents[].description` sin `action.description`.
-- La preparación compartida de Whisper descarga, verifica y carga el modelo. Cancelar la activación
-  libera el micrófono aunque la carga siga en curso. `cancelPreparation()` cancela la tarea compartida.
-- El modo voz vuelve a conceder un `finalTimeout` completo al pedir la parada después de
-  `Transcribing`. El dictado conserva el plazo iniciado por la primera señal de transcripción.
-- La CLI genera pruebas de componentes y de la app con nombres entre backticks en español ASCII,
-  sin guiones bajos, con el formato «Dado … cuando … entonces …».
-- `SpeechEvent.Final` y `SpeechEvent.Partial` conservan el constructor de un argumento
-  de 0.2.0. `copy` cambia de firma al incorporar `audio`; recompila los consumidores
-  que llamen a ese método.
-- El texto final de activación puede reconstruir el saludo y el nombre para identificar
-  una orden posterior. El audio conserva la captura original.
-- Whisper distingue los fallos recuperables de inferencia por su tipo.
-- Voz y red usan la jerarquía Web predeterminada de Kotlin. Red configura Darwin al crearse `iosMain`.
-- `KoreModuleHint`, `KoreManifest`, `KoreIntentDecoder`, `koreGraphSpec`, `koreAppSpec` y
-  `startKoreMcp` requieren `@OptIn(KoreInternalApi::class)` para su uso directo. KSP y el plugin
-  de Gradle incluyen el opt-in en el código generado.
+### Fixed
 
-### Corregido
-
-- El ensamblado elimina `action.description` de módulos anteriores y la aprobación de `kore_dispatch` identifica por tipo los intents sin descripción.
-- El modo voz pide el final por silencio aunque el motor por tramos reconozca voz por debajo
-  del umbral. También entrega el audio nuevo de parciales con texto repetido sin alargar la pausa.
-- Whisper reserva la posible activación y entrega enseguida la orden si viene en el mismo tramo.
-  Conserva en orden hasta 20 segundos de PCM y 32 tramos posteriores. Solo al descartar
-  la candidata retoma la búsqueda con los dos más recientes. Si la cola se desborda antes
-  de confirmar la frase, descarta el audio pendiente y la voz en curso hasta la pausa.
-  Si la frase llega sola, abre una ventana vacía de tres segundos. Un desborde durante
-  la espera o la captura de la orden libera el micrófono de inmediato y termina la escucha
-  con `SpeechError.Failed`.
-- Cancelar un dictado inactivo en el chat conserva la escucha y el texto parcial del modo voz.
-- `safeApiCall` propaga la excepción original cuando contiene un `Error` anidado,
-  incluso en un mapper de DTO, y conserva el tratamiento de los rechazos de `fetch` en Web.
-- Los diálogos y las hojas se cierran sobre el ViewModel actual. Cambiar de handler o de clase de
-  substate descarta el cierre animado pendiente y el estado de apertura del modal anterior.
-- Los nuevos snackbars usan la duración individual vigente al entrar en la cola.
-- El módulo `fixture` que genera la CLI depende de `kore-output`, así un repositorio del dominio que
-  devuelve `Output` compila también en su fake. Tanto `kore init` como
-  `kore new repository` agregan `kore-output` al catálogo si falta. Al crear otro repositorio,
-  la CLI también agrega la dependencia al `fixture` generado por versiones anteriores.
-- El puente MCP cierra la sesión y vuelve a conectarse si vence el plazo de envío de una respuesta.
-- La guía MCP distingue los errores de navegación de los despachos con resultados parciales.
-  La referencia del spec aclara que el cliente HTTP predeterminado se representa omitiendo `client`.
-- El esquema de `kore.json` admite `mcp.module` vacío, rechaza segmentos reservados en `basePackage`
-  y permite validar `web.basePath` con el motor de expresiones regulares de Go.
-- KSP reporta juntos los errores del constructor de un `@KoreModel`, sus acciones y la cobertura de intents.
-- KSP detecta los ViewModels con contenedores inaccesibles y las colisiones de nombres de despacho
-  en un mismo paquete. El diagnóstico identifica las declaraciones afectadas.
-- Las llamadas generadas para repositorios en cola nombran los argumentos que siguen a un `vararg`.
-- KSP rechaza parámetros de contexto en funciones `@Single`, `@Factory`, `@HttpClientInstance`,
-  `@Action`, `@KoreScreen` y `@KoreShell`.
-- KSP rechaza los nombres formados solo por espacios en `@Single`, `@Factory`, `@HttpClientInstance`
-  y `@Named`. La cadena vacía sigue indicando un registro sin calificador.
+- Spec assembly removes `action.description` from older modules. The `kore_dispatch` approval
+  prompt identifies intents without descriptions by type.
+- Voice mode requests a final result on silence even when a segment-based engine recognizes speech
+  below the threshold. It also delivers new audio for partial results with repeated text without
+  extending the pause.
+- Whisper holds a possible wake word match and delivers the command immediately if both arrive
+  in the same segment. It keeps up to 20 seconds of PCM and 32 subsequent segments in order.
+  Only after rejecting the candidate does it resume searching with the two most recent segments.
+  If the queue overflows before confirmation, it drops pending audio and ignores ongoing speech
+  until the next pause. If the phrase arrives alone, Whisper starts a fresh three-second window.
+  An overflow while waiting for or capturing the command immediately releases the microphone
+  and ends listening with `SpeechError.Failed`.
+- Canceling inactive chat dictation preserves voice mode listening and partial text.
+- `safeApiCall` propagates the original exception when it contains a nested `Error`, even in a
+  DTO mapper. It keeps the existing handling of `fetch` rejections on Web.
+- Dialogs and sheets dismiss on the current ViewModel. Changing the handler or substate class
+  clears the previous modal’s pending dismissal animation and open state.
+- New snackbars use the individual duration in effect when they enter the queue.
+- The generated `fixture` module depends on `kore-output` so a fake repository can also compile
+  when its domain interface returns `Output`. Both `kore init` and `kore new repository` add
+  `kore-output` to the catalog if missing. When you create another repository, the CLI also adds
+  the dependency to `fixture` modules that earlier versions generated.
+- The MCP bridge closes the session and reconnects if sending a response times out.
+- The MCP guide distinguishes navigation errors from dispatches with partial results.
+  The spec reference explains that omitting `client` selects the default HTTP client.
+- The `kore.json` schema accepts an empty `mcp.module`, rejects reserved segments in `basePackage`
+  and supports validation of `web.basePath` with Go’s regular expression engine.
+- KSP reports errors in a `@KoreModel` constructor, its actions and intent coverage together.
+- KSP detects ViewModels with inaccessible enclosing declarations and dispatch name collisions
+  in the same package. The diagnostic identifies the affected declarations.
+- Generated calls for queued repositories name the arguments that follow a `vararg`.
+- KSP rejects context parameters in `@Single`, `@Factory`, `@HttpClientInstance`, `@Action`,
+  `@KoreScreen` and `@KoreShell` functions.
+- KSP rejects whitespace-only names in `@Single`, `@Factory`, `@HttpClientInstance` and `@Named`.
+  An empty string still indicates a registration without a qualifier.
 
 ## [0.2.0] - 2026-12-13
 
-### Añadido
+### Added
 
-- Capa `Design` para el tema y los componentes comunes, con comprobación de dependencias entre módulos.
-- Validación del design system en `ui`, `app` y `design`, con niveles configurables y excepciones mediante
-  `@OutsideTheme` con motivo.
+- The `Design` layer holds the theme and shared components. Kore checks dependencies across modules.
+- Kore validates the design system in `ui`, `app` and `design` with configurable levels.
+  Use `@OutsideTheme` with a reason to declare an exception.
 
-### Cambiado
+### Changed
 
-- `:core:design` se infiere como capa `Design` en lugar de `Core`. Este cambio incompatible puede
-  causar errores de dependencias o activar la validación de tema en builds existentes. Para conservar
-  la capa anterior y desactivar la validación en ese módulo, usa:
+- Kore infers `Design` for `:core:design` in place of `Core`. This breaking change can cause
+  dependency errors or enable theme validation in existing builds. To keep the previous layer
+  and disable validation in that module, use the following configuration.
 
   ```kotlin
   import com.keltam.kore.gradle.KoreLayer
@@ -142,25 +143,25 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [0.1.0] - 2026-12-12
 
-Primera versión comercial, publicada desde `keltam-labs/kore`. El grupo Maven, el plugin de Gradle y los paquetes
-Kotlin son `com.keltam.kore`, y la guía está en <https://docs.keltam.com/kore/>.
+First commercial release from `keltam-labs/kore`. The Maven group, Gradle plugin ID and Kotlin packages
+use `com.keltam.kore`. The guide lives at <https://docs.keltam.com/kore/>.
 
-### Añadido
+### Added
 
-- ViewModels MVI con despacho de intents generado a partir de `@KoreModel` y `@Action` e integración con Compose.
-- Organización por features y capas de presentación, dominio y datos, con comprobaciones de estructura.
-- Navegación con rutas tipadas, grafos, shells, hosts y deep links en Android, iOS, Desktop y Web.
-- Señales de aplicación para comunicar ViewModels mediante `AppSignal` y `onSignal`.
-- Resultados tipados con `Output<T, E>` para datos y errores de la app.
-- Colas por clave en repositorios con controles para concurrencia y coordinación entre instancias.
-- Fuentes de datos HTTP con Ktor, implementaciones para `@RemoteDS` y transformación con `@DtoMapper`.
-- Inyección con Koin para ViewModels, casos de uso, repositorios, fuentes de datos y registros declarativos.
-- Descubrimiento automático de features y registros entre módulos sin listas manuales.
-- Kore spec para describir la app y generar documentación y diagramas con `kore docs`.
-- CLI con `kore init` y `kore new` para crear proyectos y piezas de sus capas.
-- Agente embebido con permisos por herramienta, driver en proceso y servidor MCP para apps depurables.
-- Dictado y modo voz con reconocimiento del navegador o con Whisper en Android, iOS y Desktop.
-- `kore-test` para probar ViewModels con tiempo virtual y `fakeHttpClient` para probar HTTP sin red.
+- MVI ViewModels with intent dispatch generated from `@KoreModel` and `@Action`, plus Compose integration.
+- Feature modules with presentation, domain and data layers and structural checks.
+- Navigation with typed routes, graphs, shells, hosts and deep links on Android, iOS, Desktop and Web.
+- App signals for communication between ViewModels through `AppSignal` and `onSignal`.
+- Typed results with `Output<T, E>` for data and app errors.
+- Per-key repository queues with controls for concurrency and coordination across instances.
+- HTTP data sources with Ktor, implementations for `@RemoteDS` and mapping with `@DtoMapper`.
+- Koin injection for ViewModels, use cases, repositories, data sources and declarative registrations.
+- Automatic discovery of features and registrations across modules without manual lists.
+- The Kore spec describes the app and generates documentation and diagrams with `kore docs`.
+- The CLI provides `kore init` and `kore new` to create projects and layer components.
+- An embedded agent with per-tool permissions, an in-process driver and an MCP server for debuggable apps.
+- Dictation and voice mode with browser recognition or Whisper on Android, iOS and Desktop.
+- `kore-test` for ViewModel tests with virtual time and `fakeHttpClient` for offline HTTP tests.
 
 [0.2.0]: https://github.com/keltam-labs/kore/releases/tag/v0.2.0
 [0.1.0]: https://github.com/keltam-labs/kore/releases/tag/v0.1.0
