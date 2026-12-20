@@ -152,7 +152,7 @@ public class KoreDriver(
     // The spec tool forwards the original document, including its version and key order.
     private val document = Json.parseToJsonElement(string = specJson).jsonObject
 
-    // Solo el ensamblado admite un módulo suelto. El driver siempre lee el array de la app.
+    // Only assembly accepts a standalone module. The driver always reads the app's modules array.
     private val modules = document.objects(key = "modules").zip(
         other = if ("modules" in document) decodeAppSpec(spec = document).modules else emptyList(),
     )
@@ -774,8 +774,8 @@ internal fun Throwable.driverCode(): String = when (this) {
     else -> DriverErrorCode.Execution.wire
 }
 
-// Los valores por defecto del modelo no indican si el productor incluyó una clave.
-// Conservamos el objeto correspondiente para los fragmentos que se devuelven literalmente.
+// Model defaults hide whether the producer supplied a key.
+// Keep the original object for fragments returned verbatim.
 private class DriverModel(
     raw: JsonObject,
     model: ViewModelSpec,

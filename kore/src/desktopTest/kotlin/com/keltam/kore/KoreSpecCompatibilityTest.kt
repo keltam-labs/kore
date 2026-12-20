@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 
-// Resultados de origin/main (b2dd0107) en JVM.
+// JVM output from origin/main (b2dd0107).
 class KoreSpecCompatibilityTest {
     @Test
     fun givenMalformedFragments_whenNormalizingOrAssembling_thenPreservesFailureClass() {

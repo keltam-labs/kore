@@ -47,7 +47,7 @@ class KoreDriverTest {
 
     @Test
     fun givenV3Graph_whenOpeningApp_thenRemovesActionDescriptionAndKeepsIntent() {
-        // El generador v3 resolvía el grafo antes de envolver el módulo con schemaVersion.
+        // The v3 generator resolved the graph before wrapping the module with schemaVersion.
         val main = "com.keltam.kore.navigation.Main"
         val module = """
             {"id":"app","screens":[{"route":{"name":"demo.Home","type":"home"},"graph":"$main",

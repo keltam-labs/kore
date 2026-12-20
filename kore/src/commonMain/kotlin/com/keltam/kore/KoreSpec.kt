@@ -33,8 +33,8 @@ public fun decodeAppSpec(spec: JsonObject): KoreSpec = KoreSpec(
     },
 )
 
-// Un campo que cambió de tipo se trata como ausente solo en la lectura del driver.
-// Los mapas abiertos de JSON Schema y el documento que expone kore_spec quedan intactos.
+// Only the driver treats fields whose types have changed as missing.
+// Open JSON Schema maps and the document exposed by kore_spec remain intact.
 private fun JsonObject.compatibleFields(descriptor: SerialDescriptor): JsonObject = buildJsonObject {
     this@compatibleFields.forEach { (key, value) ->
         val index = descriptor.getElementIndex(name = key)
@@ -69,7 +69,7 @@ private fun JsonElement.compatibleValue(descriptor: SerialDescriptor): JsonEleme
 
 private fun JsonObject.driverModules(): List<JsonObject> {
     val version = this["schemaVersion"]
-    // Los generadores v2 y v3 también guardaban el módulo suelto, sin versión.
+    // The v2 and v3 generators also stored standalone modules without a version.
     val modules = when {
         isEmpty() -> emptyList()
         version == null && "modules" !in this -> listOf(element = this)

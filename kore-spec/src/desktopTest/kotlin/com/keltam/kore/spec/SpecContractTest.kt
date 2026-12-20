@@ -168,7 +168,7 @@ class SpecContractTest {
         )
         for (name in listOf("notes", "raw", "graph")) {
             val source = File("../kore-compiler/src/test/resources/spec/$name.json").readText()
-            // Solo notes ya incluye la envoltura de versión del documento.
+            // Only notes already includes the document's version wrapper.
             val document = if (name == "notes") source else """{"schemaVersion":4,"modules":[$source]}"""
             val spec = decodeKoreSpec(json = document)
             assertEquals(
@@ -516,8 +516,8 @@ class SpecContractTest {
         }
     }
 
-    // El descriptor solo informa si se puede omitir al leer. Probar la escritura real
-    // detecta también un @EncodeDefault(ALWAYS) ausente o aplicado a una clave opcional.
+    // The descriptor only reports whether a field can be omitted when decoding.
+    // Encoding catches missing `@EncodeDefault(ALWAYS)` annotations and those on optional keys.
     private inline fun <reified T> encodedKeys(value: T): Pair<String, Set<String>> =
         serializer<T>().descriptor.serialName to KoreSpecJson.encodeToJsonElement(value = value).jsonObject.keys
 

@@ -147,7 +147,7 @@ suspend fun noteText(repository: NotesRepository, report: (NotesError) -> Unit):
 }
 KOTLIN
 
-# El procesador usa la visibilidad de Json en el módulo consumidor para habilitar el decoder.
+# The processor enables the decoder only if Json is visible in the consuming module.
 cat >> coreOnly/build.gradle.kts <<'GRADLE'
 dependencies {
     val serialization = libs.kotlinx.serialization.json.get().versionConstraint.requiredVersion

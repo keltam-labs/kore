@@ -28,10 +28,10 @@ public val KoreSpecJson: Json = Json {
 
 private val jsonNumber = Regex(pattern = """(-?(?:0|[1-9][0-9]*))(?:[.]([0-9]+))?(?:[eE]([+-]?[0-9]+))?""")
 
-/** Comprueba la versión antes de decodificar el resto del documento con tolerancia a claves desconocidas. */
+/** Checks the version before decoding the rest of the document, ignoring unknown keys. */
 public fun decodeKoreSpec(json: String): KoreSpec {
     val document = KoreSpecJson.parseToJsonElement(string = json) as? JsonObject
-    val version = document?.get("schemaVersion")
+    val version = document?.get(key = "schemaVersion")
     require(
         value = document != null && version is JsonPrimitive && !version.isString && version.content.isVersionFour(),
     ) {
@@ -50,31 +50,31 @@ private fun String.isVersionFour(): Boolean {
     if (digits.trim('0') != "4") {
         return false
     }
-    // El exponente debe desplazar el punto justo detrás del único dígito significativo.
+    // The exponent must move the decimal point just past the only significant digit.
     val shift = digits.indexOf(char = '4') + 1 - integer.length
     return if (exponent.isEmpty()) shift == 0 else exponent.toIntOrNull() == shift
 }
 
 /**
- * Escribe v4 según cli/kore-spec.schema.json. Solo normaliza la copia que se va a escribir.
+ * Writes v4 per cli/kore-spec.schema.json. Only the output copy is normalized.
  *
- * | Restricción | Campos | Escritura |
+ * | Constraint | Fields | Encoding |
  * | --- | --- | --- |
- * | const | schemaVersion | Rechaza versiones distintas de 4. |
- * | required, type | viewModel.dispatchable, intentField.required | Usa false si faltan. |
- * | const | screen.driver, action.driver, action.navigates | Solo emite driver=false y navigates=true. |
- * | enum | screen.kind | Rechaza Unknown. Admite Screen, Dialog y BottomSheet. |
- * | uniqueItems | screen.guards | Rechaza duplicados. graph.guards admite repeticiones. |
- * | type | screen.shell | Omite Inherit, conserva null o la cadena de Override. |
- * | required, type | screen.inputSchema, intent.inputSchema | Exige un objeto en ambos. |
- * | required, const | inputSchema: $schema, type, additionalProperties | Exige draft 2020-12, object y false. |
- * | required, type | inputSchema: properties, required | Exige un objeto y una lista de cadenas. |
- * | type, additionalProperties | inputSchema | Solo admite además description (cadena) y $defs (objeto). |
- * | JSON libre | Dentro de properties y $defs | Conserva el contenido y rechaza literales sin comillas inválidos. |
- * | required, type, items, additionalProperties | Resto de objetos y listas | Tipos y `@EncodeDefault`. |
- * | minLength, pattern, minItems | Ninguno | Se permiten cadenas y listas vacías. |
+ * | const | schemaVersion | Rejects versions other than 4. |
+ * | required, type | viewModel.dispatchable, intentField.required | Defaults to false if missing. |
+ * | const | screen.driver, action.driver, action.navigates | Emits only driver=false and navigates=true. |
+ * | enum | screen.kind | Rejects Unknown. Allows Screen, Dialog and BottomSheet. |
+ * | uniqueItems | screen.guards | Rejects duplicates. graph.guards allows them. |
+ * | type | screen.shell | Omits Inherit. Preserves null or the Override string. |
+ * | required, type | screen.inputSchema, intent.inputSchema | Requires an object for each. |
+ * | required, const | inputSchema: $schema, type, additionalProperties | Requires draft 2020-12, object and false. |
+ * | required, type | inputSchema: properties, required | Requires an object and a list of strings. |
+ * | type, additionalProperties | inputSchema | Allows only description (string) and $defs (object) as extra keys. |
+ * | Free-form JSON | Within properties and $defs | Preserves content and rejects invalid unquoted literals. |
+ * | required, type, items, additionalProperties | Other objects and lists | Uses types and `@EncodeDefault`. |
+ * | minLength, pattern, minItems | None | Allows empty strings and lists. |
  *
- * @throws IllegalArgumentException si no hay representación válida equivalente.
+ * @throws IllegalArgumentException if no equivalent valid representation exists.
  */
 public fun encodeKoreSpec(spec: KoreSpec): String {
     require(value = spec.schemaVersion == 4) { "Unsupported schemaVersion: ${spec.schemaVersion}. Expected 4." }
@@ -140,7 +140,7 @@ private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.ser
         )
     }
 
-    // JsonPrimitive puede pasar por Double al serializar. Solo emitimos sin comillas números JSON válidos.
+    // JsonPrimitive may serialize via Double. Only valid JSON numbers are emitted unquoted here.
     private fun JsonObject.withExactNumbers(): JsonObject =
         JsonObject(content = mapValues { it.value.withExactNumbers() })
 
@@ -240,9 +240,9 @@ public data class RouteSpec(
 )
 
 /**
- * Los generadores históricos emiten Screen, Dialog y BottomSheet. Con coerceInputValues,
- * [KoreSpecJson] usa [Unknown] para valores nuevos o ausentes. Solo [Screen] admite
- * transiciones. El ensamblado conserva el texto original del destino.
+ * Earlier generators emit Screen, Dialog and BottomSheet. With coerceInputValues,
+ * [KoreSpecJson] uses [Unknown] for new or missing values. Only [Screen] supports
+ * transitions. Assembly preserves the original destination text.
  */
 @Serializable
 public enum class ScreenKind {

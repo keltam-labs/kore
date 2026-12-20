@@ -140,6 +140,6 @@ internal fun JsonObject.objects(key: String) = getValue(key = key).jsonArray.map
 
 internal fun JsonObject.string(key: String) = getValue(key = key).jsonPrimitive.content
 
-/** Salidas de origin/main (b2dd0107), capturadas antes y después de koreGraphSpec y sin navegación. */
+/** Output from origin/main (b2dd0107) before and after koreGraphSpec and without navigation. */
 internal fun specFixture(name: String): String =
     checkNotNull(value = KoreSpecProcessorTest::class.java.getResource("/spec/$name.json")).readText()

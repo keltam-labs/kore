@@ -78,7 +78,7 @@ class KoreDriverDesktopTest {
         stopKoin()
     }
 
-    // Capturas de origin/main (b2dd0107), una línea por operación. Solo cambia el ID de la entrada.
+    // Snapshots from origin/main (b2dd0107), one line per operation. Only the entry ID varies.
     @Test
     fun givenSpecVariants_whenReadingDriver_thenMatchesOriginalWireText() = runComposeUiTest {
         val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
