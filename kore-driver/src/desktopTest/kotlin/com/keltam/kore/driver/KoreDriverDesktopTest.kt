@@ -253,6 +253,30 @@ class KoreDriverDesktopTest {
                     argumentsJson = """{"type":"open","json":{"stay":true},"screen":$id}""",
                 ).toString(),
         )
+        model.bindDriverState {
+            throw KoreDriverException(
+                code = KoreDriverErrorCode.Forbidden,
+                message = "Bad state",
+            )
+        }
+        val failedEncoding = driver.dispatch(
+            type = "open",
+            json = """{"stay":true}""",
+        )
+        assertIs<KoreDriverDispatchResult.Handled>(value = failedEncoding)
+        assertEquals(
+            expected = KoreDriverErrorCode.Execution,
+            actual = failedEncoding.error?.code,
+        )
+        assertEquals(
+            expected = """{"stateAvailable":false,"state":null,$shape,"effects":[],"navigation":[],"error":""" +
+                """{"code":"forbidden","message":"Bad state"}}""",
+            actual = driver
+                .call(
+                    name = "kore_dispatch",
+                    argumentsJson = """{"type":"open","json":{"stay":true},"screen":$id}""",
+                ).toString(),
+        )
         val timed = driver.dispatch(
             type = "open",
             json = """{"wait":true}""",
@@ -1226,6 +1250,73 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenEffectSent_whenStateGetterFails_thenDispatchIsHandled() = checkStateReadFailure()
+
+    @Test
+    fun givenEffectSent_whenStateGetterFailsAtTimeout_thenKeepsRunningTimeout() = checkStateReadFailure(
+        expectedCode = KoreDriverErrorCode.TimeoutRunning,
+    ) {
+        awaitCancellation()
+    }
+
+    @Test
+    fun givenEffectSent_whenStateGetterFailsAtCancellation_thenDispatchIsHandled() = checkStateReadFailure {
+        viewModelScope.cancel()
+        awaitCancellation()
+    }
+
+    private fun checkStateReadFailure(
+        expectedCode: KoreDriverErrorCode = KoreDriverErrorCode.Execution,
+        afterEffect: suspend Model.() -> Unit = {},
+    ) = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            model.sendUiEffect(effect = Changed)
+            model.failStateRead = true
+            model.afterEffect()
+        }
+        val report = driver.dispatchReport(
+            type = "open",
+            json = "{}",
+            host = MainHost,
+            screen = navigation.activeScreenId(host = MainHost),
+            timeout = 200.milliseconds,
+        )
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = report.result)
+        val state = assertIs<KoreDriverState.Unavailable>(value = handled.state)
+        assertEquals(
+            expected = "State read failed",
+            actual = state.error?.message,
+        )
+        assertEquals(
+            expected = expectedCode,
+            actual = handled.error?.code,
+        )
+        assertEquals(
+            expected = listOf(element = Changed),
+            actual = handled.effects,
+        )
+        assertEquals(
+            expected = """{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":""" +
+                """{"code":"execution","message":"State read failed"}}""",
+            actual = report.toDriverJson(driver = driver).toString(),
+        )
+    }
+
+    @Test
     fun givenActiveScreen_whenModelIsCancelled_thenOnlyTheUnstartedRequestIsRejected() = runComposeUiTest {
         val navigation = startNavigation(bindImmediately = false)
         val driver = KoreDriver(
@@ -1606,6 +1697,14 @@ class KoreDriverDesktopTest {
         savedStateHandle = handle,
         defaultUiState = { State() },
     ) {
+        var failStateRead = false
+
+        override val uiState: State
+            get() {
+                check(value = !failStateRead) { "State read failed" }
+                return super.uiState
+            }
+
         init {
             bindDriverState {
                 Json.encodeToString(

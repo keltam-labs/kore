@@ -52,8 +52,10 @@ internal class AwaitingDispatch<I : UiIntent>(
             cancelled: Boolean = false,
         ): KoreDispatchResult {
             val emissions = capture.value
+            val snapshot = runCatching { state() }
             return KoreDispatchResult(
-                state = state(),
+                state = snapshot.getOrNull(),
+                stateError = snapshot.exceptionOrNull(),
                 effects = emissions.effects,
                 navigationCommands = emissions.commands,
                 error = error,

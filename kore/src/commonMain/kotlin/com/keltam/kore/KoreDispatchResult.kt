@@ -6,7 +6,8 @@ import kotlin.time.Duration
 /**
  * Awaited dispatch result with the state and emissions attributed to the action.
  *
- * @property state View model state at action completion, timeout or ViewModel cancellation.
+ * @property state View model state at action completion, timeout or ViewModel cancellation, or null if reading failed.
+ * @property stateError Failure reading the state, independent of the action and its deadline.
  * @property effects Effects captured on the action dispatcher in emission order. Effects sent after explicitly
  * switching dispatchers (for example with `withContext(Dispatchers.Main)`) reach their usual consumer but stay
  * outside this result. Capture resumes on returning to the action dispatcher.
@@ -17,12 +18,13 @@ import kotlin.time.Duration
  */
 @KoreInternalApi
 public data class KoreDispatchResult(
-    public val state: UiState,
+    public val state: UiState?,
     public val effects: List<UiEffect>,
     public val navigationCommands: List<NavCommand>,
     public val error: Throwable?,
     public val mayHaveRun: Boolean,
     public val cancelled: Boolean = false,
+    public val stateError: Throwable? = null,
 )
 
 /** Timed out waiting for the dispatch result. */
